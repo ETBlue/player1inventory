@@ -7,11 +7,12 @@ title: Keyboard Navigation
 | Where | Key | What happens |
 |---|---|---|
 | a dialog, an alert dialog, a dropdown menu | Esc | it closes. Nothing else happens |
-| a list's search field, with text | Esc | the text is cleared. The search row stays open |
+| a search field, with text | Esc | the text is cleared. The search row stays open, and so does a dialog or popover around the field (the entity switcher) |
+| a search field, with no text | Esc | goes on to the page: a popover or dialog closes, Select mode ends |
 | a pantry list in Select mode | Esc | Select mode ends, when no dialog, menu or search text used the key. The focus goes to the Select toggle |
 | a pantry list in Select mode | Cancel | the same as Esc |
 
-In code, a handler that uses Esc calls `event.preventDefault()`. A page-level Esc handler checks `event.defaultPrevented` first, and ignores an Escape with `event.isComposing` (it ends an input method composition). See [List Toolbars](/patterns/list-toolbars/#esc).
+In code, a handler that uses Esc calls `event.preventDefault()`. A page-level Esc handler checks `event.defaultPrevented` first, and ignores an Escape for which `isComposingKey(event)` is true (it ends an input method composition). See [List Toolbars](/patterns/list-toolbars/#esc) and [Search](/patterns/search/).
 
 
 ## Enter submits a form
@@ -33,14 +34,31 @@ them. Neither one may save, create, confirm, clear a field or close a panel.
 
 | Where | Enter during a composition | Esc during a composition |
 |---|---|---|
-| a list's search field (items, recipes) | does not open Add Item or New recipe | does not clear the search |
+| any dialog, alert dialog or popover with a text field | — | does not close it |
+| every search field (items, recipes, the onboarding pickers, the entity switcher) | does not open Add Item or New recipe, and does not pick a row | does not clear the search |
+| a pantry list in Select mode | — | does not end Select mode |
+| the notes panel | — | does not close it |
 | a create dialog's name field (New recipe, Add shelf, New vendor, New tag) | does not create | — |
 | a typed-name confirm (Clear household) | does not confirm, even when the field already holds the name | — |
 | the cart amount field, the import "New location" name | does not save | — |
 | the note editor, a description | Ctrl+Enter does not save | is not Cancel, and does not close the notes panel (the note editor) |
 | the quick edit, bulk edit and Add Item fields | does not press Update or Create | — |
 
-In code, the handler returns first when `event.nativeEvent.isComposing` is true or
-`event.keyCode` is `229` (Safari sends 229 and no `isComposing` for the Enter that ends the
-composition). `LocalizedNameField` and `useSuggestionCombobox` do this for the `onKeyDown`
-they are given, so a dialog that passes its Enter handler to them needs no guard of its own.
+**The list does not filter on a half-composed text either.** While Zhuyin shows ㄋㄧㄡ in a
+search field, the list stays as it was; it filters when the person picks 牛. See
+[Search](/patterns/search/).
+
+In code, the handler returns first when `isComposingKey(event)` is true
+(`apps/web/src/lib/submitShortcut.ts`): `isComposing` is true, or `keyCode` is `229`. Safari
+sends 229 and no `isComposing` for the Enter or Escape that ends the composition, so a check
+of `isComposing` alone is not enough. `isComposingKey` takes a React key event or a native
+one. Where it is done once for everyone:
+
+| Shared code | What it guards |
+|---|---|
+| the `Dialog`, `AlertDialog` and `Popover` wrappers (`components/ui/`) | Radix hears Escape on the `document` before the field. The wrappers pass their `onEscapeKeyDown` through `ignoreEscapeWhileComposing`, which marks the IME's Escape as used, so the layer stays open. A dialog's own `onEscapeKeyDown` gets only a plain Escape. No dialog needs its own guard |
+| `SearchInput` | Enter, Escape and the filtering of every search field |
+| `LocalizedNameField`, `useSuggestionCombobox` | the `onKeyDown` they are given, so a dialog that passes its Enter handler to them needs no guard of its own |
+
+`DropdownMenu` and `Select` have no wrapper guard: their content holds no text field, so no
+composition can be running there.

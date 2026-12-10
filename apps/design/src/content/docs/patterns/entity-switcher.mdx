@@ -86,7 +86,7 @@ On desktop the household settings pages have no Back in their top bar: the house
 | the trigger | the name with a small chevron, a ghost button. It is INSIDE the page `<h1>`, so the page still has one `<h1>` with the entity name |
 | the trigger's name | the entity name only (WCAG 2.5.3 Label in Name). The hint "Switch to another shelf" is its `title`: its description and a tooltip, not its name |
 | on a phone | a long name is cut with "…". The list is at most the screen width minus 2rem, so it fits a 320 px screen |
-| keyboard | Tab reaches the title right after Back. Enter or Space opens the list, and the focus goes to the search box. The current row is highlighted first, so one arrow press goes to its neighbour. Type to search; arrow keys move; Enter picks; Esc closes and returns the focus to the title |
+| keyboard | Tab reaches the title right after Back. Enter or Space opens the list, and the focus goes to the search box. The current row is highlighted first, so one arrow press goes to its neighbour. Type to search; arrow keys move; Enter picks; Esc clears the search text first, and with no text closes and returns the focus to the title ([Search](/patterns/search/)) |
 | screen readers | the title is read as a button inside the page heading, with its hint ("Switch to another location") as its description. In the list, the search box is a combobox; the highlighted row is read as you move (`aria-activedescendant`); the current row says "(current)". The list itself is a dialog named "Locations", "Settings pages", "Shelves" and so on |
 | the list | a popover with `role="dialog"` named "Shelves" (or Vendors, Recipes, Tags, Carts, Locations, Settings pages), a search box (`role="combobox"`) and a listbox |
 

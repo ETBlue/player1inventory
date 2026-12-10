@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  ignoreEscapeWhileComposing,
   isComposingKey,
   isSubmitShortcut,
   pressOnEnter,
@@ -35,6 +36,58 @@ describe('isComposingKey', () => {
     expect(isComposingKey(key({ isComposing: true }))).toBe(true)
     expect(isComposingKey(key({ keyCode: 229 }))).toBe(true)
     expect(isComposingKey(key({}))).toBe(false)
+  })
+
+  it('reads a native key event too (a Radix onEscapeKeyDown gets one)', () => {
+    expect(
+      isComposingKey(
+        new KeyboardEvent('keydown', { key: 'Escape', isComposing: true }),
+      ),
+    ).toBe(true)
+    expect(
+      isComposingKey(
+        new KeyboardEvent('keydown', { key: 'Escape', keyCode: 229 }),
+      ),
+    ).toBe(true)
+    expect(
+      isComposingKey(new KeyboardEvent('keydown', { key: 'Escape' })),
+    ).toBe(false)
+  })
+})
+
+describe('ignoreEscapeWhileComposing', () => {
+  it('keeps an Escape that ends an IME composition from closing the layer', () => {
+    // Given the onEscapeKeyDown of a dialog, with the caller's own handler
+    const own = vi.fn()
+    const handler = ignoreEscapeWhileComposing(own)
+
+    // When Escape comes while the IME composes (isComposing, or Safari's 229)
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        cancelable: true,
+        ...init,
+      })
+      handler(event)
+
+      // Then the layer is told not to close, and the caller never sees it
+      expect(event.defaultPrevented).toBe(true)
+    }
+    expect(own).not.toHaveBeenCalled()
+  })
+
+  it('passes a plain Escape on to the caller and leaves it unused', () => {
+    const own = vi.fn()
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      cancelable: true,
+    })
+    ignoreEscapeWhileComposing(own)(event)
+    expect(own).toHaveBeenCalledWith(event)
+    expect(event.defaultPrevented).toBe(false)
+    // No handler of its own: still fine
+    ignoreEscapeWhileComposing(undefined)(event)
+    expect(event.defaultPrevented).toBe(false)
   })
 })
 

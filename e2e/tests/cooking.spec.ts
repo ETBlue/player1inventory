@@ -309,6 +309,31 @@ test('user sees Cancel and Done as named icons on a phone', async ({
   }
 })
 
+test('user can type a recipe search, and Back leaves Cooking in one press', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given the Pantry, then Cooking with the search row open (design guide,
+  // Patterns › Search: a search in the URL replaces the history entry)
+  const cooking = new CookingPage(page)
+  await seedDatabase(page, request, baseURL)
+  await page.goto('/')
+  await cooking.navigateTo()
+  await expect(page.getByRole('checkbox', { name: 'Pancakes' })).toBeVisible()
+  await page.getByRole('button', { name: 'Toggle search' }).click()
+
+  // When the person types three letters, one key at a time
+  await page
+    .getByRole('textbox', { name: 'Search recipes or items...' })
+    .pressSequentially('pan')
+  await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('pan')
+
+  // Then one Back goes to the Pantry, not to "pa"
+  await page.goBack()
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/')
+})
+
 test('user sees one line above the recipe search row, and never two lines together', async ({
   page,
   request,

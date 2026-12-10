@@ -38,6 +38,7 @@ export default defineConfig({
           items: [
             { label: 'Filter Pipeline', slug: 'patterns/filter-pipeline' },
             { label: 'List Toolbars', slug: 'patterns/list-toolbars' },
+            { label: 'Search', slug: 'patterns/search' },
             {
               label: 'Detail Page Top Bar',
               slug: 'patterns/detail-page-top-bar',

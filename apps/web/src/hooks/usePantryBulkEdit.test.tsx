@@ -167,6 +167,12 @@ describe('Esc in Select mode', APP_TEST_TIMEOUT, () => {
     expect(selectBar()).not.toBeNull()
   })
 
+  it('the Safari Esc that ends a composition (keyCode 229) does not end Select mode', async () => {
+    await startSelectMode()
+    fireEvent.keyDown(document.body, { key: 'Escape', keyCode: 229 })
+    expect(selectBar()).not.toBeNull()
+  })
+
   it('user who presses Cancel gets the focus on the Select toggle', async () => {
     const user = await startSelectMode()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))

@@ -1,4 +1,4 @@
-import type { KeyboardEvent, RefObject } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
 
 /**
  * Enter submits a form (design guide, *Patterns › Forms*, *Enter submits
@@ -33,12 +33,45 @@ interface KeyLike {
   nativeEvent: { isComposing: boolean }
 }
 
+/** The fields of a native key event `isComposingKey` reads. */
+interface NativeKeyLike {
+  keyCode: number
+  isComposing: boolean
+}
+
 /**
  * True while an IME (Zhuyin, Pinyin) composes. Safari sends `keyCode` 229
- * and no `isComposing` for the Enter that ends the composition.
+ * and no `isComposing` for the Enter or Escape that ends the composition.
+ * Takes a React key event or a native one (a Radix `onEscapeKeyDown`, a
+ * `document` listener).
  */
-export function isComposingKey(e: KeyLike): boolean {
-  return e.nativeEvent.isComposing || e.keyCode === 229
+export function isComposingKey(
+  e: Pick<KeyLike, 'keyCode' | 'nativeEvent'> | NativeKeyLike,
+): boolean {
+  const composing =
+    'nativeEvent' in e ? e.nativeEvent.isComposing : e.isComposing
+  return composing || e.keyCode === 229
+}
+
+/**
+ * The `onEscapeKeyDown` of a Radix layer (Dialog, AlertDialog, Popover).
+ * Radix listens for Escape on the `document` in the capture phase, so it
+ * gets the key before the focused field. An Escape pressed while an IME
+ * composes only cancels the composition: this marks it as used
+ * (`preventDefault`), so the layer stays open, and does not call `handler`.
+ * Any other Escape goes to `handler`, the caller's own `onEscapeKeyDown`.
+ * The `components/ui` wrappers use it, so no dialog needs its own guard.
+ */
+export function ignoreEscapeWhileComposing(
+  handler: ((event: KeyboardEvent) => void) | undefined,
+) {
+  return (event: KeyboardEvent) => {
+    if (isComposingKey(event)) {
+      event.preventDefault()
+      return
+    }
+    handler?.(event)
+  }
 }
 
 /** Ctrl+Enter or ⌘+Enter, with no Shift or Alt, and not from an IME. */
@@ -116,7 +149,7 @@ export function submitFormLikeEnter(form: HTMLFormElement | null): boolean {
  * running) is not clicked, and the focus goes back to the field.
  */
 export function pressOnEnter(buttonRef: RefObject<HTMLButtonElement | null>) {
-  return (e: KeyboardEvent<HTMLElement>) => {
+  return (e: ReactKeyboardEvent<HTMLElement>) => {
     if (e.key !== 'Enter' || e.defaultPrevented || isComposingKey(e)) return
     const target = e.target
     const fromInput =

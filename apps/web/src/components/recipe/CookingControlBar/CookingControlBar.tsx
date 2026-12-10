@@ -6,10 +6,10 @@ import {
   ChevronsUpDown,
   Plus,
   Search,
-  X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,7 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
 import { useRecipes } from '@/hooks/useRecipes'
 import { rowNameEquals } from '@/lib/catalogNameRows'
 import { Route } from '@/routes/cooking'
@@ -72,6 +71,10 @@ export function CookingControlBar({
   ) => {
     navigate({
       to: '/cooking',
+      // Typing in the search replaces the history entry, like every search
+      // (design guide, *Patterns › Search*): Back leaves the page, it does
+      // not walk back one letter at a time
+      ...(updates.q !== undefined ? { replace: true } : {}),
       search: (prev) => ({
         sort: (updates.sort ?? prev.sort ?? 'recent') as
           | 'name'
@@ -201,49 +204,29 @@ export function CookingControlBar({
       {searchVisible && <SubrowLine />}
       {searchVisible && (
         <div className="flex items-center gap-2 px-3">
-          <Input
-            placeholder={t('cookingControlBar.searchPlaceholder')}
+          {/* `SearchInput` (design guide, *Patterns › Search*): Escape
+              clears the text and keeps the row open, the × button clears,
+              and Enter opens New recipe. A key pressed while an IME
+              composes is the IME's, and the list filters only on the
+              picked characters. */}
+          <SearchInput
+            label={t('cookingControlBar.searchPlaceholder')}
             value={q}
-            onChange={(e) => setParam({ q: e.target.value })}
-            onKeyDown={(e) => {
-              // A key that comes while the IME composes belongs to the IME:
-              // Enter picks the characters and Escape cancels them. Neither
-              // may open New recipe or clear the search. Safari sends
-              // keyCode 229 and no isComposing for the Enter that ends the
-              // composition (the same guard as `ItemListToolbar`)
-              if (e.nativeEvent.isComposing || e.keyCode === 229) return
-              if (e.key === 'Escape') {
-                setParam({ q: '' })
-                // Escape clears query but keeps row open (per design)
-              }
-              if (e.key === 'Enter' && q.trim() && !hasExactTitleMatch) {
-                onCreateRecipe?.(q.trim())
-              }
+            onValueChange={(text) => setParam({ q: text })}
+            onEnter={() => {
+              if (q.trim() && !hasExactTitleMatch) onCreateRecipe?.(q.trim())
             }}
-            className="h-auto flex-1 border-none bg-transparent py-2 text-sm shadow-none"
+            className="flex-1"
             autoFocus
           />
-          {q && (
-            <>
-              <Button
-                size="icon"
-                variant="neutral-ghost"
-                className="h-6 w-6 shrink-0"
-                aria-label={t('itemListToolbar.clearSearch')}
-                onClick={() => setParam({ q: '' })}
-              >
-                <X />
-              </Button>
-              {!hasExactTitleMatch && onCreateRecipe && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => onCreateRecipe?.(q.trim())}
-                >
-                  <Plus /> {t('itemListToolbar.create')}
-                </Button>
-              )}
-            </>
+          {q && !hasExactTitleMatch && onCreateRecipe && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => onCreateRecipe?.(q.trim())}
+            >
+              <Plus /> {t('itemListToolbar.create')}
+            </Button>
           )}
         </div>
       )}

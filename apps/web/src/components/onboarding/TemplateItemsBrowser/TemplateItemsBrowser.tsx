@@ -2,10 +2,10 @@ import { ArrowLeft, Check, Filter, Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemFilters } from '@/components/item/ItemFilters'
+import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   type TemplateTag,
   templateItems,
@@ -321,27 +321,14 @@ export function TemplateItemsBrowser({
         <>
           <SubrowLine />
           <div className="flex items-center gap-2 px-3">
-            <Input
-              placeholder={t('onboarding.itemsBrowser.searchPlaceholder')}
+            {/* Escape clears the text, × clears, and an IME key is the
+                IME's (`SearchInput`, design guide *Patterns › Search*) */}
+            <SearchInput
+              label={t('onboarding.itemsBrowser.searchPlaceholder')}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setSearch('')
-              }}
-              className="border-none shadow-none bg-transparent h-auto py-2 text-sm"
+              onValueChange={setSearch}
               autoFocus
             />
-            {search && (
-              <Button
-                size="icon"
-                variant="neutral-ghost"
-                className="h-6 w-6 shrink-0"
-                onClick={() => setSearch('')}
-                aria-label={t('itemListToolbar.clearSearch')}
-              >
-                <X />
-              </Button>
-            )}
           </div>
         </>
       )}

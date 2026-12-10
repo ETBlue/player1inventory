@@ -109,14 +109,25 @@ export function namesWithLegacyName(
 }
 
 /**
- * `true` when any name contains `query`, ignoring case. An empty query matches
+ * `true` when any name contains `query`, compared through `searchText` (case,
+ * width and spaces at the ends do not count). An empty query matches
  * every row, also a row with no name, the same as `''.includes('')`. Some list
  * pages call this without checking for an empty query first.
  */
 export function namesInclude(names: MaybeNames, query: string): boolean {
-  const q = query.toLowerCase()
+  const q = searchText(query)
   if (q === '') return true
-  return valuesOf(names).some((value) => value.toLowerCase().includes(q))
+  return valuesOf(names).some((value) => searchText(value).includes(q))
+}
+
+/**
+ * A text as search compares it (design guide, *Patterns › Search*): spaces
+ * at the ends dropped, full-width letters and digits made half-width (NFKC,
+ * so ｍｉｌｋ is milk and ２ is 2), and lower case. Every search of names
+ * goes through it, so every search field matches the same way.
+ */
+export function searchText(text: string): string {
+  return text.normalize('NFKC').trim().toLowerCase()
 }
 
 /**

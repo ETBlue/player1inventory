@@ -1276,6 +1276,67 @@ describe('Use (Cooking) Page', () => {
       expect(await screen.findByRole('dialog')).toBeInTheDocument()
     })
 
+    it('user can type a search without adding a history entry per letter', async () => {
+      // Given the search row open
+      await createRecipe({ name: 'Pasta Dinner' })
+      const router = renderPage()
+      await waitFor(() => screen.getByText('Pasta Dinner'))
+      await userEvent.click(
+        screen.getByRole('button', { name: /toggle search/i }),
+      )
+      const before = router.history.length
+
+      // When the person types three letters
+      await userEvent.type(
+        screen.getByRole('textbox', { name: /search recipes/i }),
+        'pas',
+      )
+
+      // Then the URL holds the text, and Back still leaves the page
+      await waitFor(() =>
+        expect(router.state.location.search).toMatchObject({ q: 'pas' }),
+      )
+      expect(router.history.length).toBe(before)
+    })
+
+    it('user sees the recipe list stay while an IME composes, and filter on the picked characters', async () => {
+      // Given two recipes, and the search row open
+      await createRecipe({ name: 'Pasta Dinner' })
+      await createRecipe({ name: '披薩' })
+      const router = renderPage()
+      await waitFor(() => screen.getByText('Pasta Dinner'))
+      await userEvent.click(
+        screen.getByRole('button', { name: /toggle search/i }),
+      )
+      const search = screen.getByRole('textbox', { name: /search recipes/i })
+
+      // When Zhuyin composes ㄆㄧ (no recipe has it)
+      fireEvent.compositionStart(search)
+      fireEvent.change(search, { target: { value: 'ㄆㄧ' } })
+
+      // Then the list does not empty out under the half-composed text, and
+      // the URL keeps no half-composed text (wait: the URL write is async)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(router.state.location.search).toMatchObject({ q: '' })
+      expect(screen.getByText('Pasta Dinner')).toBeInTheDocument()
+      expect(screen.getByText('披薩')).toBeInTheDocument()
+
+      // When the person picks 披
+      fireEvent.change(search, { target: { value: '披' } })
+      fireEvent.compositionEnd(search)
+
+      // Then the list filters on it
+      await waitFor(() =>
+        expect(screen.queryByText('Pasta Dinner')).not.toBeInTheDocument(),
+      )
+      // (the match is highlighted, so the name is split over two elements)
+      expect(
+        screen.getByText(
+          (_, el) => el?.tagName === 'A' && el.textContent === '披薩',
+        ),
+      ).toBeInTheDocument()
+    })
+
     it('user can filter recipes by title', async () => {
       // Given two recipes
       await createRecipe({ name: 'Pasta Dinner' })
