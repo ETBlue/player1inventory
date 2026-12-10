@@ -34,8 +34,8 @@ export interface Item {
   // most 1000 code points. Optional, non-indexed. Until Dexie v24 and the
   // notes plan PR 5 this text was `note`; the v24 upgrade moves it, and
   // `withItemNames` (apps/web/src/lib/catalogRows.ts) still reads an old
-  // `note` from a seed or an old backup. The server keeps a `note` mirror
-  // for old bundles until notes PR 8. New code never writes `note`.
+  // `note` from a seed or an old backup. The server dropped its `note`
+  // mirror in notes PR 8. New code never writes `note`.
   description?: string
   tagIds: string[]
   vendorIds?: string[]

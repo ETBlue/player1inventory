@@ -124,12 +124,6 @@ export interface RequestCache {
    * inside one request.
    */
   accountNames?: AccountNameCache
-  /**
-   * True once this request printed its `item-note-use` line
-   * (`logItemNoteUse`, lib/itemNoteUse.ts, notes plan PR 1). Not cleared
-   * between mutation fields: one line per request.
-   */
-  itemNoteUseLogged?: boolean
 }
 
 /** See `RequestCache.accountNames`. */

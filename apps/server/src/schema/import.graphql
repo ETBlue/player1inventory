@@ -24,10 +24,9 @@ input ItemInput {
   # Both optional, and both must be here or a cloud backup silently drops them
   # on restore (issue #335).
   wikidataUrl: String
-  # The old name of `description` (notes design 5.1a). An old backup sends
-  # only `note`; `description` wins when both are sent. Both columns get the
-  # text. No length check here (decision D5: an old note may be long).
-  note: String
+  # No length check here (decision D5: an old item text may be long). The
+  # old name `note` was removed in notes PR 8; the web reads an old file's
+  # `note` and sends it here.
   description: String
   tagIds: [String!]!
   vendorIds: [String!]

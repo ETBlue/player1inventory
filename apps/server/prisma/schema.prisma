@@ -118,14 +118,12 @@ model Item {
   names                Json           @default("{}")
   // What this row is, in the words of the people who may edit its name
   // (design 2026-12-07, descriptions and notes, D1 and D4). Plain text, at most
-  // 1000 code points (cleanText). Until notes PR 8 every writer also writes
-  // `note`, the mirror for old web bundles (itemDescriptionForWrite).
+  // 1000 code points (cleanText). Its old mirror column `note` was dropped in
+  // notes PR 8 (migration 20261213000000_drop_item_note).
   description          String?
   // Full URL to the Wikidata entity. Optional, non-indexed. Mirrors the local
   // Dexie `Item` (packages/types/src/index.ts) so the two data modes match.
   wikidataUrl          String?
-  // Free-text note about the item. Optional, non-indexed.
-  note                 String?
   // Mirrors of mirrorName(packageUnitNames) and mirrorName(measurementUnitNames)
   // for old web bundles; NULL when the map is empty. The cleanup PR removes them.
   packageUnit          String?

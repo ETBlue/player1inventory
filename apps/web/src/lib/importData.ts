@@ -1396,10 +1396,11 @@ export interface ImportSession {
 // WHAT IT DOES NOT CATCH: an OPTIONAL key going missing. `ItemInputShape` is a
 // mapped type over `keyof ItemInput`, and a mapped type keeps an optional key
 // optional, so dropping one is still a valid value of the type. Measured
-// 2026-10-08 (issue #335): with the `note` line below deleted,
+// 2026-10-08 (issue #335): with the `note` line below deleted (it is
+// `description` since notes PR 5; `ItemInput.note` was removed in notes PR 8),
 // `npx tsc -p tsconfig.app.json --noEmit` exits **0 with zero errors**. The
 // annotation catches an extra key and a missing REQUIRED key. For `wikidataUrl`
-// and `note` — both optional on `ItemInput` — UNIT TESTS ARE THE ONLY GUARD:
+// and the description — both optional on `ItemInput` — UNIT TESTS ARE THE ONLY GUARD:
 // `user can restore a cloud backup that keeps an item's note and wikidata URL`
 // and `toItemInput leaves note and wikidataUrl undefined when the backup has
 // neither`, in importData.test.ts. The same mutation turns both of those RED.
@@ -1443,8 +1444,8 @@ export function toItemInput(item: Record<string, unknown>): ItemInputShape {
     wikidataUrl: item.wikidataUrl as string | undefined,
     // `description`, read as `description ?? note` (an old file has only
     // `note`, T8), and only when the row has the key (T7). `note` itself is
-    // never sent (notes plan PR 5): the server keeps it only as a mirror for
-    // old bundles.
+    // never sent (notes plan PR 5): the server has no `ItemInput.note` since
+    // notes PR 8, so sending it would refuse the whole batch.
     ...descriptionImportField(item, true),
     tagIds: (item.tagIds ?? []) as string[],
     vendorIds:

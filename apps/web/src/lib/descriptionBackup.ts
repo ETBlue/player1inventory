@@ -30,8 +30,9 @@ function descriptionOf(
 ): string | null | undefined {
   if ('description' in row) {
     const value = row.description
-    // An item of a cloud file has `description: null` and, until notes PR
-    // 8, a mirror `note` with the same text; `description` wins.
+    // An item of a cloud file has `description`. A cloud file written before
+    // notes PR 8 may also have a mirror `note` with the same text;
+    // `description` wins.
     return typeof value === 'string' ? value : null
   }
   if (item && 'note' in row) {
@@ -43,7 +44,8 @@ function descriptionOf(
 /**
  * The `description` field of an import INPUT (`ItemInput`, `VendorInput`, …):
  * absent when the row has no key, so the server keeps the stored text on an
- * upsert (T7). Items never send `note`.
+ * upsert (T7). Items never send `note`: an old file's `note` is sent as
+ * `description`, and the server has no `ItemInput.note` since notes PR 8.
  */
 export function descriptionImportField(
   row: Record<string, unknown>,

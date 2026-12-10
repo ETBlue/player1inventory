@@ -362,8 +362,8 @@ async function withNameUpdate<T extends object>(
 
 // ── Descriptions on an update (notes design 2026-12-07, C2, D5) ──
 //
-// The local twin of the server's `descriptionForWrite` /
-// `itemDescriptionForWrite` (`apps/server/src/lib/longText.ts`):
+// The local twin of the server's `descriptionForWrite`
+// (`apps/server/src/lib/longText.ts`):
 //
 // | `description` in the update | Stored |
 // |---|---|

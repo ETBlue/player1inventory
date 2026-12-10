@@ -187,7 +187,7 @@ function seed(callerRole: HouseholdRole) {
       targetUnit: 'package',
       expirationMode: 'disabled',
       consumable: true,
-      note: null,
+      description: null,
       packageUnit: 'bottle',
       packageUnitNames: { en: 'bottle', tw: '瓶' },
       measurementUnit: 'ml',
@@ -254,9 +254,9 @@ const cases: ModelCase[] = [
     updateField: 'updateItem',
     update: `mutation ${UPDATE_VARS} { updateItem(id: $id, input: { name: $name, names: $names }) ${FIELDS} }`,
     other: {
-      query: `mutation { updateItem(id: "item-1", input: { note: "fresh" }) ${FIELDS} }`,
+      query: `mutation { updateItem(id: "item-1", input: { description: "fresh" }) ${FIELDS} }`,
       field: 'updateItem',
-      changed: (row) => expect(row.note).toBe('fresh'),
+      changed: (row) => expect(row.description).toBe('fresh'),
     },
   },
   {
@@ -635,7 +635,7 @@ describe('catalog names: the units of an item', () => {
 
     // When today's Info tab saves the item: it always sends the name and both units
     const result = await exec(
-      `mutation { updateItem(id: "item-1", input: { name: "牛奶", packageUnit: "瓶", measurementUnit: "毫升", note: "x" }) ${UNIT_FIELDS} }`,
+      `mutation { updateItem(id: "item-1", input: { name: "牛奶", packageUnit: "瓶", measurementUnit: "毫升", description: "x" }) ${UNIT_FIELDS} }`,
     )
 
     // Then every mirror is still the TW value, and the maps are unchanged
@@ -707,7 +707,7 @@ describe('catalog names: the units of an item', () => {
 
   it('an update that does not send a unit leaves both units alone', async () => {
     const result = await exec(
-      `mutation { updateItem(id: "item-1", input: { note: "x" }) ${UNIT_FIELDS} }`,
+      `mutation { updateItem(id: "item-1", input: { description: "x" }) ${UNIT_FIELDS} }`,
     )
 
     expect(result.errors).toBeUndefined()

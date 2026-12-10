@@ -354,13 +354,13 @@ describe('the answer spreads into a Prisma data object', () => {
 
   it('an update gets an answer that may be undefined', () => {
     const data: Prisma.ItemUpdateInput = {
-      note: 'n',
+      description: 'n',
       ...namesForWrite({ name: undefined }),
       ...unitNamesForWrite('packageUnit', { names: [] }),
       ...unitNamesForWrite('measurementUnit', { name: 'mL' }),
     }
     expect(data).toEqual({
-      note: 'n',
+      description: 'n',
       packageUnitNames: {},
       packageUnit: null,
       measurementUnitNames: { en: 'mL' },

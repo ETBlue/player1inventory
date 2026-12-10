@@ -127,7 +127,7 @@ function makeItem(overrides: Partial<{
     expirationThreshold: null,
     expirationMode: 'disabled',
     wikidataUrl: null,
-    note: null,
+    description: null,
     userId: overrides.userId ?? 'user_test123',
     createdAt: now,
     updatedAt: now,
@@ -562,10 +562,11 @@ describe('Item resolvers', () => {
   })
 })
 
-// ─── note and wikidataUrl (issue #335) ───────────────────────────────────────
+// ─── description and wikidataUrl (issue #335) ───────────────────────────────
 //
-// Both are nullable TEXT columns on `Item`, added by
-// 20261008000000_add_item_note_and_wikidata_url. Before that the cloud schema
+// Both are nullable TEXT columns on `Item`. Issue #335 added `wikidataUrl` and
+// `note` (20261008000000_add_item_note_and_wikidata_url); notes PR 1 added
+// `description`, and notes PR 8 dropped `note`. Before #335 the cloud schema
 // declared neither, so typing either one on the Info tab made the whole save
 // fail with a GraphQL validation error.
 //
@@ -574,14 +575,11 @@ describe('Item resolvers', () => {
 // recorders whose resolved value is fixed by the test, so a read-back
 // assertion alone would pass against a resolver that dropped the field.
 
-describe('Item note and wikidataUrl', () => {
-  it('user can save a note and a Wikidata URL on a new item', async () => {
+describe('Item description and wikidataUrl', () => {
+  it('user can save a description and a Wikidata URL on a new item', async () => {
     // Given a create whose resolved row echoes what the resolver asked for
     const item = {
       ...makeItem({ name: 'Milk' }),
-      note: 'buy the 500g pack',
-      // The mirror (notes PR 1): both columns hold the text, and GraphQL
-      // `note` reads `description`.
       description: 'buy the 500g pack',
       wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
     }
@@ -591,12 +589,12 @@ describe('Item note and wikidataUrl', () => {
     // When the user creates an item with both fields filled in
     const result = await execOp(
       `mutation CreateItem($input: CreateItemInput!) {
-        createItem(input: $input) { id note wikidataUrl }
+        createItem(input: $input) { id description wikidataUrl }
       }`,
       {
         input: {
           name: 'Milk',
-          note: 'buy the 500g pack',
+          description: 'buy the 500g pack',
           wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
         },
       },
@@ -605,17 +603,18 @@ describe('Item note and wikidataUrl', () => {
     // Then both reach Prisma, and both come back out through `toGraphQL`
     expect(result?.errors).toBeUndefined()
     const data = mockPrisma.item.create.mock.calls[0][0].data
-    expect(data.note).toBe('buy the 500g pack')
     expect(data.description).toBe('buy the 500g pack')
+    // Notes PR 8: the `note` column is gone, so nothing writes it.
+    expect(Object.keys(data)).not.toContain('note')
     expect(data.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q8495')
     expect(result?.data?.createItem).toMatchObject({
-      note: 'buy the 500g pack',
+      description: 'buy the 500g pack',
       wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
     })
   })
 
   it('createItem stores NULL, never an empty string, when neither field is given', async () => {
-    // Given a create of an item with no note and no Wikidata URL
+    // Given a create of an item with no description and no Wikidata URL
     const item = makeItem({ name: 'Flour' })
     mockPrisma.item.create.mockResolvedValue(item)
     mockPrisma.item.findUniqueOrThrow.mockResolvedValue(item)
@@ -623,7 +622,7 @@ describe('Item note and wikidataUrl', () => {
     // When the user creates it without those two fields
     const result = await execOp(
       `mutation CreateItem($input: CreateItemInput!) {
-        createItem(input: $input) { id note wikidataUrl }
+        createItem(input: $input) { id description wikidataUrl }
       }`,
       { input: { name: 'Flour' } },
     )
@@ -633,17 +632,16 @@ describe('Item note and wikidataUrl', () => {
     // and local mode stores "no note" as an absent optional field.
     expect(result?.errors).toBeUndefined()
     const data = mockPrisma.item.create.mock.calls[0][0].data
-    expect(data.note).toBeUndefined()
+    expect(data.description).toBeUndefined()
     expect(data.wikidataUrl).toBeUndefined()
-    expect(result?.data?.createItem).toMatchObject({ note: null, wikidataUrl: null })
+    expect(result?.data?.createItem).toMatchObject({ description: null, wikidataUrl: null })
   })
 
-  it('user can save a note and a Wikidata URL on an existing item', async () => {
+  it('user can save a description and a Wikidata URL on an existing item', async () => {
     // Given an existing item with neither field set
     const existing = makeItem({ id: 'item_1', name: 'Oil' })
     const updated = {
       ...makeItem({ id: 'item_1', name: 'Oil' }),
-      note: 'the glass bottle one',
       description: 'the glass bottle one',
       wikidataUrl: 'https://www.wikidata.org/wiki/Q37562',
     }
@@ -654,12 +652,12 @@ describe('Item note and wikidataUrl', () => {
     // When the user fills both in on the Info tab
     const result = await execOp(
       `mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
-        updateItem(id: $id, input: $input) { id note wikidataUrl }
+        updateItem(id: $id, input: $input) { id description wikidataUrl }
       }`,
       {
         id: 'item_1',
         input: {
-          note: 'the glass bottle one',
+          description: 'the glass bottle one',
           wikidataUrl: 'https://www.wikidata.org/wiki/Q37562',
         },
       },
@@ -668,20 +666,20 @@ describe('Item note and wikidataUrl', () => {
     // Then `buildItemUpdateData` puts both in the update payload
     expect(result?.errors).toBeUndefined()
     const data = mockPrisma.item.update.mock.calls[0][0].data
-    expect(data.note).toBe('the glass bottle one')
     expect(data.description).toBe('the glass bottle one')
+    expect(Object.keys(data)).not.toContain('note')
     expect(data.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q37562')
     expect(result?.data?.updateItem).toMatchObject({
-      note: 'the glass bottle one',
+      description: 'the glass bottle one',
       wikidataUrl: 'https://www.wikidata.org/wiki/Q37562',
     })
   })
 
-  it('user can clear a note and a Wikidata URL by sending null', async () => {
+  it('user can clear a description and a Wikidata URL by sending null', async () => {
     // Given an item that already carries both
     const existing = {
       ...makeItem({ id: 'item_1' }),
-      note: 'old note',
+      description: 'old note',
       wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
     }
     const updated = makeItem({ id: 'item_1' })
@@ -692,18 +690,18 @@ describe('Item note and wikidataUrl', () => {
     // When the user empties both fields, so the client sends explicit nulls
     const result = await execOp(
       `mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
-        updateItem(id: $id, input: $input) { id note wikidataUrl }
+        updateItem(id: $id, input: $input) { id description wikidataUrl }
       }`,
-      { id: 'item_1', input: { note: null, wikidataUrl: null } },
+      { id: 'item_1', input: { description: null, wikidataUrl: null } },
     )
 
     // Then the nulls reach Prisma and clear the columns. Coercing them to
     // `undefined` — which is what `strOr` does, and what every other optional
     // field in `buildItemUpdateData` wants — would mean "leave it alone", and
-    // the user could never remove a note once saved.
+    // the user could never remove a description once saved.
     expect(result?.errors).toBeUndefined()
     const data = mockPrisma.item.update.mock.calls[0][0].data
-    expect(data.note).toBeNull()
+    expect(data.description).toBeNull()
     expect(data.wikidataUrl).toBeNull()
   })
 
@@ -834,7 +832,7 @@ describe('Item note and wikidataUrl', () => {
   })
 
   it('updateItem names neither column when the input omits both', async () => {
-    // Given an item whose note must survive an unrelated rename
+    // Given an item whose description must survive an unrelated rename
     const existing = makeItem({ id: 'item_1', name: 'Oil' })
     const updated = makeItem({ id: 'item_1', name: 'Olive Oil' })
     mockPrisma.item.findFirst.mockResolvedValue(existing)
@@ -850,10 +848,10 @@ describe('Item note and wikidataUrl', () => {
     )
 
     // Then neither key appears in the update payload at all, so an existing
-    // note is left alone instead of being overwritten with NULL
+    // description is left alone instead of being overwritten with NULL
     expect(result?.errors).toBeUndefined()
     const data = mockPrisma.item.update.mock.calls[0][0].data
-    expect('note' in data).toBe(false)
+    expect('description' in data).toBe(false)
     expect('wikidataUrl' in data).toBe(false)
   })
 })

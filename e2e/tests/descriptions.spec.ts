@@ -28,10 +28,11 @@ import { makeGql } from '../utils/cloud'
 //   line break).
 // - Test 2: the member's field must be read only AND show the text, so a
 //   page that hid the field, or let a member type, fails.
-// - Test 3: the item has its text only in the OLD `note` field (local: a row
-//   with `note` and no `description`; cloud: written by an old bundle through
-//   `updateItem(note:)`). Only the reader that takes `description ?? note`
-//   (local) or the server mirror (cloud) shows it as the Description.
+// - Test 3, local only: the item has its text only in the OLD `note` field (a
+//   Dexie row with `note` and no `description`). Only the reader that takes
+//   `description ?? note` shows it as the Description. Cloud has no old note
+//   since notes PR 8 (#589): `Item.note` and the `note` inputs are gone, and
+//   a request that sends one fails validation.
 
 const MEMBER = `${E2E_SECOND_USER_ID}-descriptions-member`
 const HOME = 'HOME'
@@ -256,37 +257,33 @@ test("user sees an item's old note as its Description", async ({
   request,
   baseURL,
 }) => {
+  test.skip(
+    isCloud(baseURL),
+    'Cloud has no item note since notes PR 8 (#589): the server refuses `note`',
+  )
   await seed(page, request, baseURL)
-  if (isCloud(baseURL)) {
-    // An old bundle writes `note`; the server mirrors it to `description`
-    await makeGql(request)(
-      `mutation ($id: ID!) { updateItem(id: $id, input: { note: "Lactose-free for Mia" }) { id } }`,
-      { id: MILK },
-    )
-  } else {
-    // A row as an old app left it: `note` and no `description`
-    await page.evaluate(async (id) => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const req = indexedDB.open('Player1Inventory')
-        req.onsuccess = () => resolve(req.result)
-        req.onerror = () => reject(req.error)
-      })
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction('items', 'readwrite')
-        const store = tx.objectStore('items')
-        const get = store.get(id)
-        get.onsuccess = () => {
-          const row = { ...get.result, note: 'Lactose-free for Mia' }
-          delete row.description
-          store.put(row)
-        }
-        tx.oncomplete = () => resolve()
-        tx.onerror = () => reject(tx.error)
-        tx.onabort = () => reject(tx.error)
-      })
-      db.close()
-    }, MILK)
-  }
+  // A row as an old app left it: `note` and no `description`
+  await page.evaluate(async (id) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('Player1Inventory')
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('items', 'readwrite')
+      const store = tx.objectStore('items')
+      const get = store.get(id)
+      get.onsuccess = () => {
+        const row = { ...get.result, note: 'Lactose-free for Mia' }
+        delete row.description
+        store.put(row)
+      }
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+      tx.onabort = () => reject(tx.error)
+    })
+    db.close()
+  }, MILK)
 
   // When the user opens the item's Info tab
   await page.goto(`/items/${MILK}`)
