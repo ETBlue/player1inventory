@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeCard } from '.'
@@ -159,5 +159,30 @@ describe('ThemeCard', () => {
     expect(systemButton.className).not.toContain(
       'bg-importance-neutral-background',
     )
+  })
+
+  it('user sees the chosen theme marked as pressed, for screen readers too', () => {
+    // Given dark preference
+    vi.mocked(useTheme).mockReturnValue({
+      preference: 'dark',
+      theme: 'dark',
+      setPreference: vi.fn(),
+    })
+
+    // When the card is rendered
+    render(<ThemeCard />)
+
+    // Then the three buttons are one group named Theme, and only Dark is pressed
+    const group = screen.getByRole('group', { name: 'Theme' })
+    expect(within(group).getByRole('button', { name: 'Dark' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(
+      within(group).getByRole('button', { name: 'Light' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      within(group).getByRole('button', { name: 'System' }),
+    ).toHaveAttribute('aria-pressed', 'false')
   })
 })
