@@ -28,7 +28,7 @@ food and health questions with a source.
 | household owner (new or existing household) | to add common Taiwan items and stores from a template, already linked to stores and nutrients | skip hours of typing and linking |
 | household owner | each store to carry its website, its online shop and its store list | let my AI agent check a product, find the nearest store, or compare buying online and in a store, without a web search |
 | household owner | each item to list its nutrients (成分), with the source that shows them | ask an AI agent "what is good for my digestion among the low-stock goods?" and get an answer that cites a source |
-| household owner with a health condition | to filter my items by an effect (功效), for example "Inflammatory markers ↓", see how strong the evidence is, and know which items were hidden because they may raise it | choose what to cook, eat and buy for my own health |
+| household owner with a health condition | to filter my items by an effect (功效), for example "Inflammatory markers ↓", see how strong the evidence is, and see apart the items that both lower and raise it, with the reason | choose what to cook, eat and buy for my own health |
 | household owner | to ask my AI agent for a shopping list based on one or more effects | shop for my own food choices in one step |
 | local mode user | the template, the "Missing names" page, nutrients and effects offline | use them without an account |
 | app coder (also an AI agent) | one review list that every kind of suggestion goes through, and one link shape for every entity | add the later routes (AI item creation, API key) without new tables or new fields |
@@ -44,7 +44,7 @@ food and health questions with a source.
 | Vendor › Info tab | name and description | also a list of links, each with a kind: website, online shop, store list |
 | Settings › Nutrients, Settings › Effects (new, phase 3) | composition is a tag type the person keeps by hand | two lists. The built-in nutrients and effects come with the app, cite their sources, and nobody can edit them. A manager can make a household version of a built-in row (for newer science) and restore the built-in value at any time. A household can also add its own nutrients and effects |
 | Item › Nutrients tab (new, phase 3) | none | the item's nutrients, each with the source that shows it, and the effects they bring (derived, never typed) |
-| Pantry and the other item lists › Filters (phase 3) | tags, vendors, recipes, consumable, tracking unit | also "Effects": for example "Inflammatory markers ↓" lists the items with a nutrient that lowers them and hides the items that raise them. Each badge shows the evidence level, and a line counts the items per level. A caution line says it is not medical advice |
+| Pantry and the other item lists › Filters (phase 3) | tags, vendors, recipes, consumable, tracking unit | also "Effects": for example "Inflammatory markers ↓" lists the items with a nutrient that lowers them and hides the items that only raise them. Items that do both are shown in a "Both ways" section, with a line that names the nutrient that lowers and the one that raises. Each badge shows the evidence level, and a line counts the items per level. A caution line says it is not medical advice |
 | The person's AI agent (cloud) | reads locations, vendors, carts and shopping needs; sees no item tags, no links, no nutrients | also reads tags, links, nutrients and effects (with direction, evidence level and sources, and whether a value is built in or a household version), the rows with missing names, the items by effect; sends name suggestions |
 
 ## 3. What the developer gets
@@ -868,7 +868,7 @@ item at once.
 
 **The `‼️` marks** (owner answer Q12). The owner's marks meant "this may raise
 inflammation". The effect filter now does this job for everyone, with a source:
-"Inflammatory markers ↓" lists what lowers them and hides what raises them (section 10.11). So no personal "My food choices" tag type
+"Inflammatory markers ↓" lists what lowers them, hides what only raises them, and shows apart what does both (section 10.11). So no personal "My food choices" tag type
 is needed for the marks. The product reason, in short: the owner lives with a gut condition
 and looks for foods that lower inflammation; another person may look for another effect. The
 design does not store anything about a person's health.
@@ -1582,7 +1582,6 @@ input EffectPick {
   effectRef: ID!
   direction: EffectDirection!
   minEvidence: EvidenceLevel    # section 10.11; absent = every level
-  includeBothWays: Boolean      # section 10.11; default false
 }
 
 extend type Query {
@@ -1591,6 +1590,13 @@ extend type Query {
   referenceVersion: Int!        # REFERENCE_VERSION of the server's built-in data
   # member; stock fields only for locations the caller may read (viewer).
   itemsByEffect(picks: [EffectPick!]!, locationId: ID): ItemsByEffectResult!
+}
+
+type ItemsByEffectResult {
+  main: [ItemEffectMatch!]!          # section 10.11.1
+  bothWays: [ItemEffectMatch!]!      # each with its lowering AND raising links
+  mainCountsByLevel: [EvidenceCount!]!
+  hiddenCount: Int!
 }
 
 extend type Mutation {
@@ -1780,43 +1786,109 @@ an effect and a direction: "Inflammatory markers ↓" or "Inflammatory markers �
 between the choices of the axis, AND with the other axes (`matchesFilterConfig` rule). So it
 is in Pantry, Shopping and the Settings Items tabs, wherever the toolbar is.
 
-#### 10.11.1 The exact rule (Q20, third round)
+#### 10.11.1 The exact rule (Q20 and Q22)
 
-Owner answer Q20: "when a list is filtered by 'inflammation ↓', items that RAISE inflammation
-are hidden."
+Owner answer Q20 (third round): "when a list is filtered by 'inflammation ↓', items that
+RAISE inflammation are hidden." Owner answer Q22 (fourth round, 2026-12-10): an item that
+both lowers AND raises the filtered effect is NOT simply hidden. It is shown apart, with an
+explanation of why it is there: which nutrient lowers, which raises.
 
-| The person picks | An item is KEPT when | An item is HIDDEN when |
-|---|---|---|
-| "E ↓" | `lowers(item, E)` is not empty AND `raises(item, E)` is empty | it has no lowering link, OR it has any raising link (also when it ALSO has a lowering one) |
-| "E ↑" (to find what to avoid) | `raises(item, E)` is not empty, whatever `lowers` holds | it has no raising link |
-| "E ↓" and "E ↑" together | the union of the two rows above | – |
-| several effects | the item passes at least one pick (OR, as for tags) | – |
+So each effect pick sorts every item into one of three groups:
 
-An item with no nutrients, or with nutrients that have no link to E, is never kept by an
+| The person picks | **Main list** | **"Both ways" section** | **Hidden** |
+|---|---|---|---|
+| "E ↓" | `lowers(item, E)` is not empty AND `raises(item, E)` is empty | `lowers(item, E)` is not empty AND `raises(item, E)` is not empty | no lowering link (this includes an item that only raises E) |
+| "E ↑" (to find what to avoid) | `raises(item, E)` is not empty AND `lowers(item, E)` is empty | both are not empty | no raising link |
+
+| More than one pick | Rule |
+|---|---|
+| "E ↓" and "E ↑" together | an item with both directions is in the "Both ways" section once, not twice |
+| several effects (OR, as for tags) | an item is in the main list when it is in the main list of at least ONE pick. Else it is in the "Both ways" section when it is "both ways" for at least one pick. Else it is hidden |
+| the effect axis and the other axes (AND) | the other axes filter first; the effect axis then sorts what is left into the three groups |
+
+An item with no nutrients, or with nutrients that have no link to E, is never shown by an
 effect pick.
 
-**An item that both lowers and raises the same effect** (for example a food with a lowering
-nutrient and histamine). **Recommendation, for the owner to confirm (open question Q22):**
+**`minEvidence` applies to both directions in the same way** (rule 3 of the derived
+effects). A link below the chosen level does not count at all. So with "authorised only", an
+item whose only raising link is `mixed` moves from "Both ways" to the main list, and an item
+whose only lowering link is `mixed` is hidden. This is on purpose: the person chose how
+strict to be, for both sides. The section's intro says which level is in use (below).
 
-- Under "E ↓" it is hidden, as the owner's rule says, because one raising nutrient is enough
-  to make it a food to watch.
-- It is not hidden in silence. Under the active filter a line says: "3 items are hidden
-  because they also have a nutrient that raises inflammatory markers. Show them". "Show
-  them" sets `includeBothWays` for that pick; the items come back with BOTH badges (↓ and the
-  warning ↑). The line then says "Hide them".
-- The app never weighs the two sides against each other (no "net" score). Counting nutrients
-  is not evidence: one strong raising link can matter more than three weak lowering ones.
+The app never weighs the two sides against each other (no "net" score). A count of
+nutrients is not evidence: one strong raising link can matter more than three weak lowering
+ones.
 
-| Option for the "both" item under "E ↓" | Why not chosen |
+#### 10.11.2 The "Both ways" section (Q22, fourth round)
+
+**Choice: a separate section at the END of a flat list, and a labelled card inside a
+grouped list.**
+
+| List shape | Where a "both ways" item goes |
 |---|---|
-| Show it with a warning badge (the second round's default) | the owner's answer says raising items are hidden |
-| Hide it with no trace | the person cannot know what the filter removed, and cannot judge |
-| Keep it when it has more lowering than raising links | a count of links is not evidence |
+| A flat list (Pantry and Shopping without grouping, the Settings Items tabs) | after the main list, under its own heading. The main list keeps the page's sort; the section uses the same sort |
+| A grouped list (Pantry by shelf, by vendor or by recipe; Shopping by vendor) | it stays in its own group, so the group still holds all of its items. It goes to the END of the group, and its card carries a "Both ways" label strip and the explanation line. Each group with such items shows a small line "2 items here also raise inflammatory markers" above them |
 
-Under "E ↑" a "both" item is always kept, with both badges: a person looking for what to
-avoid should see it.
+| Option | Why not chosen |
+|---|---|
+| Only a different style (a tinted card) in place, no section | a colour alone fails a11y and is easy to miss; the owner asked for an explanation of WHY it is there, which needs text |
+| A separate section in grouped lists too | it would pull items out of their shelf or vendor group, and a person who shops by vendor would miss them in their vendor's group |
+| A collapsed section, closed by default | close to "hidden", which the owner rejected |
 
-#### 10.11.2 Evidence coverage (Q21, third round)
+**The section heading and intro** (flat lists). The heading is a real heading (`h2`, or the
+level below the page's list heading), so a screen reader can jump to it.
+
+| Key | EN | TW |
+|---|---|---|
+| `effects.bothWays.heading` | "Both ways: {{count}} items also raise {{effect}}" (for a ↓ pick) | 「雙向：{{count}} 個品項也會提高{{effect}}」 |
+| `effects.bothWays.headingUp` | "Both ways: {{count}} items also lower {{effect}}" (for a ↑ pick) | 「雙向：{{count}} 個品項也會降低{{effect}}」 |
+| `effects.bothWays.intro` | "These items have a nutrient that lowers {{effect}} and a nutrient that raises it. The app does not weigh one against the other. Open a badge to see the sources, and decide for yourself." | 「這些品項同時含有會降低與會提高{{effect}}的成分。本應用程式不會替你權衡兩者。請點開標籤查看資料來源，再自行判斷。」 |
+| `effects.bothWays.introLevel` (added when `minEvidence` is not "every level") | "Only links with evidence of {{level}} or stronger are counted, in both directions." | 「兩個方向都只計入證據等級為{{level}}或更高的連結。」 |
+| `effects.bothWays.groupLine` (grouped lists) | "{{count}} items here also raise {{effect}}" | 「此處有 {{count}} 個品項也會提高{{effect}}」 |
+| `effects.bothWays.label` (the card strip) | "Both ways" | 「雙向」 |
+
+`{{effect}}` is the effect name in the app language, for example "inflammatory markers" /
+「發炎指標」. The texts never say "here" without the place (root `CLAUDE.md`): the group line
+is inside its named group.
+
+**The explanation line on each "both ways" card.** One line under the item name, built from
+the links that count:
+
+| Key | EN | TW |
+|---|---|---|
+| `effects.bothWays.explain` | "Lowers: {{lowering}}. Raises: {{raising}}." | 「降低：{{lowering}}。提高：{{raising}}。」 |
+
+Each list names the nutrients with their evidence level, strongest first, joined by the
+locale's list format (`Intl.ListFormat`). Example for one item and "Inflammatory markers ↓":
+
+- EN: "Lowers: EPA and DHA (systematic review). Raises: Histamine (mixed or weak evidence)."
+- TW: 「降低：EPA 與 DHA（系統性回顧）。提高：組織胺（證據不一致或有限）。」
+
+The card also shows both badges, "Inflammatory markers ↓ · systematic review" and
+"Inflammatory markers ↑ · mixed", the ↑ one with the warning token AND its text. The badge
+popover lists each nutrient's sources, as for any badge. A household version shows
+"Household version" next to its nutrient in the line and in the popover.
+
+**With the evidence counts** (section 10.11.3). The line under the active filter counts the
+main list per strongest level, then the section on its own:
+
+- EN: "Inflammatory markers ↓: 12 items. Strongest evidence: authorised 0, systematic review
+  4, mixed or weak 7, added by the household 1. Both ways: 3 items (see below)."
+- TW: 「發炎指標 ↓：12 個品項。最強證據：主管機關核准 0、系統性回顧 4、證據不一致或有限 7、家庭自行新增 1。雙向：3 個品項（見下方）。」
+
+"Both ways: 3 items" is a link that moves the focus to the section heading. The per-level
+buttons narrow the main list only; the section stays, so it is never filtered away without
+a trace.
+
+**Under "E ↑"** the same section shows the items that raise E but also lower it, with the
+heading `headingUp`. The person looking for what to avoid sees the clear raisers first.
+
+**Local and cloud** work the same: the sorting is one pure function, `effectGroupsOf(items,
+picks, reference)` in `packages/types/src/effects.ts`, used by the web lists and by the
+server's `itemsByEffect`. It answers `{ main, bothWays, hiddenCount }`, with each item's
+lowering and raising links.
+
+#### 10.11.3 Evidence coverage (Q21, third round)
 
 Owner answer Q21: mixed evidence counts in the filter, but the UI tells the user the evidence
 coverage, and lets them judge.
@@ -1828,9 +1900,9 @@ made it match: `authorised` > `review` > `mixed` > `household`.
 |---|---|
 | Each card badge | the effect, the arrow and the strongest level as a word: "Inflammatory markers ↓ · mixed". `aria-label`: "Inflammatory markers, lowers, evidence: mixed or weak" |
 | The badge popover | one line per nutrient behind the badge: the nutrient, the level, "Household version" when it is one, and the source links |
-| The line under the active filter | the count per strongest level, for example "Inflammatory markers ↓: 12 items. Strongest evidence: authorised 0, systematic review 4, mixed or weak 7, added by the household 1." Each count is a button that narrows the list to that level |
+| The line under the active filter | the count per strongest level of the main list, then the "Both ways" count (exact text in section 10.11.2). Each level count is a button that narrows the main list to that level |
 | The Effects axis menu | a choice "Evidence: every level (default) / systematic review or better / authorised only" (`minEvidence` of the pick). The person decides how strict to be |
-| The MCP `get_items_by_effect` | per item: the matching links with their levels and `strongestEvidence`; per pick: the counts per level, and the hidden "both ways" items with their raising links |
+| The MCP `get_items_by_effect` | `main` and `bothWays` (section 10.14): per item the lowering and raising links with their levels and `strongestEvidence`; the counts per level of `main`, and the count of `bothWays` |
 
 The levels are words, never only a colour or a letter (a11y, and a letter does not
 translate). Colours only from design tokens.
@@ -1903,8 +1975,8 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 | every item answer | adds `nutrients`: ref, level, amount, unit, basis, links (never the declined rows) |
 | `list_nutrients` (new) | every nutrient: ref, origin, names, description, parent, standard ids, limits, links, retired, and for a household version the built-in value and `builtInChangedSince` (section 10.2.5); and its effect links (effect ref and names, direction, evidence level, hidden, links, wording, origin) |
 | `list_effects` (new) | every effect: ref, origin, names, description, links, and the nutrients that lower it and raise it |
-| `get_items_by_effect` (new) | `picks: [{ effectRef, direction, minEvidence?, includeBothWays? }]`, optional `locationId` and `lowStockOnly`. Answers the matching items, each with the links that match, their levels and `strongestEvidence`, the links that go the other way, and (with a location) the stock state; per pick the counts per level and the items hidden because they go both ways (section 10.11). Runs the `itemsByEffect` query |
-| `get_shopping_needs` | one optional argument, `effects` (the same picks): the needs of items that match. So "a shopping list for 抗發炎" is one call |
+| `get_items_by_effect` (new) | `picks: [{ effectRef, direction, minEvidence? }]`, optional `locationId` and `lowStockOnly`. Answers `main` (the items that go only the picked way) and `bothWays` (the items that also go the other way), each item with its lowering links and its raising links (nutrient, level, household version or not, sources), `strongestEvidence`, and (with a location) the stock state; also the counts per level of `main`, the count of `bothWays` and `hiddenCount` (section 10.11). Runs the `itemsByEffect` query |
+| `get_shopping_needs` | one optional argument, `effects` (the same picks): the needs of the `main` items, and the needs of the `bothWays` items in a separate list with both sides named. So "a shopping list for 抗發炎" is one call |
 
 **`SERVER_INSTRUCTIONS`** gets these lines, checked by `server.test.ts`:
 
@@ -1916,8 +1988,9 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 - "A household version replaces a built-in value for this household. When you use one, say
   so, and give the built-in value and its sources too. The app maker reviewed the built-in
   value; nobody reviewed the household version."
-- "Under an effect filter, an item that also has a nutrient going the other way is hidden by
-  default. Say how many items were hidden and why."
+- "Items in bothWays have a nutrient that lowers the effect and a nutrient that raises it.
+  List them apart from the main items, name the nutrient on each side with its evidence
+  level, and do not weigh one side against the other."
 - "When you answer a health or diet question, name the source and the evidence level of
   each effect you use, give the links, and say when an item has nutrients in both
   directions. Say that this is not medical advice, and suggest a doctor or a dietitian for a
@@ -1969,7 +2042,7 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 | A household version hides a newer built-in fact | the "built-in value changed" mark, both values side by side, and the MCP field `builtInChangedSince` (section 10.2.4) |
 | A user changes evidence-based data | built-in rows are code; a household version is always marked and always shows the evidence level `household` |
 | A built-in key is removed and item links dangle | keys are never removed; a frozen list of every shipped key in a test; withdrawn rows are retired, not deleted |
-| The effect filter hides an item the person needed to see | the hidden count and "Show them" under the filter (section 10.11.1) |
+| The effect filter hides an item the person needed to see | an item that both lowers and raises is never hidden: it is in the "Both ways" section with the reason (section 10.11.2) |
 | Five imports for one "Add" make five activity rows and five events | acceptable now; a single mutation later if it is noisy |
 | An old bundle writes only `wikidataUrl` and drops the other links | the mirror rule replaces only the Wikidata entries |
 
@@ -2007,8 +2080,12 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 | `effectsOfItem` drops the group rule | an item linked to "EPA and DHA" must get the effects of "Omega-3 fatty acids" |
 | `effectsOfItem` applies the rule downwards | an item linked to "Polyphenols" must NOT get the effects of "Catechins" |
 | the effect filter ignores the direction | a fixture with one item that lowers and one that raises; "↓" keeps only the first |
-| "E ↓" keeps an item that also raises E | a fixture with an item that both lowers and raises; it must be hidden, and counted in the hidden line |
-| "Show them" (`includeBothWays`) does nothing | the same fixture; the item must come back with both badges |
+| "E ↓" puts an item that also raises E in the main list | a fixture with an item that both lowers and raises; it must be in `bothWays`, not in `main` |
+| "E ↓" hides a "both ways" item | the same fixture; it must be in `bothWays` (not hidden) |
+| an item that only raises E is shown under "E ↓" | a fixture with a raise-only item; it must be hidden |
+| `minEvidence` is applied to one direction only | a fixture with a `review` lowering link and a `mixed` raising link; "review or better" must put it in `main` |
+| several picks list an item twice | an item that is "both ways" for E and clean for F, under "E ↓" and "F ↓"; it must be in `main` once |
+| the explanation line names the wrong side | a card test reads "Lowers: …" and "Raises: …" for a fixture with one nutrient on each side |
 | the filter ignores `minEvidence` | a fixture with one `mixed` and one `authorised` link; "authorised only" keeps one item |
 | the strongest-level count uses the weakest level | an item with a `review` and a `mixed` link counts under `review` |
 | `effectiveReference` ignores a household version | a fixture whose household version hides a built-in link; the filter must not count it |
@@ -2030,7 +2107,7 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 | `onboarding.spec.ts` (update) | local, cloud (joins the list after #347) | cloud onboarding reaches the server, with a backend read-back |
 | `missing-names.spec.ts` (new) | local, cloud | approve a template proposal in both directions; a member sees it read only (cloud) |
 | `mcp-suggestions.spec.ts` (new) | cloud | `suggest_names` through `/mcp` with a token, then reject, see it under Rejected, Restore, approve; live update in a second tab |
-| `nutrients.spec.ts` (new) | local, cloud | convert composition tags ("Tocopherols (Vitamin E)" on one item, "polyphenols & Flavonoids" on another) with one "Keep my name" row; read the item links back; filter Pantry by "Inflammatory markers ↓", see a "both ways" item hidden and counted, then "Show them"; make a household version and restore it |
+| `nutrients.spec.ts` (new) | local, cloud | convert composition tags ("Tocopherols (Vitamin E)" on one item, "polyphenols & Flavonoids" on another) with one "Keep my name" row; read the item links back; filter Pantry by "Inflammatory markers ↓", see a "both ways" item in its own section with the "Lowers / Raises" line; make a household version and restore it |
 | `a11y.spec.ts` | local, pwa | the new pages (template, names, nutrients, effects, the item Nutrients tab), light and dark, 390 px |
 
 ### 14.3 i18n and a11y
