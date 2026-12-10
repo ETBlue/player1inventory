@@ -266,3 +266,49 @@ export function firstWikidataUrl(links: readonly LinkInputLike[]): string | null
   }
   return null
 }
+
+/**
+ * A stored list of links read back as a list. A value that is not a list of
+ * `{ url }` objects (hand-edited data, an old Dexie row) reads as no links,
+ * item by item. Shared by the server (the `links` column) and the web (Dexie
+ * rows and backup files, plan PR L2).
+ */
+export function storedLinksOf(value: unknown): Link[] {
+  if (!Array.isArray(value)) return []
+  const out: Link[] = []
+  for (const entry of value) {
+    if (entry === null || typeof entry !== 'object') continue
+    const { url, kind } = entry as { url?: unknown; kind?: unknown }
+    if (typeof url !== 'string') continue
+    out.push(typeof kind === 'string' && kind !== '' ? { url, kind } : { url })
+  }
+  return out
+}
+
+/**
+ * The item list after a write that sends ONLY `wikidataUrl` (an old web
+ * bundle, an old local caller; design 5.3, step S1):
+ *
+ * | `wikidataUrl` | The list |
+ * |---|---|
+ * | a valid URL | the Wikidata entries replaced by this one link, at the place of the first one (else at the end); the other links stay |
+ * | `null`, blank or not a valid link | the list without its Wikidata entries |
+ *
+ * A list already full of other links (10) has no room: the URL then stays in
+ * the mirror column only. The server (`itemLinksForWrite`) and the local
+ * writers (`apps/web/src/db/operations.ts`) both call this.
+ */
+export function linksWithWikidataUrl(current: readonly Link[], wikidataUrl: string | null): Link[] {
+  const url = (wikidataUrl ?? '').trim()
+  const isWikidata = (link: Link) => kindOfLink(link) === 'wikidata'
+  // The links that stay: every link that is not a Wikidata link, and not the
+  // new URL itself (one URL is stored once).
+  const keeps = (link: Link) => !isWikidata(link) && link.url !== url
+  const others = current.filter(keeps)
+  if (url === '' || !isLinkUrl(url)) return current.filter((link) => !isWikidata(link))
+  if (others.length >= LINKS_MAX) return others
+  const at = current.findIndex(isWikidata)
+  // The place of the first old Wikidata link, counted among the links that stay.
+  const place = at === -1 ? others.length : current.slice(0, at).filter(keeps).length
+  return [...others.slice(0, place), { url }, ...others.slice(place)]
+}
