@@ -165,9 +165,11 @@ export function effectGroupsOf<T extends { nutrients: readonly ItemNutrientInput
     const mainMatches: PickMatch[] = []
     const bothMatches: PickMatch[] = []
     for (const pick of picks) {
-      const effects = effectsOfItem(item.nutrients, reference, {
-        minEvidence: pick.minEvidence,
-      })
+      const effects = effectsOfItem(
+        item.nutrients,
+        reference,
+        pick.minEvidence === undefined ? {} : { minEvidence: pick.minEvidence },
+      )
       const effect = effects[pick.effectRef]
       if (!effect) continue
       const matching = effect[pick.direction]
