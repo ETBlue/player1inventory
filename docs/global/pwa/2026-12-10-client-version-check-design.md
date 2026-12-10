@@ -76,8 +76,15 @@ message. The owner had to reload every device by hand.
 - So every cloud spec also proves that the web sends the level: a web that
   sends nothing would fail every cloud spec.
 - `makeGql` and the other direct `/graphql` calls in `e2e/` send the header too.
-- A new spec, `e2e/tests/client-too-old.spec.ts`, rewrites the header to `0`
-  with `page.route` and checks the screen and the single reload.
+  `e2e/` has no `@p1i/types` dependency, so `e2e/constants.ts` re-exports the
+  four names from `packages/types/src/clientApiLevel.ts` by path (that file
+  imports nothing).
+- A new spec, `e2e/tests/client-too-old.spec.ts` (cloud only), checks: the API
+  answer for no header, level 0 and the web's level (a query with an unknown
+  field gets `CLIENT_TOO_OLD`, not a validation error); the screen and the
+  single reload when `page.route` rewrites the header to `0`; the same when
+  `page.routeWebSocket` rewrites `connection_init` to level 0; and axe, light
+  and dark.
 
 ### D6. The level log
 
@@ -100,8 +107,10 @@ header list is ever added without the new header.
 
 ### D8. The web screen
 
-- An `ErrorLink` in the HTTP chain, and the socket's `closed` event, call
-  `reportClientTooOld()` (`apollo/clientTooOld.ts`).
+- An `ErrorLink` in the HTTP chain (`clientTooOldLink`), and the socket's
+  `on.closed` (`onSocketClosed`), call `reportClientTooOld()`
+  (`apollo/clientTooOld.ts`). Both in `apollo/client.ts`, for the production
+  and the E2E client.
 - `ClientTooOldGate` (in `__root.tsx`, every mode) then shows
   `ClientTooOldScreen` over the whole page: "A new version of the app is ready"
   and a Reload button. EN and TW text, design tokens only.
@@ -110,7 +119,13 @@ header list is ever added without the new header.
   and reloads. If the page after the reload has the SAME level (the new bundle is
   not deployed yet, or the reload served the old one), it does not reload again.
   It shows the screen and waits for the button.
-- The socket: the close code `4426` is not retried (`shouldRetry`).
+- The socket: the close code `4426` is not retried (`shouldRetrySocket`, which
+  otherwise keeps graphql-ws's default: retry a close event, not other errors).
+- `ClientTooOldGate` replaces the whole page with the screen (it does not lie
+  over it). Every request of the page fails anyway, and the reload follows at
+  once.
+- The Reload button runs `reloadToNewVersion()` once; it is off while that
+  runs.
 
 ### D9. How the reload finds the new bundle
 
@@ -126,8 +141,11 @@ header list is ever added without the new header.
 
 ### D10. Service worker update checks
 
-- `useServiceWorkerUpdate` uses `onRegisteredSW` to call `registration.update()`
-  every hour, and when the page becomes visible again (`visibilitychange`).
+- `useServiceWorkerUpdate` uses `onRegisteredSW` to start `startUpdateChecks`:
+  `registration.update()` every hour, and when the page becomes visible again
+  (`visibilitychange`), at most once a minute (`VISIBLE_CHECK_MIN_GAP_MS`), so
+  quick app switches send one request. No check offline or while a new worker
+  is installing. The checks stop when the hook unmounts.
 - The toast stays as it is.
 - **No automatic reload at a "safe moment".** The app has no app-wide signal
   for unsaved edits. Each Settings detail page keeps its own `isDirty`
