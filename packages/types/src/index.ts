@@ -440,3 +440,7 @@ export * from './nutrientLimits'
 
 // The client version check: the level the web sends and the codes of a refusal.
 export * from './clientApiLevel'
+
+// The link shape and its rules (catalog templates design 2026-12-10, 5.1 and
+// 5.2): `Link`, `LINK_KINDS`, `linkKindOf`, `linkLabel` and `checkLinks`.
+export * from './links'

@@ -1,0 +1,251 @@
+import { expect, test } from '@playwright/test'
+import { cleanupCloudData } from '../helpers/cloudTeardown'
+import { makeGql } from '../utils/cloud'
+
+// ── WHAT THIS FILE COVERS ────────────────────────────────────────────────────
+//
+// Links on items and vendors, catalog templates plan PR L1, task L1.7
+// (docs/global/catalog-templates/2026-12-10-catalog-templates-plan.md; design
+// sections 5.1 to 5.3). The write rule is `linksForWrite` and the item mirror
+// is `itemLinksForWrite`, both in apps/server/src/lib/links.ts. The server unit
+// tests run them against the hand-written Prisma fake. This file runs them
+// against real Postgres, where `links` is a JSONB array column:
+//
+//   | Test | What it proves on real SQL |
+//   |------|----------------------------|
+//   | 1    | `createItem` with two links: the JSONB array is stored in order and read back; `wikidataUrl` is the first Wikidata link |
+//   | 2    | `updateItem` with `wikidataUrl` only (an old bundle): the Wikidata link is replaced, the other link stays |
+//   | 3    | `createVendor` with three kinds; `updateVendor` with no `links` keeps them |
+//   | 4    | `createVendor` with a link without a kind is refused (LINK_KIND_INVALID), and no vendor is written |
+//   | 5    | `bulkCreateItems` and `bulkCreateVendors` drop an http:// link and keep the row |
+//   | 6    | `bulkUpsertItems` from an old backup (`wikidataUrl` only) keeps the other stored links |
+//
+// Test 6 is the one the unit tests cannot prove. The upsert reads the stored
+// lists with `findMany({ select: { id, links } })` (`storedItemLinksOf` in
+// apps/server/src/resolvers/import.resolver.ts), and `ownedRowFake` ignores
+// `select`. The same holds for `updateItem`'s `readStoredItemNames` (test 2).
+//
+// No browser: the web documents do not select `links` yet (plan PR L2).
+// Cloud only: it is in `CLOUD_SPECS` and in the `local` project's `testIgnore`
+// (e2e/playwright.config.ts). Not in `NEON_SPECS`: no lock, race or socket.
+
+type Link = { url: string; kind: string | null }
+type LinkedItem = { id: string; wikidataUrl: string | null; links: Link[] }
+type LinkedVendor = { id: string; links: Link[] }
+
+const ITEM_FIELDS = 'id wikidataUrl links { url kind }'
+const VENDOR_FIELDS = 'id links { url kind }'
+
+const CREATE_ITEM = `mutation ($input: CreateItemInput!) {
+  createItem(input: $input) { ${ITEM_FIELDS} }
+}`
+const UPDATE_ITEM = `mutation ($id: ID!, $input: UpdateItemInput!) {
+  updateItem(id: $id, input: $input) { ${ITEM_FIELDS} }
+}`
+const GET_ITEM = `query ($id: ID!) { item(id: $id) { ${ITEM_FIELDS} } }`
+const CREATE_VENDOR = `mutation ($name: String!, $links: [LinkInput!]) {
+  createVendor(name: $name, links: $links) { ${VENDOR_FIELDS} }
+}`
+const UPDATE_VENDOR = `mutation ($id: ID!, $name: String) {
+  updateVendor(id: $id, name: $name) { ${VENDOR_FIELDS} }
+}`
+const GET_VENDORS = `query { vendors { ${VENDOR_FIELDS} } }`
+const BULK_CREATE_ITEMS = `mutation ($items: [ItemInput!]!) {
+  bulkCreateItems(items: $items) { id }
+}`
+const BULK_UPSERT_ITEMS = `mutation ($items: [ItemInput!]!) {
+  bulkUpsertItems(items: $items) { id }
+}`
+const BULK_CREATE_VENDORS = `mutation ($vendors: [VendorInput!]!) {
+  bulkCreateVendors(vendors: $vendors) { id }
+}`
+
+const WIKI = 'https://www.wikidata.org/wiki/Q8495'
+const WIKI_NEW = 'https://www.wikidata.org/wiki/Q37562'
+const FDC = 'https://fdc.nal.usda.gov/food-details/171287/nutrients'
+const SITE = { url: 'https://www.pxmart.com.tw/', kind: 'website' }
+const SHOP = { url: 'https://shop.pxmart.com.tw/', kind: 'online-shop' }
+const STORES = { url: 'https://www.pxmart.com.tw/stores', kind: 'store-list' }
+const ISO = '2026-12-01T00:00:00.000Z'
+
+/** `makeGql` throws the GraphQL errors as JSON text. This matches the refusal. */
+const LINK_KIND_INVALID = /"reason":"LINK_KIND_INVALID"/
+
+const importItem = (id: string, extra: Record<string, unknown>) => ({
+  id,
+  name: 'Milk',
+  tagIds: [],
+  targetUnit: 'package',
+  consumeAmount: 1,
+  createdAt: ISO,
+  updatedAt: ISO,
+  ...extra,
+})
+
+test.beforeEach(async ({ request }) => {
+  // The only cleanup of each test: it starts clean whatever ran before it (E2E speed plan, D7).
+  await cleanupCloudData(request)
+})
+
+test('user can create an item with two links, in order', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+
+  // Given a new item with a FoodData Central link first and a Wikidata link second
+  const { createItem } = await gql<{ createItem: LinkedItem }>(CREATE_ITEM, {
+    input: { name: 'Milk', links: [{ url: FDC }, { url: WIKI }] },
+  })
+
+  // When the item is read back
+  const { item } = await gql<{ item: LinkedItem }>(GET_ITEM, {
+    id: createItem.id,
+  })
+
+  // Then both links come back in order, with no kind (read from the host
+  // later), and the mirror is the Wikidata link, not the first link
+  expect(item.links).toEqual([
+    { url: FDC, kind: null },
+    { url: WIKI, kind: null },
+  ])
+  expect(item.wikidataUrl).toBe(WIKI)
+})
+
+test('user keeps the other links when an old app saves only the Wikidata URL', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+
+  // Given an item with a FoodData Central link and a Wikidata link
+  const { createItem } = await gql<{ createItem: LinkedItem }>(CREATE_ITEM, {
+    input: { name: 'Milk', links: [{ url: FDC }, { url: WIKI }] },
+  })
+
+  // When an old web bundle saves a new Wikidata URL, with no `links`
+  await gql(UPDATE_ITEM, {
+    id: createItem.id,
+    input: { wikidataUrl: WIKI_NEW },
+  })
+
+  // Then the Wikidata link is replaced in its place, and the other link stays
+  const { item } = await gql<{ item: LinkedItem }>(GET_ITEM, {
+    id: createItem.id,
+  })
+  expect(item.links).toEqual([
+    { url: FDC, kind: null },
+    { url: WIKI_NEW, kind: null },
+  ])
+  expect(item.wikidataUrl).toBe(WIKI_NEW)
+})
+
+test('user can create a vendor with three kinds of links, and a rename keeps them', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+
+  // Given a vendor with its website, online shop and store list
+  const { createVendor } = await gql<{ createVendor: LinkedVendor }>(
+    CREATE_VENDOR,
+    {
+      name: 'PX Mart',
+      links: [SITE, SHOP, STORES],
+    },
+  )
+
+  // When it is renamed with no `links` (an old bundle sends none)
+  await gql(UPDATE_VENDOR, { id: createVendor.id, name: 'PX' })
+
+  // Then the three links are still there, in order, each with its kind
+  const { vendors } = await gql<{ vendors: LinkedVendor[] }>(GET_VENDORS)
+  expect(vendors.find((v) => v.id === createVendor.id)?.links).toEqual([
+    SITE,
+    SHOP,
+    STORES,
+  ])
+})
+
+test('user cannot create a vendor with a link that has no kind', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+
+  // Given at least one vendor read works (a present thing first)
+  await gql(CREATE_VENDOR, { name: 'Costco', links: [SITE] })
+
+  // When a vendor link has no kind
+  await expect(
+    gql(CREATE_VENDOR, {
+      name: 'Bad',
+      links: [{ url: 'https://example.com/' }],
+    }),
+  ).rejects.toThrow(LINK_KIND_INVALID)
+
+  // Then no vendor named "Bad" was written
+  const { vendors } = await gql<{
+    vendors: (LinkedVendor & { name?: string })[]
+  }>(`query { vendors { id name links { url kind } } }`)
+  expect(vendors.map((v) => v.name)).toEqual(['Costco'])
+})
+
+test('user can import an item and a vendor with an http:// link, which is dropped', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+
+  // When a backup holds an http:// link on an item and on a vendor
+  await gql(BULK_CREATE_ITEMS, {
+    items: [
+      importItem('e2e-links-item', {
+        links: [{ url: 'http://old.example.com/' }, { url: WIKI }],
+      }),
+    ],
+  })
+  await gql(BULK_CREATE_VENDORS, {
+    vendors: [
+      {
+        id: 'e2e-links-vendor',
+        name: 'Costco',
+        links: [{ url: 'http://old.example.com/', kind: 'website' }, SHOP],
+      },
+    ],
+  })
+
+  // Then both rows are written, without the http:// link
+  const { item } = await gql<{ item: LinkedItem }>(GET_ITEM, {
+    id: 'e2e-links-item',
+  })
+  expect(item.links).toEqual([{ url: WIKI, kind: null }])
+  expect(item.wikidataUrl).toBe(WIKI)
+  const { vendors } = await gql<{ vendors: LinkedVendor[] }>(GET_VENDORS)
+  expect(vendors.find((v) => v.id === 'e2e-links-vendor')?.links).toEqual([
+    SHOP,
+  ])
+})
+
+test('user keeps the other links when an old backup replaces an item', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+
+  // Given an imported item with a FoodData Central link and a Wikidata link
+  await gql(BULK_CREATE_ITEMS, {
+    items: [
+      importItem('e2e-links-upsert', { links: [{ url: FDC }, { url: WIKI }] }),
+    ],
+  })
+
+  // When an old backup (no `links`, only `wikidataUrl`) replaces it
+  await gql(BULK_UPSERT_ITEMS, {
+    items: [importItem('e2e-links-upsert', { wikidataUrl: WIKI_NEW })],
+  })
+
+  // Then the stored FoodData Central link stays, and the Wikidata link is the new one
+  const { item } = await gql<{ item: LinkedItem }>(GET_ITEM, {
+    id: 'e2e-links-upsert',
+  })
+  expect(item.links).toEqual([
+    { url: FDC, kind: null },
+    { url: WIKI_NEW, kind: null },
+  ])
+  expect(item.wikidataUrl).toBe(WIKI_NEW)
+})

@@ -24,6 +24,11 @@ input ItemInput {
   # Both optional, and both must be here or a cloud backup silently drops them
   # on restore (issue #335).
   wikidataUrl: String
+  # Optional (catalog templates design 2026-12-10, 5.2). Absent keeps the
+  # stored list on upsert (an old backup has no such key). A broken link is
+  # DROPPED, the row is written. When sent, `wikidataUrl` is written as its
+  # mirror; when absent, an old file's `wikidataUrl` becomes the Wikidata link.
+  links: [LinkInput!]
   # No length check here (decision D5: an old item text may be long). The
   # old name `note` was removed in notes PR 8; the web reads an old file's
   # `note` and sends it here.
@@ -76,6 +81,10 @@ input VendorInput {
   # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
   # upsert (an old backup has no such key); `null` or blank clears it.
   description: String
+  # Optional (catalog templates design 2026-12-10, 5.2). Absent keeps the
+  # stored list on upsert. A broken link (no kind, http://) is DROPPED; the
+  # row is written.
+  links: [LinkInput!]
 }
 
 input RecipeInput {

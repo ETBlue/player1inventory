@@ -97,6 +97,9 @@ export const MIGRATION_DEPLOYS = [
     // own: it drops "Item"."note". itemNotesBeforeDrop in verify-migration.ts
     // reads the "note" of every item just before this deploy, and
     // assertItemNoteDropped checks that each "description" kept that text.
+    // add_links (catalog templates plan PR L1, task L1.2) needs one seed step:
+    // seedItemLinks writes items with a "wikidataUrl" (a URL, a blank, none)
+    // before this deploy, for its one backfill UPDATE of "Item"."links".
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -117,6 +120,7 @@ export const MIGRATION_DEPLOYS = [
       '20261211000000_add_descriptions',
       '20261212000000_add_location_notes',
       '20261213000000_drop_item_note',
+      '20261214000000_add_links',
     ],
   },
 ] as const

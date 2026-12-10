@@ -97,6 +97,11 @@ model Vendor {
   // (design 2026-12-07, descriptions and notes, D1). Plain text, at most 1000
   // code points (cleanText). Null = no description.
   description String?
+  // The vendor's links, `[{ url, kind }]` (catalog templates design 2026-12-10,
+  // 5.1): its website, online shop and store list. `kind` is required on a
+  // vendor (LINK_KINDS in packages/types/src/links.ts). Always written by
+  // linksForWrite (src/lib/links.ts), never from the input as it came.
+  links       Json    @default("[]")
   householdId String
 
   household Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
@@ -121,8 +126,13 @@ model Item {
   // 1000 code points (cleanText). Its old mirror column `note` was dropped in
   // notes PR 8 (migration 20261213000000_drop_item_note).
   description          String?
-  // Full URL to the Wikidata entity. Optional, non-indexed. Mirrors the local
-  // Dexie `Item` (packages/types/src/index.ts) so the two data modes match.
+  // The item's links, `[{ url, kind? }]` (catalog templates design 2026-12-10,
+  // 5.1). An absent kind is read from the host (linkKindOf). Always written by
+  // linksForWrite (src/lib/links.ts), never from the input as it came.
+  links                Json           @default("[]")
+  // The MIRROR of `links` for old web bundles: the URL of the first link whose
+  // kind (given or read) is `wikidata`, else NULL (design 5.3, step S1). Every
+  // item writer writes both (itemLinksForWrite). Plan PR L4 drops the column.
   wikidataUrl          String?
   // Mirrors of mirrorName(packageUnitNames) and mirrorName(measurementUnitNames)
   // for old web bundles; NULL when the map is empty. The cleanup PR removes them.

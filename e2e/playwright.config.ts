@@ -190,6 +190,9 @@ const CLOUD_SPECS = [
   '**/item-relations-save.spec.ts',
   // Catalog names in two languages, PR 2 task S.6 (2026-11-29). Cloud only.
   '**/catalog-names-api.spec.ts',
+  // Links on items and vendors, catalog templates plan PR L1 task L1.7
+  // (2026-12-10). Cloud only, no browser.
+  '**/links-api.spec.ts',
   // The Consumable rule on filter shelves, PR A task A.6 (2026-12-02). Cloud
   // only, no browser.
   '**/shelf-filter-consumable-api.spec.ts',
@@ -325,6 +328,8 @@ export default defineConfig({
       // (catalog names PR 2 task S.6); local mode has no server.
       // shelf-filter-consumable-api.spec.ts does the same for the shelf
       // Consumable rule (shelf PR A task A.6).
+      // links-api.spec.ts does the same for item and vendor links (catalog
+      // templates plan PR L1 task L1.7).
       testIgnore: [
         '**/settings/import-export-cloud.spec.ts',
         '**/pwa-offline.spec.ts',
@@ -348,6 +353,7 @@ export default defineConfig({
         '**/household-switch.spec.ts',
         '**/location-sort.spec.ts',
         '**/catalog-names-api.spec.ts',
+        '**/links-api.spec.ts',
         '**/shelf-filter-consumable-api.spec.ts',
         '**/bulk-update-items-api.spec.ts',
         '**/item-counts-api.spec.ts',

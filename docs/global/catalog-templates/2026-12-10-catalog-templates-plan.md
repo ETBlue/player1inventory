@@ -37,7 +37,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | 🔲 |
+| A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | PR open |
 | G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | PR open (#603) |
 | G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | 🔲 |
 | G | N1c writes: overrides, own rows, item links, conversion, merges, imports | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 (split at a task boundary if larger) | 🔲 |
@@ -151,7 +151,7 @@ changed. Each PR section names its spec files.
 
 Design 5.1 to 5.3, step S1.
 
-- [ ] **L1.1 Link rules in `packages/types`.** `packages/types/src/links.ts` (+ export from
+- [x] **L1.1 Link rules in `packages/types`.** `packages/types/src/links.ts` (+ export from
   the package index): `Link`, `LINK_KINDS` (entity → allowed kinds; design 5.1), `linkKindOf(url)`
   (the host table), `linkLabel(link)` (an unknown kind gives the host name), and the pure
   part of the check, `checkLinks(input, { entity, strictKinds, keepUnknownKinds })`.
@@ -161,22 +161,22 @@ Design 5.1 to 5.3, step S1.
   (`LINK_KIND_INVALID`); `"future-kind"` kept when `keepUnknownKinds`, refused when
   `strictKinds`. Mutations: accept `http://` → red; keep the second of two equal URLs → red;
   make `linkLabel` throw on an unknown kind → red.
-- [ ] **L1.2 Migration.** `apps/server/prisma/migrations/<date>_add_links/migration.sql`:
+- [x] **L1.2 Migration.** `apps/server/prisma/migrations/<date>_add_links/migration.sql`:
   `ADD COLUMN "links" JSONB NOT NULL DEFAULT '[]'` on `Item` and `Vendor`; the copy of
   `wikidataUrl` (design 5.3 S1); the guard that fails when a row with a `wikidataUrl` has an
   empty list. `schema.prisma` gets `links Json @default("[]")` on both. Run it on the local E2E
   database only (`pnpm --filter server e2e:db:migrate`). `apps/server/scripts/verify-migration.ts`
   gets the checks of design 5.3. Follow `apps/server/prisma/CLAUDE.md`.
-- [ ] **L1.3 `linksForWrite`.** `apps/server/src/lib/links.ts`: wraps `checkLinks`, throws
+- [x] **L1.3 `linksForWrite`.** `apps/server/src/lib/links.ts`: wraps `checkLinks`, throws
   `BAD_USER_INPUT` with the reason; `{ forImport: true }` drops an invalid link and counts it
   (design 5.2). Test `links.test.ts` (server). Mutation: in import mode, throw instead of
   drop → the import test is red.
-- [ ] **L1.4 Schema.** `type Link`, `input LinkInput` (new `schema/link.graphql` or in
+- [x] **L1.4 Schema.** `type Link`, `input LinkInput` (new `schema/link.graphql` or in
   `schema.graphql`); `Item.links`, `Vendor.links`; an OPTIONAL `links` on the item and vendor
   create, update, bulk create and bulk upsert inputs (`item.graphql`, `vendor.graphql`,
   `import.graphql`). Only additions. `pnpm codegen`; check `grep -c LinkInput
   apps/server/src/generated/graphql.ts`.
-- [ ] **L1.5 The item mirror.** `item.resolver.ts`, `itemBulk.resolver.ts`,
+- [x] **L1.5 The item mirror.** `item.resolver.ts`, `itemBulk.resolver.ts`,
   `import.resolver.ts`: a write with `links` writes `wikidataUrl` = the first link whose kind
   (given or read) is `wikidata`, else `null`; a write with ONLY `wikidataUrl` replaces the
   Wikidata entries of the stored list and keeps the others; `null` or `''` removes them.
@@ -184,20 +184,33 @@ Design 5.1 to 5.3, step S1.
   first Wikidata link (a list with a FoodData Central link first) → red; let an old-bundle
   write replace the whole list (a list with two kinds, then a `wikidataUrl`-only write) →
   red.
-- [ ] **L1.6 Vendor links.** `vendor.resolver.ts` and the vendor imports spread
+- [x] **L1.6 Vendor links.** `vendor.resolver.ts` and the vendor imports spread
   `linksForWrite({ links }, { entity: 'vendor' })`. Test `resolvers/vendor-links.resolver.test.ts`:
   kind required; unknown kind refused on a direct write; an import drops an `http://` link
   and keeps the row. Mutation: skip the kind check → red.
-- [ ] **L1.7 Real SQL.** New `e2e/tests/links-api.spec.ts` (cloud; add to `CLOUD_SPECS`):
+- [x] **L1.7 Real SQL.** New `e2e/tests/links-api.spec.ts` (cloud; add to `CLOUD_SPECS`):
   create an item with two links through `makeGql`, write `wikidataUrl` only, read back the
   list; create a vendor with three kinds; an import with an `http://` link. JSONB has never
   been written by this server before, so this is the only proof against real SQL.
-- [ ] **L1.8 Docs.** `apps/server/prisma/CLAUDE.md` (the migration), root `CLAUDE.md` (a short
+- [x] **L1.8 Docs.** `apps/server/prisma/CLAUDE.md` (the migration), root `CLAUDE.md` (a short
   *Links* note under *Catalog names*: `linksForWrite` next to `namesForWrite`).
 - E2E: `e2e/tests/links-api.spec.ts`, `e2e/tests/item-management.spec.ts`,
   `e2e/tests/settings/vendors.spec.ts`, `e2e/tests/settings/import-export-cloud.spec.ts`
   (cloud): an old web still saves.
 - Gate: full.
+
+**As built (PR L1, 2026-12-10).** Where the code differs from the tasks above:
+
+| The plan said | What was built, and why |
+|---|---|
+| `checkLinks(input, { entity, strictKinds, keepUnknownKinds })` | ONE flag, `keepUnknownKinds` (default `false` = strict). Two booleans could disagree. `checkLinks` never throws: it returns `{ links, problems }` |
+| `linksForWrite` with `{ forImport: true }` "drops an invalid link and counts it" | it drops; it does not count. The import mutations answer rows, not a summary, so the server has nowhere to put a count. The web (L2) counts with the same `checkLinks` before it sends |
+| design 5.2: `linksForWrite(input, { kinds, kindRequired })` | `linksForWrite({ links }, { entity, forImport })`; the kinds and "kind required" come from `LINK_KINDS` and `LINK_KIND_REQUIRED`. The phase 3 entities are already in both tables |
+| L1.4: `schema/link.graphql` or `schema.graphql` | `schema.graphql`, next to `LocalizedName`: a new file would also need `schema/index.ts` and the build copy |
+| L1.5: `itemBulk.resolver.ts` | no change: `bulkUpdateItems` takes no `wikidataUrl` or `links`. `buildItemUpdateData` now throws when a `wikidataUrl`-only write comes without the stored list, so a future caller cannot erase the other links by mistake |
+| Traps: "JSONB is new to this server" | not true: the `names` maps have been JSONB since catalog names PR 2. What IS new is a JSON ARRAY, and a stored list read through `select`, which `ownedRowFake` ignores. That is what `links-api.spec.ts` tests 2 and 6 prove |
+| an old bundle's `wikidataUrl` | written to the column as sent (never refused: the old form took `http://`). The list gets the URL only when it is a valid `https://` link and there is room (10); else the list has no Wikidata link and differs from the mirror until the next `links` write |
+| `null` for `links` | means "keep", like `tagIds`; `[]` clears |
 
 ## PR N1a — built-in data and pure functions (release G, early)
 

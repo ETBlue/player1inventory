@@ -4,7 +4,12 @@ type Item {
   # Every name of the row, one per language, in NAME_LANGUAGES order.
   # `name` is the mirror of this list for old web bundles.
   names: [LocalizedName!]!
-  # Full URL to the Wikidata entity. Optional; mirrors the local Dexie `Item`.
+  # The item's links, in order (catalog templates design 2026-12-10, 5.1).
+  # An empty list when there are none.
+  links: [Link!]!
+  # The MIRROR of `links` for old web bundles: the URL of the first link whose
+  # kind (given, or read from the host) is `wikidata`, else null. Plan PR L3
+  # removes the field.
   wikidataUrl: String
   # What this item is (design 2026-12-07, descriptions and notes, D1 and D4).
   # Plain text, at most 1000 code points. Null = no description. Its old
@@ -163,7 +168,14 @@ input CreateItemInput {
   estimatedDueDays: Int
   expirationThreshold: Int
   expirationMode: String
+  # An old bundle sends only this. It replaces the Wikidata links of the
+  # stored list and keeps the others; null or blank removes them. Ignored
+  # when `links` is sent.
   wikidataUrl: String
+  # The whole list (catalog templates design 2026-12-10, 5.2). Absent or
+  # null keeps the stored list; [] clears it. When sent, it wins over
+  # `wikidataUrl`, and `wikidataUrl` is written as its mirror.
+  links: [LinkInput!]
   # The item description (descriptions and notes, D4). Absent keeps the
   # stored text; null or blank clears it.
   description: String
@@ -191,7 +203,14 @@ input UpdateItemInput {
   estimatedDueDays: Int
   expirationThreshold: Int
   expirationMode: String
+  # An old bundle sends only this. It replaces the Wikidata links of the
+  # stored list and keeps the others; null or blank removes them. Ignored
+  # when `links` is sent.
   wikidataUrl: String
+  # The whole list (catalog templates design 2026-12-10, 5.2). Absent or
+  # null keeps the stored list; [] clears it. When sent, it wins over
+  # `wikidataUrl`, and `wikidataUrl` is written as its mirror.
+  links: [LinkInput!]
   # The item description (descriptions and notes, D4). Absent keeps the
   # stored text; null or blank clears it.
   description: String
