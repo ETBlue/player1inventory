@@ -940,6 +940,59 @@ db.version(24)
       }),
   )
 
+// Version 25: links (catalog templates plan task L2.1, design
+// docs/global/catalog-templates/2026-12-10-catalog-templates-design.md, 5.3
+// step S2).
+//
+// - Items: `wikidataUrl` becomes the first link, `links: [{ url }]`, the same
+//   copy as the cloud migration `20261214000000_add_links`. An item with no
+//   URL (or a blank one) gets `links: []`. An item that already has a list
+//   keeps it, so the upgrade is idempotent. `wikidataUrl` STAYS: it is the
+//   mirror for old bundles and old backups until plan PR L4.
+// - Vendors: `links: []` where missing.
+//
+// Not indexed, so the stores are 24's. The readers do not depend on this
+// upgrade: `withItemNames` and `withNames` (`lib/catalogRows.ts`) read a
+// missing list the same way, because an E2E seed or an old backup can still
+// write a row with `wikidataUrl` and no list.
+//
+// A fresh database never runs this upgrade, and needs nothing from it: it
+// has no items or vendors at populate time, and every writer of a new row
+// writes `links` (`createItem`, `createVendor`). So `on('populate')` needs
+// no change.
+db.version(25)
+  .stores({
+    items: 'id, name, createdAt, updatedAt',
+    itemStocks: 'id, itemId, locationId, [itemId+locationId], updatedAt',
+    tags: 'id, typeId, parentId, createdAt',
+    tagTypes: 'id, name',
+    inventoryLogs: 'id, itemId, locationId, occurredAt, createdAt',
+    shoppingCarts: 'id',
+    cartItems: 'id, cartId, itemId, &[cartId+itemId]',
+    vendors: 'id, name',
+    recipes: 'id, name, lastCookedAt',
+    shelves: 'id, name, type, order',
+    locations: 'id, order, name',
+    locationNotes: 'id, locationId, &[locationId+targetKey]',
+  })
+  .upgrade(async (tx) => {
+    await tx
+      .table('items')
+      .toCollection()
+      .modify((row: Record<string, unknown>) => {
+        if (Array.isArray(row.links)) return
+        const url =
+          typeof row.wikidataUrl === 'string' ? row.wikidataUrl.trim() : ''
+        row.links = url === '' ? [] : [{ url }]
+      })
+    await tx
+      .table('vendors')
+      .toCollection()
+      .modify((row: Record<string, unknown>) => {
+        if (!Array.isArray(row.links)) row.links = []
+      })
+  })
+
 // Fresh-DB seed: `on('populate')` fires exactly once, when the database is
 // first created at the latest version (brand-new users). The version upgrade
 // fns above do NOT run in that case, so the default location is seeded here.
