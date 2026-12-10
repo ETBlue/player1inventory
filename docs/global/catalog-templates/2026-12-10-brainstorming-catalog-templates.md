@@ -140,6 +140,28 @@ links), Q27 (names in a household version).
 | A "net" score for an item that lowers and raises the same effect | A count of nutrients is not evidence |
 | A GraphQL enum for link kinds | An old bundle would fail on a kind it does not know |
 
+## Fourth round: answers to Q22 to Q27 (2026-12-10)
+
+| # | Owner answer (2026-12-10) | Decision |
+|---|---|---|
+| Q22 | An item that both lowers and raises the filtered effect is NOT simply hidden. Show it in a different visual style or in a separate section of the list, with an explanation of why it is there (which nutrient lowers, which raises). Design it concretely | Three groups per pick: main list, "Both ways", hidden. A flat list gets a "Both ways" section at the end, with a heading and an intro. A grouped list keeps the item in its group, at the end, with a "Both ways" label strip and a group line. Every such card has the line "Lowers: … Raises: …" (TW 「降低：…。提高：…。」) with the evidence levels. The filter line counts the section on its own. `minEvidence` applies to both directions. The MCP answers `main` and `bothWays` (design 10.11.1, 10.11.2, 10.14) |
+| Q23 | As recommended | A cloud `member` in onboarding skips the template steps, sees "Only a household owner or manager can add items from the template." and "Continue" (design 7.3.1) |
+| Q24 | As recommended | IKEA is in, also with a Hong Kong franchisee; rule part 2 judges the brand's global headquarters (design 6.1, 6.6.0) |
+| Q25 | As recommended | 楓康's online-shop link stays empty (its only online ordering is a Shopee shop) (design 6.6.0) |
+| Q26 | As recommended | Recipe links later, in a small design of their own, kinds `source` and `video` (design 5.1) |
+| Q27 | As recommended | A household version may replace the names of a built-in nutrient or effect, as display names; the built-in names stay and the MCP gives both (design 10.2.2, 10.8) |
+
+**No open question is left** after this round.
+
+**Rejected in the fourth round:**
+
+| Option | Why rejected |
+|---|---|
+| Hide "both ways" items with a count and "Show them" (the third round's recommendation) | The owner: not simply hidden |
+| Only a different style in place | A colour alone fails a11y and gives no reason; the owner asked for an explanation |
+| A separate section also in grouped lists | It would pull items out of their shelf or vendor group |
+| A collapsed section, closed by default | Too close to hidden |
+
 ## The owner's tags, as read on 2026-12-10
 
 > **Read from the DEVELOPMENT database, not production.** The real tags may differ. So the
