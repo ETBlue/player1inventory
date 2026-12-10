@@ -32,6 +32,7 @@ import {
 } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useActiveLocationName } from '@/hooks/useActiveLocationName'
+import { useCommittedText } from '@/hooks/useCommittedText'
 import {
   useAppLanguage,
   useDisplayName,
@@ -273,8 +274,14 @@ export function NewItemDialog({
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
 
+  // The name as typed, for Create
   const trimmed = name.trim()
-  const lower = trimmed.toLowerCase()
+  // The name as the list reads it: it waits while an IME composes, so the
+  // matches, the exact match, the Create row and the template rows never
+  // follow half-composed symbols (ㄋㄧㄡ; design guide *Patterns › Search*)
+  const { committed: committedName, compositionProps } = useCommittedText(name)
+  const query = committedName.trim()
+  const lower = query.toLowerCase()
 
   // Items whose name contains the query, sorted: stockable (not yet stocked
   // here) first, then already-stocked (shown disabled). Without a query, show
@@ -303,11 +310,11 @@ export function NewItemDialog({
   // (households H5 task F.5). Picking an existing item stocks it here, which
   // is a location right, so that stays.
   const { canEditCatalog, roleKnown } = usePermissions()
-  const showCreate = canEditCatalog && trimmed.length > 0 && !hasExactMatch
+  const showCreate = canEditCatalog && query.length > 0 && !hasExactMatch
   // Where Create would have shown, a household member is told why it is not
   // there (households H5). Only once the role is known: it may be an owner.
   const showCreateReadOnly =
-    roleKnown && !canEditCatalog && trimmed.length > 0 && !hasExactMatch
+    roleKnown && !canEditCatalog && query.length > 0 && !hasExactMatch
 
   // Item templates whose names contain the text (catalog names task P.2,
   // design *Template suggestions*). They join this dialog's own list, after
@@ -320,7 +327,7 @@ export function NewItemDialog({
   const templateRows = useMemo(
     () =>
       showCreate
-        ? suggest('item', trimmed).filter(
+        ? suggest('item', query).filter(
             (entry) =>
               !allItems.some((item) =>
                 NAME_LANGUAGES.some((lang) =>
@@ -329,7 +336,7 @@ export function NewItemDialog({
               ),
           )
         : [],
-    [showCreate, trimmed, allItems],
+    [showCreate, query, allItems],
   )
   // The sections feed Create only (design T14): an editor sees them while
   // Create is possible or before anything is typed. A household member
@@ -591,10 +598,7 @@ export function NewItemDialog({
   // list is in flight. The sibling dialog in items/$id/stock.tsx guards the
   // same way (PR D review m-5).
   const alreadyStockedExactMatch =
-    !createOnly &&
-    trimmed.length > 0 &&
-    exactMatchItem?.stockId &&
-    activeLocation
+    !createOnly && query.length > 0 && exactMatchItem?.stockId && activeLocation
       ? exactMatchItem
       : undefined
 
@@ -602,10 +606,10 @@ export function NewItemDialog({
   // the create row (if present), then the template rows.
   const options = useMemo<Option[]>(() => {
     const opts: Option[] = matches.map((item) => ({ kind: 'item', item }))
-    if (showCreate) opts.push({ kind: 'create', name: trimmed })
+    if (showCreate) opts.push({ kind: 'create', name: query })
     for (const entry of templateRows) opts.push({ kind: 'template', entry })
     return opts
-  }, [matches, showCreate, trimmed, templateRows])
+  }, [matches, showCreate, query, templateRows])
 
   // Selectable options exclude items already stocked in the active location —
   // in both modes, since `stockId` now means the same thing in both.
@@ -957,6 +961,7 @@ export function NewItemDialog({
                 'aria-expanded': options.length > 0,
                 'aria-controls': listboxId,
                 'aria-autocomplete': 'list',
+                ...compositionProps,
                 ...(activeOptionId
                   ? { 'aria-activedescendant': activeOptionId }
                   : {}),

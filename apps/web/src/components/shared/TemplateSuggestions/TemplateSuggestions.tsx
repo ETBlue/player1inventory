@@ -27,6 +27,7 @@ import {
   type SuggestionCombobox,
   useSuggestionCombobox,
 } from '@/components/shared/SuggestionList'
+import { useCommittedText } from '@/hooks/useCommittedText'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { nameFieldText } from '@/lib/nameField'
 import {
@@ -76,7 +77,9 @@ export function useTemplateSuggestions<K extends TemplateKind>({
   const { t } = useTranslation()
   const language = useAppLanguage()
   const text = nameFieldText(value, language)
-  const rows = useMemo(() => suggest(kind, text), [kind, text])
+  // The list waits while an IME composes (design guide *Patterns › Search*)
+  const { committed, compositionProps } = useCommittedText(text)
+  const rows = useMemo(() => suggest(kind, committed), [kind, committed])
 
   const combobox = useSuggestionCombobox<TemplateSuggestion<K>>({
     rows,
@@ -96,7 +99,7 @@ export function useTemplateSuggestions<K extends TemplateKind>({
       if (nameFieldText(next, language) !== text) combobox.open()
       onChange(next)
     },
-    inputProps: combobox.inputProps,
+    inputProps: { ...combobox.inputProps, ...compositionProps },
     suggestions: combobox.suggestions,
   }
 }

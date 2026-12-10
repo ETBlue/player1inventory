@@ -304,6 +304,30 @@ describe('useUnitSuggestions', () => {
     expect(combobox()).toHaveAttribute('aria-activedescendant')
   })
 
+  it('user sees the list wait while an IME composes, and filter on the picked characters', async () => {
+    // Given "ml" typed, so the list shows the ml row
+    const user = userEvent.setup()
+    renderField()
+    await user.type(combobox(), 'ml')
+    expect(optionTexts()).toEqual(['mL · 毫升'])
+
+    // When Zhuyin composes ㄆ after it (no unit has "mlㄆ")
+    fireEvent.compositionStart(combobox())
+    fireEvent.change(combobox(), { target: { value: 'mlㄆ' } })
+
+    // Then the field shows the half-composed text, and the list does not
+    // empty out under it
+    expect(combobox()).toHaveValue('mlㄆ')
+    expect(optionTexts()).toEqual(['mL · 毫升'])
+
+    // When the person picks 瓶 (the text is now 瓶)
+    fireEvent.change(combobox(), { target: { value: '瓶' } })
+    fireEvent.compositionEnd(combobox())
+
+    // Then the list filters on the picked character
+    expect(optionTexts()).toEqual(['bottle · 瓶'])
+  })
+
   it('a press anywhere in the list keeps the focus on the input', async () => {
     // Given the list open
     const user = userEvent.setup()

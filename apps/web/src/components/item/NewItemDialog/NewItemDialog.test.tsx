@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -605,6 +611,53 @@ describe('NewItemDialog - a full-width name finds the item (search gaps)', () =>
     expect(
       screen.queryByRole('option', { name: /Create/ }),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('NewItemDialog - the list waits while an IME composes (search gaps)', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    locationsGate.hang = false
+    await createItem({
+      name: 'Milk',
+      names: { en: 'Milk', tw: '牛奶' },
+      tagIds: [],
+    })
+    await createItem({ name: 'Eggs', names: { en: 'Eggs' }, tagIds: [] })
+  })
+
+  it('user sees the matches stay while an IME composes, and filter on the picked characters', async () => {
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await screen.findByRole('option', { name: /Eggs/ })
+    const box = screen.getByRole('combobox', {
+      name: i18n.t('common.nameLabel'),
+    })
+
+    // When Zhuyin composes ㄋㄧㄡ (no item has it)
+    fireEvent.compositionStart(box)
+    fireEvent.change(box, { target: { value: 'ㄋㄧㄡ' } })
+
+    // Then the field shows it, and the list does not empty out under it:
+    // both items stay, and no Create row for the half-composed text
+    expect(box).toHaveValue('ㄋㄧㄡ')
+    expect(screen.getByRole('option', { name: /Milk/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Eggs/ })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('option', { name: /Create/ }),
+    ).not.toBeInTheDocument()
+
+    // When the person picks 牛
+    fireEvent.change(box, { target: { value: '牛' } })
+    fireEvent.compositionEnd(box)
+
+    // Then the list filters on it: Milk (牛奶) stays, Eggs goes
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('option', { name: /Eggs/ }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('option', { name: /Milk/ })).toBeInTheDocument()
   })
 })
 
