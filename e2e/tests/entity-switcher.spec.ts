@@ -33,11 +33,18 @@ import { seedLocalFixture } from '../helpers/localSeed'
 // |      | leaves the tag pills out of color-contrast only (the known palette    |
 // |      | defect, KNOWN_TAG_PILL_CONTRAST); dark mode checks them               |
 // | 8    | a 320 px phone: the open list fits the screen                         |
+// | 9    | location page → location page; Back still opens the Locations list   |
+// | 10, 11 | axe, light and dark: the open location list                         |
+// | 12   | a 390 px phone: household settings page → page from the title; the   |
+// |      | list is the sidebar's (Members and Activity only in cloud); Go back  |
+// |      | opens /settings                                                       |
+// | 13, 14 | axe, light and dark: the Vendors list page, then its open title list |
 //
 // Runs in `local` and `cloud` (`CLOUD_SPECS`). Not in `NEON_SPECS`: no lock,
 // no race and no socket.
 
 const HOME = 'HOME'
+const OFFICE = 'OFFICE'
 const COSTCO = 'vendor-costco'
 const ALDI = 'vendor-aldi'
 const TYPE_CATEGORY = 'tagtype-category'
@@ -51,7 +58,12 @@ const MID = 'shelf-mid'
 
 // Shelf `order` is not the name order; tags are grouped by type
 const FIXTURE: Fixture = {
-  locations: [{ key: HOME, name: 'Home', isDefault: true }],
+  // The Office: a second page for the location title switcher. Lower case
+  // on purpose: location names show as stored
+  locations: [
+    { key: HOME, name: 'Home', isDefault: true },
+    { key: OFFICE, name: 'my Office' },
+  ],
   vendors: [
     { id: COSTCO, name: 'Costco' },
     { id: ALDI, name: 'Aldi' },
@@ -93,13 +105,14 @@ const FIXTURE: Fixture = {
   recipes: [],
 }
 
+/** Seeds the fixture. Answers the real location ids, by fixture key. */
 async function seed(
   page: Page,
   request: APIRequestContext,
   baseURL: string | undefined,
-): Promise<void> {
-  if (baseURL === CLOUD_WEB_URL) await seedCloudFixture(request, FIXTURE)
-  else await seedLocalFixture(page, FIXTURE)
+): Promise<Record<string, string>> {
+  if (baseURL === CLOUD_WEB_URL) return await seedCloudFixture(request, FIXTURE)
+  return await seedLocalFixture(page, FIXTURE)
 }
 
 /** The title switcher: the button inside the page h1. */
@@ -378,5 +391,154 @@ test.describe('on a 320 px phone', () => {
       () => document.documentElement.scrollWidth,
     )
     expect(scrollWidth).toBeLessThanOrEqual(320)
+  })
+})
+
+// The location page and the household settings pages (owner request
+// 2026-12-10). The location list is the Settings › Locations list, in its
+// order; the settings page list is the household sidebar's.
+
+test('user can switch to another location page from the title, and Back still opens the Locations list', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given the Locations list, then the Home location page opened from it
+  const ids = await seed(page, request, baseURL)
+  await page.goto('/settings/household/locations')
+  await page.getByRole('link', { name: 'Open Home' }).click()
+  await expect(switcher(page, 'Home')).toBeVisible()
+
+  // When the user opens the title: the locations in the list's order, names
+  // as stored
+  await switcher(page, 'Home').click()
+  expect(await optionNames(page)).toEqual(['Home', 'my Office'])
+
+  // And picks the Office
+  await switcherList(page).getByRole('option', { name: 'my Office' }).click()
+
+  // Then the Office page shows, with its own name in the field
+  await expect(switcher(page, 'my Office')).toBeVisible()
+  await expect
+    .poll(() => urlOf(page))
+    .toBe(`/settings/household/locations/${ids[OFFICE]}`)
+  await expect(
+    page.getByRole('main').getByRole('textbox', { name: 'Name', exact: true }),
+  ).toHaveValue('my Office')
+
+  // And the browser's Back opens the list: the switch replaced Home
+  await page.goBack()
+  await expect.poll(() => urlOf(page)).toBe('/settings/household/locations')
+})
+
+async function scanLocationSwitcher(page: Page) {
+  await expect(switcher(page, 'Home')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await injectAxe(page)
+  await checkA11y(page, undefined, AXE_OPTIONS)
+  // The open list alone (a Radix portal, like the tag scan above)
+  await switcher(page, 'Home').click()
+  await expect(switcherList(page).getByRole('option').first()).toBeVisible()
+  await checkDialogA11y(page, '[role="dialog"]')
+}
+
+test('user can use the location title switcher without accessibility violations', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  await page.goto(`/settings/household/locations/${ids[HOME]}`)
+  await scanLocationSwitcher(page)
+})
+
+test('user can use the location title switcher without accessibility violations in dark mode', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('theme-preference', 'dark')
+  })
+  const ids = await seed(page, request, baseURL)
+  await page.goto(`/settings/household/locations/${ids[HOME]}`)
+  await scanLocationSwitcher(page)
+})
+
+test.describe('household settings pages on a phone', () => {
+  // A phone: the top bar has Back, and there is no sidebar
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('user can switch to another household settings page from the title, and Go back still opens the settings menu', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given the settings menu, then Tags opened from it
+    await seed(page, request, baseURL)
+    await page.goto('/settings')
+    await page.getByRole('link', { name: /^Tags/ }).click()
+    await expect(switcher(page, 'Tags')).toBeVisible()
+
+    // When the user opens the title: the household sidebar's pages, in its
+    // order. Members and Activity are cloud only
+    await switcher(page, 'Tags').click()
+    const cloud = baseURL === CLOUD_WEB_URL
+    expect(await optionNames(page)).toEqual([
+      'General',
+      ...(cloud ? ['Members'] : []),
+      'Locations',
+      'Shelves',
+      'Vendors',
+      'Recipes',
+      'Tags',
+      ...(cloud ? ['Activity'] : []),
+    ])
+
+    // And picks Vendors
+    await switcherList(page).getByRole('option', { name: 'Vendors' }).click()
+
+    // Then the Vendors list shows
+    await expect(switcher(page, 'Vendors')).toBeVisible()
+    await expect.poll(() => urlOf(page)).toBe('/settings/household/vendors')
+
+    // And Go back opens the settings menu: the switch replaced Tags
+    await page.getByRole('button', { name: 'Go back', exact: true }).click()
+    await expect.poll(() => urlOf(page)).toBe('/settings')
+  })
+
+  // The Vendors list, not Tags: the Tags list shows tag pills, which fail
+  // color-contrast in light mode (the known tag palette defect,
+  // KNOWN_TAG_PILL_CONTRAST), and that is not what this scan is about
+  async function scanSettingsPageSwitcher(page: Page) {
+    await page.goto('/settings/household/vendors')
+    await expect(switcher(page, 'Vendors')).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+    await switcher(page, 'Vendors').click()
+    await expect(switcherList(page).getByRole('option').first()).toBeVisible()
+    await checkDialogA11y(page, '[role="dialog"]')
+  }
+
+  test('user can use the settings page title switcher without accessibility violations', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    await seed(page, request, baseURL)
+    await scanSettingsPageSwitcher(page)
+  })
+
+  test('user can use the settings page title switcher without accessibility violations in dark mode', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('theme-preference', 'dark')
+    })
+    await seed(page, request, baseURL)
+    await scanSettingsPageSwitcher(page)
   })
 })
