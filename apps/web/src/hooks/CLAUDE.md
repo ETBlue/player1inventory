@@ -221,6 +221,17 @@ review. Used by `VendorInfoForm`, `RecipeInfoForm`, `TagInfoForm`, `TagTypeInfoF
 Info tab and the household card. The location page keeps its own draft, with the same rule
 (it follows the stored text while nothing is typed). Tests: `useDescriptionDraft.test.ts`.
 
+**Links** (catalog templates plan PR L2). `useItems`, `useItem`, `useStockedItems` and
+`useVendors` return `links` (`Link[]`) on each row in both modes. The cloud documents select
+`links { url kind }`, never the item's old `wikidataUrl`; the deserializers
+(`withWireLinks`, `lib/deserialization.ts`) rebuild each link as `{ url, kind? }`
+(`storedLinksOf`), so no `__typename` and no `kind: null` reach a row. Local rows get it
+from the read boundary (`withItemNames`, `withVendorRow`). Writes: `toUpdateItemInput` and
+`useUpdateVendor` send `links` through `linksVar` (`lib/linkInput.ts`) only when the update
+names a list; `toUpdateItemInput` never sends `wikidataUrl` (plan PR L3 removes the input).
+**A `MockedProvider` mock of an item or vendor document must carry `links`** (the shared
+builders in `src/test/cloudFixtures.ts` carry `links: []`).
+
 **Notes: `useLocationNotes(locationId)` and `useSetLocationNote()`** (`useLocationNotes.ts`).
 
 | | Cloud | Local |

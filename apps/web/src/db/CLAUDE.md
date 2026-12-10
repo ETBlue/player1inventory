@@ -2,11 +2,11 @@
 
 The local-mode data source. `index.ts` declares the Dexie schema, `operations.ts` holds every read/write. Components never touch Dexie directly — they go through the Query hooks in `src/hooks/` (see `src/hooks/CLAUDE.md`).
 
-**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`.
+**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`, `operations.links.test.ts`), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`, `upgradeV25.test.ts`.
 
 ## Schema versioning
 
-One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **24**.
+One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **25**.
 
 Rules:
 - **Add a new version; never edit a shipped one.** An upgrade function must be valid on a database built only from committed history.
@@ -238,6 +238,42 @@ else `NoteChangedError` (`packages/types/src/notes.ts`) and nothing is written; 
 writes nothing and keeps the time; an empty text deletes the row and returns `null`.
 `checkout(cartId, log, { clearNoteUpdatedAt })` deletes the cart note (the location × vendor
 note) only when its time still equals the given one.
+
+### v25 — links on items and vendors
+
+Catalog templates plan PR L2, task L2.1 (design
+`docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1 to 5.3, step
+S2). Same stores as 24 (`links` is not indexed).
+
+| Store | Upgrade |
+|---|---|
+| `items` | `links: [{ url }]` from `wikidataUrl` (trimmed), or `[]` when there is none or it is blank; the same copy as the cloud migration `20261214000000_add_links` (it copies an `http://` URL too). A row that already has a list keeps it. `wikidataUrl` STAYS: it is the mirror for old bundles and old backups until plan PR L4 |
+| `vendors` | `links: []` where missing |
+
+**Readers do not rely on the upgrade.** `withItemNames` (`lib/catalogRows.ts`) reads a row
+with no list through `itemLinksOf` (an old `wikidataUrl` becomes a one-link list), and
+`getVendors` reads vendors through `withVendorRow` (`[]` for none). E2E seeds and old
+backups still write rows with `wikidataUrl` only.
+
+**`on('populate')` needed no change.** A fresh database has no items or vendors, and every
+writer of a new row writes `links` (`createItem`, `createVendor`). `upgradeV25.test.ts`
+seeds four items (an https URL, a blank URL, no URL, a URL with a list already) and two
+vendors, so "copy always" and "copy never" each fail a test (mutations run in PR L2).
+
+**Links in the local writers** (task L2.2, `lib/linkWrites.ts`), the local twin of the
+server's `linksForWrite` / `itemLinksForWrite`:
+
+| The write sends | `links` | the item mirror `wikidataUrl` |
+|---|---|---|
+| no `links` key, or `null` | kept | kept |
+| a list | `checkLinks(list, { keepUnknownKinds: true })`; `[]` clears | the first link whose kind (given or read from the host) is `wikidata`; none deletes the key |
+| a list with a broken link (`http://`, over 2000, 11 links, a vendor link with no kind) | throws `LinksInvalidError` (`@p1i/types`) with the server's reason; nothing is written | – |
+| items only: `wikidataUrl` and no list (an old caller) | `linksWithWikidataUrl` (`@p1i/types`, shared with the server): the stored Wikidata links replaced in place | as sent; blank deletes the key |
+
+ONE difference from the server, on purpose (design 5.1.2, rule 4): a kind this bundle does
+not know is KEPT. The forms offer only known kinds, so only a link the person did not touch
+can carry one. `createVendor` takes `{ links }` as a third argument. Tests:
+`operations.links.test.ts`.
 
 ### Catalog names: reads and writes (catalog names PR 3, tasks W.1 and W.3)
 

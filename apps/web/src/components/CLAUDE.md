@@ -5,7 +5,7 @@
 ```
 src/components/
   global/         — one-time structural components: Layout, Navigation, Sidebar, PostLoginMigrationDialog, ClientTooOldScreen (+ ClientTooOldGate)
-  shared/         — reusable across features: AddNameDialog, DeleteButton, DescriptionField, DialogSaveButton, DescriptionLine, EmptyState, EntitySwitcher, FilterStatus, GroupByToggle, GroupCard, LayoutInnerPages, ListHeaderRows, ListSectionDivider, LoadingSpinner, LocalizedNameField, SearchInput, SectionHeading, SubrowLine, SuggestionList, TemplateSuggestions, Toolbar, TopBarSaveButton, UnsavedChangesDialog, ViewToggle
+  shared/         — reusable across features: AddNameDialog, DeleteButton, DescriptionField, DialogSaveButton, DescriptionLine, EmptyState, EntitySwitcher, FilterStatus, GroupByToggle, GroupCard, LayoutInnerPages, LinksField, ListHeaderRows, ListSectionDivider, LoadingSpinner, LocalizedNameField, SearchInput, SectionHeading, SubrowLine, SuggestionList, TemplateSuggestions, Toolbar, TopBarSaveButton, UnsavedChangesDialog, ViewToggle
   pantry/         — pantry group-by views: PantryListView, ShelfGroupView, ShelfDetailView, VendorGroupView, VendorDetailView, RecipeGroupView, RecipeDetailView
   item/           — item-specific: BulkEditDialog, ConsumableFilterDropdown, ItemCard, ItemCountBar, ItemStockSummary, ItemFilters, ItemForm, ItemListToolbar, ItemProgressBar, ItemSettingsChangeSummary, ExpirationFields, MeasurementFields, NewItemDialog, QuickUpdateDialog, StockNumberGrid, StockSettingsFields, UnitSuggestions
   tag/            — tag-specific: ColorSelect, EditTagTypeDialog, TagBadge, TagInfoForm, TagTreeLines, TagTypeDropdown, TagTypeInfoForm, TagTypeMenu, TagTypeSection
@@ -254,6 +254,27 @@ through `submitFormLikeEnter`, so a disabled Save means nothing happens; `onSubm
 replaces that for a field outside the form (the location page passes its `save`). It has
 `aria-keyshortcuts` while editable (since 2026-12-10). Stories
 `Empty`, `WithText`, `NearTheLimit`, `TooLong`, `ReadOnly`; tests `DescriptionField.test.tsx`.
+
+**`LinksField`** (`src/components/shared/LinksField/`, catalog templates plan PR L2; design
+`docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1) — the links of
+an item or a vendor. Props: `id` (the legend's id), `entity` (`'item' | 'vendor'`), `value`
+(`Link[]`), `onChange`, `readOnly?`, `className?`. It holds no state; the rules are pure
+functions in `lib/linkField.ts` (`linkRowError`, `linksHaveError`, `isOtherLink`,
+`sameLinks`, `linksForSave`).
+
+| Part | What |
+|---|---|
+| the field | a `<fieldset>` with the legend "Links" (連結). No row: "No links yet." |
+| a row | the address (`textbox` "Link {n}", `type="url"`, placeholder `https://`), a **Remove link {n}** icon button, and, while the address is a valid link, "Open {name} ↗" (a new tab; the name is `linkLabel`: the source for an item, the host for a vendor) |
+| vendor kind | a `<fieldset>` with a `sr-only` legend "Kind of link {n}" and three buttons, Website, Online shop, Store list, the chosen one filled with `aria-pressed` (the design guide's 2 or 3 options rule). A new row starts as Website |
+| errors | under the address: "Enter a full address that starts with https://" or "This address is already in the list." (`aria-invalid`). The page turns its Save off |
+| Other links | a link whose kind this app does not know (`isOtherLink`; a vendor link with no kind too) is not an editable row: it is listed under "Other links" with a line that says it is kept, with only Open and Remove. Its place in the list is kept on save |
+| Add link | `neutral-outline`; off at 10 links with "At most 10 links." It focuses the new address; after a Remove the focus goes to Add link |
+| read only | addresses `readOnly`, the kind buttons disabled (the chosen one shows), no Remove and no Add link |
+
+Enter in an address submits the form around it. Used by `ItemForm` (the Info section) and
+`VendorInfoForm`. Stories `ItemEmpty`, `ItemTwoLinks`, `ItemWithErrors`, `VendorThreeKinds`,
+`VendorOtherLinks`, `ReadOnly`; tests `LinksField.test.tsx`.
 
 **`DescriptionLine`** (`src/components/shared/DescriptionLine/`, notes plan PR 6, D7) — the muted
 second line of a Settings list row: `text-sm text-foreground-muted truncate normal-case`, one

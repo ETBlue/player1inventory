@@ -43,7 +43,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | merged (#606), not deployed |
 | G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | merged (#607), not deployed |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | PR open |
-| B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | 🔲 |
+| B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | PR open (merge only after release A is ACTIVE) |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
@@ -485,35 +485,48 @@ Notes for PR N2:
 
 Design 5.3 S2, 5.1.2.
 
-- [ ] **L2.1 Dexie.** The next free version (v25 today; check `apps/web/src/db/index.ts`
+- [x] **L2.1 Dexie.** The next free version (v25 today; check `apps/web/src/db/index.ts`
   first): items copy `wikidataUrl` into `links` in the upgrade function AND in the
   `on('populate')` rule of `apps/web/src/db/CLAUDE.md`; vendors get `links: []`. Test in
   `db/migrations.test.ts` (or the file the repo uses) with a v24 database. Mutation: skip
   the copy → red.
-- [ ] **L2.2 Local writers.** `db/operations.ts`: `createItem`, `updateItem`, `createVendor`,
+- [x] **L2.2 Local writers.** `db/operations.ts`: `createItem`, `updateItem`, `createVendor`,
   `updateVendor` write `links` through `checkLinks` (strict only for links the person
   edited), and the item mirror rule. Tests in `operations.test.ts`. Mutation: drop an
   unknown kind on a save that did not touch it → red (`"future-kind"`).
-- [ ] **L2.3 Documents and hooks.** `apollo/operations/items.graphql`, `vendors.graphql`,
+- [x] **L2.3 Documents and hooks.** `apollo/operations/items.graphql`, `vendors.graphql`,
   `import.graphql`, `export.graphql`, `itemStocks.graphql` select `links`, not
   `wikidataUrl`. `hooks/useItems.ts`, `useVendors` map them. Grep the test files for
   untyped mocks of the old field (root `CLAUDE.md`).
-- [ ] **L2.4 The link field.** `components/shared/LinksField/` (+ story, story test, test):
+- [x] **L2.4 The link field.** `components/shared/LinksField/` (+ story, story test, test):
   a list of URLs; for vendors a kind select (`LINK_KINDS.vendor`); unknown kinds listed
   under "Other links" and kept. Item Info tab (`routes/items/$id/index.tsx`, `ItemForm`)
   replaces "Wikidata URL"; vendor Info tab gets the field. Screenshots before and after,
   390 px, EN and TW.
-- [ ] **L2.5 Backups.** `lib/exportData.ts` writes `links`; `lib/importData.ts` reads an old
+- [x] **L2.5 Backups.** `lib/exportData.ts` writes `links`; `lib/importData.ts` reads an old
   file's `wikidataUrl` as a one-link list, drops an invalid link and counts it. Tests in
   `exportData.test.ts`, `importData.test.ts`. Mutation: refuse the file on an `http://`
   link → red.
-- [ ] **L2.6 Docs.** `apps/web/src/db/CLAUDE.md` (v25), `routes/items/CLAUDE.md`,
+- [x] **L2.6 Docs.** `apps/web/src/db/CLAUDE.md` (v25), `routes/items/CLAUDE.md`,
   `routes/settings/household/vendors/CLAUDE.md`.
 - E2E: `e2e/tests/item-management.spec.ts` (local, cloud; add and remove item links, read
   back), `e2e/tests/settings/vendors.spec.ts` (local, cloud; one link per kind),
   `e2e/tests/settings/import-export-local.spec.ts` (local),
   `e2e/tests/settings/import-export-cloud.spec.ts` (cloud), `e2e/tests/a11y.spec.ts` (local).
 - Gate: full.
+
+**As built (PR L2, 2026-12-11).** Where the code differs from the tasks above:
+
+| The plan said | What was built, and why |
+|---|---|
+| L2.1: copy `wikidataUrl` into `links` "in the upgrade function AND in the `on('populate')` rule" | the upgrade only. A fresh database has no items or vendors, and every writer of a new row writes `links`, so populate has nothing to seed (the v21 to v24 case, `apps/web/src/db/CLAUDE.md`). `upgradeV25.test.ts` checks a fresh database too |
+| L2.2: "strict only for links the person edited" | the local writers keep EVERY unknown kind (`checkLinks(…, { keepUnknownKinds: true })`, `lib/linkWrites.ts`). The forms offer only known kinds, so a link the person edited always has one; a link with an unknown kind is shown under "Other links" and cannot be edited. The server stays strict with its own list |
+| L2.2: the item mirror rule in the local writers | needed the server's list rule for a `wikidataUrl`-only write. `storedLinksOf` and a new `linksWithWikidataUrl` moved to `packages/types/src/links.ts`; the server's `itemLinksForWrite` calls it (a refactor of `apps/server/src/lib/links.ts` in this web PR; its 93 tests stay green) |
+| L2.3: `import.graphql`, `export.graphql` select `links` | neither selects an item or vendor row to keep: a cloud export reads `GetItems` and `GetVendors` (which select `links` now), and the import mutations' answers are thrown away. Only the comments of `import.graphql` changed. `CreateVendor` also takes `$links` and selects `links` (for plan PR T2) |
+| L2.3 (not in the plan) | the web never SENDS `wikidataUrl` any more: `toUpdateItemInput` drops the key and `toItemInput` sends `links` instead. Without this, PR L3's removal of the input field would break this bundle |
+| L2.4: "for vendors a kind select" | a group of three buttons (Website, Online shop, Store list): the design guide's rule *A choice of 2 or 3 options* (owner request 2026-12-10). The design guide got a section, *Patterns › Forms › A links field* |
+| L2.4 (not in the plan) | the item Info tab and the vendor Info tab send `links` only when the list changed, so a rename never rewrites the links (and never sends a kind an older server might not know). An `http://` address or a repeated one shows an error and turns Save off; the old Wikidata URL field took `http://` and never turned Save off |
+| L2.5: "drops an invalid link and counts it" | the count shows on the import card after the import, in both modes: "{n} links were not imported, because they are not https:// links or have no kind." (`settings.import.droppedLinks`). It counts every link of the file's items and vendors, also of a row a `skip` conflict leaves out. An old file's `wikidataUrl: null` or `''` gives no list, so `replace` keeps the stored links |
 
 ## PR T1a — template v2 format and loader (release C)
 
