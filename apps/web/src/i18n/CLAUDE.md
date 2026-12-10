@@ -129,7 +129,7 @@ Rules from the sweep:
 | `vendor.allAssigned` / `vendor.noneAssigned` | `"All items are assigned to vendors"` / `"No items are assigned to this vendor"` |
 | `recipe.allAssigned` / `recipe.noneAssigned` | `"All items are assigned to recipes"` / `"No items are assigned to this recipe"` |
 | `shelf.allAssigned` / `shelf.noFilterMatch` / `shelf.searchToAdd` | `"All items are assigned to shelves"` / `"No items match the filter"` / `"Search to add items to this shelf"` |
-| `noMatch.title` | `"No matching items"` — the title of the NO-MATCH state, shared by all three views |
+| `noMatch.title` | `"No matching items"` — since 2026-12-10 only the title of `ShelfDetailView`'s `unsorted` page when its FILTERS emptied the list. A search with no match shows `common.searchNoMatch.title` (the query) with the `noMatch.*` sentence under it |
 | `noMatch.vendor` / `noMatch.recipe` / `noMatch.shelf` | the per-view sentence for a REAL group, e.g. `"No item matching your search is assigned to this vendor"` |
 | `noMatch.vendorUnsorted` | `"No item matching your search is without a vendor"` — `VendorDetailView`'s `unsorted` ("No vendor") page, search case. Added 2026-10-15 |
 | `noMatch.recipeUnsorted` | `"No item matching your search is without a recipe"` — `RecipeDetailView`'s `unsorted` ("Not added to recipe") page, search case. Added 2026-10-15 |
@@ -179,19 +179,22 @@ Three things to keep in mind when editing these:
 - **The English dropped its two full stops when it moved into these keys.** It was `"No items match the current filters."` and `"Try adjusting or clearing your filters."` in the source. The same sentence already existed in two other keys without a stop — `shopping.emptyFiltered.title` and `settings.tags.items.emptyFiltered` — and so do all 16 `pantry.detail.*` values and `pantry.empty.title`, so keeping it would have made one key differ from its twins by one character.
 - **Both TW values are drafts.** No test asserts a TW string, and the owner rewrote this branch's Chinese four times, so treat them as unreviewed. `title` reuses `settings.tags.items.emptyFiltered`'s existing value word for word. `description` is new copy — there was no Chinese for it anywhere, because `shopping.emptyFiltered.description` is an empty string.
 
-**`pantry.emptySearch.*` keys** (the *search* empty state in `PantryListView`, the flat pantry list with no `?groupBy`). Added 2026-10-18. **2 keys** — `title` and `description` — in `en.json` and the same 2 in `tw.json`. Before that the flat pantry showed the **filter** wording whatever had emptied the list, so a user who typed a search that matched nothing was told to adjust filters they never applied.
+**`common.searchNoMatch.*` keys** (since 2026-12-10, `SearchNoMatch`; design guide
+*Patterns › Search*, *When nothing matches*). 3 keys in `en.json` and `tw.json`. They
+replaced `pantry.emptySearch.*` (deleted the same day), which named no query.
 
 | Key | English | TW |
 |---|---|---|
-| `title` | `"No matching items"` | 沒有符合的品項 |
-| `description` | `"Try a different search term"` | 可以試試其他關鍵字 |
+| `title` | `"Nothing matches “{{query}}”"` | 沒有符合「{{query}}」的結果 |
+| `description` | `"Check the spelling, or clear the search."` | 請檢查拼字，或清除搜尋。 |
+| `clear` | `"Clear the search"` | 清除搜尋條件 |
 
-Four things to keep in mind when editing these:
-
-- **They are `pantry.emptyFiltered.*`'s sibling, and the component picks between the two on `search.trim()`.** That has to be the **same** condition the displayed list is built from: `PantryListView.tsx:131` reads `search.trim() ? searchedItems : filteredItems`, so a live search makes the list ignore every tag / vendor / recipe filter. While a search runs the search is the only thing that can have emptied the list, even when filters are also set, so **a search wins over filters** in the message too. With no search, the filters are the only thing that can have emptied it.
-- **`title` is the same string as `pantry.detail.noMatch.title`, on purpose.** The two render in different components — this one in the flat pantry list, that one in the three group detail views — and never at the same time. Checked 2026-10-18: no test asserts `"No matching items"` is absent in a flat-pantry context. All six such assertions in `routes/index.test.tsx` are negative controls taken *before* a search, on a shelf, vendor or recipe **detail** page (`renderShelfDetail`, `renderVendorDetail`, `renderRecipeDetail`). So the shared value satisfies nothing wrongly. This is **not** the `noItems` / `noMatch.title` rule above, which forbids making *those two* equal: they are shown by the same block, and tests assert one absent while the other is present.
-- **`description` is new copy.** No key anywhere said "Try a different search term" before, in either language. It mirrors the shape of `pantry.emptyFiltered.description` — *try* plus the thing to change.
-- **Both TW values are drafts and must be reviewed by the repo owner.** No test asserts a TW string, and the owner rewrote this branch's Chinese four times. `title` reuses `pantry.detail.noMatch.title`'s existing value word for word (沒有符合的品項). `description` is new Chinese copy (可以試試其他關鍵字), written to mirror `pantry.emptyFiltered.description` (可以調整或清除篩選條件). Treat both as unverified.
+- **`clear` is not `itemListToolbar.clearSearch`** ("Clear search", the × in the field). Both
+  buttons are on screen together; with one name a test's `getByRole('button', { name: 'Clear search' })`
+  finds two, and a screen reader cannot tell them apart.
+- **The three TW values are drafts** until the owner reviews them.
+- The shelf, vendor and recipe views pass their `pantry.detail.noMatch.*` sentence as the
+  second line instead of `description`.
 
 **`pantry.quickUpdate.settings.*` keys** (the quick edit dialog's Stock settings section and its confirm; added 2026-11-30, plan `docs/features/pantry/2026-11-30-quick-edit-stock-settings-plan.md`). **7 keys** (6 when first added, 9 from 2026-12-04 to 2026-12-06): `toggle` ("Stock settings"; the dialog shows it inside `common.headingEveryLocation`, "Stock settings (applies to every location)", since 2026-12-06), `consumableOnInfoTab` (no longer in the dialog since decision Q3; the Not consumable shelf view still uses it), `activeRowNote` ("Set in the quick edit.", the confirm's active row, since 2026-12-02), `confirmTitle`, `confirmCloud`, `confirmLocal`, `apply`. `sharedCloud` and `sharedLocal` ("These settings apply to every location…", the line first in the section, decision Q11) were deleted on 2026-12-06: the headings say the scope now. **`confirmCloud` and `confirmLocal` changed on 2026-12-04** (decision Q14): they now say "Stock settings are shared by every location … The change applies to all of them.", and the confirm lists the changed fields under their section headings below that text. They named the three fields before. Plus 2 in `items.form.consumeAmount.*`: `decrease` / `increase` ("Decrease consume amount" / "Increase consume amount"), the stepper buttons on both surfaces.
 
