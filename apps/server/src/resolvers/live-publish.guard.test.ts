@@ -233,6 +233,14 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   setNutrientEffect: { kinds: ['CATALOG'] },
   removeNutrientEffect: { kinds: ['CATALOG'] },
   setItemNutrients: { kinds: ['CATALOG'] },
+  // Plan PR N1c-2. The merges and the conversion: after the commit, nothing
+  // when nothing moved. The two imports: in `finally`, once committed, only
+  // when a row was written. Tested in the same file.
+  mergeTags: { kinds: ['CATALOG'] },
+  mergeNutrients: { kinds: ['CATALOG'] },
+  convertTagsToNutrients: { kinds: ['CATALOG'] },
+  bulkCreateNutrientData: { kinds: ['CATALOG'] },
+  bulkUpsertNutrientData: { kinds: ['CATALOG'] },
 }
 
 /**

@@ -87,4 +87,19 @@ describe('referenceOverrideForWrite', () => {
     )
     expect(reasonOf(() => referenceOverrideForWrite('nutrient', vitaminC, { names: [] }))).toBe('NAME_REQUIRED')
   })
+
+  it('for an import, drops a broken link, and keeps the built-in links when every link was dropped (plan PR N1c-2)', () => {
+    const some = referenceOverrideForWrite(
+      'nutrient',
+      vitaminC,
+      { links: [{ url: 'https://example.org/c' }, { url: 'http://x.org' }] },
+      { forImport: true },
+    )
+    expect(some.data).toEqual({ links: [{ url: 'https://example.org/c' }] })
+    const none = referenceOverrideForWrite('nutrient', vitaminC, { links: [{ url: 'http://x.org' }] }, { forImport: true })
+    expect(none.data).toEqual({})
+    // An EMPTY list sent on purpose still replaces the built-in links
+    const cleared = referenceOverrideForWrite('nutrient', vitaminC, { links: [] }, { forImport: true })
+    expect(cleared.data).toEqual({ links: [] })
+  })
 })

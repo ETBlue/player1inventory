@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Context } from '../context.js'
 import { resolvers } from '../resolvers/index.js'
 import { typeDefs } from '../schema/index.js'
+import { createExecutableSchema } from '../schema/executableSchema.js'
 import type { CartFake } from '../test/cartFake.js'
 import type { HouseholdWorld } from '../test/householdWorld.js'
 import type { InventoryLogFake } from '../test/inventoryLogFake.js'
 
 // The server import rules of households H4 task E.3:
 //
-// - the ROLE GATE: every one of the 24 bulk import mutations asks household
+// - the ROLE GATE: every one of the 26 bulk import mutations asks household
 //   role `manager` first (decision T8), and refuses a `member` before any
 //   write;
 // - issue #381, gap 1: a stock or log row must be at a location of the
@@ -98,6 +99,15 @@ vi.mock('../lib/prisma.js', async () => {
   const tagTypes = createOwnedRowFake<{ id: string; householdId: string; name: string }>({ model: 'TagType', ...catalog })
   const vendors = createOwnedRowFake<{ id: string; householdId: string; name: string }>({ model: 'Vendor', ...catalog })
   const shelves = createOwnedRowFake<{ id: string; householdId: string; name: string }>({ model: 'Shelf', ...catalog })
+  // The two nutrient imports (catalog templates plan PR N1c-2).
+  const { createReferenceFake } = await import('../test/referenceFake.js')
+  const reference = createReferenceFake({ items: () => items.state.rows })
+  const nutrients = createOwnedRowFake<{ id: string; householdId: string }>({
+    model: 'Nutrient',
+    ...catalog,
+    columns: ['parentId'],
+  })
+  const effects = createOwnedRowFake<{ id: string; householdId: string }>({ model: 'Effect', ...catalog })
 
   const client: Record<string, unknown> = {
     ...world.client,
@@ -118,6 +128,11 @@ vi.mock('../lib/prisma.js', async () => {
     cart: carts.client.cart,
     cartItem: carts.client.cartItem,
     inventoryLog: logs.client,
+    nutrient: nutrients.client,
+    effect: effects.client,
+    referenceOverride: reference.client.referenceOverride,
+    nutrientEffect: reference.client.nutrientEffect,
+    itemNutrient: reference.client.itemNutrient,
   }
   const stores = [
     world.users.state,
@@ -137,6 +152,11 @@ vi.mock('../lib/prisma.js', async () => {
     // The note store (notes plan PR 3): in the snapshot, so a note import
     // that writes shows up as a change.
     world.locationNotes.state,
+    nutrients.state,
+    effects.state,
+    reference.state.referenceOverrides,
+    reference.state.nutrientEffects,
+    reference.state.itemNutrients,
   ] as unknown as Record<string, unknown>[]
   client.$transaction = (arg: unknown) => runInTransaction(stores, client, arg)
 
@@ -149,6 +169,7 @@ vi.mock('../lib/prisma.js', async () => {
   const DATA_MODELS = [
     'item', 'recipe', 'tag', 'tagType', 'vendor', 'shelf', 'itemTag', 'itemVendor',
     'recipeItem', 'cart', 'cartItem', 'inventoryLog', 'itemStock', 'location', 'locationNote',
+    'nutrient', 'effect', 'referenceOverride', 'nutrientEffect', 'itemNutrient',
   ]
   const counted = (model: string, delegate: Record<string, unknown>) =>
     Object.fromEntries(
@@ -179,6 +200,8 @@ vi.mock('../lib/prisma.js', async () => {
       $carts: carts,
       $logs: logs,
       $stores: { items, recipes, tags, tagTypes, vendors, shelves },
+      // Emptied by `seed`, so no test sees a row another test wrote.
+      $nutrientStores: [nutrients.state, effects.state, ...Object.values(reference.state)],
       $all: stores,
     },
   }
@@ -194,6 +217,7 @@ const handles = prisma as unknown as {
   $logs: InventoryLogFake
   $stores: { items: Rows; recipes: Rows; tags: Rows; tagTypes: Rows; vendors: Rows; shelves: Rows }
   $all: Record<string, unknown>[]
+  $nutrientStores: { rows: unknown[] }[]
   $locationFindUnique: ReturnType<typeof vi.fn>
   $dataReads: string[]
 }
@@ -263,6 +287,7 @@ function seed() {
   S.vendors.reset([] as never[])
   S.recipes.reset([] as never[])
   S.shelves.reset([] as never[])
+  for (const store of handles.$nutrientStores) store.rows = []
   logs.reset([])
   carts.reset({ carts: [{ id: CART_A, locationId: LOC_A, lastPurchasedAt: null }], cartItems: [] })
 }
@@ -349,11 +374,22 @@ function mutationText(field: string, arg: string, type: string) {
   return `mutation M($rows: [${type}!]!) { ${field}(${arg}: $rows) { ${selection} } }`
 }
 
+/**
+ * The two nutrient imports (catalog templates plan PR N1c-2) take ONE input
+ * object and answer counts, so they have their own table below.
+ */
+const NUTRIENT_IMPORTS = ['bulkCreateNutrientData', 'bulkUpsertNutrientData'] as const
+
 describe('the import role gate (households H4 task E.3, decision T8)', () => {
-  it('covers all 24 bulk import mutations', () => {
+  it('covers all 26 bulk import mutations', () => {
     // So a mutation added later without a row here is noticed.
     expect(MUTATIONS).toHaveLength(24)
     expect(new Set(MUTATIONS.map((m) => m.field)).size).toBe(24)
+    const fields = Object.keys(createExecutableSchema().getMutationType()?.getFields() ?? {})
+      .filter((name) => /^bulk(Create|Upsert)/.test(name))
+      .sort()
+    expect(fields).toEqual([...MUTATIONS.map((m) => m.field), ...NUTRIENT_IMPORTS].sort())
+    expect(fields).toHaveLength(26)
   })
 
   for (const { field, arg, type, rows } of MUTATIONS) {
@@ -553,6 +589,37 @@ describe("a location id cannot be 'local' or contain ':'", () => {
       // (`bulkUpsertLocations` does not move a location of another household);
       // named by households H5 task F.2.
       expect(world.stock.state.locations.find((l) => l.id === LOC_B)?.householdId).toBe(HH_B)
+    })
+  }
+})
+
+// ─── the two nutrient imports (catalog templates plan PR N1c-2) ─────────────
+
+describe('the nutrient imports pass the same role gate', () => {
+  const input = { effects: [{ id: 'eff_new', names: [{ lang: 'en', value: 'Calm' }] }] }
+  for (const field of NUTRIENT_IMPORTS) {
+    const query = `mutation M($input: NutrientDataInput!) { ${field}(input: $input) { effects skipped } }`
+
+    it(`${field}: a household member is refused, and nothing is read or written`, async () => {
+      const before = snapshot()
+      const res = await run(query, { input }, MIA, HH_A)
+      expect(errorOf(res)?.code).toBe('FORBIDDEN')
+      expect(handles.$dataReads).toEqual([])
+      expect(snapshot()).toBe(before)
+    })
+
+    it(`${field}: a household member is refused even for an empty input`, async () => {
+      const res = await run(query, { input: {} }, MIA, HH_A)
+      expect(errorOf(res)?.code).toBe('FORBIDDEN')
+      expect(handles.$dataReads).toEqual([])
+    })
+
+    it(`${field}: a household manager may import the same input`, async () => {
+      const before = snapshot()
+      const res = await run(query, { input }, ALICE, HH_B)
+      expect(res.errors).toBeUndefined()
+      expect(res.data?.[field]).toEqual({ effects: 1, skipped: 0 })
+      expect(snapshot()).not.toBe(before)
     })
   }
 })

@@ -82,6 +82,9 @@ export function referenceOverrideForWrite(
   kind: ReferenceKind,
   builtIn: BuiltInRow,
   input: ReferenceOverrideFields,
+  // An import DROPS a broken link instead of refusing (plan PR N1c-2), like
+  // every other import (`linksForWrite`, `forImport`).
+  { forImport = false }: { forImport?: boolean } = {},
 ): ReferenceOverrideWrite {
   const isLink = kind === 'nutrientEffect'
   if (isLink && input.names != null) throw refuseField(kind, 'names')
@@ -99,8 +102,11 @@ export function referenceOverrideForWrite(
   const { description } = descriptionForWrite({ description: input.description ?? undefined })
   if (typeof description === 'string' && description !== '') data.description = description
 
-  const { links } = linksForWrite({ links: input.links }, { entity: kind })
-  if (links !== undefined && !sameLinks(links, builtIn.links)) data.links = links
+  const { links } = linksForWrite({ links: input.links }, { entity: kind, forImport })
+  // An import that dropped EVERY link of the file keeps the built-in links:
+  // an empty list would read as "this household has no sources".
+  const allDropped = forImport && links !== undefined && links.length === 0 && (input.links?.length ?? 0) > 0
+  if (links !== undefined && !allDropped && !sameLinks(links, builtIn.links)) data.links = links
 
   if (isLink && input.direction != null && input.direction !== (builtIn as BuiltInNutrientEffect).direction) {
     data.direction = input.direction
