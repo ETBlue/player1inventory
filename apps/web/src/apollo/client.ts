@@ -5,10 +5,18 @@ import { ErrorLink } from '@apollo/client/link/error'
 import { HttpLink } from '@apollo/client/link/http'
 import { GraphQLWsLink } from '@apollo/client/link/subscriptions'
 import { getMainDefinition } from '@apollo/client/utilities'
+import {
+  CLIENT_API_LEVEL,
+  CLIENT_API_LEVEL_HEADER,
+  CLIENT_API_LEVEL_PARAM,
+  CLIENT_TOO_OLD,
+  CLOSE_CLIENT_TOO_OLD,
+} from '@p1i/types'
 import { createClient } from 'graphql-ws'
 import { isOffline } from '@/hooks/useIsOffline'
 import i18n from '@/i18n'
 import { CLIENT_ID } from './clientId'
+import { reportClientTooOld } from './clientTooOld'
 import { cloudCache, createCache } from './cloudCache'
 import { DEFAULT_GRAPHQL_HTTP_URL, DEFAULT_GRAPHQL_WS_URL } from './constants'
 import {
@@ -131,6 +139,56 @@ const householdIdLink = new SetContextLink(({ headers }) => {
 })
 
 /**
+ * Sends the GraphQL API level this bundle was built for with every HTTP
+ * request, in the `x-client-api-level` header (client version check, design
+ * docs/global/pwa/2026-12-10-client-version-check-design.md, D2). The server
+ * refuses a level below its minimum with `CLIENT_TOO_OLD`.
+ */
+const clientApiLevelLink = new SetContextLink(({ headers }) => ({
+  headers: { ...headers, [CLIENT_API_LEVEL_HEADER]: String(CLIENT_API_LEVEL) },
+}))
+
+/**
+ * Shows the "new version" screen when the server answers `CLIENT_TOO_OLD`
+ * (design D8). Like the `HOUSEHOLD_CHANGED` link, it returns nothing, so the
+ * error still reaches the caller.
+ */
+const clientTooOldLink = new ErrorLink(({ error }) => {
+  if (
+    CombinedGraphQLErrors.is(error) &&
+    error.errors.some((e) => e.extensions?.code === CLIENT_TOO_OLD)
+  ) {
+    reportClientTooOld()
+  }
+})
+
+/**
+ * The close code when `value` looks like a close event (graphql-ws's own
+ * test: an object with `code` and `reason`), else `undefined`.
+ */
+function closeCodeOf(value: unknown): number | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  if (!('code' in value) || !('reason' in value)) return undefined
+  return typeof value.code === 'number' ? value.code : undefined
+}
+
+/**
+ * graphql-ws `shouldRetry`. The default retries every close event and no
+ * other error. Same here, except close code 4426 (`CLOSE_CLIENT_TOO_OLD`):
+ * the server would refuse every retry, so the socket stops and the page shows
+ * the "new version" screen instead.
+ */
+export function shouldRetrySocket(errOrCloseEvent: unknown): boolean {
+  const code = closeCodeOf(errOrCloseEvent)
+  return code !== undefined && code !== CLOSE_CLIENT_TOO_OLD
+}
+
+/** graphql-ws `on.closed`: a socket closed with 4426 shows the screen. */
+export function onSocketClosed(event: unknown): void {
+  if (closeCodeOf(event) === CLOSE_CLIENT_TOO_OLD) reportClientTooOld()
+}
+
+/**
  * Starts the recovery when the server answers `HOUSEHOLD_CHANGED`
  * (households H7 task L.3, decision T72). It returns nothing, so the error
  * still reaches the caller and the refused operation is not sent again.
@@ -146,16 +204,18 @@ const householdChangedLink = new ErrorLink(({ error, operation }) => {
 })
 
 /**
- * The HTTP half of both clients: the four header links, the
- * `HOUSEHOLD_CHANGED` link, then the network. `identityLink` is the Clerk
- * token or the E2E user id.
+ * The HTTP half of both clients: the five header links, the
+ * `CLIENT_TOO_OLD` and `HOUSEHOLD_CHANGED` links, then the network.
+ * `identityLink` is the Clerk token or the E2E user id.
  */
 function httpChain(identityLink: ApolloLink): ApolloLink {
   return ApolloLink.from([
     languageLink,
     clientIdLink,
     householdIdLink,
+    clientApiLevelLink,
     identityLink,
+    clientTooOldLink,
     householdChangedLink,
     httpLink,
   ])
@@ -175,6 +235,11 @@ function httpChain(identityLink: ApolloLink): ApolloLink {
  * away. `dispose()` is NOT used for that, because a disposed client never
  * retries again, and React's StrictMode runs every effect cleanup once on
  * mount, which would leave the socket without retries for the whole session.
+ *
+ * `connectionParams.clientApiLevel` carries this bundle's level (client
+ * version check, D2). A too-old socket is closed with 4426: it is not retried
+ * (`shouldRetrySocket`), and the page shows the "new version" screen
+ * (`onSocketClosed`).
  */
 function createLiveSocket(identity: () => Promise<Record<string, string>>) {
   return createClient({
@@ -184,9 +249,12 @@ function createLiveSocket(identity: () => Promise<Record<string, string>>) {
       return {
         ...(await identity()),
         clientId: CLIENT_ID,
+        [CLIENT_API_LEVEL_PARAM]: CLIENT_API_LEVEL,
         ...(language ? { language } : {}),
       }
     },
+    shouldRetry: shouldRetrySocket,
+    on: { closed: onSocketClosed },
   })
 }
 
