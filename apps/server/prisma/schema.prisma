@@ -48,8 +48,11 @@ model TagType {
   color       TagColor
   householdId String
 
-  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  tags      Tag[]
+  household       Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  // Its name suggestions (catalog templates design 2026-12-10, 9.1). Deleted
+  // with the row (Cascade on NameSuggestion.tagTypeId).
+  nameSuggestions NameSuggestion[]
+  tags            Tag[]
 
   @@index([householdId, name])
 }
@@ -70,17 +73,20 @@ model Tag {
   householdId String
   parentId    String?
 
-  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  household       Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
   // NoAction, not the default Restrict (households H3a). Deleting a household
   // deletes its tag types and its tags in one statement, by two cascades.
   // NO ACTION refuses only if a tag still names the deleted type when the
   // check runs. A type that still has tags still cannot be deleted on its own,
   // so deleteTagType behaves as before. Not Cascade: that would let one account
   // delete another account's tags through a shared typeId.
-  type      TagType   @relation(fields: [typeId], references: [id], onDelete: NoAction)
-  parent    Tag?      @relation("TagHierarchy", fields: [parentId], references: [id])
-  children  Tag[]     @relation("TagHierarchy")
-  items     ItemTag[]
+  type            TagType          @relation(fields: [typeId], references: [id], onDelete: NoAction)
+  parent          Tag?             @relation("TagHierarchy", fields: [parentId], references: [id])
+  children        Tag[]            @relation("TagHierarchy")
+  // Its name suggestions (catalog templates design 2026-12-10, 9.1). Deleted
+  // with the row (Cascade on NameSuggestion.tagId).
+  nameSuggestions NameSuggestion[]
+  items           ItemTag[]
 
   @@index([householdId, typeId])
 }
@@ -109,6 +115,10 @@ model Vendor {
   // Its notes at each location (notes design 2026-12-07, L2). Deleted with
   // the vendor (Cascade on LocationNote.vendorId).
   notes     LocationNote[]
+
+  // Its name suggestions (catalog templates design 2026-12-10, 9.1). Deleted
+  // with the row (Cascade on NameSuggestion.vendorId).
+  nameSuggestions NameSuggestion[]
 
   @@index([householdId, name])
 }
@@ -166,6 +176,10 @@ model Item {
   // Deleted with the item (Cascade).
   nutrients     ItemNutrient[]
 
+  // Its name suggestions (catalog templates design 2026-12-10, 9.1). Deleted
+  // with the row (Cascade on NameSuggestion.itemId).
+  nameSuggestions NameSuggestion[]
+
   @@index([householdId, updatedAt])
   @@index([householdId, name])
 }
@@ -210,6 +224,10 @@ model Recipe {
   // Its notes at each location (notes design 2026-12-07, L6). Deleted with
   // the recipe (Cascade on LocationNote.recipeId).
   notes     LocationNote[]
+
+  // Its name suggestions (catalog templates design 2026-12-10, 9.1). Deleted
+  // with the row (Cascade on NameSuggestion.recipeId).
+  nameSuggestions NameSuggestion[]
 
   @@index([householdId, name])
 }
@@ -349,6 +367,10 @@ model Shelf {
   // Its notes at each location (notes design 2026-12-07, L1). Deleted with
   // the shelf (Cascade on LocationNote.shelfId).
   notes     LocationNote[]
+
+  // Its name suggestions (catalog templates design 2026-12-10, 9.1). Deleted
+  // with the row (Cascade on NameSuggestion.shelfId).
+  nameSuggestions NameSuggestion[]
 
   @@index([householdId, order])
 }
@@ -540,28 +562,28 @@ model Household {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  members         HouseholdMember[]
-  locations       Location[]
-  items           Item[]
-  tags            Tag[]
-  tagTypes        TagType[]
-  vendors         Vendor[]
-  recipes         Recipe[]
-  shelves         Shelf[]
+  members            HouseholdMember[]
+  locations          Location[]
+  items              Item[]
+  tags               Tag[]
+  tagTypes           TagType[]
+  vendors            Vendor[]
+  recipes            Recipe[]
+  shelves            Shelf[]
   // People whose active household this is (decision T14). Named, because
   // "HouseholdOwner" already joins Household and User.
-  activeFor       User[]              @relation("ActiveHousehold")
+  activeFor          User[]              @relation("ActiveHousehold")
   // Open, used and revoked invites. Deleted with the household (Cascade).
-  invites         HouseholdInvite[]
+  invites            HouseholdInvite[]
   // Who changed what in the household (H6). Deleted with the household
   // (Cascade).
-  activities      HouseholdActivity[]
+  activities         HouseholdActivity[]
   // Open offers to take over this household (H6b). Deleted with the
   // household (Cascade).
-  ownershipOffers OwnershipOffer[]
+  ownershipOffers    OwnershipOffer[]
   // The access tokens that read this household (MCP design 2026-12-06,
   // section 9.1). Deleted with the household (Cascade).
-  accessTokens    AccessToken[]
+  accessTokens       AccessToken[]
   // The household's versions of built-in reference rows, and its own
   // nutrients, effects and links (catalog templates design 2026-12-10, 10.5).
   // Household data: all four are in emptyHouseholdWhere (lib/invite.ts).
@@ -570,6 +592,11 @@ model Household {
   nutrients          Nutrient[]
   effects            Effect[]
   nutrientEffects    NutrientEffect[]
+  // Name suggestions from an AI agent, waiting for review (catalog templates
+  // design 2026-12-10, 9.1). Left OUT of emptyHouseholdWhere on purpose: each
+  // one belongs to a catalog row, and that row already keeps the household
+  // (design 9.2). Deleted with the household (Cascade).
+  nameSuggestions    NameSuggestion[]
 
   // Finds "the households this person owns", and serves the ON DELETE SET
   // NULL above, which Postgres runs as a lookup by ownerId.
@@ -680,6 +707,9 @@ enum ActivityAction {
   REFERENCE_OVERRIDDEN
   REFERENCE_RESTORED
   NUTRIENTS_CONVERTED
+  // Catalog templates plan PR M1 (design 9.2): applyNames filled empty
+  // name languages. details: { count }.
+  NAMES_FILLED
 }
 
 // One row of the household activity log (households H6, decision T46). Owners
@@ -970,13 +1000,16 @@ model Nutrient {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  household   Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  household       Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
   // No onDelete: Prisma's default for an optional relation, SET NULL. Plan PR
   // N1c's deleteNutrient decides cascade or orphan itself, like tags.
-  parent      Nutrient?        @relation("NutrientHierarchy", fields: [parentId], references: [id])
-  children    Nutrient[]       @relation("NutrientHierarchy")
-  effectLinks NutrientEffect[]
-  itemLinks   ItemNutrient[]
+  parent          Nutrient?        @relation("NutrientHierarchy", fields: [parentId], references: [id])
+  children        Nutrient[]       @relation("NutrientHierarchy")
+  effectLinks     NutrientEffect[]
+  // Its name suggestions (catalog templates design 2026-12-10, 9.1). Deleted
+  // with the row (Cascade on NameSuggestion.nutrientId).
+  nameSuggestions NameSuggestion[]
+  itemLinks       ItemNutrient[]
 
   @@index([householdId])
   @@index([parentId])
@@ -992,8 +1025,11 @@ model Effect {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  household     Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  nutrientLinks NutrientEffect[]
+  household       Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  // Its name suggestions (catalog templates design 2026-12-10, 9.1). Deleted
+  // with the row (Cascade on NameSuggestion.effectId).
+  nameSuggestions NameSuggestion[]
+  nutrientLinks   NutrientEffect[]
 
   @@index([householdId])
 }
@@ -1061,4 +1097,93 @@ model ItemNutrient {
   @@unique([itemId, nutrientId])
   @@index([nutrientKey])
   @@index([nutrientId])
+}
+
+// ─── Name suggestions (catalog templates design 2026-12-10, section 9) ──────
+
+// The name field a suggestion fills: the row's `names`, or one of an item's
+// two unit maps.
+enum NameSuggestionField {
+  names
+  packageUnitNames
+  measurementUnitNames
+}
+
+// Who sent it. `mcp`: the `suggest_names` tool of an access token. `api` is
+// for a later API-key route (design 11). Template proposals are never stored.
+enum NameSuggestionSource {
+  mcp
+  api
+}
+
+enum NameSuggestionState {
+  pending
+  rejected
+}
+
+// A proposed name for one EMPTY language of one catalog row (design 9.1).
+// `applyNames` writes it through the normal name rules and deletes the row.
+// Reject keeps it as `rejected` for 30 days, so the same text is not sent
+// again; Restore makes it pending again. Rejected rows older than 30 days are
+// deleted by the next write of the household's suggestions (no job).
+//
+// EXACTLY ONE of the eight target columns is set: CHECK
+// "NameSuggestion_one_target", written by hand in the migration
+// 20261217000000_add_name_suggestions (Prisma has no syntax for a CHECK).
+//
+// ONE LIVE ROW PER TARGET, FIELD AND LANGUAGE, with no NULLS NOT DISTINCT
+// (the same idea as NutrientEffect): with the CHECK, only the unique key of a
+// row's own target column has no NULL in it. Postgres treats a NULL as
+// distinct, so every other key ignores the row. The eight keys together are
+// the rule of one NULLS NOT DISTINCT index on all eight columns, and Prisma
+// reads them (an upsert names one, for example `itemId_field_lang`). Each key
+// starts with its target column, so it also serves that ON DELETE CASCADE.
+model NameSuggestion {
+  id            String               @id @default(cuid())
+  householdId   String
+  itemId        String?
+  tagId         String?
+  tagTypeId     String?
+  vendorId      String?
+  recipeId      String?
+  shelfId       String?
+  // Own rows only: a built-in nutrient or effect has both names in code.
+  nutrientId    String?
+  effectId      String?
+  field         NameSuggestionField
+  // A NAME_LANGUAGES code (packages/types/src/catalogNames.ts).
+  lang          String
+  // cleanText, 1 to 100 code points, one line.
+  text          String
+  source        NameSuggestionSource
+  // The person whose token sent it. A plain string, not a foreign key, like
+  // the activity log: the row must not block a User delete.
+  suggestedById String
+  state         NameSuggestionState  @default(pending)
+  // Set by Reject, cleared by Restore.
+  rejectedAt    DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  item      Item?     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  tag       Tag?      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  tagType   TagType?  @relation(fields: [tagTypeId], references: [id], onDelete: Cascade)
+  vendor    Vendor?   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  recipe    Recipe?   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  shelf     Shelf?    @relation(fields: [shelfId], references: [id], onDelete: Cascade)
+  nutrient  Nutrient? @relation(fields: [nutrientId], references: [id], onDelete: Cascade)
+  effect    Effect?   @relation(fields: [effectId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, field, lang])
+  @@unique([tagId, field, lang])
+  @@unique([tagTypeId, field, lang])
+  @@unique([vendorId, field, lang])
+  @@unique([recipeId, field, lang])
+  @@unique([shelfId, field, lang])
+  @@unique([nutrientId, field, lang])
+  @@unique([effectId, field, lang])
+  // The review list reads one household by state; the 30-day delete by
+  // state and rejectedAt. Also serves the household ON DELETE CASCADE.
+  @@index([householdId, state, rejectedAt])
 }

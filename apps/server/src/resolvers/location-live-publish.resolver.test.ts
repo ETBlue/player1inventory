@@ -73,6 +73,7 @@ const RECORDED = vi.hoisted(
       'shelf',
       // The reference models (catalog templates plan PR N1b)
       'itemNutrient',
+      'nameSuggestion',
       'nutrientEffect',
       'referenceOverride',
       'nutrient',

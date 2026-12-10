@@ -1,0 +1,276 @@
+// A stateful Prisma double for `NameSuggestion` (catalog templates plan PR
+// M1, task M1.2; design 9.1). It models the constraints of migration
+// 20261217000000_add_name_suggestions, because Prisma does not read a CHECK
+// and a unit test meets one only here:
+//
+//   - the CHECK "NameSuggestion_one_target": EXACTLY one of the eight target
+//     columns is set. A write that breaks it throws `NameSuggestionCheckError`
+//     (Postgres 23514).
+//   - the eight unique keys (<target>, field, lang), with P2002. With the
+//     CHECK, two rows clash only when they have the same target, field and
+//     language.
+//   - the primary key on `id`, with P2002, and `data.id` honoured.
+//   - `upsert` by ONE compound key by its Prisma name (`itemId_field_lang`,
+//     ...) with every field of it. Any other `where` throws, as Prisma refuses
+//     a `where` that is not unique. `create` and `update` are kept apart.
+//   - `updatedAt` set on every write (`@updatedAt`); `state` defaults to
+//     `pending`, `createdAt` to now.
+//   - `where` key by key; an unknown key or filter shape throws
+//     (`whereKeys.ts`). `select` IS applied. Every read returns a COPY.
+//   - the cascades, as `forget(column, ids)`: a deleted item, tag, ... takes
+//     its suggestions; `forgetHouseholds` for a deleted household.
+//
+// It does NOT model `orderBy`, `include` or `update` (no code calls them; each
+// throws), nor the foreign keys on a write: tests seed rows that exist.
+
+import { checkWhere, type WhereSpec } from './whereKeys.js'
+
+export const TARGET_COLUMNS = [
+  'itemId',
+  'tagId',
+  'tagTypeId',
+  'vendorId',
+  'recipeId',
+  'shelfId',
+  'nutrientId',
+  'effectId',
+] as const
+export type TargetColumn = (typeof TARGET_COLUMNS)[number]
+
+export interface NameSuggestionRow {
+  id: string
+  householdId: string
+  itemId: string | null
+  tagId: string | null
+  tagTypeId: string | null
+  vendorId: string | null
+  recipeId: string | null
+  shelfId: string | null
+  nutrientId: string | null
+  effectId: string | null
+  field: 'names' | 'packageUnitNames' | 'measurementUnitNames'
+  lang: string
+  text: string
+  source: 'mcp' | 'api'
+  suggestedById: string
+  state: 'pending' | 'rejected'
+  rejectedAt: Date | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+const COLUMNS: readonly (keyof NameSuggestionRow)[] = [
+  'id',
+  'householdId',
+  ...TARGET_COLUMNS,
+  'field',
+  'lang',
+  'text',
+  'source',
+  'suggestedById',
+  'state',
+  'rejectedAt',
+  'createdAt',
+  'updatedAt',
+]
+
+const WHERE: WhereSpec = {
+  id: 'in',
+  householdId: 'equals',
+  state: 'equals',
+  field: 'equals',
+  lang: 'equals',
+  rejectedAt: 'nullableDateLt',
+  ...Object.fromEntries(TARGET_COLUMNS.map((c) => [c, 'nullableIn'])),
+}
+
+/** P2002: a unique key or the primary key is taken. */
+export class NameSuggestionUniqueError extends Error {
+  code = 'P2002'
+  constructor(key: string) {
+    super(`Unique constraint failed on NameSuggestion (${key})`)
+  }
+}
+
+/** Postgres 23514: the CHECK of the migration refused the row. */
+export class NameSuggestionCheckError extends Error {
+  code = '23514'
+  constructor() {
+    super('new row for relation "NameSuggestion" violates check constraint "NameSuggestion_one_target"')
+  }
+}
+
+type Where = Record<string, unknown>
+type Data = Record<string, unknown>
+type Select = Record<string, boolean> | undefined
+
+function refuse(detail: string): never {
+  throw new Error(`nameSuggestionFake does not model ${detail}. Add it on purpose, with a test.`)
+}
+
+function onlyOptions(method: string, args: object, allowed: readonly string[]) {
+  for (const key of Object.keys(args)) if (!allowed.includes(key)) refuse(`the option '${key}' on ${method}`)
+}
+
+function matchesValue(value: unknown, filter: unknown): boolean {
+  if (filter !== null && typeof filter === 'object') {
+    if ('in' in filter) return (filter as { in: unknown[] }).in.includes(value)
+    const lt = (filter as { lt: Date }).lt
+    return value instanceof Date && value < lt
+  }
+  return value === filter
+}
+
+/** The text of the one unique key the row's own target makes. */
+function uniqueKey(row: NameSuggestionRow): string {
+  const column = TARGET_COLUMNS.find((c) => row[c] !== null)
+  return `${column}=${column ? row[column] : ''}|${row.field}|${row.lang}`
+}
+
+function check(row: NameSuggestionRow): void {
+  if (TARGET_COLUMNS.filter((c) => row[c] !== null).length !== 1) throw new NameSuggestionCheckError()
+}
+
+let nextId = 1
+
+export function createNameSuggestionFake(seed: NameSuggestionRow[] = []) {
+  const state: { rows: NameSuggestionRow[] } = { rows: structuredClone(seed) }
+
+  function select(where: Where | undefined): NameSuggestionRow[] {
+    checkWhere('nameSuggestionFake', where, WHERE)
+    return state.rows.filter((row) =>
+      Object.entries(where ?? {}).every(
+        ([key, filter]) => filter === undefined || matchesValue(row[key as keyof NameSuggestionRow], filter),
+      ),
+    )
+  }
+
+  function shape(row: NameSuggestionRow, sel: Select): NameSuggestionRow {
+    if (!sel) return structuredClone(row)
+    const out: Record<string, unknown> = {}
+    for (const [key, on] of Object.entries(sel)) {
+      if (!COLUMNS.includes(key as keyof NameSuggestionRow)) refuse(`select.${key}`)
+      if (on) out[key] = structuredClone(row[key as keyof NameSuggestionRow])
+    }
+    return out as unknown as NameSuggestionRow
+  }
+
+  function assertUnique(row: NameSuggestionRow, self?: NameSuggestionRow) {
+    for (const other of state.rows) {
+      if (other === self) continue
+      if (other.id === row.id) throw new NameSuggestionUniqueError(`id ${row.id}`)
+      if (uniqueKey(other) === uniqueKey(row)) throw new NameSuggestionUniqueError(uniqueKey(row))
+    }
+  }
+
+  function insert(data: Data): NameSuggestionRow {
+    for (const key of Object.keys(data)) {
+      if (!COLUMNS.includes(key as keyof NameSuggestionRow)) refuse(`the column '${key}' in create`)
+    }
+    for (const required of ['householdId', 'field', 'lang', 'text', 'source', 'suggestedById']) {
+      if (typeof data[required] !== 'string') throw new Error(`NameSuggestion.create: ${required} is required`)
+    }
+    const now = new Date()
+    const row = {
+      ...Object.fromEntries(TARGET_COLUMNS.map((c) => [c, null])),
+      state: 'pending',
+      rejectedAt: null,
+      createdAt: now,
+      ...structuredClone(data),
+      id: (data.id as string | undefined) ?? `ns_${nextId++}`,
+      updatedAt: now,
+    } as NameSuggestionRow
+    check(row)
+    assertUnique(row)
+    state.rows.push(row)
+    return row
+  }
+
+  function update(row: NameSuggestionRow, data: Data): void {
+    const next = { ...row }
+    for (const [key, value] of Object.entries(data)) {
+      if (value === undefined) continue
+      if (!COLUMNS.includes(key as keyof NameSuggestionRow) || key === 'id') refuse(`the column '${key}' in an update`)
+      ;(next as Record<string, unknown>)[key] = structuredClone(value)
+    }
+    next.updatedAt = new Date()
+    check(next)
+    assertUnique(next, row)
+    Object.assign(row, next)
+  }
+
+  /** The `where` of an upsert: ONE compound key `<target>_field_lang`, whole. */
+  function compoundWhere(where: Where): Where {
+    const keys = Object.keys(where)
+    const name = keys[0] ?? ''
+    const column = name.replace(/_field_lang$/, '') as TargetColumn
+    const value = where[name] as Record<string, unknown> | undefined
+    const ok =
+      keys.length === 1 &&
+      TARGET_COLUMNS.includes(column) &&
+      name === `${column}_field_lang` &&
+      value !== undefined &&
+      Object.keys(value).length === 3 &&
+      [column, 'field', 'lang'].every((k) => typeof value[k] === 'string')
+    if (!ok) refuse(`an upsert where that is not one whole <target>_field_lang key: ${JSON.stringify(where)}`)
+    return value as Where
+  }
+
+  const client = {
+    findMany: async (args: { where?: Where; select?: Select } = {}) => {
+      onlyOptions('findMany', args, ['where', 'select'])
+      return select(args.where).map((row) => shape(row, args.select))
+    },
+    count: async (args: { where?: Where } = {}) => {
+      onlyOptions('count', args, ['where'])
+      return select(args.where).length
+    },
+    create: async (args: { data: Data; select?: Select }) => {
+      onlyOptions('create', args, ['data', 'select'])
+      return shape(insert(args.data), args.select)
+    },
+    upsert: async (args: { where: Where; create: Data; update: Data; select?: Select }) => {
+      onlyOptions('upsert', args, ['where', 'create', 'update', 'select'])
+      const found = select(compoundWhere(args.where))[0]
+      if (found) {
+        update(found, args.update)
+        return shape(found, args.select)
+      }
+      return shape(insert(args.create), args.select)
+    },
+    updateMany: async (args: { where?: Where; data: Data }) => {
+      onlyOptions('updateMany', args, ['where', 'data'])
+      const rows = select(args.where)
+      for (const row of rows) update(row, args.data)
+      return { count: rows.length }
+    },
+    deleteMany: async (args: { where?: Where } = {}) => {
+      onlyOptions('deleteMany', args, ['where'])
+      const gone = new Set(select(args.where))
+      state.rows = state.rows.filter((row) => !gone.has(row))
+      return { count: gone.size }
+    },
+    update: async () => refuse('NameSuggestion.update'),
+    findFirst: async () => refuse('NameSuggestion.findFirst'),
+  }
+
+  /** ON DELETE CASCADE from a target row: its suggestions go. */
+  function forget(column: TargetColumn, ids: Iterable<string>) {
+    const gone = new Set(ids)
+    state.rows = state.rows.filter((row) => row[column] === null || !gone.has(row[column]))
+  }
+
+  /** ON DELETE CASCADE from `Household`. */
+  function forgetHouseholds(ids: Iterable<string>) {
+    const gone = new Set(ids)
+    state.rows = state.rows.filter((row) => !gone.has(row.householdId))
+  }
+
+  function reset(rows: NameSuggestionRow[] = []) {
+    state.rows = structuredClone(rows)
+  }
+
+  return { state, client, forget, forgetHouseholds, reset }
+}
+
+export type NameSuggestionFake = ReturnType<typeof createNameSuggestionFake>
