@@ -475,6 +475,34 @@ async function seedNavVendorCart(page: Page): Promise<void> {
   await relocateCarts(page)
 }
 
+test('user sees what a cart search found nothing for, not a filter message', async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(
+    baseURL === CLOUD_WEB_URL,
+    'IndexedDB seeding not applicable in cloud mode',
+  )
+  // Given a cart with one item, searched for a name nothing has
+  await seedNavVendorCart(page)
+  await page.goto('/shopping/vendor-nav-e2e?q=pizza')
+
+  // Then the page names the search, and says nothing about filters
+  await expect(page.getByText('Nothing matches “pizza”')).toBeVisible()
+  await expect(
+    page.getByText('No items match the current filters'),
+  ).toHaveCount(0)
+
+  // When the person presses Clear the search
+  await page.getByRole('button', { name: 'Clear the search' }).click()
+
+  // Then the item is listed again and the search is gone from the URL
+  await expect(
+    page.getByRole('heading', { name: 'Nav Item E2E' }),
+  ).toBeVisible()
+  await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe(null)
+})
+
 test('user can navigate into a vendor cart and back to the list', async ({
   page,
   baseURL,
