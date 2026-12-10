@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest'
+import {
+  checkLinks,
+  firstWikidataUrl,
+  LINK_KIND_INVALID,
+  LINK_KINDS,
+  LINK_URL_INVALID,
+  LINKS_TOO_MANY,
+  linkKindOf,
+  linkLabel,
+} from '@p1i/types'
+
+// The pure link rules in `packages/types/src/links.ts` (catalog templates
+// design 2026-12-10, 5.1 and 5.2). They live in `@p1i/types` so the web uses
+// the same rules; the test lives here, like `cleanText.test.ts`, because the
+// package has no test runner of its own.
+
+describe('linkKindOf: the host table', () => {
+  it.each([
+    ['https://www.wikidata.org/wiki/Q8495', 'wikidata'],
+    ['https://fdc.nal.usda.gov/food-details/171287/nutrients', 'fooddata-central'],
+    ['https://consumer.fda.gov.tw/Food/TFDA', 'tfda'],
+    ['https://www.fda.gov.tw/TC/site.aspx', 'tfda'],
+    ['https://world.openfoodfacts.org/product/123', 'open-food-facts'],
+    ['https://tw.openfoodfacts.org/product/123', 'open-food-facts'],
+    ['https://foodb.ca/foods/FOOD00001', 'foodb'],
+    ['https://phenol-explorer.eu/contents/food/1', 'phenol-explorer'],
+    ['https://pubmed.ncbi.nlm.nih.gov/12345/', 'pubmed'],
+    ['https://pmc.ncbi.nlm.nih.gov/articles/PMC1/', 'pubmed'],
+    ['https://www.ncbi.nlm.nih.gov/pmc/articles/PMC1/', 'pubmed'],
+    ['https://doi.org/10.1000/xyz', 'doi'],
+    ['https://eur-lex.europa.eu/eli/reg/2011/1169', 'eu'],
+    ['https://food.ec.europa.eu/safety', 'eu'],
+    ['https://ec.europa.eu/food/x', 'eu'],
+    ['https://www.efsa.europa.eu/en/topics', 'efsa'],
+    ['https://efsa.onlinelibrary.wiley.com/doi/1', 'efsa'],
+    ['https://example.com/milk', 'other'],
+    ['not a url', 'other'],
+  ])('%s is %s', (url, kind) => {
+    expect(linkKindOf(url)).toBe(kind)
+  })
+
+  it('a host is matched in any case', () => {
+    expect(linkKindOf('https://WWW.Wikidata.ORG/wiki/Q1')).toBe('wikidata')
+  })
+})
+
+describe('checkLinks', () => {
+  it('keeps an https link and trims it', () => {
+    const { links, problems } = checkLinks([{ url: '  https://www.wikidata.org/wiki/Q1  ' }], { entity: 'item' })
+    expect(links).toEqual([{ url: 'https://www.wikidata.org/wiki/Q1' }])
+    expect(problems).toEqual([])
+  })
+
+  it('refuses http:// with LINK_URL_INVALID', () => {
+    const { links, problems } = checkLinks([{ url: 'http://www.wikidata.org/wiki/Q1' }], { entity: 'item' })
+    expect(links).toEqual([])
+    expect(problems).toEqual([{ index: 0, url: 'http://www.wikidata.org/wiki/Q1', reason: LINK_URL_INVALID }])
+  })
+
+  it('refuses a text that is not a URL', () => {
+    const { problems } = checkLinks([{ url: 'https://' }, { url: 'ftp://x.org' }], { entity: 'item' })
+    expect(problems.map((p) => p.reason)).toEqual([LINK_URL_INVALID, LINK_URL_INVALID])
+  })
+
+  it('takes 2000 characters and refuses 2001', () => {
+    const base = 'https://example.com/'
+    const ok = base + 'a'.repeat(2000 - base.length)
+    const long = ok + 'a'
+    expect(ok).toHaveLength(2000)
+    expect(checkLinks([{ url: ok }], { entity: 'item' }).problems).toEqual([])
+    expect(checkLinks([{ url: long }], { entity: 'item' }).problems.map((p) => p.reason)).toEqual([LINK_URL_INVALID])
+  })
+
+  it('takes 10 links and refuses the 11th with LINKS_TOO_MANY', () => {
+    const urls = Array.from({ length: 11 }, (_, i) => ({ url: `https://example.com/${i}` }))
+    const { links, problems } = checkLinks(urls, { entity: 'item' })
+    expect(links).toHaveLength(10)
+    expect(problems).toEqual([{ index: 10, url: 'https://example.com/10', reason: LINKS_TOO_MANY }])
+  })
+
+  it('drops an empty URL and a repeated URL, keeps the first and the order', () => {
+    const { links, problems } = checkLinks(
+      [
+        { url: 'https://b.example.com/' },
+        { url: '   ' },
+        { url: null },
+        { url: 'https://a.example.com/' },
+        { url: ' https://b.example.com/ ', kind: 'pubmed' },
+      ],
+      { entity: 'item' },
+    )
+    expect(links).toEqual([{ url: 'https://b.example.com/' }, { url: 'https://a.example.com/' }])
+    expect(problems).toEqual([])
+  })
+
+  it('does not count a dropped repeat toward the 10', () => {
+    const urls = Array.from({ length: 10 }, (_, i) => ({ url: `https://example.com/${i}` }))
+    const { links, problems } = checkLinks([...urls, { url: 'https://example.com/0' }], { entity: 'item' })
+    expect(links).toHaveLength(10)
+    expect(problems).toEqual([])
+  })
+
+  it('an item link takes a source kind, or none', () => {
+    const { links, problems } = checkLinks(
+      [{ url: 'https://example.com/a', kind: 'pubmed' }, { url: 'https://example.com/b', kind: '  ' }],
+      { entity: 'item' },
+    )
+    expect(links).toEqual([{ url: 'https://example.com/a', kind: 'pubmed' }, { url: 'https://example.com/b' }])
+    expect(problems).toEqual([])
+  })
+
+  it('refuses a vendor link without a kind (LINK_KIND_INVALID)', () => {
+    const { links, problems } = checkLinks([{ url: 'https://shop.example.com/' }], { entity: 'vendor' })
+    expect(links).toEqual([])
+    expect(problems.map((p) => p.reason)).toEqual([LINK_KIND_INVALID])
+  })
+
+  it('refuses a vendor link without a kind even with keepUnknownKinds', () => {
+    const { problems } = checkLinks([{ url: 'https://shop.example.com/' }], { entity: 'vendor', keepUnknownKinds: true })
+    expect(problems.map((p) => p.reason)).toEqual([LINK_KIND_INVALID])
+  })
+
+  it('takes every vendor kind', () => {
+    const input = LINK_KINDS.vendor.map((kind, i) => ({ url: `https://shop.example.com/${i}`, kind }))
+    expect(checkLinks(input, { entity: 'vendor' })).toEqual({ links: input, problems: [] })
+  })
+
+  it('refuses a source kind on a vendor', () => {
+    const { problems } = checkLinks([{ url: 'https://shop.example.com/', kind: 'wikidata' }], { entity: 'vendor' })
+    expect(problems.map((p) => p.reason)).toEqual([LINK_KIND_INVALID])
+  })
+
+  it('refuses "future-kind" by default (the server rule)', () => {
+    const { links, problems } = checkLinks([{ url: 'https://shop.example.com/', kind: 'future-kind' }], {
+      entity: 'vendor',
+    })
+    expect(links).toEqual([])
+    expect(problems.map((p) => p.reason)).toEqual([LINK_KIND_INVALID])
+  })
+
+  it('keeps "future-kind" as text with keepUnknownKinds (an old client)', () => {
+    const { links, problems } = checkLinks([{ url: 'https://shop.example.com/', kind: 'future-kind' }], {
+      entity: 'vendor',
+      keepUnknownKinds: true,
+    })
+    expect(links).toEqual([{ url: 'https://shop.example.com/', kind: 'future-kind' }])
+    expect(problems).toEqual([])
+  })
+
+  it('takes null and undefined as no links', () => {
+    expect(checkLinks(null, { entity: 'item' })).toEqual({ links: [], problems: [] })
+    expect(checkLinks(undefined, { entity: 'vendor' })).toEqual({ links: [], problems: [] })
+  })
+})
+
+describe('linkLabel', () => {
+  it('shows a source kind by its name', () => {
+    expect(linkLabel({ url: 'https://www.wikidata.org/wiki/Q1' })).toBe('Wikidata')
+    expect(linkLabel({ url: 'https://example.com/x', kind: 'pubmed' })).toBe('PubMed')
+  })
+
+  it('shows kind other by the host name', () => {
+    expect(linkLabel({ url: 'https://shop.example.com/milk' })).toBe('shop.example.com')
+  })
+
+  it('shows an unknown kind by the host name, and does not throw', () => {
+    expect(linkLabel({ url: 'https://shop.example.com/milk', kind: 'future-kind' })).toBe('shop.example.com')
+  })
+
+  it('shows a text that is not a URL as it is', () => {
+    expect(linkLabel({ url: 'not a url', kind: 'future-kind' })).toBe('not a url')
+  })
+})
+
+describe('firstWikidataUrl', () => {
+  it('is the first link whose kind, given or read, is wikidata', () => {
+    expect(
+      firstWikidataUrl([
+        { url: 'https://fdc.nal.usda.gov/food-details/1' },
+        { url: 'https://example.com/q', kind: 'wikidata' },
+        { url: 'https://www.wikidata.org/wiki/Q2' },
+      ]),
+    ).toBe('https://example.com/q')
+  })
+
+  it('is null when no link is a Wikidata link', () => {
+    expect(firstWikidataUrl([{ url: 'https://fdc.nal.usda.gov/food-details/1' }])).toBeNull()
+    expect(firstWikidataUrl([])).toBeNull()
+  })
+})
