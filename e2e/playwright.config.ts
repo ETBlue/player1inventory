@@ -193,6 +193,9 @@ const CLOUD_SPECS = [
   // Links on items and vendors, catalog templates plan PR L1 task L1.7
   // (2026-12-10). Cloud only, no browser.
   '**/links-api.spec.ts',
+  // Nutrient and effect reads, catalog templates plan PR N1b task N1b.6
+  // (2026-12-10). Cloud only, no browser.
+  '**/nutrients-api.spec.ts',
   // The Consumable rule on filter shelves, PR A task A.6 (2026-12-02). Cloud
   // only, no browser.
   '**/shelf-filter-consumable-api.spec.ts',
@@ -330,6 +333,8 @@ export default defineConfig({
       // Consumable rule (shelf PR A task A.6).
       // links-api.spec.ts does the same for item and vendor links (catalog
       // templates plan PR L1 task L1.7).
+      // nutrients-api.spec.ts does the same for the nutrient and effect
+      // reads (catalog templates plan PR N1b task N1b.6).
       testIgnore: [
         '**/settings/import-export-cloud.spec.ts',
         '**/pwa-offline.spec.ts',
@@ -354,6 +359,7 @@ export default defineConfig({
         '**/location-sort.spec.ts',
         '**/catalog-names-api.spec.ts',
         '**/links-api.spec.ts',
+        '**/nutrients-api.spec.ts',
         '**/shelf-filter-consumable-api.spec.ts',
         '**/bulk-update-items-api.spec.ts',
         '**/item-counts-api.spec.ts',

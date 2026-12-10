@@ -473,7 +473,8 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
       (key) => !NOT_SEEDABLE_UNTIL_N1C.includes(key) && deleted[key] < 1,
     )
     // The five keys are still answered, as numbers: the route deletes them.
-    for (const key of NOT_SEEDABLE_UNTIL_N1C) expect(typeof deleted[key as keyof typeof deleted]).toBe('number')
+    for (const key of NOT_SEEDABLE_UNTIL_N1C)
+      expect(typeof deleted[key as keyof typeof deleted]).toBe('number')
     expect(
       zero,
       `models that deleted nothing: ${JSON.stringify(deleted)}`,
