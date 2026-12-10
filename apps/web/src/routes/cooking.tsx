@@ -62,8 +62,10 @@ import {
 } from '@/lib/recipeConsumables'
 import { COOKING_LOG_KEY, type CookingLogParams } from '@/types'
 
-function highlight(text: string, query: string): React.ReactNode {
-  if (!query.trim()) return text
+function highlight(text: string, raw: string): React.ReactNode {
+  // The search ignores spaces at the ends (`searchText`), so the mark does too
+  const query = raw.trim()
+  if (!query) return text
   const idx = text.toLowerCase().indexOf(query.toLowerCase())
   if (idx === -1) return text
   return (

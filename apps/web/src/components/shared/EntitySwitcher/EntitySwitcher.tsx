@@ -1,6 +1,7 @@
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SearchInput } from '@/components/shared/SearchInput'
 import { useSuggestionCombobox } from '@/components/shared/SuggestionList'
 import { TAG_TREE_INDENT, TagTreeLines } from '@/components/tag/TagTreeLines'
 import { Badge } from '@/components/ui/badge'
@@ -10,7 +11,12 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { type LocalizedNames, namesInclude, type TagColor } from '@/types'
+import {
+  type LocalizedNames,
+  namesInclude,
+  searchText,
+  type TagColor,
+} from '@/types'
 
 /**
  * The kind of row. It picks the texts (hint, search label, list label).
@@ -75,12 +81,12 @@ interface EntitySwitcherProps {
   className?: string
 }
 
-/** The search text matches an entry: any of its names, ignoring case. */
+/** The search text matches an entry: any of its names, as `searchText` compares. */
 export function entryMatches(entry: EntitySwitcherEntry, query: string) {
   const q = query.trim()
   if (q === '') return true
   if (entry.names) return namesInclude(entry.names, q)
-  return entry.label.toLowerCase().includes(q.toLowerCase())
+  return searchText(entry.label).includes(searchText(q))
 }
 
 /**
@@ -98,8 +104,9 @@ export function entryMatches(entry: EntitySwitcherEntry, query: string) {
  * the focus stays in the search box, `aria-activedescendant` names the
  * highlighted row, arrow keys move, Enter picks, and a key pressed while an
  * IME composes is left to it. `alwaysOpen` shows the list whenever it has
- * rows; Escape closes the popover (Radix), which puts the focus back on the
- * trigger. The rows keep the order they were given in: the order of the list
+ * rows. The search box is `SearchInput`: Escape with text clears it and the
+ * popover stays; Escape with no text closes the popover (Radix), which puts
+ * the focus back on the trigger. The rows keep the order they were given in: the order of the list
  * page. The caller navigates with `replace: true`.
  */
 export function EntitySwitcher({
@@ -265,15 +272,15 @@ function SwitcherPanel({
           aria-hidden="true"
           className="size-4 shrink-0 text-foreground-muted"
         />
-        <input
-          type="text"
-          aria-label={searchLabel}
-          placeholder={searchLabel}
+        {/* The app's one search field: Escape with text clears it first
+            and the popover stays; a second Escape closes the popover. The
+            list filters on the picked characters, never mid-composition */}
+        <SearchInput
+          label={searchLabel}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className={`flex h-9 w-full bg-transparent py-2 text-sm outline-none
-            placeholder:text-accessory-emphasized`}
-          {...combobox.inputProps}
+          onValueChange={setQuery}
+          className="h-9 px-0 outline-none"
+          inputProps={combobox.inputProps}
         />
       </div>
       {combobox.suggestions ?? (

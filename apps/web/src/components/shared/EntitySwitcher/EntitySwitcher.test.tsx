@@ -2,7 +2,11 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { TagColor } from '@/types'
-import { EntitySwitcher, type EntitySwitcherGroup } from './EntitySwitcher'
+import {
+  EntitySwitcher,
+  type EntitySwitcherGroup,
+  entryMatches,
+} from './EntitySwitcher'
 
 // The order is NOT by name on purpose: a switcher that sorts by name fails.
 const GROUPS: EntitySwitcherGroup[] = [
@@ -312,5 +316,78 @@ describe('EntitySwitcher', () => {
 
     expect(onSelect).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('user can clear the search with Escape first, and close the list with a second Escape', async () => {
+    // Given the list open with a search typed
+    const user = userEvent.setup()
+    renderSwitcher()
+    const trigger = screen.getByRole('button', { name: 'Milk shelf' })
+    await user.click(trigger)
+    const search = screen.getByRole('combobox', { name: 'Search shelves' })
+    await user.type(search, 'app')
+
+    // When the person presses Escape
+    await user.keyboard('{Escape}')
+
+    // Then the text is cleared and the list stays open, with every row
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(search).toHaveValue('')
+    expect(optionNames().length).toBeGreaterThan(1)
+
+    // When the person presses Escape again
+    await user.keyboard('{Escape}')
+
+    // Then the list closes and the focus goes back to the name
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  for (const [name, init] of [
+    ['isComposing', { key: 'Escape', isComposing: true }],
+    ['keyCode 229', { key: 'Escape', keyCode: 229 }],
+  ] as const) {
+    it(`an Escape that ends an IME composition neither clears the search nor closes the list (${name})`, async () => {
+      const user = userEvent.setup()
+      renderSwitcher()
+      await user.click(screen.getByRole('button', { name: 'Milk shelf' }))
+      const search = screen.getByRole('combobox', { name: 'Search shelves' })
+      await user.type(search, 'app')
+
+      fireEvent.keyDown(search, init)
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(search).toHaveValue('app')
+    })
+  }
+
+  it('an IME Escape on an empty search does not close the list', () => {
+    // The Popover wrapper's own guard (`ignoreEscapeWhileComposing`)
+    renderSwitcher()
+    fireEvent.click(screen.getByRole('button', { name: 'Milk shelf' }))
+    const search = screen.getByRole('combobox', { name: 'Search shelves' })
+
+    fireEvent.keyDown(search, { key: 'Escape', isComposing: true })
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('user can clear the search with the × button', async () => {
+    const user = userEvent.setup()
+    renderSwitcher()
+    await user.click(screen.getByRole('button', { name: 'Milk shelf' }))
+    const search = screen.getByRole('combobox', { name: 'Search shelves' })
+    await user.type(search, 'app')
+
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+
+    expect(search).toHaveValue('')
+    expect(search).toHaveFocus()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('a row with no names matches its label in full width too', () => {
+    expect(entryMatches({ id: 'u', label: 'Unsorted' }, 'ＵＮＳ')).toBe(true)
+    expect(entryMatches({ id: 'u', label: 'Unsorted' }, ' uns ')).toBe(true)
   })
 })
