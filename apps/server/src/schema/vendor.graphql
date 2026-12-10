@@ -7,6 +7,10 @@ type Vendor {
   # What this vendor is (design 2026-12-07, descriptions and notes, D1). Plain
   # text, at most 1000 code points. Null = no description.
   description: String
+  # The vendor's links, in order (catalog templates design 2026-12-10, 5.1):
+  # each with its kind, `website`, `online-shop` or `store-list`. An empty
+  # list when there are none.
+  links: [Link!]!
 }
 
 extend type Query {
@@ -33,7 +37,11 @@ extend type Mutation {
   location must still be one the caller has a role on. An old web bundle
   always sends it, so the change is backwards compatible.
   """
-  createVendor(name: String!, names: [LocalizedNameInput!], locationId: ID, description: String): Vendor!
-  updateVendor(id: ID!, name: String, names: [LocalizedNameInput!], description: String): Vendor!
+  createVendor(name: String!, names: [LocalizedNameInput!], locationId: ID, description: String, links: [LinkInput!]): Vendor!
+  """
+  Absent or null `links` keeps the stored list; [] clears it. Every link
+  needs a kind (`linksForWrite`, apps/server/src/lib/links.ts).
+  """
+  updateVendor(id: ID!, name: String, names: [LocalizedNameInput!], description: String, links: [LinkInput!]): Vendor!
   deleteVendor(id: ID!): Boolean!
 }

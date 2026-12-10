@@ -23,6 +23,31 @@ input LocalizedNameInput {
 }
 
 """
+One link of a row (catalog templates design 2026-12-10, 5.1): `Item.links`,
+`Vendor.links`. `kind` is plain text, never an enum, so an old web bundle
+does not fail on a kind it does not know: it shows the host name. On an item
+`kind` is null when nobody gave one (the web reads it from the host,
+`linkKindOf` in packages/types/src/links.ts). On a vendor it is `website`,
+`online-shop` or `store-list`.
+"""
+type Link {
+  url: String!
+  kind: String
+}
+
+"""
+One link, for a write. Checked by `linksForWrite` (apps/server/src/lib/links.ts):
+https:// only and at most 2000 characters (reason LINK_URL_INVALID), at most 10
+per row (LINKS_TOO_MANY), and a kind the row takes (LINK_KIND_INVALID; required
+on a vendor). The URL and the kind are trimmed; an empty URL and a repeated URL
+are dropped. An import DROPS a broken link instead of refusing the batch.
+"""
+input LinkInput {
+  url: String!
+  kind: String
+}
+
+"""
 A person who wrote something: who added a cart row (`CartItem.addedBy`), who
 last changed a note (`LocationNote.updatedBy`). No e-mail address, on
 purpose: the name is `User.displayName` only, as in `LocationPerson` and

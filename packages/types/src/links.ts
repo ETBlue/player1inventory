@@ -22,7 +22,9 @@
 // unknown kind as a plain link: `linkLabel` gives its host name.
 
 /** One stored link. `kind` is absent when the person did not give one. */
-export interface Link {
+// A `type`, not an `interface`: Prisma's `Json` input needs an index
+// signature, which only a type alias gets for free.
+export type Link = {
   url: string
   kind?: string
 }
