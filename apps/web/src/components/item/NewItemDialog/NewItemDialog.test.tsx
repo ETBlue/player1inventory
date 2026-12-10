@@ -651,6 +651,39 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
     ).not.toBeChecked()
   })
 
+  it('user can press Enter in a Stock Settings field to create the item', async () => {
+    // Given a typed name and a typed consume amount
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await user.type(
+      await screen.findByRole('combobox', { name: /name/i }),
+      'Rice',
+    )
+    const consume = screen.getByLabelText(/^amount per consume/i)
+    await user.clear(consume)
+    await user.type(consume, '2')
+
+    // When they press Enter in the consume amount field
+    await user.keyboard('{Enter}')
+
+    // Then the item is created, the same as Create, with that amount
+    await vi.waitFor(async () => {
+      const items = await db.items.toArray()
+      expect(items).toHaveLength(1)
+      expect(items[0]?.consumeAmount).toBe(2)
+    })
+  })
+
+  it('user who presses Enter in a Stock Settings field with no name creates nothing', async () => {
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await screen.findByRole('combobox', { name: /name/i })
+    await user.click(screen.getByLabelText(/^amount per consume/i))
+    await user.keyboard('{Enter}')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(await db.items.count()).toBe(0)
+  })
+
   it('the Tags section is left out when the household has no tag type', async () => {
     renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
     expect(

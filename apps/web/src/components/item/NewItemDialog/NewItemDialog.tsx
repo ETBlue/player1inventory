@@ -61,6 +61,7 @@ import {
   namesForCreate,
   withNameFieldText,
 } from '@/lib/nameField'
+import { pressOnEnter } from '@/lib/submitShortcut'
 import {
   suggest,
   suggestionText,
@@ -676,6 +677,9 @@ export function NewItemDialog({
   // then the chosen tags, then the item. A tag create that fails stops
   // BEFORE the item (T16, owner answer B9); the rows made so far are kept in
   // `made`, so Create again makes only what is still missing.
+  // The Create button, which Enter in a Stock Settings field presses
+  const createButtonRef = useRef<HTMLButtonElement>(null)
+
   const handleCreate = async () => {
     if (!trimmed || running.current || fieldsInvalid || waitingForTags) return
     running.current = true
@@ -903,7 +907,14 @@ export function NewItemDialog({
             </DialogDescription>
           )}
         </DialogHeader>
-        <DialogMain className="m-0 px-4 py-3 space-y-4 overflow-y-auto min-h-0 flex-1">
+        {/* Enter in a Stock Settings field presses Create (design guide,
+            *Patterns › Forms*, *Enter submits the form*). The name field
+            handles its own Enter (it picks a match or creates), so its Enter
+            never reaches this handler. */}
+        <DialogMain
+          className="m-0 px-4 py-3 space-y-4 overflow-y-auto min-h-0 flex-1"
+          onKeyDown={pressOnEnter(createButtonRef)}
+        >
           {/* Every section of this dialog writes the `Item`, so each
               heading says it applies to every location (owner request
               2026-12-06; design guide *Forms › Section headings*). */}
@@ -1273,6 +1284,7 @@ export function NewItemDialog({
           </Button>
           {showCreate && (
             <Button
+              ref={createButtonRef}
               onClick={handleCreate}
               disabled={
                 !trimmed || submitting || fieldsInvalid || waitingForTags

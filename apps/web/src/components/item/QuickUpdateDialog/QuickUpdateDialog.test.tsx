@@ -545,6 +545,52 @@ describe('QuickUpdateDialog — Update button covers all four values', () => {
   })
 })
 
+describe('QuickUpdateDialog — Enter submits', () => {
+  it('user can press Enter in a number field to update', async () => {
+    // Given a dialog with a changed target
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    renderDialog(makeItem(), onSubmit)
+    await user.clear(targetInput())
+    await user.type(targetInput(), '6')
+
+    // When they press Enter in the field
+    await user.keyboard('{Enter}')
+
+    // Then the dialog saves, the same as Update
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(elementAt(onSubmit.mock.calls, 0)[0].targetQuantity).toBe(6)
+  })
+
+  it('user who presses Enter while nothing changed saves nothing', async () => {
+    // Given a freshly opened dialog: Update is off
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    renderDialog(makeItem(), onSubmit)
+    expect(screen.getByRole('button', { name: 'Update' })).toBeDisabled()
+
+    // When they press Enter in a field
+    await user.click(targetInput())
+    await user.keyboard('{Enter}')
+
+    // Then nothing is sent
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('an Enter while an IME composes does not update', async () => {
+    const user = userEvent.setup()
+    const onSubmit = submitSpy()
+    renderDialog(makeItem(), onSubmit)
+    await user.clear(targetInput())
+    await user.type(targetInput(), '6')
+
+    fireEvent.keyDown(targetInput(), { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(targetInput(), { key: 'Enter', keyCode: 229 })
+
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+})
+
 describe('QuickUpdateDialog — title', () => {
   it('user sees the item name title-cased and the rest of the title not', () => {
     // Given the dialog is open for an item

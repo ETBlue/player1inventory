@@ -277,6 +277,10 @@ function LocationPageFrame({
             className="-mt-4 px-4"
             value={descriptionValue}
             onChange={setDescriptionDraft}
+            // The field is outside the name's form, so Ctrl+Enter or
+            // ⌘+Enter runs the top bar's Save itself. `save` does nothing
+            // while Save is off (`canSave`)
+            onSubmitShortcut={() => void save()}
           />
         ) : (
           showFields &&

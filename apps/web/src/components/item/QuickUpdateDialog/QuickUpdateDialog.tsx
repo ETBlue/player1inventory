@@ -77,6 +77,7 @@ import {
   type TrackedQuantities,
   toNonConsumableQuantities,
 } from '@/lib/quantityUtils'
+import { pressOnEnter } from '@/lib/submitShortcut'
 import { cn } from '@/lib/utils'
 import type { ExpirationMode, LocalizedNames, PantryItem } from '@/types'
 import { isConsumable, isStockActive } from '@/types'
@@ -808,7 +809,13 @@ export function QuickUpdateDialog({
             </DialogTitle>
           </DialogHeader>
 
-          <DialogMain className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1">
+          {/* Enter in a field presses Update (design guide, *Patterns ›
+            Forms*, *Enter submits the form*). The confirm below is not
+            reached by Enter from a field: it is its own step. */}
+          <DialogMain
+            className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1"
+            onKeyDown={pressOnEnter(updateButtonRef)}
+          >
             {/* The stock numbers and Active here are kept per location, so
               their heading names the location (owner request 2026-12-06).
               The same look as the folding triggers below it (they use

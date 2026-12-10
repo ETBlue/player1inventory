@@ -88,6 +88,80 @@ describe('NoteEditor', () => {
     document.removeEventListener('keydown', panelKey)
   })
 
+  it('user can save the note with Ctrl+Enter or ⌘+Enter', async () => {
+    // Given a note being edited
+    const onSave = vi.fn(async () => {})
+    render(
+      <NoteEditor
+        label="Edit note"
+        initialText=""
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Edit note' })
+    await userEvent.type(field, 'Buy milk')
+
+    // When they press Ctrl+Enter
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+
+    // Then the note is saved, with no new line added
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(onSave).toHaveBeenLastCalledWith('Buy milk')
+
+    // And ⌘+Enter (macOS) saves too
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(2))
+    expect(onSave).toHaveBeenLastCalledWith('Buy milk')
+  })
+
+  it('user can add a new line with Enter or Shift+Enter, which does not save', async () => {
+    const onSave = vi.fn(async () => {})
+    render(
+      <NoteEditor
+        label="Edit note"
+        initialText=""
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Edit note' })
+    await userEvent.type(field, 'a{Enter}b{Shift>}{Enter}{/Shift}c')
+    expect(field).toHaveValue('a\nb\nc')
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('a Ctrl+Enter while an IME composes does not save', () => {
+    const onSave = vi.fn(async () => {})
+    render(
+      <NoteEditor
+        label="Edit note"
+        initialText="x"
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Edit note' })
+    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true, isComposing: true })
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true, keyCode: 229 })
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('names the save shortcut for a screen reader', () => {
+    render(
+      <NoteEditor
+        label="Edit note"
+        initialText=""
+        onSave={vi.fn(async () => {})}
+        onCancel={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('textbox', { name: 'Edit note' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      'Control+Enter Meta+Enter',
+    )
+  })
+
   it('keeps the draft when the save is refused', async () => {
     const onSave = vi.fn(async (_text: string) => {
       throw new Error('refused')
