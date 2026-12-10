@@ -337,6 +337,42 @@ describe('location page — description (local mode)', () => {
     expect(await descriptionField()).toHaveValue('Second floor, room 204')
   })
 
+  it('user can save a description with Ctrl+Enter in the field', async () => {
+    // Given a location with no description
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const field = await descriptionField()
+
+    // When the user writes one and presses Ctrl+Enter
+    const user = userEvent.setup()
+    await user.type(field, 'Second floor')
+    await user.keyboard('{Control>}{Enter}{/Control}')
+
+    // Then the location stores it, with no new line added
+    await waitFor(async () =>
+      expect((await db.locations.get(office.id))?.description).toBe(
+        'Second floor',
+      ),
+    )
+  })
+
+  it('user who presses Ctrl+Enter while Save is off saves nothing', async () => {
+    // Given a description over 1000 characters (Save is off)
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const field = await descriptionField()
+    const user = userEvent.setup()
+    await user.click(field)
+    await user.paste('a'.repeat(1001))
+    expect(await saveButton()).toBeDisabled()
+
+    // When they press Ctrl+Enter
+    await user.keyboard('{Control>}{Enter}{/Control}')
+
+    // Then nothing is stored
+    expect((await db.locations.get(office.id))?.description).toBeUndefined()
+  })
+
   it('user can clear a description', async () => {
     // Given a location with a description
     const office = await createLocation('Office')
