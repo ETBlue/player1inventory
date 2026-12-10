@@ -109,6 +109,37 @@ phase 2 MCP name suggestions; phase 3 nutrients and effects; later AI item creat
 API-key route. The phase 3 server can start right after phase 0 if the owner wants the effect
 filter sooner (open question Q19).
 
+## Third round: answers to Q1 and Q14 to Q21 (2026-12-10)
+
+The owner's answers, given on 2026-12-10, and what the design now says. Design sections in
+brackets.
+
+| # | Owner answer (2026-12-10) | Decision |
+|---|---|---|
+| Store list | Search the web for the common chain bakeries in Taiwan, including 馬可先生. No official URL: leave the url empty, never invent one. Use the official sites the owner found: 一之軒 https://www.ijysheng.com, Yamazaki https://www.yamazaki-bc.com.tw, 愛買 https://www.fe-amart.com.tw, 楓康 https://www.supermarket.com.tw | Added 馬可先生, 統一多拿滋 (Mister Donut), 多那之, 樂田麵包 (no URL), 起士公爵 (no URL); 85度C and IKEA moved in. Left out 可頌坊 (Shanghai headquarters), 原麥山丘 (no Taiwan store found), 不二家 (not one chain in Taiwan). The owner's four URLs are used, with the store lists and online shops found on those sites (6.5, 6.6) |
+| Q17 | "Chinese funded" rule: Hong Kong after 1997 counts as China. A company run from Hong Kong for Asia whose GLOBAL headquarters is not in China (for example IKEA) is judged by its global headquarters. Re-check every store | Watsons out (Hong Kong parent and head office). city'super out. IKEA in (owner's example). 85度C in (run from Taiwan; no China owner found). The 統一 group in. 楓康's Shopee shop link left empty. A table gives the result per store (6.6.0) |
+| Q1 | "Should the link shape be more general, not limited to stores?" | Yes: one `{ url, kind? }` shape for every entity with links, and one kind list per entity in `LINK_KINDS`. Recommended: no free label, no field per source, no links on tags; recipe links later (Q26) (5.1.1) |
+| Q14 | 3 vendor link kinds are enough for now. Write how to add a kind later, safe for old web bundles: an unknown kind shows as a plain link | `kind` is a string, not an enum. Readers show an unknown kind as a plain link; a write keeps a kind it did not change; imports keep it as text (5.1.2) |
+| Q15 | "In onboarding, does the user already have an active location chosen?" Find out from the code, both modes | Local: always ("My Home", seeded on populate). Cloud: the first location once the list has loaded, but a person with no location can reach onboarding. Today's onboarding already stocks every picked item at "My Home". The box is on by default in onboarding when an active location exists and the person may write stock there; hidden otherwise (7.3.1) |
+| Q16 | Built-in nutrient and effect data is evidence based and can never be changed by a user. A household can have its OWN version of a row (an override) for new science the app does not follow, and can restore the built-in value at any time | Built-in data moves to code (`packages/types/src/reference/`), the same in every household. One `ReferenceOverride` table holds household versions; restore deletes the row. A built-in change since the household version was made is flagged, never applied on its own. Managers edit; the MCP gives both values (10.2) |
+| Q18 | "Is there an official professional name to follow for 'Inflammation markers' vs 'Inflammation'?" Research MeSH, EFSA / FDA, TFDA | No food law names it. MeSH "Inflammation" is a disease process; EFSA's own words are "inflammatory markers" and "markers of inflammation"; PubMed uses "inflammatory markers" almost ten times more than "inflammation markers". Recommended EN "Inflammatory markers", TW 「發炎指標」. FDA wording not checked (10.4.3) |
+| Q19 | Yes, ship the phase 3 server early | Release G right after A, in parallel with C (4, 12) |
+| Q20 | When a list is filtered by "inflammation ↓", items that RAISE inflammation are hidden. Write the exact rule, including an item with both | "E ↓" keeps items with a lowering link and no raising link. An item with both is hidden, but counted under the filter with "Show them". This last part is a recommendation, open question Q22 (10.11.1) |
+| Q21 | Yes, mixed evidence counts, but the UI tells the user the evidence coverage (a mark or a count per level) and lets them judge | Each badge shows the strongest level as a word; a line counts the items per level; a "minimum evidence" choice in the filter menu; the MCP gives the same counts (10.11.2) |
+
+**New open questions** (design section 15): Q22 (the "both ways" item), Q23 (a cloud `member`
+in onboarding), Q24 (IKEA's Hong Kong franchisee), Q25 (楓康's Shopee link), Q26 (recipe
+links), Q27 (names in a household version).
+
+**Rejected in the third round:**
+
+| Option | Why rejected |
+|---|---|
+| Each household gets an editable copy of the nutrient and effect data (the second round's design) | The owner: built-in data is never changed by a user. A copy also never gets later fixes |
+| A household version silently replaced when the built-in data changes | It would undo a household's choice with no notice. The change is flagged instead, and the person chooses |
+| A "net" score for an item that lowers and raises the same effect | A count of nutrients is not evidence |
+| A GraphQL enum for link kinds | An old bundle would fail on a kind it does not know |
+
 ## The owner's tags, as read on 2026-12-10
 
 > **Read from the DEVELOPMENT database, not production.** The real tags may differ. So the
