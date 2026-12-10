@@ -1,0 +1,660 @@
+# Catalog templates, missing names, nutrients and effects — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: use `superpowers:subagent-driven-development`
+> (recommended) or `superpowers:executing-plans` to carry out this plan task by task. Each PR
+> section is a checklist: tick a task in this file when its commit lands. Every subagent
+> brief must pass down the plain-English rule and the report shape of the root `CLAUDE.md`
+> (*Pull Requests and Agent Reports*), including **What the plan got wrong**, and the rule
+> that heavy commands run only through `pnpm gate:*`.
+
+**Goal:** Fill missing EN and TW catalog names in one place, give a Taiwan household a
+starting catalog with store links, and add built-in nutrients and effects that a person and
+an AI agent can filter and cite (owner requests, 2026-12-10).
+
+**Architecture:** Phase 0 gives every entity with links one shape, `{ url, kind? }`
+(`Item.links` replaces `Item.wikidataUrl` by expand and contract; `Vendor.links` is new).
+Phase 1 is web only: template v2 data loaded on demand, one "add from template" function
+with a local path (`db/operations.ts`) and a cloud path (the existing bulk imports), and a
+"Missing names" page. Phase 2 adds one review table, `NameSuggestion`, and the first MCP
+write tool, `suggest_names`, which calls a server function, never a GraphQL mutation.
+Phase 3 puts the built-in nutrient and effect data in code (`packages/types/src/reference/`),
+adds household models for overrides, own rows and item links, and one pure function for the
+value in force and one for the effect groups (main, "Both ways", hidden).
+
+**Tech stack:** Express 5, Apollo Server 4, Prisma 6 (Postgres), the MCP endpoint
+(`apps/server/src/lib/mcp/`); React 19, Apollo Client, TanStack Query, Dexie; Vitest, React
+Testing Library, Storybook, Playwright, Astro/Starlight (design guide).
+
+Design: [`2026-12-10-catalog-templates-design.md`](2026-12-10-catalog-templates-design.md)
+(sections 1 to 17; questions Q1 to Q27, all answered).
+Brainstorming log: [`2026-12-10-brainstorming-catalog-templates.md`](2026-12-10-brainstorming-catalog-templates.md).
+Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), rebased on
+`develop` at `b06bb419`.
+
+---
+
+## Status
+
+| Release | PR | Branch | Base | Depends on | Size target | State |
+|---|---|---|---|---|---|---|
+| A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | 🔲 |
+| G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | 🔲 |
+| G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | 🔲 |
+| G | N1c writes: overrides, own rows, item links, conversion, merges, imports | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 (split at a task boundary if larger) | 🔲 |
+| G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | 🔲 |
+| B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | 🔲 |
+| C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
+| C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
+| C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
+| C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
+| D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | 🔲 |
+| E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
+| F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
+| H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | 🔲 |
+| H | N3 Settings › Nutrients and Effects, the item Nutrients tab, suggestions in "Add from template" | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 | 🔲 |
+| H | N4 the tag conversion step | `feature/templates-n4-conversion` | after N2 | N2 | ~700 | 🔲 |
+| H | N5 the effect filter, "Both ways", evidence counts | `feature/templates-n5-effect-filter` | after N2 | N2 | ~900 | 🔲 |
+| later | L4 raise `MIN_CLIENT_API_LEVEL`, drop the `wikidataUrl` column | `feature/templates-l4-drop-wikidata-column` | after F, when the level log shows no level 1 | F deployed + log | ~200 | 🔲 |
+| later | AI item creation; the API-key route | own designs (design section 11) | – | – | – | 🔲 |
+
+Sizes count changed lines of code, not tests, stories, docs or template data. A PR that
+grows past its target is split at a task boundary, and the PR says so.
+
+**Release order (server first, root `CLAUDE.md`, *Workflow*):**
+
+| Order | Release | Content | Gate before it merges to `main` |
+|---|---|---|---|
+| 1 | A | L1 | full gate + `pnpm gate:e2e:all`; after the merge, check that Railway started a deploy of that commit and that it is ACTIVE |
+| 2 | G | N1a to N1d (server early, owner answer Q19) | as above. Adds models, fields and optional arguments only |
+| 3 | B | L2 | needs A ACTIVE. A web that sends `links` to a server without the input field fails GraphQL validation for the whole mutation |
+| 4 | C | T1a, T1b, T2, T3 | web only. T1b ships only the batches the owner has reviewed |
+| 5 | D | M1 | adds a model and fields only. MCP changes are live at once |
+| 6 | E | M2 | needs D ACTIVE |
+| 7 | F | L3 | at least one release after B (deployed bundles before B still select `wikidataUrl`) |
+| 8 | H | N2 to N5 | needs G ACTIVE, and C merged (N3 shows suggestions in "Add from template") |
+| later | – | L4 | after the hourly `client-api-level` log lines show no level below 2 |
+
+G may also go with A in one release, if both are ready: both are server-only additions.
+D and G do not depend on each other. C may ship before or after G.
+
+**Where `CLIENT_API_LEVEL` is bumped.** Only in **L3**: it removes `Item.wikidataUrl` and the
+`wikidataUrl` item input fields, which every bundle before release B uses. `CLIENT_API_LEVEL`
+in `packages/types/src/clientApiLevel.ts` goes from `1` to `2` in the same PR.
+`MIN_CLIENT_API_LEVEL` (`apps/server/src/lib/clientApiLevel.ts`) is raised to `2` only in L4, a
+later release, after the level log shows level 1 is gone. Every other PR here only adds
+fields, types, queries, mutations and OPTIONAL input fields, so no other bump is needed. If a
+PR finds it must change or remove a field a deployed bundle uses, it stops and the plan gets
+a new row (see *What the design may have got wrong*).
+
+Every PR targets `develop`. Each starts in its own worktree in `.worktrees/` (root
+`CLAUDE.md`, *Workflow*): check the base with `git log --oneline -1`; copy both `.env` files
+if the worktree was made by hand.
+
+---
+
+## How to use this plan
+
+### Every task follows TDD
+
+1. Write the test named in the task. Run it **alone** (`pnpm --filter server exec vitest run
+   <file>` or `pnpm --filter web exec vitest run <file>`). It must fail **for the reason the
+   task names**.
+2. Make the change.
+3. Run the test; it must pass.
+4. **Mutation check** (root `CLAUDE.md`, *Proving a Test Works*): make the named mutation in
+   the SOURCE, run the test, see it go red, restore. Copy the green file aside first; never
+   restore with `git checkout -- <file>` while the branch has uncommitted work. Report each
+   mutation and its red in the PR.
+5. Commit (code + tests + stories in one commit, scope `catalog-templates`, for example
+   `feat(catalog-templates): …`, subject at most 100 characters). After the commit, check
+   with `git show <sha> -- <file> | grep '<the line>'` that `lint-staged` did not undo a line.
+
+### The gate
+
+Each PR ends with **`pnpm gate`** from the worktree root. Heavy commands run only through
+the lock (`pnpm gate:test`, `gate:build`, `gate:storybook`, `gate:typecheck`,
+`gate:e2e <files> --project=<p>`). Wait for a background run with the tool's completion
+notice, never with `pgrep -f`. Measure your own baseline first; never subtract a count from a
+doc. Every PR that touches `packages/**`, the GraphQL schema or documents,
+`apps/server/prisma/**` or `apps/web/src/i18n/**` runs the FULL gate (all PRs here except
+T1b, which is data only, and maybe T1a).
+
+### Rules every PR checks (root `CLAUDE.md`)
+
+| Rule | Where it applies |
+|---|---|
+| A new Prisma model that belongs to a household goes into `emptyHouseholdWhere` (`apps/server/src/lib/invite.ts`), or is left out ON PURPOSE with a pinning test | N1b: `ReferenceOverride`, `Nutrient`, `Effect`, `NutrientEffect` IN; `ItemNutrient` hangs off items. M1: `NameSuggestion` OUT on purpose (design 9.2), pinned in `invite-join.resolver.test.ts` |
+| Every new `Mutation` field goes into `publishes` or `publishesNothing` in `apps/server/src/resolvers/live-publish.guard.test.ts`, and a `*-live-publish.resolver.test.ts` proves it really publishes | M1 (3 fields), N1c (17 fields) |
+| Every MCP read tool runs a document from `lib/mcp/documents.ts` through `runQuery`; `readOnly.test.ts` checks every document | M1 (`list_tags`, `list_missing_names`, the item answers), N1d (`list_nutrients`, `list_effects`, `get_items_by_effect`, `get_shopping_needs` with `effects`) |
+| `suggest_names` is the one MCP write. It calls a server function, NOT a GraphQL mutation through `runQuery` (the household pin holds only for a query) | M1 |
+| Every authorization check goes through `lib/authz.ts` | all server PRs |
+| `publishChange` / `publishHouseholdChange` AFTER the transaction; imports publish in `finally` | all server writers |
+| `recordActivity(tx, …)` is the LAST step of the write's own transaction | M1 (`NAMES_FILLED`), N1c (`NUTRIENTS_CONVERTED`, `REFERENCE_OVERRIDDEN`, `REFERENCE_RESTORED`) |
+| `deleteHouseholdData`, the `/e2e/cleanup` SQL (`lib/e2eCleanupSql.ts`) and `purge-coverage.test.ts` know every new model | M1, N1b |
+| `QUERIES_BY_KIND` (`apps/web/src/apollo/liveUpdates.ts`) lists every new query, with a row in its comment table | E (`NameSuggestions`), H (`Nutrients`, `Effects`, `ItemsByEffect`) |
+| A server schema change and the web documents that use it go in ONE commit (`pnpm codegen` is all-or-nothing) | L1, M1, N1b to N1d, L3 |
+| New text in `en.json` and `tw.json`; never "here" or "this location" (`locales.test.ts`); colours only from design tokens (`colorTokens.guard.test.ts`) | all web PRs |
+| Every new component gets a `.stories.tsx` and a `.stories.test.tsx`; every new page a test in `e2e/tests/a11y.spec.ts`, light and dark, 390 px | all web PRs with UI |
+| A new spec that must run against real SQL goes into `CLOUD_SPECS` (`e2e/playwright.config.ts`) | L1, T2, T3, M1, M2, N1b, N1c, N5 |
+| Do not add a package | all PRs. The template loader uses `import()`; the list format uses `Intl.ListFormat` |
+
+### E2E, per PR
+
+By path, one project per invocation, through the lock: `pnpm gate:e2e <paths> --project=local`
+then `--project=cloud`. Never `--grep`. Check the selection with `--list`. Copy
+`test-results/` aside before any re-run. Always add `e2e/tests/a11y.spec.ts` (local) when UI
+changed. Each PR section names its spec files.
+
+---
+
+## PR L1 — links, server (release A)
+
+Design 5.1 to 5.3, step S1.
+
+- [ ] **L1.1 Link rules in `packages/types`.** `packages/types/src/links.ts` (+ export from
+  the package index): `Link`, `LINK_KINDS` (entity → allowed kinds; design 5.1), `linkKindOf(url)`
+  (the host table), `linkLabel(link)` (an unknown kind gives the host name), and the pure
+  part of the check, `checkLinks(input, { entity, strictKinds, keepUnknownKinds })`.
+  Test `links.test.ts`: every host row of the table; `http://` refused (`LINK_URL_INVALID`);
+  2001 characters refused; 11 links refused (`LINKS_TOO_MANY`); trim, empty dropped, a
+  repeated URL dropped (first kept), order kept; a vendor link without a kind refused
+  (`LINK_KIND_INVALID`); `"future-kind"` kept when `keepUnknownKinds`, refused when
+  `strictKinds`. Mutations: accept `http://` → red; keep the second of two equal URLs → red;
+  make `linkLabel` throw on an unknown kind → red.
+- [ ] **L1.2 Migration.** `apps/server/prisma/migrations/<date>_add_links/migration.sql`:
+  `ADD COLUMN "links" JSONB NOT NULL DEFAULT '[]'` on `Item` and `Vendor`; the copy of
+  `wikidataUrl` (design 5.3 S1); the guard that fails when a row with a `wikidataUrl` has an
+  empty list. `schema.prisma` gets `links Json @default("[]")` on both. Run it on the local E2E
+  database only (`pnpm --filter server e2e:db:migrate`). `apps/server/scripts/verify-migration.ts`
+  gets the checks of design 5.3. Follow `apps/server/prisma/CLAUDE.md`.
+- [ ] **L1.3 `linksForWrite`.** `apps/server/src/lib/links.ts`: wraps `checkLinks`, throws
+  `BAD_USER_INPUT` with the reason; `{ forImport: true }` drops an invalid link and counts it
+  (design 5.2). Test `links.test.ts` (server). Mutation: in import mode, throw instead of
+  drop → the import test is red.
+- [ ] **L1.4 Schema.** `type Link`, `input LinkInput` (new `schema/link.graphql` or in
+  `schema.graphql`); `Item.links`, `Vendor.links`; an OPTIONAL `links` on the item and vendor
+  create, update, bulk create and bulk upsert inputs (`item.graphql`, `vendor.graphql`,
+  `import.graphql`). Only additions. `pnpm codegen`; check `grep -c LinkInput
+  apps/server/src/generated/graphql.ts`.
+- [ ] **L1.5 The item mirror.** `item.resolver.ts`, `itemBulk.resolver.ts`,
+  `import.resolver.ts`: a write with `links` writes `wikidataUrl` = the first link whose kind
+  (given or read) is `wikidata`, else `null`; a write with ONLY `wikidataUrl` replaces the
+  Wikidata entries of the stored list and keeps the others; `null` or `''` removes them.
+  Test `resolvers/item-links.resolver.test.ts`. Mutations: mirror the FIRST link, not the
+  first Wikidata link (a list with a FoodData Central link first) → red; let an old-bundle
+  write replace the whole list (a list with two kinds, then a `wikidataUrl`-only write) →
+  red.
+- [ ] **L1.6 Vendor links.** `vendor.resolver.ts` and the vendor imports spread
+  `linksForWrite({ links }, { entity: 'vendor' })`. Test `resolvers/vendor-links.resolver.test.ts`:
+  kind required; unknown kind refused on a direct write; an import drops an `http://` link
+  and keeps the row. Mutation: skip the kind check → red.
+- [ ] **L1.7 Real SQL.** New `e2e/tests/links-api.spec.ts` (cloud; add to `CLOUD_SPECS`):
+  create an item with two links through `makeGql`, write `wikidataUrl` only, read back the
+  list; create a vendor with three kinds; an import with an `http://` link. JSONB has never
+  been written by this server before, so this is the only proof against real SQL.
+- [ ] **L1.8 Docs.** `apps/server/prisma/CLAUDE.md` (the migration), root `CLAUDE.md` (a short
+  *Links* note under *Catalog names*: `linksForWrite` next to `namesForWrite`).
+- E2E: `e2e/tests/links-api.spec.ts`, `e2e/tests/item-management.spec.ts`,
+  `e2e/tests/settings/vendors.spec.ts`, `e2e/tests/settings/import-export-cloud.spec.ts`
+  (cloud): an old web still saves.
+- Gate: full.
+
+## PR N1a — built-in data and pure functions (release G, early)
+
+Design 10.2 to 10.5, 10.11. No server or web code reads it yet.
+
+- [ ] **N1a.1 Types.** `packages/types/src/reference/types.ts`: `BuiltInNutrient`,
+  `BuiltInEffect`, `BuiltInNutrientEffect`, `NutrientLimits`, `EvidenceLevel`,
+  `ReferenceKind`, refs (`b:<key>`, `h:<id>`) with `parseRef` / `refOf`.
+  Test `refs.test.ts`. Mutation: let `parseRef` accept `x:1` → red.
+- [ ] **N1a.2 The data.** `reference/nutrients.ts` (34 nutrients, design 10.3.3, with limits
+  from 10.3.5 and descriptions in EN and TW), `reference/effects.ts` (10 effects, 10.4.3,
+  with "Inflammatory markers" / 「發炎指標」), `reference/nutrientEffects.ts` (25 links,
+  10.4.4), `NUTRIENT_ALIASES` (10.8), `REFERENCE_VERSION = 1`. Check the TFDA table 4 numbers
+  against the final 2024-02-19 text (design 10.3.2) and the † INFOODS ids; write what was
+  checked in the PR.
+- [ ] **N1a.3 Content test.** `reference/reference.test.ts`: unique keys; a frozen list of
+  every key ever shipped (`reference/shippedKeys.ts`; a key may be retired, never removed);
+  every row has at least one link; every `parentKey`, `nutrientKey`, `effectKey` exists; a
+  hash per row is pinned, and the test fails when the content changed but `rev` did not;
+  no link to `inflammation` has evidence `authorised` (design 10.4.1). Mutations: remove a
+  key from the data → red; change a description without a `rev` bump → red.
+- [ ] **N1a.4 `effectiveReference`.** `reference/effective.ts` (design 10.2.1): built-in +
+  overrides + own rows → the value in force, `origin`, the built-in value, and
+  `builtInChangedSince`. Test `effective.test.ts`. Mutations: ignore an override → red;
+  compare `rev >= baseRev` instead of `>` → the "same rev" case is red; let a household
+  version keep the built-in evidence level → red (it must be `household`).
+- [ ] **N1a.5 `effectsOfItem` and `effectGroupsOf`.** `packages/types/src/effects.ts`
+  (design 10.11.1, 10.11.2): the group rule goes down only; `declined` and hidden and retired
+  links never count; `minEvidence` on both directions; three groups (`main`, `bothWays`,
+  hidden) per pick; OR across picks; an item is listed once; counts per strongest level.
+  Test `effects.test.ts`, one fixture per row of the tables in 10.11.1. Mutations (each must
+  go red): drop the group rule ("EPA and DHA" must get the links of "Omega-3 fatty acids");
+  apply it upwards ("Polyphenols" must NOT get the links of "Catechins"); put a "both ways"
+  item in `main`; hide a "both ways" item; apply `minEvidence` to the lowering side only;
+  count a `declined` link; list an item twice under two picks; count the strongest level as
+  the weakest.
+- [ ] **N1a.6 `nutrientSuggestion`.** `packages/types/src/nutrientLimits.ts` (design 10.3.5).
+  Test: above "high" gives `high`; between gives `contains`; below gives nothing; a text rule
+  gives nothing. Mutation: ignore the "high in" limit → red.
+- Gate: full (touches `packages/**`). No E2E.
+
+## PR N1b — household models and reads (release G)
+
+Design 10.5 to 10.7 (reads), 10.2.6.
+
+- [ ] **N1b.1 Migration.** Models `ReferenceOverride`, `Nutrient`, `Effect`,
+  `NutrientEffect`, `ItemNutrient` and the enums (design 10.5). The CHECK constraints (exactly
+  one end) and the unique indexes with `NULLS NOT DISTINCT` (check the Neon Postgres version
+  first; else a generated key column, design 9.1). Local E2E database only.
+- [ ] **N1b.2 Household rules.** `emptyHouseholdWhere` gets `referenceOverrides`,
+  `nutrients`, `effects`, `nutrientEffects` (`{ none: {} }`). `deleteHouseholdData`,
+  `lib/e2eCleanupSql.ts` (five `DELETE` in the order of design 10.6), `purge-coverage.test.ts`.
+  Tests: `invite-join.resolver.test.ts` joins a household that holds only one
+  `ReferenceOverride` row and checks it is kept; `e2eCleanup.test.ts` counts the deletes.
+  Mutations: remove `referenceOverrides` from the `where` → the join test is red; drop one
+  cleanup `DELETE` → red.
+- [ ] **N1b.3 Fakes.** `apps/server/src/test/referenceFake.ts` (+ test): the unique key and
+  `P2002`, the CHECK, `NULLS NOT DISTINCT`, the cascades, copies returned. `householdFake`
+  models the new keys; `ownedRowFake` gets `Nutrient` and `Effect`. Model the constraint, not
+  the happy path.
+- [ ] **N1b.4 authz.** `requireCatalogIds` learns `nutrient` and `effect`;
+  `requireReferenceKeys(keys)` (unknown → `BAD_USER_INPUT`, `REFERENCE_KEY_UNKNOWN`);
+  `requireOwnRowOrUnclaimed` learns the four models (nine become thirteen). Tests in
+  `authz.test.ts`. Mutation: let another household's own nutrient id pass → red.
+- [ ] **N1b.5 Reads.** `schema/nutrient.graphql` (design 10.7: types, `nutrients`, `effects`,
+  `referenceVersion`, `Item.nutrients`, `itemsByEffect` with `ItemsByEffectResult`),
+  `resolvers/nutrient.resolver.ts`. Reads ask `requireCatalogRole(ctx, 'member')`;
+  `itemsByEffect` gives stock fields only for locations from `locationIdsWithRole(ctx,
+  'viewer')`. Uses `effectiveReference` and `effectGroupsOf`. Tests
+  `resolvers/nutrient-reads.resolver.test.ts` and `two-households-reads.resolver.test.ts`
+  (add a case). Mutations: skip the role check → the "no household" test is red; return
+  stock of a location without a role → red.
+- [ ] **N1b.6 Real SQL.** New `e2e/tests/nutrients-api.spec.ts` (cloud; `CLOUD_SPECS`): read
+  `nutrients` and `effects` (34 and 10 built-in rows, no database rows), and
+  `itemsByEffect` on an empty household.
+- E2E: `e2e/tests/nutrients-api.spec.ts`, `e2e/tests/household-invites.spec.ts`,
+  `e2e/tests/cleanup-endpoint.spec.ts`, `e2e/tests/purge-two-households.spec.ts` (cloud).
+- Gate: full.
+
+## PR N1c — writes (release G)
+
+Design 10.2.3, 10.7 (mutations), 10.8 (server side).
+
+- [ ] **N1c.1 Overrides.** `setReferenceOverride`, `keepReferenceOverride`,
+  `restoreReference` in `resolvers/reference.resolver.ts`, with `referenceOverrideForWrite`
+  (`lib/referenceOverride.ts`: only the allowed fields of design 10.2.2; names go through
+  `namesForWrite` without a mirror; links through `linksForWrite`; description through
+  `descriptionForWrite`). Each asks `manager`, takes one transaction, records
+  `REFERENCE_OVERRIDDEN` or `REFERENCE_RESTORED` last, publishes `CATALOG` after.
+  Tests `resolvers/reference-override.resolver.test.ts`. Mutations: let a `member` write →
+  red; store the whole built-in row in `data` → the "later built-in change reaches an
+  unreplaced field" test is red; restore without deleting → red.
+- [ ] **N1c.2 Own rows.** `createNutrient`, `updateNutrient`, `deleteNutrient` (cascade or
+  orphan, like tags), `createEffect`, `updateEffect`, `deleteEffect`, `setNutrientEffect`,
+  `removeNutrientEffect`. Tests `resolvers/nutrient-own.resolver.test.ts`. Mutation: let
+  `setNutrientEffect` take an own nutrient id of another household → red.
+- [ ] **N1c.3 Item links.** `setItemNutrients(itemId, nutrients)` replaces the list,
+  including `declined` rows; `requireCatalogIds` on the item; refs checked. Test in the same
+  file. Mutation: keep old rows not in the new list → red.
+- [ ] **N1c.4 Merges and conversion.** `mergeTags`, `mergeNutrients`,
+  `convertTagsToNutrients` (design 10.7, 10.8): one transaction each; at most 200 ids
+  (`TOO_MANY_IDS`); `NUTRIENTS_CONVERTED` last. Tests `resolvers/merge-tags.resolver.test.ts`,
+  `resolvers/convert-tags.resolver.test.ts`. Mutations: delete the tag before adding the item
+  links, with a failing link write inside the transaction → the tag-still-exists test is red;
+  skip `requireCatalogIds` in `mergeTags` (fixture of TWO households) → red; ignore "Keep my
+  name" → red.
+- [ ] **N1c.5 Imports.** `bulkCreateNutrientData`, `bulkUpsertNutrientData` (design 10.14):
+  `requireCatalogRole(ctx, 'manager')` first (24 import mutations become 26); unknown
+  built-in keys skipped and counted; `IMPORT` activity; publish in `finally`. Tests in
+  `import-nutrients.resolver.test.ts` and the role gate in `import-role-gate.resolver.test.ts`.
+  Mutation: refuse the batch on an unknown key → red.
+- [ ] **N1c.6 Guards.** The 17 new fields in `publishes` (`CATALOG`), and
+  `resolvers/nutrients-live-publish.resolver.test.ts` proves each publishes after the commit
+  and a refused write publishes nothing. Mutation: publish inside the transaction → red.
+- [ ] **N1c.7 Real SQL.** `e2e/tests/nutrients-api.spec.ts`: make, keep and restore a
+  household version; an own link; `setItemNutrients`; `convertTagsToNutrients` on two tags;
+  read back. A transactional resolver no cloud spec reaches has never touched SQL.
+- [ ] **N1c.8 Docs.** Root `CLAUDE.md`, *Authorization*: the thirteen models of
+  `requireOwnRowOrUnclaimed`, the 26 imports, `requireReferenceKeys`; *A new model…*: the
+  four new keys of `emptyHouseholdWhere`.
+- E2E: as N1b, plus `e2e/tests/settings/tags.spec.ts` (cloud: tags still work).
+- Gate: full.
+
+## PR N1d — MCP for nutrients (release G)
+
+Design 10.2.5, 10.14.
+
+- [ ] **N1d.1 Documents.** `lib/mcp/documents.ts`: `NUTRIENTS`, `EFFECTS`, `ITEMS_BY_EFFECT`;
+  item answers add `nutrients`. `readOnly.test.ts` covers them.
+- [ ] **N1d.2 Tools.** `lib/mcp/tools/listNutrients.ts`, `listEffects.ts`,
+  `getItemsByEffect.ts` (answers `main`, `bothWays`, counts, `hiddenCount`), and the
+  `effects` argument of `getShoppingNeeds.ts` (the `bothWays` needs in a separate list). Each
+  through `runQuery`. Tests beside each tool (`apps/server/src/test/mcpRpc.ts`). Mutation:
+  merge `bothWays` into `main` in the tool → red.
+- [ ] **N1d.3 Instructions.** `SERVER_INSTRUCTIONS` (`lib/mcp/server.ts`) gets the lines of
+  design 10.14; `server.test.ts` checks each sentence. Mutation: drop the "not medical
+  advice" sentence → red.
+- [ ] **N1d.4 Guide.** `apps/design/src/content/docs/guides/mcp.mdx`: the new tools.
+- E2E: `e2e/tests/mcp-shopping-api.spec.ts` (cloud) with new cases for the three tools.
+- Gate: full (the design guide build too).
+
+## PR L2 — links, web (release B)
+
+Design 5.3 S2, 5.1.2.
+
+- [ ] **L2.1 Dexie.** The next free version (v25 today; check `apps/web/src/db/index.ts`
+  first): items copy `wikidataUrl` into `links` in the upgrade function AND in the
+  `on('populate')` rule of `apps/web/src/db/CLAUDE.md`; vendors get `links: []`. Test in
+  `db/migrations.test.ts` (or the file the repo uses) with a v24 database. Mutation: skip
+  the copy → red.
+- [ ] **L2.2 Local writers.** `db/operations.ts`: `createItem`, `updateItem`, `createVendor`,
+  `updateVendor` write `links` through `checkLinks` (strict only for links the person
+  edited), and the item mirror rule. Tests in `operations.test.ts`. Mutation: drop an
+  unknown kind on a save that did not touch it → red (`"future-kind"`).
+- [ ] **L2.3 Documents and hooks.** `apollo/operations/items.graphql`, `vendors.graphql`,
+  `import.graphql`, `export.graphql`, `itemStocks.graphql` select `links`, not
+  `wikidataUrl`. `hooks/useItems.ts`, `useVendors` map them. Grep the test files for
+  untyped mocks of the old field (root `CLAUDE.md`).
+- [ ] **L2.4 The link field.** `components/shared/LinksField/` (+ story, story test, test):
+  a list of URLs; for vendors a kind select (`LINK_KINDS.vendor`); unknown kinds listed
+  under "Other links" and kept. Item Info tab (`routes/items/$id/index.tsx`, `ItemForm`)
+  replaces "Wikidata URL"; vendor Info tab gets the field. Screenshots before and after,
+  390 px, EN and TW.
+- [ ] **L2.5 Backups.** `lib/exportData.ts` writes `links`; `lib/importData.ts` reads an old
+  file's `wikidataUrl` as a one-link list, drops an invalid link and counts it. Tests in
+  `exportData.test.ts`, `importData.test.ts`. Mutation: refuse the file on an `http://`
+  link → red.
+- [ ] **L2.6 Docs.** `apps/web/src/db/CLAUDE.md` (v25), `routes/items/CLAUDE.md`,
+  `routes/settings/household/vendors/CLAUDE.md`.
+- E2E: `e2e/tests/item-management.spec.ts` (local, cloud; add and remove item links, read
+  back), `e2e/tests/settings/vendors.spec.ts` (local, cloud; one link per kind),
+  `e2e/tests/settings/import-export-local.spec.ts` (local),
+  `e2e/tests/settings/import-export-cloud.spec.ts` (cloud), `e2e/tests/a11y.spec.ts` (local).
+- Gate: full.
+
+## PR T1a — template v2 format and loader (release C)
+
+Design 6.2 to 6.4.
+
+- [ ] **T1a.1 Measure.** Build once on `develop` and write down the main chunk size (through
+  `pnpm gate:build`). The plan's number is the one you measure, not a doc's.
+- [ ] **T1a.2 Split.** `apps/web/src/data/template/` (`vendors.ts`, `tags.ts`,
+  `items/<area>.ts`, `index.ts`). Today's 85 items keep their keys and names (never change
+  them in place: `catalogNameFillSql()` and Dexie v23 depend on them). New types of design 6.2
+  (`StoreKind`, `VendorLinkKind`, `ShoppingKind`, `fixedVendorKeys`, `nutrients` with
+  `source`). `apps/web/src/data/template.ts` becomes a re-export until every reader moves.
+- [ ] **T1a.3 Loader.** `lib/templateLoader.ts`: `loadTemplate()` with `import()`. Onboarding
+  and the new pages use it. Decide per reader whether `lib/catalogNameFill.ts` and
+  `lib/templateSuggestions.ts` may stay static (measure). Measure again; write both numbers
+  in the PR.
+- [ ] **T1a.4 Content tests.** `data/template/template.test.ts`: both names on every row;
+  unit keys exist in `data/units.ts`; every nutrient entry has an `https` source; every
+  vendor link has a kind; no store in the "left out" list of design 6.6.2 (a fixed list in the
+  test); the raw brown rice amount is per 100 g as sold (fibre 3.6 g). Mutations: an entry
+  without a source → red; add Shopee → red.
+- [ ] **T1a.5 Match rule.** `lib/templateMatch.ts`, `templateMatchKey(text)` (design 6.4).
+  Test: "‼️Omega-6" matches "omega-6"; case and spaces ignored. Mutation: do not strip the
+  leading emoji → red.
+- [ ] **T1a.6 First content batch.** The stores of design 6.6.1 with their links (official
+  domains only), and one item area (produce). Owner review before merge (Q28).
+- E2E: `e2e/tests/onboarding.spec.ts` (local), `e2e/tests/catalog-names.spec.ts` (local).
+- Gate: as `pnpm gate` picks (web; full if `packages/**` changed).
+
+## PR T1b — template content, the rest (release C)
+
+Data only, in batches by area (design 6.1: about 400 to 600 items). Each batch: both names,
+units, tags, `shopping`, item links, and the nutrient amounts with their TFDA or FDC source
+(design 10.3). The content test of T1a.4 must pass. Owner review per batch (Q28). The
+plan's content task writes the batch; the code PRs do not wait for it.
+
+## PR T2 — "Add from template", onboarding (release C)
+
+Design 7, 7.3.1.
+
+- [ ] **T2.1 The function.** `lib/addFromTemplate.ts`: one input (picked items, picked
+  stores, `stockAt?: locationId`), a local path (`db/operations.ts`) and a cloud path (the
+  bulk imports in the order of design 7.3, ids made on the client). Matching by
+  `templateMatchKey`; tag types by the rule of 6.4; vendors with no links get the template
+  links (added, never replaced); links by `shopping` kind (6.2). Tests
+  `addFromTemplate.test.ts` (local) and `addFromTemplate.cloud.test.tsx`. Mutations: skip the
+  match → the "run twice, no second row" test is red; write stock when `stockAt` is absent →
+  red; write a quantity other than 0 → red; stock at `DEFAULT_LOCATION_ID` instead of
+  `stockAt` → red.
+- [ ] **T2.2 The page.** `routes/settings/household/template.tsx` and the card on
+  `/settings/household`; components in `components/template/` (pick items, pick stores, the
+  stock box, the preview, the progress). Cloud: `owner` or `manager` only; the stock box only
+  for `participant` or above at the active location; the box text names the location.
+  Stories and story tests for each component.
+- [ ] **T2.3 Onboarding.** `hooks/useOnboardingSetup.ts` calls `addFromTemplate`. The box is
+  on by default when an active location exists and the person may write stock there; the
+  step waits for the cloud location list; a cloud `member` skips the template steps and sees
+  `onboarding.templateManagersOnly` and "Continue" (design 7.3.1, Q23). Tests in
+  `routes/onboarding.test.tsx` and `useOnboardingSetup.test.ts`. Mutation: write at the
+  `'local'` sentinel in cloud → red.
+- [ ] **T2.4 Cloud E2E for onboarding (#347).** Add `e2e/tests/onboarding.spec.ts` to
+  `CLOUD_SPECS`, with a backend read-back. Update the root `CLAUDE.md` line "Do not add
+  `onboarding.spec.ts`" (the reason is gone), and close issue #347 in the PR.
+- [ ] **T2.5 Docs.** `routes/settings/CLAUDE.md`, `i18n/CLAUDE.md` (onboarding), the design
+  guide if a new pattern appears.
+- E2E: new `e2e/tests/catalog-templates.spec.ts` (local, cloud; a household with "‼️Omega-6"
+  and one vendor; preview; no duplicates; box off and on; read back),
+  `e2e/tests/onboarding.spec.ts` (local, cloud), `e2e/tests/a11y.spec.ts` (local).
+- Gate: full.
+
+## PR T3 — "Missing names" page (release C)
+
+Design 8.
+
+- [ ] **T3.1 The list.** `lib/missingNames.ts`: every row with an empty language, both
+  directions, units included; template proposals by `templateMatchKey`; the unit rule of
+  `lib/catalogNameFill.ts`; a copy is dropped except for vendors. Test `missingNames.test.ts`.
+  Mutations: propose for a filled language → red; keep a TW copy of the EN name on an item →
+  red.
+- [ ] **T3.2 The page.** `routes/settings/household/names.tsx`, the sidebar entry with a
+  count, filters by kind and language, Approve / Reject, the bulk actions (at most 50 per
+  click in cloud through the update mutations). A `member` sees it read only
+  (`settings.catalogReadOnly`). Labels name the row and the language ("TW name of Milk").
+  Stories, story tests.
+- E2E: new `e2e/tests/missing-names.spec.ts` (local, cloud; both directions; a member read
+  only in cloud), `e2e/tests/catalog-names.spec.ts` (local, cloud), `e2e/tests/a11y.spec.ts`
+  (local).
+- Gate: full (i18n).
+
+## PR M1 — name suggestions, server (release D)
+
+Design 9.
+
+- [ ] **M1.1 Migration and model.** `NameSuggestion` (design 9.1) with the CHECK and the
+  unique index (`NULLS NOT DISTINCT` or a generated key). Phase 3's two keys (`nutrientId`,
+  `effectId`) are added in this migration only if N1b has merged; else N3 adds them.
+- [ ] **M1.2 Household rules.** NOT in `emptyHouseholdWhere`, on purpose (design 9.2); a test
+  in `invite-join.resolver.test.ts` pins it. `deleteHouseholdData`, `e2eCleanupSql.ts` (one
+  more `DELETE` before the catalog deletes), `purge-coverage.test.ts`. A
+  `nameSuggestionFake` in `apps/server/src/test/` (the CHECK, the unique key, `P2002`).
+- [ ] **M1.3 GraphQL.** `schema/nameSuggestion.graphql`: `nameSuggestions(state)` (member),
+  `applyNames`, `rejectNameSuggestions`, `restoreNameSuggestions` (manager).
+  `resolvers/nameSuggestion.resolver.ts`. The 30-day delete of rejected rows inside every
+  write (no job). `NAMES_FILLED` last. Tests `resolvers/name-suggestions.resolver.test.ts`.
+  Mutations: `applyNames` writes a filled language (a row filled before the call) → red;
+  drop the role check → the `member` test is red; remove the 30-day delete (rows of 31 and
+  29 days) → red; restore a row whose language is now filled → red.
+- [ ] **M1.4 Guards.** The three fields in `publishes` (`CATALOG`);
+  `resolvers/names-live-publish.resolver.test.ts`.
+- [ ] **M1.5 `suggest_names`.** `lib/nameSuggestions.ts`, `createNameSuggestions(prisma,
+  caller, input)` with the token's `householdId` passed in; checks with
+  `requireHouseholdRole(…, 'member', tx)` and `requireCatalogIds(…, { missing: 'allow' })`;
+  the skip rules and limits of design 9.5; `publishHouseholdChange` after the transaction.
+  Tool `lib/mcp/tools/suggestNames.ts`. Tests: `nameSuggestions.test.ts` and a new test that
+  runs `suggest_names` with a Prisma client whose write methods throw for every model but
+  `nameSuggestion`. Mutations: skip `requireCatalogIds` (a fixture of TWO households) → red;
+  write another model → red; forget the publish → red.
+- [ ] **M1.6 Read tools.** `documents.ts`: item answers add `tagIds` and `links`; new
+  `list_tags`, `list_missing_names` (at most 200, a cursor). `readOnly.test.ts` covers every
+  new document.
+- [ ] **M1.7 Instructions.** Replace "Every tool only reads…" with the lines of design 9.5;
+  `server.test.ts` checks each. Mutation: keep the old line → red.
+- E2E: new `e2e/tests/mcp-suggestions-api.spec.ts` (cloud; `CLOUD_SPECS`),
+  `e2e/tests/mcp-shopping-api.spec.ts`, `e2e/tests/access-tokens-api.spec.ts`,
+  `e2e/tests/household-invites.spec.ts` (cloud).
+- Gate: full.
+
+## PR M2 — the review list, web (release E)
+
+Design 9.6.
+
+- [ ] **M2.1** The page shows stored suggestions next to template proposals; Approve and
+  "Approve all shown" call `applyNames`; Reject calls `rejectNameSuggestions`; "Waiting" and
+  "Rejected" filters, Restore, "Rejected suggestions are deleted after 30 days."; the
+  skipped count ("3 names were filled by someone else in the meantime"). `NameSuggestions` in
+  `QUERIES_BY_KIND.CATALOG` and its comment table. Tests on the page and the hook.
+  Mutation: Approve skips `applyNames` for a template proposal → red.
+- [ ] **M2.2** The Access tokens card text and `apps/design/src/content/docs/guides/mcp.mdx`:
+  a token can send name suggestions.
+- E2E: new `e2e/tests/mcp-suggestions.spec.ts` (cloud: `suggest_names` through `/mcp`, reject,
+  Rejected, Restore, approve, live update in a second tab), `e2e/tests/missing-names.spec.ts`,
+  `e2e/tests/account-tokens.spec.ts` (cloud), `e2e/tests/a11y.spec.ts` (local).
+- Gate: full.
+
+## PR L3 — drop `Item.wikidataUrl` from GraphQL (release F)
+
+Design 5.3 S3.
+
+- [ ] **L3.1** Check by hand that no deployed bundle after release B selects `wikidataUrl`
+  (`git grep wikidataUrl -- apps/web/src/apollo`). Remove `Item.wikidataUrl` and the
+  `wikidataUrl` input fields from `item.graphql` and `import.graphql`. Keep the column.
+  The resolvers keep writing the mirror column from `links` until L4.
+- [ ] **L3.2** Bump `CLIENT_API_LEVEL` to `2` in `packages/types/src/clientApiLevel.ts`. Test
+  `clientApiLevel` tests and `e2e/tests/client-too-old.spec.ts` still pass (the E2E minimum is
+  set by `E2E_MIN_CLIENT_API_LEVEL`).
+- [ ] **L3.3** Docs: root `CLAUDE.md`, *The client API level*: level 2 and why.
+- E2E: `e2e/tests/item-management.spec.ts`, `e2e/tests/settings/import-export-cloud.spec.ts`,
+  `e2e/tests/client-too-old.spec.ts` (cloud).
+- Gate: full.
+
+## PR N2 — web data for nutrients (release H)
+
+Design 10.13, 10.14 (backups).
+
+- [ ] **N2.1 Dexie.** The next free version: the five tables of design 10.13; no upgrade
+  function; `on('populate')` unchanged; cascades in `db/operations.ts`. Tests in
+  `operations.test.ts`. Mutation: deleting an item keeps its `itemNutrients` → red.
+- [ ] **N2.2 Local writers.** The local twins of N1c (overrides, own rows, item links,
+  conversion in one `rw` transaction), using `effectiveReference` from `packages/types`.
+  Tests mirror the server tests by name.
+- [ ] **N2.3 Hooks.** `useNutrients`, `useEffects`, `useItemNutrients`,
+  `useReferenceOverride`, `useConvertTags`, `useItemsByEffect`, both modes (like
+  `useLocationNotes`). Documents in `apollo/operations/nutrients.graphql`. `QUERIES_BY_KIND`:
+  `Nutrients`, `Effects`, `ItemsByEffect` under `CATALOG`.
+- [ ] **N2.4 Backups.** Five keys; built-in rows never written; an unknown built-in key
+  skipped and counted. Tests in `exportData.test.ts`, `importData.test.ts`.
+- E2E: `e2e/tests/settings/import-export-local.spec.ts` (local),
+  `e2e/tests/settings/import-export-cloud.spec.ts` (cloud).
+- Gate: full.
+
+## PR N3 — Settings pages, item tab, suggestions (release H)
+
+Design 10.3.5, 10.9, 10.10, 10.12.
+
+- [ ] **N3.1** Settings › Nutrients and Effects (design 10.9): origin marks, "Make a household
+  version", the side-by-side view, "Keep the household version", "Restore the built-in
+  value" with a confirm, own rows, "The built-in value changed" with the sidebar count.
+  Components with stories and story tests.
+- [ ] **N3.2** The item Nutrients tab (design 10.10): template suggestions with the raw
+  amount and both limits, Accept / Decline, Declined with Restore, the derived effects, the
+  caution line.
+- [ ] **N3.3** "Add from template": the "Nutrients" step and "Nutrient suggestions for your
+  items" (design 10.3.5). Nothing accepted by default. Mutation: link a nutrient without
+  Accept (count `ItemNutrient` rows: 0) → red; show a declined suggestion again → red.
+- [ ] **N3.4** i18n keys of design 10.12; `routes/settings/CLAUDE.md`; the design guide
+  page for the caution line and the origin marks.
+- E2E: new `e2e/tests/nutrients.spec.ts` (local, cloud: a household version made and
+  restored; Accept and Decline), `e2e/tests/catalog-templates.spec.ts`, `e2e/tests/a11y.spec.ts`
+  (local: the new pages, light and dark, 390 px).
+- Gate: full.
+
+## PR N4 — the tag conversion step (release H)
+
+Design 10.8.
+
+- [ ] **N4.1** The section in "Add from template": find the composition type, the mapping
+  with `NUTRIENT_ALIASES`, the actions, "Use the built-in names" and "Keep my name", the
+  preview, Confirm, one call (cloud) or one `rw` transaction (local). Tests: run it twice
+  (the second run finds only what is left); cancel at the preview (tags unchanged).
+  Mutations: write before Confirm → red; ignore "Keep my name" → red.
+- E2E: `e2e/tests/nutrients.spec.ts` (local, cloud: "Tocopherols (Vitamin E)" on one item,
+  "polyphenols & Flavonoids" on another, one "Keep my name" row, read back),
+  `e2e/tests/settings/tags.spec.ts` (local, cloud).
+- Gate: full.
+
+## PR N5 — the effect filter (release H)
+
+Design 10.11, 10.12.
+
+- [ ] **N5.1 The axis.** `ItemFilters` gets "Effects" after Recipes; URL param `effects`;
+  `minEvidence` choice; OR within the axis, AND with the others. Tests in `ItemFilters`
+  and the filter pipeline (`routes/CLAUDE.md`, *filter pipeline*).
+- [ ] **N5.2 Both ways.** Flat lists: the "Both ways" section with heading and intro; grouped
+  lists: the label strip, the end of the group and the group line; the "Lowers: … Raises: …"
+  line with `Intl.ListFormat`; both badges with words. Tests: a card test reads both sides;
+  the section heading is a heading. Mutation: put a "both ways" item in the main list → red.
+- [ ] **N5.3 Evidence coverage.** The badge word, the popover, the line under the filter with
+  the "Both ways" link that moves focus. Mutation: count the strongest level as the weakest →
+  red.
+- [ ] **N5.4** The caution line; the design guide page *Patterns › Effects*.
+- E2E: new `e2e/tests/effect-filter.spec.ts` (local, cloud: "Inflammatory markers ↓", a "both
+  ways" item in its section with the line, "authorised only" moves it),
+  `e2e/tests/shelves.spec.ts`, `e2e/tests/vendors-group.spec.ts`,
+  `e2e/tests/recipes-group.spec.ts` (grouped views), `e2e/tests/shopping.spec.ts`,
+  `e2e/tests/a11y.spec.ts` (local).
+- Gate: full.
+
+## PR L4 — contract (later)
+
+- [ ] Read the hourly `client-api-level via=… level=… requests=… refused=…` lines; no level
+  below 2 for the agreed time. Raise `MIN_CLIENT_API_LEVEL` to `2`. A migration drops
+  `Item.wikidataUrl`. The next Dexie version stops writing it. Backups keep reading an old
+  file's `wikidataUrl` forever. Gate: full + the release gate.
+
+## Later (design section 11)
+
+- AI-assisted item creation (`ItemSuggestion`), its own design.
+- The API-key route (`source: api` into `NameSuggestion`), its own design.
+- Recipe links, kinds `source` and `video` (owner answer Q26), a small design.
+
+---
+
+## Traps (read before each PR)
+
+- **`pnpm codegen` is all-or-nothing.** A server schema change and the web documents that
+  use it go in one commit. Check the generated file, not the "✔" line.
+- **An untyped mock does not catch a renamed field** (`wikidataUrl` → `links`). Grep the test
+  files in L2 and L3.
+- **JSONB is new to this server.** The fakes cannot show how Prisma writes `Json`; only the
+  cloud spec of L1.7 can.
+- **The template must not grow the main bundle.** Measure in T1a before and after.
+- **Never change the names of today's 85 template items** (`catalogNameFillSql()`, Dexie v23).
+- **The household pin holds only for queries.** `suggest_names` must not be a GraphQL
+  mutation through `runQuery`.
+- **A built-in key is never removed.** Retire it. The frozen key list test catches a removal.
+- **Dexie versions are shared with other open work.** Take the next free number when the PR
+  starts, not the number in this plan.
+- **`lint-staged` can undo a line inside its own commit.** Check with `git show`.
+
+## What the design may have got wrong (check during the first PR of each phase)
+
+| Design said | Check | If wrong |
+|---|---|---|
+| `NULLS NOT DISTINCT` works on Neon (design 9.1, 10.5) | the Postgres version of the Neon project and the local E2E database | use a generated key column |
+| The phase 1 cloud path needs no server change (design 7.3) | `bulkCreateItems` and `bulkCreateVendors` accept `links` after L1, and `bulkCreateItemStocks` takes the template's target and refill | add the optional input field in a server PR first |
+| `NameSuggestion` can gain `nutrientId` and `effectId` later (design 9.1) | whether M1 merges before or after N1b | add the two keys in whichever PR comes second |
+| Five imports for one "Add" is acceptable (design 7.3) | count the activity rows and live events in T2's E2E | propose one `addFromTemplate` mutation to the owner |
+| TFDA table 4 numbers come from the draft (design 10.3.2) | the final 2024-02-19 text, in N1a.2 | fix the data and say so in the PR |
+| The data in `packages/types` is under 30 KB (design 10.2.1) | measure the reference chunk in N2 | load it lazily in the web, as the template |
+
+## Questions for the owner (new with this plan)
+
+| # | Question | Recommendation |
+|---|---|---|
+| Q28 | The template content (about 400 to 600 items with nutrient amounts and sources) is large. Ship it in batches by area, each reviewed by you before it merges (T1a has the stores and produce; T1b the rest)? | **Yes, in batches.** Each batch is useful on its own, and a review of 50 to 100 items at a time is easier than one of 600 |
+| Q29 | Release G goes out early (Q19), so the MCP nutrient tools are live before the app shows nutrients. An agent can then read the built-in nutrients and effects, but items have no nutrient links until release H. Is that fine? | **Yes.** The tools only read, the data is reviewed, and the owner's agent can already answer "what is in olive oil" from the built-in data |
