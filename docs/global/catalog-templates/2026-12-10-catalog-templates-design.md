@@ -88,20 +88,34 @@ food and health questions with a source.
 
 ### 5.1 Shape
 
-**Choice: one link shape for every entity that has links, `{ url, kind? }`.**
+**Choice: one general link shape for every entity that has links, `{ url, kind? }`, with
+one list of allowed kinds per entity** (owner question Q1, third round: "should the link
+shape be more general, not limited to stores?" Answer: yes, and section 5.1.1 says what that
+changes).
 
 ```graphql
 type Link { url: String!, kind: String }
 input LinkInput { url: String!, kind: String }
 ```
 
-| Entity | Field | `kind` |
-|---|---|---|
-| `Item` | `links` | optional. When absent, the kind is read from the host by `linkKindOf(url)` |
-| `Vendor` | `links` | **required**: `website`, `online-shop` or `store-list` |
-| `Nutrient` (phase 3) | `links` | optional, read from the host when absent |
-| `NutrientEffect` (phase 3) | `links` | optional, read from the host when absent |
-| `ItemNutrient` (phase 3) | `links` | optional, read from the host when absent |
+`kind` is a `String`, never a GraphQL enum. An enum would make an old web bundle fail on a
+kind it does not know (section 5.1.2).
+
+**The kind lists, one per entity**, in ONE place: `LINK_KINDS` in
+`packages/types/src/links.ts`. The server check, the web forms and the backups read it.
+
+| Entity | Field | `kind` | Allowed kinds |
+|---|---|---|---|
+| `Item` | `links` | optional. When absent, the kind is read from the host by `linkKindOf(url)` | the source kinds (table below) |
+| `Vendor` | `links` | **required** | `website`, `online-shop`, `store-list` |
+| `Nutrient` (phase 3, own rows and overrides) | `links` | optional, read from the host when absent | the source kinds |
+| `Effect` (phase 3, own rows and overrides) | `links` | optional, read from the host when absent | the source kinds |
+| nutrient → effect link (phase 3, own links and overrides) | `links` | optional, read from the host when absent | the source kinds |
+| `ItemNutrient` (phase 3) | `links` | optional, read from the host when absent | the source kinds |
+| later: `Recipe` (open question Q26) | `links` | optional | `source`, `video` |
+
+The built-in nutrients and effects (section 10.2) use the same shape in their data, so one
+reader shows every link.
 
 The kinds read from the host, in `packages/types/src/links.ts` (`linkKindOf(url)`):
 
@@ -130,11 +144,46 @@ domain. So the person (or the template) says which is which.
 | `online-shop` | Online shop / 線上購物 | where a person can order online from this store |
 | `store-list` | Store list / 門市據點 | the official list or map of physical stores |
 
-Three kinds are enough for the owner's three questions (check a product, find the nearest
-store, buy online or in a store). Open question Q14 asks whether a fourth (`app`, or a
-delivery page) is needed.
+Three kinds are enough for now (owner answer Q14, third round). They answer the owner's
+three questions: check a product, find the nearest store, buy online or in a store.
 
-**Why not the plain list the owner approved (Q1).** The first version of this design used a
+#### 5.1.1 What the general shape changes (Q1, third round)
+
+The second round already used `{ url, kind? }` on items, vendors and the phase 3 rows. The
+general shape makes three more things explicit:
+
+| Before this round | Now |
+|---|---|
+| each entity's kinds were written in prose, in several sections | one table, `LINK_KINDS` (entity → allowed kinds), in `packages/types/src/links.ts`. `linksForWrite(input, { entity })` reads it. A new entity with links adds one row there |
+| `Effect.links` was in the Prisma model but not in the table above | every entity with links is in the table, including effects and the later recipe links |
+| nothing said what an unknown kind does | an unknown kind is kept and shown as a plain link (section 5.1.2) |
+
+**Recommendation:** keep the one shape. Do not add a free `label`, and do not add one field
+per source. Do not add links to tags: a tag is a short label, and phase 3 moves the facts that
+needed sources (composition) to nutrients. Recipes may get links later (open question Q26).
+
+#### 5.1.2 How to add a kind later (Q14)
+
+A new kind must be safe for old web bundles, which do not know it.
+
+1. Add the kind to `LINK_KINDS` and its label to `en.json` and `tw.json`, in ONE PR. No
+   migration: `kind` is text in a JSON column.
+2. Release the server first (as always for a new value the server must accept). Then the web.
+3. **Every reader treats an unknown kind as a plain link.** It shows the host name and opens
+   the URL. A vendor link with an unknown kind is listed under "Other links". This rule is
+   in `linkLabel(link)` from the first release (phase 0), so bundles released before the new
+   kind already follow it.
+4. **A write keeps an unknown kind it did not change.** The web form offers only the kinds it
+   knows, and checks only the links the person added or edited. When an old bundle saves a
+   vendor, it sends the other links back with their kinds unchanged. The server checks every
+   kind against its own (newer) list. So an old bundle never drops or rewrites a new kind.
+5. **Imports:** a link whose kind the importing app does not know keeps its kind as text
+   (local and cloud). Only a kind the server does not know is dropped, with the link
+   (section 5.2).
+
+A test in phase 0 checks rule 3 and rule 4 with a made-up kind (`"future-kind"`).
+
+**Why not the plain list the owner approved (Q1, first round).** The first version of this design used a
 plain list of URLs, and read the kind from the host. The owner approved it. Then answer Q4
 asked for a store's online shop AND its store list. Both are often on the same domain, so the
 host cannot tell them apart. A plain list would then need a second field per vendor, or a
@@ -156,7 +205,8 @@ every writer of a row with links (the same place as `namesForWrite` and
 
 - `https://` only. Anything else is `BAD_USER_INPUT`, reason `LINK_URL_INVALID`.
 - At most 2000 characters per URL, at most 10 links per row (`LINKS_TOO_MANY`).
-- `kind`: a known kind for that entity, else `LINK_KIND_INVALID`. Required on vendors.
+- `kind`: a known kind for that entity (`LINK_KINDS`), else `LINK_KIND_INVALID`. Required on
+  vendors. A web client checks only the links the person added or edited (section 5.1.2).
 - Trimmed; empty URLs are dropped; a repeated URL is dropped (the first one is kept).
 - The order is kept. The first link whose kind (given or read) is `wikidata` is "the"
   Wikidata link of the item mirror.
