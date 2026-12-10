@@ -19,6 +19,7 @@ import { ownershipResolvers } from './ownership.resolver.js'
 import { accessTokenResolvers } from './accessToken.resolver.js'
 import { locationNoteResolvers } from './locationNote.resolver.js'
 import { nutrientResolvers } from './nutrient.resolver.js'
+import { referenceResolvers } from './reference.resolver.js'
 import { forgetRolesAroundEach } from '../lib/mutationRoleCache.js'
 
 const resolversObject: Resolvers = {
@@ -62,6 +63,8 @@ const resolversObject: Resolvers = {
     ...ownershipResolvers.Mutation,
     ...accessTokenResolvers.Mutation,
     ...locationNoteResolvers.Mutation,
+    // The nutrient and effect writes (catalog templates plan PR N1c-1).
+    ...referenceResolvers.Mutation,
   }),
   // `names` as a list of pairs (catalog names in two languages). These are
   // type resolvers, not root fields, so `forgetRolesAroundEach` (which wraps

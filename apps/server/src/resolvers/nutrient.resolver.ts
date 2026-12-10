@@ -98,7 +98,7 @@ function retiredOf(retired: RetiredData | null | undefined): Retired | null {
   return { since: retired.since, reason: textsOf(retired.reason), links: linksOf(retired.links) }
 }
 
-function linkToGraphQL(link: EffectiveNutrientEffect): NutrientEffect {
+export function linkToGraphQL(link: EffectiveNutrientEffect): NutrientEffect {
   return {
     ref: link.ref,
     origin: link.origin,
@@ -123,7 +123,7 @@ function linkToGraphQL(link: EffectiveNutrientEffect): NutrientEffect {
   }
 }
 
-function nutrientToGraphQL(row: EffectiveNutrient, links: readonly EffectiveNutrientEffect[]): Nutrient {
+export function nutrientToGraphQL(row: EffectiveNutrient, links: readonly EffectiveNutrientEffect[]): Nutrient {
   return {
     ref: row.ref,
     origin: row.origin,
@@ -148,7 +148,7 @@ function nutrientToGraphQL(row: EffectiveNutrient, links: readonly EffectiveNutr
   }
 }
 
-function effectToGraphQL(row: EffectiveEffect): Effect {
+export function effectToGraphQL(row: EffectiveEffect): Effect {
   return {
     ref: row.ref,
     origin: row.origin,
