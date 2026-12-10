@@ -131,13 +131,16 @@ export function searchText(text: string): string {
 }
 
 /**
- * `true` when any name equals `text` as a whole name, ignoring case and spaces
- * at the ends. A blank `text` matches nothing.
+ * `true` when any name equals `text` as a whole name, compared through
+ * `searchText` like the search (case, width and spaces at the ends do not
+ * count). So ｍｉｌｋ equals Milk, and a "does this name exist?" check never
+ * offers Create for a name the search already finds. A blank `text` matches
+ * nothing.
  */
 export function namesEqual(names: MaybeNames, text: string): boolean {
-  const t = text.trim().toLowerCase()
+  const t = searchText(text)
   if (t === '') return false
-  return valuesOf(names).some((value) => value.toLowerCase() === t)
+  return valuesOf(names).some((value) => searchText(value) === t)
 }
 
 /** The GraphQL list for a map, in NAME_LANGUAGES order, without blank values. */

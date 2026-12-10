@@ -975,8 +975,10 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
     expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
     // Then both lines of the SEARCH empty state render
-    expect(await screen.findByText('No matching items')).toBeInTheDocument()
-    expect(screen.getByText('Try a different search term')).toBeInTheDocument()
+    expect(await screen.findByText(/^Nothing matches “/)).toBeInTheDocument()
+    expect(
+      screen.getByText('Check the spelling, or clear the search.'),
+    ).toBeInTheDocument()
 
     // And NOT the filter wording, which would be a false statement: the
     // user applied no filter. This is the assertion that proves the branch
@@ -1406,7 +1408,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(
         await screen.findByRole('heading', { name: 'Milk' }),
       ).toBeInTheDocument()
-      expect(screen.queryByText('No matching items')).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Nothing matches “/)).not.toBeInTheDocument()
 
       // When the user searches for a string NO item matches, anywhere
       await openSearch(user, 'zzz')
@@ -1427,7 +1429,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane is NOT blank — it carries the no-match message
-      expect(screen.getByText('No matching items')).toBeInTheDocument()
+      expect(screen.getByText(/^Nothing matches “/)).toBeInTheDocument()
       expect(
         screen.getByText('No item matching your search is on this shelf'),
       ).toBeInTheDocument()
@@ -1527,7 +1529,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(
         await screen.findByRole('heading', { name: 'Milk' }),
       ).toBeInTheDocument()
-      expect(screen.queryByText('No matching items')).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Nothing matches “/)).not.toBeInTheDocument()
 
       // When the user searches for a string NO item matches, anywhere
       await openSearch(user, 'zzz')
@@ -1548,7 +1550,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane carries the UNSORTED search wording
-      expect(screen.getByText('No matching items')).toBeInTheDocument()
+      expect(screen.getByText(/^Nothing matches “/)).toBeInTheDocument()
       expect(
         screen.getByText('No item matching your search is without a shelf'),
       ).toBeInTheDocument()
@@ -2129,7 +2131,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(
         await screen.findByRole('heading', { name: 'Milk' }),
       ).toBeInTheDocument()
-      expect(screen.queryByText('No matching items')).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Nothing matches “/)).not.toBeInTheDocument()
 
       // When the user searches for a string NO item matches, anywhere
       await openSearch(user, 'zzz')
@@ -2150,7 +2152,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane is NOT blank — it carries the no-match message
-      expect(screen.getByText('No matching items')).toBeInTheDocument()
+      expect(screen.getByText(/^Nothing matches “/)).toBeInTheDocument()
       expect(
         screen.getByText(
           'No item matching your search is assigned to this vendor',
@@ -2186,7 +2188,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(
         await screen.findByRole('heading', { name: 'Milk' }),
       ).toBeInTheDocument()
-      expect(screen.queryByText('No matching items')).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Nothing matches “/)).not.toBeInTheDocument()
 
       // When the user searches for a string NO item matches, anywhere
       await openSearch(user, 'zzz')
@@ -2207,7 +2209,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane carries the UNSORTED wording
-      expect(screen.getByText('No matching items')).toBeInTheDocument()
+      expect(screen.getByText(/^Nothing matches “/)).toBeInTheDocument()
       expect(
         screen.getByText('No item matching your search is without a vendor'),
       ).toBeInTheDocument()
@@ -2603,7 +2605,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(
         await screen.findByRole('heading', { name: 'Milk' }),
       ).toBeInTheDocument()
-      expect(screen.queryByText('No matching items')).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Nothing matches “/)).not.toBeInTheDocument()
 
       // When the user searches for a string NO item matches, anywhere
       await openSearch(user, 'zzz')
@@ -2624,7 +2626,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane is NOT blank — it carries the no-match message
-      expect(screen.getByText('No matching items')).toBeInTheDocument()
+      expect(screen.getByText(/^Nothing matches “/)).toBeInTheDocument()
       expect(
         screen.getByText(
           'No item matching your search is assigned to this recipe',
@@ -2663,7 +2665,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(
         await screen.findByRole('heading', { name: 'Milk' }),
       ).toBeInTheDocument()
-      expect(screen.queryByText('No matching items')).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Nothing matches “/)).not.toBeInTheDocument()
 
       // When the user searches for a string NO item matches, anywhere
       await openSearch(user, 'zzz')
@@ -2684,7 +2686,7 @@ describe('Home page filtering integration', APP_TEST_TIMEOUT, () => {
       expect(screen.queryByText(/not in this list/)).not.toBeInTheDocument()
 
       // And the pane carries the UNSORTED wording
-      expect(screen.getByText('No matching items')).toBeInTheDocument()
+      expect(screen.getByText(/^Nothing matches “/)).toBeInTheDocument()
       expect(
         screen.getByText('No item matching your search is without a recipe'),
       ).toBeInTheDocument()

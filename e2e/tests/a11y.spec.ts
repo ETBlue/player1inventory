@@ -273,6 +273,35 @@ test('user can view cooking page without accessibility violations', async ({
   await checkA11y(page, undefined, AXE_OPTIONS)
 })
 
+// A search that finds nothing (design guide, Patterns › Search, When nothing
+// matches): the message names the query and has a Clear the search button.
+// Cooking shows it like every item list, so one page scans the component.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can view a search that found nothing without accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    // Given recipes, and a search for a name nothing has
+    if (theme === 'dark') {
+      await page.addInitScript(() =>
+        localStorage.setItem('theme-preference', 'dark'),
+      )
+    }
+    await seedCookingFixture(page)
+    await page.goto('/cooking?q=pizza')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByText('Nothing matches “pizza”')).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Clear the search' }),
+    ).toBeVisible()
+
+    // When axe scans the page
+    await injectAxe(page)
+
+    // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+}
+
 // Household config page (/settings/household) with the household sidebar.
 // It replaced the desktop `/settings` page in households H1: on desktop
 // `/settings` only redirects here, so a scan of `/settings` would scan this

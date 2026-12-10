@@ -38,6 +38,11 @@
     "asc": "Asc",
     "desc": "Desc",
     "search": "Search",
+    "searchNoMatch": {
+      "title": "Nothing matches “{{query}}”",
+      "description": "Check the spelling, or clear the search.",
+      "clear": "Clear the search"
+    },
     "tags": "Tags",
     "relations": "Relations",
     "filters": "Filters",
@@ -238,10 +243,6 @@
     "emptyFiltered": {
       "title": "No items match the current filters",
       "description": "Try adjusting or clearing your filters"
-    },
-    "emptySearch": {
-      "title": "No matching items",
-      "description": "Try a different search term"
     },
     "shelfCard": {
       "items_one": "{{count}} item",

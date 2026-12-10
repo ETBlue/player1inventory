@@ -160,6 +160,40 @@ describe('useTemplateSuggestions', () => {
     expect(onKeyDown).not.toHaveBeenCalled()
   })
 
+  it('user sees the list wait while an IME composes, and filter on the picked characters', async () => {
+    // Given 豆 typed in a TW app, so the list shows the 豆 templates
+    const onPick = vi.fn()
+    render(<Harness onPick={onPick} />)
+    fireEvent.change(combo(), { target: { value: '豆' } })
+    const before = within(screen.getByRole('listbox'))
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+    expect(before).toContain('豆漿 · Soy Milk')
+
+    // When Zhuyin composes ㄐ after it (no template has "豆ㄐ")
+    fireEvent.compositionStart(combo())
+    fireEvent.change(combo(), { target: { value: '豆ㄐ' } })
+
+    // Then the field shows it, and the list does not change under it
+    expect(combo()).toHaveValue('豆ㄐ')
+    expect(
+      within(screen.getByRole('listbox'))
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(before)
+
+    // When the person picks 漿
+    fireEvent.change(combo(), { target: { value: '豆漿' } })
+    fireEvent.compositionEnd(combo())
+
+    // Then the list filters on the picked word
+    expect(
+      within(screen.getByRole('listbox'))
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['豆漿 · Soy Milk'])
+  })
+
   it('shows no list without onPick (a household member)', async () => {
     const user = userEvent.setup()
     render(<Harness />)
