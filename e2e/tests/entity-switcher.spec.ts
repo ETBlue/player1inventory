@@ -315,6 +315,66 @@ test('user can search the title list', async ({ page, request, baseURL }) => {
     .toBe(`/settings/household/tags/${FRIDGE}`)
 })
 
+test('user can clear the title search with Escape, and close the list with a second Escape', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given the tag list open with a search typed (design guide, Patterns ›
+  // Search: Escape clears the text first)
+  await seed(page, request, baseURL)
+  await page.goto(`/settings/household/tags/${DAIRY}`)
+  await switcher(page, 'Dairy').click()
+  const search = switcherList(page).getByRole('combobox', {
+    name: 'Search tags',
+  })
+  await search.fill('fr')
+  await expect(switcherList(page).getByRole('option')).toHaveCount(2)
+
+  // When an IME composition ends with Escape (a synthetic key, the way a
+  // Zhuyin or Pinyin keyboard marks it), nothing happens
+  await search.dispatchEvent('keydown', {
+    key: 'Escape',
+    isComposing: true,
+    bubbles: true,
+    cancelable: true,
+  })
+  await expect(search).toHaveValue('fr')
+  await expect(switcherList(page)).toBeVisible()
+
+  // When the person presses Escape: the text is cleared, the list stays
+  await page.keyboard.press('Escape')
+  await expect(search).toHaveValue('')
+  await expect(switcherList(page)).toBeVisible()
+  await expect
+    .poll(async () => (await optionNames(page)).length)
+    .toBeGreaterThan(2)
+
+  // When the person presses Escape again: the list closes, the focus goes
+  // back to the name
+  await page.keyboard.press('Escape')
+  await expect(switcherList(page)).toHaveCount(0)
+  await expect(switcher(page, 'Dairy')).toBeFocused()
+})
+
+test('user can find a title row with a full-width query', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // A Zhuyin keyboard in full-width mode types ｆｒ
+  await seed(page, request, baseURL)
+  await page.goto(`/settings/household/tags/${DAIRY}`)
+  await switcher(page, 'Dairy').click()
+
+  await switcherList(page)
+    .getByRole('combobox', { name: 'Search tags' })
+    .fill('ｆｒ ')
+
+  await expect(switcherList(page).getByRole('option')).toHaveCount(2)
+  expect(await optionNames(page)).toEqual(['Fruit', 'Fridge'])
+})
+
 async function scanTagSwitcher(
   page: Page,
   { theme }: { theme: 'light' | 'dark' },
