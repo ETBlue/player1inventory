@@ -70,9 +70,6 @@ const DialogHeader = ({
         className,
       )}
       {...props}
-      // An Escape that ends an IME composition is the IME's: the layer stays
-      // open (Radix hears Escape before the focused field does)
-      onEscapeKeyDown={ignoreEscapeWhileComposing(onEscapeKeyDown)}
     >
       {children}
       <div className="flex-1" />

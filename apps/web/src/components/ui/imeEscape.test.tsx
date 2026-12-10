@@ -7,7 +7,13 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from './alert-dialog'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from './dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from './dialog'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 
 // An Escape pressed while an input method (Zhuyin, Pinyin) composes only
@@ -34,7 +40,10 @@ function DialogWithField({
         {...(onEscapeKeyDown ? { onEscapeKeyDown } : {})}
         aria-describedby={undefined}
       >
-        <DialogTitle>Add item</DialogTitle>
+        {/* The header every app dialog has, so a wrapper bug in it shows */}
+        <DialogHeader>
+          <DialogTitle>Add item</DialogTitle>
+        </DialogHeader>
         <DialogDescription>Type a name</DialogDescription>
         <input aria-label="Name" />
       </DialogContent>
