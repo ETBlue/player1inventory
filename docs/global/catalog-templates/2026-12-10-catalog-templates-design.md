@@ -873,33 +873,118 @@ is needed for the marks. The product reason, in short: the owner lives with a gu
 and looks for foods that lower inflammation; another person may look for another effect. The
 design does not store anything about a person's health.
 
-### 10.2 Where the data lives
+### 10.2 Where the data lives: built-in data and household versions
 
-**Choice: per-household rows, like the catalog, filled from the template.** The template
-(`apps/web/src/data/template/nutrients.ts`, `effects.ts`) ships the shared list: 34
-nutrients, the effects of section 10.4 and their links. A household gets a copy when a
-manager adds it (in "Add from template", in onboarding, or in the conversion step). Each
-copied row keeps its `templateKey`.
+**Owner answer Q16 (third round, 2026-12-10):** the built-in nutrient and effect data is
+evidence based, and a user can never change it. A household can have its OWN version of a
+row (an override), for newer science the app does not follow yet, and can restore the
+built-in value at any time. This replaces the second round's design, where each household
+got an editable copy.
 
-| What | Template (shared, in the app bundle) | Household rows (copied, per household) |
+#### 10.2.1 Three kinds of rows
+
+| Kind | Where it lives | Who changes it |
 |---|---|---|
-| The lists | 34 nutrients, the effects, the links, with sources and evidence levels | a copy, added when a manager asks for it |
-| Names, descriptions, links | the template text | editable by a manager (the Missing names page fills an empty language) |
-| Own nutrients and effects | – | a manager may add them (for example "Low FODMAP") |
-| Own nutrient → effect links | – | a manager may add them, with evidence level `household` (no reviewed source) |
-| A template link the household disagrees with | – | a manager may delete it or change it. A changed template link keeps its `templateKey`, and the page shows "changed from the template" |
-| Later template updates | new nutrients, effects or links | offered, never pushed: "Add from template" lists the template rows whose `templateKey` the household does not have yet. A deleted template link is not offered again (a tombstone is a later question) |
+| **Built-in** nutrients, effects and nutrient → effect links | code, in `packages/types/src/reference/` (`nutrients.ts`, `effects.ts`, `nutrientEffects.ts`). The same in every household and in both modes. Each row has a stable `key` (never reused) and a `rev` (a number, +1 each time its content changes) | only the app maker, in a reviewed PR with sources |
+| **Household versions** (overrides) of built-in rows | one table, `ReferenceOverride`, per household | a household `owner` or `manager` (local: the person) |
+| **Own** nutrients, effects and links that are not built in (for example "Low FODMAP") | household tables `Nutrient`, `Effect`, `NutrientEffect` | a household `owner` or `manager` |
+
+Item links (`ItemNutrient`) point to a built-in nutrient by its key, or to an own nutrient
+by its id.
+
+**The value in force.** One pure function, `effectiveReference(builtIn, overrides, own)` in
+`packages/types/src/reference/effective.ts`, used by the web, the server (`itemsByEffect`,
+the MCP) and the tests. For a built-in row it answers the household version when one exists,
+else the built-in row. It also answers both values and whether the built-in row changed
+since the household version was made (section 10.2.4).
 
 | Option | Why not |
 |---|---|
-| One global table on the server, read only | does not work in local mode; a household could not add its own effect ("Low FODMAP"), and a wrong link could not be fixed by the people who see it |
-| Read from the bundle only, never stored | the household cannot change anything, and the MCP (on the server) cannot read the bundle |
+| Copy the built-in rows into each household, editable (the second round's choice) | a household could change an evidence-based fact with no mark; a fix in the app would never reach households that have a copy; the owner rule says built-in data is never changed by a user |
+| One global table on the server, read only | does not work in local mode; every content fix needs a migration; a household could not follow newer science |
+| Built-in only, no household versions | a household that follows a newer study has no place for it |
 
-Open question Q16 asks the owner to confirm what a household may change.
+**Why in code, in `packages/types`.** Both the web (local mode, offline) and the server (the
+MCP, `itemsByEffect`) need it, and both already import `packages/types`. A content change is
+a normal PR, reviewed with its sources, and needs no migration. The data is small (34
+nutrients, 10 effects, 25 links: an estimate under 30 KB); the web loads it with a dynamic
+`import()` like the template. In cloud the web shows the server's answer, so during a deploy
+window the server's version of the data is the one in force.
 
-**No automatic copy when a household is made.** Nutrients and effects count as household data
-(`emptyHouseholdWhere`, section 10.6). If every new household got them, every household would
-look non-empty, and a person joining another household would keep an unused one.
+**A retired built-in row.** A key is never deleted. When a later release withdraws a row (for
+example a link a new review no longer supports), the row stays in the data with
+`retired: { since, reason, links }`. A retired row is left out of the filter and the derived
+effects, but item links and household versions that point to it still read, and the
+Settings page says "The app no longer lists this: <reason>".
+
+#### 10.2.2 What a household version may change
+
+| Built-in row | Fields a household version may replace | Fields it never replaces |
+|---|---|---|
+| Nutrient | description, limits, links; names (only for the tag conversion's "Keep my name", Q11; open question Q27) | key, parent, standard ids |
+| Effect | description, links; names (Q27) | key |
+| Nutrient → effect link | direction, links (the sources the household follows), description (the wording); or **hidden** (the household does not follow this link) | the nutrient, the effect |
+
+- A changed or added link of a household version always shows the evidence level
+  `household`, whatever the built-in level was. The app has not reviewed the household's
+  source, so it never shows it as `authorised` or `review`.
+- A household can also ADD an own link between two built-in rows (for example a nutrient →
+  effect link the app does not have). That is an own `NutrientEffect` row, also `household`.
+- A built-in nutrient or effect cannot be hidden or deleted. If nobody uses it, it shows
+  nothing.
+
+#### 10.2.3 Who may edit, and how "restore" works
+
+- **Who.** Cloud: `requireCatalogRole(ctx, 'manager')` for every write, `member` for reads,
+  like the other catalog rows. Local: the person.
+- **Make a household version.** On a built-in row, a manager clicks "Make a household
+  version". The form starts with the built-in values. Save writes one `ReferenceOverride`
+  row with only the changed fields and `baseRev` = the built-in row's `rev`.
+- **Edit it.** Saves the same row again. `baseRev` does not change.
+- **Restore.** "Restore the built-in value" opens a confirm dialog that shows both values
+  side by side. Confirm deletes the `ReferenceOverride` row. Nothing else changes: item links
+  point to the key, so they now use the built-in value at once.
+- **Activity log.** A household version and a restore each record one row
+  (`REFERENCE_OVERRIDDEN`, `REFERENCE_RESTORED`, details `{ kind, key }`), as the last step of
+  the transaction. Single catalog edits record nothing today; these do, because they change
+  what the filter and every person's AI agent read for the whole household.
+
+#### 10.2.4 When the built-in data changes
+
+The household version stays in force. It is never replaced without a person's choice. But
+the change is shown:
+
+| Where | What the person sees |
+|---|---|
+| Settings › Nutrients and Settings › Effects | a mark "The built-in value changed" on the row; a count next to the sidebar entry |
+| The row's page | both values side by side ("Built-in now" and "Your household version"), the fields that differ, and two buttons: **Keep the household version** (sets `baseRev` to the current `rev`; the mark goes away) and **Use the built-in value** (the restore of 10.2.3) |
+| The effect filter's badge popover and the item Nutrients tab | "Household version" next to the link, and "The built-in value changed" when it did |
+
+"Changed" means `builtIn.rev > override.baseRev`. A retired built-in row with a household
+version shows the retire reason in the same place.
+
+#### 10.2.5 AI agents (MCP)
+
+`list_nutrients`, `list_effects` and the item answers give, per row:
+
+- `origin`: `builtIn`, `household` (a household version is in force) or `own`;
+- the value in force;
+- for a household version, also `builtIn` (the built-in value) and `builtInChangedSince`
+  (true or false).
+
+`SERVER_INSTRUCTIONS` gets one more line, checked by `server.test.ts`: "A household version
+replaces a built-in value for this household. When you use one, say so, and give the
+built-in value and its sources too. The app maker reviewed the built-in value; nobody
+reviewed the household version."
+
+#### 10.2.6 Household data rules
+
+- Own `Nutrient`, `Effect` and `NutrientEffect` rows and `ReferenceOverride` rows are household
+  data: listed in `emptyHouseholdWhere` (section 10.6). Built-in rows are not household data,
+  so a new household holds nothing and stays "empty".
+- "Add from template" no longer copies nutrients or effects: the built-in rows are already
+  there for everyone. It still offers the nutrient SUGGESTIONS for items (section 10.3.5).
+- The Missing names page lists own rows only. Built-in rows always have both names.
 
 ### 10.3 Nutrients: the rules and the list
 
@@ -1252,34 +1337,86 @@ These are not stored as links (they are about diets and diseases, not a nutrient
 marker). The caution line says that study results may not apply to one person (section
 10.12).
 
-### 10.5 Models (Prisma)
+### 10.5 Models
+
+**Built-in data** (code, `packages/types/src/reference/`, section 10.2):
+
+```ts
+interface BuiltInNutrient {
+  key: string                 // stable, never reused, e.g. 'vitamin-c'
+  rev: number                 // +1 at each content change
+  names: { en: string; tw: string }
+  description: { en: string; tw: string }   // the definition and the inclusion rule
+  parentKey?: string
+  standardIds: { infoods?: string; fdc?: number[] }
+  limits: NutrientLimits      // section 10.3.5
+  links: Link[]               // section 5
+  retired?: { since: string; reason: string; links: Link[] }
+}
+interface BuiltInEffect { key; rev; names; description; links; retired? }
+interface BuiltInNutrientEffect {
+  key: string                 // '<nutrientKey>><effectKey>'
+  rev: number
+  nutrientKey: string
+  effectKey: string
+  direction: 'lowers' | 'raises'
+  evidence: 'authorised' | 'review' | 'mixed'
+  links: Link[]
+  description: { en: string; tw: string }   // the careful one-line wording
+  retired?: { since: string; reason: string; links: Link[] }
+}
+export const REFERENCE_VERSION: number   // +1 at each release that changes the data
+```
+
+A content test checks: keys are unique and never removed (a frozen list of every key ever
+shipped), every row has links, `rev` grows when a row's content changes (a hash per row is
+pinned in the test), and every `parentKey`, `nutrientKey` and `effectKey` exists.
+
+**Household models** (Prisma):
 
 ```prisma
-// A nutrient or a group of nutrients (catalog templates design, section 10).
-// Household data: listed in emptyHouseholdWhere. No `name` mirror column:
-// no old web bundle reads this model.
+// A household's own version of one built-in row (catalog templates design,
+// section 10.2). Only the fields it replaces are in `data`. Household data:
+// listed in emptyHouseholdWhere.
+model ReferenceOverride {
+  id          String        @id @default(cuid())
+  householdId String
+  kind        ReferenceKind // nutrient | effect | nutrientEffect
+  key         String        // the built-in key
+  data        Json          @default("{}")  // replaced fields only, written by referenceOverrideForWrite
+  hidden      Boolean       @default(false) // nutrientEffect only: the household does not follow this link
+  baseRev     Int           // the built-in rev it was made or last kept against
+  updatedById String        // no FK, like the activity log
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, kind, key])
+}
+
+enum ReferenceKind { nutrient effect nutrientEffect }
+
+// An own nutrient (not built in). No `name` mirror column: no old web bundle
+// reads this model.
 model Nutrient {
   id          String   @id @default(cuid())
   householdId String
   names       Json     @default("{}")   // { en?, tw? }, namesForWrite without the mirror
-  description String?                    // the definition and the inclusion rule
-  parentId    String?                    // a group; deleting it asks cascade or orphan, like tags
-  standardIds Json     @default("{}")   // { infoods?: string, fdc?: number[] }
-  // { contains?, high? }: each { per100g?, per100mL?, unit, text?, proposal, source }
-  // copied from the template (section 10.3.5). Shown next to an item's amount.
+  description String?
+  // Its parent is a built-in nutrient (parentKey) OR an own one (parentId), or none.
+  parentKey   String?
+  parentId    String?
+  standardIds Json     @default("{}")
   limits      Json     @default("{}")
-  links       Json     @default("[]")   // [{ url, kind? }], linksForWrite
-  templateKey String?                    // the template row it was copied from
+  links       Json     @default("[]")   // linksForWrite
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  household Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  parent    Nutrient?        @relation("NutrientHierarchy", fields: [parentId], references: [id])
-  children  Nutrient[]       @relation("NutrientHierarchy")
-  effects   NutrientEffect[]
-  items     ItemNutrient[]
+  household Household  @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  parent    Nutrient?  @relation("NutrientHierarchy", fields: [parentId], references: [id])
+  children  Nutrient[] @relation("NutrientHierarchy")
 
-  @@unique([householdId, templateKey])
   @@index([householdId])
 }
 
@@ -1289,60 +1426,71 @@ model Effect {
   names       Json     @default("{}")
   description String?
   links       Json     @default("[]")
-  templateKey String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  household Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  nutrients NutrientEffect[]
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
-  @@unique([householdId, templateKey])
   @@index([householdId])
 }
 
 enum EffectDirection { lowers raises }
-enum EvidenceLevel { authorised review mixed household }
 
-// Scoped through its nutrient (like ItemVendor through its item). The writer
-// checks that the nutrient and the effect are in the same household.
+// An own nutrient -> effect link. Each end is a built-in key OR an own id
+// (a CHECK constraint: exactly one of each pair). Its evidence is always
+// `household` (section 10.2.2), so it has no evidence column.
 model NutrientEffect {
-  nutrientId  String
-  effectId    String
+  id          String          @id @default(cuid())
+  householdId String
+  nutrientKey String?
+  nutrientId  String?
+  effectKey   String?
+  effectId    String?
   direction   EffectDirection
-  evidence    EvidenceLevel
-  links       Json     @default("[]")
-  description String?                    // the careful one-line wording
-  templateKey String?
-  updatedAt   DateTime @updatedAt
+  links       Json            @default("[]")
+  description String?
+  updatedAt   DateTime        @updatedAt
 
-  nutrient Nutrient @relation(fields: [nutrientId], references: [id], onDelete: Cascade)
-  effect   Effect   @relation(fields: [effectId], references: [id], onDelete: Cascade)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  nutrient  Nutrient? @relation(fields: [nutrientId], references: [id], onDelete: Cascade)
+  effect    Effect?   @relation(fields: [effectId], references: [id], onDelete: Cascade)
 
-  @@id([nutrientId, effectId])
-  @@index([effectId])
+  // One link per nutrient and effect, built with NULLS NOT DISTINCT (as NameSuggestion)
+  @@unique([householdId, nutrientKey, nutrientId, effectKey, effectId])
 }
 
 enum NutrientLevel { contains high declined }
 
 model ItemNutrient {
-  itemId     String
-  nutrientId String
-  level      NutrientLevel @default(contains)   // declined = a refused template suggestion
-  amount     Float?                      // per 100 g or 100 mL as sold; null when not known
-  unit       String?                     // g | mg | µg
-  basis      String?                     // 100g | 100mL
-  links      Json   @default("[]")       // the sources that show it for this food
+  id          String        @id @default(cuid())
+  itemId      String
+  nutrientKey String?                    // a built-in nutrient, OR
+  nutrientId  String?                    // an own one (CHECK: exactly one)
+  level       NutrientLevel @default(contains)   // declined = a refused template suggestion
+  amount      Float?                     // per 100 g or 100 mL as sold; null when not known
+  unit        String?                    // g | mg | µg
+  basis       String?                    // 100g | 100mL
+  links       Json          @default("[]")       // the sources that show it for this food
 
-  item     Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  nutrient Nutrient @relation(fields: [nutrientId], references: [id], onDelete: Cascade)
+  item     Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  nutrient Nutrient? @relation(fields: [nutrientId], references: [id], onDelete: Cascade)
 
-  @@id([itemId, nutrientId])
-  @@index([nutrientId])
+  @@unique([itemId, nutrientKey, nutrientId])   // NULLS NOT DISTINCT
+  @@index([nutrientKey])
 }
 ```
 
-One link per nutrient and effect (`@@id([nutrientId, effectId])`): a nutrient cannot both
-lower and raise the same effect. Where studies disagree, the link says `mixed`.
+The evidence level is the built-in link's own (`authorised`, `review`, `mixed`), or
+`household` for an own link and for a household version of a built-in link.
+
+One link per nutrient and effect: a nutrient cannot both lower and raise the same effect.
+Where studies disagree, the link says `mixed`.
+
+| Choice | Why |
+|---|---|
+| A built-in key, not a foreign key, on item links and own links | built-in rows are not in the database. A key that is never reused and never deleted (retired instead) cannot dangle |
+| One `ReferenceOverride` table for the three kinds | one restore path, one "changed since" rule, one MCP field |
+| `data` holds only the replaced fields | a later change to a field the household did not replace still reaches it |
 
 ### 10.6 The household model rules
 
