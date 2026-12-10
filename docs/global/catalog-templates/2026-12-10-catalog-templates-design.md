@@ -534,6 +534,7 @@ city'super, IKEA and 85度C (section 6.6.0). Two smaller points are open questio
    - An item that already matched a household item is not stocked by this step.
    - Cloud: the checkbox is shown only when the person may write stock at the active
      location (`participant` or above, the rule of `bulkCreateItemStocks`).
+   - In onboarding the box is on by default (section 7.3.1).
 4. **Preview.** Counts and lists: items new, tags matched / new (with their type),
    vendors matched / new, store links per item kind, and "N items will be stocked at
    <location>" when the box is on. Nothing is written before this step.
@@ -551,10 +552,50 @@ live events for one "Add". If that is too noisy, a later PR can add one `addFrom
 mutation; the web function stays the same.
 
 **Onboarding (issue #347).** `useOnboardingSetup` calls the same function, so cloud
-onboarding writes to the server. In onboarding the stock box is on by default, because a new
-household has nothing else stocked and the first location is the active one (open question
-Q15). `onboarding.spec.ts` can then join the cloud list, with a backend read-back (the
-reason it was kept out).
+onboarding writes to the server. `onboarding.spec.ts` can then join the cloud list, with a
+backend read-back (the reason it was kept out).
+
+#### 7.3.1 Does onboarding have an active location? (Q15, third round)
+
+The owner asked whether a person in onboarding already has an active location. Read from
+the code on 2026-12-10 (`develop` at `b06bb419`):
+
+| Fact | Evidence |
+|---|---|
+| Onboarding opens when items, tags and vendors are all empty. It does not look at locations or at the person's role | `apps/web/src/routes/__root.tsx:86-113`; `routes/shouldRedirectToOnboarding.ts:17-35` |
+| **Local:** a new database always has one location, "My Home" (`id: 'local'`, `isDefault: true`), seeded on populate | `apps/web/src/db/index.ts:946-949` and `ensureDefaultLocation`, `:56-74`; `DEFAULT_LOCATION_ID = 'local'` in `packages/types/src/index.ts:373` |
+| **Local:** the active id is the stored one, else `'local'`. So on a new database the active location is "My Home" | `apps/web/src/hooks/useActiveLocation.tsx:50-61`, and the fallback to the `isDefault` row, `:281-289` |
+| **Today's onboarding already stocks every picked item**, always at "My Home", never at the active location: `useOnboardingSetup` calls `createItem` with no location and no `catalogOnly`, so `createItem` uses `DEFAULT_LOCATION_ID` and writes an `ItemStock` row (quantity 0, target one package, refill 0) | `apps/web/src/hooks/useOnboardingSetup.ts:182-198`; `apps/web/src/db/operations.ts:443-446` and `:523-531` |
+| **Cloud:** every new household gets its first location, with the creator as `organizer` | `apps/server/src/lib/household.ts:278-297` (`createHouseholdFor`) and `:328-343` (`createFirstLocation`) |
+| **Cloud:** until the location list loads, the active id is the `'local'` sentinel, which names no cloud location. After it loads, the provider picks the stored id or the FIRST location. An empty list clears it | `useActiveLocation.tsx:50-61`, `:269-280`, `:281-289` |
+| **Cloud:** a person can reach onboarding with NO location: a member added with no location role, or a household whose locations were all deleted. The onboarding route is not inside `NoLocationsGate` (only the pages that need a location are) | `NoLocationsGate` is used in `routes/index.tsx:32`, `routes/cooking.tsx:102` and the other location pages, not in `routes/onboarding.tsx` |
+| **Cloud:** today's onboarding writes Dexie, not the server (issue #347), so its stock rows land in the local database | `useOnboardingSetup.ts:75-76` (the comment says local only) |
+
+**Answer.** Local: yes, always ("My Home"). Cloud: usually yes (the first location, once the
+list has loaded), but not always.
+
+**Recommendation for the box in onboarding:**
+
+| Case | The stock box |
+|---|---|
+| Local | shown, **on by default**, naming the location ("Also stock them at My Home"). This keeps today's behaviour, where every picked item is stocked, and it writes at the ACTIVE location, not always at `'local'` |
+| Cloud, the location list has loaded, an active location exists, and the person may write stock there (`participant` or above) | shown, **on by default**, naming the location |
+| Cloud, the list has not loaded yet | the step waits for it (a loading line); it never writes at the `'local'` sentinel |
+| Cloud, no location, or the person may not write stock there | not shown; the items go into the catalog only, and the summary says so |
+| "Add from template" in Settings (any mode) | off by default (owner answer Q5) |
+
+On by default in onboarding, because the person has nothing stocked yet and expects the
+picked items on Pantry. Off in Settings, because there the household already has stock and a
+big add would fill Pantry with zero rows.
+
+**A small gap found on the way:** today's local onboarding writes at `'local'` even when the
+person had picked another location (onboarding can open again after every item, tag and
+vendor was deleted). The new function writes at the active location, so this goes away with
+T2.
+
+**A cloud `member` in onboarding.** The redirect does not check the role, so a `member` of a
+household with an empty catalog sees onboarding, but the bulk imports ask `manager`. Open
+question Q23.
 
 ## 8. Phase 1: the "Missing names" page
 
