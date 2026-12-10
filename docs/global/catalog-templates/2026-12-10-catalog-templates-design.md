@@ -1,7 +1,7 @@
 # Catalog templates, missing names, nutrients and effects: design
 
-Date: 2026-12-10 (revised the same day after the owner's answers). Status: 🔲 design
-written, no plan yet.
+Date: 2026-12-10 (revised twice the same day after the owner's answers; the third round
+answered Q1 and Q14 to Q21). Status: 🔲 design written, no plan yet.
 Brainstorming log: [`2026-12-10-brainstorming-catalog-templates.md`](2026-12-10-brainstorming-catalog-templates.md).
 
 Related designs:
@@ -42,10 +42,10 @@ food and health questions with a source.
 | Settings › My data › Missing names (new) | a missing name is filled one row at a time, in each row's own form | one page lists every row with an empty language (EN or TW). The template proposes names. In cloud mode the person's AI agent proposes the rest. A manager approves, edits or rejects them in bulk. Rejected suggestions stay 30 days under a "Rejected" filter, with Restore |
 | Item › Info tab | one "Wikidata URL" field | a list of links (Wikidata, FoodData Central, TFDA, Open Food Facts, FooDB, other), with the source name shown |
 | Vendor › Info tab | name and description | also a list of links, each with a kind: website, online shop, store list |
-| Settings › Nutrients, Settings › Effects (new, phase 3) | composition is a tag type the person keeps by hand | two lists. Each nutrient has EN and TW names, a standard id, links, and its effects with a direction (↓ or ↑) and a source. Each effect has names and a description |
+| Settings › Nutrients, Settings › Effects (new, phase 3) | composition is a tag type the person keeps by hand | two lists. The built-in nutrients and effects come with the app, cite their sources, and nobody can edit them. A manager can make a household version of a built-in row (for newer science) and restore the built-in value at any time. A household can also add its own nutrients and effects |
 | Item › Nutrients tab (new, phase 3) | none | the item's nutrients, each with the source that shows it, and the effects they bring (derived, never typed) |
-| Pantry and the other item lists › Filters (phase 3) | tags, vendors, recipes, consumable, tracking unit | also "Effects": for example "Inflammation ↓" lists the items with a nutrient that lowers it, and marks the ones that also have a nutrient that raises it. A caution line says it is not medical advice |
-| The person's AI agent (cloud) | reads locations, vendors, carts and shopping needs; sees no item tags, no links, no nutrients | also reads tags, links, nutrients and effects (with direction, evidence level and sources), the rows with missing names, the items by effect; sends name suggestions |
+| Pantry and the other item lists › Filters (phase 3) | tags, vendors, recipes, consumable, tracking unit | also "Effects": for example "Inflammatory markers ↓" lists the items with a nutrient that lowers them and hides the items that raise them. Each badge shows the evidence level, and a line counts the items per level. A caution line says it is not medical advice |
+| The person's AI agent (cloud) | reads locations, vendors, carts and shopping needs; sees no item tags, no links, no nutrients | also reads tags, links, nutrients and effects (with direction, evidence level and sources, and whether a value is built in or a household version), the rows with missing names, the items by effect; sends name suggestions |
 
 ## 3. What the developer gets
 
@@ -55,7 +55,7 @@ food and health questions with a source.
 | `apps/web/src/data/template.ts` | 2 tag types, 28 tags, 85 items, 19 vendors; vendors have no kind and no links; items have no vendor links | split by area, loaded on demand; stores with a kind and links; items with store rules, links and nutrient keys (each with its source). Tests check the content (every nutrient on an item has a source) |
 | Suggestions | none | one table, `NameSuggestion`, and one page. The MCP now, AI item creation and an API key later, all write into it |
 | Template writes | `useOnboardingSetup` writes Dexie only | one "add from template" function with a local path (`db/operations.ts`) and a cloud path (the bulk imports). Onboarding uses it too, so issue #347 is closed |
-| Nutrients and effects | a composition tag type kept by hand; a health fact has no place | four small models (`Nutrient`, `Effect`, `NutrientEffect`, `ItemNutrient`), one pure function that derives an item's effects, and server mutations that convert tags and merge rows in ONE transaction |
+| Nutrients and effects | a composition tag type kept by hand; a health fact has no place | built-in reference data in `packages/types` (read only, the same in every household and in both modes), household models for own rows, overrides and item links, one pure function for the value in force (`effectiveReference`), one that derives an item's effects, and server mutations that convert tags and merge rows in ONE transaction |
 | MCP | read only: `runQuery` refuses every non-query | still no GraphQL mutation through the MCP. One write tool, `suggest_names`, that can only add rows to `NameSuggestion`. New read tools for nutrients, effects and items by effect |
 
 ## 4. Phases
@@ -76,9 +76,10 @@ food and health questions with a source.
 - Phase 1 before phase 2 and 3: both read the template (names for phase 2, the nutrient list
   for phase 3), and the "Missing names" page is the place phase 2 fills.
 - Phase 2 and phase 3 do not depend on each other. Phase 2 is small and answers the first
-  request (names). Phase 3 is the biggest part. **Its server release (3a) can start right
-  after phase 0**, in parallel with phase 1, if the owner wants the effect filter sooner.
-  The order above is the default; open question Q19.
+  request (names). Phase 3 is the biggest part. **Its server release (G) ships early: right
+  after phase 0, in parallel with phase 1** (owner answer Q19, 2026-12-10). The web part of
+  phase 3 (release H) still needs phase 1, because the "Add from template" page shows the
+  nutrient suggestions.
 - The phase 1 template data already carries each item's nutrient amounts and their sources
   (section 6.2). Phase 1 code ignores them. Phase 3 shows them as suggestions. So the content
   is written and reviewed once.
