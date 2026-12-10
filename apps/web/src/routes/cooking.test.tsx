@@ -1399,6 +1399,31 @@ describe('Use (Cooking) Page', () => {
       expect(mark).toHaveClass('text-foreground-emphasized')
     })
 
+    it('user sees a full-width search with a trailing space marked in the name', async () => {
+      // Given a recipe whose name has the match in the middle
+      await createRecipe({ name: 'Iced Milk Tea' })
+      renderPage()
+      await waitFor(() => screen.getByText('Iced Milk Tea'))
+      await userEvent.click(
+        screen.getByRole('button', { name: /toggle search/i }),
+      )
+
+      // When the user types a full-width query with a space at the end
+      await userEvent.type(
+        screen.getByPlaceholderText(/search recipes/i),
+        'ｍｉｌｋ ',
+      )
+
+      // Then exactly the half-width "Milk" of the name is marked
+      const mark = await waitFor(() => {
+        const found = document.querySelector('mark')
+        expect(found).not.toBeNull()
+        return found as HTMLElement
+      })
+      expect(mark.textContent).toBe('Milk')
+      expect(mark.parentElement?.textContent).toBe('Iced Milk Tea')
+    })
+
     it('user can find a recipe by item name and see the item auto-expanded', async () => {
       // Given a recipe "Salad" with item "Tomato" and a sibling item "Lettuce"
       const tomato = await makeItem('Tomato')

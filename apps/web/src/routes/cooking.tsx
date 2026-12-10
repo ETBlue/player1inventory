@@ -60,21 +60,23 @@ import {
   isNotConsumableError,
   nonConsumableItemIds,
 } from '@/lib/recipeConsumables'
+import { searchMatchRange } from '@/lib/searchMatchRange'
 import { COOKING_LOG_KEY, type CookingLogParams } from '@/types'
 
 function highlight(text: string, raw: string): React.ReactNode {
-  // The search ignores spaces at the ends (`searchText`), so the mark does too
-  const query = raw.trim()
-  if (!query) return text
-  const idx = text.toLowerCase().indexOf(query.toLowerCase())
-  if (idx === -1) return text
+  // The mark shows what the search found, so it compares the same way
+  // (`searchText`: NFKC, trim, lower case). `searchMatchRange` gives offsets
+  // into the ORIGINAL text, because NFKC can change its length.
+  const range = searchMatchRange(text, raw)
+  if (!range) return text
+  const [start, end] = range
   return (
     <>
-      {text.slice(0, idx)}
+      {text.slice(0, start)}
       <mark className="bg-background-highlight text-foreground-emphasized rounded-sm not-italic">
-        {text.slice(idx, idx + query.length)}
+        {text.slice(start, end)}
       </mark>
-      {text.slice(idx + query.length)}
+      {text.slice(end)}
     </>
   )
 }
