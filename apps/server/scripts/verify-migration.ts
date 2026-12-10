@@ -2173,6 +2173,7 @@ const CART_ITEM_TIMES_MIGRATION = '20261210000000_cart_item_times'
 const DESCRIPTIONS_MIGRATION = '20261211000000_add_descriptions'
 const LOCATION_NOTES_MIGRATION = '20261212000000_add_location_notes'
 const DROP_ITEM_NOTE_MIGRATION = '20261213000000_drop_item_note'
+const LINKS_MIGRATION = '20261214000000_add_links'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -4439,6 +4440,97 @@ async function assertItemNoteDropped(notesBefore: ReadonlyMap<string, string | n
   )
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// add_links (catalog templates plan PR L1, task L1.2)
+// ══════════════════════════════════════════════════════════════════════
+//
+// "links" JSONB NOT NULL DEFAULT '[]' on "Item" and "Vendor", ONE backfill
+// (an item's "wikidataUrl" becomes its one link, trimmed; a blank gives
+// none), and a guard (design 2026-12-10, 5.3 step S1). The four seeded items
+// cover the backfill's WHERE: a URL, a URL with white space around it, a
+// blank, and NULL.
+const LINKS_ITEM_URL = 'item-links-url'
+const LINKS_ITEM_PADDED = 'item-links-padded'
+const LINKS_ITEM_BLANK = 'item-links-blank'
+const LINKS_ITEM_NULL = 'item-links-null'
+const LINKS_WIKIDATA = 'https://www.wikidata.org/wiki/Q8495'
+
+// Runs BEFORE the last deploy. Raw SQL only: the Prisma client is built on
+// the final schema, so `prisma.item.create` would name "links" in its
+// INSERT and fail with P2022 on a table that does not have it yet.
+async function seedItemLinks(): Promise<void> {
+  console.log('Seeding items for the add_links backfill...')
+  const household = await prisma.household.findFirstOrThrow({
+    where: { ownerId: 'user-a' },
+    select: { id: true },
+  })
+  await prisma.$executeRaw`
+    INSERT INTO "Item" ("id","name","wikidataUrl","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt") VALUES
+      (${LINKS_ITEM_URL}, 'Links url', ${LINKS_WIKIDATA}, 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      (${LINKS_ITEM_PADDED}, 'Links padded', ${`  ${LINKS_WIKIDATA}\n`}, 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      (${LINKS_ITEM_BLANK}, 'Links blank', '   ', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      (${LINKS_ITEM_NULL}, 'Links none', NULL, 'package', 1, 'disabled', ${household.id}, NOW(), NOW())
+  `
+}
+
+// Runs after the last deploy, before any later block writes an item.
+async function assertItemLinks(): Promise<void> {
+  console.log('add_links:')
+
+  // ── 1. The two columns: JSONB, NOT NULL, DEFAULT '[]'; none on "ItemStock" ──
+  for (const table of ['Item', 'Vendor'] as const) {
+    const meta = await columnMetaOf(table, 'links')
+    assert(
+      meta?.dataType === 'jsonb' && meta.isNullable === 'NO',
+      `"${table}"."links" is a NOT NULL jsonb column (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+    )
+    const defaults = await prisma.$queryRaw<{ column_default: string | null }[]>`
+      SELECT column_default::text AS column_default FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name::text = ${table} AND column_name::text = 'links'
+    `
+    assert(
+      (defaults[0]?.column_default ?? '').startsWith("'[]'"),
+      `"${table}"."links" defaults to '[]' (read: ${defaults[0]?.column_default ?? 'none'})`,
+    )
+  }
+  assert(!(await columnNamesOf('ItemStock')).has('links'), '"links" is NOT on "ItemStock"')
+  assert((await columnNamesOf('Item')).has('wikidataUrl'), '"Item"."wikidataUrl" is still there (the mirror)')
+
+  // ── 2. The four seeded items ──
+  const rows = await prisma.$queryRaw<{ id: string; links: unknown }[]>`
+    SELECT "id", "links" FROM "Item"
+    WHERE "id" IN (${LINKS_ITEM_URL}, ${LINKS_ITEM_PADDED}, ${LINKS_ITEM_BLANK}, ${LINKS_ITEM_NULL})
+  `
+  const byId = new Map(rows.map((r) => [r.id, JSON.stringify(r.links)]))
+  const one = JSON.stringify([{ url: LINKS_WIKIDATA }])
+  assert(byId.get(LINKS_ITEM_URL) === one, `an item with a wikidataUrl gets it as its one link (read: ${byId.get(LINKS_ITEM_URL) ?? 'row missing'})`)
+  assert(byId.get(LINKS_ITEM_PADDED) === one, `the URL is trimmed (read: ${byId.get(LINKS_ITEM_PADDED) ?? 'row missing'})`)
+  assert(byId.get(LINKS_ITEM_BLANK) === '[]', `a blank wikidataUrl gives no link (read: ${byId.get(LINKS_ITEM_BLANK) ?? 'row missing'})`)
+  assert(byId.get(LINKS_ITEM_NULL) === '[]', `no wikidataUrl gives no link (read: ${byId.get(LINKS_ITEM_NULL) ?? 'row missing'})`)
+
+  // ── 3. Every item and vendor row: the rule holds ──
+  const wrong = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Item"
+    WHERE "links" <> CASE
+      WHEN "wikidataUrl" IS NOT NULL AND btrim("wikidataUrl", E' \t\n\r') <> ''
+        THEN jsonb_build_array(jsonb_build_object('url', btrim("wikidataUrl", E' \t\n\r')))
+      ELSE '[]'::jsonb END
+  `
+  assert(wrong.length === 0, `every "Item" row's links follow its wikidataUrl (wrong: ${wrong.map((r) => r.id).join(', ') || 'none'})`)
+  const vendors = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Vendor" WHERE "links" <> '[]'::jsonb`
+  const vendorCount = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "Vendor"`
+  assert(
+    (vendorCount[0]?.n ?? 0) > 0 && vendors.length === 0,
+    `every "Vendor" row reads '[]' (vendors: ${vendorCount[0]?.n ?? 0}; not empty: ${vendors.map((r) => r.id).join(', ') || 'none'})`,
+  )
+
+  // ── 4. A NULL is refused (23502) ──
+  const code = await postgresCodeOf(() => prisma.$executeRaw`UPDATE "Item" SET "links" = NULL WHERE "id" = ${LINKS_ITEM_NULL}`)
+  assert(code === '23502', `"Item"."links" refuses NULL with 23502 (read: ${code ?? 'no error'})`)
+
+  await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" LIKE 'item-links-%'`
+}
+
 async function assertAccessTokens(): Promise<void> {
   console.log('add_access_tokens — the shape:')
 
@@ -4886,6 +4978,12 @@ async function main(): Promise<void> {
     // by assertItemConsumable.
     await seedItemDescriptionBackfill()
 
+    // Items with a "wikidataUrl" (a URL, a padded URL, a blank, none), which
+    // add_links' backfill reads (catalog templates plan PR L1, task L1.2).
+    // Raw SQL only: see the function. Before itemIdsBeforeConsumable, so its
+    // items are also checked by assertItemConsumable.
+    await seedItemLinks()
+
     // The "Item" rows that exist before add_item_consumable, so its check can
     // prove each of them reads true after the deploy.
     itemIdsBeforeLastDeploy = await itemIdsBeforeConsumable()
@@ -4941,6 +5039,11 @@ async function main(): Promise<void> {
   // description" check must run before any later block writes an item.
   console.log(`Asserting the backfill of ${DESCRIPTIONS_MIGRATION}...`)
   await assertItemDescriptionBackfill(itemNotesBeforeLastDeploy)
+
+  // SEVENTH after the deploy: its "every item row follows its wikidataUrl"
+  // check must run before any later block writes an item.
+  console.log(`Asserting the backfill of ${LINKS_MIGRATION}...`)
+  await assertItemLinks()
 
   console.log(`Asserting, after ${SHARED_CARTS_MIGRATION}...`)
   await assertSharedCarts()
