@@ -1494,50 +1494,69 @@ Where studies disagree, the link says `mixed`.
 
 ### 10.6 The household model rules
 
-| Rule (root `CLAUDE.md`) | For the four models |
+| Rule (root `CLAUDE.md`) | For the five household models (`ReferenceOverride`, `Nutrient`, `Effect`, `NutrientEffect`, `ItemNutrient`) |
 |---|---|
-| `emptyHouseholdWhere` (`lib/invite.ts`) | **Added:** `nutrients: { none: {} }`, `effects: { none: {} }`. The two link models hang off those rows, so they need no key. A test in `invite-join.resolver.test.ts` joins a household that holds only one nutrient, and checks it is kept |
-| `deleteHouseholdData`, `clearAllData` (`owner`) | delete them (cascade from the household, and explicit in `deleteHouseholdData`); `purge-coverage.test.ts` lists the four models |
-| `/e2e/cleanup` SQL (`lib/e2eCleanupSql.ts`) | four more `DELETE` statements: `ItemNutrient`, `NutrientEffect`, then `Nutrient`, `Effect`, before the household delete |
-| `householdFake`, fakes | `householdFake` models the new keys; `ownedRowFake` gets `Nutrient` and `Effect`; a new `nutrientLinkFake` models the two join tables (the composite keys, `P2002` on a taken key, the cascades) |
-| authz | reads `requireCatalogRole(ctx, 'member')`, writes `'manager'`. `requireCatalogIds` learns the models `nutrient` and `effect`. `requireOwnRowOrUnclaimed` learns `Nutrient` and `Effect` (an import writes them by id): nine models become eleven |
+| `emptyHouseholdWhere` (`lib/invite.ts`) | **Added:** `referenceOverrides: { none: {} }`, `nutrients: { none: {} }`, `effects: { none: {} }`, `nutrientEffects: { none: {} }`. `ItemNutrient` hangs off items, so it needs no key. Built-in rows are not in the database, so a new household stays empty. A test in `invite-join.resolver.test.ts` joins a household that holds only one household version, and checks it is kept |
+| `deleteHouseholdData`, `clearAllData` (`owner`) | delete them (cascade from the household, and explicit in `deleteHouseholdData`); `purge-coverage.test.ts` lists the five models |
+| `/e2e/cleanup` SQL (`lib/e2eCleanupSql.ts`) | five more `DELETE` statements: `ItemNutrient`, `NutrientEffect`, `ReferenceOverride`, then `Nutrient`, `Effect`, before the household delete |
+| `householdFake`, fakes | `householdFake` models the new keys; `ownedRowFake` gets `Nutrient` and `Effect`; a new `referenceFake` models `ReferenceOverride` (the unique key, `P2002`), `NutrientEffect` and `ItemNutrient` (the CHECK of exactly one end, `NULLS NOT DISTINCT`, the cascades) |
+| authz | reads `requireCatalogRole(ctx, 'member')`, writes `'manager'`. `requireCatalogIds` learns the models `nutrient` and `effect` (own rows). A built-in key is checked against the built-in data (`requireReferenceKeys`: an unknown key is `BAD_USER_INPUT`, reason `REFERENCE_KEY_UNKNOWN`). `requireOwnRowOrUnclaimed` learns `Nutrient`, `Effect`, `NutrientEffect` and `ReferenceOverride` (an import writes them by id): nine models become thirteen |
 | Live updates | every write publishes `CATALOG` (household level), after the transaction. The web adds `Nutrients` and `Effects` to `QUERIES_BY_KIND.CATALOG` and to its comment table. Item queries that select `nutrients` are already in `CATALOG` |
 | `live-publish.guard.test.ts` | every new `Mutation` field goes in `publishes` |
-| Activity log | the conversion records one row, `NUTRIENTS_CONVERTED`, details `{ converted, created, deleted }`. The imports record `IMPORT` as today. A single edit records nothing, like the other catalog edits |
-| Names | `nutrient` and `effect` join `CatalogKind`, the "Missing names" page and `NameSuggestion` (two more foreign keys) |
+| Activity log | the conversion records one row, `NUTRIENTS_CONVERTED`, details `{ converted, deleted }`. A household version and a restore record `REFERENCE_OVERRIDDEN` and `REFERENCE_RESTORED` (section 10.2.3). The imports record `IMPORT` as today. Other single edits record nothing, like the other catalog edits |
+| Names | own `nutrient` and `effect` rows join `CatalogKind`, the "Missing names" page and `NameSuggestion` (two more foreign keys). Built-in rows do not: they always have both names |
 
 ### 10.7 GraphQL
 
 ```graphql
+enum NutrientOrigin { builtIn household own }   # household = a household version is in force
+enum EffectDirection { lowers raises }
+enum EvidenceLevel { authorised review mixed household }
+
 type Nutrient {
-  id: ID!
+  ref: ID!                      # 'b:<key>' for a built-in row, 'h:<id>' for an own row
+  origin: NutrientOrigin!
   names: Names!
   description: String
-  parentId: ID
+  parentRef: ID
   standardIds: NutrientIds!
+  limits: NutrientLimits!
   links: [Link!]!
-  templateKey: String
+  retired: Retired              # built-in rows only
+  builtIn: NutrientValue        # set when origin = household: the built-in value
+  builtInChangedSince: Boolean! # builtIn.rev > baseRev
   effects: [NutrientEffect!]!
 }
 type NutrientIds { infoods: String, fdc: [Int!]! }
 type NutrientLimit { per100g: Float, per100mL: Float, unit: String, text: String, proposal: Boolean!, source: String }
 type NutrientLimits { contains: NutrientLimit, high: NutrientLimit }
-extend type Nutrient { limits: NutrientLimits! }
-type Effect { id: ID!, names: Names!, description: String, links: [Link!]!, templateKey: String }
-enum EffectDirection { lowers raises }
-enum EvidenceLevel { authorised review mixed household }
+type Retired { since: String!, reason: String!, links: [Link!]! }
+type Effect {
+  ref: ID!
+  origin: NutrientOrigin!
+  names: Names!
+  description: String
+  links: [Link!]!
+  retired: Retired
+  builtIn: EffectValue
+  builtInChangedSince: Boolean!
+}
 type NutrientEffect {
-  nutrientId: ID!
-  effectId: ID!
+  ref: ID!                      # 'b:<key>' or 'h:<id>'
+  origin: NutrientOrigin!
+  nutrientRef: ID!
+  effectRef: ID!
   direction: EffectDirection!
-  evidence: EvidenceLevel!
+  evidence: EvidenceLevel!      # household for an own link and a household version
+  hidden: Boolean!              # a household version that hides a built-in link
   links: [Link!]!
   description: String
-  templateKey: String
+  builtIn: NutrientEffectValue
+  builtInChangedSince: Boolean!
 }
 enum NutrientLevel { contains high declined }
 type ItemNutrient {
-  nutrientId: ID!
+  nutrientRef: ID!
   level: NutrientLevel!
   amount: Float
   unit: String
@@ -1546,45 +1565,55 @@ type ItemNutrient {
 }
 extend type Item { nutrients: [ItemNutrient!]! }
 
-input EffectPick { effectId: ID!, direction: EffectDirection! }
+input EffectPick {
+  effectRef: ID!
+  direction: EffectDirection!
+  minEvidence: EvidenceLevel    # section 10.11; absent = every level
+  includeBothWays: Boolean      # section 10.11; default false
+}
 
 extend type Query {
-  nutrients: [Nutrient!]!                         # member
-  effects: [Effect!]!                             # member
+  nutrients: [Nutrient!]!       # member: built-in, household versions and own rows, merged
+  effects: [Effect!]!           # member
+  referenceVersion: Int!        # REFERENCE_VERSION of the server's built-in data
   # member; stock fields only for locations the caller may read (viewer).
-  itemsByEffect(picks: [EffectPick!]!, locationId: ID): [ItemEffectMatch!]!
+  itemsByEffect(picks: [EffectPick!]!, locationId: ID): ItemsByEffectResult!
 }
 
 extend type Mutation {
   # manager, one transaction each, publish CATALOG
-  createNutrient(input: NutrientInput!): Nutrient!
+  setReferenceOverride(input: ReferenceOverrideInput!): ReferenceOverrideResult!  # make or edit a household version
+  keepReferenceOverride(kind: ReferenceKind!, key: String!): Boolean!             # baseRev = current rev
+  restoreReference(kind: ReferenceKind!, key: String!): Boolean!                 # deletes the household version
+  createNutrient(input: NutrientInput!): Nutrient!          # own rows
   updateNutrient(id: ID!, input: NutrientInput!): Nutrient!
-  deleteNutrient(id: ID!, children: ChildAction!): Boolean!   # cascade | orphan, like tags
+  deleteNutrient(id: ID!, children: ChildAction!): Boolean! # cascade | orphan, like tags
   createEffect(input: EffectInput!): Effect!
   updateEffect(id: ID!, input: EffectInput!): Effect!
   deleteEffect(id: ID!): Boolean!
-  setNutrientEffect(input: NutrientEffectInput!): NutrientEffect!   # create or replace
-  removeNutrientEffect(nutrientId: ID!, effectId: ID!): Boolean!
+  setNutrientEffect(input: NutrientEffectInput!): NutrientEffect!   # an own link: create or replace
+  removeNutrientEffect(id: ID!): Boolean!
   setItemNutrients(itemId: ID!, nutrients: [ItemNutrientInput!]!): Item!  # replaces the list
-  mergeNutrients(fromIds: [ID!]!, intoId: ID!): Nutrient!
+  mergeNutrients(fromIds: [ID!]!, intoRef: ID!): Nutrient!  # own rows into an own or a built-in one
   mergeTags(fromIds: [ID!]!, intoId: ID!): Tag!
   convertTagsToNutrients(input: TagConversionInput!): TagConversionResult!
-  # the imports (backups, "Add from template"): 24 import mutations become 26
-  bulkCreateNutrientData(input: NutrientDataInput!): ImportResult!  # skip a taken id or templateKey
+  # the imports (backups): 24 import mutations become 26
+  bulkCreateNutrientData(input: NutrientDataInput!): ImportResult!  # skip a taken id or key
   bulkUpsertNutrientData(input: NutrientDataInput!): ImportResult!  # replace it
 }
 ```
 
-`NutrientDataInput` carries `effects`, `nutrients`, `nutrientEffects` and `itemNutrients` in
-one call, written in that order in one transaction. One mutation for all four models keeps a
-template add or a restore to one round trip and one activity row.
+`NutrientDataInput` carries `referenceOverrides`, `effects`, `nutrients`, `nutrientEffects`
+and `itemNutrients` in one call, written in that order in one transaction. One mutation for
+all five models keeps a restore to one round trip and one activity row. A built-in key the
+server does not know (a backup from a newer app) is skipped and counted.
 
 **Merges in one transaction** (owner answer Q13: "yes, performance matters!").
 
 | Mutation | In ONE transaction |
 |---|---|
 | `mergeTags(fromIds, intoId)` | `requireCatalogIds` on every id (same household, same tag type is NOT required); add `intoId` to every item of a `from` tag that lacks it; move the `from` tags' children under `intoId`; delete the `from` tags. Cycle check like `updateTag` |
-| `mergeNutrients(fromIds, intoId)` | the same for nutrients, plus: an item link keeps the union of the links; an effect link of a `from` nutrient moves to `intoId` unless `intoId` already has a link to that effect (then the `into` link wins, and the answer lists it) |
+| `mergeNutrients(fromIds, intoRef)` | own nutrients only (a built-in row cannot be merged away). Item links move to `intoRef` (the union); an own effect link of a `from` nutrient moves to `intoRef` unless `intoRef` already has a link to that effect (then the `into` link wins, and the answer lists it) |
 | `convertTagsToNutrients` | section 10.8 |
 
 Limits: at most 200 ids per merge (`BAD_USER_INPUT`, reason `TOO_MANY_IDS`).
@@ -1599,56 +1628,53 @@ of this design.
    `tagTypes` queries. The composition type is found by the match rule (`composition` or
    `成分`); if none matches, the person picks the type. The table below is only the default
    for the owner's development data.
-2. **Build the mapping.** The template keeps a fixed alias table, `NUTRIENT_ALIASES`
-   (template nutrient key → match keys, for example `vitamin-e`: `tocopherols (vitamin e)`,
+2. **Build the mapping.** The built-in data keeps a fixed alias table, `NUTRIENT_ALIASES`
+   (built-in nutrient key → match keys, for example `vitamin-e`: `tocopherols (vitamin e)`,
    `vitamin e`, `維生素e`). Each household tag gets one action:
 
    | Action | What it does |
    |---|---|
-   | Convert | the tag becomes a nutrient: every item with the tag gets an `ItemNutrient` link (with no source link: the household never gave one, and the Nutrients tab shows "no source"), then the tag is deleted |
+   | Convert | every item with the tag gets an `ItemNutrient` link to the built-in nutrient (with no source link: the household never gave one, and the Nutrients tab shows "no source"), then the tag is deleted |
    | Merge into a nutrient | the same, when two or more tags map to one nutrient |
+   | Make an own nutrient | for a tag with no built-in match that the person wants to keep as a nutrient: an own `Nutrient` row with the tag's names, then the links as above |
    | Keep as a tag | nothing changes |
    | Delete | offered only for a tag with no items |
 
    A tag with no alias match defaults to "Keep as a tag".
 3. **Names: the person chooses** (owner answer Q11: "yes, but let the user choose whether to
-   rename existing tags"). Each converted row has a choice: "Use the template names" (the
-   default) or "Keep my name" (the nutrient takes the tag's names, and a missing language
-   goes to the Missing names page). One toggle at the top, "Use the template names for all",
-   sets every row; the person can then change single rows.
+   rename existing tags"). Each converted row has a choice: "Use the built-in names" (the
+   default) or "Keep my name". Built-in names cannot change, so "Keep my name" writes a
+   household version of that nutrient with only the names replaced (section 10.2.2; open
+   question Q27). One toggle at the top, "Use the built-in names for all", sets every row;
+   the person can then change single rows.
 4. **Preview.** One row per household tag: its names, its item count, the action, the
-   nutrient it becomes, the names it will have, the parent. Template nutrients with no
-   household match are listed as "new". **Nothing is written before Confirm.**
+   nutrient it becomes, the names it will show, the parent. **Nothing is written before
+   Confirm.**
 5. **Write in ONE call.** Cloud: `convertTagsToNutrients` (below). Local: one Dexie `rw`
-   transaction over `tags`, `items`, `nutrients`, `effects`, `nutrientEffects`,
-   `itemNutrients`.
+   transaction over `tags`, `items`, `nutrients`, `referenceOverrides`, `itemNutrients`.
 6. **Run it again** and it finds only the work that is left. A test runs it twice.
 
 ```graphql
 input TagConversionInput {
-  # the template rows to create first (skip a templateKey the household has)
-  create: NutrientDataInput!
   rows: [TagConversionRow!]!            # at most 200
 }
 input TagConversionRow {
   tagId: ID!
-  action: TagConversionAction!          # CONVERT | KEEP | DELETE
-  nutrientId: ID                        # an existing nutrient, or
-  nutrientTemplateKey: String           # one created by `create`
-  names: NamesInput                     # set when the person kept their own name
+  action: TagConversionAction!          # CONVERT | OWN | KEEP | DELETE
+  nutrientRef: ID                       # CONVERT: 'b:<key>' or an own 'h:<id>'
+  names: NamesInput                     # CONVERT with "Keep my name"; OWN: the new row's names
 }
 type TagConversionResult { converted: Int!, created: Int!, deleted: Int!, skipped: [ID!]! }
 ```
 
-The server never holds the template. The web sends the template rows it needs in `create`, in
-the same shape as an import, so the server checks them like an import (`linksForWrite`,
-`namesForWrite`, `descriptionForWrite`).
+The server holds the built-in data itself (`packages/types`), so the web sends only keys.
 
 In the transaction: `requireCatalogRole(ctx, 'manager')`; `requireCatalogIds` on every tag and
-nutrient id (another household's id is `FORBIDDEN`; a tag deleted in the meantime is skipped);
-create the missing rows; per CONVERT row, add the `ItemNutrient` links, then remove the item
-tag links, then delete the tag; record one `NUTRIENTS_CONVERTED` activity row as the last
-step. After the transaction: `publishHouseholdChange(ctx, ['CATALOG'], householdId)`.
+own nutrient id (another household's id is `FORBIDDEN`; a tag deleted in the meantime is
+skipped); `requireReferenceKeys` on every built-in key; per OWN row, create the own nutrient;
+per row with kept names, write the household version (`referenceOverrideForWrite`); per
+CONVERT or OWN row, add the `ItemNutrient` links, then remove the item tag links, then
+delete the tag; record one `NUTRIENTS_CONVERTED` activity row as the last step. After the transaction: `publishHouseholdChange(ctx, ['CATALOG'], householdId)`.
 
 **The owner's tags, mapped** (the default of step 2). The owner's 17 `composition` tags were
 read from the DEVELOPMENT database on 2026-12-10 (brainstorming log). Production may differ.
@@ -1670,7 +1696,7 @@ read from the DEVELOPMENT database on 2026-12-10 (brainstorming log). Production
 | Ascorbic Acid (Vitamin C) | convert | Vitamin C | the TFDA and label term |
 | Carotenoids | convert | Carotenoids (group) | now with children |
 | Whole-Food Plant Carbohydrates | keep as a tag | – | a judgment about how a food is made, not a component |
-| ‼️Refined Carbs | keep as a tag | – | a judgment, not a component. No template nutrient replaces it. The owner may add an own nutrient and an own effect link (evidence `household`) |
+| ‼️Refined Carbs | keep as a tag | – | a judgment, not a component. No built-in nutrient replaces it. The owner may make an own nutrient and an own effect link (evidence `household`) |
 | TEST | keep as a tag | – | a test row; the person may delete it |
 
 ### 10.9 Settings pages
@@ -1682,9 +1708,9 @@ with tabs in row 2, Save in the top bar, the unsaved-changes dialog, the read-on
 
 | Page | Content |
 |---|---|
-| `/settings/household/nutrients` | the nutrients as a tree (groups and children, like nested tags), names in the app language with `useDisplayName()`, the description as a muted line (`DescriptionLine`), the number of items and effects. "New nutrient". A search in both languages |
-| `/settings/household/nutrients/$id` (Info) | names (EN, TW), description, parent, standard ids (INFOODS tagname, FDC ids), links |
-| `…/$id/effects` | the nutrient's effect links: effect, direction (↓ / ↑), evidence level, sources, note. Add, edit, remove. A template link that was changed says so |
+| `/settings/household/nutrients` | the nutrients as a tree (groups and children, like nested tags), names in the app language with `useDisplayName()`, the description as a muted line (`DescriptionLine`), the number of items and effects. Each row has a mark: "Built in", "Household version" or "Own"; and "The built-in value changed" when it did (section 10.2.4). "New nutrient" makes an own row. A search in both languages |
+| `/settings/household/nutrients/$ref` (Info) | names (EN, TW), description, parent, standard ids (INFOODS tagname, FDC ids), limits, links. A built-in row is read only, with "Make a household version". A household version shows both values and "Restore the built-in value". An own row is edited like a tag |
+| `…/$ref/effects` | the nutrient's effect links: effect, direction (↓ / ↑), evidence level, sources, wording. A built-in link has "Make a household version" and "Hide"; an own link has edit and remove; "Add link" makes an own link (evidence `household`) |
 | `…/$id/items` | the items with this nutrient, with a checklist to add or remove (like the tag Items tab) |
 | `/settings/household/effects` | the effects, each with the count of nutrients that lower it and raise it |
 | `/settings/household/effects/$id` (Info) | names, description, links |
