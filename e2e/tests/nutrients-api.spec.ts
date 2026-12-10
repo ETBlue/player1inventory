@@ -23,8 +23,8 @@ import { makeGql } from '../utils/cloud'
 // with the relation filter `item: { householdId }`, which no fake models the
 // way Postgres joins it.
 //
-// No household row of the new tables is written: plan PR N1b adds no writer.
-// Plan PR N1c adds the writes and extends this file (task N1c.7).
+// Tests 1 to 4 write no household row of the new tables. Tests 5 and 6 (plan
+// PR N1c-1, task N1c.7) use the writers; see their own table below.
 //
 // No browser: no web document selects these fields yet (plan PR N2). Cloud
 // only: it is in `CLOUD_SPECS` and in the `local` project's `testIgnore`
@@ -199,4 +199,198 @@ test("user cannot read the effect filter's stock at another household's location
     locationId: otherHome,
   })
   expect(own.itemsByEffect.hiddenCount).toBe(0)
+})
+
+// ── The writes (plan PR N1c-1, task N1c.7) ───────────────────────────────────
+//
+//   | Test | What it proves on real SQL |
+//   |------|----------------------------|
+//   | 5    | `setReferenceOverride` upserts on the unique key (household, kind, key) and writes `data` JSONB; an edit keeps the row; `keepReferenceOverride` and `restoreReference` find it by its three columns; both activity rows are written |
+//   | 6    | own rows: `createNutrient` / `createEffect` write the JSON columns; `setNutrientEffect` upserts on the id-id unique index (a second call replaces, not adds); `setItemNutrients` replaces the item's rows in one transaction; `itemsByEffect` then finds the item through the own link; `deleteNutrient` takes its links by ON DELETE CASCADE |
+
+const SET_OVERRIDE = `mutation ($input: ReferenceOverrideInput!) {
+  setReferenceOverride(input: $input) { key nutrient { ref origin names { lang value } builtInChangedSince } }
+}`
+const KEEP = `mutation { keepReferenceOverride(kind: nutrient, key: "vitamin-c") }`
+const RESTORE = `mutation { restoreReference(kind: nutrient, key: "vitamin-c") }`
+const ACTIVITY = `query { householdActivity { action } }`
+
+test('user can make, keep and restore a household version of a built-in nutrient', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+
+  // When the user (the owner) saves a household name for vitamin C
+  const made = await gql<{
+    setReferenceOverride: { nutrient: { origin: string; names: unknown[] } }
+  }>(SET_OVERRIDE, {
+    input: {
+      kind: 'nutrient',
+      key: 'vitamin-c',
+      names: [{ lang: 'en', value: 'Ascorbic acid' }],
+    },
+  })
+  // Then the merged row is the household version
+  expect(made.setReferenceOverride.nutrient).toMatchObject({
+    origin: 'household',
+    names: [{ lang: 'en', value: 'Ascorbic acid' }],
+  })
+
+  // And a second save edits the SAME row (the unique key holds: no P2002)
+  await gql(SET_OVERRIDE, {
+    input: {
+      kind: 'nutrient',
+      key: 'vitamin-c',
+      names: [{ lang: 'tw', value: '抗壞血酸' }],
+    },
+  })
+  const { nutrients } = await gql<{
+    nutrients: { ref: string; origin: string; names: { lang: string }[] }[]
+  }>(NUTRIENTS)
+  const c = nutrients.find((n) => n.ref === 'b:vitamin-c')
+  expect(c?.origin).toBe('household')
+  expect(c?.names).toEqual([{ lang: 'tw', value: '抗壞血酸' }])
+
+  // When the user keeps it, then restores it
+  expect(await gql<{ keepReferenceOverride: boolean }>(KEEP)).toEqual({
+    keepReferenceOverride: true,
+  })
+  expect(await gql<{ restoreReference: boolean }>(RESTORE)).toEqual({
+    restoreReference: true,
+  })
+
+  // Then the built-in row is back, a second restore finds nothing
+  const after = await gql<{ nutrients: { ref: string; origin: string }[] }>(
+    NUTRIENTS,
+  )
+  expect(after.nutrients.find((n) => n.ref === 'b:vitamin-c')?.origin).toBe(
+    'builtIn',
+  )
+  expect(await gql<{ restoreReference: boolean }>(RESTORE)).toEqual({
+    restoreReference: false,
+  })
+  // And the log has two saves and one restore
+  const { householdActivity } = await gql<{
+    householdActivity: { action: string }[]
+  }>(ACTIVITY)
+  const actions = householdActivity.map((row) => row.action)
+  expect(actions.filter((a) => a === 'REFERENCE_OVERRIDDEN')).toHaveLength(2)
+  expect(actions.filter((a) => a === 'REFERENCE_RESTORED')).toHaveLength(1)
+})
+
+test('user can add an own nutrient, link it to an own effect, give it to an item and filter by it', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+  const { locations } = await gql<{ locations: { id: string }[] }>(LOCATIONS)
+  const home = locations[0]?.id
+  if (!home) throw new Error('no Home location')
+
+  // Given an own nutrient under a built-in one, and an own effect
+  const { createNutrient } = await gql<{
+    createNutrient: { ref: string; parentRef: string | null }
+  }>(
+    `mutation ($input: NutrientInput!) { createNutrient(input: $input) { ref parentRef } }`,
+    {
+      input: {
+        names: [{ lang: 'en', value: 'Resistant starch' }],
+        parentRef: 'b:carbohydrates',
+        links: [{ url: 'https://example.org/starch' }],
+      },
+    },
+  )
+  expect(createNutrient.parentRef).toBe('b:carbohydrates')
+  const { createEffect } = await gql<{ createEffect: { ref: string } }>(
+    `mutation { createEffect(input: { names: [{ lang: "en", value: "Gut comfort" }] }) { ref } }`,
+  )
+
+  // When the user links them twice (the second call replaces the first)
+  const SET_LINK = `mutation ($input: NutrientEffectInput!) { setNutrientEffect(input: $input) { ref direction evidence } }`
+  const first = await gql<{ setNutrientEffect: { ref: string } }>(SET_LINK, {
+    input: {
+      nutrientRef: createNutrient.ref,
+      effectRef: createEffect.ref,
+      direction: 'lowers',
+    },
+  })
+  const second = await gql<{
+    setNutrientEffect: { ref: string; direction: string; evidence: string }
+  }>(SET_LINK, {
+    input: {
+      nutrientRef: createNutrient.ref,
+      effectRef: createEffect.ref,
+      direction: 'raises',
+    },
+  })
+  expect(second.setNutrientEffect).toEqual({
+    ref: first.setNutrientEffect.ref,
+    direction: 'raises',
+    evidence: 'household',
+  })
+
+  // And an item gets the nutrient, then a new list without the old row
+  const { createItem } = await gql<{ createItem: { id: string } }>(
+    CREATE_ITEM,
+    { input: { name: 'Oats' } },
+  )
+  const SET_ITEM = `mutation ($itemId: ID!, $nutrients: [ItemNutrientInput!]!) {
+    setItemNutrients(itemId: $itemId, nutrients: $nutrients) { id }
+  }`
+  await gql(SET_ITEM, {
+    itemId: createItem.id,
+    nutrients: [{ nutrientRef: 'b:iron', level: 'high' }],
+  })
+  await gql(SET_ITEM, {
+    itemId: createItem.id,
+    nutrients: [
+      {
+        nutrientRef: createNutrient.ref,
+        amount: 4.5,
+        unit: 'g',
+        basis: '100g',
+        links: [{ url: 'https://example.org/oats' }],
+      },
+      { nutrientRef: 'b:dietary-fibre', level: 'declined' },
+    ],
+  })
+
+  // Then the item reads exactly the second list
+  const { item } = await gql<{
+    item: { nutrients: { nutrientRef: string; level: string }[] }
+  }>(ITEM_NUTRIENTS, { id: createItem.id })
+  expect(
+    item.nutrients.map((n) => `${n.nutrientRef}:${n.level}`).sort(),
+  ).toEqual(['b:dietary-fibre:declined', `${createNutrient.ref}:contains`])
+
+  // And the effect filter finds the item through the own link
+  const raised = await gql<{ itemsByEffect: ByEffect }>(BY_EFFECT, {
+    picks: [{ effectRef: createEffect.ref, direction: 'raises' }],
+  })
+  expect(raised.itemsByEffect.main).toEqual([
+    expect.objectContaining({
+      item: { id: createItem.id },
+      strongestEvidence: 'household',
+    }),
+  ])
+
+  // When the own nutrient is deleted, its link and item row go by cascade
+  await gql(`mutation ($id: ID!) { deleteNutrient(id: $id) }`, {
+    id: createNutrient.ref.slice(2),
+  })
+  const left = await gql<{
+    item: { nutrients: { nutrientRef: string }[] }
+  }>(ITEM_NUTRIENTS, { id: createItem.id })
+  expect(left.item.nutrients.map((n) => n.nutrientRef)).toEqual([
+    'b:dietary-fibre',
+  ])
+  const { effects } = await gql<{ effects: { ref: string }[] }>(EFFECTS)
+  expect(effects.map((e) => e.ref)).toContain(createEffect.ref)
+  const { nutrients } = await gql<{
+    nutrients: { ref: string; effects: { effectRef: string }[] }[]
+  }>(NUTRIENTS)
+  expect(
+    nutrients
+      .flatMap((n) => n.effects)
+      .filter((l) => l.effectRef === createEffect.ref),
+  ).toEqual([])
 })

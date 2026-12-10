@@ -414,6 +414,38 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     }>(`query { myAccessTokens { name } }`)
     expect(myAccessTokens.map((t) => t.name)).toEqual(['Cleanup token'])
 
+    // The five reference models (catalog templates plan PR N1c-1), each
+    // written by its real mutation: an own nutrient and an own effect, an
+    // own link between them, a household version of a built-in nutrient,
+    // and one nutrient of the seeded item. Their deletes run before the item
+    // and household deletes, which would take them by cascade.
+    const { createNutrient } = await gql<{ createNutrient: { ref: string } }>(
+      `mutation { createNutrient(input: { names: [{ lang: "en", value: "Cleanup nutrient" }] }) { ref } }`,
+    )
+    const { createEffect } = await gql<{ createEffect: { ref: string } }>(
+      `mutation { createEffect(input: { names: [{ lang: "en", value: "Cleanup effect" }] }) { ref } }`,
+    )
+    await gql(
+      `mutation ($input: NutrientEffectInput!) { setNutrientEffect(input: $input) { ref } }`,
+      {
+        input: {
+          nutrientRef: createNutrient.ref,
+          effectRef: createEffect.ref,
+          direction: 'lowers',
+        },
+      },
+    )
+    await gql(
+      `mutation { setReferenceOverride(input: { kind: nutrient, key: "iron", names: [{ lang: "en", value: "Cleanup iron" }] }) { key } }`,
+    )
+    const { setItemNutrients } = await gql<{
+      setItemNutrients: { nutrients: { nutrientRef: string }[] }
+    }>(
+      `mutation ($itemId: ID!) { setItemNutrients(itemId: $itemId, nutrients: [{ nutrientRef: "b:iron" }]) { nutrients { nutrientRef } } }`,
+      { itemId },
+    )
+    expect(setItemNutrients.nutrients).toEqual([{ nutrientRef: 'b:iron' }])
+
     // ── The seed really wrote rows ───────────────────────────────────────────
     //
     // A seed that quietly wrote nothing would leave every readback empty, so the
@@ -456,25 +488,10 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     // matches nothing still answers 200 and still satisfies the source-text
     // guard in `purge-coverage.test.ts`; it reports 0 here.
     //
-    // The five reference keys of catalog templates plan PR N1b are left out
-    // of this check: that PR adds the tables and the reads, and no GraphQL
-    // mutation writes a row yet, so this spec cannot seed one. Their deletes
-    // are proved on real SQL by `scripts/verify-migration.ts`
-    // (`assertReferenceModels`) and by the unit tests. Plan PR N1c adds the
-    // writers, and MUST seed one row of each and empty this list.
-    const NOT_SEEDABLE_UNTIL_N1C: readonly string[] = [
-      'itemNutrients',
-      'nutrientEffects',
-      'referenceOverrides',
-      'nutrients',
-      'effects',
-    ]
-    const zero = CLEANUP_MODEL_KEYS.filter(
-      (key) => !NOT_SEEDABLE_UNTIL_N1C.includes(key) && deleted[key] < 1,
-    )
-    // The five keys are still answered, as numbers: the route deletes them.
-    for (const key of NOT_SEEDABLE_UNTIL_N1C)
-      expect(typeof deleted[key as keyof typeof deleted]).toBe('number')
+    // Every key, the five reference keys too: since catalog templates plan
+    // PR N1c-1 the seed above writes one row of each (until then they were
+    // skipped here, in a `NOT_SEEDABLE_UNTIL_N1C` list).
+    const zero = CLEANUP_MODEL_KEYS.filter((key) => deleted[key] < 1)
     expect(
       zero,
       `models that deleted nothing: ${JSON.stringify(deleted)}`,
