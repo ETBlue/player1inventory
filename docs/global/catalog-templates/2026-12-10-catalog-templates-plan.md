@@ -37,10 +37,11 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | PR open |
-| G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | PR open (#603) |
-| G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | PR open |
-| G | N1c writes: overrides, own rows, item links, conversion, merges, imports | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 (split at a task boundary if larger) | 🔲 |
+| A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | merged (#604), not deployed |
+| G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | merged (#603), not deployed |
+| G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | merged (#605), not deployed |
+| G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | PR open |
+| G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | 🔲 |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | 🔲 |
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | 🔲 |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
@@ -315,7 +316,7 @@ for PR N1c:
 | `itemsByEffect` "stock only for locations from `locationIdsWithRole(ctx, 'viewer')`" | the same helper with `{ householdId }`; a `locationId` not in the answer is `FORBIDDEN`, like every other location read, not a silent `null` |
 | `ownedRowFake` gets `Nutrient` and `Effect` | nothing to add: the fake is generic, so the tests build stores with `model: 'Nutrient'` / `'Effect'`, `scope: 'householdId'` |
 | N1a's `ReferenceLink` | now `type ReferenceLink = Link` (`packages/types/src/links.ts`): one link type in the package |
-| `cleanup-endpoint.spec.ts` checks every count is at least 1 | no GraphQL writer exists yet, so the spec cannot seed the five new models. It skips them in that check (`NOT_SEEDABLE_UNTIL_N1C`) and checks they are answered as numbers. **PR N1c must seed one row of each and empty that list.** Their deletes are checked by `assertReferenceModels` and the unit tests |
+| `cleanup-endpoint.spec.ts` checks every count is at least 1 | no GraphQL writer exists yet, so the spec cannot seed the five new models. It skips them in that check (`NOT_SEEDABLE_UNTIL_N1C`) and checks they are answered as numbers. **PR N1c must seed one row of each and empty that list** (done in N1c-1). Their deletes are checked by `assertReferenceModels` and the unit tests |
 
 Notes for PR N1c:
 
@@ -335,7 +336,13 @@ Notes for PR N1c:
 
 Design 10.2.3, 10.7 (mutations), 10.8 (server side).
 
-- [ ] **N1c.1 Overrides.** `setReferenceOverride`, `keepReferenceOverride`,
+**Split (2026-12-11).** Tasks N1c.1 to N1c.3 alone came to about 1000 changed lines of
+code, so this PR is split at a task boundary: **N1c-1** (this branch) does N1c.1 to N1c.3,
+the guards and real SQL for their 12 fields, and the cleanup seed; **N1c-2** does N1c.4,
+N1c.5, the other 5 fields of N1c.6 and the conversion part of N1c.7. N1c-2 starts from
+`origin/develop` only after N1c-1 has MERGED.
+
+- [x] **N1c.1 Overrides.** (N1c-1) `setReferenceOverride`, `keepReferenceOverride`,
   `restoreReference` in `resolvers/reference.resolver.ts`, with `referenceOverrideForWrite`
   (`lib/referenceOverride.ts`: only the allowed fields of design 10.2.2; names go through
   `namesForWrite` without a mirror; links through `linksForWrite`; description through
@@ -344,36 +351,68 @@ Design 10.2.3, 10.7 (mutations), 10.8 (server side).
   Tests `resolvers/reference-override.resolver.test.ts`. Mutations: let a `member` write →
   red; store the whole built-in row in `data` → the "later built-in change reaches an
   unreplaced field" test is red; restore without deleting → red.
-- [ ] **N1c.2 Own rows.** `createNutrient`, `updateNutrient`, `deleteNutrient` (cascade or
+- [x] **N1c.2 Own rows.** (N1c-1) `createNutrient`, `updateNutrient`, `deleteNutrient` (cascade or
   orphan, like tags), `createEffect`, `updateEffect`, `deleteEffect`, `setNutrientEffect`,
   `removeNutrientEffect`. Tests `resolvers/nutrient-own.resolver.test.ts`. Mutation: let
   `setNutrientEffect` take an own nutrient id of another household → red.
-- [ ] **N1c.3 Item links.** `setItemNutrients(itemId, nutrients)` replaces the list,
+- [x] **N1c.3 Item links.** (N1c-1) `setItemNutrients(itemId, nutrients)` replaces the list,
   including `declined` rows; `requireCatalogIds` on the item; refs checked. Test in the same
   file. Mutation: keep old rows not in the new list → red.
-- [ ] **N1c.4 Merges and conversion.** `mergeTags`, `mergeNutrients`,
+- [ ] **N1c.4 Merges and conversion.** (N1c-2) `mergeTags`, `mergeNutrients`,
   `convertTagsToNutrients` (design 10.7, 10.8): one transaction each; at most 200 ids
   (`TOO_MANY_IDS`); `NUTRIENTS_CONVERTED` last. Tests `resolvers/merge-tags.resolver.test.ts`,
   `resolvers/convert-tags.resolver.test.ts`. Mutations: delete the tag before adding the item
   links, with a failing link write inside the transaction → the tag-still-exists test is red;
   skip `requireCatalogIds` in `mergeTags` (fixture of TWO households) → red; ignore "Keep my
   name" → red.
-- [ ] **N1c.5 Imports.** `bulkCreateNutrientData`, `bulkUpsertNutrientData` (design 10.14):
+- [ ] **N1c.5 Imports.** (N1c-2) `bulkCreateNutrientData`, `bulkUpsertNutrientData` (design 10.14):
   `requireCatalogRole(ctx, 'manager')` first (24 import mutations become 26); unknown
   built-in keys skipped and counted; `IMPORT` activity; publish in `finally`. Tests in
   `import-nutrients.resolver.test.ts` and the role gate in `import-role-gate.resolver.test.ts`.
   Mutation: refuse the batch on an unknown key → red.
-- [ ] **N1c.6 Guards.** The 17 new fields in `publishes` (`CATALOG`), and
+- [ ] **N1c.6 Guards.** (12 of 17 done in N1c-1; the merges, the conversion and the two
+  imports in N1c-2) The 17 new fields in `publishes` (`CATALOG`), and
   `resolvers/nutrients-live-publish.resolver.test.ts` proves each publishes after the commit
   and a refused write publishes nothing. Mutation: publish inside the transaction → red.
-- [ ] **N1c.7 Real SQL.** `e2e/tests/nutrients-api.spec.ts`: make, keep and restore a
+- [ ] **N1c.7 Real SQL.** (all but `convertTagsToNutrients` done in N1c-1) `e2e/tests/nutrients-api.spec.ts`: make, keep and restore a
   household version; an own link; `setItemNutrients`; `convertTagsToNutrients` on two tags;
   read back. A transactional resolver no cloud spec reaches has never touched SQL.
-- [ ] **N1c.8 Docs.** Root `CLAUDE.md`, *Authorization*: the thirteen models of
+- [ ] **N1c.8 Docs.** (the writes of N1c-1 done; the 26 imports in N1c-2) Root `CLAUDE.md`, *Authorization*: the thirteen models of
   `requireOwnRowOrUnclaimed`, the 26 imports, `requireReferenceKeys`; *A new model…*: the
   four new keys of `emptyHouseholdWhere`.
 - E2E: as N1b, plus `e2e/tests/settings/tags.spec.ts` (cloud: tags still work).
 - Gate: full.
+
+**As built (PR N1c-1, 2026-12-11).** Where the code differs from the tasks and the design:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| one PR N1c, ~1000 lines | split: N1c-1 (N1c.1 to N1c.3) already came to ~1000 changed lines of code (schema, resolver, `referenceOverrideForWrite`, `referenceFake` and the new `referenceWorld` test helper) |
+| design 10.7 `deleteNutrient(id, children: ChildAction!)` | `deleteNutrient(id, deleteChildren: Boolean)`, the same argument as `deleteTag`: no new enum, and the web already knows the form |
+| design 10.7 `keepReferenceOverride` and `restoreReference` return `Boolean!` | as designed; `false` (and no event, no activity row) when the household has no version |
+| design 10.2.3 "a household version and a restore each record one row" | `keepReferenceOverride` records nothing: the value in force does not change |
+| `ReferenceOverrideResult` (fields not listed) | `kind`, `key`, and the merged `nutrient`, `effect` or `nutrientEffect` (one set, by `kind`), read back through `householdReference` |
+| "a version stores only the changed fields" | each `setReferenceOverride` writes the WHOLE version: a field left out is not replaced. A field equal to the built-in value is not stored either (`referenceOverrideForWrite`), so the web may send the whole form |
+| a version may replace `limits` (design 10.2.2) | not writable yet: the input has no `limits`. Adding an OPTIONAL input field later is safe. N3 (the Settings pages) needs it |
+| own `Nutrient` input (not listed) | `names`, `description`, `parentRef` (`b:<key>` or `h:<id>`), `links`. No `standardIds` or `limits` input yet, for the same reason |
+| `setNutrientEffect` between two built-in rows | allowed only when the app has NO built-in link for that pair; else `BAD_USER_INPUT`, reason `BUILT_IN_LINK_EXISTS` (the household makes a version of that link instead) |
+| the activity action values | a migration was needed: `20261216000000_add_reference_activity` adds `REFERENCE_OVERRIDDEN`, `REFERENCE_RESTORED` and (for N1c-2) `NUTRIENTS_CONVERTED` to Prisma and GraphQL. The web's activity list got one sentence each (EN and TW drafts); an older web bundle shows them as "{actor} made a change" |
+
+Notes for PR N1c-2 and N1d:
+
+- Use `src/test/referenceWorld.ts` for resolver tests: it wires `Item`, own `Nutrient` and
+  `Effect`, `referenceFake` and the world into one `$transaction`, and models the delete
+  cascades. Delete a nutrient or effect with `deleteMany` (the helper's `delete` throws on
+  purpose, so the cascade cannot be skipped).
+- `referenceFake` now has `upsert` (by `id` or one whole compound key), `updateMany`,
+  `findFirst` and `findUnique` (by `id`). `ItemNutrient` has no `upsert` and no
+  `createMany`: `setItemNutrients` creates row by row (at most 100). An import of many rows
+  may want `createMany`; add it to the fake on purpose.
+- The answer of every writer is read back through `householdReference`, so it equals what
+  a read gives. The converters `nutrientToGraphQL`, `effectToGraphQL`, `linkToGraphQL` are
+  exported from `nutrient.resolver.ts`.
+- `NUTRIENTS_CONVERTED` already exists in Prisma, GraphQL and the web sentences.
+- The cleanup spec now seeds all five reference models; keep it that way.
 
 ## PR N1d — MCP for nutrients (release G)
 
