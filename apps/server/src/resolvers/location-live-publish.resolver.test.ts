@@ -71,6 +71,12 @@ const RECORDED = vi.hoisted(
       'tagType',
       'vendor',
       'shelf',
+      // The reference models (catalog templates plan PR N1b)
+      'itemNutrient',
+      'nutrientEffect',
+      'referenceOverride',
+      'nutrient',
+      'effect',
     ] as const,
 )
 
