@@ -244,9 +244,15 @@ release after S2. `Vendor.links` is new, so it needs no contract step.
   `apps/web/src/data/units.ts` (44 units today), the category and preservation tags, the
   item links, and the nutrient keys with their sources (written only from phase 3).
 - Taiwan stores, each with a kind and its links: section 6.6, for the owner's review.
-- **Owner rule (Q4): no store whose parent company or a major shareholder is a PRC company
-  or PRC capital.** Shopee is the owner's example. A household adds such a store itself if it
-  wants it. Section 6.6 lists the stores left out, with the reason and the source.
+- **Owner rule (Q4, refined in Q17): no store that is Chinese funded.** A household adds such
+  a store itself if it wants it. The rule has two parts:
+  1. A store is left out when its parent company or a major shareholder is a company or
+     capital from China. **Hong Kong after 1997 counts as China.** Shopee is the owner's
+     example (Tencent is a major shareholder of its parent).
+  2. A company that is run from Hong Kong for Asia, but whose GLOBAL headquarters is not in
+     China, is judged by its global headquarters. IKEA is the owner's example.
+
+  Section 6.6.0 gives the result for every store.
 
 ### 6.2 Data format
 
@@ -357,15 +363,56 @@ Nothing is created twice. A test runs "Add from template" twice and counts rows.
 
 ### 6.5 Bread and bakeries
 
-The owner asked for more bakeries (一之軒, Yamazaki). Bread is a new `shopping` kind,
-`bread`, linked to the chosen `bakery` stores and supermarkets. The bakeries are in the store
-list of section 6.6.
+The owner asked for more bakeries (一之軒, Yamazaki, and in the third round the common chain
+bakeries, including 馬可先生). Bread is a new `shopping` kind, `bread`, linked to the chosen
+`bakery` stores and supermarkets. The bakeries are in the store list of section 6.6.
+
+Bakeries researched on 2026-12-10 (third round):
+
+| Bakery | Result | Source |
+|---|---|---|
+| 馬可先生 Mr. Mark | added. 馬可先生食品企業股份有限公司 (Tainan, Taiwan); 62 to 64 own stores, no franchise (2022 reports) | the official site's footer; [GVM 87644][st-gvm-mrmark] |
+| 一之軒 | links added (owner's URL) | the owner; [ctee][st-ctee-yizhixuan] |
+| 山崎麵包 Yamazaki | website added (owner's URL) | the owner |
+| 統一多拿滋 Mister Donut | added. A joint venture of 統一 and Duskin (Japan), since 2004 | [TVBS][st-tvbs-misterdonut] |
+| 多那之 Donutes | added. 多那之國際股份有限公司, Taiwan, public company since 2024-05; about 50 stores, 80% in central and southern Taiwan | [bnext 67821][st-bnext-donutes]; [Want Rich 2024-08][st-wantrich-donutes] |
+| 樂田麵包 | added, no URL found. Founded 2009 in Taipei; 26 stores in 2025-08 (15 at MRT stations) | [食力 6971116034][st-foodnext-letian] |
+| 起士公爵 | added, no URL found. A Tainan brand, 15 years old in 2025; company not found | [vocus][st-vocus-duke] (a blog: not verified) |
+| 85度C | moved from "owner decides" to kept (section 6.6.0) | as before |
+| 可頌坊 Croissants de France | **left out**: its regional and China headquarters are in Shanghai (rule part 2: judged by its headquarters) | [Tribal Brands Asia][st-tribal-cdf] (a third-party profile, 2020: not verified now) |
+| 原麥山丘 | **left out**: the stores found are in Beijing; no store in Taiwan found | [Dianping][st-dianping-ymsq] |
+| 不二家 | **left out**: in Taiwan it is not one chain. Several separate shops used the name (彰化 不二坊, 高雄 不二緻果); none is linked to Fujiya of Japan | [uptogo][st-uptogo-fujiya] |
+| 聖瑪莉, 吳寶春, 亞尼克 | kept, as before | as before |
 
 ### 6.6 The store list
 
-Researched on 2026-12-10, for the owner's review (open question Q17). "Not verified" means
+Researched on 2026-12-10, for the owner's review; the owner answered Q17 with the rule of
+section 6.1, and the list was checked again against it the same day. "Not verified" means
 the research found no source, or the site refused an automated check (HTTP 403 or a browser
 check page). The plan's content task checks every link again by hand before T1 ships.
+
+#### 6.6.0 The rule, store by store (Q17, third round)
+
+"In" means the template has the store. "Out" means it does not; a household may add it.
+"Part 1" and "part 2" are the two parts of the rule in section 6.1.
+
+| Store | Parent, and where it is run from | Result |
+|---|---|---|
+| 屈臣氏 Watsons | A.S. Watson Group, head office Watson House, Fo Tan, Hong Kong. CK Hutchison (Hong Kong) about 75%, Temasek (Singapore) 24.95% since 2014 | **out** (part 1: a Hong Kong parent and global head office) |
+| city'super | City Super Group, Hong Kong; 65% bought in 2021 by a group led by China Resources (a PRC state group) | **out** (part 1, for both reasons) |
+| IKEA | IKEA's global headquarters are in Europe (Inter IKEA, the Netherlands; not checked again here). The Taiwan stores are run by DFI Retail Group (Jardine Matheson group, Hong Kong based) as a franchise; DFI runs IKEA in Hong Kong, Macau, Taiwan and Indonesia | **in** (part 2, the owner's own example). Open question Q24 asks the owner to confirm, because the franchisee itself is Hong Kong based |
+| 85度C | 美食-KY: a Cayman Islands company listed in Taiwan (2723), founded and chaired by 吳政學 of Taiwan. The largest holders were companies led by 吳政學 (22.95%, 8.28%) and 吳政學 himself (14.50%; the date of these numbers is not known). Mainland China was 30% of revenue in 2025-12, after it closed many mainland stores | **in** (no China owner found; run from Taiwan). The current shareholder list was not checked |
+| the 統一 group (7-ELEVEN, 萬家福, 樂家康, Mia C'bon, 聖德科斯, 康是美, PChome, Yahoo購物中心, 統一多拿滋) | 統一企業, Taiwan. It has a mainland business (統一中控, listed in Hong Kong), but that is a subsidiary, not a parent or shareholder of the Taiwan companies | **in** |
+| Costco, Coupang | US parents (Costco Wholesale; Coupang Inc., NYSE, head office Seattle) | **in** |
+| FamilyMart, LOPIA, NITORI, MUJI, DAISO, Matsumoto Kiyoshi, Yamazaki | Japanese parents or partners | **in** |
+| every other kept store (PX Mart, 大全聯, Simple Mart, OK mart, Hi-Life, a.mart, 楓康, POYA, 大樹, 杏一, 丁丁, 日藥本舖, HOLA / 特力屋, momo, the bakeries and food makers) | Taiwan owners, as listed in 6.6.1 | **in** (some owners are not verified: see the table) |
+| 蝦皮購物 Shopee | Sea Ltd (Singapore); Tencent held 17.6% in 2025-03 | **out** (part 1: a major shareholder from China; the owner's example) |
+| 可頌坊 Croissants de France | regional and China headquarters in Shanghai | **out** (part 2) |
+
+**Store links that lead to a China-funded platform.** 楓康's only online ordering link is its
+Shopee shop, so its online-shop link stays empty (open question Q25). 愛買 also has a Shopee
+shop; the template uses its friDay shop instead (friDay is run by 遠傳, Far Eastern group,
+Taiwan).
 
 **Changes since the first list** (the first version of this design named stores that no
 longer exist under that name):
@@ -389,10 +436,10 @@ longer exist under that name):
 | supermarket | Uni-PROSPERiTY | 樂家康 | https://www.uni-prosperity.com.tw | https://online.uni-prosperity.com.tw | https://www.uni-prosperity.com.tw/stores/ | as 萬家福 | formerly Carrefour Market and 頂好 |
 | supermarket | Mia C'bon | Mia C'bon | https://www.miacbon.com.tw | not verified | not verified (a section of the site) | 統一 group, through 康達盛通 ([udn][st-udn-miacbon]) | |
 | supermarket | Simple Mart | 美廉社 | https://www.simplemart.com.tw (browser check page) | not verified | not verified | 三商家購 (2945), Mercuries group; to be renamed 眾聯投控 on 2027-01-01 ([bnext 93127][st-bnext-simplemart]) | share percentages not verified |
-| hypermarket | a.mart | 愛買 | no source found (amart.com.tw does not resolve) | not verified | not verified | Far Eastern group ([CNA][st-cna-amart]) | links left empty until found |
+| hypermarket | a.mart | 愛買 | https://www.fe-amart.com.tw (the owner's URL) | https://shopping.friday.tw/1/699.html (its friDay shop, linked from the official site) | https://www.fe-amart.com.tw/index.php/store | Far Eastern group ([CNA][st-cna-amart]) | not its Shopee shop (6.6.0) |
 | supermarket | LOPIA | LOPIA | no source found | none found | not verified | Japan, OIC Group. 統一超商 is buying 51% of the new LOPIA Taiwan retail company; close expected end of 2026, pending Fair Trade Commission approval ([bnext 90820][st-bnext-lopia]) | |
 | supermarket | Santa Cruz | 聖德科斯 | https://www.santacruz.com.tw | https://shop.santacruz.com.tw | https://www.santacruz.com.tw/contact/store | 統一有機, 統一 group ([GVM 7792][st-gvm-santacruz]) | organic |
-| supermarket | – (no EN name found) | 楓康超市 | no source found | none found | not verified | 興農股份有限公司 ([NOWnews][st-nownews-fengkang]) | about 50 stores in central Taiwan |
+| supermarket | – (no EN name found) | 楓康超市 | https://www.supermarket.com.tw (the owner's URL) | empty: its only online ordering is a Shopee shop (Q25) | https://www.supermarket.com.tw/store-locator | 興農股份有限公司 ([NOWnews][st-nownews-fengkang]) | about 50 stores in central Taiwan |
 | warehouse | Costco | 好市多 | https://www.costco.com.tw | https://www.costco.com.tw (the same site) | https://www.costco.com.tw/store-finder | Costco Wholesale (US), 100% since 2022 ([bnext 64278][st-bnext-costco]) | |
 | convenience | 7-ELEVEN | 統一超商 7-ELEVEN | https://www.7-11.com.tw | not verified | https://emap.pcsc.com.tw | 統一企業 group ([LTN][st-ltn-711]); the exact share not verified | 7net.com.tw is NOT theirs (it redirects to an Australian site) |
 | convenience | FamilyMart | 全家便利商店 | https://www.family.com.tw | https://www.family.com.tw/enterprise/mall/ (not loaded) | https://www.family.com.tw/Marketing/zh/Map | FamilyMart Japan 45.0%, 萬寶開發 19.4%, 光泉 5.3% ([IR deck 2025 Q1][st-family-ir]) | |
@@ -405,6 +452,7 @@ longer exist under that name):
 | drugstore | Norbel | 丁丁連鎖藥妝 | https://www.norbelbaby.com.tw | https://norbelbaby.cyberbiz.co | not verified | 諾貝兒 (6844); Qisda 佳世達 (Taiwan) over 40% ([bnext 78550][st-bnext-norbel]) | 106 stores in 2025-11 |
 | drugstore | Japan Medical | 日藥本舖 | https://www.jpmed.com.tw | https://www.jpmed.com.tw (the same site) | not verified | Taiwan founder; two articles name different founders ([GVM 69692][st-gvm-jpmed]) | not verified |
 | drugstore | Matsumoto Kiyoshi | 松本清 | no source found | none found | none found | Japan, MatsukiyoCocokara; partner 台隆 (MOU 2017, [Taipei Times][st-taipeitimes-mk]) | still operating: not verified |
+| home-goods | IKEA | IKEA宜家家居 | https://www.ikea.com.tw | https://www.ikea.com.tw (the same site) | https://www.ikea.com.tw/zh/store/index (not checked again) | run by DFI Retail Group as a franchise ([Progressive Grocer][st-pg-ikea]; [Inside Retail 2026-03][st-insideretail-dfi]) | in by rule part 2; Q24 |
 | home-goods | NITORI | 宜得利家居 | https://www.nitori.com.tw | https://www.nitori-net.tw | https://www.nitori.com.tw/service/store | Nitori, Japan; no source found for the Taiwan company | |
 | home-goods | HOLA / Test Rite | HOLA 和樂家居 / 特力屋 | https://www.hola.com.tw, https://www.trplus.com.tw | the same sites | https://www.hola.com.tw/store-finder (the trplus store finder gives 404) | 特力集團 (2908); 特力屋 on the emerging market (7867) ([bnext 84754][st-bnext-testrite]) | two brands: the plan decides one row or two |
 | home-goods | MUJI | 無印良品 | https://www.muji.tw (loads, content not checked; muji.com/tw did not load) | not verified | not verified | Ryohin Keikaku (Japan) bought back 統一超商's shares in 2013 ([Cardu][st-cardu-muji]) | |
@@ -412,8 +460,14 @@ longer exist under that name):
 | bakery | SUNMERRY | 聖瑪莉 | https://www.sunmerry.com.tw | https://www.sunmerry.com.tw (the same site) | https://www.sunmerry.com.tw/zh-TW/pages/locations | Taiwan; owner not verified | about 30 stores |
 | bakery | WUPAOCHUN | 吳寶春麥方店 | https://www.wupaochun.com | https://www.wupaochun.com/pages/e-shop | https://www.wupaochun.com/pages/retail-store | Taiwan; company not verified | |
 | bakery | Yannick | 亞尼克 | https://www.yannick.com.tw | https://www.yannick.com.tw/shop | https://www.yannick.com.tw/store | Taiwan, chair 吳宗恩; shares not verified | |
-| bakery | – (no EN name found) | 一之軒 | no source found | not verified | not verified | Taiwan, founder 廖明堅 ([ctee][st-ctee-yizhixuan]) | the owner asked for it; links left empty until found |
-| bakery | Yamazaki | 山崎麵包 | no source found | none | not verified | 台灣山崎股份有限公司; parent Yamazaki Baking, Japan (company registry) | **yamazaki.com.tw is another company (home goods). Do not use it** |
+| bakery | – (no EN name found) | 一之軒 | https://www.ijysheng.com (the owner's URL) | https://www.ijysheng.com (the same site: store pickup and delivery) | https://www.ijysheng.com/pages/store | Taiwan, founder 廖明堅 ([ctee][st-ctee-yizhixuan]) | |
+| bakery | Yamazaki | 山崎麵包 | https://www.yamazaki-bc.com.tw (the owner's URL; it shows a browser check page to a script) | not verified | not verified | 台灣山崎股份有限公司; parent Yamazaki Baking, Japan (company registry) | **yamazaki.com.tw is another company (home goods). Do not use it** |
+| bakery | Mr. Mark | 馬可先生 | https://www.mrmark.com.tw | https://www.minimark.com.tw (馬可健康購, linked from the official site) | https://www.mrmark.com.tw/index.php/contact/store | 馬可先生食品企業股份有限公司, Tainan (the site's footer); 62 to 64 own stores ([GVM 87644][st-gvm-mrmark]) | |
+| bakery | Mister Donut | 統一多拿滋 | https://www.misterdonut.com.tw | not verified | https://www.misterdonut.com.tw/List/門市情報-220 | 統一 and Duskin (Japan), since 2004 ([TVBS][st-tvbs-misterdonut]); shares not verified | |
+| bakery | Donutes | 多那之 | https://www.donutes.com.tw (group site; brand page https://www.donutes.com.tw/donutes/tw) | not verified | not verified | 多那之國際股份有限公司, Taiwan ([bnext 67821][st-bnext-donutes]; [Want Rich][st-wantrich-donutes]) | bakery and café |
+| bakery | – (no EN name found) | 樂田麵包 | no source found | none found | not verified | Taiwan, founded 2009 ([食力][st-foodnext-letian]); company not verified | url empty |
+| bakery | – (no EN name found) | 起士公爵 | no source found | none found | not verified | a Tainan brand; company not found ([vocus][st-vocus-duke], not verified) | url empty |
+| bakery | 85°C | 85度C | https://www.85cafe.com | not verified | https://www.85cafe.com/stores.php (not checked again) | 美食-KY (2723), chair 吳政學 ([Want Rich][st-wantrich-85c]; [udn][st-udn-85c]) | in by the rule (6.6.0) |
 | food-maker | I-Mei | 義美 | https://www.imeifoods.com.tw | https://www.imeifoods.com.tw (the same site) | https://www.imeifoods.com.tw/Page/A60A76C64DD0CFFF | Taiwan family business; no source found | |
 | food-maker | Hsin Tung Yang | 新東陽 | https://www.hty.com.tw | https://shopping.hty.com.tw | https://www.hty.com.tw/store.php | Taiwan; no source found | |
 | food-maker | Kuo Yuan Ye | 郭元益 | https://www.kuos.com | https://www.kuos.com (the same site) | not verified | Taiwan; no source found | |
@@ -438,25 +492,19 @@ Germany; Taiwan blocked Uber's purchase in 2024-12 and Uber ended the deal in 20
 | 大潤發 RT-Mart | the brand no longer exists in Taiwan (now 大全聯) | [bnext 83910][st-bnext-mega]; [INSIDE][st-inside-rt] |
 | 家樂福 Carrefour | the brand ended on 2026-06-30 (now 萬家福 / 樂家康) | [ctee][st-ctee-prosperity]; [ETtoday][st-ettoday-prosperity] |
 | 頂好 Wellcome, Jasons Market Place | renamed (樂家康, Mia C'bon) | [bnext 58039][st-bnext-jasons] |
+| 屈臣氏 Watsons | **Owner rule (Q17):** Hong Kong parent and global head office (6.6.0) | [udn money][st-udn-watsons]; [Temasek 2014][st-temasek-watson] |
+| city'super | **Owner rule (Q17):** Hong Kong parent, 65% held by a China Resources-led group (6.6.0). Site https://www.citysuper.com.tw | [Mingtiandi][st-mingtiandi-citysuper]; [Money Weekly][st-moneyweekly-citysuper] |
+| 可頌坊 Croissants de France | **Owner rule (Q17):** regional and China headquarters in Shanghai | [Tribal Brands Asia][st-tribal-cdf] |
+| 原麥山丘 | no store in Taiwan found (the stores found are in Beijing) | [Dianping][st-dianping-ymsq] |
+| 不二家 | not one chain in Taiwan | [uptogo][st-uptogo-fujiya] |
 | 胖達人 | after the 2013 flavouring scandal, 8 of its 18 stores closed and 8 changed owner; no proof that it operates now | [Business Today 2013][st-bt-panda]; [PTS][st-pts-panda] |
 | 統一 as a food maker | no own grocery stores (its retail is 7-ELEVEN and others) | – |
-| 馬可先生, 原麥山丘, 起士公爵, 不二家 | not researched enough: no official URL or owner verified. Can be added after a check | – |
 
 #### 6.6.3 The owner decides
 
-These are close to the rule, or the facts are not complete. The default is **left out until
-the owner says yes**, except where the row says otherwise.
-
-| Store | Facts | Source | Default |
-|---|---|---|---|
-| city'super (Taiwan) | **Closest to the rule.** In 2021 a group led by China Resources (華潤, a PRC state-owned group) bought 65% of the Hong Kong parent, City Super Group. An older report says the Taiwan company (遠東都會) was 65% Far Eastern and 35% City Super HK. The current Taiwan split is not verified. Site https://www.citysuper.com.tw, store list https://www.citysuper.com.tw/customerService/storeLocator | [Mingtiandi][st-mingtiandi-citysuper]; [Money Weekly][st-moneyweekly-citysuper]; [Herbert Smith Freehills][st-hsf-citysuper] (403) | left out |
-| 屈臣氏 Watsons | A.S. Watson: CK Hutchison (Hong Kong) about 75%, Temasek (Singapore) about 25%. No mainland PRC owner found. Site https://www.watsons.com.tw (403) | [udn money][st-udn-watsons] | owner decides (Hong Kong owner) |
-| IKEA Taiwan | a franchise run by Dairy Farm (now DFI Retail Group, part of Jardine Matheson, Hong Kong based) since 2002; not verified that DFI still runs it in 2026. Site https://www.ikea.com.tw, store list https://www.ikea.com.tw/zh/store/index | [Progressive Grocer][st-pg-ikea] | owner decides (Hong Kong operator) |
-| 85度C | parent 美食-KY (a Cayman Islands company, TWSE 2723, Taiwanese founder). Mainland China was 30% of revenue in December 2025 and 23% in mid-2026, with under 300 mainland stores. No PRC shareholder found, but the shareholder list was not checked. Site https://www.85cafe.com, store list https://www.85cafe.com/stores.php | [Want Rich][st-wantrich-85c]; [udn][st-udn-85c] (not loaded) | owner decides |
-| the 統一 group stores (7-ELEVEN, 萬家福, 樂家康, Mia C'bon, 聖德科斯, 康是美, PChome, Yahoo購物中心) | Taiwan owned. 統一 has a large mainland business through 統一中控 (listed in Hong Kong). No PRC owner of the Taiwan companies found | as in 6.6.1 | kept |
-
-The rule needs one decision from the owner: does a Hong Kong owner (Watsons, IKEA's
-operator) count? The research found no mainland PRC owner for either.
+Nothing is left here since the third round: the owner's rule (section 6.1) decided Watsons,
+city'super, IKEA and 85度C (section 6.6.0). Two smaller points are open questions: Q24
+(IKEA's Hong Kong franchisee) and Q25 (楓康's Shopee shop).
 
 ## 7. Phase 1: "Add from template"
 
@@ -1851,6 +1899,17 @@ Sources for section 6.6 (read on 2026-12-10; the official store sites are in the
 [st-wantrich-85c]: https://wantrich.chinatimes.com/news/20260109900537-420101
 [st-udn-85c]: https://udn.com/news/story/7241/9133293
 [st-ctee-yizhixuan]: https://www.ctee.com.tw/news/20250906700348-431207
+[st-gvm-mrmark]: https://www.gvm.com.tw/article/87644
+[st-tvbs-misterdonut]: https://news.tvbs.com.tw/life/2943800
+[st-bnext-donutes]: https://www.bnext.com.tw/article/67821/donutes-coffee-wang
+[st-wantrich-donutes]: https://wantrich.chinatimes.com/news/20240801900303-420101
+[st-foodnext-letian]: https://www.foodnext.net/news/industry/paper/6971116034
+[st-vocus-duke]: https://vocus.cc/article/68ee07d5fd8978000151f056
+[st-tribal-cdf]: https://bullseye.tribalbrandsasia.com/?p=2351
+[st-dianping-ymsq]: https://m.dianping.com/discovery/2159153354
+[st-uptogo-fujiya]: https://uptogo.com.tw/美食/不二家和不二緻果一樣嗎？/
+[st-temasek-watson]: https://www.temasek.com.sg/en/news-and-resources/news-room/news/2014/temasek-acquires-stake-in-a-s-watson
+[st-insideretail-dfi]: https://insideretail.asia/2026/03/05/why-dfi-group-has-simplified-its-empire-to-stay-competitive-in-asia/
 [st-bt-panda]: https://www.businesstoday.com.tw/article/category/80392/post/201308290031/
 [st-pts-panda]: https://news.pts.org.tw/article/263359
 [st-cna-pchome]: https://www.cna.com.tw/news/afe/202410230383.aspx
