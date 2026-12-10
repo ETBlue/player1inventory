@@ -1457,6 +1457,16 @@
       "search": "Search carts",
       "list": "Carts"
     },
+    "location": {
+      "hint": "Switch to another location",
+      "search": "Search locations",
+      "list": "Locations"
+    },
+    "settingsPage": {
+      "hint": "Switch to another settings page",
+      "search": "Search settings pages",
+      "list": "Settings pages"
+    },
     "empty": "No match",
     "current": "(current)"
   },

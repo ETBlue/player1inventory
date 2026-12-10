@@ -1404,3 +1404,65 @@ describe('location people page — Remove all items', () => {
     ).toBeNull()
   })
 })
+
+// The title is a switcher to the other location pages (owner request
+// 2026-12-10). Its rows are the rows Settings › Locations shows as links
+// (`canOpenLocationPage`): an owner or manager gets every location, "No
+// access" ones too (O24-A); a household member only where they hold a role.
+describe('location page — title switcher', () => {
+  const optionNames = () =>
+    screen
+      .getAllByRole('option')
+      .map((o) => o.textContent?.replace('(current)', '').trim())
+
+  it('household owner with no role anywhere sees every location in the title list', async () => {
+    const user = userEvent.setup()
+    // Given Olive, the owner, with No access to both locations
+    server.me = 'u-olive'
+    renderPage(KITCHEN)
+
+    // When Olive opens the title
+    await user.click(
+      await within(await main()).findByRole(
+        'button',
+        { name: 'my Kitchen' },
+        APP_LOAD_WAIT,
+      ),
+    )
+
+    // Then both locations are listed, names as stored
+    expect(optionNames()).toEqual(['my Kitchen', 'Garage'])
+  })
+
+  it('household member sees only the locations where they hold a role', async () => {
+    const user = userEvent.setup()
+    // Given Ola, a household member who organizes the Kitchen only
+    server.me = 'u-ola'
+    renderPage(KITCHEN)
+
+    await user.click(
+      await within(await main()).findByRole(
+        'button',
+        { name: 'my Kitchen' },
+        APP_LOAD_WAIT,
+      ),
+    )
+
+    // Then the Garage, where Ola has no role, is not listed
+    expect(optionNames()).toEqual(['my Kitchen'])
+  })
+
+  it('user with no access to the location sees a plain title, not a switcher', async () => {
+    // Given Max, with no role on the Kitchen
+    server.me = 'u-max'
+    renderPage(KITCHEN)
+    const page = await main()
+    await within(page).findByText(
+      'You do not have access to the location of this page.',
+    )
+    // Then the heading is there, with no button in it
+    const heading = within(page).getByRole('heading', { level: 1 })
+    expect(heading).toHaveTextContent('Location')
+    expect(within(heading).queryByRole('button')).toBeNull()
+  })
+})

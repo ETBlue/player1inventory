@@ -1457,6 +1457,16 @@
       "search": "搜尋購物車",
       "list": "購物車"
     },
+    "location": {
+      "hint": "切換到其他據點",
+      "search": "搜尋據點",
+      "list": "據點"
+    },
+    "settingsPage": {
+      "hint": "切換到其他設定頁面",
+      "search": "搜尋設定頁面",
+      "list": "設定頁面"
+    },
     "empty": "沒有符合的項目",
     "current": "（目前）"
   },
