@@ -40,8 +40,8 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | merged (#604), not deployed |
 | G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | merged (#603), not deployed |
 | G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | merged (#605), not deployed |
-| G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | PR open |
-| G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | 🔲 |
+| G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | merged (#606), not deployed |
+| G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | PR open |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | 🔲 |
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | 🔲 |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
@@ -358,26 +358,26 @@ N1c.5, the other 5 fields of N1c.6 and the conversion part of N1c.7. N1c-2 start
 - [x] **N1c.3 Item links.** (N1c-1) `setItemNutrients(itemId, nutrients)` replaces the list,
   including `declined` rows; `requireCatalogIds` on the item; refs checked. Test in the same
   file. Mutation: keep old rows not in the new list → red.
-- [ ] **N1c.4 Merges and conversion.** (N1c-2) `mergeTags`, `mergeNutrients`,
+- [x] **N1c.4 Merges and conversion.** (N1c-2) `mergeTags`, `mergeNutrients`,
   `convertTagsToNutrients` (design 10.7, 10.8): one transaction each; at most 200 ids
   (`TOO_MANY_IDS`); `NUTRIENTS_CONVERTED` last. Tests `resolvers/merge-tags.resolver.test.ts`,
   `resolvers/convert-tags.resolver.test.ts`. Mutations: delete the tag before adding the item
   links, with a failing link write inside the transaction → the tag-still-exists test is red;
   skip `requireCatalogIds` in `mergeTags` (fixture of TWO households) → red; ignore "Keep my
   name" → red.
-- [ ] **N1c.5 Imports.** (N1c-2) `bulkCreateNutrientData`, `bulkUpsertNutrientData` (design 10.14):
+- [x] **N1c.5 Imports.** (N1c-2) `bulkCreateNutrientData`, `bulkUpsertNutrientData` (design 10.14):
   `requireCatalogRole(ctx, 'manager')` first (24 import mutations become 26); unknown
   built-in keys skipped and counted; `IMPORT` activity; publish in `finally`. Tests in
   `import-nutrients.resolver.test.ts` and the role gate in `import-role-gate.resolver.test.ts`.
   Mutation: refuse the batch on an unknown key → red.
-- [ ] **N1c.6 Guards.** (12 of 17 done in N1c-1; the merges, the conversion and the two
+- [x] **N1c.6 Guards.** (12 of 17 done in N1c-1; the merges, the conversion and the two
   imports in N1c-2) The 17 new fields in `publishes` (`CATALOG`), and
   `resolvers/nutrients-live-publish.resolver.test.ts` proves each publishes after the commit
   and a refused write publishes nothing. Mutation: publish inside the transaction → red.
-- [ ] **N1c.7 Real SQL.** (all but `convertTagsToNutrients` done in N1c-1) `e2e/tests/nutrients-api.spec.ts`: make, keep and restore a
+- [x] **N1c.7 Real SQL.** (all but `convertTagsToNutrients` done in N1c-1) `e2e/tests/nutrients-api.spec.ts`: make, keep and restore a
   household version; an own link; `setItemNutrients`; `convertTagsToNutrients` on two tags;
   read back. A transactional resolver no cloud spec reaches has never touched SQL.
-- [ ] **N1c.8 Docs.** (the writes of N1c-1 done; the 26 imports in N1c-2) Root `CLAUDE.md`, *Authorization*: the thirteen models of
+- [x] **N1c.8 Docs.** (the writes of N1c-1 done; the 26 imports in N1c-2) Root `CLAUDE.md`, *Authorization*: the thirteen models of
   `requireOwnRowOrUnclaimed`, the 26 imports, `requireReferenceKeys`; *A new model…*: the
   four new keys of `emptyHouseholdWhere`.
 - E2E: as N1b, plus `e2e/tests/settings/tags.spec.ts` (cloud: tags still work).
@@ -413,6 +413,33 @@ Notes for PR N1c-2 and N1d:
   exported from `nutrient.resolver.ts`.
 - `NUTRIENTS_CONVERTED` already exists in Prisma, GraphQL and the web sentences.
 - The cleanup spec now seeds all five reference models; keep it that way.
+
+**As built (PR N1c-2, 2026-12-11).** Where the code differs from the tasks and the design:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| design 10.7 `mergeNutrients(…): Nutrient!`, and "the answer lists" the `into` links that won | `MergeNutrientsResult { nutrient, keptLinks }`: one `Nutrient!` cannot list the links. A built-in `into` link (`b:<nutrient>><effect>`) wins too: an own link may not repeat it (`BUILT_IN_LINK_EXISTS`) |
+| design 10.7 `mergeNutrients` moves item links and effect links | it also moves the own CHILDREN of the merged rows under `intoRef` (built-in: `parentKey`), and refuses an `intoRef` under a merged row (`PARENT_CYCLE`). Of several merged rows on one item, the first in `fromIds` moves; an item that has `intoRef` keeps its own row |
+| design 10.7 `mergeTags`: "cycle check like `updateTag`" | `updateTag` has no cycle check. `mergeTags` refuses an `intoId` under a merged tag (`PARENT_CYCLE`); `intoId` in `fromIds` is ignored; the tags may be of different types |
+| design 10.8 `TagConversionAction { CONVERT OWN KEEP DELETE }` | lower case (`convert own keep delete`), like every other enum of `nutrient.graphql`. `names` with `convert` is allowed only for a BUILT-IN nutrient ("Keep my name"); for an own one rename the row. A `delete` of a tag that has items is skipped (in `skipped`), not refused |
+| design 10.8 "per CONVERT or OWN row, add the links, then remove the item tag links, then delete the tag" | the tag delete removes its `ItemTag` rows by ON DELETE CASCADE (and orphans its children by SET NULL), so there is no separate step. The item ids are read BEFORE the delete; that order is what the mutation check pins |
+| design 10.8 "Keep my name" writes a version "with only the names replaced" | an existing version keeps its description and links, and its `baseRev` |
+| design 10.6 activity `{ converted, deleted }` | `{ converted, created, deleted }`; no row when nothing changed |
+| design 10.7 `ImportResult!`; plan N1c.5 "`IMPORT` activity" | `NutrientImportResult` (rows written per model, `skipped`, `unknownKeys`). No `ImportResult` type exists. The imports write NO activity row: an import's one `IMPORT` row comes from the web's `recordImport`, as for every import. `ImportCountsInput` has no nutrient count yet (see the notes below) |
+| plan N1c.5 "publish in `finally`" | in `finally`, but only after the ONE transaction committed and only when a row was written: a rolled-back call changed nothing |
+| the imports | an id is checked with `requireOwnRowOrUnclaimed` (another household's id refuses the call); a version is found by (household, kind, key) and an own link by its ends, so a file id that differs from the stored row's replaces the stored row (`replace`) under the stored id. A `parentRef` may name a row LATER in the file. A unit, basis or amount that is not valid is dropped (null), not refused |
+| `referenceOverrideForWrite` | an `{ forImport }` option: drops a broken link; when EVERY link of the file was dropped, the built-in links stay (an empty list would read as "no sources") |
+| plan N1c.4 mutation "delete the tag before adding the item links, with a failing link write inside the transaction" | two tests: the read-before-delete order (the item lost its link) and the transaction (the SECOND link write fails). A failure on the FIRST write could not tell a transaction from none: nothing was written yet either way |
+
+Notes for PR N1d and N2:
+
+- `ImportCountsInput` (`recordImport`) has no key for the nutrient models. N2 (backups)
+  should add optional counts (adding an optional input field is safe), or send them in an
+  existing one.
+- A converted tag whose item already has a `declined` row for that nutrient keeps the
+  `declined` row (`createMany` with `skipDuplicates`). N4 may want "convert" to turn it into
+  `contains`.
+- The imports check a parent loop only inside the file, not through stored rows.
 
 ## PR N1d — MCP for nutrients (release G)
 

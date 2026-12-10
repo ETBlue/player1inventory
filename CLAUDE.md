@@ -180,8 +180,9 @@ deployed to production (2026-11-23, release #403, merge `16929909`).
 - `removeItemFromLocation` needs `organizer`. `bulkUpdateItems` asks `member` for a call
   with ONLY location fields (the five `stock` keys); any catalog field asks `manager`; the
   `stock` location always asks `participant`.
-- Imports: all 24 bulk import mutations start with `requireCatalogRole(ctx, 'manager')`
-  (22, plus the two note imports of notes PR 3);
+- Imports: all 26 bulk import mutations start with `requireCatalogRole(ctx, 'manager')`
+  (22, plus the two note imports of notes PR 3, plus `bulkCreateNutrientData` and
+  `bulkUpsertNutrientData` of catalog templates plan PR N1c-2);
   `clearAllData` asks `owner`. The target household is the household the person acts in;
   there is no household argument (decision T71). `importCheck` is a convenience, not a
   guard (T2). An attached id that does not resolve is SKIPPED, not refused; a shelf drops
@@ -328,8 +329,21 @@ All six PRs are deployed (the last ones in release #476).
   and a restore record `REFERENCE_OVERRIDDEN` / `REFERENCE_RESTORED` (migration
   `20261216000000_add_reference_activity`, which also adds `NUTRIENTS_CONVERTED` for PR
   N1c-2). Write tests use `src/test/referenceWorld.ts` (the world, `Item`, own `Nutrient`
-  and `Effect`, `referenceFake`, and the cascades of a nutrient or effect delete). The
-  merges, the tag conversion and the two nutrient imports come in PR N1c-2.
+  and `Effect`, `referenceFake`, and the cascades of a nutrient or effect delete).
+- **The merges, the tag conversion and the nutrient imports** (plan PR N1c-2). `mergeTags`,
+  `mergeNutrients` and `convertTagsToNutrients` (`resolvers/referenceMerge.resolver.ts`)
+  ask `manager`, check every id with `requireCatalogIds` BEFORE their ONE transaction (at
+  most 200 ids, `TOO_MANY_IDS`; a merge into a child of a merged row is `PARENT_CYCLE`),
+  and publish `CATALOG` after it, only when something changed. The conversion reads a
+  tag's items BEFORE it deletes the tag (the delete takes the `ItemTag` rows), writes "Keep
+  my name" as a household version through `referenceOverrideForWrite`, and records ONE
+  `NUTRIENTS_CONVERTED` row last. The two imports (`resolvers/nutrientImport.resolver.ts`,
+  input `NutrientDataInput`) write the five models in one transaction: a taken id or key is
+  skipped (`skip`) or replaced (`replace`), an unknown built-in key is skipped and counted
+  (`unknownKeys`), an attached id that does not resolve is skipped, a broken link is
+  dropped, another household's id refuses the call (`requireOwnRowOrUnclaimed`). They write
+  no activity row (`recordImport` does). Tests use `referenceWorld`, which since N1c-2 also
+  holds `Tag` and `ItemTag` (`referenceFake`).
 
 ## Notes (cloud)
 
