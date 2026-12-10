@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BulkUpdateItemsBatchInput } from '@/db/operations'
+import { isComposingKey } from '@/lib/submitShortcut'
 import type { PantryItem } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
 import { useActiveLocationRights } from './useActiveLocationRights'
@@ -94,7 +95,8 @@ export function usePantryBulkEdit(pickable: readonly PantryItem[]) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       // Used by a dialog, a menu or the search text, or ends an IME input
-      if (event.defaultPrevented || event.isComposing) return
+      // (`isComposingKey`: also Safari's keyCode 229)
+      if (event.defaultPrevented || isComposingKey(event)) return
       cancel()
     }
     document.addEventListener('keydown', onKeyDown)

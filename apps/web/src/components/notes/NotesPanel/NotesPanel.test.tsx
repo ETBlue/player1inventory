@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -72,6 +72,19 @@ describe('NotesPanel', () => {
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Open notes' })).toHaveFocus()
+  })
+
+  it('an Escape that ends an IME composition does not close it', async () => {
+    // A field in the panel that does not stop the key itself must not lose
+    // the panel to the IME's Escape (isComposing, or Safari's keyCode 229)
+    render(<Harness />)
+    await userEvent.click(screen.getByRole('button', { name: 'Open notes' }))
+    const panel = screen.getByRole('region', { name: 'Notes' })
+
+    fireEvent.keyDown(panel, { key: 'Escape', isComposing: true })
+    fireEvent.keyDown(panel, { key: 'Escape', keyCode: 229 })
+
+    expect(screen.getByRole('region', { name: 'Notes' })).toBeInTheDocument()
   })
 
   it('user can close the top bar panel by clicking the page behind it', async () => {
