@@ -1,12 +1,4 @@
-import {
-  displayName,
-  getCurrentQuantity,
-  isBeingBought,
-  isStockStale,
-  type LocalizedNames,
-  parseCartId,
-  shoppingNeedOf,
-} from '@p1i/types'
+import { displayName, isBeingBought, isStockStale, type LocalizedNames, parseCartId } from '@p1i/types'
 import { CARTS, HOUSEHOLD, ITEM_STOCKS, ITEMS, LOCATION_NOTES, LOCATIONS, VENDORS } from '../documents.js'
 import {
   allowedLocations,
@@ -19,6 +11,7 @@ import {
   type ItemTagsAndLinks,
   tagsAndLinks,
   type LocationRow,
+  type NeedStatus,
   type NoteAnswer,
   type NoteQueryRow,
   namesMap,
@@ -28,11 +21,30 @@ import {
   pickLocation,
   placeRef,
   type QueryRunner,
+  type StockQueryRow,
+  stockNeedOf,
   ToolError,
   unitNames,
   type VendorRef,
   type VendorWithDescription,
 } from '../shared.js'
+import { EFFECTS, ITEMS_BY_EFFECT, NUTRIENTS } from '../documents.js'
+import {
+  type EffectDirection,
+  type EffectsQueryResult,
+  type EvidenceLevel,
+  type NutrientsQueryResult,
+  type ReferenceNames,
+  referenceNamesOf,
+} from '../nutrientShapes.js'
+import {
+  checkPicks,
+  type EffectPickInput,
+  type ItemsByEffectRow,
+  type PickAnswer,
+  pickAnswersOf,
+  picksVariable,
+} from './getItemsByEffect.js'
 import { type VendorQueryRow, vendorRefs, vendorsWithDescription } from './listVendors.js'
 
 // The `get_shopping_needs` tool (MCP plan PR 2b, task 2b.5; design 9.5).
@@ -84,22 +96,18 @@ import { type VendorQueryRow, vendorRefs, vendorsWithDescription } from './listV
 export const FRESH_WITHIN_HOURS_MIN = 1
 export const FRESH_WITHIN_HOURS_MAX = 8760
 
+export type { NeedStatus, StockQueryRow }
+
 export interface GetShoppingNeedsInput {
   locationId?: string
   vendorId?: string
   freshWithinHours?: number
-}
-
-/** A stock row as `documents.ts` selects it. */
-export interface StockQueryRow {
-  id: string
-  itemId: string
-  targetQuantity: number
-  refillThreshold: number
-  packedQuantity: number
-  unpackedQuantity: number
-  isActive: boolean
-  lastCheckedAt: string | null
+  /**
+   * Effect picks (catalog templates plan PR N1d, design 10.14): keep only the
+   * needs of items an effect pick matches, and list the "both ways" items
+   * apart. The same picks as `get_items_by_effect`.
+   */
+  effects?: EffectPickInput[]
 }
 
 /**
@@ -111,8 +119,6 @@ export interface CartShare extends CartRowOrigin {
   vendor: VendorRef | null
   quantity: number
 }
-
-export type NeedStatus = 'below_refill' | 'at_refill' | 'ok'
 
 export interface NeedLine extends ItemTagsAndLinks {
   itemId: string
@@ -231,21 +237,15 @@ export function shapeShoppingNeeds(
   }
 
   function line(stock: Omit<StockQueryRow, 'id'>, item: ItemQueryRow): NeedLine {
-    const joined = {
-      ...stock,
-      targetUnit: item.targetUnit === 'measurement' ? ('measurement' as const) : ('package' as const),
-      measurementUnit: item.measurementUnit ?? undefined,
-      amountPerPackage: item.amountPerPackage ?? undefined,
-      consumeAmount: item.consumeAmount,
-    }
+    const { status, onHand } = stockNeedOf(stock, item)
     const lastChecked = stock.lastCheckedAt === null ? null : new Date(stock.lastCheckedAt)
     return {
       itemId: item.id,
       names: namesMap(item.names),
       description: item.description ?? null,
       ...tagsAndLinks(item),
-      status: shoppingNeedOf(joined) ?? 'ok',
-      onHand: getCurrentQuantity(joined),
+      status,
+      onHand,
       refillThreshold: stock.refillThreshold,
       target: stock.targetQuantity,
       unit: unitNames(item),
@@ -294,11 +294,107 @@ export function shapeShoppingNeeds(
   }
 }
 
+// ── With `effects` (catalog templates plan PR N1d; design 10.14) ──
+//
+// The server sorts the items into `main` and `bothWays` (`itemsByEffect`,
+// through `effectGroupsOf`); this only keeps the lines of those items:
+//
+// - every list of the answer (`needs`, or the three vendor groups) keeps the
+//   lines of `main` items, each with `effects` (the picks that matched, with
+//   their links);
+// - `bothWays` holds the lines of the "both ways" items in the same shape
+//   (a list, or the three vendor groups), each with BOTH sides named;
+// - `effectPicks` echoes the picks with the effect names; `leftOutByEffects`
+//   counts the lines no pick matched.
+
+/** A need line with the effect picks that matched its item. */
+export interface EffectNeedLine extends NeedLine {
+  effects: PickAnswer[]
+}
+
+export interface EffectPickEcho {
+  effectRef: string
+  effectNames: LocalizedNames
+  direction: EffectDirection
+  minEvidence: EvidenceLevel | null
+}
+
+interface EffectCommon {
+  effectPicks: EffectPickEcho[]
+  leftOutByEffects: number
+}
+
+export type ShoppingNeedsByEffectAnswer =
+  | (Common & EffectCommon & { needs: EffectNeedLine[]; bothWays: EffectNeedLine[] })
+  | (Common &
+      EffectCommon & {
+        vendor: VendorWithDescription
+        cartNote: NoteAnswer | null
+        inThisCart: EffectNeedLine[]
+        lowSoldHereNotInCart: EffectNeedLine[]
+        lowNoVendorSet: EffectNeedLine[]
+        bothWays: {
+          inThisCart: EffectNeedLine[]
+          lowSoldHereNotInCart: EffectNeedLine[]
+          lowNoVendorSet: EffectNeedLine[]
+        }
+      })
+
+/**
+ * Splits an answer by the server's effect groups. Pure. An item in neither
+ * group is left out (and counted). It never decides a group itself.
+ */
+export function applyEffectPicks(
+  answer: GetShoppingNeedsAnswer,
+  byEffect: ItemsByEffectRow,
+  names: ReferenceNames,
+  picks: readonly EffectPickInput[],
+): ShoppingNeedsByEffectAnswer {
+  const mainOf = new Map(byEffect.main.map((row) => [row.item.id, pickAnswersOf(row, names)]))
+  const bothOf = new Map(byEffect.bothWays.map((row) => [row.item.id, pickAnswersOf(row, names)]))
+  let leftOut = 0
+  const split = (lines: NeedLine[]) => {
+    const main: EffectNeedLine[] = []
+    const both: EffectNeedLine[] = []
+    for (const line of lines) {
+      const asMain = mainOf.get(line.itemId)
+      const asBoth = bothOf.get(line.itemId)
+      if (asMain) main.push({ ...line, effects: asMain })
+      else if (asBoth) both.push({ ...line, effects: asBoth })
+      else leftOut += 1
+    }
+    return { main, both }
+  }
+  const effectPicks = picks.map((pick) => ({
+    effectRef: pick.effectRef,
+    effectNames: names.effect(pick.effectRef),
+    direction: pick.direction,
+    minEvidence: pick.minEvidence ?? null,
+  }))
+
+  if ('needs' in answer) {
+    const { main, both } = split(answer.needs)
+    return { ...answer, needs: main, bothWays: both, effectPicks, leftOutByEffects: leftOut }
+  }
+  const cart = split(answer.inThisCart)
+  const soldHere = split(answer.lowSoldHereNotInCart)
+  const noVendor = split(answer.lowNoVendorSet)
+  return {
+    ...answer,
+    inThisCart: cart.main,
+    lowSoldHereNotInCart: soldHere.main,
+    lowNoVendorSet: noVendor.main,
+    bothWays: { inThisCart: cart.both, lowSoldHereNotInCart: soldHere.both, lowNoVendorSet: noVendor.both },
+    effectPicks,
+    leftOutByEffects: leftOut,
+  }
+}
+
 export async function getShoppingNeeds(
   query: QueryRunner,
   input: GetShoppingNeedsInput,
   now: Date = new Date(),
-): Promise<GetShoppingNeedsAnswer> {
+): Promise<GetShoppingNeedsAnswer | ShoppingNeedsByEffectAnswer> {
   const [{ household }, { locations }] = await Promise.all([
     query<{ household: HouseholdRow }>(HOUSEHOLD),
     query<{ locations: LocationRow[] }>(LOCATIONS),
@@ -313,9 +409,22 @@ export async function getShoppingNeeds(
     query<CartsQueryResult>(CARTS),
     query<{ locationNotes: NoteQueryRow[] }>(LOCATION_NOTES, { locationId: location.id }),
   ])
-  return shapeShoppingNeeds(
+  const answer = shapeShoppingNeeds(
     { household, locations, stocks: itemStocks, items, vendors, carts, notes: locationNotes },
     { ...input, locationId: location.id },
     now,
   )
+  if (!input.effects) return answer
+
+  const [nutrients, effects] = await Promise.all([
+    query<NutrientsQueryResult>(NUTRIENTS),
+    query<EffectsQueryResult>(EFFECTS),
+  ])
+  checkPicks(input.effects, effects)
+  // No `locationId`: the stock comes from `itemStocks` above, so the
+  // effect query reads no location.
+  const { itemsByEffect } = await query<{ itemsByEffect: ItemsByEffectRow }>(ITEMS_BY_EFFECT, {
+    picks: picksVariable(input.effects),
+  })
+  return applyEffectPicks(answer, itemsByEffect, referenceNamesOf(nutrients.nutrients, effects.effects), input.effects)
 }

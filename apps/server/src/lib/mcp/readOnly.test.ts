@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { Kind } from 'graphql'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -87,6 +88,27 @@ vi.mock('../prisma.js', async () => {
         createdAt: T,
         updatedAt: T,
       },
+      // Catalog templates plan PR N1d: an item with nutrients both ways
+      // (EPA and DHA lowers inflammation, the own Histamine raises it). Both
+      // names, so list_missing_names does not list it.
+      {
+        id: 'yogurt',
+        householdId: 'hh_a',
+        name: 'Yogurt',
+        names: { en: 'Yogurt', tw: '優格' },
+        packageUnit: 'cup',
+        packageUnitNames: { en: 'cup', tw: '杯' },
+        measurementUnit: null,
+        measurementUnitNames: {},
+        amountPerPackage: null,
+        targetUnit: 'package',
+        consumeAmount: 1,
+        consumable: true,
+        expirationMode: 'disabled',
+        links: [],
+        createdAt: T,
+        updatedAt: T,
+      },
     ],
     relations: (row) => ({
       tags: row.id === 'milk' ? [{ itemId: 'milk', tagId: 't_dairy' }] : [],
@@ -105,7 +127,36 @@ vi.mock('../prisma.js', async () => {
     scope: 'householdId',
     rows: [{ id: 't_dairy', householdId: 'hh_a', name: 'Dairy', names: { en: 'Dairy' }, typeId: 'tt_food', parentId: null }],
   })
-  const nutrientRows = createOwnedRowFake<Row>({ model: 'Nutrient', scope: 'householdId', rows: [] })
+  const nutrientRows = createOwnedRowFake<Row>({
+    model: 'Nutrient',
+    scope: 'householdId',
+    rows: [
+      {
+        id: 'nut_h',
+        householdId: 'hh_a',
+        names: { en: 'Histamine', tw: '組織胺' },
+        description: 'We avoid it',
+        parentKey: null,
+        parentId: null,
+        limits: {},
+        links: [],
+      },
+    ],
+  })
+  // The nutrient tools (catalog templates plan PR N1d): the reference fake,
+  // with an own link that RAISES inflammation (no built-in link does), Milk
+  // with EPA and DHA (high) and a DECLINED calcium row, Yogurt both ways.
+  const { createReferenceFake } = await import('../../test/referenceFake.js')
+  const reference = createReferenceFake({ items: () => item.state.rows as { id: string; householdId: string }[] })
+  await reference.client.nutrientEffect.create({
+    data: { id: 'ne_h', householdId: 'hh_a', nutrientId: 'nut_h', effectKey: 'inflammation', direction: 'raises' },
+  })
+  await reference.client.itemNutrient.create({
+    data: { itemId: 'milk', nutrientKey: 'epa-dha', level: 'high', amount: 0.3, unit: 'g', basis: '100mL' },
+  })
+  await reference.client.itemNutrient.create({ data: { itemId: 'milk', nutrientKey: 'calcium', level: 'declined' } })
+  await reference.client.itemNutrient.create({ data: { itemId: 'yogurt', nutrientKey: 'epa-dha' } })
+  await reference.client.itemNutrient.create({ data: { itemId: 'yogurt', nutrientId: 'nut_h' } })
   const effectRows = createOwnedRowFake<Row>({ model: 'Effect', scope: 'householdId', rows: [] })
   const nameSuggestions = createNameSuggestionFake([
     {
@@ -165,8 +216,9 @@ vi.mock('../prisma.js', async () => {
     shelf: emptyList,
     nutrient: nutrientRows.client,
     effect: effectRows.client,
-    referenceOverride: emptyList,
-    nutrientEffect: emptyList,
+    referenceOverride: reference.client.referenceOverride,
+    nutrientEffect: reference.client.nutrientEffect,
+    itemNutrient: reference.client.itemNutrient,
     nameSuggestion: nameSuggestions.client,
   }
 
@@ -203,6 +255,7 @@ vi.mock('../prisma.js', async () => {
 
 import { prisma } from '../prisma.js'
 import * as documents from './documents.js'
+import { createExecutableSchema } from '../../schema/executableSchema.js'
 import { createMcpWebHandler } from './handler.js'
 import { authInfoOf, rpcBody, rpcRequest } from '../../test/mcpRpc.js'
 
@@ -218,12 +271,24 @@ describe('every MCP document', () => {
     // Six documents on 2026-12-07, seven since notes PR 4, nine since catalog
     // templates plan PR M1; the count only proves the loop ran. The new
     // documents must be among them.
-    expect(all.length).toBeGreaterThanOrEqual(9)
-    expect(all.map(([name]) => name)).toEqual(expect.arrayContaining(['LOCATION_NOTES', 'TAGS', 'CATALOG_NAMES']))
+    // Twelve since catalog templates plan PR N1d.
+    expect(all.length).toBeGreaterThanOrEqual(12)
+    expect(all.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['LOCATION_NOTES', 'TAGS', 'CATALOG_NAMES', 'NUTRIENTS', 'EFFECTS', 'ITEMS_BY_EFFECT']),
+    )
     for (const [name, document] of all) {
       const operations = document.definitions.filter((d) => d.kind === Kind.OPERATION_DEFINITION)
       expect(operations.length, name).toBeGreaterThan(0)
       for (const op of operations) expect(op.operation, name).toBe('query')
+    }
+  })
+  it('each one is valid against the schema (catalog templates plan PR N1d)', () => {
+    // `runQuery` validates before it runs, so a typo fails the tool call; this
+    // finds it before any tool runs. The CommonJS `graphql`, as in runQuery.ts.
+    const { validate } = createRequire(import.meta.url)('graphql') as typeof import('graphql')
+    const schema = createExecutableSchema()
+    for (const [name, document] of Object.entries(documents)) {
+      expect(validate(schema, document).map((e) => e.message), name).toEqual([])
     }
   })
 })
@@ -293,6 +358,56 @@ describe('each MCP tool, against a Prisma client whose writes throw', () => {
           { kind: 'tag', targetId: 't_dairy', field: 'names', lang: 'tw', names: { en: 'Dairy' }, pending: true },
         ])
         expect(r.nextCursor).toBeNull()
+      },
+    ],
+    // ── Catalog templates plan PR N1d: through the real `nutrients`,
+    // `effects`, `itemsByEffect` and `Item.nutrients` resolvers. ──
+    [
+      'list_nutrients',
+      {},
+      (r: Record<string, unknown>) => {
+        const rows = r.nutrients as { ref: string; origin: string; effects: { ref: string; direction: string }[] }[]
+        expect(rows.find((n) => n.ref === 'b:epa-dha')?.effects).toEqual(
+          expect.arrayContaining([expect.objectContaining({ ref: 'b:epa-dha>inflammation', direction: 'lowers' })]),
+        )
+        expect(rows.find((n) => n.ref === 'h:nut_h')).toMatchObject({
+          origin: 'own',
+          effects: [{ ref: 'h:ne_h', direction: 'raises', evidence: 'household' }],
+        })
+        expect(r.referenceVersion).toBe(1)
+      },
+    ],
+    [
+      'list_effects',
+      {},
+      (r: Record<string, unknown>) => {
+        const rows = r.effects as { ref: string; raises: { nutrientRef: string }[] }[]
+        expect(rows.find((e) => e.ref === 'b:inflammation')?.raises.map((l) => l.nutrientRef)).toEqual(['h:nut_h'])
+      },
+    ],
+    [
+      'get_items_by_effect',
+      { picks: [{ effectRef: 'b:inflammation', direction: 'lowers' }], locationId: 'loc_home' },
+      (r: Record<string, unknown>) => {
+        // The server's groups (`effectGroupsOf`): Milk only lowers, Yogurt goes both ways.
+        const main = r.main as { itemId: string; nutrients: { nutrientRef: string }[]; stock: unknown }[]
+        const both = r.bothWays as { itemId: string; effects: { raises: { nutrient: { names: unknown } }[] }[] }[]
+        expect(main.map((i) => i.itemId)).toEqual(['milk'])
+        expect(both.map((i) => i.itemId)).toEqual(['yogurt'])
+        expect(both[0]?.effects[0]?.raises[0]?.nutrient.names).toEqual({ en: 'Histamine', tw: '組織胺' })
+        // The declined calcium row is not listed.
+        expect(main[0]?.nutrients.map((n) => n.nutrientRef)).toEqual(['b:epa-dha'])
+        expect(main[0]?.stock).toMatchObject({ target: 3, refillThreshold: 1 })
+        expect(r.counts).toMatchObject({ bothWays: 1, hidden: 0 })
+      },
+    ],
+    [
+      'get_shopping_needs',
+      { vendorId: 'v_costco', effects: [{ effectRef: 'b:inflammation', direction: 'lowers' }] },
+      (r: Record<string, unknown>) => {
+        expect((r.inThisCart as { itemId: string }[]).map((l) => l.itemId)).toEqual(['milk'])
+        expect(r.bothWays).toEqual({ inThisCart: [], lowSoldHereNotInCart: [], lowNoVendorSet: [] })
+        expect(JSON.stringify(r.inThisCart)).toContain('"nutrients":[{"nutrientRef":"b:epa-dha","level":"high"')
       },
     ],
   ])('%s answers and writes nothing', async (name, args, check) => {

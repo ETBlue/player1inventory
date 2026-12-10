@@ -1,5 +1,5 @@
 import type { DocumentNode } from 'graphql'
-import { fromNamePairs, type LocalizedNames, linkKindOf } from '@p1i/types'
+import { fromNamePairs, getCurrentQuantity, type LocalizedNames, linkKindOf, shoppingNeedOf } from '@p1i/types'
 
 // What the four MCP tools share (MCP plan PR 2b, task 2b.5; design
 // docs/global/mcp/2026-12-06-mcp-shopping-design.md, sections 9.4 and 9.5).
@@ -181,24 +181,86 @@ export interface ItemQueryRow extends UnitFields {
   /** Optional for small test fixtures; the query selects both (catalog templates plan PR M1). */
   tagIds?: string[] | null
   links?: { url: string; kind: string | null }[] | null
+  /** Optional for small test fixtures; the query selects it (catalog templates plan PR N1d). */
+  nutrients?: ItemNutrientQueryRow[] | null
 }
 
-/** An item's tags and links in a tool answer (catalog templates design 9.5). */
+/** One `ItemNutrient` of an item, as `documents.ts` selects it. */
+export interface ItemNutrientQueryRow {
+  nutrientRef: string
+  level: 'contains' | 'high' | 'declined'
+  amount: number | null
+  unit: string | null
+  basis: string | null
+  links: { url: string; kind: string | null }[]
+}
+
+/** A link in a tool answer: always with a kind. */
+export interface LinkAnswer {
+  url: string
+  kind: string
+}
+
+/**
+ * Each link with its kind (`wikidata`, `fdc`, ...). A stored link may have no
+ * kind (the web reads it from the host), so a missing kind is read here with
+ * `linkKindOf`: `other` for a host it does not know.
+ */
+export function linkAnswers(links: readonly { url: string; kind: string | null }[] | null | undefined): LinkAnswer[] {
+  return (links ?? []).map((link) => ({ url: link.url, kind: link.kind ?? linkKindOf(link.url) }))
+}
+
+/**
+ * An item's tags, links and nutrients in a tool answer (catalog templates
+ * design 9.5 and 10.14).
+ */
 export interface ItemTagsAndLinks {
   tagIds: string[]
+  links: LinkAnswer[]
   /**
-   * Each link with its kind (`wikidata`, `fdc`, ...). A stored link may have no
-   * kind (the web reads it from the host), so a missing kind is read here with
-   * `linkKindOf`: `other` for a host it does not know.
+   * The item's nutrients (catalog templates plan PR N1d): the nutrient's ref
+   * (`b:<key>` built-in, `h:<id>` the household's own; names in
+   * list_nutrients), `contains` or `high`, the amount per 100 g or 100 mL when
+   * known, and the sources. A `declined` row ("this food does not have it",
+   * a refused suggestion) is never listed.
    */
-  links: { url: string; kind: string }[]
+  nutrients: ItemNutrientAnswer[]
 }
 
-/** The tags and links of an item row; empty lists for a missing item. */
-export function tagsAndLinks(item: Pick<ItemQueryRow, 'tagIds' | 'links'> | undefined): ItemTagsAndLinks {
+export interface ItemNutrientAnswer {
+  nutrientRef: string
+  level: 'contains' | 'high'
+  amount: number | null
+  unit: string | null
+  basis: string | null
+  links: LinkAnswer[]
+}
+
+/** The item's nutrients, without the declined rows. */
+export function itemNutrientsOf(rows: readonly ItemNutrientQueryRow[] | null | undefined): ItemNutrientAnswer[] {
+  const answer: ItemNutrientAnswer[] = []
+  for (const row of rows ?? []) {
+    if (row.level === 'declined') continue
+    answer.push({
+      nutrientRef: row.nutrientRef,
+      level: row.level,
+      amount: row.amount,
+      unit: row.unit,
+      basis: row.basis,
+      links: linkAnswers(row.links),
+    })
+  }
+  return answer
+}
+
+/** The tags, links and nutrients of an item row; empty lists for a missing item. */
+export function tagsAndLinks(
+  item: Pick<ItemQueryRow, 'tagIds' | 'links' | 'nutrients'> | undefined,
+): ItemTagsAndLinks {
   return {
     tagIds: item?.tagIds ?? [],
-    links: (item?.links ?? []).map((link) => ({ url: link.url, kind: link.kind ?? linkKindOf(link.url) })),
+    links: linkAnswers(item?.links),
+    nutrients: itemNutrientsOf(item?.nutrients),
   }
 }
 
@@ -307,4 +369,38 @@ export function findNote(
 ): NoteAnswer | null {
   const row = notes.find((n) => n.locationId === locationId && n.kind === kind && n.targetId === targetId)
   return row ? noteOf(row) : null
+}
+
+/** A stock row as `documents.ts` selects it (`STOCK_FIELDS`). */
+export interface StockQueryRow {
+  id: string
+  itemId: string
+  targetQuantity: number
+  refillThreshold: number
+  packedQuantity: number
+  unpackedQuantity: number
+  isActive: boolean
+  lastCheckedAt: string | null
+}
+
+/** `below_refill` (the app's "empty"), `at_refill` (the app's "low") or `ok`. */
+export type NeedStatus = 'below_refill' | 'at_refill' | 'ok'
+
+/**
+ * The need and the amount on hand of one stock row, by the app's own rules
+ * (`shoppingNeedOf`, `getCurrentQuantity` in `@p1i/types`). An inactive row
+ * is `ok`: the app does not ask to buy it.
+ */
+export function stockNeedOf(
+  stock: Omit<StockQueryRow, 'id'>,
+  item: Pick<ItemQueryRow, 'targetUnit' | 'measurementUnit' | 'amountPerPackage' | 'consumeAmount'>,
+): { status: NeedStatus; onHand: number } {
+  const joined = {
+    ...stock,
+    targetUnit: item.targetUnit === 'measurement' ? ('measurement' as const) : ('package' as const),
+    measurementUnit: item.measurementUnit ?? undefined,
+    amountPerPackage: item.amountPerPackage ?? undefined,
+    consumeAmount: item.consumeAmount,
+  }
+  return { status: shoppingNeedOf(joined) ?? 'ok', onHand: getCurrentQuantity(joined) }
 }
