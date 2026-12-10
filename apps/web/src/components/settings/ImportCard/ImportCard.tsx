@@ -35,6 +35,7 @@ import {
   importLocalData,
   needsImportLocation,
 } from '@/lib/importData'
+import { countDroppedBackupLinks } from '@/lib/linkBackup'
 import { ConflictDialog } from '../ConflictDialog'
 import { ImportLocationDialog } from '../ImportLocationDialog'
 
@@ -139,6 +140,11 @@ export function ImportCard() {
   // What the last cloud import left out (decision O5). Stays until the next
   // file is picked, so the user has time to read it.
   const [skipped, setSkipped] = useState<ImportSkipped>(NOTHING_SKIPPED)
+  // How many links of the last imported file were dropped (not https://, no
+  // kind for a vendor, over 10; catalog templates plan task L2.5). The file
+  // is imported anyway (design 5.2, owner answer Q7). Both modes; stays until
+  // the next file is picked, like `skipped`.
+  const [droppedLinks, setDroppedLinks] = useState(0)
   const targetLocations = useImportTargetLocations(
     importStatus.phase === 'location',
   )
@@ -155,6 +161,7 @@ export function ImportCard() {
     // Reset file input so the same file can be re-selected if needed
     event.target.value = ''
     setSkipped(NOTHING_SKIPPED)
+    setDroppedLinks(0)
 
     try {
       const text = await file.text()
@@ -204,6 +211,7 @@ export function ImportCard() {
         // user is in — mirroring the outbound rule. Landing it in the default
         // location while they are elsewhere shows an empty pantry.
         await importLocalData(payload, strategy, { activeLocationId })
+        setDroppedLinks(countDroppedBackupLinks(payload))
         await queryClient.invalidateQueries()
         toast.success(t('settings.import.success'))
         setImportStatus({ phase: 'idle' })
@@ -274,6 +282,7 @@ export function ImportCard() {
         setActiveLocationId(result.switchToLocationId)
       }
       setSkipped(result.skipped)
+      setDroppedLinks(countDroppedBackupLinks(payload))
       setImportStatus({ phase: 'done' })
       setTimeout(() => setImportStatus({ phase: 'idle' }), 2000)
     } catch (err) {
@@ -427,6 +436,12 @@ export function ImportCard() {
                 )}
               </div>
             )}
+
+          {!isImporting && droppedLinks > 0 && (
+            <p className="text-xs text-foreground-muted">
+              {t('settings.import.droppedLinks', { count: droppedLinks })}
+            </p>
+          )}
 
           {/* A household member cannot import (decision O1): a line instead
               of the button. */}

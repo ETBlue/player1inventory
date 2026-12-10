@@ -30,7 +30,7 @@ import {
 } from '@/generated/graphql'
 import { noteTargetKey } from '@/types'
 import { backupNamesOf, backupUnitNamesOf } from './catalogNameBackup'
-import { withItemNames, withNames } from './catalogRows'
+import { withItemNames, withNames, withVendorRow } from './catalogRows'
 import {
   toCartItemInput,
   toInventoryLogInput,
@@ -263,7 +263,8 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
     items: items.map((row) => withFileDescription(withItemNames(row))),
     tags: tags.map((row) => withFileDescription(withNames(row))),
     tagTypes: tagTypes.map((row) => withFileDescription(withNames(row))),
-    vendors: vendors.map((row) => withFileDescription(withNames(row))),
+    // `links` on every vendor, `[]` for none (catalog templates plan PR L2)
+    vendors: vendors.map((row) => withFileDescription(withVendorRow(row))),
     recipes: recipes.map((row) => withFileDescription(withNames(row))),
     inventoryLogs,
     shoppingCarts,

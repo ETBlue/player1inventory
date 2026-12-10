@@ -621,6 +621,54 @@ describe('importLocalData', () => {
     }
   })
 
+  // Catalog templates plan task L2.5 (design 5.2, owner answer Q7)
+  it("user can import an old backup: an item's Wikidata URL becomes a link, an http:// one is dropped", async () => {
+    // Given an old backup: one item with an https Wikidata URL, one with an
+    // http:// one, and a vendor with links (one with no kind)
+    const payload = emptyPayload({
+      items: [
+        {
+          ...makeItem('item-wiki', 'Milk'),
+          wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
+        },
+        {
+          ...makeItem('item-http', 'Rice'),
+          wikidataUrl: 'http://www.wikidata.org/wiki/Q5090',
+        },
+      ],
+      vendors: [
+        {
+          ...makeVendor('vendor-1', 'Costco'),
+          links: [
+            { url: 'https://www.costco.com.tw/', kind: 'website' },
+            { url: 'https://www.costco.com.tw/shop' },
+          ],
+        },
+      ],
+    })
+
+    // When importing, with each of the three strategies
+    for (const strategy of ['skip', 'replace', 'clear'] as const) {
+      await clearAllTables()
+      await importLocalData(payload, strategy)
+
+      // Then the https URL is a link with its mirror, the http one is gone,
+      // and the file was not refused
+      const wiki = await db.items.get('item-wiki')
+      expect(wiki?.links).toEqual([
+        { url: 'https://www.wikidata.org/wiki/Q8495' },
+      ])
+      expect(wiki?.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q8495')
+      const http = await db.items.get('item-http')
+      expect(http?.links).toEqual([])
+      expect(Object.keys(http ?? {})).not.toContain('wikidataUrl')
+      // And the vendor link with no kind is dropped, the other kept
+      expect((await db.vendors.get('vendor-1'))?.links).toEqual([
+        { url: 'https://www.costco.com.tw/', kind: 'website' },
+      ])
+    }
+  })
+
   it('user can import permanent carts over a bootstrapped cart without throwing', async () => {
     // Given the app has already bootstrapped the location's 'no-vendor' cart
     await db.shoppingCarts.put({ id: 'local:no-vendor' })
@@ -1689,7 +1737,7 @@ describe('cloud import input mappers — strip server-only fields', () => {
   // both keys are OPTIONAL on `ItemInput`, and a mapped type keeps an optional
   // key optional, so dropping either one still compiles. These two tests are
   // the only guard.
-  it("user can restore a cloud backup that keeps an item's description and wikidata URL", () => {
+  it("user can restore a cloud backup that keeps an item's description, and its old wikidata URL as a link", () => {
     // Given a backup item carrying both fields
     const rawItem = {
       __typename: 'Item',
@@ -1707,8 +1755,13 @@ describe('cloud import input mappers — strip server-only fields', () => {
     // When mapped to ItemInput on the way back up to the cloud
     const result = toItemInput(rawItem)
 
-    // Then both fields are still there, so the restore writes them
-    expect(result.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q1125341')
+    // Then both are still there, so the restore writes them. The old file's
+    // `wikidataUrl` goes up as a one-link list (catalog templates plan PR
+    // L2); `wikidataUrl` itself is never sent (plan PR L3 removes the input)
+    expect(result.links).toEqual([
+      { url: 'https://www.wikidata.org/wiki/Q1125341' },
+    ])
+    expect(Object.keys(result)).not.toContain('wikidataUrl')
     expect(result.description).toBe('barista edition, the blue carton')
     // And `note` is never sent (notes plan PR 5)
     expect(Object.keys(result)).not.toContain('note')
@@ -1727,7 +1780,7 @@ describe('cloud import input mappers — strip server-only fields', () => {
     expect(Object.keys(result)).not.toContain('note')
   })
 
-  it('toItemInput leaves wikidataUrl undefined, and sends no description, when the backup has neither', () => {
+  it('toItemInput sends no links and no description when the backup has neither', () => {
     // Given a backup item with no note and no URL — the shape every item
     // exported before issue #335 has
     const rawItem = {
@@ -1743,12 +1796,9 @@ describe('cloud import input mappers — strip server-only fields', () => {
     // When mapped to ItemInput
     const result = toItemInput(rawItem)
 
-    // Then both are `undefined`, never the empty string. Apollo drops an
-    // undefined-valued key from the JSON variables, so the server sees the
-    // field as absent and `createItem` writes NULL — the same thing local mode
-    // stores for "no note".
-    expect(result.wikidataUrl).toBeUndefined()
-    expect(result).toHaveProperty('wikidataUrl')
+    // Then no `links` key: on an upsert the server keeps the stored list
+    expect(Object.keys(result)).not.toContain('links')
+    expect(Object.keys(result)).not.toContain('wikidataUrl')
     // No `description` key at all (trap T7): on an upsert the server then
     // keeps the stored description instead of clearing it.
     expect(Object.keys(result)).not.toContain('description')
@@ -1882,6 +1932,28 @@ describe('cloud import input mappers — strip server-only fields', () => {
     expect(result).not.toHaveProperty('familyId')
     expect(result.id).toBe('vendor-1')
     expect(result.name).toBe('Costco')
+    // No links in the row: no key, so an upsert keeps the stored list
+    expect(Object.keys(result)).not.toContain('links')
+  })
+
+  it("user can restore a cloud backup that keeps a vendor's links, without __typename", () => {
+    const result = toVendorInput({
+      __typename: 'Vendor',
+      id: 'vendor-1',
+      name: 'Costco',
+      links: [
+        {
+          __typename: 'Link',
+          url: 'https://www.costco.com.tw/',
+          kind: 'website',
+        },
+        { __typename: 'Link', url: 'http://old.example.com/', kind: 'website' },
+      ],
+    })
+    // The http:// link is dropped; the server would drop it too
+    expect(result.links).toEqual([
+      { url: 'https://www.costco.com.tw/', kind: 'website' },
+    ])
   })
 
   it('toRecipeInput strips server-only fields', () => {

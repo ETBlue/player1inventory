@@ -1249,6 +1249,8 @@
       "skippedLocations": "Skipped, because you cannot edit them: {{names}}.",
       "skippedRows_one": "{{count}} row was skipped, because it points at a location or an item you cannot use.",
       "skippedRows_other": "{{count}} rows were skipped, because they point at locations or items you cannot use.",
+      "droppedLinks_one": "{{count}} link was not imported, because it is not an https:// link or has no kind.",
+      "droppedLinks_other": "{{count}} links were not imported, because they are not https:// links or have no kind.",
       "locationDialog": {
         "title": "Import into which location?",
         "description": "The rows of the file's default location go into the location you pick.",

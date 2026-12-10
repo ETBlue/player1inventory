@@ -1249,6 +1249,8 @@
       "skippedLocations": "這些據點你沒有權限修改，所以略過了：{{names}}",
       "skippedRows_one": "有 {{count}} 筆資料指向你無法使用的據點或品項，所以略過了",
       "skippedRows_other": "有 {{count}} 筆資料指向你無法使用的據點或品項，所以略過了",
+      "droppedLinks_one": "有 {{count}} 個連結不是 https:// 連結或沒有類型，所以沒有匯入",
+      "droppedLinks_other": "有 {{count}} 個連結不是 https:// 連結或沒有類型，所以沒有匯入",
       "locationDialog": {
         "title": "要匯入到哪個據點？",
         "description": "檔案中預設據點的資料，會匯入到你選的據點。",
