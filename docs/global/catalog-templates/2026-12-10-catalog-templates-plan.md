@@ -39,7 +39,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 |---|---|---|---|---|---|---|
 | A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | PR open |
 | G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | PR open (#603) |
-| G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | 🔲 |
+| G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | PR open |
 | G | N1c writes: overrides, own rows, item links, conversion, merges, imports | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 (split at a task boundary if larger) | 🔲 |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | 🔲 |
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | 🔲 |
@@ -267,26 +267,26 @@ Design 10.2 to 10.5, 10.11. No server or web code reads it yet.
 
 Design 10.5 to 10.7 (reads), 10.2.6.
 
-- [ ] **N1b.1 Migration.** Models `ReferenceOverride`, `Nutrient`, `Effect`,
+- [x] **N1b.1 Migration.** Models `ReferenceOverride`, `Nutrient`, `Effect`,
   `NutrientEffect`, `ItemNutrient` and the enums (design 10.5). The CHECK constraints (exactly
   one end) and the unique indexes with `NULLS NOT DISTINCT` (check the Neon Postgres version
   first; else a generated key column, design 9.1). Local E2E database only.
-- [ ] **N1b.2 Household rules.** `emptyHouseholdWhere` gets `referenceOverrides`,
+- [x] **N1b.2 Household rules.** `emptyHouseholdWhere` gets `referenceOverrides`,
   `nutrients`, `effects`, `nutrientEffects` (`{ none: {} }`). `deleteHouseholdData`,
   `lib/e2eCleanupSql.ts` (five `DELETE` in the order of design 10.6), `purge-coverage.test.ts`.
   Tests: `invite-join.resolver.test.ts` joins a household that holds only one
   `ReferenceOverride` row and checks it is kept; `e2eCleanup.test.ts` counts the deletes.
   Mutations: remove `referenceOverrides` from the `where` → the join test is red; drop one
   cleanup `DELETE` → red.
-- [ ] **N1b.3 Fakes.** `apps/server/src/test/referenceFake.ts` (+ test): the unique key and
+- [x] **N1b.3 Fakes.** `apps/server/src/test/referenceFake.ts` (+ test): the unique key and
   `P2002`, the CHECK, `NULLS NOT DISTINCT`, the cascades, copies returned. `householdFake`
   models the new keys; `ownedRowFake` gets `Nutrient` and `Effect`. Model the constraint, not
   the happy path.
-- [ ] **N1b.4 authz.** `requireCatalogIds` learns `nutrient` and `effect`;
+- [x] **N1b.4 authz.** `requireCatalogIds` learns `nutrient` and `effect`;
   `requireReferenceKeys(keys)` (unknown → `BAD_USER_INPUT`, `REFERENCE_KEY_UNKNOWN`);
   `requireOwnRowOrUnclaimed` learns the four models (nine become thirteen). Tests in
   `authz.test.ts`. Mutation: let another household's own nutrient id pass → red.
-- [ ] **N1b.5 Reads.** `schema/nutrient.graphql` (design 10.7: types, `nutrients`, `effects`,
+- [x] **N1b.5 Reads.** `schema/nutrient.graphql` (design 10.7: types, `nutrients`, `effects`,
   `referenceVersion`, `Item.nutrients`, `itemsByEffect` with `ItemsByEffectResult`),
   `resolvers/nutrient.resolver.ts`. Reads ask `requireCatalogRole(ctx, 'member')`;
   `itemsByEffect` gives stock fields only for locations from `locationIdsWithRole(ctx,
@@ -294,12 +294,42 @@ Design 10.5 to 10.7 (reads), 10.2.6.
   `resolvers/nutrient-reads.resolver.test.ts` and `two-households-reads.resolver.test.ts`
   (add a case). Mutations: skip the role check → the "no household" test is red; return
   stock of a location without a role → red.
-- [ ] **N1b.6 Real SQL.** New `e2e/tests/nutrients-api.spec.ts` (cloud; `CLOUD_SPECS`): read
+- [x] **N1b.6 Real SQL.** New `e2e/tests/nutrients-api.spec.ts` (cloud; `CLOUD_SPECS`): read
   `nutrients` and `effects` (34 and 10 built-in rows, no database rows), and
   `itemsByEffect` on an empty household.
 - E2E: `e2e/tests/nutrients-api.spec.ts`, `e2e/tests/household-invites.spec.ts`,
   `e2e/tests/cleanup-endpoint.spec.ts`, `e2e/tests/purge-two-households.spec.ts` (cloud).
 - Gate: full.
+
+**As built (PR N1b, 2026-12-10).** Where the code differs from the tasks above, and notes
+for PR N1c:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| unique indexes with `NULLS NOT DISTINCT` (or a generated key column) | plain unique indexes, ONE PER END SHAPE: four on `NutrientEffect` (key-key, key-id, id-key, id-id), two on `ItemNutrient`. With the "exactly one" CHECKs, only the index of a row's own shape has both end columns set, so together they equal one `NULLS NOT DISTINCT` index. Neon is Postgres 17.12 (`e2e/CLAUDE.md`), so `NULLS NOT DISTINCT` would work, but Prisma 6 has no syntax for it and `schema.prisma` would not say what the database does |
+| "34 and 10 built-in rows" (N1b.6) | 35 nutrients (as the N1a note says) and 10 effects |
+| `requireReferenceKeys(keys)` | `requireReferenceKeys(kind, keys)`: a key is only known within its kind (a nutrient key is not an effect key) |
+| design 10.7: `names: Names!`, `description: String` | `names: [LocalizedName!]!` like every catalog row, and `description: [ReferenceText!]!`: a built-in text has two entries (`en`, `tw`), a household text one entry with `lang: null`, none an empty list. A built-in description is in two languages, so one `String` could not hold it |
+| design 10.7: `enum NutrientOrigin` | `enum ReferenceOrigin`: the same three values are used by `Effect` and `NutrientEffect` too |
+| design 10.7: `ItemEffectMatch` (fields not listed) | `item`, `strongestEvidence`, `matches` (per pick: `effectRef`, `direction`, `lowers`, `raises`, each a link and the item's nutrient refs that reach it) and `stock` (the row at `locationId`, else null) |
+| `itemsByEffect` "stock only for locations from `locationIdsWithRole(ctx, 'viewer')`" | the same helper with `{ householdId }`; a `locationId` not in the answer is `FORBIDDEN`, like every other location read, not a silent `null` |
+| `ownedRowFake` gets `Nutrient` and `Effect` | nothing to add: the fake is generic, so the tests build stores with `model: 'Nutrient'` / `'Effect'`, `scope: 'householdId'` |
+| N1a's `ReferenceLink` | now `type ReferenceLink = Link` (`packages/types/src/links.ts`): one link type in the package |
+| `cleanup-endpoint.spec.ts` checks every count is at least 1 | no GraphQL writer exists yet, so the spec cannot seed the five new models. It skips them in that check (`NOT_SEEDABLE_UNTIL_N1C`) and checks they are answered as numbers. **PR N1c must seed one row of each and empty that list.** Their deletes are checked by `assertReferenceModels` and the unit tests |
+
+Notes for PR N1c:
+
+- `referenceFake` (`apps/server/src/test/referenceFake.ts`) throws on `update`, `upsert` and
+  `updateMany` on purpose. Add each one when a writer needs it, with a test. It applies
+  `select`, unlike `ownedRowFake`.
+- `householdWorld` keeps the four reference stores only as `contents` rows (for
+  `emptyHouseholdWhere`). A test that writes those models through a store must also push
+  rows into `world.contents.rows.<key>`, as for every other model.
+- `Item.nutrients` reads one item at a time. No web query selects it yet; decide in N2 if
+  a list needs a batch read.
+- The JSON columns are read defensively (`storedReferenceNames`, `storedLimits`, the
+  override `data` filter in `lib/reference.ts`): a wrong shape reads as "nothing". The
+  writers must keep the shapes.
 
 ## PR N1c — writes (release G)
 
@@ -669,7 +699,7 @@ Design 10.11, 10.12.
 
 | Design said | Check | If wrong |
 |---|---|---|
-| `NULLS NOT DISTINCT` works on Neon (design 9.1, 10.5) | the Postgres version of the Neon project and the local E2E database | use a generated key column |
+| `NULLS NOT DISTINCT` works on Neon (design 9.1, 10.5) | the Postgres version of the Neon project and the local E2E database | use a generated key column. **Checked in N1b (2026-12-10):** both are 17.12, so it works; N1b uses one plain unique index per end shape instead, because Prisma 6 cannot express `NULLS NOT DISTINCT` (see *As built (PR N1b)*). M1's `NameSuggestion` can use the same idea |
 | The phase 1 cloud path needs no server change (design 7.3) | `bulkCreateItems` and `bulkCreateVendors` accept `links` after L1, and `bulkCreateItemStocks` takes the template's target and refill | add the optional input field in a server PR first |
 | `NameSuggestion` can gain `nutrientId` and `effectId` later (design 9.1) | whether M1 merges before or after N1b | add the two keys in whichever PR comes second |
 | Five imports for one "Add" is acceptable (design 7.3) | count the activity rows and live events in T2's E2E | propose one `addFromTemplate` mutation to the owner |
