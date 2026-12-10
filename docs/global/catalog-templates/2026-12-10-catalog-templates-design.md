@@ -1,7 +1,8 @@
 # Catalog templates, missing names, nutrients and effects: design
 
-Date: 2026-12-10 (revised twice the same day after the owner's answers; the third round
-answered Q1 and Q14 to Q21). Status: 🔲 design written, no plan yet.
+Date: 2026-12-10 (revised three times the same day after the owner's answers; the third
+round answered Q1 and Q14 to Q21, the fourth Q22 to Q27). Status: 🔲 design written, no plan
+yet. No open question is left.
 Brainstorming log: [`2026-12-10-brainstorming-catalog-templates.md`](2026-12-10-brainstorming-catalog-templates.md).
 
 Related designs:
@@ -112,7 +113,7 @@ kind it does not know (section 5.1.2).
 | `Effect` (phase 3, own rows and overrides) | `links` | optional, read from the host when absent | the source kinds |
 | nutrient → effect link (phase 3, own links and overrides) | `links` | optional, read from the host when absent | the source kinds |
 | `ItemNutrient` (phase 3) | `links` | optional, read from the host when absent | the source kinds |
-| later: `Recipe` (open question Q26) | `links` | optional | `source`, `video` |
+| later: `Recipe` (owner answer Q26: later, own design) | `links` | optional | `source`, `video` |
 
 The built-in nutrients and effects (section 10.2) use the same shape in their data, so one
 reader shows every link.
@@ -160,7 +161,8 @@ general shape makes three more things explicit:
 
 **Recommendation:** keep the one shape. Do not add a free `label`, and do not add one field
 per source. Do not add links to tags: a tag is a short label, and phase 3 moves the facts that
-needed sources (composition) to nutrients. Recipes may get links later (open question Q26).
+needed sources (composition) to nutrients. Recipes get links later, in a small design of their own, with the kinds `source` and `video`
+(owner answer Q26). They are not part of these phases.
 
 #### 5.1.2 How to add a kind later (Q14)
 
@@ -249,8 +251,9 @@ release after S2. `Vendor.links` is new, so it needs no contract step.
   1. A store is left out when its parent company or a major shareholder is a company or
      capital from China. **Hong Kong after 1997 counts as China.** Shopee is the owner's
      example (Tencent is a major shareholder of its parent).
-  2. A company that is run from Hong Kong for Asia, but whose GLOBAL headquarters is not in
-     China, is judged by its global headquarters. IKEA is the owner's example.
+  2. A brand that is run from Hong Kong for Asia, but whose GLOBAL headquarters is not in
+     China, is judged by the brand's global headquarters, also when the Hong Kong company is a
+     franchisee (owner answer Q24). IKEA is the owner's example.
 
   Section 6.6.0 gives the result for every store.
 
@@ -400,7 +403,7 @@ check page). The plan's content task checks every link again by hand before T1 s
 |---|---|---|
 | 屈臣氏 Watsons | A.S. Watson Group, head office Watson House, Fo Tan, Hong Kong. CK Hutchison (Hong Kong) about 75%, Temasek (Singapore) 24.95% since 2014 | **out** (part 1: a Hong Kong parent and global head office) |
 | city'super | City Super Group, Hong Kong; 65% bought in 2021 by a group led by China Resources (a PRC state group) | **out** (part 1, for both reasons) |
-| IKEA | IKEA's global headquarters are in Europe (Inter IKEA, the Netherlands; not checked again here). The Taiwan stores are run by DFI Retail Group (Jardine Matheson group, Hong Kong based) as a franchise; DFI runs IKEA in Hong Kong, Macau, Taiwan and Indonesia | **in** (part 2, the owner's own example). Open question Q24 asks the owner to confirm, because the franchisee itself is Hong Kong based |
+| IKEA | IKEA's global headquarters are in Europe (Inter IKEA, the Netherlands; not checked again here). The Taiwan stores are run by DFI Retail Group (Jardine Matheson group, Hong Kong based) as a franchise; DFI runs IKEA in Hong Kong, Macau, Taiwan and Indonesia | **in** (part 2, the owner's own example; confirmed in Q24, although the franchisee itself is Hong Kong based) |
 | 85度C | 美食-KY: a Cayman Islands company listed in Taiwan (2723), founded and chaired by 吳政學 of Taiwan. The largest holders were companies led by 吳政學 (22.95%, 8.28%) and 吳政學 himself (14.50%; the date of these numbers is not known). Mainland China was 30% of revenue in 2025-12, after it closed many mainland stores | **in** (no China owner found; run from Taiwan). The current shareholder list was not checked |
 | the 統一 group (7-ELEVEN, 萬家福, 樂家康, Mia C'bon, 聖德科斯, 康是美, PChome, Yahoo購物中心, 統一多拿滋) | 統一企業, Taiwan. It has a mainland business (統一中控, listed in Hong Kong), but that is a subsidiary, not a parent or shareholder of the Taiwan companies | **in** |
 | Costco, Coupang | US parents (Costco Wholesale; Coupang Inc., NYSE, head office Seattle) | **in** |
@@ -410,7 +413,7 @@ check page). The plan's content task checks every link again by hand before T1 s
 | 可頌坊 Croissants de France | regional and China headquarters in Shanghai | **out** (part 2) |
 
 **Store links that lead to a China-funded platform.** 楓康's only online ordering link is its
-Shopee shop, so its online-shop link stays empty (open question Q25). 愛買 also has a Shopee
+Shopee shop, so its online-shop link stays empty (owner answer Q25). 愛買 also has a Shopee
 shop; the template uses its friDay shop instead (friDay is run by 遠傳, Far Eastern group,
 Taiwan).
 
@@ -452,7 +455,7 @@ longer exist under that name):
 | drugstore | Norbel | 丁丁連鎖藥妝 | https://www.norbelbaby.com.tw | https://norbelbaby.cyberbiz.co | not verified | 諾貝兒 (6844); Qisda 佳世達 (Taiwan) over 40% ([bnext 78550][st-bnext-norbel]) | 106 stores in 2025-11 |
 | drugstore | Japan Medical | 日藥本舖 | https://www.jpmed.com.tw | https://www.jpmed.com.tw (the same site) | not verified | Taiwan founder; two articles name different founders ([GVM 69692][st-gvm-jpmed]) | not verified |
 | drugstore | Matsumoto Kiyoshi | 松本清 | no source found | none found | none found | Japan, MatsukiyoCocokara; partner 台隆 (MOU 2017, [Taipei Times][st-taipeitimes-mk]) | still operating: not verified |
-| home-goods | IKEA | IKEA宜家家居 | https://www.ikea.com.tw | https://www.ikea.com.tw (the same site) | https://www.ikea.com.tw/zh/store/index (not checked again) | run by DFI Retail Group as a franchise ([Progressive Grocer][st-pg-ikea]; [Inside Retail 2026-03][st-insideretail-dfi]) | in by rule part 2; Q24 |
+| home-goods | IKEA | IKEA宜家家居 | https://www.ikea.com.tw | https://www.ikea.com.tw (the same site) | https://www.ikea.com.tw/zh/store/index (not checked again) | run by DFI Retail Group as a franchise ([Progressive Grocer][st-pg-ikea]; [Inside Retail 2026-03][st-insideretail-dfi]) | in by rule part 2 (Q24) |
 | home-goods | NITORI | 宜得利家居 | https://www.nitori.com.tw | https://www.nitori-net.tw | https://www.nitori.com.tw/service/store | Nitori, Japan; no source found for the Taiwan company | |
 | home-goods | HOLA / Test Rite | HOLA 和樂家居 / 特力屋 | https://www.hola.com.tw, https://www.trplus.com.tw | the same sites | https://www.hola.com.tw/store-finder (the trplus store finder gives 404) | 特力集團 (2908); 特力屋 on the emerging market (7867) ([bnext 84754][st-bnext-testrite]) | two brands: the plan decides one row or two |
 | home-goods | MUJI | 無印良品 | https://www.muji.tw (loads, content not checked; muji.com/tw did not load) | not verified | not verified | Ryohin Keikaku (Japan) bought back 統一超商's shares in 2013 ([Cardu][st-cardu-muji]) | |
@@ -502,9 +505,10 @@ Germany; Taiwan blocked Uber's purchase in 2024-12 and Uber ended the deal in 20
 
 #### 6.6.3 The owner decides
 
-Nothing is left here since the third round: the owner's rule (section 6.1) decided Watsons,
-city'super, IKEA and 85度C (section 6.6.0). Two smaller points are open questions: Q24
-(IKEA's Hong Kong franchisee) and Q25 (楓康's Shopee shop).
+Nothing is left here. The owner's rule (section 6.1) decided Watsons, city'super, IKEA and
+85度C (section 6.6.0). Q24 confirmed IKEA, also with a Hong Kong franchisee: rule part 2 reads
+"judge a brand run from Hong Kong for Asia by the brand's global headquarters". Q25 confirmed
+the empty online-shop link of 楓康.
 
 ## 7. Phase 1: "Add from template"
 
@@ -593,9 +597,13 @@ person had picked another location (onboarding can open again after every item, 
 vendor was deleted). The new function writes at the active location, so this goes away with
 T2.
 
-**A cloud `member` in onboarding.** The redirect does not check the role, so a `member` of a
-household with an empty catalog sees onboarding, but the bulk imports ask `manager`. Open
-question Q23.
+**A cloud `member` in onboarding** (owner answer Q23). The redirect does not check the role,
+so a `member` of a household with an empty catalog sees onboarding, but the bulk imports ask
+`manager`. For a `member`, onboarding skips the template steps. It shows "Only a household
+owner or manager can add items from the template." (TW 「只有家庭擁有者或管理者可以從範本加入
+品項。」, i18n key `onboarding.templateManagersOnly`) and one button, "Continue", that ends
+onboarding (it sets the same flag as "Start from scratch", so the redirect does not come
+back). A test renders onboarding as a `member` and checks that no import runs.
 
 ## 8. Phase 1: the "Missing names" page
 
@@ -921,8 +929,8 @@ Settings page says "The app no longer lists this: <reason>".
 
 | Built-in row | Fields a household version may replace | Fields it never replaces |
 |---|---|---|
-| Nutrient | description, limits, links; names (only for the tag conversion's "Keep my name", Q11; open question Q27) | key, parent, standard ids |
-| Effect | description, links; names (Q27) | key |
+| Nutrient | description, limits, links; names, as the household's display names (needed for the tag conversion's "Keep my name", Q11; owner answer Q27) | key, parent, standard ids |
+| Effect | description, links; names, as display names (Q27) | key |
 | Nutrient → effect link | direction, links (the sources the household follows), description (the wording); or **hidden** (the household does not follow this link) | the nutrient, the effect |
 
 - A changed or added link of a household version always shows the evidence level
@@ -1663,8 +1671,8 @@ of this design.
 3. **Names: the person chooses** (owner answer Q11: "yes, but let the user choose whether to
    rename existing tags"). Each converted row has a choice: "Use the built-in names" (the
    default) or "Keep my name". Built-in names cannot change, so "Keep my name" writes a
-   household version of that nutrient with only the names replaced (section 10.2.2; open
-   question Q27). One toggle at the top, "Use the built-in names for all", sets every row;
+   household version of that nutrient with only the names replaced (section 10.2.2; owner
+   answer Q27). The built-in names stay in the data, and the MCP gives both. One toggle at the top, "Use the built-in names for all", sets every row;
    the person can then change single rows.
 4. **Preview.** One row per household tag: its names, its item count, the action, the
    nutrient it becomes, the names it will show, the parent. **Nothing is written before
@@ -2122,16 +2130,7 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 
 ## 15. Open questions for the owner
 
-Each has a recommendation. The design follows the recommendation until the owner answers.
-
-| # | Question | Recommendation |
-|---|---|---|
-| Q22 | Under "Inflammatory markers ↓", an item that has a lowering AND a raising nutrient: hide it by default, with a line "3 items are hidden because they also raise inflammatory markers. Show them"? (section 10.11.1) | **Yes.** It follows your rule (raising items are hidden), but the person still sees how many were hidden and can show them. The app never weighs the two sides with a count |
-| Q23 | A cloud household `member` (not an owner or manager) can reach onboarding when the household's catalog is empty. The bulk imports ask `manager`, so "Add from template" would fail. What should they see? (section 7.3.1) | Skip the template steps for them. Show "Only a household owner or manager can add items from the template." and a "Continue" button that ends onboarding |
-| Q24 | IKEA Taiwan is run by DFI Retail Group, which is itself Hong Kong based (Jardine Matheson group). Your example judges IKEA by IKEA's global headquarters, so IKEA is in. Is that right, also with a Hong Kong franchisee? (section 6.6.0) | **In**, as your example says. The rule's part 2 then reads: "judge a brand run from Hong Kong for Asia by the brand's global headquarters" |
-| Q25 | 楓康's only online ordering link is its Shopee shop. Leave its online-shop link empty? (section 6.6.0) | **Empty.** The store stays in the template; only the Shopee link is left out, under your rule for Shopee |
-| Q26 | Should recipes get links too (a recipe source page, a video), with the same link shape? (section 5.1.1) | **Yes, later**, in its own small design. Kinds `source` and `video`. Not part of these phases |
-| Q27 | A household version of a built-in nutrient or effect may replace its NAMES too? This is needed for the tag conversion's "Keep my name" (your answer Q11). (section 10.2.2) | **Yes, names only as the household's display names.** The built-in names stay in the data, and the MCP gives both |
+**None.** Every question (Q1 to Q27) is answered; the answers are in section 15.1.
 
 ### 15.1 Answered questions
 
@@ -2158,6 +2157,12 @@ Each has a recommendation. The design follows the recommendation until the owner
 | Q19 | Ship the phase 3 server (release G) early, in parallel with phase 1? | **Answered:** yes (section 12) |
 | Q20 | How a raising nutrient shows under "Inflammation ↓" | **Answered:** raising items are hidden. Exact rule in section 10.11.1; the "both ways" case is Q22 |
 | Q21 | Do links with `mixed` evidence count in the effect filter? | **Answered:** yes, and the UI shows the evidence coverage: the level on each badge, a count per level, and a "minimum evidence" choice (section 10.11.2) |
+| Q22 | An item that both lowers and raises the filtered effect | **Answered (fourth round):** not simply hidden. It is shown apart, with why it is there. Design: a "Both ways" section after a flat list, a labelled card at the end of its group in a grouped list, a "Lowers: … Raises: …" line in EN and TW, its own count next to the evidence counts, `minEvidence` on both directions, and `bothWays` in the MCP answer (section 10.11.2) |
+| Q23 | A cloud `member` in onboarding | **Answered:** as recommended. The template steps are skipped, with a short text and "Continue" (section 7.3.1) |
+| Q24 | IKEA's Hong Kong franchisee | **Answered:** as recommended. IKEA is in; rule part 2 judges the brand's global headquarters (section 6.1) |
+| Q25 | 楓康's Shopee link | **Answered:** as recommended. The online-shop link stays empty; the store stays (section 6.6.0) |
+| Q26 | Links on recipes | **Answered:** as recommended. Later, in a small design of its own, kinds `source` and `video` (section 5.1) |
+| Q27 | Names in a household version | **Answered:** as recommended. Names may be replaced as display names; the built-in names stay, and the MCP gives both (section 10.2.2) |
 
 ## 16. Known gaps
 
