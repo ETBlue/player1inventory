@@ -19,7 +19,7 @@ import { mockScreen } from '@/test/viewport'
 // (households H7 task L.4; design, *Mobile*: "9 opens the dropdown"). It is a
 // button, not a link, last in the household region. It shows in cloud mode
 // for EVERY household role, and not in local mode. `src/test/setup.ts` stubs
-// `useMyHouseholdsQuery` with no data; the menu is tested in
+// `useMyHouseholdsQuery` with no data; the dialog is tested in
 // `components/household/HouseholdSwitcher/HouseholdSwitcher.test.tsx`.
 
 const perms = vi.hoisted(() => ({ current: undefined as unknown }))
@@ -78,7 +78,7 @@ describe('Settings accordion — Switch to…', () => {
     const switcher = within(region).getByRole('button', {
       name: 'Switch to… Move to another household, or create one',
     })
-    expect(switcher).toHaveAttribute('aria-haspopup', 'menu')
+    expect(switcher).toHaveAttribute('aria-haspopup', 'dialog')
     expect(
       lastLink.compareDocumentPosition(switcher) &
         Node.DOCUMENT_POSITION_FOLLOWING,

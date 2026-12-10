@@ -39,8 +39,13 @@ export function ThemeCard({ compact = false }: ThemeCardProps) {
           <CardDescription>{t('settings.theme.description')}</CardDescription>
         </div>
       </CardHeader>
-      <CardContent className={cn('flex items-center', !compact && 'ml-9')}>
+      <CardContent
+        role="group"
+        aria-label={t('settings.theme.label')}
+        className={cn('flex items-center', !compact && 'ml-9')}
+      >
         <Button
+          aria-pressed={preference === 'light'}
           variant={preference === 'light' ? 'neutral' : 'neutral-outline'}
           onClick={() => setPreference('light')}
           size={size}
@@ -52,6 +57,7 @@ export function ThemeCard({ compact = false }: ThemeCardProps) {
           {t('settings.theme.light')}
         </Button>
         <Button
+          aria-pressed={preference === 'system'}
           variant={preference === 'system' ? 'neutral' : 'neutral-outline'}
           onClick={() => setPreference('system')}
           size={size}
@@ -60,6 +66,7 @@ export function ThemeCard({ compact = false }: ThemeCardProps) {
           {t('settings.theme.system')}
         </Button>
         <Button
+          aria-pressed={preference === 'dark'}
           variant={preference === 'dark' ? 'neutral' : 'neutral-outline'}
           onClick={() => setPreference('dark')}
           size={size}

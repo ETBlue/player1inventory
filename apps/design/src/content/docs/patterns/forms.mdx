@@ -286,6 +286,26 @@ reader must see which one before they change a field.
 </SectionHeading>
 ```
 
+## A choice of 2 or 3 options
+
+A choice between **2 or 3 common options** is a group of buttons, side by side,
+not a dropdown (owner request, 2026-12-10). The person sees every option and
+picks one with one press. **More options go in a dropdown.**
+
+| Rule | How |
+|---|---|
+| One group | a `role="group"` named by the setting ("Language"), the buttons joined in one row, each `flex-1` |
+| The chosen one | filled (`neutral`), the others `neutral-outline`, and `aria-pressed="true"` on the chosen one, so a screen reader hears it too |
+| A press | sets the value at once. No Save |
+| Many options | the common ones stay buttons, and the rest go in one "More…" dropdown after the buttons |
+
+Examples: the **Theme** buttons (Light, System, Dark) and the **Language**
+buttons in Settings › Preferences. The language buttons are Auto, English and
+正體中文. Each language is named in its own language, so a person who cannot read
+the app's language can still find theirs. When the app gets a third language,
+EN and TW stay buttons, and the new language goes in a **More languages**
+dropdown after them (`LanguageCard.tsx`).
+
 ## A description field
 
 Since notes plan PR 6 (design `docs/global/notes/2026-12-07-notes-design.md`,

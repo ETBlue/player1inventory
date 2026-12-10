@@ -109,18 +109,6 @@ function cardHeading(page: Page, name: string) {
   })
 }
 
-/** Choose a language in the select of the ⚙ Preferences view of the sidebar. */
-async function chooseLanguage(
-  page: Page,
-  sidebar: Locator,
-  label: string,
-  option: string,
-) {
-  // LanguageCard's select: aria-label={t('settings.language.label')}
-  await sidebar.getByRole('combobox', { name: label }).click()
-  await page.getByRole('option', { name: option }).click()
-}
-
 test.beforeEach(async ({ page, request, baseURL }) => {
   await page.addInitScript(() => {
     localStorage.setItem('e2e-skip-onboarding', 'true')
@@ -166,18 +154,19 @@ test('user sees catalog names in the app language', async ({
     localStorage.setItem('i18n-language', 'en')
   })
   await seedFixture(page, request, baseURL)
-  const sidebar = await new SettingsPage(page).openPreferencesSidebar()
+  const settings = new SettingsPage(page)
+  const sidebar = await settings.openPreferencesSidebar()
   await expect(cardHeading(page, 'Milk')).toBeVisible()
 
   // When the user switches the app to Taiwanese Mandarin
-  await chooseLanguage(page, sidebar, 'Language', 'Taiwanese Mandarin')
+  await settings.chooseLanguage(sidebar, '正體中文')
 
   // Then the card shows the TW name
   await expect(cardHeading(page, '牛奶')).toBeVisible()
   await expect(cardHeading(page, 'Milk')).toHaveCount(0)
 
   // When the user switches back to English
-  await chooseLanguage(page, sidebar, '語言', 'English')
+  await settings.chooseLanguage(sidebar, 'English')
 
   // Then the card shows the EN name again
   await expect(cardHeading(page, 'Milk')).toBeVisible()
@@ -216,14 +205,15 @@ test('user sees a name with one language in both apps', async ({
     localStorage.setItem('i18n-language', 'en')
   })
   await seedFixture(page, request, baseURL)
-  const sidebar = await new SettingsPage(page).openPreferencesSidebar()
+  const settings = new SettingsPage(page)
+  const sidebar = await settings.openPreferencesSidebar()
 
   // Then both show their one name
   await expect(cardHeading(page, '豆漿')).toBeVisible()
   await expect(cardHeading(page, 'Rice')).toBeVisible()
 
   // When the user switches the app to Taiwanese Mandarin
-  await chooseLanguage(page, sidebar, 'Language', 'Taiwanese Mandarin')
+  await settings.chooseLanguage(sidebar, '正體中文')
 
   // Then both still show their one name (Milk shows 牛奶, so the switch
   // has happened)
@@ -509,9 +499,10 @@ test('user can type a name in the other language', async ({
 
   // And after the user switches the app to Taiwanese Mandarin, the pantry
   // card shows 豆腐
-  const sidebar = await new SettingsPage(page).openPreferencesSidebar()
+  const settings = new SettingsPage(page)
+  const sidebar = await settings.openPreferencesSidebar()
   await expect(cardHeading(page, 'Tofu')).toBeVisible()
-  await chooseLanguage(page, sidebar, 'Language', 'Taiwanese Mandarin')
+  await settings.chooseLanguage(sidebar, '正體中文')
   await expect(cardHeading(page, '豆腐')).toBeVisible()
   await expect(cardHeading(page, 'Tofu')).toHaveCount(0)
 })

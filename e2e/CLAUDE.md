@@ -1367,11 +1367,11 @@ change once (owner decision O56-A, task L.7) and no spec needed an edit. 6 tests
 
 | Test | What it proves |
 |---|---|
-| 1 | PAT, owner of A and a member of B, chooses B in **Switch to…** on `/settings/household`; the page loads `/settings/household` again (it loaded `/` until 2026-11-23); the stored active location is gone at the start of that load, and so is the saved cache copy; the cart page shows B's row and not A's (a negative control); A's cart row is still in A |
+| 1 | PAT, owner of A and a member of B, picks B in the **Switch to…** dialog on `/settings/household` (the pick alone leaves PAT in A, read on the server) and presses **Switch**; the page loads `/settings/household` again (it loaded `/` until 2026-11-23); the stored active location is gone at the start of that load, and so is the saved cache copy; the cart page shows B's row and not A's (a negative control); A's cart row is still in A |
 | 2 | PAT, in A only, uses **Create new** on Settings › Tags; the server makes the household and PAT acts in it; the page loads Settings › Tags again (`/` until 2026-11-23); A and its item are still there |
 | 3 | O21: a tab that shows A, after PAT moved to B through `makeGql` ("another device"), creates a tag type; the server answers `HOUSEHOLD_CHANGED`; no tag type in A or B; the tab reloads into B and shows the message |
 | 4 | O22-A: PAT copies offline data with `skip` from a page that showed A, picks B (manager) in "Copy into", and **Move there and copy**; after the reload "Import into which location?" asks; the item lands in B only, and the page did reload with PAT active in B |
-| 5, 6 | axe, light and dark: the page with the menu closed, the open menu alone, and the Create new dialog |
+| 5, 6 | axe, light and dark: the page with the dialog closed, the open switch dialog alone (`checkDialogA11y`, Switch off and then on; a dialog since 2026-12-10, a menu before), focus on the checked row, Cancel switches nothing and puts focus back on the trigger, and the Create new dialog |
 
 **No test covers O57-B** (a household joined on this device is offered in "Copy into" when
 the role allows it). The spec joins through `joinHousehold` in `e2e/helpers/`, an API call,
@@ -1396,10 +1396,10 @@ sends no `x-household-id` and so is never refused.
   `switchToHousehold` removed the old one or not. An init script records the value at the
   START of each page load (`window.__bootActiveLocation`), before the app runs.
 
-**A whole-page axe scan with the menu open fails `aria-hidden-focus`** on the app root
+**A whole-page axe scan with the menu open failed `aria-hidden-focus`** on the app root
 `.h-dvh` (measured 2026-11-21, 1 node, light and dark), the same Radix modal-portal effect
-`location-switcher.spec.ts` records. Scan the page with the menu closed, then
-`[role="menu"]` alone.
+`location-switcher.spec.ts` records. Since 2026-12-10 Switch to… is a dialog: the spec scans
+the page with the dialog closed, then `[role="dialog"]` alone with `checkDialogA11y`.
 
 **Read a refused write back AFTER the server answered it.** Test 3 waits for the
 `CreateTagType` response (`operationResponse`) before it reads the tag types. A read right
@@ -2061,7 +2061,7 @@ seed and reads, no lock, race or socket). 4 tests:
 
 | Test | What it proves | What lets it fail |
 |---|---|---|
-| 1 | an item `{ en: 'Milk', tw: '牛奶' }` shows "Milk"; the language select in the 👤 sidebar view switches it to 牛奶 and back | the mirror is "Milk" in both modes, so a screen that showed the mirror would show "Milk" in TW too |
+| 1 | an item `{ en: 'Milk', tw: '牛奶' }` shows "Milk"; the language buttons in the ⚙ Preferences sidebar view (`SettingsPage.chooseLanguage`; a select until 2026-12-10) switch it to 牛奶 and back | the mirror is "Milk" in both modes, so a screen that showed the mirror would show "Milk" in TW too |
 | 2 | in an EN app, a search for 牛奶 lists Milk (by its EN name) and not Bread | the search text is in no shown name and not in the mirror |
 | 3 | 豆漿 (TW only) and Rice (EN only) show their one name in both apps | a screen that showed `names[appLanguage]` with no fallback would show an empty heading |
 | 4, local only | an init script builds a Dexie version 22 database with native IndexedDB (version 220, the v22 stores and indexes) holding `牛奶` with NO names map; the app opens it at 23; the EN app shows "Milk", and the stored row is `{ tw: '牛奶', en: 'Milk' }` | only the v23 template fill gives the row an EN name |
