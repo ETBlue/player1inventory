@@ -1,8 +1,9 @@
 # Catalog templates, missing names, nutrients and effects: design
 
 Date: 2026-12-10 (revised three times the same day after the owner's answers; the third
-round answered Q1 and Q14 to Q21, the fourth Q22 to Q27). Status: 🔲 design written, no plan
-yet. No open question is left.
+round answered Q1 and Q14 to Q21, the fourth Q22 to Q27). Status: 🔲 design written; plan
+written ([`2026-12-10-catalog-templates-plan.md`](2026-12-10-catalog-templates-plan.md)). No
+design question is left; the plan asks Q28 and Q29.
 Brainstorming log: [`2026-12-10-brainstorming-catalog-templates.md`](2026-12-10-brainstorming-catalog-templates.md).
 
 Related designs:
@@ -2130,7 +2131,9 @@ file from a newer app) is skipped and counted. `clearAllData` deletes the five m
 
 ## 15. Open questions for the owner
 
-**None.** Every question (Q1 to Q27) is answered; the answers are in section 15.1.
+**None for the design.** Every question (Q1 to Q27) is answered; the answers are in section
+15.1. The plan asks two new questions about the rollout, Q28 and Q29 (plan, *Questions for
+the owner*).
 
 ### 15.1 Answered questions
 
