@@ -180,7 +180,7 @@ export interface ItemQueryRow extends UnitFields {
   consumeAmount: number
   /** Optional for small test fixtures; the query selects both (catalog templates plan PR M1). */
   tagIds?: string[] | null
-  links?: { url: string; kind: string | null }[] | null
+  links?: LinkQueryRow[] | null
   /** Optional for small test fixtures; the query selects it (catalog templates plan PR N1d). */
   nutrients?: ItemNutrientQueryRow[] | null
 }
@@ -192,22 +192,41 @@ export interface ItemNutrientQueryRow {
   amount: number | null
   unit: string | null
   basis: string | null
-  links: { url: string; kind: string | null }[]
+  links: LinkQueryRow[]
 }
 
-/** A link in a tool answer: always with a kind. */
+/**
+ * One `Link` as `documents.ts` selects it. `title` since catalog templates
+ * plan PR L1b; optional for small test fixtures.
+ */
+export interface LinkQueryRow {
+  url: string
+  kind: string | null
+  title?: string | null
+}
+
+/**
+ * A link in a tool answer: always with a kind. `title` only when the link has
+ * one: text a person in the household wrote (plan PR L1b).
+ */
 export interface LinkAnswer {
   url: string
   kind: string
+  title?: string
 }
 
 /**
  * Each link with its kind (`wikidata`, `fdc`, ...). A stored link may have no
  * kind (the web reads it from the host), so a missing kind is read here with
- * `linkKindOf`: `other` for a host it does not know.
+ * `linkKindOf`: `other` for a host it does not know. A link with no title has
+ * no `title` key, to keep the answer short.
  */
-export function linkAnswers(links: readonly { url: string; kind: string | null }[] | null | undefined): LinkAnswer[] {
-  return (links ?? []).map((link) => ({ url: link.url, kind: link.kind ?? linkKindOf(link.url) }))
+export function linkAnswers(links: readonly LinkQueryRow[] | null | undefined): LinkAnswer[] {
+  return (links ?? []).map((link) => {
+    const answer: LinkAnswer = { url: link.url, kind: link.kind ?? linkKindOf(link.url) }
+    if (link.title) answer.title = link.title
+    return answer
+  })
 }
 
 /**
