@@ -2,7 +2,9 @@
 
 Date: 2026-12-10, section 8 added 2026-12-11. Status: 🔲 design written. The owner answered
 every question, Q30 to Q66, on 2026-12-11 (sections 6, 8.3, 8.5, 8.7). Q35 and Q54 were
-refined the same day (section 4.5, section 8.6). No question is open.
+refined the same day (section 4.5, section 8.6). Q56 and Q66 were changed on 2026-12-11
+(ninth round): with "This location only", bag warnings are hidden too (section 8.6). No
+question is open.
 This is an addendum to the template v2 design
 ([`2026-12-10-catalog-templates-design.md`](2026-12-10-catalog-templates-design.md), sections 6
 and 7) and its plan ([`2026-12-10-catalog-templates-plan.md`](2026-12-10-catalog-templates-plan.md)).
@@ -373,7 +375,8 @@ is true for an item stocked there:
 
 An `organizer` sets the three switches once per location (local mode: anyone); everyone who
 sees the location sees the `!` (Q64). On a parent, bag warnings count only when the person
-includes them (Q56, Q66).
+chose "Include bags inside" (Q44) AND includes the bag warnings (Q56, Q66). With "This
+location only", bag warnings never count on the parent.
 
 **What is missing (later, Q39):**
 
@@ -598,7 +601,7 @@ Rejected for Q51:
 | Q53 | A person's active location becomes a sub-location, or moves to a top location where they lose access. What is active then? | It stays active while they still have access. When they lose access, the app picks another location they can see and says so once (check how the app handles a deleted active location today, and reuse it) | As suggested. |
 | Q54 | Can Shopping and Cooking be used inside a sub-location? | Yes. Each sub-location is a full location for stock, so it can be the active location. On the total view of a parent, Shopping lists the needs of every bag, each line naming its bag | Yes. **Corrected the same day:** "I mean user can configure if sub-location items are rendered along with parent location items. it's about hiding sub-location items from the whole location view, not just toggling the bag names." This is the Q44 switch, "Include bags inside" / "This location only" (section 8.6) |
 | Q55 | On the total view, where does a checkout put new stock? | In the bag the item belongs to (the bag with its target). If more than one bag has a target, the person picks the bag in the checkout | As suggested. |
-| Q56 | How do expiry warnings roll up? | Each bag warns on its own rows. The parent's total view shows the bag's warnings with the bag's name. A bag never moves a warning to the parent | Each person chooses, on the parent, whether to include the warnings from its sub-locations (a view preference) |
+| Q56 | How do expiry warnings roll up? | Each bag warns on its own rows. The parent's total view shows the bag's warnings with the bag's name. A bag never moves a warning to the parent | Each person chooses, on the parent, whether to include the warnings from its sub-locations (a view preference). **Changed in the ninth round (2026-12-11):** this choice applies only with "Include bags inside". With "This location only", bag warnings are hidden, like the bag items (section 8.6) |
 | Q57 | What is the "by bag" view? | A grouping of the total view, one group per bag, with the category icon of the bag (Q51). The flat list stays the default | **No "by bag" view in the first version.** The person opens a bag (switches to the sub-location) to see its contents. A "by bag" view on the parent is a later idea, if the plain sub-location view is not enough |
 | Q58 | Notes on a sub-location: who sees them? | Every person with access to the top location, as with stock. Notes stay with the bag and move with it | As suggested. |
 | Q59 | Deleting a location that has bags inside | The confirm lists the bags inside. The person chooses to delete them too, or to move them up one level. Default: move them up, so no stock is lost by accident | As suggested. |
@@ -613,7 +616,7 @@ Rejected for Q51:
 | Warnings (4.5) | Q35: no fixed 90 days. Three switches per location (expiring, not checked, low stock) show a `!` beside the location name |
 | Later ideas | Q39: "move to another location" for item stock. Q57: a "by bag" view on a parent |
 | Parent's view (Q44, Q54) | ONE per-person, per-location preference, "Include bags inside" / "This location only". **This location only:** items stocked only in bags do not appear at all in the parent's Pantry, Shopping and Cooking, and the counts are the parent's own. **Include bags inside:** bag items appear, counted in the totals, and each line names its bag |
-| Bag warnings on the parent (Q56) | A separate per-person choice: include the warnings of the bags, or not. **When it conflicts:** with "This location only" and bag warnings on, the bag warnings still show (the `!` beside the parent's name, Q66), because the person chose them, but the bag items stay hidden from the lists. Opening the bag shows the items |
+| Bag warnings on the parent (Q56) | **Changed in the ninth round (2026-12-11).** The warnings come from the items, so they follow the items. **This location only:** bag items AND their warnings are hidden on the parent: in Pantry, Shopping and Cooking, and in the parent's `!` in the location lists (Q66). **Include bags inside:** bag items show, and the person's Q56 choice decides whether their warnings show (on the lines and in the parent's `!`). So Q56 is a choice that applies only in this mode. Opening the bag always shows its own items and warnings. (Before the ninth round, bag warnings still showed with "This location only".) |
 | First version of sub-locations | No "by bag" view; the person opens a bag (Q57) |
 
 ### 8.7 Questions Q63 to Q66 (answered 2026-12-11: as suggested)
@@ -623,4 +626,4 @@ Rejected for Q51:
 | Q63 | Does a pack fill `expirationThreshold` on its items? | It fills nothing new. A template row may carry a value only if the template already has one for that item (T1a.7); otherwise the item keeps the app's default and the person sets it |
 | Q64 | Who sets the warnings beside the location name (now three switches, Q35): each person, or once per location? | Once per location, set by an `organizer` there (local mode: anyone). Everyone who sees the location sees the `!` |
 | Q65 | "Not checked for a long time": which number of days? The household's "stock status stays fresh" is 1 day by default | A number of days on the location's "not checked" switch, default 180 (the sources say check every 6 months), range 1 to 365 |
-| Q66 | Does a parent's `!` include its sub-locations' warnings? | It follows the person's own Q56 preference: when they include the sub-locations' warnings, the parent shows a `!` for them too. Applies to all three switches |
+| Q66 | Does a parent's `!` include its sub-locations' warnings? | It follows the person's own Q56 preference: when they include the sub-locations' warnings, the parent shows a `!` for them too. Applies to all three switches. **Changed in the ninth round (2026-12-11):** only with "Include bags inside". With "This location only", the parent's `!` never counts bag warnings (section 8.6) |

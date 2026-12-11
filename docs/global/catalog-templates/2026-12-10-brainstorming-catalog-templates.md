@@ -311,7 +311,28 @@ Design: the addendum, sections 4.5, 6, 8.5 to 8.7.
 
 **When the two choices conflict:** with "This location only" and bag warnings on (Q56), the bag
 warnings still show as the `!` beside the parent's name, because the person chose them; the bag
-items stay hidden from the lists. Not a new question.
+items stay hidden from the lists. Not a new question. **Changed in the ninth round:** bag
+warnings are hidden too.
+
+No question is open after this round.
+
+## Ninth round: bag warnings follow the bag items (2026-12-11)
+
+Design: the addendum, sections 4.5, 8.5 (Q56), 8.6 and 8.7 (Q66).
+
+The owner's words: "for location preference: if user chooses 'this location only', the
+warnings and the items from sub-locations are all hidden. because the warnings come from
+items, so if items are hidden, warnings should be hidden too".
+
+| Choice on the parent (Q44, Q54) | Bag items | Bag warnings (lines and the parent's `!`, Q66) |
+|---|---|---|
+| This location only | hidden | hidden |
+| Include bags inside | shown | the person's Q56 choice: shown or hidden |
+
+**Decision:** this replaces the eighth round's "when the two choices conflict" note. Q56 stays,
+as a choice that applies only with "Include bags inside". It is still useful there: a person may
+want to see the bag items in the lists but not have the parent marked with a `!` for them. So
+no new question.
 
 No question is open after this round.
 
