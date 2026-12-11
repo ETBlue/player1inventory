@@ -63,7 +63,7 @@ function textsOf(value: LocalizedText | string | null | undefined): ReferenceTex
 const descriptionOf = (value: ReferenceDescription): ReferenceText[] => textsOf(value)
 
 function linksOf(links: readonly ReferenceLink[]): Link[] {
-  return storedLinksOf(links).map((l) => ({ url: l.url, kind: l.kind ?? null }))
+  return storedLinksOf(links).map((l) => ({ url: l.url, kind: l.kind ?? null, title: l.title ?? null }))
 }
 
 function limitOf(limit: NutrientLimitData | undefined): NutrientLimit | null {
