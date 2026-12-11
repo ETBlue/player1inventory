@@ -3,9 +3,12 @@ import { withSteps } from './step'
 
 // The Links field of the item and vendor Info tabs
 // (apps/web/src/components/shared/LinksField/LinksField.tsx, catalog
-// templates plan PR L2). One `fieldset` with the legend "Links"; each row is a
-// textbox named "Link {n}", a "Remove link {n}" button, and for a vendor a
-// group "Kind of link {n}" of three buttons (Website, Online shop, Store list).
+// templates plan PRs L2 and L2b). One `fieldset` with the legend "Links".
+// Each link is two rows. Row 1: the kind, and a "Remove link {n}" button
+// (trash icon). For a vendor the kind is a dropdown, a combobox named
+// "Kind of link {n}" with three options (Website, Online shop, Store list);
+// for an item it is text read from the address. Row 2: a textbox named
+// "Link {n}", and an "Open {name} in a new tab" icon link.
 // "Add link" adds an empty row at the end and focuses it.
 export type VendorLinkKind = 'Website' | 'Online shop' | 'Store list'
 
@@ -30,20 +33,22 @@ export class LinksField {
   async addLink(n: number, url: string, kind?: VendorLinkKind) {
     // "Add link" (links.add); the new row is row n
     await this.page.getByRole('button', { name: 'Add link' }).click()
-    if (kind) {
-      // <fieldset><legend class="sr-only">Kind of link {n}</legend> (LinksField.tsx)
-      await this.page
-        .getByRole('group', { name: `Kind of link ${n}`, exact: true })
-        .getByRole('button', { name: kind, exact: true })
-        .click()
-    }
+    if (kind) await this.pickKind(n, kind)
     await this.getLinkInput(n).fill(url)
   }
 
-  getKindButton(n: number, kind: VendorLinkKind): Locator {
-    return this.page
-      .getByRole('group', { name: `Kind of link ${n}`, exact: true })
-      .getByRole('button', { name: kind, exact: true })
+  getKindSelect(n: number): Locator {
+    // <SelectTrigger aria-label={t('links.kindOf', { n })}> (LinksField.tsx)
+    return this.page.getByRole('combobox', {
+      name: `Kind of link ${n}`,
+      exact: true,
+    })
+  }
+
+  async pickKind(n: number, kind: VendorLinkKind) {
+    // The Radix Select list is a portal: its options are not inside the field
+    await this.getKindSelect(n).click()
+    await this.page.getByRole('option', { name: kind, exact: true }).click()
   }
 
   async removeLink(n: number) {

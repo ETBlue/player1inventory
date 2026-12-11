@@ -1523,6 +1523,7 @@
   "links": {
     "label": "Links",
     "none": "No links yet.",
+    "newLink": "New link",
     "address": "Link {{n}}",
     "kindOf": "Kind of link {{n}}",
     "kinds": {
@@ -1531,7 +1532,7 @@
       "store-list": "Store list"
     },
     "remove": "Remove link {{n}}",
-    "open": "Open {{name}}",
+    "open": "Open {{name}} in a new tab",
     "add": "Add link",
     "max": "At most {{max}} links.",
     "error": {

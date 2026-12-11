@@ -1,8 +1,15 @@
-import { ExternalLink, Plus, X } from 'lucide-react'
+import { ExternalLink, Plus, Trash2 } from 'lucide-react'
 import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   isOtherLink,
   type LinkFieldEntity,
@@ -31,12 +38,21 @@ interface LinksFieldProps {
 
 /**
  * The links of an item or a vendor (catalog templates design 2026-12-10,
- * 5.1; plan task L2.4). One row per link, in order:
+ * 5.1; plan task L2.4). Each link is two rows (owner request after PR L2,
+ * plan PR L2b):
  *
- * - **item**: the address. The source name under it ("Wikidata", "PubMed",
- *   else the host) comes from the address (`linkLabel`); nobody types a kind.
- * - **vendor**: the kind, as a group of 3 buttons (Website, Online shop,
- *   Store list; design guide *A choice of 2 or 3 options*), then the address.
+ * 1. The kind, and Delete on the right. Delete has the trash icon, because a
+ *    save then removes the link (design guide *Components › Button*, *Delete
+ *    or close*).
+ *    - **item**: the source name ("Wikidata", "PubMed", else the host), read
+ *      from the address (`linkLabel`); nobody picks a kind. "New link" until
+ *      the address is a full `https://` address.
+ *    - **vendor**: a dropdown of the 3 kinds (Website, Online shop, Store
+ *      list). Not a group of 3 buttons: a tap on the wrong button changed the
+ *      kind, and nobody saw it. A read-only field shows the kind as text.
+ * 2. The address, and an "Open … in a new tab" icon link on the right. The
+ *    icon shows only for an address with no error; an empty slot keeps the
+ *    address as wide as in the other rows.
  *
  * A link whose kind this app does not know (a newer app added it) is listed
  * under **Other links**: it opens, it can be removed, it cannot be edited,
@@ -92,7 +108,7 @@ export function LinksField({
 
   // Numbered among the rows shown, so the names read "Link 1", "Link 2"
   return (
-    <fieldset className={cn('space-y-2', className)}>
+    <fieldset className={cn('space-y-3', className)}>
       <legend id={id} className="text-sm font-medium leading-none mb-2">
         {t('links.label')}
       </legend>
@@ -106,44 +122,65 @@ export function LinksField({
         const inputId = `${id}-${n}`
         const error = linkRowError(value, index)
         const url = link.url.trim()
+        const opens = isLinkUrl(url) && !error
+        // Where the link goes: the source for an item ("Wikidata"), the host
+        // for a vendor (its kind is already in row 1)
+        const target = entity === 'item' ? linkLabel(link) : linkLabel({ url })
         return (
           <div
             // The place in the list is the row's identity: the inputs are
             // controlled, so a removed row takes its text with it
             key={index}
             className="space-y-1"
+            data-link-row
           >
-            {entity === 'vendor' && (
-              <fieldset className="flex items-center">
-                <legend className="sr-only">{t('links.kindOf', { n })}</legend>
-                {VENDOR_LINK_KINDS.map((kind, k) => {
-                  const first = k === 0
-                  const last = k === VENDOR_LINK_KINDS.length - 1
-                  const chosen = link.kind === kind
-                  return (
-                    <Button
-                      key={kind}
-                      type="button"
-                      size="sm"
-                      aria-pressed={chosen}
-                      variant={chosen ? 'neutral' : 'neutral-outline'}
-                      disabled={readOnly && !chosen}
-                      onClick={() => {
-                        if (!readOnly) update(index, { kind })
-                      }}
-                      className={cn(
-                        'flex-1 px-2',
-                        first && 'rounded-tr-none rounded-br-none',
-                        last && 'rounded-tl-none rounded-bl-none',
-                        !first && !last && 'rounded-none -ml-px -mr-px',
-                      )}
-                    >
-                      {t(`links.kinds.${kind}`)}
-                    </Button>
-                  )
-                })}
-              </fieldset>
-            )}
+            {/* Row 1: the kind, and Delete on the right */}
+            <div className="flex min-h-8 items-center gap-1">
+              {entity === 'vendor' && !readOnly ? (
+                <Select
+                  value={link.kind ?? ''}
+                  onValueChange={(kind) => update(index, { kind })}
+                >
+                  <SelectTrigger
+                    aria-label={t('links.kindOf', { n })}
+                    className="w-auto min-w-36"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {VENDOR_LINK_KINDS.map((kind) => (
+                      <SelectItem key={kind} value={kind}>
+                        {t(`links.kinds.${kind}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span
+                  className="min-w-0 truncate text-sm text-foreground-muted"
+                  data-link-kind
+                >
+                  {entity === 'vendor'
+                    ? t(`links.kinds.${link.kind}`)
+                    : isLinkUrl(url)
+                      ? linkLabel(link)
+                      : t('links.newLink')}
+                </span>
+              )}
+              {!readOnly && (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="destructive-ghost"
+                  className="ml-auto"
+                  aria-label={t('links.remove', { n })}
+                  onClick={() => remove(index)}
+                >
+                  <Trash2 />
+                </Button>
+              )}
+            </div>
+            {/* Row 2: the address, and Open in a new tab on the right */}
             <div className="flex items-start gap-1">
               <Input
                 id={inputId}
@@ -162,31 +199,23 @@ export function LinksField({
                 onChange={(e) => update(index, { url: e.target.value })}
                 error={error ? t(`links.error.${error}`) : undefined}
               />
-              {!readOnly && (
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="neutral-ghost"
-                  aria-label={t('links.remove', { n })}
-                  onClick={() => remove(index)}
-                >
-                  <X />
+              {opens ? (
+                <Button asChild size="icon" variant="neutral-ghost">
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t('links.open', { name: target })}
+                    className="shrink-0"
+                  >
+                    <ExternalLink aria-hidden="true" />
+                  </a>
                 </Button>
+              ) : (
+                // Keeps the address as wide as in a row that opens
+                <span className="h-8 w-8 shrink-0" aria-hidden="true" />
               )}
             </div>
-            {isLinkUrl(url) && !error && (
-              <a
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-sm text-foreground-muted underline underline-offset-2"
-              >
-                {entity === 'item'
-                  ? t('links.open', { name: linkLabel(link) })
-                  : t('links.open', { name: linkLabel({ url }) })}
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </a>
-            )}
           </div>
         )
       })}
@@ -209,34 +238,47 @@ export function LinksField({
               // anything (hand-edited data)
               const opens = isLinkUrl(link.url.trim())
               return (
-                <li key={index} className="flex items-center gap-1">
-                  {opens ? (
-                    <a
-                      href={link.url.trim()}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-w-0 items-center gap-1 text-sm underline underline-offset-2"
+                <li key={index} className="space-y-1" data-link-row>
+                  {/* Row 1: the kind as stored, and Delete on the right */}
+                  <div className="flex min-h-8 items-center gap-1">
+                    <span
+                      className="min-w-0 truncate text-sm text-foreground-muted"
+                      data-link-kind
                     >
-                      <span className="truncate">{label}</span>
-                      <ExternalLink
-                        className="h-3 w-3 shrink-0"
-                        aria-hidden="true"
-                      />
-                    </a>
-                  ) : (
-                    <span className="min-w-0 truncate text-sm">{label}</span>
-                  )}
-                  {!readOnly && (
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="neutral-ghost"
-                      aria-label={t('links.removeOther', { name: label })}
-                      onClick={() => remove(index)}
-                    >
-                      <X />
-                    </Button>
-                  )}
+                      {link.kind ?? ''}
+                    </span>
+                    {!readOnly && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="destructive-ghost"
+                        className="ml-auto"
+                        aria-label={t('links.removeOther', { name: label })}
+                        onClick={() => remove(index)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
+                  </div>
+                  {/* Row 2: the address (not editable), and Open on the right */}
+                  <div className="flex items-center gap-1">
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {link.url}
+                    </span>
+                    {opens && (
+                      <Button asChild size="icon" variant="neutral-ghost">
+                        <a
+                          href={link.url.trim()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={t('links.open', { name: label })}
+                          className="shrink-0"
+                        >
+                          <ExternalLink aria-hidden="true" />
+                        </a>
+                      </Button>
+                    )}
+                  </div>
                 </li>
               )
             })}
