@@ -13,6 +13,7 @@ query PantryData($locationId: ID!) {
     links {
       url
       kind
+      title
     }
     description
     tagIds
@@ -122,6 +123,7 @@ mutation ApplyUnitSwitch($input: ApplyUnitSwitchInput!) {
     links {
       url
       kind
+      title
     }
     description
     tagIds

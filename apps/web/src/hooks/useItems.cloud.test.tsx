@@ -146,18 +146,30 @@ const cloudStock = (
 // and Flour keep none, so an assertion on Milk's text cannot pass against a
 // read that handed the same text to every item. Issue #335; links since
 // catalog templates plan PR L2 (the GraphQL `Link` carries `__typename` and a
-// `null` kind, which the read must drop).
+// `null` kind, which the read must drop). The FDC link has a title (plan PR
+// L2c) and the Wikidata link a `null` one, so a read that dropped every
+// title, or kept the `null`, would fail.
 const MILK_WIKIDATA_URL = 'https://www.wikidata.org/wiki/Q8495'
 const MILK_FDC_URL = 'https://fdc.nal.usda.gov/food-details/1/nutrients'
 const MILK_LINKS = [
-  { url: MILK_FDC_URL },
+  { url: MILK_FDC_URL, title: 'Whole milk, per 100 g' },
   { url: MILK_WIKIDATA_URL, kind: 'wikidata' },
 ]
 const MILK_NOTE = 'Buy the 1L carton; lactose-free preferred.'
 const MILK = cloudItem('item-milk', 'Milk', {
   links: [
-    { __typename: 'Link', url: MILK_FDC_URL, kind: null },
-    { __typename: 'Link', url: MILK_WIKIDATA_URL, kind: 'wikidata' },
+    {
+      __typename: 'Link',
+      url: MILK_FDC_URL,
+      kind: null,
+      title: 'Whole milk, per 100 g',
+    },
+    {
+      __typename: 'Link',
+      url: MILK_WIKIDATA_URL,
+      kind: 'wikidata',
+      title: null,
+    },
   ],
   description: MILK_NOTE,
 })
