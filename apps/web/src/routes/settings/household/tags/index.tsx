@@ -358,7 +358,7 @@ function DroppableTagTypeCard({
               trigger={<Trash2 />}
               buttonVariant="destructive-ghost"
               buttonSize="icon"
-              buttonAriaLabel={t('settings.locations.deleteLabel', {
+              buttonAriaLabel={t('settings.tags.tagType.deleteLabel', {
                 name: displayName(tagType),
               })}
               dialogTitle={t('settings.tags.tagType.deleteTitle')}

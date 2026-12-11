@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react'
+import { Trash2, TriangleAlert } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
@@ -91,7 +91,12 @@ export function HouseholdDangerZone() {
             <div key={purge.key} className="space-y-2">
               <CardDescription>{purge.description}</CardDescription>
               <DeleteButton
-                trigger={purge.label}
+                trigger={
+                  <>
+                    <Trash2 />
+                    {purge.label}
+                  </>
+                }
                 buttonVariant="destructive-outline"
                 disabled={running}
                 dialogTitle={purge.label}

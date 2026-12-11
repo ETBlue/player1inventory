@@ -15,7 +15,13 @@ type Story = StoryObj<typeof meta>
 
 export const TextButton: Story = {
   args: {
-    trigger: 'Delete',
+    // Rule 4 of *Delete or close*: the icon before the word
+    trigger: (
+      <>
+        <Trash2 />
+        Delete
+      </>
+    ),
     dialogTitle: 'Delete Tag?',
     dialogDescription: 'Are you sure you want to delete this tag?',
     onDelete: () => console.log('Deleted'),

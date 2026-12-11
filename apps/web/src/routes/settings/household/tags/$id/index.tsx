@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
@@ -173,6 +174,7 @@ function TagInfoTab() {
                 className="w-full"
                 onClick={handleDeletePress}
               >
+                <Trash2 />
                 {t('common.delete')}
               </Button>
             </div>
@@ -199,12 +201,14 @@ function TagInfoTab() {
                       variant="neutral-outline"
                       onClick={handleDeleteOrphan}
                     >
+                      <Trash2 />
                       {t('settings.tags.tag.deleteParentOrphan')}
                     </AlertDialogAction>
                     <AlertDialogAction
                       variant="destructive"
                       onClick={handleDeleteCascade}
                     >
+                      <Trash2 />
                       {t('settings.tags.tag.deleteParentCascade')}
                     </AlertDialogAction>
                   </div>
@@ -215,7 +219,12 @@ function TagInfoTab() {
         ) : (
           <div className="max-w-2xl mx-auto">
             <DeleteButton
-              trigger={t('common.delete')}
+              trigger={
+                <>
+                  <Trash2 />
+                  {t('common.delete')}
+                </>
+              }
               dialogTitle={t('settings.tags.tag.deleteTitle')}
               buttonClassName="w-full"
               dialogDescription={

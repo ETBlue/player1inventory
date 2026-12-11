@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -250,9 +251,14 @@ function RemoveFromLocationButton({
 
   return (
     <DeleteButton
-      trigger={t('items.detail.locationPager.removeFromLocation', {
-        location: location.name,
-      })}
+      trigger={
+        <>
+          <Trash2 />
+          {t('items.detail.locationPager.removeFromLocation', {
+            location: location.name,
+          })}
+        </>
+      }
       buttonVariant="destructive-outline"
       buttonClassName="w-full max-w-2xl mt-4"
       dialogTitle={t('items.detail.removeLocationDialog.title', {

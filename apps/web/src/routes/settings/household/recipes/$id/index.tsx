@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { RecipeInfoForm } from '@/components/recipe/RecipeInfoForm'
@@ -95,7 +96,12 @@ function RecipeInfoTab() {
         {canEditCatalog && (
           <div className="max-w-2xl mx-auto">
             <DeleteButton
-              trigger={t('common.delete')}
+              trigger={
+                <>
+                  <Trash2 />
+                  {t('common.delete')}
+                </>
+              }
               buttonClassName="w-full mt-4"
               dialogTitle={t('settings.recipes.deleteTitle')}
               dialogDescription={

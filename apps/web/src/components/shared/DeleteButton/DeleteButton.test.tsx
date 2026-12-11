@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { LogOut } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
 import { Toaster } from '@/components/ui/sonner'
@@ -62,6 +63,55 @@ describe('DeleteButton', () => {
 
     // Then onDelete callback is called
     expect(handleDelete).toHaveBeenCalledTimes(1)
+  })
+
+  it('user sees a bin icon on the confirm button, and none on Cancel', async () => {
+    // Design guide *Components › Button*, *Delete or close*, rule 4
+    const user = userEvent.setup()
+    render(
+      <DeleteButton
+        trigger="Delete Item"
+        dialogTitle="Delete Item?"
+        onDelete={vi.fn()}
+      />,
+    )
+
+    // When the confirm opens
+    await user.click(screen.getByRole('button', { name: /delete item/i }))
+
+    // Then Delete shows Trash2 (hidden from screen readers), Cancel no icon
+    const dialog = screen.getByRole('alertdialog')
+    const icon = within(dialog)
+      .getByRole('button', { name: /^delete$/i })
+      .querySelector('svg.lucide-trash-2')
+    expect(icon).not.toBeNull()
+    expect(icon).toHaveAttribute('aria-hidden', 'true')
+    expect(
+      within(dialog)
+        .getByRole('button', { name: /cancel/i })
+        .querySelector('svg'),
+    ).toBeNull()
+  })
+
+  it('user sees the more specific icon on the confirm button when one is given', async () => {
+    const user = userEvent.setup()
+    render(
+      <DeleteButton
+        trigger="Leave"
+        confirmLabel="Leave"
+        confirmIcon={<LogOut />}
+        onDelete={vi.fn()}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Leave' }))
+
+    const confirm = within(screen.getByRole('alertdialog')).getByRole(
+      'button',
+      { name: 'Leave' },
+    )
+    expect(confirm.querySelector('svg.lucide-log-out')).not.toBeNull()
+    expect(confirm.querySelector('svg.lucide-trash-2')).toBeNull()
   })
 
   it('user can cancel deletion', async () => {

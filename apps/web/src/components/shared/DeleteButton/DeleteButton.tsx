@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react'
+import { Loader2, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -36,6 +36,14 @@ export interface DeleteButtonProps {
   dialogDescription?: ReactNode
   confirmLabel?: string
   /**
+   * The icon before the confirm button's word (design guide, *Button ›
+   * Delete or close*, rule 4: a button that destroys saved data shows its
+   * icon next to its word). `Trash2` by default. Pass the trigger's more
+   * specific icon (rule 3), for example `<UserMinus />` or `<LogOut />`.
+   * The Cancel button stays text only.
+   */
+  confirmIcon?: ReactNode
+  /**
    * The typed-name confirm (households H6, task J.7, for the purges). When
    * set, the dialog has a text field, and the confirm works only when the
    * field equals this name EXACTLY: the same case and the same spaces as
@@ -62,6 +70,7 @@ export function DeleteButton({
   dialogTitle,
   dialogDescription,
   confirmLabel,
+  confirmIcon = <Trash2 />,
   confirmName,
   confirmNameLabel,
   disabled,
@@ -196,8 +205,10 @@ export function DeleteButton({
               }}
               disabled={isDeleting || !nameMatches}
             >
-              {isDeleting && (
+              {isDeleting ? (
                 <Loader2 className="animate-spin [transform-box:fill-box]" />
+              ) : (
+                confirmIcon
               )}
               {isDeleting
                 ? t('common.deleting')

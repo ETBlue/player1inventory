@@ -162,7 +162,7 @@ function SortableShelfRow({
             trigger={<Trash2 className="h-4 w-4" />}
             buttonVariant="destructive-ghost"
             buttonSize="icon"
-            buttonAriaLabel={t('settings.locations.deleteLabel', {
+            buttonAriaLabel={t('settings.shelves.deleteLabel', {
               name: displayName(shelf),
             })}
             dialogTitle={t('settings.shelves.deleteTitle', {

@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react'
+import { Trash2, TriangleAlert } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
@@ -50,7 +50,12 @@ export function LocationDangerZone({
       </h2>
       <p className="text-xs text-foreground-muted">{description}</p>
       <DeleteButton
-        trigger={label}
+        trigger={
+          <>
+            <Trash2 />
+            {label}
+          </>
+        }
         buttonVariant="destructive-outline"
         disabled={isPending}
         dialogTitle={label}

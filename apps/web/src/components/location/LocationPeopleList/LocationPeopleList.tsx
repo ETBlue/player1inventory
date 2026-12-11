@@ -168,6 +168,7 @@ export function LocationPeopleList({
                     { name: person.displayName, location: locationName },
                   )}
                   confirmLabel={t('settings.household.members.remove')}
+                  confirmIcon={<UserMinus />}
                   onDelete={() => onRemove(person)}
                 />
               )}

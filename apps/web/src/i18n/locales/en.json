@@ -906,6 +906,7 @@
         "viewButton": "View",
         "viewLabel": "View {{name}}",
         "editLabel": "Edit {{name}}",
+        "deleteLabel": "Delete {{name}}",
         "deleteTitle": "Delete Tag Type?",
         "deleteWithTags_one": "We are about to delete \"{{name}}\" and its 1 associated tag, removing it from all assigned items.",
         "deleteWithTags_other": "We are about to delete \"{{name}}\" and its {{count}} associated tags, removing them from all assigned items.",
@@ -1083,6 +1084,7 @@
       "deleteTitle": "Delete \"{{name}}\"?",
       "deleteDescription": "Items will move to Unsorted.",
       "deleteButton": "Delete shelf",
+      "deleteLabel": "Delete {{name}}",
       "addLabel": "Add shelf",
       "empty": {
         "title": "No shelves yet",
