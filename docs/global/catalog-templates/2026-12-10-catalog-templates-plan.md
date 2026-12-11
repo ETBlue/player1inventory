@@ -51,7 +51,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
-| C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch; owner answer to Q30 (proposed 2026-12-11) and Q63 (Q31 to Q41 answered 2026-12-11) | ~700 | 🔲 |
+| C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
@@ -658,8 +658,8 @@ plan's content task writes the batch; the code PRs do not wait for it.
 **The emergency batch** (added 2026-12-10, addendum section 3): 98 rows in 10 groups (88 new,
 10 linked to today's rows), the "Emergency supplies 防災用品" tag branch (Q37), and the
 ownership check of any new outdoor or hardware store (Q40). Each row names its sources
-(`emergencySources`). The owner answered Q31 to Q41 on 2026-12-11 (addendum section 6); Q30 is proposed, waiting
-for the owner. Q35: the batch sets no fixed 90-day warning (Q63 open).
+(`emergencySources`). The owner answered Q30 to Q41 on 2026-12-11 (addendum section 6). Q35 and Q63: the batch
+sets no fixed 90-day warning and no new `expirationThreshold`.
 
 ## PR T4 — emergency packs (release C or a later web release)
 

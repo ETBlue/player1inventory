@@ -268,7 +268,7 @@ are recorded in the design guide (#614, #615).
 
 | # | Question (short) | Owner answer | Decision and why |
 |---|---|---|---|
-| Q30 | Go bag its own location; home stockpile "new or active location"? | "with the sub-location feature, this question doesn't matter anymore. right?" | **Proposed by the main session, waiting for the owner:** it still matters a little, because a pack still needs a "where" step. The pack asks: a new location (default for a go bag), a new sub-location inside an existing location (for example a go bag inside House), or the active location (a home stockpile option) |
+| Q30 | Go bag its own location; home stockpile "new or active location"? (owner yes in the eighth round) | "with the sub-location feature, this question doesn't matter anymore. right?" | **Proposed by the main session, waiting for the owner:** it still matters a little, because a pack still needs a "where" step. The pack asks: a new location (default for a go bag), a new sub-location inside an existing location (for example a go bag inside House), or the active location (a home stockpile option) |
 | Q31 | One location per bag? | "one location or sub-location per bag" | Each bag is a location or a sub-location |
 | Q32 | Home stockpile: 7 days by default | as suggested | 7 days, the person may change it |
 | Q33 | Water 3 L per person per day; home water in litres | as suggested | as suggested |
@@ -282,7 +282,7 @@ are recorded in the design guide (#614, #615).
 | Q41 | Leave out foreign-only and unverified items | as suggested | as suggested |
 | Q52 | A cart when its location becomes a sub-location | as suggested | The cart stays with its location |
 | Q53 | The active location after a move | as suggested | It stays active while the person has access; else another location, said once |
-| Q54 | Shopping and Cooking inside a sub-location | "yes, but on a parent's total view, it's a configurable preference for user to see sub-location info in pantry/shopping/cooking" | Yes. A per-person view preference on the parent's total view: show or hide the sub-location name on each line in Pantry, Shopping and Cooking |
+| Q54 | Shopping and Cooking inside a sub-location | "yes, but on a parent's total view, it's a configurable preference for user to see sub-location info in pantry/shopping/cooking" | Yes. A per-person view preference on the parent's total view: show or hide the sub-location name on each line in Pantry, Shopping and Cooking. **Corrected in the eighth round:** it hides or shows the bag items, the Q44 switch |
 | Q55 | Checkout on the total view | as suggested | Stock goes to the bag with the target; the person picks if several |
 | Q56 | Expiry roll-up | "let user choose if she wants to show warning from sub-locations" | A per-person preference on the parent: include the warnings of its sub-locations, or not |
 | Q57 | A "by bag" view | "for the first iteration, we can let user simply switch to sub-location to see the 'by bag' view, instead of creating a new view in the app. if it turns out that the standard sub-location view is not enough, we can consider adding the 'by bag' view in parent location later" | No "by bag" view in the first version. The person opens a bag to see what is in it. A "by bag" view on the parent is a later idea |
@@ -294,6 +294,26 @@ are recorded in the design guide (#614, #615).
 **New questions** (addendum section 8.7): Q63 (does a pack fill `expirationThreshold`?), Q64
 (who sets "show warnings with the location name"?), Q65 (how many days count as "not
 checked"?), Q66 (does a parent's `!` include its bags?).
+
+## Eighth round: Q30, Q63 to Q66, and refined Q35 and Q54 (2026-12-11)
+
+Design: the addendum, sections 4.5, 6, 8.5 to 8.7.
+
+| # | Owner answer | Decision and why |
+|---|---|---|
+| Q30 | as proposed | The pack's "where" step: a new location (default for a go bag), a new sub-location inside an existing location, or the active location |
+| Q63 | as suggested | A pack fills no new `expirationThreshold`; only a value the template already has |
+| Q64 | as suggested | The warning switches are set once per location, by an `organizer` (local mode: anyone) |
+| Q65 | as suggested | "Not checked" uses the location's own days: default 180, range 1 to 365 |
+| Q66 | as suggested | A parent's `!` includes bag warnings only when the person includes them (Q56); for all three switches |
+| Q35 (refined) | "for each location or sub-location, user can turn on/off warnings for expiring / not checked / low stock. (added: low stock warning)" | Three switches per location. Low stock uses the app's rule `getStockStatus` (`packages/types/src/quantity.ts`): `error`, below the refill level, shows the `!`; exactly at the level (`warning`) does not, because the owner said "below" |
+| Q54 (corrected) | "I mean user can configure if sub-location items are rendered along with parent location items. it's about hiding sub-location items from the whole location view, not just toggling the bag names." | The main session: yes, and it is the same switch as Q44, the per-person, per-location "Include bags inside" / "This location only". With "This location only", items stocked only in bags do not appear in the parent's Pantry, Shopping and Cooking, and the counts are the parent's own. With "Include bags inside", bag items appear, counted in the totals, and each line names its bag. Q44 and Q54 are one preference |
+
+**When the two choices conflict:** with "This location only" and bag warnings on (Q56), the bag
+warnings still show as the `!` beside the parent's name, because the person chose them; the bag
+items stay hidden from the lists. Not a new question.
+
+No question is open after this round.
 
 ## The owner's tags, as read on 2026-12-10
 
