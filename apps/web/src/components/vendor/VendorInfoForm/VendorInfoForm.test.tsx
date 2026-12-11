@@ -302,6 +302,45 @@ describe('VendorInfoForm — links', () => {
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
   })
 
+  it('user can change a link title, and the title edit alone turns Save on (plan PR L2c)', async () => {
+    // Given a vendor whose website link has a title
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const titled: Vendor = {
+      ...mockVendor,
+      links: [
+        {
+          url: 'https://www.costco.com.tw/',
+          kind: 'website',
+          title: 'Taiwan site',
+        },
+      ],
+    }
+    render(<VendorInfoForm vendor={titled} onSave={onSave} />)
+    const save = screen.getByRole('button', { name: /save/i })
+    expect(save).toBeDisabled()
+
+    // When the person edits only the title
+    const title = screen.getByRole('textbox', { name: 'Title of link 1' })
+    await user.clear(title)
+    await user.type(title, 'Costco Taiwan')
+    expect(save).toBeEnabled()
+    await user.click(save)
+
+    // Then the save sends the list with the new title
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        links: [
+          {
+            url: 'https://www.costco.com.tw/',
+            kind: 'website',
+            title: 'Costco Taiwan',
+          },
+        ],
+      }),
+    )
+  })
+
   it('a household member sees the links read only', () => {
     render(<VendorInfoForm vendor={linked} onSave={vi.fn()} readOnly />)
     expect(screen.getByRole('textbox', { name: 'Link 1' })).toHaveAttribute(

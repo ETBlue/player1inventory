@@ -52,6 +52,36 @@ export const ItemTwoLinks: Story = {
   },
 }
 
+// One link with a title (shown above the source name) and one without (Add
+// title in its first row). Plan PR L2c.
+export const ItemWithTitle: Story = {
+  args: {
+    entity: 'item',
+    initial: [
+      {
+        url: 'https://fdc.nal.usda.gov/food-details/746782/nutrients',
+        title: 'Whole milk, per 100 g',
+      },
+      { url: 'https://www.wikidata.org/wiki/Q8495' },
+    ],
+  },
+}
+
+// A title of 93 characters: the counter shows from 80. Type 8 more to see the
+// error.
+export const TitleNearLimit: Story = {
+  args: {
+    entity: 'item',
+    initial: [
+      {
+        url: 'https://www.wikidata.org/wiki/Q8495',
+        title:
+          'Label photo of the 1 L carton from the Taipei store, taken in March, with the nutrition table',
+      },
+    ],
+  },
+}
+
 // A typed address that is not https://, and the same address twice.
 export const ItemWithErrors: Story = {
   args: {
@@ -87,13 +117,18 @@ export const VendorOtherLinks: Story = {
   },
 }
 
-// A household member: the links can be read and opened, not changed.
+// A household member: the links can be read and opened, not changed. A title
+// shows as text above the kind.
 export const ReadOnly: Story = {
   args: {
     entity: 'vendor',
     readOnly: true,
     initial: [
-      { url: 'https://www.costco.com.tw/', kind: 'website' },
+      {
+        url: 'https://www.costco.com.tw/',
+        kind: 'website',
+        title: 'Taiwan site',
+      },
       { url: 'https://www.costco.com.tw/store-finder', kind: 'store-list' },
     ],
   },
