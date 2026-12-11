@@ -1,6 +1,8 @@
+import { normalizeText, textLength } from './longText'
+
 // ── Links (catalog templates design 2026-12-10, sections 5.1 and 5.2) ──
 //
-// One link shape for every entity that has links: `{ url, kind? }`. The kind
+// One link shape for every entity that has links: `{ url, kind?, title? }`. The kind
 // lists, one per entity, live in ONE place, `LINK_KINDS`. The server
 // (`linksForWrite`, apps/server/src/lib/links.ts), the web forms and the
 // backups all read it.
@@ -13,26 +15,38 @@
 // | at most 2000 characters per URL | `LINK_URL_INVALID` |
 // | at most 10 links per row | `LINKS_TOO_MANY` |
 // | `kind` is one of the entity's kinds; required on a vendor | `LINK_KIND_INVALID` |
+// | `title` at most 100 code points | `LINK_TITLE_TOO_LONG` (the link is KEPT, without its title) |
 //
 // The URL and the kind are trimmed. An empty URL is dropped. A repeated URL is
 // dropped (the first one is kept). The order is kept.
+//
+// The title (plan PR L1b, owner request 2026-12-11) is optional text a person
+// writes about one link, shown above the link kind. It goes through the text
+// rule of descriptions (`normalizeText`: line ends made `\n`, trimmed), and a
+// blank title is no title. Its limit is 100 code points, like a name: it is a
+// short label, not a description (those take 1000).
 //
 // `kind` is plain text, never a GraphQL enum, so an old web bundle does not
 // fail on a kind it does not know (design 5.1.2). Every reader shows an
 // unknown kind as a plain link: `linkLabel` gives its host name.
 
-/** One stored link. `kind` is absent when the person did not give one. */
+/**
+ * One stored link. `kind` is absent when the person did not give one; `title`
+ * is absent when the link has none.
+ */
 // A `type`, not an `interface`: Prisma's `Json` input needs an index
 // signature, which only a type alias gets for free.
 export type Link = {
   url: string
   kind?: string
+  title?: string
 }
 
 /** A link as a write sends it: any field may be missing or `null`. */
 export interface LinkInputLike {
   url?: string | null
   kind?: string | null
+  title?: string | null
 }
 
 /**
@@ -90,11 +104,18 @@ export const LINK_KIND_REQUIRED: Record<LinkEntity, boolean> = {
 
 export const LINK_URL_MAX_LENGTH = 2000
 export const LINKS_MAX = 10
+/** The longest link title, in Unicode code points (plan PR L1b). */
+export const LINK_TITLE_MAX_LENGTH = 100
 
 export const LINK_URL_INVALID = 'LINK_URL_INVALID'
 export const LINKS_TOO_MANY = 'LINKS_TOO_MANY'
 export const LINK_KIND_INVALID = 'LINK_KIND_INVALID'
-export type LinkProblemReason = typeof LINK_URL_INVALID | typeof LINKS_TOO_MANY | typeof LINK_KIND_INVALID
+export const LINK_TITLE_TOO_LONG = 'LINK_TITLE_TOO_LONG'
+export type LinkProblemReason =
+  | typeof LINK_URL_INVALID
+  | typeof LINKS_TOO_MANY
+  | typeof LINK_KIND_INVALID
+  | typeof LINK_TITLE_TOO_LONG
 
 // The host table (design 5.1). Exact hosts only, except Open Food Facts,
 // which has one host per country (`tw.openfoodfacts.org`, …).
@@ -186,7 +207,10 @@ export function isLinkUrl(url: string): boolean {
   }
 }
 
-/** One link `checkLinks` did not keep, and why. */
+/**
+ * One link that broke a rule, and why. Every reason drops the link, except
+ * `LINK_TITLE_TOO_LONG`: that link is in `links`, without its title.
+ */
 export interface LinkProblem {
   /** The position in the input list. */
   index: number
@@ -213,7 +237,8 @@ export interface CheckedLinks {
    * (a direct write) throws on the first one. A caller that drops (an import,
    * a backup) stores `links` and counts these. When there are more than
    * `LINKS_MAX` good links, every link after the tenth is a `LINKS_TOO_MANY`
-   * problem.
+   * problem. A `LINK_TITLE_TOO_LONG` link is still in `links`, without its
+   * title: an import keeps the link and loses only the title.
    */
   problems: LinkProblem[]
 }
@@ -250,7 +275,13 @@ export function checkLinks(
       problems.push({ index, url, reason: LINKS_TOO_MANY })
       return
     }
-    links.push(kind === undefined ? { url } : { url, kind })
+    const link: Link = kind === undefined ? { url } : { url, kind }
+    const title = normalizeText(raw.title)
+    if (title !== null) {
+      if (textLength(title) > LINK_TITLE_MAX_LENGTH) problems.push({ index, url, reason: LINK_TITLE_TOO_LONG })
+      else link.title = title
+    }
+    links.push(link)
   })
   return { links, problems }
 }
@@ -287,16 +318,20 @@ export class LinksInvalidError extends Error {
  * A stored list of links read back as a list. A value that is not a list of
  * `{ url }` objects (hand-edited data, an old Dexie row) reads as no links,
  * item by item. Shared by the server (the `links` column) and the web (Dexie
- * rows and backup files, plan PR L2).
+ * rows and backup files, plan PR L2). A `kind` or `title` that is not a
+ * non-empty string reads as absent.
  */
 export function storedLinksOf(value: unknown): Link[] {
   if (!Array.isArray(value)) return []
   const out: Link[] = []
   for (const entry of value) {
     if (entry === null || typeof entry !== 'object') continue
-    const { url, kind } = entry as { url?: unknown; kind?: unknown }
+    const { url, kind, title } = entry as { url?: unknown; kind?: unknown; title?: unknown }
     if (typeof url !== 'string') continue
-    out.push(typeof kind === 'string' && kind !== '' ? { url, kind } : { url })
+    const link: Link = typeof kind === 'string' && kind !== '' ? { url, kind } : { url }
+    // The title (plan PR L1b): a non-empty string, else absent.
+    if (typeof title === 'string' && title !== '') link.title = title
+    out.push(link)
   }
   return out
 }
@@ -313,6 +348,12 @@ export function storedLinksOf(value: unknown): Link[] {
  * A list already full of other links (10) has no room: the URL then stays in
  * the mirror column only. The server (`itemLinksForWrite`) and the local
  * writers (`apps/web/src/db/operations.ts`) both call this.
+ *
+ * Titles (plan PR L1b): an old bundle knows nothing of titles, and it sends
+ * the same `wikidataUrl` back on every save. So the other links keep their
+ * titles, and the new Wikidata link keeps the title of a stored link with the
+ * SAME URL. A changed URL starts with no title: the old title was about the
+ * old page.
  */
 export function linksWithWikidataUrl(current: readonly Link[], wikidataUrl: string | null): Link[] {
   const url = (wikidataUrl ?? '').trim()
@@ -326,5 +367,7 @@ export function linksWithWikidataUrl(current: readonly Link[], wikidataUrl: stri
   const at = current.findIndex(isWikidata)
   // The place of the first old Wikidata link, counted among the links that stay.
   const place = at === -1 ? others.length : current.slice(0, at).filter(keeps).length
-  return [...others.slice(0, place), { url }, ...others.slice(place)]
+  const title = current.find((link) => link.url === url)?.title
+  const link: Link = title === undefined ? { url } : { url, title }
+  return [...others.slice(0, place), link, ...others.slice(place)]
 }

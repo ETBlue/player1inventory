@@ -84,7 +84,8 @@ vi.mock('../prisma.js', async () => {
         consumable: true,
         expirationMode: 'disabled',
         // Catalog templates plan PR M1: item answers carry tags and links.
-        links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: 'wikidata' }],
+        // A link title since catalog templates plan PR L1b.
+        links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: 'wikidata', title: 'Milk (Q8495)' }],
         createdAt: T,
         updatedAt: T,
       },
@@ -139,7 +140,8 @@ vi.mock('../prisma.js', async () => {
         parentKey: null,
         parentId: null,
         limits: {},
-        links: [],
+        // A link title since catalog templates plan PR L1b.
+        links: [{ url: 'https://example.org/histamine', title: 'Our lab sheet' }],
       },
     ],
   })
@@ -332,7 +334,10 @@ describe('each MCP tool, against a Prisma client whose writes throw', () => {
         // Tags and links (catalog templates plan PR M1), through the real
         // `Item.tagIds` and `Item.links` resolvers.
         expect(JSON.stringify(r.inThisCart)).toContain('"tagIds":["t_dairy"]')
-        expect(JSON.stringify(r.inThisCart)).toContain('"links":[{"url":"https://www.wikidata.org/wiki/Q8495","kind":"wikidata"}]')
+        // The link title through the document's selection (plan PR L1b).
+        expect(JSON.stringify(r.inThisCart)).toContain(
+          '"links":[{"url":"https://www.wikidata.org/wiki/Q8495","kind":"wikidata","title":"Milk (Q8495)"}]',
+        )
         expect(r.locationNote).toMatchObject({ text: 'Fridge is broken' })
         expect(r.cartNote).toMatchObject({ text: 'Use the member card' })
       },
@@ -373,6 +378,8 @@ describe('each MCP tool, against a Prisma client whose writes throw', () => {
         expect(rows.find((n) => n.ref === 'h:nut_h')).toMatchObject({
           origin: 'own',
           effects: [{ ref: 'h:ne_h', direction: 'raises', evidence: 'household' }],
+          // The link title through the document's selection (plan PR L1b).
+          links: [{ url: 'https://example.org/histamine', kind: 'other', title: 'Our lab sheet' }],
         })
         expect(r.referenceVersion).toBe(1)
       },

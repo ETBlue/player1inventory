@@ -13,9 +13,13 @@
 // refused for it (design 5.2, owner answer Q7). A kind this app does not know
 // is kept as text (design 5.1.2, rule 5). The cloud server checks again with
 // its own kinds (`linksForWrite`, `forImport: true`).
+//
+// A link title over 100 characters (plan PR L1b) drops only the title: the
+// link is imported, so it is NOT counted as a dropped link.
 import {
   checkLinks,
   firstWikidataUrl,
+  LINK_TITLE_TOO_LONG,
   type Link,
   type LinkEntity,
   type LinkInputLike,
@@ -43,7 +47,10 @@ export function backupLinksOf(
   }
   if (input === undefined) return { dropped: 0 }
   const checked = checkLinks(input, { entity, keepUnknownKinds: true })
-  return { links: checked.links, dropped: checked.problems.length }
+  const dropped = checked.problems.filter(
+    (problem) => problem.reason !== LINK_TITLE_TOO_LONG,
+  ).length
+  return { links: checked.links, dropped }
 }
 
 /** The `links` field of an import INPUT (`ItemInput`, `VendorInput`): the list, or no key. */

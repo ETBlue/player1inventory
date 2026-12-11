@@ -72,7 +72,8 @@ vi.mock('../lib/prisma.js', async () => {
         parentKey: null,
         parentId: null,
         limits: {},
-        links: [],
+        // A link title (catalog templates plan PR L1b)
+        links: [{ url: 'https://example.org/histamine', title: 'Our lab sheet' }],
       },
       {
         id: 'nut_x',
@@ -288,6 +289,17 @@ describe('nutrients and effects (catalog templates PR N1b)', () => {
       description: [{ lang: null, value: 'Our own note' }],
       effects: [{ ref: 'h:ne_h', effectRef: 'b:inflammation', direction: 'raises', evidence: 'household' }],
     })
+  })
+
+  it('user sees the title of a link, and null on a link without one (plan PR L1b)', async () => {
+    const res = await run('query { nutrients { ref links { url kind title } } }')
+    expect(res.errors).toBeUndefined()
+    const rows = (res.data?.nutrients ?? []) as { ref: string; links: { url: string; kind: string | null; title: string | null }[] }[]
+    expect(rows.find((r) => r.ref === 'h:nut_h')?.links).toEqual([
+      { url: 'https://example.org/histamine', kind: null, title: 'Our lab sheet' },
+    ])
+    // A built-in link has no title
+    expect(rows.find((r) => r.ref === 'b:vitamin-c')?.links[0]?.title).toBeNull()
   })
 
   it('user sees the 10 built-in effects and no effect of another household', async () => {

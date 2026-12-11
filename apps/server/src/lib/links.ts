@@ -4,6 +4,7 @@ import {
   type Link,
   type LinkEntity,
   type LinkInputLike,
+  LINK_TITLE_MAX_LENGTH,
   LINKS_MAX,
   linksWithWikidataUrl,
   storedLinksOf,
@@ -23,8 +24,9 @@ import { GraphQLError } from 'graphql'
 // |---|---|
 // | no `links` key, or `null` | `{}`: a spread writes nothing, the stored list stays |
 // | a list | `{ links: <checked list> }`; `[]` clears the list |
-// | a list with a broken link (direct write) | `BAD_USER_INPUT`, reason `LINK_URL_INVALID`, `LINKS_TOO_MANY` or `LINK_KIND_INVALID` |
+// | a list with a broken link (direct write) | `BAD_USER_INPUT`, reason `LINK_URL_INVALID`, `LINKS_TOO_MANY`, `LINK_KIND_INVALID` or `LINK_TITLE_TOO_LONG` |
 // | a list with a broken link (`forImport`) | the link is DROPPED, the row is written (design 5.2, owner answer Q7) |
+// | a title over 100 code points (`forImport`) | the link is KEPT without its title (plan PR L1b) |
 //
 // `null` keeps the list, the same rule as `tagIds` and `vendorIds`: an
 // optional list input that is `null` means "not sent".
@@ -49,11 +51,13 @@ function refusal(reason: string, index: number, url: string): GraphQLError {
   const what =
     reason === 'LINKS_TOO_MANY'
       ? `At most ${LINKS_MAX} links.`
-      : reason === 'LINK_KIND_INVALID'
-        ? `Link ${index + 1} has no kind, or a kind this field does not take.`
-        : `Link ${index + 1} must be an https:// URL of at most 2000 characters.`
+      : reason === 'LINK_TITLE_TOO_LONG'
+        ? `The title of link ${index + 1} is longer than ${LINK_TITLE_MAX_LENGTH} characters.`
+        : reason === 'LINK_KIND_INVALID'
+          ? `Link ${index + 1} has no kind, or a kind this field does not take.`
+          : `Link ${index + 1} must be an https:// URL of at most 2000 characters.`
   return new GraphQLError(what, {
-    // The URL is not in the message: it is text a person typed.
+    // The URL and the title are not in the message: they are text a person typed.
     extensions: { code: 'BAD_USER_INPUT', reason, field: 'links', index, length: url.length },
   })
 }

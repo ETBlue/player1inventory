@@ -82,7 +82,8 @@ export function withWireDescription(
 
 // Links (catalog templates plan task L2.3). GraphQL answers
 // `links: [{ url, kind: null, __typename: 'Link' }]`; the web types say
-// `{ url, kind? }`. `storedLinksOf` keeps `url` and a non-empty `kind` only,
+// `{ url, kind?, title? }`. `storedLinksOf` keeps `url`, a non-empty `kind`
+// and a non-empty `title` (plan PR L1b) only,
 // so neither `__typename` nor `kind: null` reaches a row, and a row sent back
 // as a `LinkInput` passes GraphQL validation. A result that did not select
 // `links` keeps no key: readers use `row.links ?? []`.

@@ -37,18 +37,21 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | merged (#604), not deployed |
-| G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | merged (#603), not deployed |
-| G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | merged (#605), not deployed |
-| G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | merged (#606), not deployed |
-| G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | merged (#607), not deployed |
-| G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | PR open |
-| B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | PR open (merge only after release A is ACTIVE) |
+| A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | deployed (#604, release #611) |
+| G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | deployed (#603), release #611 |
+| G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | deployed (#605), release #611 |
+| G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | deployed (#606), release #611 |
+| G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | deployed (#607), release #611 |
+| G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | deployed (#609, release #611) |
+| B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | merged (#610), not deployed |
+| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown | – | after L2 merged | L2 | – | in progress (another agent) |
+| B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | PR open (#612); ships in release B with L2 |
+| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | 🔲 |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
-| D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | merged (#608), not deployed |
+| D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | 🔲 |
@@ -65,11 +68,12 @@ grows past its target is split at a task boundary, and the PR says so.
 
 | Order | Release | Content | Gate before it merges to `main` |
 |---|---|---|---|
-| 1 | A | L1 | full gate + `pnpm gate:e2e:all`; after the merge, check that Railway started a deploy of that commit and that it is ACTIVE |
-| 2 | G | N1a to N1d (server early, owner answer Q19) | as above. Adds models, fields and optional arguments only |
-| 3 | B | L2 | needs A ACTIVE. A web that sends `links` to a server without the input field fails GraphQL validation for the whole mutation |
+| 1 | A | L1 (deployed with G and D in release #611, merge `58a15e74`, 2026-12-11) | full gate + `pnpm gate:e2e:all`; after the merge, check that Railway started a deploy of that commit and that it is ACTIVE |
+| 2 | G | N1a to N1d (server early, owner answer Q19; deployed in release #611 with A and D) | as above. Adds models, fields and optional arguments only |
+| 3 | B | L2, L2b, L1b | needs A ACTIVE. A web that sends `links` to a server without the input field fails GraphQL validation for the whole mutation. L1b may ship with L2: L2's web documents do not select or send `title` |
+| 3b | B2 | L2c | needs L1b ACTIVE: a web that selects or sends `title` fails GraphQL validation on a server without it |
 | 4 | C | T1a, T1b, T2, T3 | web only. T1b ships only the batches the owner has reviewed |
-| 5 | D | M1 | adds a model and fields only. MCP changes are live at once |
+| 5 | D | M1 (deployed in release #611) | adds a model and fields only. MCP changes are live at once |
 | 6 | E | M2 | needs D ACTIVE |
 | 7 | F | L3 | at least one release after B (deployed bundles before B still select `wikidataUrl`) |
 | 8 | H | N2 to N5 | needs G ACTIVE, and C merged (N3 shows suggestions in "Add from template") |
@@ -212,6 +216,62 @@ Design 5.1 to 5.3, step S1.
 | Traps: "JSONB is new to this server" | not true: the `names` maps have been JSONB since catalog names PR 2. What IS new is a JSON ARRAY, and a stored list read through `select`, which `ownedRowFake` ignores. That is what `links-api.spec.ts` tests 2 and 6 prove |
 | an old bundle's `wikidataUrl` | written to the column as sent (never refused: the old form took `http://`). The list gets the URL only when it is a valid `https://` link and there is room (10); else the list has no Wikidata link and differs from the mirror until the next `links` write |
 | `null` for `links` | means "keep", like `tagIds`; `[]` clears |
+
+## PR L1b — link title, server (release B, with L2)
+
+Owner request, 2026-12-11: "Give a link another optional field (maybe "title") to save
+custom information for the link. It is shown above the link kind when it exists." Design
+5.1 and 5.2. Server and `@p1i/types` only; the web UI is L2c. Written while release A was
+not deployed; release #611 deployed A, G and D first, so L1b ships in the next release with
+L2 (#610). That is safe: L2's documents do not select `title`, and no L2 screen writes one.
+
+- [x] **L1b.1 The rule.** `packages/types/src/links.ts`: `Link.title?`, `LinkInputLike.title?`,
+  `LINK_TITLE_MAX_LENGTH = 100`, reason `LINK_TITLE_TOO_LONG`. `checkLinks` cleans the
+  title with `normalizeText` (the description text rule), drops a blank one, and on a title
+  over 100 code points KEEPS the link without the title and reports a problem. Tests in
+  `apps/server/src/lib/linkRules.test.ts`.
+- [x] **L1b.2 The writers.** `apps/server/src/lib/links.ts`: `linksForWrite` refuses a direct
+  write with `LINK_TITLE_TOO_LONG`; `forImport` keeps the link. `storedLinksOf` reads the
+  title. `itemLinksForWrite`: an old bundle's `wikidataUrl` keeps every stored title, and
+  the Wikidata link keeps its title when the URL is the same. Tests in `links.test.ts`.
+- [x] **L1b.3 Schema.** `type Link { title: String }`, `input LinkInput { title: String }`,
+  both optional. No web document changes. No migration: `links` is JSONB.
+- [x] **L1b.4 Reference rows.** `nutrient.resolver.ts` `linksOf` returns `title`;
+  `referenceOverrideForWrite` compares titles (`sameLinks`), so a title added to a
+  built-in link is stored as a replaced value. Tests in `referenceOverride.test.ts`,
+  `nutrient-reads.resolver.test.ts`.
+- [x] **L1b.5 MCP.** The item and nutrient documents select `title`; `linkAnswers` gives
+  `title` only on a link that has one; one new line in `SERVER_INSTRUCTIONS` says a link
+  title is text a person wrote. Tests in `readOnly.test.ts`, `server.test.ts`, the tool
+  tests.
+- [x] **L1b.6 Real SQL.** `e2e/tests/links-api.spec.ts` tests 7 and 8.
+- Gate: full (`packages/**` changed).
+
+## PR L2c — link title UI (release B2)
+
+Needs L1b ACTIVE on Railway: a web that selects or sends `title` fails GraphQL validation
+on a server without it. Starts after L2 (#610) and the L2 follow-up L2b (two-row link
+layout, delete icon, vendor kind dropdown), because it edits the same `LinksField`.
+
+What L2 does with a title today, once L1b is merged (`checkLinks`, `storedLinksOf` and
+`linksWithWikidataUrl` are shared code in `@p1i/types`):
+
+| Place | What happens to a `title` |
+|---|---|
+| a backup file read by the web (`lib/linkBackup.ts`, `checkLinks`) | kept, cleaned; over 100 code points the link is kept without it, and is not counted as a dropped link on the import card |
+| a local Dexie row (`lib/linkWrites.ts`, `catalogRows.ts`) | kept on every write and read |
+| the cloud `links` variable (`lib/linkInput.ts`, `storedLinksOf`) | sent when the row in memory has one. Today a cloud row never has one: the web documents do not select `title` |
+| a cloud Info tab Save that changes the list | the list is rebuilt from rows read WITHOUT `title`, so stored titles are lost. Nothing in the web writes a title before L2c, so only a title from the API or a backup import can be lost |
+| the dirty check (`linkField.ts` `sameLinks`) | ignores the title |
+
+- [ ] **L2c.1** The web documents select `links { url kind title }` and send `title`. This
+  closes the "cloud Save loses the title" row above.
+- [ ] **L2c.2** `LinksField` gets an optional title input per link (100 characters, the count
+  shown near the limit). The link list shows the title ABOVE the kind label when it exists.
+- [ ] **L2c.3** `linkField.ts` `sameLinks` compares the title, so a title edit turns Save on.
+  Dexie and backups already keep the title (table above); add tests that pin it, and an
+  export test that writes `title`. No new Dexie version: `links` is a JSON field of the row.
+- [ ] **L2c.4** Stories, story tests, an a11y scan with a title, screenshots at 390 px, EN and TW.
 
 ## PR N1a — built-in data and pure functions (release G, early)
 

@@ -51,7 +51,7 @@ describe('list_nutrients', () => {
         evidence: 'household',
         hidden: false,
         retired: false,
-        links: [{ url: 'https://example.com/our-source', kind: 'other' }],
+        links: [{ url: 'https://example.com/our-source', kind: 'other', title: 'Our study notes' }],
         description: null,
         builtIn: {
           direction: 'lowers',

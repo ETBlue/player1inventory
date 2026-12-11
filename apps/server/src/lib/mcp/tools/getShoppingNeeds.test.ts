@@ -78,7 +78,11 @@ function data(): ShoppingData {
       item('milk', ['costco'], {
         tagIds: ['tag_dairy'],
         // A stored link with no kind: the answer reads it from the host.
-        links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: null }],
+        links: [
+          { url: 'https://www.wikidata.org/wiki/Q8495', kind: null },
+          // A link title (catalog templates plan PR L1b); a null title is left out.
+          { url: 'https://shop.example.com/milk', kind: null, title: 'Store page' },
+        ],
         // Nutrients since catalog templates plan PR N1d: the declined row is
         // never listed, and a link with no kind gets one.
         nutrients: [
@@ -156,7 +160,10 @@ describe('get_shopping_needs, without vendorId', () => {
       names: { en: 'Milk' },
       description: null,
       tagIds: ['tag_dairy'],
-      links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: 'wikidata' }],
+      links: [
+        { url: 'https://www.wikidata.org/wiki/Q8495', kind: 'wikidata' },
+        { url: 'https://shop.example.com/milk', kind: 'other', title: 'Store page' },
+      ],
       nutrients: [
         { nutrientRef: 'b:calcium', level: 'high', amount: 120, unit: 'mg', basis: '100mL', links: [{ url: 'https://fdc.nal.usda.gov/food-details/746782/nutrients', kind: 'fooddata-central' }] },
       ],

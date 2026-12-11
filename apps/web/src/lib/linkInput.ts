@@ -10,7 +10,8 @@ import { type Link, storedLinksOf } from '@/types'
 // | a list | stores the checked list; `[]` clears it |
 //
 // So the key is sent only when the update NAMES `links` with a list. Each link
-// is rebuilt as `{ url, kind? }` (`storedLinksOf`): a link read from the
+// is rebuilt as `{ url, kind?, title? }` (`storedLinksOf`; the title since
+// plan PR L1b, which the server takes in the same release as plan PR L2): a link read from the
 // Apollo cache carries `__typename` and may carry `kind: null`, and an extra
 // key fails GraphQL validation for the whole mutation.
 export function linksVar(updates: object): { links?: Link[] } {

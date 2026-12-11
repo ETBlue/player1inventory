@@ -30,6 +30,8 @@ export interface TextRow {
 export interface LinkRow {
   url: string
   kind: string | null
+  /** Since catalog templates plan PR L1b; optional for small test fixtures. */
+  title?: string | null
 }
 
 export type TextAnswer = string | Record<string, string> | null

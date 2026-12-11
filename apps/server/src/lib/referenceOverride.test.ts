@@ -46,6 +46,13 @@ describe('referenceOverrideForWrite', () => {
     expect(write.data).toEqual({})
   })
 
+  it('a title on a built-in link makes the links differ, so they are stored with the title (plan PR L1b)', () => {
+    const [first, ...rest] = vitaminC.links
+    const links = [{ ...defined(first), title: 'Our copy' }, ...rest]
+    const write = referenceOverrideForWrite('nutrient', vitaminC, { links })
+    expect(write.data.links?.[0]).toMatchObject({ url: defined(first).url, title: 'Our copy' })
+  })
+
   it('keeps a description and new links, and drops a blank description', () => {
     const write = referenceOverrideForWrite('effect', inflammation, {
       description: '  Our study group  ',

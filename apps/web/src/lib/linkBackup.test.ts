@@ -76,6 +76,30 @@ describe('backupLinksOf', () => {
   })
 })
 
+describe('link titles in a backup file (plan PR L1b)', () => {
+  it('keeps a title, and keeps the link without a title over 100 characters', () => {
+    // Given a file whose links carry titles, one of them too long
+    const row = {
+      links: [
+        { url: 'https://a.example.com/', title: ' Store page ' },
+        { url: 'https://b.example.com/', title: 'x'.repeat(101) },
+      ],
+    }
+
+    // When the web reads the row
+    const result = backupLinksOf(row, 'item')
+
+    // Then the first title is kept, cleaned; the second link stays without its title
+    expect(result.links).toEqual([
+      { url: 'https://a.example.com/', title: 'Store page' },
+      { url: 'https://b.example.com/' },
+    ])
+    // And no link counts as dropped: the import card says "{n} links were
+    // not imported", and both links were imported
+    expect(result.dropped).toBe(0)
+  })
+})
+
 describe('linkImportField', () => {
   it('is the checked list, or no key', () => {
     expect(linkImportField({ wikidataUrl: WIKI }, 'item')).toEqual({
