@@ -906,6 +906,7 @@
         "viewButton": "檢視",
         "viewLabel": "檢視{{name}}",
         "editLabel": "編輯{{name}}",
+        "deleteLabel": "刪除 {{name}}",
         "deleteTitle": "刪除標籤類型？",
         "deleteWithTags_one": "即將刪除「{{name}}」與底下的 {{count}} 個標籤，並移除標籤與品項的關聯。",
         "deleteWithTags_other": "即將刪除「{{name}}」與底下的 {{count}} 個標籤，並移除標籤與品項的關聯。",
@@ -1083,6 +1084,7 @@
       "deleteTitle": "要刪除「{{name}}」嗎？",
       "deleteDescription": "品項會移到「未放上貨架」。",
       "deleteButton": "刪除貨架",
+      "deleteLabel": "刪除 {{name}}",
       "addLabel": "新增貨架",
       "empty": {
         "title": "尚未建立貨架",
