@@ -82,6 +82,33 @@ describe('linksForWrite', () => {
     })
   })
 
+  it('keeps a link title', () => {
+    expect(linksForWrite({ links: [{ url: OFF, title: ' Label photo ' }] }, { entity: 'item' })).toEqual({
+      links: [{ url: OFF, title: 'Label photo' }],
+    })
+  })
+
+  it('refuses a title over 100 code points with LINK_TITLE_TOO_LONG; forImport keeps the link without it', () => {
+    const links = [{ url: 'https://shop.example.com/', kind: 'online-shop', title: 'a'.repeat(101) }]
+    let caught: unknown
+    try {
+      linksForWrite({ links }, { entity: 'vendor' })
+    } catch (error) {
+      caught = error
+    }
+    expect((caught as GraphQLError).extensions).toMatchObject({
+      code: 'BAD_USER_INPUT',
+      reason: 'LINK_TITLE_TOO_LONG',
+      field: 'links',
+      index: 0,
+    })
+    // The title a person typed is not in the message.
+    expect((caught as GraphQLError).message).not.toContain('aaaa')
+    expect(linksForWrite({ links }, { entity: 'vendor', forImport: true })).toEqual({
+      links: [{ url: 'https://shop.example.com/', kind: 'online-shop' }],
+    })
+  })
+
   it('forImport keeps the first 10 of 11 links', () => {
     const links = Array.from({ length: 11 }, (_, i) => ({ url: `https://example.com/${i}` }))
     expect(linksForWrite({ links }, { entity: 'item', forImport: true }).links).toHaveLength(10)
@@ -90,10 +117,17 @@ describe('linksForWrite', () => {
 
 describe('storedLinksOf', () => {
   it('reads a stored list and skips what is not a link', () => {
-    expect(storedLinksOf([{ url: WIKI }, { url: FDC, kind: 'fooddata-central' }, 'x', null, { kind: 'a' }])).toEqual([
-      { url: WIKI },
-      { url: FDC, kind: 'fooddata-central' },
-    ])
+    expect(
+      storedLinksOf([
+        { url: WIKI },
+        { url: FDC, kind: 'fooddata-central', title: 'Raw milk' },
+        { url: OFF, title: '' },
+        { url: WIKI_2, title: 5 },
+        'x',
+        null,
+        { kind: 'a' },
+      ]),
+    ).toEqual([{ url: WIKI }, { url: FDC, kind: 'fooddata-central', title: 'Raw milk' }, { url: OFF }, { url: WIKI_2 }])
     expect(storedLinksOf(null)).toEqual([])
     expect(storedLinksOf({})).toEqual([])
   })
@@ -136,6 +170,26 @@ describe('itemLinksForWrite', () => {
       links: [{ url: FDC }, { url: WIKI_2 }, { url: OFF }],
       wikidataUrl: WIKI_2,
     })
+  })
+
+  it('an old-bundle wikidataUrl keeps the titles of the stored links, and of the same Wikidata link', () => {
+    // An old bundle sends the item's wikidataUrl back unchanged on every save.
+    const stored = [
+      { url: FDC, title: 'Raw milk' },
+      { url: WIKI, title: 'Milk (Q8495)' },
+    ]
+    expect(itemLinksForWrite({ wikidataUrl: WIKI, stored })).toEqual({
+      links: [
+        { url: FDC, title: 'Raw milk' },
+        { url: WIKI, title: 'Milk (Q8495)' },
+      ],
+      wikidataUrl: WIKI,
+    })
+    // A NEW Wikidata URL does not take the old link's title: it was about the old URL.
+    expect(itemLinksForWrite({ wikidataUrl: WIKI_2, stored }).links).toEqual([
+      { url: FDC, title: 'Raw milk' },
+      { url: WIKI_2 },
+    ])
   })
 
   it('an old-bundle wikidataUrl is added at the end when there was none', () => {

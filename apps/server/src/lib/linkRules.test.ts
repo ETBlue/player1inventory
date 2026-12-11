@@ -4,6 +4,8 @@ import {
   firstWikidataUrl,
   LINK_KIND_INVALID,
   LINK_KINDS,
+  LINK_TITLE_MAX_LENGTH,
+  LINK_TITLE_TOO_LONG,
   LINK_URL_INVALID,
   LINKS_TOO_MANY,
   linkKindOf,
@@ -146,6 +148,62 @@ describe('checkLinks', () => {
     })
     expect(links).toEqual([{ url: 'https://shop.example.com/', kind: 'future-kind' }])
     expect(problems).toEqual([])
+  })
+
+  // The link title (catalog templates plan PR L1b): optional text a person
+  // writes about the link, shown above the kind.
+  it('keeps a title, cleaned by the text rule', () => {
+    const { links, problems } = checkLinks(
+      [
+        { url: 'https://a.example.com/', title: '  Store hours\r\nand map  ' },
+        { url: 'https://b.example.com/', kind: 'pubmed', title: 'The 2021 review' },
+      ],
+      { entity: 'item' },
+    )
+    expect(links).toEqual([
+      { url: 'https://a.example.com/', title: 'Store hours\nand map' },
+      { url: 'https://b.example.com/', kind: 'pubmed', title: 'The 2021 review' },
+    ])
+    expect(problems).toEqual([])
+  })
+
+  it('a blank or null title means no title', () => {
+    const { links } = checkLinks(
+      [
+        { url: 'https://a.example.com/', title: '   ' },
+        { url: 'https://b.example.com/', title: null },
+      ],
+      { entity: 'item' },
+    )
+    expect(links).toEqual([{ url: 'https://a.example.com/' }, { url: 'https://b.example.com/' }])
+    expect(Object.keys(links[0] ?? {})).not.toContain('title')
+  })
+
+  it('takes a title of 100 code points and keeps the link without a title of 101 (LINK_TITLE_TOO_LONG)', () => {
+    expect(LINK_TITLE_MAX_LENGTH).toBe(100)
+    // An emoji is one code point but two UTF-16 units: the limit counts code points.
+    const ok = '🍞'.repeat(100)
+    const long = `${'a'.repeat(100)}b`
+    const { links, problems } = checkLinks(
+      [
+        { url: 'https://a.example.com/', title: ok },
+        { url: 'https://b.example.com/', kind: 'pubmed', title: long },
+      ],
+      { entity: 'item' },
+    )
+    expect(links).toEqual([
+      { url: 'https://a.example.com/', title: ok },
+      { url: 'https://b.example.com/', kind: 'pubmed' },
+    ])
+    expect(problems).toEqual([{ index: 1, url: 'https://b.example.com/', reason: LINK_TITLE_TOO_LONG }])
+  })
+
+  it('a title does not save a broken link', () => {
+    const { links, problems } = checkLinks([{ url: 'http://a.example.com/', title: 'x'.repeat(200) }], {
+      entity: 'item',
+    })
+    expect(links).toEqual([])
+    expect(problems.map((p) => p.reason)).toEqual([LINK_URL_INVALID])
   })
 
   it('takes null and undefined as no links', () => {
