@@ -258,7 +258,7 @@ What L2 does with a title today, once L1b is merged (`checkLinks`, `storedLinksO
 
 | Place | What happens to a `title` |
 |---|---|
-| a backup file read by the web (`lib/linkBackup.ts`, `checkLinks`) | kept, cleaned; over 100 code points the link is kept without it |
+| a backup file read by the web (`lib/linkBackup.ts`, `checkLinks`) | kept, cleaned; over 100 code points the link is kept without it, and is not counted as a dropped link on the import card |
 | a local Dexie row (`lib/linkWrites.ts`, `catalogRows.ts`) | kept on every write and read |
 | the cloud `links` variable (`lib/linkInput.ts`, `storedLinksOf`) | sent when the row in memory has one. Today a cloud row never has one: the web documents do not select `title` |
 | a cloud Info tab Save that changes the list | the list is rebuilt from rows read WITHOUT `title`, so stored titles are lost. Nothing in the web writes a title before L2c, so only a title from the API or a backup import can be lost |
