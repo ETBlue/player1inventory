@@ -260,7 +260,8 @@ replaces that for a field outside the form (the location page passes its `save`)
 an item or a vendor. Props: `id` (the legend's id), `entity` (`'item' | 'vendor'`), `value`
 (`Link[]`), `onChange`, `readOnly?`, `className?`. It holds no state; the rules are pure
 functions in `lib/linkField.ts` (`linkRowError`, `linksHaveError`, `isOtherLink`,
-`sameLinks`, `linksForSave`).
+`sameLinks`, which compares the cleaned title since plan PR L2c, `linksForSave`,
+`linkTitleError`, `linkTitleLength`).
 
 | Part | What |
 |---|---|
@@ -271,11 +272,13 @@ functions in `lib/linkField.ts` (`linkRowError`, `linksHaveError`, `isOtherLink`
 | errors | under the address: "Enter a full address that starts with https://" or "This address is already in the list." (`aria-invalid`). The page turns its Save off |
 | Other links | a link whose kind this app does not know (`isOtherLink`; a vendor link with no kind too) is not an editable row: it is listed under "Other links" with a line that says it is kept. Two rows like the others: the stored kind as text and Remove (trash icon), then the address as text and the Open icon link. Its place in the list is kept on save |
 | Add link | `neutral-outline`; off at 10 links with "At most 10 links." It focuses the new address; after a Remove the focus goes to Add link |
-| read only | addresses `readOnly`, a vendor kind as text (no dropdown), the Open icon links stay, no Remove and no Add link |
+| title (plan PR L2c) | optional, ABOVE row 1 (`data-link-title`). A link with no title has a `neutral-ghost` **Add title** button in row 1 before Remove (name "Add title to link {n}", `links.addTitleTo`); it sets `title: ''`, which opens a one-line `textbox` "Title of link {n}" (`links.title`, placeholder `links.titlePlaceholder`) and focuses it. An empty field closes on blur (`title` removed). The counter `links.titleCount` ("{n} / 100", `aria-live="polite"`) shows from 80; over 100 `links.error.titleTooLong`, `aria-invalid`, and `linksHaveError` turns Save off. The length is `linkTitleLength` (cleaned, code points). A stored line break stays until the person edits the field (an `<input>` shows none) |
+| read only | addresses `readOnly`, a vendor kind as text (no dropdown), a title as text above the kind (`LinkTitleText`, `whitespace-pre-wrap`), the Open icon links stay, no Remove, no Add link, no Add title |
 
 Enter in an address submits the form around it. Used by `ItemForm` (the Info section) and
-`VendorInfoForm`. Stories `ItemEmpty`, `ItemTwoLinks`, `ItemWithErrors`, `VendorThreeKinds`,
-`VendorOtherLinks`, `ReadOnly`; tests `LinksField.test.tsx`.
+`VendorInfoForm`. Stories `ItemEmpty`, `ItemTwoLinks`, `ItemWithTitle`, `TitleNearLimit`,
+`ItemWithErrors`, `VendorThreeKinds`, `VendorOtherLinks`, `ReadOnly` (with a title); tests
+`LinksField.test.tsx`, `lib/linkField.test.ts`.
 
 **`DescriptionLine`** (`src/components/shared/DescriptionLine/`, notes plan PR 6, D7) — the muted
 second line of a Settings list row: `text-sm text-foreground-muted truncate normal-case`, one

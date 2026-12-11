@@ -60,7 +60,9 @@ not know (a newer app added it) is listed under **Other links**: it opens, it ca
 removed, and a save keeps it. `VendorInfoForm` keeps the list and its saved baseline like
 the name, sends `links` in `onSave` only when the list changed, and turns Save off while a
 row has an error. The cloud update sends `links` through `linksVar` (`lib/linkInput.ts`);
-`GetVendors`, `CreateVendor` and `UpdateVendor` select `links { url kind }`. Read only for a
+`GetVendors`, `CreateVendor` and `UpdateVendor` select `links { url kind title }`. Each link
+can have a title (plan PR L2c), shown above its kind; see `components/CLAUDE.md`,
+`LinksField`. Read only for a
 household member. The Vendors list does not show links. Tests: `VendorInfoForm.test.tsx`
 (*links*), `vendors/$id.links.test.tsx`, `hooks/useVendors.test.ts`; E2E
 `settings/vendors.spec.ts` (*user can save one vendor link of each kind*, local and cloud).

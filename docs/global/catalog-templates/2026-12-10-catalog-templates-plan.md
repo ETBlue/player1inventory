@@ -46,7 +46,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | deployed (#610, release #617) |
 | B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | deployed (#613, `b26023a5`, release #617) |
 | B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | deployed (#612, release #617, with L2) |
-| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | 🔲 |
+| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | open PR (`feature/templates-l2c-link-title`) |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
@@ -265,14 +265,28 @@ What L2 does with a title today, once L1b is merged (`checkLinks`, `storedLinksO
 | a cloud Info tab Save that changes the list | the list is rebuilt from rows read WITHOUT `title`, so stored titles are lost. Nothing in the web writes a title before L2c, so only a title from the API or a backup import can be lost |
 | the dirty check (`linkField.ts` `sameLinks`) | ignores the title |
 
-- [ ] **L2c.1** The web documents select `links { url kind title }` and send `title`. This
-  closes the "cloud Save loses the title" row above.
-- [ ] **L2c.2** `LinksField` gets an optional title input per link (100 characters, the count
+- [x] **L2c.1** The web documents select `links { url kind title }` and send `title`. This
+  closes the "cloud Save loses the title" row above. `apollo/linkSelections.test.ts` reads
+  every generated document: a `MockedProvider` read test passed the mock's `title` through
+  even when the document did not select it (measured), so it could not guard this.
+- [x] **L2c.2** `LinksField` gets an optional title input per link (100 characters, the count
   shown near the limit). The link list shows the title ABOVE the kind label when it exists.
-- [ ] **L2c.3** `linkField.ts` `sameLinks` compares the title, so a title edit turns Save on.
+  The input: a link with no title shows a small **Add title** text button in row 1; it opens
+  a one-line input above row 1 and focuses it; an empty input closes when the focus leaves
+  it. One line (`<input>`): a title is a short label like a name; a stored line break is kept
+  until the person edits it, and the read-only text shows it. The count shows from 80, the
+  error over 100 (the `DescriptionField` pattern, with the count only near the limit, like
+  `NoteEditor`'s live region).
+- [x] **L2c.3** `linkField.ts` `sameLinks` compares the title, so a title edit turns Save on.
   Dexie and backups already keep the title (table above); add tests that pin it, and an
   export test that writes `title`. No new Dexie version: `links` is a JSON field of the row.
-- [ ] **L2c.4** Stories, story tests, an a11y scan with a title, screenshots at 390 px, EN and TW.
+  `sameLinks` compares the CLEANED title (`normalizeText`), so an opened empty field is no
+  change; `linkTitleError` refuses over 100 and `linksHaveError` counts it.
+- [x] **L2c.4** Stories, story tests, an a11y scan with a title, screenshots at 390 px, EN and TW.
+  E2E: `item-management.spec.ts` (a title saved and read back; *a save of another field
+  keeps a stored link title*) and `settings/vendors.spec.ts` (a title, then a rename keeps
+  it), local and cloud; `a11y.spec.ts` *links field a11y* with titles, the counter and the
+  error.
 
 ## PR N1a — built-in data and pure functions (release G, early)
 
