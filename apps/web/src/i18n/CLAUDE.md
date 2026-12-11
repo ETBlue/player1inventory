@@ -68,7 +68,7 @@ const { t } = useTranslation()
 
 **Template names come from the template data, not the locale files** (since the catalog
 name i18n template PR, 2026-11-29; design `docs/features/items/2026-11-28-catalog-name-i18n-design.md`).
-Every template tag type, tag, item and vendor in `src/data/template.ts` carries
+Every template tag type, tag, item and vendor in `src/data/template/` carries
 `names: { en, tw }`, and every unit in `src/data/units.ts` does too. No `t()` key holds a
 template name. `useOnboardingSetup` writes the name, the package unit and the measurement
 unit in the app language: it reads `convertDetectedLanguage(i18n.language)` from

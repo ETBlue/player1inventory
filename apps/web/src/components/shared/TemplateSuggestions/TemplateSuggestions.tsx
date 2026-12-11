@@ -4,7 +4,8 @@
 //
 // While the person types a name in the app-language input, a list shows the
 // template entries of the SAME kind whose names contain the text, in any
-// language (`suggest` in `lib/templateSuggestions.ts`). Each row reads
+// language (`suggest` in `lib/templateSuggestions.ts`; the item and store
+// rows once the template has loaded, `useTemplate`). Each row reads
 // "app name · other name", for example "牛奶 · Milk".
 //
 // **The hook does not change the field.** It calls `onPick(entry)`; the
@@ -30,6 +31,7 @@ import {
 import { useCommittedText } from '@/hooks/useCommittedText'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { nameFieldText } from '@/lib/nameField'
+import { useTemplate } from '@/lib/templateLoader'
 import {
   suggest,
   suggestionText,
@@ -79,7 +81,17 @@ export function useTemplateSuggestions<K extends TemplateKind>({
   const text = nameFieldText(value, language)
   // The list waits while an IME composes (design guide *Patterns › Search*)
   const { committed, compositionProps } = useCommittedText(text)
-  const rows = useMemo(() => suggest(kind, committed), [kind, committed])
+  // Item and store rows need the template, which loads on demand: this
+  // starts the load and renders again when it is in
+  const template = useTemplate()
+  const rows = useMemo(
+    // `template` is read so the list is built again once the template is in
+    () =>
+      template || kind === 'tag' || kind === 'tagType'
+        ? suggest(kind, committed)
+        : [],
+    [kind, committed, template],
+  )
 
   const combobox = useSuggestionCombobox<TemplateSuggestion<K>>({
     rows,

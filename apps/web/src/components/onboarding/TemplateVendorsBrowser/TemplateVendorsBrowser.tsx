@@ -5,14 +5,18 @@ import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
-import { templateVendors } from '@/data/template'
+import type { TemplateVendor } from '@/data/template/types'
 import { convertDetectedLanguage } from '@/lib/language'
+import { useTemplate } from '@/lib/templateLoader'
 import { namesInclude } from '@/types'
 import { TemplateVendorRow } from './TemplateVendorRow'
 
 // ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
+
+// No rows while the template loads (`lib/templateLoader.ts`)
+const NO_VENDORS: readonly TemplateVendor[] = []
 
 interface TemplateVendorsBrowserProps {
   selectedKeys: Set<string>
@@ -36,6 +40,8 @@ export function TemplateVendorsBrowser({
   // language change, and a list that only shows names would write the language.
   const language = convertDetectedLanguage(i18n.language ?? 'en')
 
+  // The stores load on demand; the list is empty for that moment
+  const templateVendors = useTemplate()?.templateVendors ?? NO_VENDORS
   const [search, setSearch] = useState('')
 
   // ---------------------------------------------------------------------------
@@ -46,7 +52,7 @@ export function TemplateVendorsBrowser({
     if (!q) return templateVendors
     // Both languages, so "costco" finds 好市多 in a TW onboarding.
     return templateVendors.filter((vendor) => namesInclude(vendor.names, q))
-  }, [search])
+  }, [templateVendors, search])
 
   // ---------------------------------------------------------------------------
   // Selection handlers

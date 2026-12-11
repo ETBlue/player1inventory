@@ -6,28 +6,31 @@
 // (`namesInclude`). An item name field gets item templates only, so an item
 // named "Snacks" is never offered the tag "Snacks".
 //
-// The index is built once, when this module loads, from `data/template.ts`.
-// `suggest` returns the same entry objects every time.
+// The tag and tag type entries are built once, when this module loads, from
+// `data/template/tags.ts` (in the main bundle). The item and store entries
+// are built once, when the template is loaded (`lib/templateLoader.ts`,
+// catalog templates plan PR T1a): until then `suggest` gives none for them.
+// A component that shows suggestions calls `useTemplate()`, so it renders
+// again when the template arrives. `suggest` returns the same entry objects
+// every time.
 //
 // A pick does not change the field here: the caller fills its form from the
 // entry (`templateFill`, template fill form). So each entry carries the whole
 // template row.
-import {
-  type TemplateItem,
-  type TemplateTag,
-  type TemplateTagType,
-  type TemplateVendor,
-  templateItems,
-  templateTags,
-  templateTagTypes,
-  templateVendors,
-} from '@/data/template'
+import { templateTags, templateTagTypes } from '@/data/template/tags'
+import type {
+  TemplateItem,
+  TemplateTag,
+  TemplateTagType,
+  TemplateVendor,
+} from '@/data/template/types'
 import {
   type LocalizedNames,
   NAME_LANGUAGES,
   type NameLanguage,
   namesInclude,
 } from '@/types'
+import { loadedTemplate, type Template } from './templateLoader'
 
 /** The kinds of name field that get suggestions (design *Which name fields get it*) */
 export type TemplateKind = 'item' | 'tag' | 'tagType' | 'vendor'
@@ -64,18 +67,46 @@ function entries<K extends TemplateKind>(
   )
 }
 
-// Built once
-const INDEX: { [K in TemplateKind]: readonly TemplateSuggestion<K>[] } = {
-  item: entries('item', templateItems),
+// Built once each: the tags now, the items and stores with the template
+const TAG_INDEX = {
   tag: entries('tag', templateTags),
   tagType: entries('tagType', templateTagTypes),
-  vendor: entries('vendor', templateVendors),
+}
+
+let loadedIndex:
+  | {
+      template: Template
+      item: readonly TemplateSuggestion<'item'>[]
+      vendor: readonly TemplateSuggestion<'vendor'>[]
+    }
+  | undefined
+
+function indexOf<K extends TemplateKind>(
+  kind: K,
+): readonly TemplateSuggestion<K>[] {
+  if (kind === 'tag' || kind === 'tagType') {
+    return TAG_INDEX[
+      kind as 'tag' | 'tagType'
+    ] as readonly TemplateSuggestion<K>[]
+  }
+  const template = loadedTemplate()
+  if (!template) return []
+  if (loadedIndex?.template !== template) {
+    loadedIndex = {
+      template,
+      item: entries('item', template.templateItems),
+      vendor: entries('vendor', template.templateVendors),
+    }
+  }
+  return loadedIndex[
+    kind as 'item' | 'vendor'
+  ] as readonly TemplateSuggestion<K>[]
 }
 
 /**
  * The template entries of `kind` whose names contain `text` (any language,
  * any case, spaces at the ends ignored), in template order. Nothing for an
- * empty text.
+ * empty text. No item or store rows until the template is loaded.
  */
 export function suggest<K extends TemplateKind>(
   kind: K,
@@ -83,7 +114,7 @@ export function suggest<K extends TemplateKind>(
 ): TemplateSuggestion<K>[] {
   const query = text.trim()
   if (query === '') return []
-  return INDEX[kind].filter((entry) => namesInclude(entry.names, query))
+  return indexOf(kind).filter((entry) => namesInclude(entry.names, query))
 }
 
 /**

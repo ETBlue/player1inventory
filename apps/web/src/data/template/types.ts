@@ -1,0 +1,169 @@
+// The template v2 data format (catalog templates design
+// docs/global/catalog-templates/2026-12-10-catalog-templates-design.md,
+// section 6.2; emergency supplies addendum, section 4.7).
+//
+// Types only. This file has no data, so any module may import it: a type
+// import is erased from the bundle. The data itself (`items/`, `vendors.ts`,
+// `emergencySources.ts`) loads on demand through `loadTemplate()`
+// (`lib/templateLoader.ts`). Only the tags (`tags.ts`) are small enough to
+// stay in the main bundle.
+
+import type { ExpirationMode, LocalizedNames, TagColor } from '@/types'
+import type { UnitKey } from '../units'
+import type { TemplateTagIcon } from './tagIcons'
+import type { TemplateTagKey } from './tags'
+
+export type { TemplateTagKey } from './tags'
+
+export interface TemplateTagType {
+  key: string
+  /** Both names of the row (decision D9). */
+  names: Required<LocalizedNames>
+  color: TagColor
+}
+
+export interface TemplateTag {
+  key: string
+  /** Both names of the row (decision D9). */
+  names: Required<LocalizedNames>
+  typeKey: string
+  parentKey?: string
+  /**
+   * A fixed icon for a built-in category (owner answer Q51). Data only for
+   * now: no screen shows it yet, and a household tag has no icon field.
+   */
+  icon?: TemplateTagIcon
+}
+
+/** What kind of store a template store is (design 6.6.1, the first column). */
+export type StoreKind =
+  | 'supermarket'
+  | 'hypermarket'
+  | 'warehouse'
+  | 'convenience'
+  | 'drugstore'
+  | 'home-goods'
+  | 'bakery'
+  | 'food-maker'
+  | 'online'
+
+/** The vendor link kinds of `@p1i/types` (`VENDOR_LINK_KINDS`). */
+export type VendorLinkKind = 'website' | 'online-shop' | 'store-list'
+
+export interface TemplateVendor {
+  key: string
+  /** Both names of the row (decision D9). A store name as the brand writes it. */
+  names: Required<LocalizedNames>
+  kind: StoreKind
+  /** Written to `Vendor.links`. Every link has a kind. Official pages only. */
+  links: { url: string; kind: VendorLinkKind }[]
+}
+
+/**
+ * Which kind of store sells an item, for "Pick your stores" (design 6.2):
+ * `food` → supermarket, hypermarket, warehouse; `personal-care` → drugstore;
+ * `household` → supermarket, hypermarket, home-goods; `ready-meal` →
+ * convenience; `bread` → bakery, supermarket.
+ */
+export type ShoppingKind =
+  | 'food'
+  | 'personal-care'
+  | 'household'
+  | 'ready-meal'
+  | 'bread'
+
+/**
+ * One nutrient amount on an item (design 10.3.5): the raw amount AS SOLD and
+ * the page that shows it. The app only SUGGESTS a link from it. A content
+ * test fails on an entry with no `https` source. Phase 1 code ignores it.
+ */
+export interface TemplateNutrientAmount {
+  /** Per 100 g or 100 mL as sold (`basis`) */
+  amount?: number
+  unit?: 'g' | 'mg' | 'µg'
+  basis?: '100g' | '100mL'
+  /** For a rule that is a food category, not a number */
+  inCategory?: boolean
+  /** The TFDA or FDC page (https) */
+  source: string
+}
+
+/** The two emergency packs (addendum 4.3). */
+export type EmergencyPack = 'go-bag' | 'home-stockpile'
+
+/** Rows that only some households need (addendum 3.9, Q36). */
+export type CareGroup = 'baby' | 'older-adult' | 'pet' | 'period'
+
+/** The sources of the emergency list (addendum section 2). */
+export type EmergencySourceKey =
+  | 'mnd'
+  | 'mnd-en'
+  | 'nfa'
+  | 'nfa-news'
+  | 'kuma-news'
+  | 'ready-gov'
+
+export interface EmergencyPackAmount {
+  /** From a source; absent = the "1 package per person" rule (Q34). */
+  perPerson?: number
+  perPersonPerDay?: number
+  /** The unit of the number: packages, or the measurement unit. */
+  in: 'package' | 'measurement'
+}
+
+/** An emergency row's pack data (addendum 4.7). */
+export interface TemplateEmergency {
+  packs: Partial<Record<EmergencyPack, EmergencyPackAmount>>
+  care?: CareGroup
+  /** At least one. A test fails on an entry with none. */
+  sources: EmergencySourceKey[]
+}
+
+export interface EmergencySource {
+  names: Required<LocalizedNames>
+  url: string
+  /** The day the source was read */
+  read: string
+}
+
+export interface TemplateItem {
+  key: string
+  /** Both names of the row (decision D9). */
+  names: Required<LocalizedNames>
+  /** A typo here fails `tsc`: the type is the union of the tag keys. */
+  tagKeys: TemplateTagKey[]
+  /** A key of the unit table (`units.ts`), not a name. */
+  packageUnit?: UnitKey
+  measurementUnit?: UnitKey
+  /** How many measurement units one package holds, e.g. 936 (mL a bottle). */
+  amountPerPackage?: number
+  /**
+   * The unit the item is counted and consumed in (decision D21). Stored on
+   * every item, never guessed: 75% alcohol has a measurement unit and is
+   * still consumed by the package.
+   */
+  targetUnit: 'package' | 'measurement'
+  /** How much one "consume" takes, in `targetUnit`. */
+  consumeAmount: number
+  /** Which kind of store sells it ("Pick your stores", design 6.2). */
+  shopping: ShoppingKind
+  /** https links under the rules of design 5.2. Written to `Item.links`. */
+  links?: { url: string; kind?: string }[]
+  /** Store keys that always apply, for example Costco for a bulk pack. */
+  fixedVendorKeys?: string[]
+  /**
+   * Phase 3: per built-in nutrient key, the raw amount and its source
+   * (design 10.3.5). A content test checks each key and source.
+   */
+  nutrients?: Partial<Record<string, TemplateNutrientAmount>>
+  /** Absent = consumable (the `isConsumable` rule). Tools are `false`. */
+  consumable?: boolean
+  expirationMode?: ExpirationMode
+  /**
+   * Days before the date to warn. Only when the template has a sourced value
+   * for that item (owner answers Q35 and Q63: no fixed 90 days).
+   */
+  expirationThreshold?: number
+  /** Only emergency rows (addendum 4.7). */
+  emergency?: TemplateEmergency
+}
