@@ -43,9 +43,9 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | deployed (#606), release #611 |
 | G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | deployed (#607), release #611 |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | deployed (#609, release #611) |
-| B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | merged (#610), not deployed |
-| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | merged (#613, `b26023a5`), not deployed |
-| B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | merged (#612), not deployed; ships in release B with L2 |
+| B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | deployed (#610, release #617) |
+| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | deployed (#613, `b26023a5`, release #617) |
+| B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | deployed (#612, release #617, with L2) |
 | B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | 🔲 |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
@@ -71,7 +71,7 @@ grows past its target is split at a task boundary, and the PR says so.
 |---|---|---|---|
 | 1 | A | L1 (deployed with G and D in release #611, merge `58a15e74`, 2026-12-11) | full gate + `pnpm gate:e2e:all`; after the merge, check that Railway started a deploy of that commit and that it is ACTIVE |
 | 2 | G | N1a to N1d (server early, owner answer Q19; deployed in release #611 with A and D) | as above. Adds models, fields and optional arguments only |
-| 3 | B | L2, L2b, L1b | needs A ACTIVE. A web that sends `links` to a server without the input field fails GraphQL validation for the whole mutation. L1b may ship with L2: L2's web documents do not select or send `title` |
+| 3 | B | L2, L2b, L1b (deployed in release #617, merge `2aa04bde`, 2026-12-11, with the icon rule PRs #614 and #615 and the docs PRs #601 and #616) | needs A ACTIVE. A web that sends `links` to a server without the input field fails GraphQL validation for the whole mutation. L1b may ship with L2: L2's web documents do not select or send `title` |
 | 3b | B2 | L2c | needs L1b ACTIVE: a web that selects or sends `title` fails GraphQL validation on a server without it |
 | 4 | C | T1a, T1b, T2, T3 (and T4 if it is ready) | web only. T1b ships only the batches the owner has reviewed. T4 needs T2 and the T1b emergency batch; it may go in a later web release instead |
 | 5 | D | M1 (deployed in release #611) | adds a model and fields only. MCP changes are live at once |
