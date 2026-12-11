@@ -22,10 +22,10 @@ describe('LinksField stories smoke tests', () => {
   it('ItemTwoLinks shows both source names', () => {
     render(<ItemTwoLinks />)
     expect(
-      screen.getByRole('link', { name: 'Open FoodData Central' }),
+      screen.getByRole('link', { name: 'Open FoodData Central in a new tab' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Open Wikidata' }),
+      screen.getByRole('link', { name: 'Open Wikidata in a new tab' }),
     ).toBeInTheDocument()
   })
 
@@ -39,10 +39,10 @@ describe('LinksField stories smoke tests', () => {
     ).toBeInTheDocument()
   })
 
-  it('VendorThreeKinds has one kind group per link', () => {
+  it('VendorThreeKinds has one kind dropdown per link', () => {
     render(<VendorThreeKinds />)
     expect(
-      screen.getAllByRole('group', { name: /kind of link/i }),
+      screen.getAllByRole('combobox', { name: /kind of link/i }),
     ).toHaveLength(3)
   })
 

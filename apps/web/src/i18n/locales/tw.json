@@ -1523,6 +1523,7 @@
   "links": {
     "label": "連結",
     "none": "還沒有連結。",
+    "newLink": "新連結",
     "address": "連結 {{n}}",
     "kindOf": "連結 {{n}} 的類型",
     "kinds": {
@@ -1531,7 +1532,7 @@
       "store-list": "門市據點"
     },
     "remove": "移除連結 {{n}}",
-    "open": "開啟 {{name}}",
+    "open": "在新分頁開啟 {{name}}",
     "add": "新增連結",
     "max": "最多 {{max}} 個連結。",
     "error": {

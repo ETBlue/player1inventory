@@ -81,6 +81,20 @@ Use the same icon for the same action everywhere:
 
 In tests, `expectTopBarIconButton(button, label)` (`apps/web/src/test/topBarButton.ts`) checks the classes, the icon and the name.
 
+## Delete or close
+
+**Two icons look alike and mean different things. Pick by what the press does to the data.** (Owner request, 2026-12-11, catalog templates plan PR L2b.)
+
+| Icon | Meaning | Use it when | Style |
+|---|---|---|---|
+| `Trash2` (a bin) | **Delete.** The press removes something the person saved: a row, a link, a value. After a save (or a confirm) it is gone | delete a tag, a vendor, a recipe, a shelf, a location, an access token; remove a link from the Links field | `destructive-ghost`, with a name that says what goes ("Remove link 2", "Delete Dairy") |
+| `X` (a cross) | **Close, cancel, dismiss or clear.** The press removes nothing that was saved. It closes a layer, drops a pick or a draft, or empties a search or a filter | close a dialog, Cancel in a top bar, clear the search, clear the filters, end Select mode | `neutral-ghost`, or `destructive-ghost` for a top bar Cancel (see below) |
+
+- Never use `X` for a delete. A person reads `X` as "close" and does not expect data to go.
+- Never use `Trash2` for a close or a clear. A person then fears a loss that does not happen.
+- A delete that cannot be undone still asks first (`DeleteButton`). A remove inside a form (a link row) needs no confirm: the page's Save writes it, and leaving without Save keeps the old list.
+- Keep the accessible name. An icon button always has an `aria-label` that names the action and the thing.
+
 ## Top bar Cancel
 
 **Cancel in a top bar is always `destructive-ghost` with the `X` icon. The main action (Done, Edit, Save) is the filled primary button.**

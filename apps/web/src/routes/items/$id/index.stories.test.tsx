@@ -29,7 +29,7 @@ describe('Item detail info tab stories smoke tests', () => {
       await screen.findByDisplayValue('https://www.wikidata.org/wiki/Q8495'),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Open FoodData Central' }),
+      screen.getByRole('link', { name: 'Open FoodData Central in a new tab' }),
     ).toBeInTheDocument()
   })
 

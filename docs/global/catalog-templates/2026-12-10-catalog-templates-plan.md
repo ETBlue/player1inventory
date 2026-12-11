@@ -44,8 +44,8 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | deployed (#607), release #611 |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | deployed (#609, release #611) |
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | merged (#610), not deployed |
-| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown | – | after L2 merged | L2 | – | in progress (another agent) |
-| B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | PR open (#612); ships in release B with L2 |
+| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | PR open (#613) |
+| B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | merged (#612), not deployed; ships in release B with L2 |
 | B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | 🔲 |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
@@ -587,6 +587,29 @@ Design 5.3 S2, 5.1.2.
 | L2.4: "for vendors a kind select" | a group of three buttons (Website, Online shop, Store list): the design guide's rule *A choice of 2 or 3 options* (owner request 2026-12-10). The design guide got a section, *Patterns › Forms › A links field* |
 | L2.4 (not in the plan) | the item Info tab and the vendor Info tab send `links` only when the list changed, so a rename never rewrites the links (and never sends a kind an older server might not know). An `http://` address or a repeated one shows an error and turns Save off; the old Wikidata URL field took `http://` and never turned Save off |
 | L2.5: "drops an invalid link and counts it" | the count shows on the import card after the import, in both modes: "{n} links were not imported, because they are not https:// links or have no kind." (`settings.import.droppedLinks`). It counts every link of the file's items and vendors, also of a row a `skip` conflict leaves out. An old file's `wikidataUrl: null` or `''` gives no list, so `replace` keeps the stored links |
+
+## PR L2b — links field follow-up (release B)
+
+The owner's review of PR L2 (#610), 2026-12-11. Web only: no server, schema or GraphQL
+change. The link `title` field is NOT here: it needs a server change first, and its web part
+comes in a later PR.
+
+- [x] **L2b.1 Two rows per link.** Row 1: the kind, and Remove on the right. Row 2: the
+  address, and an "Open … in a new tab" icon link on the right (`rel="noopener noreferrer"`).
+  An item's kind is the source name read from the address, or "New link" (`links.newLink`).
+  The "Other links" rows have the same two rows.
+- [x] **L2b.2 The delete icon.** Remove uses `Trash2` with `destructive-ghost`, the icon
+  every delete button in the app uses (`DeleteButton` callers). The design guide got the
+  rule *Components › Button › Delete or close*.
+- [x] **L2b.3 The vendor kind is a dropdown** (`components/ui/select`). Three buttons were
+  easy to tap by accident, and the change went unseen. The design guide's *A choice of 2 or 3
+  options* got an exception for a choice repeated on every row of a list.
+- [x] **L2b.4 The item test gap of L2.** *a save of another field sends no links* in
+  `routes/items/$id/links.test.tsx` wraps `updateItem` in a spy; it goes red when the Info
+  tab always sends `links`.
+- [x] **L2b.5 Docs and E2E.** `e2e/pages/LinksField.ts` (`getKindSelect`, `pickKind`),
+  `settings/vendors.spec.ts`, an axe scan of the open dropdown in `a11y.spec.ts`, the
+  CLAUDE.md files.
 
 ## PR T1a — template v2 format and loader (release C)
 

@@ -7,7 +7,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
@@ -54,8 +54,10 @@ describe('Vendor Info tab - links', { timeout: 15_000 }, () => {
     ] as const
     for (const [i, [kind, url]] of kinds.entries()) {
       await user.click(screen.getByRole('button', { name: 'Add link' }))
-      const group = screen.getByRole('group', { name: `Kind of link ${i + 1}` })
-      await user.click(within(group).getByRole('button', { name: kind }))
+      await user.click(
+        screen.getByRole('combobox', { name: `Kind of link ${i + 1}` }),
+      )
+      await user.click(await screen.findByRole('option', { name: kind }))
       await user.type(
         screen.getByRole('textbox', { name: `Link ${i + 1}` }),
         url,

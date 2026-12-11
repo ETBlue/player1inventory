@@ -50,9 +50,12 @@ A household `member` may read the catalog but not change it. The server checks e
 **Links** (catalog templates plan PR L2, design
 `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1): the vendor
 Info tab has a **Links** field (`LinksField`, `components/shared/LinksField`) under the
-description. Each link has a kind, chosen with a group of three buttons: **Website** (官網),
-**Online shop** (線上購物), **Store list** (門市據點) (design guide *A choice of 2 or 3
-options*; the plan said "a kind select"). A new row starts as Website. A kind this app does
+description. Each link has a kind, chosen in a dropdown in the link's first row:
+**Website** (官網), **Online shop** (線上購物), **Store list** (門市據點). Plan PR L2 made it a
+group of three buttons; plan PR L2b (2026-12-11, owner request) made it a dropdown, because a
+stray tap changed the kind unseen (design guide *Patterns › Forms*, the exception under *A
+choice of 2 or 3 options*). The link's second row is the address and an "Open … in a new
+tab" icon link. A new row starts as Website. A kind this app does
 not know (a newer app added it) is listed under **Other links**: it opens, it can be
 removed, and a save keeps it. `VendorInfoForm` keeps the list and its saved baseline like
 the name, sends `links` in `onSave` only when the list changed, and turns Save off while a

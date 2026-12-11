@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Vendor } from '@/types'
@@ -261,8 +261,8 @@ describe('VendorInfoForm — links', () => {
 
     // When the person adds a link, picks Store list and types the address
     await user.click(screen.getByRole('button', { name: 'Add link' }))
-    const second = screen.getByRole('group', { name: 'Kind of link 2' })
-    await user.click(within(second).getByRole('button', { name: 'Store list' }))
+    await user.click(screen.getByRole('combobox', { name: 'Kind of link 2' }))
+    await user.click(await screen.findByRole('option', { name: 'Store list' }))
     await user.type(
       screen.getByRole('textbox', { name: 'Link 2' }),
       'https://www.costco.com.tw/store-finder',

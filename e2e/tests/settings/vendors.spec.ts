@@ -431,7 +431,7 @@ test('user can save one vendor link of each kind', async ({
   await expect(links.getField().getByText('No links yet.')).toBeVisible()
 
   // When: the user adds one link per kind, in an order that differs from the
-  // order of the kind buttons, and saves
+  // order of the kinds in the dropdown, and saves
   await links.addLink(1, 'https://www.costco.com.tw/store-finder', 'Store list')
   await links.addLink(2, 'https://www.costco.com.tw/', 'Website')
   await links.addLink(3, 'https://www.costco.com.tw/c/hot-buys', 'Online shop')
@@ -443,19 +443,10 @@ test('user can save one vendor link of each kind', async ({
   await expect(links.getLinkInput(1)).toHaveValue(
     'https://www.costco.com.tw/store-finder',
   )
-  await expect(links.getKindButton(1, 'Store list')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  await expect(links.getKindButton(2, 'Website')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await expect(links.getKindSelect(1)).toHaveText('Store list')
+  await expect(links.getKindSelect(2)).toHaveText('Website')
   await expect(links.getLinkInput(3)).toHaveValue(
     'https://www.costco.com.tw/c/hot-buys',
   )
-  await expect(links.getKindButton(3, 'Online shop')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await expect(links.getKindSelect(3)).toHaveText('Online shop')
 })

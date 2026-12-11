@@ -2722,6 +2722,14 @@ test.describe('links field a11y', () => {
       // Then there should be no violations
       await injectAxe(page)
       await checkA11y(page, undefined, AXE_OPTIONS)
+
+      // And the open kind dropdown has none either (plan PR L2b). It is a
+      // portal, so it is scanned on its own
+      await page.getByRole('combobox', { name: 'Kind of link 1' }).click()
+      await expect(
+        page.getByRole('option', { name: 'Store list' }),
+      ).toBeVisible()
+      await checkA11y(page, '[role="listbox"]', AXE_OPTIONS)
     })
   }
 })

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { linksHaveError } from '@/lib/linkField'
+import { defined } from '@/test/narrow'
 import type { Link } from '@/types'
 import { LinksField } from '.'
 
@@ -52,12 +53,44 @@ describe('LinksField (item)', () => {
     expect(screen.getByRole('textbox', { name: 'Link 1' })).toHaveValue(FDC)
     expect(screen.getByRole('textbox', { name: 'Link 2' })).toHaveValue(WIKI)
     expect(
-      screen.getByRole('link', { name: 'Open FoodData Central' }),
+      screen.getByRole('link', { name: 'Open FoodData Central in a new tab' }),
     ).toHaveAttribute('href', FDC)
-    expect(screen.getByRole('link', { name: 'Open Wikidata' })).toHaveAttribute(
-      'target',
-      '_blank',
+    const wiki = screen.getByRole('link', {
+      name: 'Open Wikidata in a new tab',
+    })
+    expect(wiki).toHaveAttribute('target', '_blank')
+    expect(wiki).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('user sees each link in two rows: the kind and Delete, then the address and Open', () => {
+    // Given an item with a FoodData Central link
+    const { container } = render(
+      <Harness entity="item" initial={[{ url: FDC }]} />,
     )
+    const row = defined(
+      container.querySelector('[data-link-row]') ?? undefined,
+      'the link row',
+    )
+    const [first, second] = Array.from(row.children) as HTMLElement[]
+
+    // Row 1: the source name, then Delete (the trash icon)
+    const one = within(defined(first, 'row 1'))
+    expect(one.getByText('FoodData Central')).toBeInTheDocument()
+    const remove = one.getByRole('button', { name: 'Remove link 1' })
+    expect(remove.querySelector('svg.lucide-trash-2')).not.toBeNull()
+
+    // Row 2: the address, then the Open icon link
+    const two = within(defined(second, 'row 2'))
+    expect(two.getByRole('textbox', { name: 'Link 1' })).toHaveValue(FDC)
+    expect(
+      two.getByRole('link', { name: 'Open FoodData Central in a new tab' }),
+    ).toBeInTheDocument()
+  })
+
+  it('a row with no full address says New link and has no Open', () => {
+    render(<Harness entity="item" initial={[{ url: 'https://' }]} />)
+    expect(screen.getByText('New link')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).toBeNull()
   })
 
   it('user can add a link, and the new field takes the focus', async () => {
@@ -140,8 +173,17 @@ describe('LinksField (item)', () => {
     expect(screen.queryByRole('textbox', { name: 'Link 2' })).toBeNull()
     const other = screen.getByRole('list', { name: 'Other links' })
     expect(
-      within(other).getByRole('link', { name: 'example.com' }),
+      within(other).getByRole('link', {
+        name: 'Open example.com in a new tab',
+      }),
     ).toHaveAttribute('href', FUTURE.url)
+    // Its kind is shown as stored, and its Delete has the trash icon
+    expect(within(other).getByText('future-kind')).toBeInTheDocument()
+    expect(
+      within(other)
+        .getByRole('button', { name: 'Remove the link to example.com' })
+        .querySelector('svg.lucide-trash-2'),
+    ).not.toBeNull()
 
     // When the person edits the other link
     await user.type(screen.getByRole('textbox', { name: 'Link 1' }), 'x')
@@ -151,29 +193,56 @@ describe('LinksField (item)', () => {
   })
 })
 
+describe('LinksField (link title)', () => {
+  // Plan PR L1b added an optional `title`. The field has no title UI yet
+  // (plan PR L2c), so it must pass the stored link object through, never
+  // rebuild it as `{ url, kind }`
+  it('a link title is kept when the person edits the address or removes another link', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <Harness
+        entity="item"
+        initial={[{ url: FDC, title: 'Raw values' }, { url: WIKI }]}
+        onChange={onChange}
+      />,
+    )
+    await user.type(screen.getByRole('textbox', { name: 'Link 1' }), 'x')
+    expect(lastCall(onChange)[0]).toEqual({
+      url: `${FDC}x`,
+      title: 'Raw values',
+    })
+    await user.click(screen.getByRole('button', { name: 'Remove link 2' }))
+    expect(lastCall(onChange)).toEqual([
+      { url: `${FDC}x`, title: 'Raw values' },
+    ])
+  })
+})
+
 describe('LinksField (vendor)', () => {
   const COSTCO = [
     { url: 'https://www.costco.com.tw/', kind: 'website' },
     { url: 'https://www.costco.com.tw/shop', kind: 'online-shop' },
   ]
 
-  it('user sees the kind of each link as a pressed button', () => {
+  it('user sees the kind of each link in a dropdown, not in a group of buttons', () => {
     render(<Harness entity="vendor" initial={COSTCO} />)
-    const first = screen.getByRole('group', { name: 'Kind of link 1' })
     expect(
-      within(first).getByRole('button', { name: 'Website' }),
-    ).toHaveAttribute('aria-pressed', 'true')
+      screen.getByRole('combobox', { name: 'Kind of link 1' }),
+    ).toHaveTextContent('Website')
     expect(
-      within(first).getByRole('button', { name: 'Store list' }),
-    ).toHaveAttribute('aria-pressed', 'false')
+      screen.getByRole('combobox', { name: 'Kind of link 2' }),
+    ).toHaveTextContent('Online shop')
+    // One tap can no longer change a kind: there is no kind button
+    expect(screen.queryByRole('button', { name: 'Store list' })).toBeNull()
   })
 
   it('user can change the kind of a link', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<Harness entity="vendor" initial={COSTCO} onChange={onChange} />)
-    const second = screen.getByRole('group', { name: 'Kind of link 2' })
-    await user.click(within(second).getByRole('button', { name: 'Store list' }))
+    await user.click(screen.getByRole('combobox', { name: 'Kind of link 2' }))
+    await user.click(await screen.findByRole('option', { name: 'Store list' }))
     expect(lastCall(onChange)).toEqual([
       COSTCO[0],
       { url: 'https://www.costco.com.tw/shop', kind: 'store-list' },
@@ -219,6 +288,12 @@ describe('LinksField (read only)', () => {
     )
     expect(screen.queryByRole('button', { name: 'Add link' })).toBeNull()
     expect(screen.queryByRole('button', { name: /remove/i })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Online shop' })).toBeDisabled()
+    // The kind is text, not a control
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.getByText('Website')).toBeInTheDocument()
+    // The link still opens
+    expect(
+      screen.getByRole('link', { name: 'Open www.costco.com.tw in a new tab' }),
+    ).toHaveAttribute('href', 'https://www.costco.com.tw/')
   })
 })
