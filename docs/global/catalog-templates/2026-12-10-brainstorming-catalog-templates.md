@@ -253,12 +253,47 @@ bag (or a backpack with its mini bags) changes its parent, and the whole tree mo
 | The full lucide set (about 1500) | Hundreds of KB more to download; EN-only search |
 | Free emoji | Looks different on each platform; does not match the line icons |
 
-**New open questions:** Q52 to Q61, in the addendum, section 8.5 (carts, the active location,
+**New questions:** Q52 to Q61, in the addendum, section 8.5 (answered in the seventh round) (carts, the active location,
 Shopping and Cooking in a bag, checkout on the total view, expiry roll-up, the by-bag view,
 notes, deleting a parent, live updates, local mode).
 
 **Plan:** sub-locations are a separate feature with their own design and plan, not written
 yet. The catalog templates plan has a "not planned yet" note.
+
+## Seventh round: answers to Q30 to Q41 and Q52 to Q61 (2026-12-11)
+
+Design: [`2026-12-10-emergency-supplies-addendum.md`](2026-12-10-emergency-supplies-addendum.md),
+sections 6, 4.5 and 8.4 to 8.7. Q48 to Q50 and Q62 were about delete and close icons; they
+are recorded in the design guide (#614, #615).
+
+| # | Question (short) | Owner answer | Decision and why |
+|---|---|---|---|
+| Q30 | Go bag its own location; home stockpile "new or active location"? | "with the sub-location feature, this question doesn't matter anymore. right?" | **Proposed by the main session, waiting for the owner:** it still matters a little, because a pack still needs a "where" step. The pack asks: a new location (default for a go bag), a new sub-location inside an existing location (for example a go bag inside House), or the active location (a home stockpile option) |
+| Q31 | One location per bag? | "one location or sub-location per bag" | Each bag is a location or a sub-location |
+| Q32 | Home stockpile: 7 days by default | as suggested | 7 days, the person may change it |
+| Q33 | Water 3 L per person per day; home water in litres | as suggested | as suggested |
+| Q34 | Food: 1 package per person | as suggested | as suggested |
+| Q35 | A 90-day warning | "can we let user configure the warning themselves? just use the existing warning settings for each item. just that for emergency supplies (go bag location or sub-location), the warning can be configured to be rendered along with the location name (e.g. a ! icon in the household list view when a go bag item is expiring or the stock is unchecked for a long period of time)" | No fixed 90 days: the existing per-item setting (`expirationThreshold`). New per-location option "show warnings with the location name": a `!` beside the location name when an item there is expiring or its stock has not been checked for a long time (the `lastCheckedAt` idea of `isStockStale`). Open: Q63 to Q65 |
+| Q36 | Care groups off by default | as suggested | as suggested |
+| Q37 | The "Emergency supplies 防災用品" tag branch | as suggested | as suggested |
+| Q38 | Packs only in Settings | as suggested | as suggested |
+| Q39 | A 6-month reminder and "move to kitchen": later | "I'm considering 'move to another location' feature for item stock. let's document it and talk about it later." | A later idea: move an item's stock from one location to another (for example go bag → kitchen, for rotation). Not designed yet |
+| Q40 | Research outdoor and hardware stores in the batch | as suggested | as suggested |
+| Q41 | Leave out foreign-only and unverified items | as suggested | as suggested |
+| Q52 | A cart when its location becomes a sub-location | as suggested | The cart stays with its location |
+| Q53 | The active location after a move | as suggested | It stays active while the person has access; else another location, said once |
+| Q54 | Shopping and Cooking inside a sub-location | "yes, but on a parent's total view, it's a configurable preference for user to see sub-location info in pantry/shopping/cooking" | Yes. A per-person view preference on the parent's total view: show or hide the sub-location name on each line in Pantry, Shopping and Cooking |
+| Q55 | Checkout on the total view | as suggested | Stock goes to the bag with the target; the person picks if several |
+| Q56 | Expiry roll-up | "let user choose if she wants to show warning from sub-locations" | A per-person preference on the parent: include the warnings of its sub-locations, or not |
+| Q57 | A "by bag" view | "for the first iteration, we can let user simply switch to sub-location to see the 'by bag' view, instead of creating a new view in the app. if it turns out that the standard sub-location view is not enough, we can consider adding the 'by bag' view in parent location later" | No "by bag" view in the first version. The person opens a bag to see what is in it. A "by bag" view on the parent is a later idea |
+| Q58 | Notes on a sub-location | as suggested | Everyone with access to the top location; notes move with the bag |
+| Q59 | Deleting a parent | as suggested | The confirm lists the bags; default: move them up one level |
+| Q60 | Live updates and roles | as suggested | The top location's members; a bag's `STOCK` event refetches the parent's total views |
+| Q61 | Local mode | as suggested | Same tree and views; moves only move the location |
+
+**New questions** (addendum section 8.7): Q63 (does a pack fill `expirationThreshold`?), Q64
+(who sets "show warnings with the location name"?), Q65 (how many days count as "not
+checked"?), Q66 (does a parent's `!` include its bags?).
 
 ## The owner's tags, as read on 2026-12-10
 
