@@ -44,13 +44,14 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | deployed (#607), release #611 |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | deployed (#609, release #611) |
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | merged (#610), not deployed |
-| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | PR open (#613) |
+| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | merged (#613, `b26023a5`), not deployed |
 | B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | merged (#612), not deployed; ships in release B with L2 |
 | B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | 🔲 |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
+| C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
@@ -72,7 +73,7 @@ grows past its target is split at a task boundary, and the PR says so.
 | 2 | G | N1a to N1d (server early, owner answer Q19; deployed in release #611 with A and D) | as above. Adds models, fields and optional arguments only |
 | 3 | B | L2, L2b, L1b | needs A ACTIVE. A web that sends `links` to a server without the input field fails GraphQL validation for the whole mutation. L1b may ship with L2: L2's web documents do not select or send `title` |
 | 3b | B2 | L2c | needs L1b ACTIVE: a web that selects or sends `title` fails GraphQL validation on a server without it |
-| 4 | C | T1a, T1b, T2, T3 | web only. T1b ships only the batches the owner has reviewed |
+| 4 | C | T1a, T1b, T2, T3 (and T4 if it is ready) | web only. T1b ships only the batches the owner has reviewed. T4 needs T2 and the T1b emergency batch; it may go in a later web release instead |
 | 5 | D | M1 (deployed in release #611) | adds a model and fields only. MCP changes are live at once |
 | 6 | E | M2 | needs D ACTIVE |
 | 7 | F | L3 | at least one release after B (deployed bundles before B still select `wikidataUrl`) |
@@ -600,7 +601,9 @@ comes in a later PR.
   The "Other links" rows have the same two rows.
 - [x] **L2b.2 The delete icon.** Remove uses `Trash2` with `destructive-ghost`, the icon
   every delete button in the app uses (`DeleteButton` callers). The design guide got the
-  rule *Components › Button › Delete or close*.
+  rule *Components › Button › Delete or close*. Follow-up #614 (docs only, merged
+  2026-12-11, `c7e481d2`) added the owner's rules for the pill X, the top bar cancel X and
+  specific delete icons.
 - [x] **L2b.3 The vendor kind is a dropdown** (`components/ui/select`). Three buttons were
   easy to tap by accident, and the change went unseen. The design guide's *A choice of 2 or 3
   options* got an exception for a choice repeated on every row of a list.
@@ -636,6 +639,12 @@ Design 6.2 to 6.4.
   leading emoji → red.
 - [ ] **T1a.6 First content batch.** The stores of design 6.6.1 with their links (official
   domains only), and one item area (produce). Owner review before merge (Q28).
+- [ ] **T1a.7 Emergency fields** (added 2026-12-10, addendum section 4.7). `TemplateItem`
+  gains `consumable`, `expirationMode`, `expirationThreshold` and `emergency` (packs,
+  per-person amounts, care group, sources), and `emergencySources`. Content tests: every
+  `emergency` entry has a source; an amount never rests only on `kuma-news`. Mutations: drop a
+  source → red; an amount sourced only from `kuma-news` → red. No rows yet: they come in the
+  T1b emergency batch.
 - E2E: `e2e/tests/onboarding.spec.ts` (local), `e2e/tests/catalog-names.spec.ts` (local).
 - Gate: as `pnpm gate` picks (web; full if `packages/**` changed).
 
@@ -645,6 +654,20 @@ Data only, in batches by area (design 6.1: about 400 to 600 items). Each batch: 
 units, tags, `shopping`, item links, and the nutrient amounts with their TFDA or FDC source
 (design 10.3). The content test of T1a.4 must pass. Owner review per batch (Q28). The
 plan's content task writes the batch; the code PRs do not wait for it.
+
+**The emergency batch** (added 2026-12-10, addendum section 3): 98 rows in 10 groups (88 new,
+10 linked to today's rows), the "Emergency supplies 防災用品" tag branch (Q37), and the
+ownership check of any new outdoor or hardware store (Q40). Each row names its sources
+(`emergencySources`). The owner answered Q30 to Q41 on 2026-12-11 (addendum section 6). Q35 and Q63: the batch
+sets no fixed 90-day warning and no new `expirationThreshold`.
+
+## PR T4 — emergency packs (release C or a later web release)
+
+Addendum [`2026-12-10-emergency-supplies-addendum.md`](2026-12-10-emergency-supplies-addendum.md),
+sections 4.3 to 4.5 and 5.1 (tasks T4.1 to T4.4 are listed there). Web only, both modes, no
+server change: the location comes from the existing `createLocation` (local and cloud).
+Gate: full (i18n changes). E2E: `e2e/tests/catalog-templates.spec.ts` (local, cloud),
+`e2e/tests/a11y.spec.ts` (local).
 
 ## PR T2 — "Add from template", onboarding (release C)
 
@@ -882,6 +905,12 @@ Design 10.11, 10.12.
 
 ## Later (design section 11)
 
+- **Not planned yet: sub-locations** (owner decisions 2026-12-11, emergency supplies
+  addendum section 8). A location with a parent, for bags inside bags; no members of its
+  own. It is a separate feature, with its own design and plan later. T4 does not wait for it.
+  The category icons of Q51 go into the T1a format and the T1b emergency batch when those
+  PRs start.
+
 - AI-assisted item creation (`ItemSuggestion`), its own design.
 - The API-key route (`source: api` into `NameSuggestion`), its own design.
 - Recipe links, kinds `source` and `video` (owner answer Q26), a small design.
@@ -918,7 +947,9 @@ Design 10.11, 10.12.
 
 ## Questions for the owner (new with this plan)
 
-Both answered by the owner on 2026-12-10: Q28 yes, Q29 yes. No open question is left.
+Both answered by the owner on 2026-12-10: Q28 yes, Q29 yes. Since the emergency supplies
+request (2026-12-10), Q30 to Q41 are open: see the addendum, section 6. They block only the
+T1b emergency batch and T4.
 
 | # | Question | Recommendation | Owner answer |
 |---|---|---|---|

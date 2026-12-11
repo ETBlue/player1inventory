@@ -3,7 +3,8 @@
 Date: 2026-12-10 (revised three times the same day after the owner's answers; the third
 round answered Q1 and Q14 to Q21, the fourth Q22 to Q27). Status: 🔲 design written; plan
 written ([`2026-12-10-catalog-templates-plan.md`](2026-12-10-catalog-templates-plan.md)). No
-design question is left; the plan's Q28 and Q29 were answered yes on 2026-12-10.
+question of this design is left; the plan's Q28 and Q29 were answered yes on 2026-12-10. The
+emergency supplies addendum (2026-12-10) has its own open questions, Q30 to Q41.
 Brainstorming log: [`2026-12-10-brainstorming-catalog-templates.md`](2026-12-10-brainstorming-catalog-templates.md).
 
 Related designs:
@@ -14,6 +15,11 @@ Related designs:
 - MCP: `docs/global/mcp/2026-12-06-mcp-shopping-design.md` (section 9), as built in
   `docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md`.
 - Client API level: `docs/global/pwa/2026-12-10-client-version-check-design.md`.
+- **Addendum, emergency supplies (防災物資), 2026-12-10:**
+  [`2026-12-10-emergency-supplies-addendum.md`](2026-12-10-emergency-supplies-addendum.md).
+  The Taiwan go-bag and home stockpile lists as template rows, and "packs" in "Add from
+  template" that create a location. It adds fields to section 6.2 and a pack step to section
+  7.2. Open questions Q30 to Q41 are there.
 
 ## 1. Goals
 

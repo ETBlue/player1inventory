@@ -162,6 +162,159 @@ links), Q27 (names in a household version).
 | A separate section also in grouped lists | It would pull items out of their shelf or vendor group |
 | A collapsed section, closed by default | Too close to hidden |
 
+## Fifth request: emergency supplies (防災物資) (2026-12-10)
+
+**The request** (owner's words): "feature request related to the catalog template: there's
+another scenario when preparing for EDC / bail out bag or home emergency supplies in case a
+natural disaster (typhoon, lost of power, flood, fire... etc.) or a war occurs. would you
+search on the internet for the 防災物資 recommendation for Taiwanese? I remember our
+government has provided a website, and other 民防 related organizations like 黑熊學院 also
+provide some checklist. it would be great to have those 防災物資 in our template"
+
+Design: [`2026-12-10-emergency-supplies-addendum.md`](2026-12-10-emergency-supplies-addendum.md).
+
+**What the research found** (2026-12-10):
+
+| Source | Found |
+|---|---|
+| 國防部全民防衛動員署, 《臺灣全民安全指引》, https://prepare.mnd.gov.tw | Two official checklists, on the web and in a printable PDF: 日常居家儲備 (household, at least 7 days, water at least 3 L per person per day) and 緊急避難包 (per person, at least 1 to 3 days, water 2 × 600 mL). Check every 6 months. The zh page says keep disaster supplies apart from daily ones; the English guide says "rolling stockpile" |
+| 內政部消防署 | The 「緊急避難包必需品」 text and poster, read on a 新北市林口區公所 copy: 3 days of food, 3 L of water per person, 5 groups plus shoes, check at least every 6 months. Not found on nfa.gov.tw itself |
+| 黑熊學院 (Kuma Academy) | No free checklist found (its site gave no text to a fetch). Only a paid kit, 「防災必BEAR盒 LIGHT版」, NT$1,380, 11 items, read through a news report (NOWnews, 2025-06-17) |
+| 壯闊台灣 (Forward Alliance) | No list found |
+| Ready.gov (foreign) | Basic kit and additional items; 1 gallon per person per day |
+| 農林水産省 (Japan, foreign) | The stock guide (2019-03) exists; its chapters gave HTTP 403, so not used |
+
+A news report (TVBS, 2025-11-28) said "2 L per person per day" for the guide; the guide's own
+page says 3 L. The addendum uses 3 L.
+
+**Result:** 98 rows in 10 groups (88 new, 10 already in the template), each with its sources,
+packs, sourced amounts, whether it expires and whether it is food.
+
+**Recommendations, for the owner (Q30 to Q41 in the addendum, section 6):**
+
+| Topic | Recommendation |
+|---|---|
+| Where the stock lives | A go bag is always its own Location. The home stockpile asks: a new location (default) or the active location |
+| How it is added | A "pack" step in Settings › Add from template: it creates the location, ticks the pack's rows, computes targets for the number of people (and days), and stocks every row at the new location |
+| Targets | Computed once from sourced amounts (water); 1 package per person for food rows with no sourced amount; tools 1 per bag, not consumable |
+| Expiry | `expirationMode: 'date'` and a 90-day warning on rows that expire; the person types the printed date per location |
+| Tags | A new category branch "Emergency supplies 防災用品" with 6 child tags for the non-food groups |
+| Plan | New format fields in T1a (task T1a.7), the rows as a T1b "emergency" batch, the pack flow as a new PR T4 after T2. No server change |
+
+**Rejected options:**
+
+| Option | Why rejected |
+|---|---|
+| Tags only, stock at the active location | A tag belongs to the item, not the place: the bag's water and the kitchen's water would be one stock row with one date |
+| One bag location for the whole household | The sources say one bag per person, carried by its owner |
+| Live scaling of targets by household size | The app has no household size. Cloud members are not all the people, and local mode has no members |
+| A new `shopping` kind for emergency goods | Today's kinds (`food`, `personal-care`, `household`) already cover every row |
+| Kuma's kit items as amounts | A news report about a product is not a recommendation with amounts |
+
+## Sixth round: sub-locations (bags inside bags) (2026-12-11)
+
+Design: [`2026-12-10-emergency-supplies-addendum.md`](2026-12-10-emergency-supplies-addendum.md),
+section 8.
+
+**The problem** (owner's words, shortened): a modular go bag holds mini bags grouped by
+category (power, first aid, …), like the 京品源 ATLAS kit. The owner forgets what is in each
+mini bag and opens each one to check. Mini bags need their own stock status, but a full
+location with its own members for each mini bag is too much. The owner also needs to know
+which mini bag is in which backpack, and a backpack moves (house → car).
+
+**What it replaces:** the main session's earlier idea "one location per bag; the go bag is a
+location; the home stockpile is a location or rolling stock" (addendum 4.2, option 3).
+
+**Decision: a sub-location is a location with a parent.** It has no members of its own;
+access comes from its top location. Its stock, expiry, log and notes stay with it. Moving a
+bag (or a backpack with its mini bags) changes its parent, and the whole tree moves.
+
+| Option | Result | Why |
+|---|---|---|
+| A. Sub-location (a location with a parent) | **Chosen** | All per-location stock code works as it is |
+| B. A new "container" entity with its own contents list | Rejected | A new table, new screens, and most of the stock code changed |
+
+**Questions and owner answers:**
+
+| # | Question | Owner answer | Why |
+|---|---|---|---|
+| Q42 | How do the switcher and Settings › Locations show the tree? | A foldable, indented tree, folded by default, in both. Drag still reorders. Moving INTO another location is "Move to…", not drag | Drag-into is easy to get wrong on a phone, and it changes access |
+| Q43 | Depth limit? | A household setting, default 4 levels under a top location, range 1 to 8, changed by the owner or a manager. It cannot go lower than the deepest tree; the setting names that tree ("Go bag is 3 levels deep") | Households differ; a limit keeps the tree readable |
+| Q44 | How is stock counted with bags inside? | Each person picks, per location, "including bags inside" (total) or "this location only", a view preference saved per person (like `LocationPreference`). The total view shows the total, and per bag when the item is opened. Targets live on the bag; the parent's status is "all bags OK" | One target per place, no double counting |
+| Q45 | Can a bag move to another top location? | Yes, only for an `organizer` at both. The dialog shows who gains and who loses access | Access comes from the top location, so a move changes access |
+| Q46 | Where is "Move to…"? | A quick action on the location page, two taps | A bag moves often (house → car) |
+| Q47 | Promote a sub-location, or put a top location inside another? | Both allowed. On promotion a dialog shows the members it had through its parent and lets the person change them | A promoted location needs members of its own |
+| Q51 | Category icons? | Built-in emergency categories get a fixed icon, always next to the name (tags, filters, the by-bag view, onboarding). People may pick an icon for their own tags. Option A: a hand-picked set of about 80 to 120 lucide icons, grouped and searchable in EN and TW; the stored value is the icon name | lucide is already in the repo; no new package. The name lets a bigger set come later |
+
+**Rejected for Q51:**
+
+| Option | Why rejected |
+|---|---|
+| The full lucide set (about 1500) | Hundreds of KB more to download; EN-only search |
+| Free emoji | Looks different on each platform; does not match the line icons |
+
+**New questions:** Q52 to Q61, in the addendum, section 8.5 (answered in the seventh round) (carts, the active location,
+Shopping and Cooking in a bag, checkout on the total view, expiry roll-up, the by-bag view,
+notes, deleting a parent, live updates, local mode).
+
+**Plan:** sub-locations are a separate feature with their own design and plan, not written
+yet. The catalog templates plan has a "not planned yet" note.
+
+## Seventh round: answers to Q30 to Q41 and Q52 to Q61 (2026-12-11)
+
+Design: [`2026-12-10-emergency-supplies-addendum.md`](2026-12-10-emergency-supplies-addendum.md),
+sections 6, 4.5 and 8.4 to 8.7. Q48 to Q50 and Q62 were about delete and close icons; they
+are recorded in the design guide (#614, #615).
+
+| # | Question (short) | Owner answer | Decision and why |
+|---|---|---|---|
+| Q30 | Go bag its own location; home stockpile "new or active location"? (owner yes in the eighth round) | "with the sub-location feature, this question doesn't matter anymore. right?" | **Proposed by the main session, waiting for the owner:** it still matters a little, because a pack still needs a "where" step. The pack asks: a new location (default for a go bag), a new sub-location inside an existing location (for example a go bag inside House), or the active location (a home stockpile option) |
+| Q31 | One location per bag? | "one location or sub-location per bag" | Each bag is a location or a sub-location |
+| Q32 | Home stockpile: 7 days by default | as suggested | 7 days, the person may change it |
+| Q33 | Water 3 L per person per day; home water in litres | as suggested | as suggested |
+| Q34 | Food: 1 package per person | as suggested | as suggested |
+| Q35 | A 90-day warning | "can we let user configure the warning themselves? just use the existing warning settings for each item. just that for emergency supplies (go bag location or sub-location), the warning can be configured to be rendered along with the location name (e.g. a ! icon in the household list view when a go bag item is expiring or the stock is unchecked for a long period of time)" | No fixed 90 days: the existing per-item setting (`expirationThreshold`). New per-location option "show warnings with the location name": a `!` beside the location name when an item there is expiring or its stock has not been checked for a long time (the `lastCheckedAt` idea of `isStockStale`). Open: Q63 to Q65 |
+| Q36 | Care groups off by default | as suggested | as suggested |
+| Q37 | The "Emergency supplies 防災用品" tag branch | as suggested | as suggested |
+| Q38 | Packs only in Settings | as suggested | as suggested |
+| Q39 | A 6-month reminder and "move to kitchen": later | "I'm considering 'move to another location' feature for item stock. let's document it and talk about it later." | A later idea: move an item's stock from one location to another (for example go bag → kitchen, for rotation). Not designed yet |
+| Q40 | Research outdoor and hardware stores in the batch | as suggested | as suggested |
+| Q41 | Leave out foreign-only and unverified items | as suggested | as suggested |
+| Q52 | A cart when its location becomes a sub-location | as suggested | The cart stays with its location |
+| Q53 | The active location after a move | as suggested | It stays active while the person has access; else another location, said once |
+| Q54 | Shopping and Cooking inside a sub-location | "yes, but on a parent's total view, it's a configurable preference for user to see sub-location info in pantry/shopping/cooking" | Yes. A per-person view preference on the parent's total view: show or hide the sub-location name on each line in Pantry, Shopping and Cooking. **Corrected in the eighth round:** it hides or shows the bag items, the Q44 switch |
+| Q55 | Checkout on the total view | as suggested | Stock goes to the bag with the target; the person picks if several |
+| Q56 | Expiry roll-up | "let user choose if she wants to show warning from sub-locations" | A per-person preference on the parent: include the warnings of its sub-locations, or not |
+| Q57 | A "by bag" view | "for the first iteration, we can let user simply switch to sub-location to see the 'by bag' view, instead of creating a new view in the app. if it turns out that the standard sub-location view is not enough, we can consider adding the 'by bag' view in parent location later" | No "by bag" view in the first version. The person opens a bag to see what is in it. A "by bag" view on the parent is a later idea |
+| Q58 | Notes on a sub-location | as suggested | Everyone with access to the top location; notes move with the bag |
+| Q59 | Deleting a parent | as suggested | The confirm lists the bags; default: move them up one level |
+| Q60 | Live updates and roles | as suggested | The top location's members; a bag's `STOCK` event refetches the parent's total views |
+| Q61 | Local mode | as suggested | Same tree and views; moves only move the location |
+
+**New questions** (addendum section 8.7): Q63 (does a pack fill `expirationThreshold`?), Q64
+(who sets "show warnings with the location name"?), Q65 (how many days count as "not
+checked"?), Q66 (does a parent's `!` include its bags?).
+
+## Eighth round: Q30, Q63 to Q66, and refined Q35 and Q54 (2026-12-11)
+
+Design: the addendum, sections 4.5, 6, 8.5 to 8.7.
+
+| # | Owner answer | Decision and why |
+|---|---|---|
+| Q30 | as proposed | The pack's "where" step: a new location (default for a go bag), a new sub-location inside an existing location, or the active location |
+| Q63 | as suggested | A pack fills no new `expirationThreshold`; only a value the template already has |
+| Q64 | as suggested | The warning switches are set once per location, by an `organizer` (local mode: anyone) |
+| Q65 | as suggested | "Not checked" uses the location's own days: default 180, range 1 to 365 |
+| Q66 | as suggested | A parent's `!` includes bag warnings only when the person includes them (Q56); for all three switches |
+| Q35 (refined) | "for each location or sub-location, user can turn on/off warnings for expiring / not checked / low stock. (added: low stock warning)" | Three switches per location. Low stock uses the app's rule `getStockStatus` (`packages/types/src/quantity.ts`): `error`, below the refill level, shows the `!`; exactly at the level (`warning`) does not, because the owner said "below" |
+| Q54 (corrected) | "I mean user can configure if sub-location items are rendered along with parent location items. it's about hiding sub-location items from the whole location view, not just toggling the bag names." | The main session: yes, and it is the same switch as Q44, the per-person, per-location "Include bags inside" / "This location only". With "This location only", items stocked only in bags do not appear in the parent's Pantry, Shopping and Cooking, and the counts are the parent's own. With "Include bags inside", bag items appear, counted in the totals, and each line names its bag. Q44 and Q54 are one preference |
+
+**When the two choices conflict:** with "This location only" and bag warnings on (Q56), the bag
+warnings still show as the `!` beside the parent's name, because the person chose them; the bag
+items stay hidden from the lists. Not a new question.
+
+No question is open after this round.
+
 ## The owner's tags, as read on 2026-12-10
 
 > **Read from the DEVELOPMENT database, not production.** The real tags may differ. So the
