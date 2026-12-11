@@ -19,6 +19,8 @@ import { makeGql } from '../utils/cloud'
 //   | 4    | `createVendor` with a link without a kind is refused (LINK_KIND_INVALID), and no vendor is written |
 //   | 5    | `bulkCreateItems` and `bulkCreateVendors` drop an http:// link and keep the row |
 //   | 6    | `bulkUpsertItems` from an old backup (`wikidataUrl` only) keeps the other stored links |
+//   | 7    | link titles (plan PR L1b): stored in the JSONB array and read back; an old bundle's `wikidataUrl` save and a vendor rename keep them |
+//   | 8    | a title over 100 code points: `createVendor` is refused (LINK_TITLE_TOO_LONG); `bulkCreateItems` keeps the link without its title |
 //
 // Test 6 is the one the unit tests cannot prove. The upsert reads the stored
 // lists with `findMany({ select: { id, links } })` (`storedItemLinksOf` in
@@ -70,6 +72,15 @@ const ISO = '2026-12-01T00:00:00.000Z'
 
 /** `makeGql` throws the GraphQL errors as JSON text. This matches the refusal. */
 const LINK_KIND_INVALID = /"reason":"LINK_KIND_INVALID"/
+const LINK_TITLE_TOO_LONG = /"reason":"LINK_TITLE_TOO_LONG"/
+
+// The link title (plan PR L1b). Only tests 7 and 8 select it, so the
+// `toEqual` checks of tests 1 to 6 stay as they were.
+type TitledLink = Link & { title: string | null }
+const TITLED_ITEM_FIELDS = 'id wikidataUrl links { url kind title }'
+const TITLED_VENDOR_FIELDS = 'id links { url kind title }'
+const GET_TITLED_ITEM = `query ($id: ID!) { item(id: $id) { ${TITLED_ITEM_FIELDS} } }`
+const GET_TITLED_VENDORS = `query { vendors { ${TITLED_VENDOR_FIELDS} } }`
 
 const importItem = (id: string, extra: Record<string, unknown>) => ({
   id,
@@ -248,4 +259,89 @@ test('user keeps the other links when an old backup replaces an item', async ({
     { url: WIKI_NEW, kind: null },
   ])
   expect(item.wikidataUrl).toBe(WIKI_NEW)
+})
+
+test('user can save a title on a link, and an old app keeps it', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+
+  // Given an item with a titled FoodData Central link and a titled Wikidata link
+  const { createItem } = await gql<{ createItem: LinkedItem }>(CREATE_ITEM, {
+    input: {
+      name: 'Milk',
+      links: [
+        { url: FDC, title: '  Raw milk  ' },
+        { url: WIKI, title: 'Milk page' },
+      ],
+    },
+  })
+  // And a vendor with a titled online shop link
+  const { createVendor } = await gql<{ createVendor: LinkedVendor }>(
+    CREATE_VENDOR,
+    { name: 'PX Mart', links: [SITE, { ...SHOP, title: 'Order before 3 pm' }] },
+  )
+
+  // When an old web bundle saves the same Wikidata URL (no `links`, no titles)
+  await gql(UPDATE_ITEM, { id: createItem.id, input: { wikidataUrl: WIKI } })
+  // And an old bundle renames the vendor (no `links`)
+  await gql(UPDATE_VENDOR, { id: createVendor.id, name: 'PX' })
+
+  // Then both titles of the item are still stored, trimmed
+  const { item } = await gql<{
+    item: { id: string; wikidataUrl: string | null; links: TitledLink[] }
+  }>(GET_TITLED_ITEM, { id: createItem.id })
+  expect(item.links).toEqual([
+    { url: FDC, kind: null, title: 'Raw milk' },
+    { url: WIKI, kind: null, title: 'Milk page' },
+  ])
+  expect(item.wikidataUrl).toBe(WIKI)
+  // And the vendor's title too; a link with no title reads null
+  const { vendors } = await gql<{
+    vendors: { id: string; links: TitledLink[] }[]
+  }>(GET_TITLED_VENDORS)
+  expect(vendors.find((v) => v.id === createVendor.id)?.links).toEqual([
+    { ...SITE, title: null },
+    { ...SHOP, title: 'Order before 3 pm' },
+  ])
+})
+
+test('user cannot save a link title over 100 characters, and an import keeps the link without it', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+  const long = 'a'.repeat(101)
+
+  // Given at least one vendor read works (a present thing first)
+  await gql(CREATE_VENDOR, { name: 'Costco', links: [SITE] })
+
+  // When a direct write sends a title of 101 characters
+  await expect(
+    gql(CREATE_VENDOR, {
+      name: 'Bad',
+      links: [{ ...SHOP, title: long }],
+    }),
+  ).rejects.toThrow(LINK_TITLE_TOO_LONG)
+
+  // Then no vendor named "Bad" was written
+  const { vendors } = await gql<{ vendors: { name: string }[] }>(
+    'query { vendors { name } }',
+  )
+  expect(vendors.map((v) => v.name)).toEqual(['Costco'])
+
+  // When a backup holds the same long title on an item link
+  await gql(BULK_CREATE_ITEMS, {
+    items: [
+      importItem('e2e-links-title', {
+        links: [{ url: WIKI, title: long }],
+      }),
+    ],
+  })
+
+  // Then the item and its link are written, without the title
+  const { item } = await gql<{ item: { links: TitledLink[] } }>(
+    GET_TITLED_ITEM,
+    { id: 'e2e-links-title' },
+  )
+  expect(item.links).toEqual([{ url: WIKI, kind: null, title: null }])
 })
