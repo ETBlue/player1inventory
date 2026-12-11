@@ -44,6 +44,16 @@ export function loadTemplate(): Promise<Template> {
   return pending
 }
 
+/**
+ * Tests only: forget the loaded template, so a test can render the moment
+ * before the load. The test setup loads it before every file; a test that
+ * calls this loads it again after (`await loadTemplate()`).
+ */
+export function forgetTemplateForTests(): void {
+  loaded = undefined
+  pending = undefined
+}
+
 /** The template if it is loaded already, else `undefined`. Never loads. */
 export function loadedTemplate(): Template | undefined {
   return loaded
