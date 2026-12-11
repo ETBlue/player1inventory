@@ -64,13 +64,18 @@ Tests: `routes/items/$id.tabs.test.tsx`.
 **1. Item Info (default tab, `/items/$id`, `Info` icon)** — everything global about the item
 
 - **Links** (since catalog templates plan PR L2): `LinksField` (`components/shared/LinksField`)
-  in place of the one "Wikidata URL" field, under the description. One row per link, in
-  order; the source name under each ("Open Wikidata", "Open FoodData Central", else the
-  host) is read from the address (`linkLabel`), so nobody types a kind. A link of a kind
+  in place of the one "Wikidata URL" field, under the description. The links in order,
+  each in two rows (since plan PR L2b): the source name ("Wikidata", "FoodData Central",
+  else the host; "New link" until the address is valid) and Remove (trash icon), then the
+  address and an "Open … in a new tab" icon link. The source name is read from the address
+  (`linkLabel`), so nobody types a kind. A link of a kind
   this app does not know is listed under **Other links** and kept. An `http://` address or
   the same address twice shows an error and turns Save off (`linksHaveError`). Save sends
   `links` ONLY when the list changed (`buildInfoUpdates` compares with the saved list),
-  trimmed, empty rows dropped, every kind kept (`linksForSave`); `[]` clears. The server
+  trimmed, empty rows dropped, every kind kept (`linksForSave`); `[]` clears. Pinned by
+  *a save of another field sends no links* in `$id/links.test.tsx` (since plan PR L2b; it
+  wraps `updateItem` from `@/db/operations` in a spy and reads the sent keys, because in
+  local mode the same list writes the same row). The server
   (or the local writer) writes the `wikidataUrl` mirror itself; the web never sends
   `wikidataUrl` any more (`toUpdateItemInput` drops it, so plan PR L3 can remove the input
   field). Tests `$id/links.test.tsx`, `ItemForm.test.tsx` (*info fields (links,

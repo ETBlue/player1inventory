@@ -318,7 +318,8 @@ All six PRs are deployed (the last ones in release #476).
   select `title` until plan PR L2c.
 - **Links on the web** (plan PR L2): Dexie v25 copies `wikidataUrl` into `links`
   (`apps/web/src/db/CLAUDE.md`, *v25*); the item and vendor Info tabs show `LinksField`
-  (`components/shared/`); the web documents select `links`, never the item's `wikidataUrl`,
+  (`components/shared/`; since PR L2b two rows per link, a trash icon, a vendor kind
+  dropdown); the web documents select `links`, never the item's `wikidataUrl`,
   and the web never SENDS `wikidataUrl` (so PR L3 can drop the field). Backups write `links`
   on every item and vendor; an old file's item `wikidataUrl` imports as a one-link list, and
   a broken link is dropped and counted on the import card, never refusing the file

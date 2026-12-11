@@ -265,12 +265,13 @@ functions in `lib/linkField.ts` (`linkRowError`, `linksHaveError`, `isOtherLink`
 | Part | What |
 |---|---|
 | the field | a `<fieldset>` with the legend "Links" (連結). No row: "No links yet." |
-| a row | the address (`textbox` "Link {n}", `type="url"`, placeholder `https://`), a **Remove link {n}** icon button, and, while the address is a valid link, "Open {name} ↗" (a new tab; the name is `linkLabel`: the source for an item, the host for a vendor) |
-| vendor kind | a `<fieldset>` with a `sr-only` legend "Kind of link {n}" and three buttons, Website, Online shop, Store list, the chosen one filled with `aria-pressed` (the design guide's 2 or 3 options rule). A new row starts as Website |
+| a link | two rows (since plan PR L2b, 2026-12-11; one row with the Open link under it before), `data-link-row`. Row 1: the kind (`data-link-kind`), and **Remove link {n}** on the right: `destructive-ghost`, `Trash2` (design guide *Components › Button*, *Delete or close*; it was `X`). Row 2: the address (`textbox` "Link {n}", `type="url"`, placeholder `https://`), and on the right an icon link "Open {name} in a new tab" (`links.open`; `Button asChild`, `ExternalLink`, `target="_blank"`, `rel="noopener noreferrer"`; the name is `linkLabel`: the source for an item, the host for a vendor). The icon shows only while the address is valid with no error; otherwise an empty `h-8 w-8` slot keeps the address the same width |
+| item kind | text in row 1: `linkLabel(link)` once the address is valid, else "New link" (`links.newLink`, 新連結) |
+| vendor kind | a dropdown in row 1 (`components/ui/select`, a combobox named "Kind of link {n}") with Website, Online shop, Store list. A new row starts as Website. Until plan PR L2b it was a group of three buttons; the owner changed it because a stray tap changed the kind and nobody saw it (design guide *Patterns › Forms*, the exception under *A choice of 2 or 3 options*). Tests pick with a click on the combobox, then on the `option` |
 | errors | under the address: "Enter a full address that starts with https://" or "This address is already in the list." (`aria-invalid`). The page turns its Save off |
-| Other links | a link whose kind this app does not know (`isOtherLink`; a vendor link with no kind too) is not an editable row: it is listed under "Other links" with a line that says it is kept, with only Open and Remove. Its place in the list is kept on save |
+| Other links | a link whose kind this app does not know (`isOtherLink`; a vendor link with no kind too) is not an editable row: it is listed under "Other links" with a line that says it is kept. Two rows like the others: the stored kind as text and Remove (trash icon), then the address as text and the Open icon link. Its place in the list is kept on save |
 | Add link | `neutral-outline`; off at 10 links with "At most 10 links." It focuses the new address; after a Remove the focus goes to Add link |
-| read only | addresses `readOnly`, the kind buttons disabled (the chosen one shows), no Remove and no Add link |
+| read only | addresses `readOnly`, a vendor kind as text (no dropdown), the Open icon links stay, no Remove and no Add link |
 
 Enter in an address submits the form around it. Used by `ItemForm` (the Info section) and
 `VendorInfoForm`. Stories `ItemEmpty`, `ItemTwoLinks`, `ItemWithErrors`, `VendorThreeKinds`,
