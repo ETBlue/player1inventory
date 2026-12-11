@@ -41,7 +41,8 @@ export const OMEGA3_LIPIDS = link({
   nutrientRef: 'b:omega-3',
   effectRef: 'b:blood-lipids',
   evidence: 'household',
-  links: [{ url: 'https://example.com/our-source', kind: null }],
+  // A link title (catalog templates plan PR L1b): text a person wrote.
+  links: [{ url: 'https://example.com/our-source', kind: null, title: 'Our study notes' }],
   builtIn: {
     rev: 1,
     direction: 'lowers',

@@ -287,6 +287,7 @@ export function MemberList({
                             })
                       }
                       confirmLabel={t('settings.household.members.remove')}
+                      confirmIcon={<UserMinus />}
                       onDelete={() => onRemove(person)}
                     />
                   )}
@@ -347,6 +348,7 @@ export function MemberList({
                           : 'settings.household.members.leaveConfirm',
                       )}
                       confirmLabel={t('settings.household.members.leave')}
+                      confirmIcon={<LogOut />}
                       disabled={leaveDisabled}
                       onDelete={onLeave}
                     />

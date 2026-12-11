@@ -1,6 +1,6 @@
 import { useApolloClient } from '@apollo/client/react'
 import { useClerk, useUser } from '@clerk/react'
-import { Cloud, Database } from 'lucide-react'
+import { Cloud, Database, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { clearCache } from '@/apollo/persistence'
@@ -540,6 +540,7 @@ export function DataModeCard({ compact = false }: DataModeCardProps) {
               {t('settings.dataMode.enableStrategyDialog.overwrite')}
             </AlertDialogAction>
             <AlertDialogAction onClick={() => doEnableSwitch('clear')}>
+              <Trash2 />
               {t('settings.dataMode.enableStrategyDialog.clearAndImport')}
             </AlertDialogAction>
           </AlertDialogFooter>

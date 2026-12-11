@@ -10,7 +10,10 @@ query PantryData($locationId: ID!) {
       lang
       value
     }
-    wikidataUrl
+    links {
+      url
+      kind
+    }
     description
     tagIds
     vendorIds
@@ -116,7 +119,10 @@ mutation ApplyUnitSwitch($input: ApplyUnitSwitchInput!) {
       lang
       value
     }
-    wikidataUrl
+    links {
+      url
+      kind
+    }
     description
     tagIds
     vendorIds

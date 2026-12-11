@@ -2,7 +2,7 @@
 
 Vendor CRUD at `/settings/household/vendors`. Vendors are separate entities (not tags) used for filtering items in shopping mode.
 
-**Vendor type** (`src/types/index.ts`): `id`, `name`, `createdAt` (minimal, name-only)
+**Vendor type** (`packages/types/src/index.ts`): `id`, `name` (the mirror), `names`, `description?`, `links?` (since catalog templates plan PR L2), `createdAt`
 
 **Operations** (`src/db/operations.ts`): `getVendors`, `createVendor`, `updateVendor(id, updates: Partial<Omit<Vendor, 'id'>>)`, `deleteVendor`, `getItemCountByVendor`
 
@@ -46,6 +46,24 @@ A household `member` may read the catalog but not change it. The server checks e
 - **Tests:** `routes/settings/household/catalogReadOnly.test.tsx` (list), `catalogDetailReadOnly.test.tsx` and `catalogInfoRoleArrives.test.tsx` (Info tab), `catalogItemsReadOnly.test.tsx` (Items tab). Each role test has a member and a manager who differ only in the household role.
 
 **Names in two languages** (catalog names PR 5): the vendor name field is a `LocalizedNameField` with an **Other languages** fold, and a create stores the typed name under the app language. See `routes/settings/CLAUDE.md`, *The name field on the detail pages*.
+
+**Links** (catalog templates plan PR L2, design
+`docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1): the vendor
+Info tab has a **Links** field (`LinksField`, `components/shared/LinksField`) under the
+description. Each link has a kind, chosen in a dropdown in the link's first row:
+**Website** (官網), **Online shop** (線上購物), **Store list** (門市據點). Plan PR L2 made it a
+group of three buttons; plan PR L2b (2026-12-11, owner request) made it a dropdown, because a
+stray tap changed the kind unseen (design guide *Patterns › Forms*, the exception under *A
+choice of 2 or 3 options*). The link's second row is the address and an "Open … in a new
+tab" icon link. A new row starts as Website. A kind this app does
+not know (a newer app added it) is listed under **Other links**: it opens, it can be
+removed, and a save keeps it. `VendorInfoForm` keeps the list and its saved baseline like
+the name, sends `links` in `onSave` only when the list changed, and turns Save off while a
+row has an error. The cloud update sends `links` through `linksVar` (`lib/linkInput.ts`);
+`GetVendors`, `CreateVendor` and `UpdateVendor` select `links { url kind }`. Read only for a
+household member. The Vendors list does not show links. Tests: `VendorInfoForm.test.tsx`
+(*links*), `vendors/$id.links.test.tsx`, `hooks/useVendors.test.ts`; E2E
+`settings/vendors.spec.ts` (*user can save one vendor link of each kind*, local and cloud).
 
 **Description** (notes plan PR 6): the vendor Info tab has a Description field under the
 name, saved by the top bar Save, read only for a household member; the list shows it as a

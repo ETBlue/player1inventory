@@ -5,6 +5,7 @@ import * as stories from './index.stories'
 
 const {
   Default,
+  WithLinks,
   WithValidationError,
   Dirty,
   Saving,
@@ -14,6 +15,16 @@ const {
 } = composeStories(stories)
 
 describe('VendorInfoForm stories smoke tests', () => {
+  it('WithLinks shows three kinds and an Other link', () => {
+    render(<WithLinks />)
+    expect(
+      screen.getAllByRole('combobox', { name: /kind of link/i }),
+    ).toHaveLength(3)
+    expect(
+      screen.getByRole('list', { name: 'Other links' }),
+    ).toBeInTheDocument()
+  })
+
   it('Default renders name input with vendor name', () => {
     render(<Default />)
     expect(screen.getByDisplayValue('Costco')).toBeInTheDocument()

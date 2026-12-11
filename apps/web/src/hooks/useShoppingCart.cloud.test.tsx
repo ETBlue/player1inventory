@@ -176,6 +176,7 @@ const createVendorMock = (locationId: string) => ({
           id,
           name: vars.name as string,
           names: cloudNames(vars.name as string),
+          links: [],
         },
       },
     }

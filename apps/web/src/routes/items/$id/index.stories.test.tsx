@@ -23,10 +23,13 @@ describe('Item detail info tab stories smoke tests', () => {
     ).toContainElement(save)
   })
 
-  it('WithInfoFields renders the Wikidata URL info field after setup', async () => {
+  it('WithInfoFields renders both links after setup', async () => {
     render(<WithInfoFields />)
     expect(
       await screen.findByDisplayValue('https://www.wikidata.org/wiki/Q8495'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Open FoodData Central in a new tab' }),
     ).toBeInTheDocument()
   })
 

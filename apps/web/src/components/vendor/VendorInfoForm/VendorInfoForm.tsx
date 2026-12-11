@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
+import { LinksField } from '@/components/shared/LinksField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
   useNameTemplateFill,
@@ -15,8 +16,14 @@ import {
   useRegisterSaveControl,
 } from '@/hooks/useSaveControl'
 import { rowNames } from '@/lib/catalogNameRows'
+import { linksForSave, linksHaveError, sameLinks } from '@/lib/linkField'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
-import { type LocalizedNames, normaliseNames, type Vendor } from '@/types'
+import {
+  type Link,
+  type LocalizedNames,
+  normaliseNames,
+  type Vendor,
+} from '@/types'
 
 interface VendorInfoFormProps {
   vendor: Vendor
@@ -26,9 +33,13 @@ interface VendorInfoFormProps {
    */
   /**
    * `description` is in `data` only when it changed (notes plan PR 6), so a
-   * rename alone keeps the stored text.
+   * rename alone keeps the stored text. `links` too (catalog templates plan
+   * PR L2): only when they changed, trimmed, empty rows dropped, every kind
+   * kept.
    */
-  onSave: (data: NameSave & { description?: string }) => void | Promise<void>
+  onSave: (
+    data: NameSave & { description?: string; links?: Link[] },
+  ) => void | Promise<void>
   isPending?: boolean
   onDirtyChange?: (isDirty: boolean) => void
   /**
@@ -112,7 +123,26 @@ export function VendorInfoForm({
   // The description (notes plan PR 6): saved with the name, part of the
   // dirty check, Save off over 1000 characters
   const description = useDescriptionDraft(vendor.description)
-  const isDirty = !sameNames(names, saved) || description.changed
+  // The links (catalog templates plan task L2.4): the draft and the saved
+  // list, which moves on a save like `saved`
+  const [links, setLinks] = useState<Link[]>(() => vendor.links ?? [])
+  const [savedLinks, setSavedLinks] = useState<Link[]>(() => vendor.links ?? [])
+  // While the draft holds no change, it follows the stored list (a live
+  // update, the network answer after a stale cache row), like the
+  // description draft
+  const storedLinks = vendor.links ?? []
+  const [lastStoredLinks, setLastStoredLinks] = useState<Link[]>(storedLinks)
+  if (!sameLinks(storedLinks, lastStoredLinks)) {
+    setLastStoredLinks(storedLinks)
+    if (sameLinks(links, savedLinks)) {
+      setLinks(storedLinks)
+      setSavedLinks(storedLinks)
+    }
+  }
+  const linksChanged = !sameLinks(links, savedLinks)
+  const linksError = linksHaveError(links)
+  const isDirty =
+    !sameNames(names, saved) || description.changed || linksChanged
   // Required only when no language has a name (decision D5)
   const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
@@ -129,7 +159,12 @@ export function VendorInfoForm({
   const [saving, setSaving] = useState(false)
   const busy = !!isPending || saving
   const canSave =
-    !readOnly && !nameError && !description.tooLong && isDirty && !busy
+    !readOnly &&
+    !nameError &&
+    !description.tooLong &&
+    !linksError &&
+    isDirty &&
+    !busy
 
   // The one save, for Save and for the unsaved-changes dialog. Answers
   // whether it worked.
@@ -138,13 +173,18 @@ export function VendorInfoForm({
     const trimmed = normaliseNames(names)
     const previous = saved
     const descriptionSave = description.beginSave()
+    const previousLinks = savedLinks
+    const linksToSave = linksForSave(links, 'vendor')
     const result = onSave({
       ...nameSave(names, language),
       ...descriptionSave.patch,
+      ...(linksChanged ? { links: linksToSave } : {}),
     })
     // Move the baseline at once, so isDirty → false → onDirtyChange(false)
     setNames(trimmed)
     setSaved(trimmed)
+    setLinks(linksToSave)
+    setSavedLinks(linksToSave)
     setSaving(true)
     try {
       await result
@@ -154,6 +194,7 @@ export function VendorInfoForm({
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
       setSaved(previous)
+      setSavedLinks(previousLinks)
       descriptionSave.revert()
       return false
     } finally {
@@ -195,6 +236,14 @@ export function VendorInfoForm({
         readOnly={readOnly}
         // The page's read-only note says who can change it
         readOnlyHint={false}
+      />
+      {/* Each link with its kind: website, online shop or store list */}
+      <LinksField
+        id="vendor-links"
+        entity="vendor"
+        value={links}
+        onChange={setLinks}
+        readOnly={readOnly}
       />
       {!readOnly && saveSlot !== undefined && (
         <TopBarSaveButton

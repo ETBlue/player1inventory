@@ -5,7 +5,7 @@
 ```
 src/components/
   global/         — one-time structural components: Layout, Navigation, Sidebar, PostLoginMigrationDialog, ClientTooOldScreen (+ ClientTooOldGate)
-  shared/         — reusable across features: AddNameDialog, DeleteButton, DescriptionField, DialogSaveButton, DescriptionLine, EmptyState, EntitySwitcher, FilterStatus, GroupByToggle, GroupCard, LayoutInnerPages, ListHeaderRows, ListSectionDivider, LoadingSpinner, LocalizedNameField, SearchInput, SectionHeading, SubrowLine, SuggestionList, TemplateSuggestions, Toolbar, TopBarSaveButton, UnsavedChangesDialog, ViewToggle
+  shared/         — reusable across features: AddNameDialog, DeleteButton, DescriptionField, DialogSaveButton, DescriptionLine, EmptyState, EntitySwitcher, FilterStatus, GroupByToggle, GroupCard, LayoutInnerPages, LinksField, ListHeaderRows, ListSectionDivider, LoadingSpinner, LocalizedNameField, SearchInput, SectionHeading, SubrowLine, SuggestionList, TemplateSuggestions, Toolbar, TopBarSaveButton, UnsavedChangesDialog, ViewToggle
   pantry/         — pantry group-by views: PantryListView, ShelfGroupView, ShelfDetailView, VendorGroupView, VendorDetailView, RecipeGroupView, RecipeDetailView
   item/           — item-specific: BulkEditDialog, ConsumableFilterDropdown, ItemCard, ItemCountBar, ItemStockSummary, ItemFilters, ItemForm, ItemListToolbar, ItemProgressBar, ItemSettingsChangeSummary, ExpirationFields, MeasurementFields, NewItemDialog, QuickUpdateDialog, StockNumberGrid, StockSettingsFields, UnitSuggestions
   tag/            — tag-specific: ColorSelect, EditTagTypeDialog, TagBadge, TagInfoForm, TagTreeLines, TagTypeDropdown, TagTypeInfoForm, TagTypeMenu, TagTypeSection
@@ -255,6 +255,28 @@ replaces that for a field outside the form (the location page passes its `save`)
 `aria-keyshortcuts` while editable (since 2026-12-10). Stories
 `Empty`, `WithText`, `NearTheLimit`, `TooLong`, `ReadOnly`; tests `DescriptionField.test.tsx`.
 
+**`LinksField`** (`src/components/shared/LinksField/`, catalog templates plan PR L2; design
+`docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1) — the links of
+an item or a vendor. Props: `id` (the legend's id), `entity` (`'item' | 'vendor'`), `value`
+(`Link[]`), `onChange`, `readOnly?`, `className?`. It holds no state; the rules are pure
+functions in `lib/linkField.ts` (`linkRowError`, `linksHaveError`, `isOtherLink`,
+`sameLinks`, `linksForSave`).
+
+| Part | What |
+|---|---|
+| the field | a `<fieldset>` with the legend "Links" (連結). No row: "No links yet." |
+| a link | two rows (since plan PR L2b, 2026-12-11; one row with the Open link under it before), `data-link-row`. Row 1: the kind (`data-link-kind`), and **Remove link {n}** on the right: `destructive-ghost`, `Trash2` (design guide *Components › Button*, *Delete or close*; it was `X`). Row 2: the address (`textbox` "Link {n}", `type="url"`, placeholder `https://`), and on the right an icon link "Open {name} in a new tab" (`links.open`; `Button asChild`, `ExternalLink`, `target="_blank"`, `rel="noopener noreferrer"`; the name is `linkLabel`: the source for an item, the host for a vendor). The icon shows only while the address is valid with no error; otherwise an empty `h-8 w-8` slot keeps the address the same width |
+| item kind | text in row 1: `linkLabel(link)` once the address is valid, else "New link" (`links.newLink`, 新連結) |
+| vendor kind | a dropdown in row 1 (`components/ui/select`, a combobox named "Kind of link {n}") with Website, Online shop, Store list. A new row starts as Website. Until plan PR L2b it was a group of three buttons; the owner changed it because a stray tap changed the kind and nobody saw it (design guide *Patterns › Forms*, the exception under *A choice of 2 or 3 options*). Tests pick with a click on the combobox, then on the `option` |
+| errors | under the address: "Enter a full address that starts with https://" or "This address is already in the list." (`aria-invalid`). The page turns its Save off |
+| Other links | a link whose kind this app does not know (`isOtherLink`; a vendor link with no kind too) is not an editable row: it is listed under "Other links" with a line that says it is kept. Two rows like the others: the stored kind as text and Remove (trash icon), then the address as text and the Open icon link. Its place in the list is kept on save |
+| Add link | `neutral-outline`; off at 10 links with "At most 10 links." It focuses the new address; after a Remove the focus goes to Add link |
+| read only | addresses `readOnly`, a vendor kind as text (no dropdown), the Open icon links stay, no Remove and no Add link |
+
+Enter in an address submits the form around it. Used by `ItemForm` (the Info section) and
+`VendorInfoForm`. Stories `ItemEmpty`, `ItemTwoLinks`, `ItemWithErrors`, `VendorThreeKinds`,
+`VendorOtherLinks`, `ReadOnly`; tests `LinksField.test.tsx`.
+
 **`DescriptionLine`** (`src/components/shared/DescriptionLine/`, notes plan PR 6, D7) — the muted
 second line of a Settings list row: `text-sm text-foreground-muted truncate normal-case`, one
 line, line breaks shown as spaces, `data-description-line`. Renders nothing for an empty text,
@@ -303,6 +325,8 @@ Stories: `MemberList` (`AsOwner`, `AsOwnerOnPhone`, `AsManager`, `AsMember`, `As
 - **`AddLocationPersonDialog`** — mount it only while open. A **Person** select over `candidates` (no default; placeholder `people.choosePerson`) and a **Role** select over `roles` (starts on `participant` when offered). **Add person** is off until a person is chosen, and while `isPending`. The page closes it after a successful write. Stories `OwnerChoices`, `OrganizerChoices`.
 
 **`DeleteButton`** (`src/components/shared/DeleteButton/DeleteButton.tsx`) — a trigger button plus a confirm `AlertDialog`. `AlertDialogAction` closes the dialog on click, so the confirm closes at once, before the delete ends. **A failed delete shows a toast here, in one place** (since 2026-11-19, `docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md`): when `onDelete`'s promise rejects, the button shows `common.deleteFailed` ("Could not delete. Please try again.") through `showSaveError`, which skips an `OfflineWriteError`. So a caller must **return the delete's promise** (`async () => { await x.mutateAsync(id) }`), never call `mutate`: `mutate` returns before the delete ends, and a failure never reaches the button. A caller must also not show its own message and rethrow, or the person sees two. A caller that already catches and shows its own text (the Members page, the Stock tab's Remove from location) resolves, and the button shows nothing more. Before that date the button had no `catch`: the pages that passed `mutate` showed nothing on a failed delete, and the pages that passed `mutateAsync` left an unhandled rejection. Tested in `DeleteButton.test.tsx` and, page by page, in `routes/settings/household/deleteFailed.test.tsx`.
+
+**Which icon on a delete or close button** (design guide *Components › Button*, *Delete or close*; owner rules 2026-12-11): `Trash2` deletes saved data; `X` closes, cancels, dismisses or clears. Four cases in between: a pill or badge keeps `X`, also for a delete (the tag pills in Settings › Tags, a picked tag badge); a top bar Cancel keeps `X`; a more specific icon beats `Trash2` (`UserMinus` remove a person, `Link2Off` revoke an invite, `LogOut` leave); and (rule 4, since 2026-12-11) a button that destroys saved data shows its icon BEFORE its word: a `DeleteButton` whose trigger is a word passes `<><Trash2 />{label}</>` (the detail page Deletes, Remove from location, the danger zones, Clear & import). The confirm button of `DeleteButton` shows `confirmIcon`, `Trash2` by default; a caller with a more specific trigger icon passes the same one (`<UserMinus />`, `<LogOut />`, `<Link2Off />`). Cancel stays text only. While the delete runs the spinner takes the icon's place.
 
 **The typed-name confirm (`confirmName`, households H6 task J.7).** For the purges. With `confirmName` set, the dialog has a text field labelled `confirmNameLabel`, and the confirm works only when the field equals the name EXACTLY: the same case and the same spaces, with no trim. Enter in the field confirms only then, and never while an IME composes (since 2026-12-09: the field can already hold the name before the person picks the characters). The label has `whitespace-pre-wrap`, so it shows every space of the name: without it HTML shows `a  b ` as `a b`, and the person could never type the name (review of J.7). This mode works differently from the plain one in three ways: the dialog stays OPEN while the delete runs (the confirm calls `preventDefault`, so Radix does not close it; Cancel and Escape are off too), a failure shows `common.deleteFailed` INSIDE the dialog as a `role="alert"` (offline too) instead of a toast, and the typed name stays so the person can try again. It closes when `onDelete` resolves, and the field is empty the next time it opens. `disabled` turns the trigger off (the danger zones pass the hook's `isPending`). Plain callers are unchanged.
 

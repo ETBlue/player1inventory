@@ -306,6 +306,12 @@ the app's language can still find theirs. When the app gets a third language,
 EN and TW stay buttons, and the new language goes in a **More languages**
 dropdown after them (`LanguageCard.tsx`).
 
+**The exception: a choice in every row of a list is a dropdown.** When the same
+choice repeats on each row (the kind of each vendor link), a row of buttons is
+easy to tap by accident while scrolling, and the new value looks almost the same
+as the old one, so nobody notices. A dropdown needs two presses and shows the
+list before it changes anything (owner request, 2026-12-11, plan PR L2b).
+
 ## A description field
 
 Since notes plan PR 6 (design `docs/global/notes/2026-12-07-notes-design.md`,
@@ -324,6 +330,26 @@ for the people at one location, written where they act.
 | Read only | the same people who can change the name can change it. Others see it read only, also when it is empty (a read-only form shows every field; [Read only, never hidden](/patterns/permissions/#read-only-never-hidden)). The line "Only the people who can change the name can change this." shows when the page has no read-only note of its own (the location page). A tag type has no page: a household member opens it with **View** |
 | In a list | `DescriptionLine`: a muted second line under the name (`text-sm text-foreground-muted truncate`), one line, line breaks as spaces; nothing for a row with none. Locations, Vendors, Recipes, Shelves, the tag type heading in Tags, and the four Settings Items tabs (`ItemCard`'s `showDescription`) |
 | Casing | as written: no `capitalize`, also next to a capitalized name |
+
+## A links field
+
+Since catalog templates plan PR L2 (design
+`docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1), an item and a
+vendor have **Links**: a list of web addresses, in order. The field is `LinksField`
+(`components/shared/LinksField`).
+
+| Rule | What |
+|---|---|
+| Where | the Info tab of an item and of a vendor, under the description. Never in a create dialog ([A create dialog is a quick action](#a-create-dialog-is-a-quick-action)) |
+| A link | two rows (since plan PR L2b, 2026-12-11). Row 1: the kind, and the **Remove** icon button on the right, with the trash icon ([Delete or close](/components/button/#delete-or-close)). Row 2: the address, and an **Open … in a new tab** icon link on the right (external-link icon, `target="_blank"`, `rel="noopener noreferrer"`). The icon shows only once the address is valid; an empty slot keeps every address the same width |
+| The kind of an item link | read from the address and shown as text in row 1: "Wikidata", "FoodData Central", "PubMed", else the host name; "New link" until the address is valid. Nobody types a kind |
+| The kind of a vendor link | a dropdown in row 1: Website, Online shop, Store list. A new row starts as Website. Not a group of 3 buttons (it was one until plan PR L2b): see the exception under [A choice of 2 or 3 options](#a-choice-of-2-or-3-options) |
+| Errors | under the address: not an `https://` address, or the same address twice. Save is off until it is fixed ([When Save can be pressed](#when-save-can-be-pressed)). An empty row is not an error: Save drops it |
+| A kind this app does not know | listed under **Other links**, with a line that says it is kept. It can be opened and removed, not edited. A save keeps it as it is |
+| At most 10 | **Add link** is off at 10, with a line that says so |
+| Focus | **Add link** puts the focus in the new address; after **Remove** the focus goes to **Add link** |
+| Read only | the addresses can be read, selected and opened; no Add, no Remove; a vendor link's kind is text, not a dropdown |
+| Saving | the page's own Save, sent only when the list changed |
 
 ## A create dialog is a quick action
 

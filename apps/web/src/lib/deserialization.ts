@@ -4,6 +4,7 @@ import {
   fromNamePairs,
   type Item,
   type ItemStock,
+  type Link,
   type LocalizedNames,
   type Location,
   type NamePair,
@@ -12,6 +13,7 @@ import {
   type Recipe,
   type Shelf,
   type ShoppingCart,
+  storedLinksOf,
   type Tag,
   type TagType,
   type Vendor,
@@ -78,6 +80,19 @@ export function withWireDescription(
   return text === undefined ? rest : { ...rest, description: text }
 }
 
+// Links (catalog templates plan task L2.3). GraphQL answers
+// `links: [{ url, kind: null, __typename: 'Link' }]`; the web types say
+// `{ url, kind?, title? }`. `storedLinksOf` keeps `url`, a non-empty `kind`
+// and a non-empty `title` (plan PR L1b) only,
+// so neither `__typename` nor `kind: null` reaches a row, and a row sent back
+// as a `LinkInput` passes GraphQL validation. A result that did not select
+// `links` keeps no key: readers use `row.links ?? []`.
+export function withWireLinks(raw: Record<string, unknown>): {
+  links?: Link[]
+} {
+  return Array.isArray(raw.links) ? { links: storedLinksOf(raw.links) } : {}
+}
+
 // GraphQL returns createdAt/updatedAt as ISO strings; convert to Date.
 //
 // The return type is `Item`, the global catalog shape: cloud locations PR 5
@@ -90,6 +105,7 @@ export function deserializeItem(raw: Record<string, unknown>): Item {
   return {
     ...withWireDescription(raw, true),
     ...withWireNames(raw),
+    ...withWireLinks(raw),
     packageUnitNames: namesFromWire(raw.packageUnitNames, raw.packageUnit),
     measurementUnitNames: namesFromWire(
       raw.measurementUnitNames,
@@ -132,6 +148,7 @@ export function deserializeVendor(raw: Record<string, unknown>): Vendor {
   return {
     ...withWireDescription(raw),
     ...withWireNames(raw),
+    ...withWireLinks(raw),
     createdAt: parseWireDate(raw.createdAt) ?? new Date(0),
   } as Vendor
 }

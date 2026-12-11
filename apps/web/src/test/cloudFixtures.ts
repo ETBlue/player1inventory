@@ -117,9 +117,11 @@ export const cloudItem = (
   __typename: 'Item' as const,
   id,
   name,
-  // `GetItem`, `GetItems` and `PantryData` all select these two since issue
-  // #335, so a mock without them makes Apollo write a partial `Item` and warn.
-  wikidataUrl: null,
+  // `GetItem`, `GetItems` and `PantryData` all select these two (`links`
+  // since catalog templates plan PR L2, before it `wikidataUrl`; `description`
+  // since issue #335), so a mock without them makes Apollo write a partial
+  // `Item` and warn.
+  links: [],
   description: null,
   tagIds: [],
   vendorIds: [],
@@ -208,6 +210,8 @@ export const cloudVendor = (id: string, name: string) => ({
   names: cloudNames(name),
   // Selected by the catalog queries since notes plan PR 5.
   description: null as string | null,
+  // Selected by `GetVendors` since catalog templates plan PR L2.
+  links: [] as Array<{ url: string; kind: string | null }>,
 })
 
 export const cloudRecipe = (

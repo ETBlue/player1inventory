@@ -38,7 +38,7 @@ export const REFERENCE_FIELD_INVALID = 'REFERENCE_FIELD_INVALID'
 export interface ReferenceOverrideFields {
   names?: readonly { lang: string; value: string }[] | null
   description?: string | null
-  links?: readonly { url: string; kind?: string | null }[] | null
+  links?: readonly { url: string; kind?: string | null; title?: string | null }[] | null
   direction?: EffectDirection | null
   hidden?: boolean | null
 }
@@ -67,9 +67,16 @@ function refuseField(kind: ReferenceKind, field: string): GraphQLError {
   })
 }
 
+// A title counts (plan PR L1b): a built-in link with a title added differs.
 function sameLinks(a: readonly Link[], b: readonly Link[]): boolean {
   return (
-    a.length === b.length && a.every((link, i) => link.url === b[i]?.url && (link.kind ?? null) === (b[i]?.kind ?? null))
+    a.length === b.length &&
+    a.every(
+      (link, i) =>
+        link.url === b[i]?.url &&
+        (link.kind ?? null) === (b[i]?.kind ?? null) &&
+        (link.title ?? null) === (b[i]?.title ?? null),
+    )
   )
 }
 

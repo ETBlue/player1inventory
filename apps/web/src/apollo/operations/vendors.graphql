@@ -7,22 +7,30 @@ query GetVendors {
       value
     }
     description
+    links {
+      url
+      kind
+    }
   }
 }
 
-mutation CreateVendor($name: String!, $names: [LocalizedNameInput!], $locationId: ID) {
-  createVendor(name: $name, names: $names, locationId: $locationId) {
+mutation CreateVendor($name: String!, $names: [LocalizedNameInput!], $locationId: ID, $links: [LinkInput!]) {
+  createVendor(name: $name, names: $names, locationId: $locationId, links: $links) {
     id
     name
     names {
       lang
       value
     }
+    links {
+      url
+      kind
+    }
   }
 }
 
-mutation UpdateVendor($id: ID!, $name: String, $names: [LocalizedNameInput!], $description: String) {
-  updateVendor(id: $id, name: $name, names: $names, description: $description) {
+mutation UpdateVendor($id: ID!, $name: String, $names: [LocalizedNameInput!], $description: String, $links: [LinkInput!]) {
+  updateVendor(id: $id, name: $name, names: $names, description: $description, links: $links) {
     id
     name
     names {
@@ -30,6 +38,10 @@ mutation UpdateVendor($id: ID!, $name: String, $names: [LocalizedNameInput!], $d
       value
     }
     description
+    links {
+      url
+      kind
+    }
   }
 }
 

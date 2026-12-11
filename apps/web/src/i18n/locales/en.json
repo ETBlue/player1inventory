@@ -476,13 +476,6 @@
       },
       "notConsumable": "This item is not consumable, so it cannot be added to a recipe. Cooking does not use it in the recipes it is already in."
     },
-    "info": {
-      "wikidataUrl": {
-        "label": "Wikidata URL",
-        "placeholder": "https://www.wikidata.org/wiki/Q...",
-        "invalid": "Enter a valid http(s):// URL, or leave empty."
-      }
-    },
     "form": {
       "name": {
         "error": "Name is required."
@@ -913,6 +906,7 @@
         "viewButton": "View",
         "viewLabel": "View {{name}}",
         "editLabel": "Edit {{name}}",
+        "deleteLabel": "Delete {{name}}",
         "deleteTitle": "Delete Tag Type?",
         "deleteWithTags_one": "We are about to delete \"{{name}}\" and its 1 associated tag, removing it from all assigned items.",
         "deleteWithTags_other": "We are about to delete \"{{name}}\" and its {{count}} associated tags, removing them from all assigned items.",
@@ -1090,6 +1084,7 @@
       "deleteTitle": "Delete \"{{name}}\"?",
       "deleteDescription": "Items will move to Unsorted.",
       "deleteButton": "Delete shelf",
+      "deleteLabel": "Delete {{name}}",
       "addLabel": "Add shelf",
       "empty": {
         "title": "No shelves yet",
@@ -1256,6 +1251,8 @@
       "skippedLocations": "Skipped, because you cannot edit them: {{names}}.",
       "skippedRows_one": "{{count}} row was skipped, because it points at a location or an item you cannot use.",
       "skippedRows_other": "{{count}} rows were skipped, because they point at locations or items you cannot use.",
+      "droppedLinks_one": "{{count}} link was not imported, because it is not an https:// link or has no kind.",
+      "droppedLinks_other": "{{count}} links were not imported, because they are not https:// links or have no kind.",
       "locationDialog": {
         "title": "Import into which location?",
         "description": "The rows of the file's default location go into the location you pick.",
@@ -1524,5 +1521,28 @@
     "deletedToo": "Its notes are deleted too.",
     "count": "{{count}} / 1000",
     "tooLong": "At most 1000 characters. Please shorten it to save."
+  },
+  "links": {
+    "label": "Links",
+    "none": "No links yet.",
+    "newLink": "New link",
+    "address": "Link {{n}}",
+    "kindOf": "Kind of link {{n}}",
+    "kinds": {
+      "website": "Website",
+      "online-shop": "Online shop",
+      "store-list": "Store list"
+    },
+    "remove": "Remove link {{n}}",
+    "open": "Open {{name}} in a new tab",
+    "add": "Add link",
+    "max": "At most {{max}} links.",
+    "error": {
+      "invalid": "Enter a full address that starts with https://",
+      "repeated": "This address is already in the list."
+    },
+    "other": "Other links",
+    "otherHint": "This version of the app does not know what kind of links these are. They are kept as they are.",
+    "removeOther": "Remove the link to {{name}}"
   }
 }

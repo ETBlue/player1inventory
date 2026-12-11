@@ -3,7 +3,8 @@
 Date: 2026-12-10 (revised three times the same day after the owner's answers; the third
 round answered Q1 and Q14 to Q21, the fourth Q22 to Q27). Status: 🔲 design written; plan
 written ([`2026-12-10-catalog-templates-plan.md`](2026-12-10-catalog-templates-plan.md)). No
-design question is left; the plan's Q28 and Q29 were answered yes on 2026-12-10.
+question of this design is left; the plan's Q28 and Q29 were answered yes on 2026-12-10. The
+emergency supplies addendum (2026-12-10) has its own open questions, Q30 to Q41.
 Brainstorming log: [`2026-12-10-brainstorming-catalog-templates.md`](2026-12-10-brainstorming-catalog-templates.md).
 
 Related designs:
@@ -14,6 +15,11 @@ Related designs:
 - MCP: `docs/global/mcp/2026-12-06-mcp-shopping-design.md` (section 9), as built in
   `docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md`.
 - Client API level: `docs/global/pwa/2026-12-10-client-version-check-design.md`.
+- **Addendum, emergency supplies (防災物資), 2026-12-10:**
+  [`2026-12-10-emergency-supplies-addendum.md`](2026-12-10-emergency-supplies-addendum.md).
+  The Taiwan go-bag and home stockpile lists as template rows, and "packs" in "Add from
+  template" that create a location. It adds fields to section 6.2 and a pack step to section
+  7.2. Open questions Q30 to Q41 are there.
 
 ## 1. Goals
 
@@ -96,9 +102,16 @@ shape be more general, not limited to stores?" Answer: yes, and section 5.1.1 sa
 changes).
 
 ```graphql
-type Link { url: String!, kind: String }
-input LinkInput { url: String!, kind: String }
+type Link { url: String!, kind: String, title: String }
+input LinkInput { url: String!, kind: String, title: String }
 ```
+
+**`title`, added 2026-12-11 (owner request, plan PR L1b).** "Give a link another optional
+field (maybe "title") to save custom information for the link. It is shown above the link
+kind when it exists." So a link is `{ url, kind?, title? }`. The title is free text a
+person writes about one link, for example "Order before 3 pm" or "The 2021 review". It
+does not replace the kind: the kind still says what the link is, and the web shows the
+title above it (plan PR L2c). Rules in section 5.2.
 
 `kind` is a `String`, never a GraphQL enum. An enum would make an old web bundle fail on a
 kind it does not know (section 5.1.2).
@@ -161,7 +174,9 @@ general shape makes three more things explicit:
 | nothing said what an unknown kind does | an unknown kind is kept and shown as a plain link (section 5.1.2) |
 
 **Recommendation:** keep the one shape. Do not add a free `label`, and do not add one field
-per source. Do not add links to tags: a tag is a short label, and phase 3 moves the facts that
+per source. *(2026-12-11: the owner asked for an optional free `title` on a link after
+all, shown ABOVE the kind, not in its place. So the kind stays the fixed, translated
+label, and the title is extra text. See section 5.1 and the last row of the table below.)* Do not add links to tags: a tag is a short label, and phase 3 moves the facts that
 needed sources (composition) to nutrients. Recipes get links later, in a small design of their own, with the kinds `source` and `video`
 (owner answer Q26). They are not part of these phases.
 
@@ -197,7 +212,7 @@ links use the same shape, so one module checks every link.
 | Option | Why not |
 |---|---|
 | `[String]` for items, a separate shape for vendors | two rules, two editors, two backup formats for the same idea |
-| `[{ url, label }]` with a free label | a label is one more text to write and translate; a fixed `kind` is translated once, as an i18n key |
+| `[{ url, label }]` with a free label | a label is one more text to write and translate; a fixed `kind` is translated once, as an i18n key. (The optional `title` of 2026-12-11 is not this: it is extra text beside the kind, and a link with no title still shows its translated kind) |
 | one field per source (`wikidataUrl`, `onlineShopUrl`, …) | every new source needs a migration and a schema change |
 
 ### 5.2 Rules
@@ -211,6 +226,14 @@ every writer of a row with links (the same place as `namesForWrite` and
 - `kind`: a known kind for that entity (`LINK_KINDS`), else `LINK_KIND_INVALID`. Required on
   vendors. A web client checks only the links the person added or edited (section 5.1.2).
 - Trimmed; empty URLs are dropped; a repeated URL is dropped (the first one is kept).
+- `title` (plan PR L1b, 2026-12-11): optional. The text rule of descriptions
+  (`normalizeText`: `\r\n` and `\r` become `\n`, trimmed). Blank means no title (the key
+  is left out). At most **100** Unicode code points, the same limit as a name: a title is a
+  short label, not a description (those take 1000). A longer title is `BAD_USER_INPUT`,
+  reason `LINK_TITLE_TOO_LONG`. **An import keeps the link and drops only the title**: the
+  URL and kind are still good, and losing a working link for a too-long note would lose
+  more than needed. A write with only `wikidataUrl` (an old bundle) keeps every stored
+  title, and the Wikidata link keeps its title when the URL is the same.
 - The order is kept. The first link whose kind (given or read) is `wikidata` is "the"
   Wikidata link of the item mirror.
 - Stored as a JSON array in Postgres (`links Json @default("[]")`). The JSON is always

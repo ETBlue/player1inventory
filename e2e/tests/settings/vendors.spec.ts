@@ -4,6 +4,7 @@ import { cleanupCloudData } from '../../helpers/cloudTeardown'
 import { splitInlineStock } from '../../helpers/locationSeed'
 import { expectSaveDone } from '../../helpers/saveDone'
 import { ItemPage } from '../../pages/ItemPage'
+import { LinksField } from '../../pages/LinksField'
 import { PantryPage } from '../../pages/PantryPage'
 import { VendorsPage } from '../../pages/settings/VendorsPage'
 
@@ -402,4 +403,50 @@ test('user can rename a vendor with Save in the top bar and with Enter', async (
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
     'Costco Qy',
   )
+})
+
+// Catalog templates plan PR L2: a vendor has links, each with a kind (design
+// 5.1). In cloud the first run of `updateVendor(links:)` from the web.
+test('user can save one vendor link of each kind', async ({
+  page,
+  baseURL,
+}) => {
+  const vendorsPage = new VendorsPage(page)
+  const links = new LinksField(page)
+  let vendorId: string
+  if (baseURL === CLOUD_WEB_URL) {
+    await vendorsPage.navigateTo()
+    await vendorsPage.clickNewVendor()
+    await vendorsPage.fillVendorName('Costco')
+    await vendorsPage.clickSave()
+    await page.waitForURL(/\/settings\/household\/vendors\/(?!new)[^/]/)
+    vendorId =
+      new URL(page.url()).pathname.split('/').filter(Boolean).pop() ?? ''
+  } else {
+    vendorId = await seedVendor(page, 'Costco')
+  }
+
+  // Given: the vendor's Info tab, with no link yet
+  await page.goto(`/settings/household/vendors/${vendorId}`)
+  await expect(links.getField().getByText('No links yet.')).toBeVisible()
+
+  // When: the user adds one link per kind, in an order that differs from the
+  // order of the kinds in the dropdown, and saves
+  await links.addLink(1, 'https://www.costco.com.tw/store-finder', 'Store list')
+  await links.addLink(2, 'https://www.costco.com.tw/', 'Website')
+  await links.addLink(3, 'https://www.costco.com.tw/c/hot-buys', 'Online shop')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expectSaveDone(page)
+
+  // Then: a fresh load shows the three links, in order, each with its kind
+  await page.goto(`/settings/household/vendors/${vendorId}`)
+  await expect(links.getLinkInput(1)).toHaveValue(
+    'https://www.costco.com.tw/store-finder',
+  )
+  await expect(links.getKindSelect(1)).toHaveText('Store list')
+  await expect(links.getKindSelect(2)).toHaveText('Website')
+  await expect(links.getLinkInput(3)).toHaveValue(
+    'https://www.costco.com.tw/c/hot-buys',
+  )
+  await expect(links.getKindSelect(3)).toHaveText('Online shop')
 })

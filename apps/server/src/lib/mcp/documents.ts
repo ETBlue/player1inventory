@@ -42,7 +42,7 @@ const ITEM_FIELDS = `
     ${NAMES}
     description
     tagIds
-    links { url kind }
+    links { url kind title }
     vendorIds
     packageUnitNames { lang value }
     measurementUnitNames { lang value }
@@ -50,7 +50,7 @@ const ITEM_FIELDS = `
     amountPerPackage
     targetUnit
     consumeAmount
-    nutrients { nutrientRef level amount unit basis links { url kind } }`
+    nutrients { nutrientRef level amount unit basis links { url kind title } }`
 
 /** The items of the household. */
 export const ITEMS = parse(`query McpItems {
@@ -115,7 +115,7 @@ export const CATALOG_NAMES = parse(`query McpCatalogNames {
 // own check); `itemsByEffect` with a `locationId` also asks `viewer` there.
 
 const TEXT = 'lang value'
-const LINK = 'url kind'
+const LINK = 'url kind title'
 const LIMIT = `type unit measure per100g per100mL per100kcal kcalRule text { ${TEXT} } source proposal`
 const LIMITS = `contains { ${LIMIT} } high { ${LIMIT} }`
 const RETIRED = `retired { since reason { ${TEXT} } links { ${LINK} } }`

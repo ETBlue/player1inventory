@@ -123,6 +123,50 @@ describe('fetchLocalPayload — local (Dexie) export', () => {
     expect(payload.cartItems).toHaveLength(2)
   })
 
+  // Catalog templates plan task L2.5: a new file says every row's links,
+  // `[]` for none, so a restore with `replace` can take a link away
+  it('user can export item and vendor links in a local backup', async () => {
+    // Given an item with a list, an item from before Dexie v25 (only a
+    // Wikidata URL) and a vendor with no list
+    await db.items.bulkPut([
+      {
+        id: 'item-1',
+        name: 'Milk',
+        tagIds: [],
+        targetUnit: 'package',
+        consumeAmount: 1,
+        links: [{ url: 'https://www.wikidata.org/wiki/Q8495' }],
+        wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+      },
+      {
+        id: 'item-2',
+        name: 'Rice',
+        tagIds: [],
+        targetUnit: 'package',
+        consumeAmount: 1,
+        wikidataUrl: 'https://www.wikidata.org/wiki/Q5090',
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+      },
+    ])
+    await db.vendors.put({ id: 'v-1', name: 'Costco', createdAt: new Date(0) })
+
+    // When the local export payload is fetched
+    const payload = await fetchLocalPayload()
+
+    // Then every item and vendor row says its links
+    const items = payload.items as Array<{ id: string; links?: unknown }>
+    expect(items.find((i) => i.id === 'item-1')?.links).toEqual([
+      { url: 'https://www.wikidata.org/wiki/Q8495' },
+    ])
+    expect(items.find((i) => i.id === 'item-2')?.links).toEqual([
+      { url: 'https://www.wikidata.org/wiki/Q5090' },
+    ])
+    expect((payload.vendors[0] as { links?: unknown }).links).toEqual([])
+  })
+
   it('only exports cart items belonging to existing carts', async () => {
     // Given a cart plus an orphan cart item pointing at a non-existent cart
     await db.shoppingCarts.bulkPut([{ id: 'vendor-1' }] as never)
@@ -559,7 +603,18 @@ const NOTED_CLOUD_ITEM = {
   names: cloudNames('Oat Milk'),
   packageUnitNames: cloudNames(null),
   measurementUnitNames: cloudNames(null),
-  wikidataUrl: 'https://www.wikidata.org/wiki/Q1125341',
+  links: [
+    {
+      __typename: 'Link',
+      url: 'https://www.wikidata.org/wiki/Q1125341',
+      kind: null,
+    },
+    {
+      __typename: 'Link',
+      url: 'https://fdc.nal.usda.gov/food-details/1/nutrients',
+      kind: 'fooddata-central',
+    },
+  ],
   description: 'barista edition, the blue carton',
   tagIds: [],
   vendorIds: [],
@@ -590,8 +645,8 @@ const EMPTY_CLOUD_ANSWERS = {
   AllItemStocks: { allItemStocks: [] },
 }
 
-describe('fetchCloudPayload — item note and wikidata URL (issue #335)', () => {
-  it("user can export a cloud backup that keeps an item's description and wikidata URL", async () => {
+describe('fetchCloudPayload — item description and links (issue #335, catalog templates plan PR L2)', () => {
+  it("user can export a cloud backup that keeps an item's description and links", async () => {
     // Given a cloud account holding one item with both fields set
     const client = makeRealCloudClient({
       ...EMPTY_CLOUD_ANSWERS,
@@ -607,7 +662,15 @@ describe('fetchCloudPayload — item note and wikidata URL (issue #335)', () => 
     // up ever runs.
     const items = (payload.items ?? []) as Array<Record<string, unknown>>
     expect(items).toHaveLength(1)
-    expect(items[0]?.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q1125341')
+    // The links in order, with no `__typename` and no `null` kind
+    expect(items[0]?.links).toEqual([
+      { url: 'https://www.wikidata.org/wiki/Q1125341' },
+      {
+        url: 'https://fdc.nal.usda.gov/food-details/1/nutrients',
+        kind: 'fooddata-central',
+      },
+    ])
+    expect(Object.keys(items[0] ?? {})).not.toContain('wikidataUrl')
     expect(items[0]?.description).toBe('barista edition, the blue carton')
     // And the file has no item `note` any more (notes plan PR 5)
     expect(Object.keys(items[0] ?? {})).not.toContain('note')

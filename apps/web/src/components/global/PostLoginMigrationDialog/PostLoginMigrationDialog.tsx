@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/react'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImportLocationDialog } from '@/components/settings/ImportLocationDialog'
@@ -432,7 +432,12 @@ function MigrationDialogs({
                   // once (task L.5). "A new household" has nothing to
                   // delete, so it asks no name.
                   <DeleteButton
-                    trigger={copyLabel}
+                    trigger={
+                      <>
+                        <Trash2 />
+                        {copyLabel}
+                      </>
+                    }
                     buttonVariant="destructive"
                     disabled={moving}
                     dialogTitle={t(

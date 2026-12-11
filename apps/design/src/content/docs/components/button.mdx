@@ -73,6 +73,7 @@ Use the same icon for the same action everywhere:
 | Action | Icon |
 |---|---|
 | Cancel, Clear | `X` |
+| Delete | `Trash2`, or a more specific icon (see [Delete or close](#delete-or-close)) |
 | Done, Save | `Check` |
 | Edit | `Pencil` |
 | Add, New … | `Plus` (Invite: `UserPlus`) |
@@ -80,6 +81,50 @@ Use the same icon for the same action everywhere:
 | Back | `ArrowLeft` |
 
 In tests, `expectTopBarIconButton(button, label)` (`apps/web/src/test/topBarButton.ts`) checks the classes, the icon and the name.
+
+## Delete or close
+
+**Two icons look alike and mean different things. Pick by what the press does to the data.** (Owner request, 2026-12-11, catalog templates plan PR L2b.)
+
+| Icon | Meaning | Use it when | Style |
+|---|---|---|---|
+| `Trash2` (a bin) | **Delete.** The press removes something the person saved: a row, a link, a value. After a save (or a confirm) it is gone | delete a tag type, a vendor, a recipe, a shelf, a location, an access token; remove a link from the Links field | `destructive-ghost`, with a name that says what goes ("Remove link 2", "Delete Dairy") |
+| `X` (a cross) | **Close, cancel, dismiss or clear.** The press removes nothing that was saved. It closes a layer, drops a pick or a draft, or empties a search or a filter | close a dialog, Cancel in a top bar, clear the search, clear the filters, end Select mode | `neutral-ghost`, or `destructive-ghost` for a top bar Cancel (see below) |
+
+- Never use `Trash2` for a close or a clear. A person then fears a loss that does not happen.
+- Do not use `X` for a delete, except on a pill (rule 1 below). A person reads `X` as "close" and does not expect data to go.
+- A delete that cannot be undone still asks first (`DeleteButton`). A remove inside a form (a link row) needs no confirm: the page's Save writes it, and leaving without Save keeps the old list.
+- Keep the accessible name. An icon button always has an `aria-label` that names the action and the thing.
+
+### Four rules for the cases in between
+
+The owner set these on 2026-12-11.
+
+| Rule | Example | Why |
+|---|---|---|
+| **1. A pill or a badge keeps its `X`**, also when the press deletes. | Settings › Tags: the `X` on each tag pill deletes the tag (after a confirm). The `X` on a picked tag badge (item Tags tab, the shelf filters page) unpicks it. | An `X` on a pill is a very common sight. People know what it means there, so a bin is not needed. |
+| **2. A top bar Cancel keeps its `X`**, also when it drops picks. | Shopping cart, Cooking, the Select mode bar, the onboarding **Clear** ([Top bar Cancel](#top-bar-cancel)). | The person wants to go back and stop what is half done. They do not want to delete something saved. Use `Trash2` only when the person on purpose destroys something that was saved and exists in the system. |
+| **3. A specific icon beats the bin.** Use `Trash2` only when no icon says the action better. | Remove a member or a location person: `UserMinus`. Revoke an invite link: `Link2Off`. Leave a household or a location: `LogOut`. Revoke an access token, delete a vendor: `Trash2` (no better icon). | A specific icon tells the person what goes, not only that something goes. |
+
+| **4. A button that destroys saved data shows `Trash2` (or its more specific icon, rule 3) next to its word.** A dialog's Cancel button stays text only. | "Delete" on the item, vendor, recipe, shelf and tag pages; "Remove from `{location}`" on the Stock tab; the danger zone buttons; "Clear & import". In a delete confirm, the button that does the delete shows the same icon ("Delete", "Remove", "Leave", "Revoke"); Cancel shows none. | The icon says "something saved goes" before the person reads the word. Cancel only closes the dialog, so it needs no icon. |
+
+Put the icon before the word, as a child of the button, the same as other icon-and-text buttons:
+
+```tsx
+<DeleteButton
+  trigger={
+    <>
+      <Trash2 />
+      {t('common.delete')}
+    </>
+  }
+  …
+/>
+```
+
+`Button` sizes the icon (`1.2em`) and sets the gap. Lucide icons are `aria-hidden`, so the accessible name stays the word. `DeleteButton` puts `Trash2` on its confirm button by default; pass `confirmIcon` for a more specific icon (`<UserMinus />`, `<LogOut />`, `<Link2Off />`).
+
+Rule 4 is not for a button that only drops something not yet saved: Discard in the unsaved-changes dialog, the top bar Cancel and its confirm (rule 2), or a clear of filters.
 
 ## Top bar Cancel
 

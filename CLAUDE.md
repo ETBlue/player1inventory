@@ -293,7 +293,7 @@ All six PRs are deployed (the last ones in release #476).
   `newNames`; never send a stored map.
 - **Links** (catalog templates plan PR L1, design
   `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1 to 5.3):
-  `links` on `Item` and `Vendor`, a JSON list of `{ url, kind? }`. The rules and the kind
+  `links` on `Item` and `Vendor`, a JSON list of `{ url, kind?, title? }`. The rules and the kind
   lists are in `@p1i/types` (`packages/types/src/links.ts`: `LINK_KINDS`, `linkKindOf`,
   `linkLabel`, `checkLinks`). Every writer spreads `linksForWrite({ links }, { entity })`
   (`apps/server/src/lib/links.ts`) next to `namesForWrite`: absent or `null` keeps, `[]`
@@ -304,7 +304,26 @@ All six PRs are deployed (the last ones in release #476).
   mirror together (the first link whose kind, given or read from the host, is `wikidata`).
   A write with only `wikidataUrl` (an old bundle or backup) replaces only the Wikidata
   links of the STORED list, so it must read that list first (`readStoredItemNames`,
-  `storedItemLinksOf`). Migration `20261214000000_add_links`.
+  `storedItemLinksOf`). Migration `20261214000000_add_links`. The list rule for a
+  `wikidataUrl`-only write is `linksWithWikidataUrl` (`@p1i/types`, since PR L2), shared with
+  the local writers; `storedLinksOf` moved to `@p1i/types` too. **The link title** (plan PR
+  L1b, owner request 2026-12-11): optional text a person writes about one link, shown
+  above the kind. `checkLinks` cleans it with `normalizeText`, a blank one is no title, at
+  most 100 code points (`LINK_TITLE_MAX_LENGTH`): a direct write is `BAD_USER_INPUT`,
+  `LINK_TITLE_TOO_LONG`; an import KEEPS the link and drops only the title. An old
+  bundle's `wikidataUrl` write keeps every stored title. MCP answers give `title` only on
+  a link that has one; `SERVER_INSTRUCTIONS` names it as text people wrote.
+  `checkLinks`, `storedLinksOf` and `linksWithWikidataUrl` are shared, so the web keeps
+  a title too (Dexie rows, backups, the `links` variable), but the web documents do not
+  select `title` until plan PR L2c.
+- **Links on the web** (plan PR L2): Dexie v25 copies `wikidataUrl` into `links`
+  (`apps/web/src/db/CLAUDE.md`, *v25*); the item and vendor Info tabs show `LinksField`
+  (`components/shared/`; since PR L2b two rows per link, a trash icon, a vendor kind
+  dropdown); the web documents select `links`, never the item's `wikidataUrl`,
+  and the web never SENDS `wikidataUrl` (so PR L3 can drop the field). Backups write `links`
+  on every item and vendor; an old file's item `wikidataUrl` imports as a one-link list, and
+  a broken link is dropped and counted on the import card, never refusing the file
+  (`lib/linkBackup.ts`).
 - **Nutrients and effects** (catalog templates plan PRs N1a, N1b; design 10.2 to 10.7). The
   BUILT-IN rows are code in `@p1i/types` (`packages/types/src/reference/`), never database
   rows. A household adds four tables (`ReferenceOverride`, own `Nutrient`, `Effect`,

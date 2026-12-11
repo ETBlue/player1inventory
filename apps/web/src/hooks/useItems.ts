@@ -67,6 +67,7 @@ import {
   pickStockFields,
   STOCK_FIELD_KEYS,
 } from '@/lib/itemStock'
+import { linksVar } from '@/lib/linkInput'
 import { getCurrentQuantity } from '@/lib/quantityUtils'
 import type { Item, ItemStock, PantryItem, StockFields } from '@/types'
 import { toNamePairs } from '@/types'
@@ -123,7 +124,7 @@ type ItemMutationInput = Omit<
 // validation** and the app could not add an item at all. It cost 23 cloud E2E
 // tests and no other check in the gate saw it.
 //
-// `wikidataUrl` and `description` (the old `note`) are absent on purpose, and the reason changed on
+// `links` (the old `wikidataUrl`) and `description` (the old `note`) are absent on purpose, and the reason changed on
 // 2026-10-08 (issue #335). Until then the cloud `Item` type declared neither.
 // It now declares both, on `Item`, `CreateItemInput` and `UpdateItemInput`, so
 // the old reason is gone. The remaining reason is narrower: NO CREATE CALL
@@ -225,6 +226,12 @@ export function toUpdateItemInput(
     // Never sent: the old name of `description`. The server dropped it in
     // notes PR 8, so a `note` key would fail GraphQL validation.
     note: _note,
+    // Never sent since catalog templates plan PR L2: the web sends `links`,
+    // and the server writes the `wikidataUrl` mirror from it. Plan PR L3
+    // removes the input field, so a bundle that sent it would then fail.
+    wikidataUrl: _wikidataUrl,
+    // Sent through `linksVar` below, rebuilt as `{ url, kind? }`
+    links: _links,
     ...rest
   } = withoutNameMaps(updates) as ItemUpdates & { note?: string }
   return {
@@ -233,16 +240,16 @@ export function toUpdateItemInput(
     // rest may have written as undefined into explicit null, which the server reads as
     // an instruction to clear the field.
     ...rest,
-    // `wikidataUrl` and `description` need a guard of their own, exactly like the six
-    // below. `buildInfoUpdates` (routes/items/$id/index.tsx) sets the key to
+    // The links (plan PR L2): sent only when the update names a list. An
+    // empty list `[]` clears them; it is never `undefined`.
+    ...linksVar(updates),
+    // `description` needs a guard of its own, exactly like the six below.
+    // `buildInfoUpdates` (routes/items/$id/index.tsx) sets the key to
     // `undefined` when the user empties the field, Apollo's JSON variables
     // DROP an undefined-valued key, and the server then reads the field as
-    // absent and leaves the old value in place. Without these two lines a
-    // saved note or URL cannot be removed in cloud mode. Added with issue
-    // #335, which is when the two fields first reached the cloud schema at
-    // all — before that every such save failed outright, so the gap was
-    // invisible.
-    ...('wikidataUrl' in rest && { wikidataUrl: rest.wikidataUrl ?? null }),
+    // absent and leaves the old value in place. Without this line a saved
+    // description cannot be removed in cloud mode. Added with issue #335
+    // (then for `note` and `wikidataUrl`).
     // The item description (notes plan PR 5, design D4): `description`, never
     // the old `note` (the server dropped it in notes PR 8).
     ...('description' in rest && { description: rest.description ?? null }),
@@ -369,7 +376,7 @@ function touchesStock(updates: Partial<Item> & Partial<StockFields>): boolean {
 // `docs/features/locations/2026-10-04-cloud-locations-plan-pr5.md`.
 //
 // The deletion is a DENY-list on purpose, not an allow-list of
-// `UpdateItemInput`'s own keys, and `wikidataUrl` and `description` are why.
+// `UpdateItemInput`'s own keys, and `links` and `description` are why.
 // `ItemForm` submits both, so an allow-list that forgot them would drop them
 // here with no error.
 //

@@ -33,6 +33,8 @@ does not fail on a kind it does not know: it shows the host name. On an item
 type Link {
   url: String!
   kind: String
+  "Text a person wrote about this link, shown above the kind; null when none (plan PR L1b)."
+  title: String
 }
 
 """
@@ -41,10 +43,14 @@ https:// only and at most 2000 characters (reason LINK_URL_INVALID), at most 10
 per row (LINKS_TOO_MANY), and a kind the row takes (LINK_KIND_INVALID; required
 on a vendor). The URL and the kind are trimmed; an empty URL and a repeated URL
 are dropped. An import DROPS a broken link instead of refusing the batch.
+`title` (plan PR L1b) is optional: line ends made `\n`, trimmed, blank means
+none, at most 100 code points (LINK_TITLE_TOO_LONG; an import keeps the link
+and drops only the title).
 """
 input LinkInput {
   url: String!
   kind: String
+  title: String
 }
 
 """

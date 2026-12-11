@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
@@ -99,7 +100,12 @@ function VendorInfoTab() {
         {canEditCatalog && (
           <div className="max-w-2xl mx-auto">
             <DeleteButton
-              trigger={t('common.delete')}
+              trigger={
+                <>
+                  <Trash2 />
+                  {t('common.delete')}
+                </>
+              }
               dialogTitle={t('settings.vendors.deleteTitle')}
               buttonClassName="mt-4 w-full"
               dialogDescription={
