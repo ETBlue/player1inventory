@@ -135,7 +135,12 @@ describe('fetchLocalPayload — local (Dexie) export', () => {
         tagIds: [],
         targetUnit: 'package',
         consumeAmount: 1,
-        links: [{ url: 'https://www.wikidata.org/wiki/Q8495' }],
+        links: [
+          {
+            url: 'https://www.wikidata.org/wiki/Q8495',
+            title: 'Cow milk',
+          },
+        ],
         wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
         createdAt: new Date(0),
         updatedAt: new Date(0),
@@ -158,8 +163,9 @@ describe('fetchLocalPayload — local (Dexie) export', () => {
 
     // Then every item and vendor row says its links
     const items = payload.items as Array<{ id: string; links?: unknown }>
+    // with its title (plan PR L2c)
     expect(items.find((i) => i.id === 'item-1')?.links).toEqual([
-      { url: 'https://www.wikidata.org/wiki/Q8495' },
+      { url: 'https://www.wikidata.org/wiki/Q8495', title: 'Cow milk' },
     ])
     expect(items.find((i) => i.id === 'item-2')?.links).toEqual([
       { url: 'https://www.wikidata.org/wiki/Q5090' },
@@ -608,11 +614,13 @@ const NOTED_CLOUD_ITEM = {
       __typename: 'Link',
       url: 'https://www.wikidata.org/wiki/Q1125341',
       kind: null,
+      title: null,
     },
     {
       __typename: 'Link',
       url: 'https://fdc.nal.usda.gov/food-details/1/nutrients',
       kind: 'fooddata-central',
+      title: 'Oat drink, per 100 ml',
     },
   ],
   description: 'barista edition, the blue carton',
@@ -668,6 +676,7 @@ describe('fetchCloudPayload — item description and links (issue #335, catalog 
       {
         url: 'https://fdc.nal.usda.gov/food-details/1/nutrients',
         kind: 'fooddata-central',
+        title: 'Oat drink, per 100 ml',
       },
     ])
     expect(Object.keys(items[0] ?? {})).not.toContain('wikidataUrl')

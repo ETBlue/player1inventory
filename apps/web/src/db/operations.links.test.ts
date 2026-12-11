@@ -147,6 +147,37 @@ describe('item links (local)', () => {
     // Then a read gives a one-link list
     expect((await getItem(item.id))?.links).toEqual([{ url: WIKI }])
   })
+
+  // Plan PR L2c: the Info tab now writes titles. Dexie keeps them on a
+  // write and a read; a blank one is no title.
+  it('user can save a link title; it is stored trimmed and read back', async () => {
+    const item = await newItem({ links: [{ url: FDC }] })
+    await updateItem(item.id, {
+      links: [
+        { url: FDC, title: '  Whole milk, per 100 g ' },
+        { url: WIKI, title: ' ' },
+      ],
+    })
+    expect((await storedItem(item.id)).links).toEqual([
+      { url: FDC, title: 'Whole milk, per 100 g' },
+      { url: WIKI },
+    ])
+    expect((await getItem(item.id))?.links).toEqual([
+      { url: FDC, title: 'Whole milk, per 100 g' },
+      { url: WIKI },
+    ])
+  })
+
+  it('a save of only wikidataUrl keeps the titles of the other links', async () => {
+    const item = await newItem({
+      links: [{ url: FDC, title: 'Raw values' }, { url: WIKI }],
+    })
+    await updateItem(item.id, { wikidataUrl: WIKI_2 })
+    expect((await storedItem(item.id)).links).toEqual([
+      { url: FDC, title: 'Raw values' },
+      { url: WIKI_2 },
+    ])
+  })
 })
 
 describe('vendor links (local)', () => {
@@ -196,6 +227,29 @@ describe('vendor links (local)', () => {
     await updateVendor(vendor.id, { name: 'Costco TW' })
     expect((await getVendors())[0]?.links).toEqual([
       { url: 'https://www.costco.com.tw/', kind: 'website' },
+    ])
+  })
+
+  it('a vendor link keeps its title on a save and on a rename (plan PR L2c)', async () => {
+    const vendor = await createVendor('Costco', DEFAULT_LOCATION_ID, {
+      links: [{ url: 'https://www.costco.com.tw/', kind: 'website' }],
+    })
+    await updateVendor(vendor.id, {
+      links: [
+        {
+          url: 'https://www.costco.com.tw/',
+          kind: 'website',
+          title: 'Taiwan site',
+        },
+      ],
+    })
+    await updateVendor(vendor.id, { name: 'Costco TW' })
+    expect((await getVendors())[0]?.links).toEqual([
+      {
+        url: 'https://www.costco.com.tw/',
+        kind: 'website',
+        title: 'Taiwan site',
+      },
     ])
   })
 })
