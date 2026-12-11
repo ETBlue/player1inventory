@@ -1,6 +1,10 @@
 // The Links field on the item Info tab (catalog templates plan task L2.4,
 // design 2026-12-10, 5.1 and 5.3 step S2). Local mode: the cloud write is
 // the same `useUpdateItem` (`hooks/useItems.test.ts`, `toUpdateItemInput`).
+//
+// `updateItem` is wrapped in a spy (it still writes), so a test can read the
+// `updates` the Info tab sent. In local mode the same list writes the same
+// row, so only the sent keys show whether the tab sent `links` at all.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
@@ -9,11 +13,16 @@ import {
 } from '@tanstack/react-router'
 import { render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
-import { createItem } from '@/db/operations'
+import { createItem, updateItem } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { DEFAULT_LOCATION_ID } from '@/types'
+
+vi.mock('@/db/operations', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/db/operations')>()
+  return { ...actual, updateItem: vi.fn(actual.updateItem) }
+})
 
 const WIKI = 'https://www.wikidata.org/wiki/Q8495'
 const FDC = 'https://fdc.nal.usda.gov/food-details/1/nutrients'
@@ -35,6 +44,7 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
     await db.tags.clear()
     await db.tagTypes.clear()
     await db.locations.where('id').notEqual(DEFAULT_LOCATION_ID).delete()
+    vi.mocked(updateItem).mockClear()
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -117,5 +127,41 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
       expect((await stored(item.id)).description).toBe('Whole milk')
     })
     expect((await stored(item.id)).links).toEqual([{ url: FDC }, FUTURE])
+  })
+
+  it('a save of another field sends no links, so a newer list on the server stays', async () => {
+    const user = userEvent.setup()
+    // Given an item with two links
+    const item = await newItem({ links: [{ url: FDC }, { url: WIKI }] })
+    renderPage(`/items/${item.id}`)
+    await screen.findByRole('textbox', { name: 'Link 2' })
+
+    // When the user changes the description only
+    const field = await screen.findByRole('textbox', { name: /^description$/i })
+    await user.type(field, 'Whole milk')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the save sends the description and no `links` key
+    await waitFor(() => expect(updateItem).toHaveBeenCalledOnce())
+    const updates = vi.mocked(updateItem).mock.calls[0]?.[1] ?? {}
+    expect(updates).toMatchObject({ description: 'Whole milk' })
+    expect(Object.keys(updates)).not.toContain('links')
+  })
+
+  it('a save after a link change sends the whole list', async () => {
+    const user = userEvent.setup()
+    // Given an item with two links
+    const item = await newItem({ links: [{ url: FDC }, { url: WIKI }] })
+    renderPage(`/items/${item.id}`)
+    await screen.findByRole('textbox', { name: 'Link 2' })
+
+    // When the user removes the first one
+    await user.click(screen.getByRole('button', { name: 'Remove link 1' }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the save sends the new list
+    await waitFor(() => expect(updateItem).toHaveBeenCalledOnce())
+    const updates = vi.mocked(updateItem).mock.calls[0]?.[1] ?? {}
+    expect(updates).toMatchObject({ links: [{ url: WIKI }] })
   })
 })
