@@ -63,6 +63,23 @@ export const Default: Story = {
   },
 }
 
+// A vendor with one link of each kind, and one of a kind a newer app added
+// (catalog templates plan PR L2): it is listed under "Other links"
+export const WithLinks: Story = {
+  args: {
+    vendor: {
+      ...defaultVendor,
+      links: [
+        { url: 'https://www.costco.com.tw/', kind: 'website' },
+        { url: 'https://www.costco.com.tw/c/hot-buys', kind: 'online-shop' },
+        { url: 'https://www.costco.com.tw/store-finder', kind: 'store-list' },
+        { url: 'https://example.com/costco-coupons', kind: 'coupon-page' },
+      ],
+    },
+    onSave: (data) => console.log('save', data),
+  },
+}
+
 export const WithValidationError: Story = {
   args: {
     vendor: emptyVendor,

@@ -27,15 +27,13 @@ describe('ItemForm stories smoke tests', () => {
     expect(screen.getByRole('textbox', { name: /^name$/i })).toBeInTheDocument()
   })
 
-  it('InfoSection shows the description and wikidata fields plus the global stock settings', () => {
+  it('InfoSection shows the description and links fields plus the global stock settings', () => {
     render(<InfoSection />)
     // The description textarea is rendered in the info section
     expect(
       screen.getByRole('textbox', { name: /^description$/i }),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('textbox', { name: /wikidata/i }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Links' })).toBeInTheDocument()
     // Package unit is a GLOBAL setting since v16, so it lives here
     expect(screen.getByLabelText(/^package unit$/i)).toBeInTheDocument()
     // …and the per-location numbers do not

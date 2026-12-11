@@ -1,11 +1,12 @@
 import {
   checkLinks,
-  isLinkUrl,
   kindOfLink,
   type Link,
   type LinkEntity,
   type LinkInputLike,
   LINKS_MAX,
+  linksWithWikidataUrl,
+  storedLinksOf,
 } from '@p1i/types'
 import { GraphQLError } from 'graphql'
 
@@ -75,21 +76,10 @@ export function linksForWrite(
   return { links: checked.links }
 }
 
-/**
- * A stored `links` column read back as a list. A value that is not a list of
- * `{ url }` objects (hand-edited data) reads as no links, item by item.
- */
-export function storedLinksOf(value: unknown): Link[] {
-  if (!Array.isArray(value)) return []
-  const out: Link[] = []
-  for (const entry of value) {
-    if (entry === null || typeof entry !== 'object') continue
-    const { url, kind } = entry as { url?: unknown; kind?: unknown }
-    if (typeof url !== 'string') continue
-    out.push(typeof kind === 'string' && kind !== '' ? { url, kind } : { url })
-  }
-  return out
-}
+// `storedLinksOf` (a stored `links` column read back as a list) moved to
+// `@p1i/types` in plan PR L2, so the web reads Dexie rows and backup files by
+// the same rule. Re-exported here for the resolvers that import it from here.
+export { storedLinksOf }
 
 /** The URL of the first link whose kind (given or read) is `wikidata`, else `null`. */
 export function mirrorWikidataUrl(links: readonly Link[]): string | null {
@@ -132,21 +122,8 @@ export function itemLinksForWrite(
     return { links: list, wikidataUrl: mirrorWikidataUrl(list) }
   }
   if (wikidataUrl === undefined) return {}
-
-  const url = (wikidataUrl ?? '').trim()
-  const isWikidata = (link: Link) => kindOfLink(link) === 'wikidata'
-  // The links that stay: every link that is not a Wikidata link, and not the
-  // new URL itself (one URL is stored once).
-  const keeps = (link: Link) => !isWikidata(link) && link.url !== url
-  const current = storedLinksOf(stored)
-  const others = current.filter(keeps)
-  if (url === '' || !isLinkUrl(url)) return { links: current.filter((link) => !isWikidata(link)), wikidataUrl }
-  // A list already full of other links (10) has no room: the URL stays in the
-  // mirror column only.
-  if (others.length >= LINKS_MAX) return { links: others, wikidataUrl }
-
-  const at = current.findIndex(isWikidata)
-  // The place of the first old Wikidata link, counted among the links that stay.
-  const place = at === -1 ? others.length : current.slice(0, at).filter(keeps).length
-  return { links: [...others.slice(0, place), { url }, ...others.slice(place)], wikidataUrl }
+  // The list rule is shared with the local writers of the web
+  // (`linksWithWikidataUrl`, `@p1i/types`, since plan PR L2). The column
+  // takes the value as sent.
+  return { links: linksWithWikidataUrl(storedLinksOf(stored), wikidataUrl), wikidataUrl }
 }

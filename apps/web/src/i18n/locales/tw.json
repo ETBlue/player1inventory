@@ -476,13 +476,6 @@
       },
       "notConsumable": "這不是消耗品，所以不能加入食譜。已加入的食譜在烹飪時不會用到它。"
     },
-    "info": {
-      "wikidataUrl": {
-        "label": "Wikidata 網址",
-        "placeholder": "https://www.wikidata.org/wiki/Q...",
-        "invalid": "請輸入有效的 http(s):// 網址，或留空。"
-      }
-    },
     "form": {
       "name": {
         "error": "名稱為必填。"
@@ -1256,6 +1249,8 @@
       "skippedLocations": "這些據點你沒有權限修改，所以略過了：{{names}}",
       "skippedRows_one": "有 {{count}} 筆資料指向你無法使用的據點或品項，所以略過了",
       "skippedRows_other": "有 {{count}} 筆資料指向你無法使用的據點或品項，所以略過了",
+      "droppedLinks_one": "有 {{count}} 個連結不是 https:// 連結或沒有類型，所以沒有匯入",
+      "droppedLinks_other": "有 {{count}} 個連結不是 https:// 連結或沒有類型，所以沒有匯入",
       "locationDialog": {
         "title": "要匯入到哪個據點？",
         "description": "檔案中預設據點的資料，會匯入到你選的據點。",
@@ -1524,5 +1519,27 @@
     "deletedToo": "它的便條也會一起刪除。",
     "count": "{{count}} / 1000",
     "tooLong": "最多 1000 個字，請縮短後再儲存。"
+  },
+  "links": {
+    "label": "連結",
+    "none": "還沒有連結。",
+    "address": "連結 {{n}}",
+    "kindOf": "連結 {{n}} 的類型",
+    "kinds": {
+      "website": "官網",
+      "online-shop": "線上購物",
+      "store-list": "門市據點"
+    },
+    "remove": "移除連結 {{n}}",
+    "open": "開啟 {{name}}",
+    "add": "新增連結",
+    "max": "最多 {{max}} 個連結。",
+    "error": {
+      "invalid": "請輸入以 https:// 開頭的完整網址",
+      "repeated": "這個網址已經在清單裡了。"
+    },
+    "other": "其他連結",
+    "otherHint": "這個版本的 App 不認得這些連結的類型，會原樣保留。",
+    "removeOther": "移除 {{name}} 的連結"
   }
 }

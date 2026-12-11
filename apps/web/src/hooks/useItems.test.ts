@@ -10,7 +10,7 @@ import {
   ItemCountsByTagDocument,
 } from '@/generated/graphql'
 import { callArgs } from '@/test/narrow'
-import type { Item, StockFields } from '@/types'
+import type { Item, Link, StockFields } from '@/types'
 import {
   toCreateStockInput,
   toStockInput,
@@ -263,38 +263,63 @@ describe('toUpdateItemInput', () => {
   // Issue #335. `buildInfoUpdates` (routes/items/$id/index.tsx) sets the key to
   // `undefined` when the user empties the Info-tab field. Apollo DROPS an
   // undefined-valued key from its JSON variables, so without a `?? null` guard
-  // the server reads the field as absent and keeps the old text. These two
-  // fields had no guard until #335, because until then the cloud `Item` type
-  // declared neither and every such save failed outright.
-  it('user can clear a saved description and wikidata URL in cloud mode', () => {
-    // Given an Info-tab save where the user emptied both fields
+  // the server reads the field as absent and keeps the old text.
+  it('user can clear a saved description in cloud mode', () => {
+    // Given an Info-tab save where the user emptied the description
     const input = withClearedKeys<ItemUpdate>({ name: 'Oat Milk' }, [
-      'wikidataUrl',
       'description',
     ])
 
     // When converted to GraphQL input
     const result = toUpdateItemInput(input)
 
-    // Then both are sent as null, which is the server's instruction to clear
+    // Then it is sent as null, which is the server's instruction to clear
     // the column. `undefined` would be dropped and change nothing.
-    expect(result).toHaveProperty('wikidataUrl', null)
     expect(result).toHaveProperty('description', null)
   })
 
-  it('passes a filled description and wikidata URL straight through', () => {
-    // Given an Info-tab save with both fields filled
+  it('passes a filled description straight through', () => {
+    const result = toUpdateItemInput({ description: 'Buy the 1L carton.' })
+    expect(result.description).toBe('Buy the 1L carton.')
+  })
+
+  // Links (catalog templates plan task L2.3). The web sends `links` only. The
+  // server writes the `wikidataUrl` mirror itself, and plan PR L3 removes
+  // the `wikidataUrl` input field, so a `wikidataUrl` key is never sent.
+  it('user can save item links in cloud mode, without the old wikidataUrl', () => {
+    // Given an Info-tab save with two links, and a stray `wikidataUrl` (a
+    // stored row spread into the update)
     const input: ItemUpdate = {
+      links: [
+        { url: 'https://fdc.nal.usda.gov/food-details/1/nutrients' },
+        { url: 'https://www.wikidata.org/wiki/Q8495', kind: 'wikidata' },
+      ],
       wikidataUrl: 'https://www.wikidata.org/wiki/Q8495',
-      description: 'Buy the 1L carton.',
     }
 
     // When converted to GraphQL input
     const result = toUpdateItemInput(input)
 
-    // Then the values reach the server unchanged
-    expect(result.wikidataUrl).toBe('https://www.wikidata.org/wiki/Q8495')
-    expect(result.description).toBe('Buy the 1L carton.')
+    // Then the list is sent as it is, and the old field is not
+    expect(result.links).toEqual(input.links)
+    expect(Object.keys(result)).not.toContain('wikidataUrl')
+  })
+
+  it('an empty list is sent as [], which clears the links', () => {
+    expect(toUpdateItemInput({ links: [] }).links).toEqual([])
+  })
+
+  it('a link from the cache is sent without __typename or a null kind', () => {
+    // Given links as Apollo's cache holds them
+    const cached = [
+      { __typename: 'Link', url: 'https://example.com/a', kind: null },
+    ] as unknown as Link[]
+
+    // When converted to GraphQL input
+    const result = toUpdateItemInput({ links: cached })
+
+    // Then only `url` is sent (an extra key fails GraphQL validation)
+    expect(result.links).toEqual([{ url: 'https://example.com/a' }])
   })
 
   it('serializes a full payload including all optional fields', () => {

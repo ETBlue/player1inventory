@@ -1,4 +1,5 @@
 import type { LocalizedNames } from './catalogNames'
+import type { Link } from './links'
 
 export const DEFAULT_PACKAGE_UNIT = 'pack'
 
@@ -27,8 +28,15 @@ export interface Item {
   // `names` of a create input), never from a map inside `updates`: see
   // apps/web/src/lib/catalogNameInput.ts.
   names?: LocalizedNames
-  // Full URL to the Wikidata entity (e.g. https://www.wikidata.org/wiki/Q...);
-  // future source for name internationalization. Optional, non-indexed.
+  // The item's links, in order: `{ url, kind? }` (catalog templates design
+  // 2026-12-10, 5.1). The kind is read from the host when absent
+  // (`linkKindOf`). Optional: a Dexie row from before v25 and an old backup
+  // row have none; read it through `storedLinksOf` or `withItemNames`
+  // (lib/catalogRows.ts), which also turns an old `wikidataUrl` into a list.
+  links?: Link[]
+  // The MIRROR of `links` for old web bundles and old backups (design 5.3):
+  // the URL of the first link whose kind is `wikidata`. The local writers
+  // write it with the list; new code reads `links`. Plan PR L4 drops it.
   wikidataUrl?: string
   // What this item is (notes design 2026-12-07, D1 and D4): plain text, at
   // most 1000 code points. Optional, non-indexed. Until Dexie v24 and the
@@ -308,6 +316,10 @@ export interface Vendor {
   // What this row is (notes design 2026-12-07, D1). Plain text, at most 1000
   // code points (`cleanText`). Optional: old rows have none.
   description?: string
+  // The vendor's links, in order, each with a kind (`website`, `online-shop`,
+  // `store-list`; catalog templates design 5.1). Optional: a row from before
+  // Dexie v25 has none.
+  links?: Link[]
   createdAt: Date
 }
 

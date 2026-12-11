@@ -116,6 +116,7 @@ import {
 } from './deserialization'
 import type { ExportPayload } from './exportData'
 import type { Language } from './language'
+import { linkImportField, withBackupLinks } from './linkBackup'
 import { usableBackupNote } from './noteBackup'
 import { expectLocationLoss } from './seenLocations'
 
@@ -182,7 +183,13 @@ function deserializeItem(rawItem: Item): Item {
     // and the two units (lib/catalogNameBackup.ts). An old file's item has
     // its description under `note` (T8): it is read as the description, and
     // the row gets no `note` (lib/descriptionBackup.ts).
-    ...withBackupDescription(withBackupItemNames(rawItem), true),
+    // The links (catalog templates plan task L2.5): an old file's
+    // `wikidataUrl` becomes a one-link list, a broken link is dropped, and
+    // the `wikidataUrl` mirror follows the list (lib/linkBackup.ts)
+    ...withBackupLinks(
+      withBackupDescription(withBackupItemNames(rawItem), true),
+      'item',
+    ),
     createdAt: toDate(rawItem.createdAt),
     updatedAt: toDate(rawItem.updatedAt),
     // A backup from before consumable items has no value: it imports as
@@ -201,6 +208,12 @@ function deserializeItem(rawItem: Item): Item {
 // `description: null` for none, lib/descriptionBackup.ts).
 function withLocalBackupRow<T extends object>(row: T) {
   return withBackupDescription(withBackupNames(row))
+}
+
+// A vendor row of a backup as Dexie stores it: `withLocalBackupRow` plus its
+// checked links (catalog templates plan task L2.5, lib/linkBackup.ts).
+function withLocalVendorRow(row: Vendor) {
+  return withBackupLinks(withLocalBackupRow(row), 'vendor')
 }
 
 // `replace` writes a whole row with `bulkPut`, so a row of a file from before
@@ -1399,11 +1412,12 @@ export interface ImportSession {
 // 2026-10-08 (issue #335): with the `note` line below deleted (it is
 // `description` since notes PR 5; `ItemInput.note` was removed in notes PR 8),
 // `npx tsc -p tsconfig.app.json --noEmit` exits **0 with zero errors**. The
-// annotation catches an extra key and a missing REQUIRED key. For `wikidataUrl`
-// and the description — both optional on `ItemInput` — UNIT TESTS ARE THE ONLY GUARD:
-// `user can restore a cloud backup that keeps an item's note and wikidata URL`
-// and `toItemInput leaves note and wikidataUrl undefined when the backup has
-// neither`, in importData.test.ts. The same mutation turns both of those RED.
+// annotation catches an extra key and a missing REQUIRED key. For `links`
+// (`wikidataUrl` until catalog templates plan PR L2) and the description —
+// both optional on `ItemInput` — UNIT TESTS ARE THE ONLY GUARD:
+// `user can restore a cloud backup that keeps an item's description, and its
+// old wikidata URL as a link` and `toItemInput sends no links and no
+// description when the backup has neither`, in importData.test.ts. The same mutation turns both of those RED.
 // Issue #335 and the #332 PR description both say this annotation means a key
 // cannot silently go missing. For an optional key that is wrong.
 //
@@ -1441,7 +1455,13 @@ export function toItemInput(item: Record<string, unknown>): ItemInputShape {
     // optional. `toItemInput` keeps them from one unit test instead:
     // `user can restore a cloud backup that keeps an item's note and wikidata
     // URL` in importData.test.ts. Issue #335.
-    wikidataUrl: item.wikidataUrl as string | undefined,
+    // The links (catalog templates plan task L2.5): the file's `links`, or an
+    // old file's `wikidataUrl` as a one-link list; a broken link is dropped.
+    // No key when the row has neither, so an upsert keeps the stored list.
+    // `wikidataUrl` itself is never sent: the server writes the mirror, and
+    // plan PR L3 removes the input field. Optional on `ItemInput`, so only
+    // the unit tests in importData.test.ts keep it here.
+    ...linkImportField(item, 'item'),
     // `description`, read as `description ?? note` (an old file has only
     // `note`, T8), and only when the row has the key (T7). `note` itself is
     // never sent (notes plan PR 5): the server has no `ItemInput.note` since
@@ -1494,6 +1514,8 @@ export function toVendorInput(vendor: Record<string, unknown>) {
     id: vendor.id as string,
     ...nameImportFields(vendor),
     ...descriptionImportField(vendor),
+    // Checked links, or no key (catalog templates plan task L2.5)
+    ...linkImportField(vendor, 'vendor'),
   }
 }
 
@@ -2616,7 +2638,7 @@ export async function importLocalData(
     await db.items.bulkAdd((payload.items as Item[]).map(deserializeItem))
     await importItemStocks(payload, itemIdsOf(payload.items))
     await db.vendors.bulkAdd(
-      (payload.vendors as Vendor[]).map(withLocalBackupRow),
+      (payload.vendors as Vendor[]).map(withLocalVendorRow),
     )
     await db.recipes.bulkAdd(
       (payload.recipes as Recipe[]).map((r) =>
@@ -2685,7 +2707,7 @@ export async function importLocalData(
     // skipped, so the stock they already have stays as it is.
     await importItemStocks(payload, itemIdsOf(toCreate.items))
     await db.vendors.bulkAdd(
-      (toCreate.vendors as Vendor[]).map(withLocalBackupRow),
+      (toCreate.vendors as Vendor[]).map(withLocalVendorRow),
       { allKeys: false },
     )
     await db.recipes.bulkAdd(
@@ -2806,7 +2828,7 @@ export async function importLocalData(
     allKeys: false,
   })
   await db.vendors.bulkAdd(
-    (toCreate.vendors as Vendor[]).map(withLocalBackupRow),
+    (toCreate.vendors as Vendor[]).map(withLocalVendorRow),
     { allKeys: false },
   )
   await db.recipes.bulkAdd(
@@ -2871,7 +2893,7 @@ export async function importLocalData(
     await withStoredDescriptions(
       db.vendors,
       toUpsert.vendors,
-      (toUpsert.vendors as Vendor[]).map(withLocalBackupRow),
+      (toUpsert.vendors as Vendor[]).map(withLocalVendorRow),
     ),
   )
   await db.recipes.bulkPut(

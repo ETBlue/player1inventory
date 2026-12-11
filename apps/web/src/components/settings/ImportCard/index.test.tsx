@@ -1035,3 +1035,83 @@ describe('ImportCard — conflict names in the app language', () => {
     expect(dialog).not.toHaveTextContent('Milk')
   })
 })
+
+// Catalog templates plan task L2.5 (design 5.2, owner answer Q7): a broken
+// link is dropped from its row, the file is imported, and the card says how
+// many links were left out.
+describe('ImportCard — dropped links', () => {
+  afterEach(async () => {
+    localStorage.clear()
+    householdRole.current = undefined
+    vi.mocked(importCloudData).mockClear()
+    await db.locations.clear()
+    await db.items.clear()
+    await db.itemStocks.clear()
+  })
+
+  function payloadWithLinks() {
+    const payload = v15Payload()
+    return {
+      ...payload,
+      items: [
+        {
+          ...payload.items[0],
+          wikidataUrl: 'http://www.wikidata.org/wiki/Q8495',
+        },
+        {
+          id: 'item-2',
+          name: 'Rice',
+          tagIds: [],
+          links: [
+            { url: 'https://www.wikidata.org/wiki/Q5090' },
+            { url: 'ftp://example.com/rice' },
+          ],
+          createdAt: payload.exportedAt,
+          updatedAt: payload.exportedAt,
+        },
+      ],
+    }
+  }
+
+  it('user importing a local backup sees how many links were left out', async () => {
+    // Given a backup with an http:// Wikidata URL and an ftp:// link
+    await seedLocations(['local', 'My Home'])
+    vi.mocked(importLocalData).mockClear()
+    const { container } = renderCard()
+
+    // When it is imported
+    await uploadPayload(container, payloadWithLinks())
+    await localImportFinished()
+
+    // Then the card says 2 links were left out, and the good link is stored
+    expect(
+      await screen.findByText(
+        '2 links were not imported, because they are not https:// links or have no kind.',
+      ),
+    ).toBeInTheDocument()
+    expect((await db.items.get('item-2'))?.links).toEqual([
+      { url: 'https://www.wikidata.org/wiki/Q5090' },
+    ])
+  })
+
+  it('user importing a cloud backup sees how many links were left out', async () => {
+    localStorage.setItem('data-mode', 'cloud')
+    householdRole.current = 'manager'
+    const { container } = renderCard()
+    await uploadPayload(container, payloadWithLinks())
+    expect(
+      await screen.findByText(
+        '2 links were not imported, because they are not https:// links or have no kind.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('user importing a backup with no broken link sees no such line', async () => {
+    await seedLocations(['local', 'My Home'])
+    vi.mocked(importLocalData).mockClear()
+    const { container } = renderCard()
+    await uploadPayload(container, v15Payload())
+    await localImportFinished()
+    expect(screen.queryByText(/links? (was|were) not imported/)).toBeNull()
+  })
+})

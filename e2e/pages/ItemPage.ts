@@ -25,22 +25,11 @@ export class ItemPage {
     await this.page.getByLabel('Name', { exact: true }).fill(name)
   }
 
-  async fillWikidataUrl(url: string) {
-    // Info-tab field: id="wikidataUrl" — only in the info section on /items/$id.
-    // (src/components/item/ItemForm/ItemForm.tsx via ItemForm sections={['info']})
-    await this.page.locator('#wikidataUrl').fill(url)
-  }
-
   async fillDescription(text: string) {
     // Info-tab field: id="description" (textarea, `DescriptionField`; it was
     // id="note" until notes PR 6) — only in the info section on /items/$id.
     // (src/components/item/ItemForm/ItemForm.tsx via ItemForm sections={['info']})
     await this.page.locator('#description').fill(text)
-  }
-
-  getWikidataUrlInput(): Locator {
-    // Info-tab field: id="wikidataUrl" (src/components/item/ItemForm/ItemForm.tsx)
-    return this.page.locator('#wikidataUrl')
   }
 
   getDescriptionInput(): Locator {

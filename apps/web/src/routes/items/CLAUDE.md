@@ -63,7 +63,20 @@ Tests: `routes/items/$id.tabs.test.tsx`.
 
 **1. Item Info (default tab, `/items/$id`, `Info` icon)** — everything global about the item
 
-- Identity: name + `wikidataUrl` + **Description** (the form field `description`, a
+- **Links** (since catalog templates plan PR L2): `LinksField` (`components/shared/LinksField`)
+  in place of the one "Wikidata URL" field, under the description. One row per link, in
+  order; the source name under each ("Open Wikidata", "Open FoodData Central", else the
+  host) is read from the address (`linkLabel`), so nobody types a kind. A link of a kind
+  this app does not know is listed under **Other links** and kept. An `http://` address or
+  the same address twice shows an error and turns Save off (`linksHaveError`). Save sends
+  `links` ONLY when the list changed (`buildInfoUpdates` compares with the saved list),
+  trimmed, empty rows dropped, every kind kept (`linksForSave`); `[]` clears. The server
+  (or the local writer) writes the `wikidataUrl` mirror itself; the web never sends
+  `wikidataUrl` any more (`toUpdateItemInput` drops it, so plan PR L3 can remove the input
+  field). Tests `$id/links.test.tsx`, `ItemForm.test.tsx` (*info fields (links,
+  description)*). E2E: `item-management.spec.ts` (`LinksField` page object), and the axe
+  scans *links field a11y* in `a11y.spec.ts`
+- Identity: name + links + **Description** (the form field `description`, a
   `DescriptionField`, since notes plan PR 6; it was **Note**, form field `note`, before. The
   routes map `item.description` both ways: `itemToFormValues` in `$id/index.tsx` and
   `stock.tsx`, `buildInfoUpdates` writes `updates.description`). Over 1000 characters the
@@ -72,7 +85,7 @@ Tests: `routes/items/$id.tabs.test.tsx`.
   `$id/description.test.tsx`. E2E: `ItemPage.fillDescription` / `getDescriptionInput` (`#description`)
   - **The name and the two units are `LocalizedNameField`s** (catalog names PR 5, tasks F.2 and F.3; see `components/CLAUDE.md`). Each shows the app-language name and folds the other language under **Other languages**, so the tab has three folds. The name is required only when no language has one; the units are never required. Package Unit (in `StockSettingsFields`) and Measurement Unit (in `MeasurementFields`, which `ItemForm` renders under Advanced Stock Settings; on only while tracking in measurement) suggest units from the built-in table (`UnitSuggestions`): a pick sets both languages. The dirty check compares the whole maps. Save sends the three maps in `newNames` (`infoNameMaps`), plus the name and units as shown in the app language for the mirror
   - **Template suggestions on the name** (catalog names PR 6, task P.2; template fill form task F.8; `components/CLAUDE.md`, `TemplateSuggestions`). For a catalog editor (`templateSuggestions={canEditCatalog}`; a household `member` gets no list), typing in the name shows item templates ("牛奶 · Milk"). **A pick fills the form, with no dialog** (design B5, B7, T6, T9): both names and the package unit, and for a consumable item the measurement unit, the amount per package, the consume amount and `targetUnit`. The unit group is set as a whole (T28): a unit or amount the template does not have becomes empty, so a second pick keeps no unit of the first. A non-consumable item gets the names and the package unit only (T9): its measurement fields are hidden, so a pick does not set them. The values are unsaved changes. Under each field the pick changed, a muted line says **"Was: …"** (`common.templateFill.was`) with the SAVED value (`baseValues`, T1): "Was: milk", "Was: 1 pack" (the consume amount with its unit, T8). No line when the saved value was empty (B8) or equals the field now (T4); a second pick keeps the saved value (T5); Save (`savedAt`) and a form reset clear the lines. The name's Other languages fold opens when the other name changed (T12). **No tags here** (owner answer 2026-12-02, design D30, T13): `ItemForm` has no tag field and the Tags tab saves tags on its own. A new `targetUnit` from a pick is the same change as the **Track in measurement** switch, so Save runs the same converted amounts dialog and the same `applyUnitSwitch` (T11; tested in `routes/templateSuggestions.fields.test.tsx`). Tests `ItemForm.templates.test.tsx`; story `AfterTemplatePick`. E2E: `catalog-names.spec.ts`, *user sees the old values under the fields after picking a template on the Info tab* ("Was: milk" and "Was: 1 pack", then Save through the converted amounts dialog stores the template values) and *user can apply a template to a new item* (Add Item, then this tab shows 瓶, 毫升, 936 and 250); axe on this tab with a "Was" line in `a11y.spec.ts` (`scanTemplateFill`) and in the cloud scans of `catalog-names.spec.ts`
-  - **`wikidataUrl` and `note` work in cloud mode since 2026-10-08** (cloud-parity PR B, issue
+  - **History: `wikidataUrl` and `note` worked in cloud mode from 2026-10-08** (cloud-parity PR B, issue
     #335) — saving **and** clearing. Before that date a cloud save of either one failed: the
     cloud GraphQL `Item` type declared neither field, so the client sent a key the schema did
     not know and GraphQL rejected the whole mutation. Both are now **nullable `TEXT` columns on

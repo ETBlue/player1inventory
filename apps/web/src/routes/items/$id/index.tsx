@@ -54,8 +54,15 @@ import {
   switchedToUnitOf,
 } from '@/lib/itemSettingsChange'
 import type { Language } from '@/lib/language'
+import { linksForSave, sameLinks } from '@/lib/linkField'
 import { showSaveError } from '@/lib/saveError'
-import type { Item, PantryItem, StockConfigFields, StockFields } from '@/types'
+import type {
+  Item,
+  Link,
+  PantryItem,
+  StockConfigFields,
+  StockFields,
+} from '@/types'
 import {
   isConsumable,
   isStockActive,
@@ -76,7 +83,10 @@ function itemToFormValues(item: PantryItem): ItemFormValues {
       : '',
     estimatedDueDays: item.estimatedDueDays ?? '',
     names: rowNames(item),
-    wikidataUrl: item.wikidataUrl ?? '',
+    // `links` is always a list: a read fills a missing one
+    // (`withItemNames`, `deserializeItem`), `?? []` covers a cache entry
+    // from before plan PR L2
+    links: item.links ?? [],
     description: item.description ?? '',
     packageUnitNames: rowUnitNames(item, 'packageUnit'),
     measurementUnitNames: rowUnitNames(item, 'measurementUnit'),
@@ -118,7 +128,6 @@ function itemToFormValues(item: PantryItem): ItemFormValues {
 // prevents assigning `undefined` to fields typed as `?: T` on `Partial<Item>`.
 type ItemInfoUpdatePayload = Omit<
   Partial<Item>,
-  | 'wikidataUrl'
   | 'description'
   | 'packageUnit'
   | 'measurementUnit'
@@ -127,7 +136,6 @@ type ItemInfoUpdatePayload = Omit<
   | 'expirationThreshold'
   | 'expirationMode'
 > & {
-  wikidataUrl?: string | undefined
   description?: string | undefined
   packageUnit?: string | undefined
   measurementUnit?: string | undefined
@@ -148,6 +156,7 @@ type ItemInfoUpdatePayload = Omit<
 function buildInfoUpdates(
   values: ItemFormValues,
   language: Language,
+  savedLinks: readonly Link[],
 ): ItemInfoUpdatePayload {
   const maps = infoNameMaps(values)
   const packageUnit = nameIn(maps.packageUnitNames, language)
@@ -169,9 +178,12 @@ function buildInfoUpdates(
   // Assign undefined (not delete) so toUpdateItemInput() sees the key as
   // present and sends null to the server — intentionally clearing the field
   // when the user leaves it blank.
-  updates.wikidataUrl = values.wikidataUrl.trim()
-    ? values.wikidataUrl.trim()
-    : undefined
+  // The links only when they changed (catalog templates plan task L2.4), so
+  // a save of another field never rewrites them. Trimmed, empty rows dropped,
+  // every kind kept (`linksForSave`). `[]` clears them. The server and the
+  // local writer write the `wikidataUrl` mirror themselves.
+  const links = linksForSave(values.links, 'item')
+  if (!sameLinks(links, savedLinks)) updates.links = links
   updates.description = values.description.trim()
     ? values.description
     : undefined
@@ -279,7 +291,11 @@ function ItemInfoTab() {
     // the cast is needed because exactOptionalPropertyTypes disallows undefined on Partial<Item>.
     await updateItem.mutateAsync({
       id,
-      updates: buildInfoUpdates(values, language) as Partial<Item>,
+      updates: buildInfoUpdates(
+        values,
+        language,
+        formValues.links,
+      ) as Partial<Item>,
       newNames: infoNameMaps(values),
     })
   }
@@ -394,7 +410,11 @@ function ItemInfoTab() {
     try {
       await applyUnitSwitch.mutateAsync({
         itemId: id,
-        updates: buildInfoUpdates(pending.values, language) as Partial<Item>,
+        updates: buildInfoUpdates(
+          pending.values,
+          language,
+          formValues.links,
+        ) as Partial<Item>,
         newNames: infoNameMaps(pending.values),
         // The numbers the person accepted or typed in the dialog (C29).
         stockConversions: conversionsWithEdits(pending, pending.edits).map(

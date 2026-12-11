@@ -3,8 +3,14 @@ import { CLOUD_WEB_URL } from '../constants'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { AddItemDialog } from '../pages/AddItemDialog'
 import { ItemPage } from '../pages/ItemPage'
+import { LinksField } from '../pages/LinksField'
 import { PantryPage } from '../pages/PantryPage'
 import { SettingsPage } from '../pages/SettingsPage'
+
+// Two links of different sources, the Wikidata one second (catalog templates
+// plan PR L2), so "the first link" and "the Wikidata link" differ
+const FDC_URL = 'https://fdc.nal.usda.gov/food-details/746782/nutrients'
+const WIKIDATA_URL = 'https://www.wikidata.org/wiki/Q8495'
 
 // Prevent empty-data redirect to /onboarding so tests can navigate freely.
 test.beforeEach(async ({ page, request, baseURL }) => {
@@ -198,16 +204,16 @@ test('user can save the Info tab by pressing Enter', async ({ page }) => {
   await expect(pantry.getItemCard('Entered Name')).toBeVisible()
 })
 
-// The description (`note` until notes PR 6) and `wikidataUrl` run in BOTH projects since
-// 2026-10-08 (issue #335). This test
-// used to carry `test.skip(baseURL === CLOUD_WEB_URL)` because the cloud GraphQL `Item`
-// type declared neither field, so a cloud save of either one failed outright. Both now
-// exist on the Prisma model, in the GraphQL schema, and in the web selection sets.
-test('user can persist a description and wikidata URL on the Info tab', async ({
+// The description (`note` until notes PR 6) and the links run in BOTH projects since
+// 2026-10-08 (issue #335). The links were one `wikidataUrl` field until catalog templates
+// plan PR L2, which made them a list (`LinksField`): the web sends `links`, and the
+// server writes the `wikidataUrl` mirror itself.
+test('user can persist a description and two links on the Info tab', async ({
   page,
 }) => {
   const pantry = new PantryPage(page)
   const item = new ItemPage(page)
+  const links = new LinksField(page)
 
   // Given a new item (lands on the Info tab /items/$id after create)
   await pantry.navigateTo()
@@ -216,32 +222,38 @@ test('user can persist a description and wikidata URL on the Info tab', async ({
   await item.save()
   const itemId = item.getCurrentItemId()
 
-  // When user fills the Info-tab description + a valid wikidata URL and saves
-  const wikidataUrl = 'https://www.wikidata.org/wiki/Q8495'
+  // When user fills the description, adds a FoodData Central link and a
+  // Wikidata link, and saves
   const description = 'Buy the 1L carton; lactose-free preferred.'
   await item.fillDescription(description)
-  await item.fillWikidataUrl(wikidataUrl)
+  await links.addLink(1, FDC_URL)
+  await links.addLink(2, WIKIDATA_URL)
   await item.saveExisting()
 
-  // Then reopening the Info tab shows both fields persisted
+  // Then reopening the Info tab shows the description and both links, in order
   await page.goto(`/items/${itemId}`)
   await expect(item.getDescriptionInput()).toHaveValue(description)
-  await expect(item.getWikidataUrlInput()).toHaveValue(wikidataUrl)
+  await expect(links.getLinkInput(1)).toHaveValue(FDC_URL)
+  await expect(links.getLinkInput(2)).toHaveValue(WIKIDATA_URL)
+  // And the source names are read from the addresses
+  await expect(
+    page.getByRole('link', { name: 'Open FoodData Central' }),
+  ).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open Wikidata' })).toBeVisible()
 })
 
-// CLEARING is a separate path from filling, and it was separately broken. `buildInfoUpdates`
-// (routes/items/$id/index.tsx) sets the key to `undefined` when the user empties the field.
-// Apollo drops an undefined-valued key out of its JSON variables, so the server saw the
-// field as absent and kept the old value. `toUpdateItemInput` (hooks/useItems.ts) now turns
-// each emptied field into an explicit `null`. The test above fills and reads back, so it
-// passes with or without that guard — only this test can fail on it.
-test('user can clear a saved description and wikidata URL', async ({
+// CLEARING is a separate path from filling, and it was separately broken (issue #335).
+// `toUpdateItemInput` (hooks/useItems.ts) turns an emptied description into an explicit
+// `null`; an emptied link list is sent as `[]`. The test above fills and reads back, so
+// it passes with or without either rule — only this test can fail on them.
+test('user can clear a saved description and remove the links', async ({
   page,
 }) => {
   const pantry = new PantryPage(page)
   const item = new ItemPage(page)
+  const links = new LinksField(page)
 
-  // Given an item that already has both Info-tab fields saved
+  // Given an item that already has a description and two links saved
   await pantry.navigateTo()
   await pantry.clickAddItem()
   await item.fillName('Clearable Info Item')
@@ -249,7 +261,8 @@ test('user can clear a saved description and wikidata URL', async ({
   const itemId = item.getCurrentItemId()
 
   await item.fillDescription('A description that should not survive.')
-  await item.fillWikidataUrl('https://www.wikidata.org/wiki/Q8495')
+  await links.addLink(1, FDC_URL)
+  await links.addLink(2, WIKIDATA_URL)
   await item.saveExisting()
 
   // Confirm the starting state, so an empty readback below cannot pass on a failed save
@@ -257,19 +270,27 @@ test('user can clear a saved description and wikidata URL', async ({
   await expect(item.getDescriptionInput()).toHaveValue(
     'A description that should not survive.',
   )
-  await expect(item.getWikidataUrlInput()).toHaveValue(
-    'https://www.wikidata.org/wiki/Q8495',
-  )
+  await expect(links.getLinkInput(2)).toHaveValue(WIKIDATA_URL)
 
-  // When user empties both fields and saves
+  // When user empties the description, removes the first link and saves
   await item.fillDescription('')
-  await item.fillWikidataUrl('')
+  await links.removeLink(1)
   await item.saveExisting()
 
-  // Then reopening the Info tab shows both fields empty
+  // Then reopening shows no description and only the Wikidata link
   await page.goto(`/items/${itemId}`)
+  await expect(links.getLinkInput(1)).toHaveValue(WIKIDATA_URL)
   await expect(item.getDescriptionInput()).toHaveValue('')
-  await expect(item.getWikidataUrlInput()).toHaveValue('')
+  await expect(links.getLinkInput(2)).toHaveCount(0)
+
+  // When user removes the last link and saves
+  await links.removeLink(1)
+  await item.saveExisting()
+
+  // Then reopening shows no link at all
+  await page.goto(`/items/${itemId}`)
+  await expect(links.getField().getByText('No links yet.')).toBeVisible()
+  await expect(links.getLinkInput(1)).toHaveCount(0)
 })
 
 test('user can assign a tag to an item', async ({ page }) => {

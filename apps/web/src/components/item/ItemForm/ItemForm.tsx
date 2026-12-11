@@ -12,6 +12,7 @@ import {
   DescriptionField,
   descriptionTooLong,
 } from '@/components/shared/DescriptionField'
+import { LinksField } from '@/components/shared/LinksField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { SectionHeading } from '@/components/shared/SectionHeading'
 import { useTemplateSuggestions } from '@/components/shared/TemplateSuggestions'
@@ -33,6 +34,7 @@ import {
   wasText,
 } from '@/lib/applyTemplate'
 import { consumeAmountStep, unitToggleScale } from '@/lib/itemSettingsChange'
+import { linksHaveError, sameLinks } from '@/lib/linkField'
 import { hasAnyName, sameNames } from '@/lib/nameField'
 import {
   computeFillToFull,
@@ -42,7 +44,7 @@ import {
   roundToStep,
 } from '@/lib/quantityUtils'
 import type { TemplateSuggestion } from '@/lib/templateSuggestions'
-import type { ExpirationMode, LocalizedNames } from '@/types'
+import type { ExpirationMode, Link, LocalizedNames } from '@/types'
 import { NAME_LANGUAGES, normaliseNames } from '@/types'
 
 // The form always holds every value — both sections read from them (the
@@ -64,7 +66,9 @@ export type ItemFormValues = {
   // language in a fold (catalog names, plan tasks F.2 and F.3). The unit
   // fields also suggest units from the built-in table.
   names: LocalizedNames
-  wikidataUrl: string
+  // The item's links (catalog templates plan task L2.4). It was the one
+  // `wikidataUrl` text until then.
+  links: Link[]
   // What the item is (notes design D4, D6). It was `note` until notes PR 6.
   description: string
   // Global stock CONFIGURATION (rendered by the 'info' section since v16)
@@ -104,7 +108,7 @@ const DEFAULT_VALUES: ItemFormValues = {
   dueDate: '',
   estimatedDueDays: '',
   names: {},
-  wikidataUrl: '',
+  links: [],
   description: '',
   packageUnitNames: {},
   targetQuantity: 0,
@@ -240,7 +244,7 @@ export function ItemForm({
     onPick: templateSuggestions ? (e) => fillFromTemplate(e) : undefined,
     enabled: !readOnly,
   })
-  const [wikidataUrl, setWikidataUrl] = useState(merged.wikidataUrl)
+  const [links, setLinks] = useState<Link[]>(merged.links)
   const [description, setDescription] = useState(merged.description)
   const [packageUnitNames, setPackageUnitNames] = useState(
     merged.packageUnitNames,
@@ -298,7 +302,7 @@ export function ItemForm({
     dueDate,
     estimatedDueDays,
     names,
-    wikidataUrl,
+    links,
     description,
     packageUnitNames,
     targetQuantity,
@@ -321,7 +325,7 @@ export function ItemForm({
     estimatedDueDays !== baseValues.estimatedDueDays ||
     // Every language of each map counts (design *Other rules*)
     !sameNames(names, baseValues.names) ||
-    wikidataUrl !== baseValues.wikidataUrl ||
+    !sameLinks(links, baseValues.links) ||
     description !== baseValues.description ||
     !sameNames(packageUnitNames, baseValues.packageUnitNames) ||
     targetQuantity !== baseValues.targetQuantity ||
@@ -358,13 +362,16 @@ export function ItemForm({
     const prevNext = { ...DEFAULT_VALUES, ...prev }
     // The three name maps are new objects on every call, so they are
     // compared by value
+    // and so is the links list
     const unchanged = (Object.keys(next) as (keyof ItemFormValues)[]).every(
       (k) =>
-        k === 'names' ||
-        k === 'packageUnitNames' ||
-        k === 'measurementUnitNames'
-          ? sameNames(next[k], prevNext[k])
-          : next[k] === prevNext[k],
+        k === 'links'
+          ? sameLinks(next.links, prevNext.links)
+          : k === 'names' ||
+              k === 'packageUnitNames' ||
+              k === 'measurementUnitNames'
+            ? sameNames(next[k], prevNext[k])
+            : next[k] === prevNext[k],
     )
     if (unchanged) return
     setPackedQuantity(next.packedQuantity)
@@ -372,7 +379,7 @@ export function ItemForm({
     setDueDate(next.dueDate)
     setEstimatedDueDays(next.estimatedDueDays)
     setNames(next.names)
-    setWikidataUrl(next.wikidataUrl)
+    setLinks(next.links)
     setDescription(next.description)
     setPackageUnitNames(next.packageUnitNames)
     setTargetQuantity(next.targetQuantity)
@@ -562,20 +569,11 @@ export function ItemForm({
   // Required only when the item has no name in ANY language (decision D5):
   // an empty app-language field is fine while the other language has one.
   const nameError = !hasAnyName(names) ? t('items.form.name.error') : undefined
-  // Light, non-blocking URL validation: empty is allowed; if present, expect an
-  // http(s):// URL. Does not contribute to hasFieldError (submission stays open).
-  const isValidHttpUrl = (value: string) => {
-    try {
-      const url = new URL(value)
-      return url.protocol === 'http:' || url.protocol === 'https:'
-    } catch {
-      return false
-    }
-  }
-  const wikidataUrlError =
-    wikidataUrl.trim() && !isValidHttpUrl(wikidataUrl.trim())
-      ? t('items.info.wikidataUrl.invalid')
-      : undefined
+  // A link that is not https://, or the same address twice (catalog
+  // templates design 5.2). The field shows the error under the row; Save is
+  // off until it is fixed. Until plan PR L2 the one Wikidata URL field took
+  // http:// too and never turned Save off.
+  const linksError = linksHaveError(links)
   const measurementUnitError =
     targetUnit === 'measurement' && !measurementUnit
       ? t('items.form.measurementUnit.error')
@@ -704,7 +702,8 @@ export function ItemForm({
       measurementUnitError ||
       amountPerPackageError ||
       consumeAmountError ||
-      descriptionError
+      descriptionError ||
+      linksError
     )
   const isSubmitDisabled =
     hasFieldError ||
@@ -754,22 +753,6 @@ export function ItemForm({
             {...nameSuggestions}
           />
 
-          <div>
-            <Label htmlFor="wikidataUrl">
-              {t('items.info.wikidataUrl.label')}
-            </Label>
-            <Input
-              id="wikidataUrl"
-              readOnly={readOnly}
-              type="url"
-              inputMode="url"
-              value={wikidataUrl}
-              placeholder={t('items.info.wikidataUrl.placeholder')}
-              onChange={(e) => setWikidataUrl(e.target.value)}
-              error={wikidataUrlError}
-            />
-          </div>
-
           {/* The description (notes design D5, D6): over 1000 characters
               shows the error and turns Save off (`descriptionError` below).
               An old note longer than 1000 is kept until the person changes
@@ -781,6 +764,17 @@ export function ItemForm({
             onChange={setDescription}
             readOnly={readOnly}
             readOnlyHint={false}
+          />
+
+          {/* The links (catalog templates plan task L2.4), after the
+              description: the source of a name or a nutrient amount. The
+              kind is read from each address */}
+          <LinksField
+            id="links"
+            entity="item"
+            value={links}
+            onChange={setLinks}
+            readOnly={readOnly}
           />
 
           {/* Stock SETTINGS — global to the item. How it is packaged,

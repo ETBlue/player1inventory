@@ -1536,6 +1536,7 @@ describe('Item stock tab', () => {
       // here reads it: the item carries no tags. `userId` sat beside it until
       // issue #359 dropped that field from every web document.
       tagIds: [],
+      links: [],
       targetUnit: 'package',
       consumeAmount: 1,
       consumable: true,
@@ -1601,6 +1602,7 @@ describe('Item stock tab', () => {
       // here reads it: the item carries no tags. `userId` sat beside it until
       // issue #359 dropped that field from every web document.
       tagIds: [],
+      links: [],
       targetUnit: 'package',
       consumeAmount: 1,
       consumable: true,
@@ -1657,6 +1659,7 @@ describe('Item stock tab', () => {
       // here reads it: the item carries no tags. `userId` sat beside it until
       // issue #359 dropped that field from every web document.
       tagIds: [],
+      links: [],
       packageUnit: 'bottle',
       targetUnit: 'package',
       consumeAmount: 1,
@@ -1838,6 +1841,7 @@ describe('Item stock tab', () => {
         packageUnitNames: [{ lang: 'en', value: 'bottle' }],
         measurementUnitNames: [],
         tagIds: [],
+        links: [],
         packageUnit: 'bottle',
         targetUnit: 'package',
         consumeAmount: 1,
@@ -1891,6 +1895,7 @@ describe('Item stock tab', () => {
         packageUnitNames: [{ lang: 'en', value: 'bottle' }],
         measurementUnitNames: [],
         tagIds: [],
+        links: [],
         packageUnit: 'bottle',
         targetUnit: 'package',
         consumeAmount: 1,
@@ -2100,6 +2105,7 @@ describe('Item stock tab', () => {
         // here reads it: the item carries no tags. `userId` sat beside it until
         // issue #359 dropped that field from every web document.
         tagIds: [],
+        links: [],
         packageUnit: 'bottle',
         targetUnit: 'package',
         consumeAmount: 1,

@@ -137,6 +137,8 @@ const tag = (id: string, name: string) => ({
 const vendor = (id: string, name: string) => ({
   __typename: 'Vendor' as const,
   description: null,
+  // `GetVendors` selects it since catalog templates plan PR L2
+  links: [],
   id,
   name,
   names: cloudNames(name),

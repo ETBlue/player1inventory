@@ -304,7 +304,16 @@ All six PRs are deployed (the last ones in release #476).
   mirror together (the first link whose kind, given or read from the host, is `wikidata`).
   A write with only `wikidataUrl` (an old bundle or backup) replaces only the Wikidata
   links of the STORED list, so it must read that list first (`readStoredItemNames`,
-  `storedItemLinksOf`). Migration `20261214000000_add_links`.
+  `storedItemLinksOf`). Migration `20261214000000_add_links`. The list rule for a
+  `wikidataUrl`-only write is `linksWithWikidataUrl` (`@p1i/types`, since PR L2), shared with
+  the local writers; `storedLinksOf` moved to `@p1i/types` too.
+- **Links on the web** (plan PR L2): Dexie v25 copies `wikidataUrl` into `links`
+  (`apps/web/src/db/CLAUDE.md`, *v25*); the item and vendor Info tabs show `LinksField`
+  (`components/shared/`); the web documents select `links`, never the item's `wikidataUrl`,
+  and the web never SENDS `wikidataUrl` (so PR L3 can drop the field). Backups write `links`
+  on every item and vendor; an old file's item `wikidataUrl` imports as a one-link list, and
+  a broken link is dropped and counted on the import card, never refusing the file
+  (`lib/linkBackup.ts`).
 - **Nutrients and effects** (catalog templates plan PRs N1a, N1b; design 10.2 to 10.7). The
   BUILT-IN rows are code in `@p1i/types` (`packages/types/src/reference/`), never database
   rows. A household adds four tables (`ReferenceOverride`, own `Nutrient`, `Effect`,

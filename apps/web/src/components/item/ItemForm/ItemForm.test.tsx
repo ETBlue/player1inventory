@@ -228,15 +228,15 @@ describe('ItemForm — a line above a section heading only after content', () =>
   })
 })
 
-describe('ItemForm — info fields (wikidataUrl, description)', () => {
-  it('renders the wikidataUrl and description fields in the info section', () => {
+describe('ItemForm — info fields (links, description)', () => {
+  it('renders the links and description fields in the info section', () => {
     // Given an ItemForm rendering the info section
     render(<ItemForm onSubmit={vi.fn()} sections={['info']} />)
 
-    // Then the new info fields are shown
-    expect(
-      screen.getByRole('textbox', { name: /wikidata/i }),
-    ).toBeInTheDocument()
+    // Then the info fields are shown (catalog templates plan PR L2: Links
+    // replaced the one Wikidata URL field)
+    expect(screen.getByRole('group', { name: 'Links' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /wikidata/i })).toBeNull()
     expect(
       screen.getByRole('textbox', { name: /^description$/i }),
     ).toBeInTheDocument()
@@ -258,30 +258,40 @@ describe('ItemForm — info fields (wikidataUrl, description)', () => {
     expect(screen.queryByLabelText(/^package unit$/i)).not.toBeInTheDocument()
   })
 
-  it('allows an empty wikidataUrl without showing a validation error', () => {
-    // Given an info form with no wikidataUrl
-    render(<ItemForm onSubmit={vi.fn()} sections={['info']} />)
+  it('allows an empty link row without showing a validation error', async () => {
+    // Given an info form with an empty link row
+    const user = userEvent.setup()
+    render(
+      <ItemForm onSubmit={vi.fn()} initialValues={{ names: { en: 'Milk' } }} />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
 
-    // Then no wikidata validation error is shown
-    expect(screen.queryByText(/valid http\(s\)/i)).not.toBeInTheDocument()
+    // Then no link error is shown, and Save stays on (the row is dropped)
+    expect(screen.queryByText(/https:\/\//)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save/i })).not.toBeDisabled()
   })
 
-  it('flags a malformed wikidataUrl but keeps submit available', async () => {
+  it('user sees an http:// link refused, and Save is off until it is fixed', async () => {
     // Given an info form
     const user = userEvent.setup()
     render(
       <ItemForm onSubmit={vi.fn()} initialValues={{ names: { en: 'Milk' } }} />,
     )
 
-    // When user types a malformed URL
-    await user.type(
-      screen.getByRole('textbox', { name: /wikidata/i }),
-      'not-a-url',
-    )
+    // When user adds a link and types an http:// address
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    const link = screen.getByRole('textbox', { name: 'Link 1' })
+    await user.type(link, 'http://www.wikidata.org/wiki/Q8495')
 
-    // Then a non-blocking validation message is shown
-    expect(screen.getByText(/valid http\(s\)/i)).toBeInTheDocument()
-    // And the submit button is still enabled (validation is non-blocking)
+    // Then the error shows and Save is off (the server would refuse it)
+    expect(
+      screen.getByText('Enter a full address that starts with https://'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
+
+    // When the address is fixed, Save is on again
+    await user.clear(link)
+    await user.type(link, 'https://www.wikidata.org/wiki/Q8495')
     expect(screen.getByRole('button', { name: /save/i })).not.toBeDisabled()
   })
 
@@ -316,25 +326,51 @@ describe('ItemForm — info fields (wikidataUrl, description)', () => {
     )
   })
 
-  it('includes a valid wikidataUrl in the submit payload', async () => {
+  it('includes the links in the submit payload', async () => {
     // Given a create-mode info form
     const user = userEvent.setup()
     const handleSubmit = submitSpy()
     render(<ItemForm onSubmit={handleSubmit} sections={['info']} />)
 
-    // When user fills name and a valid wikidataUrl
+    // When user fills name and adds a link
     await user.type(screen.getByRole('textbox', { name: /^name$/i }), 'Milk')
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
     await user.type(
-      screen.getByRole('textbox', { name: /wikidata/i }),
+      screen.getByRole('textbox', { name: 'Link 1' }),
       'https://www.wikidata.org/wiki/Q8495',
     )
 
-    // Then the submit payload carries the wikidataUrl
+    // Then the submit payload carries the link
     await user.click(screen.getByRole('button', { name: /save/i }))
     expect(handleSubmit).toHaveBeenCalledOnce()
-    expect(elementAt(handleSubmit.mock.calls)[0].wikidataUrl).toBe(
-      'https://www.wikidata.org/wiki/Q8495',
+    expect(elementAt(handleSubmit.mock.calls)[0].links).toEqual([
+      { url: 'https://www.wikidata.org/wiki/Q8495' },
+    ])
+  })
+
+  it('a link edit makes the form dirty, and removing it again makes it clean', async () => {
+    // Given an edit form with one link
+    const user = userEvent.setup()
+    const handleDirtyChange = vi.fn()
+    render(
+      <ItemForm
+        initialValues={{
+          names: { en: 'Milk' },
+          links: [{ url: 'https://www.wikidata.org/wiki/Q8495' }],
+        }}
+        sections={['info']}
+        onSubmit={vi.fn()}
+        onDirtyChange={handleDirtyChange}
+      />,
     )
+
+    // When the person adds a link, the form is dirty
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    expect(handleDirtyChange).toHaveBeenLastCalledWith(true)
+
+    // When they remove it again, the form is clean
+    await user.click(screen.getByRole('button', { name: 'Remove link 2' }))
+    expect(handleDirtyChange).toHaveBeenLastCalledWith(false)
   })
 })
 
@@ -1527,6 +1563,7 @@ describe('ItemForm — readOnly (households H5 task F.5)', () => {
         readOnly
         initialValues={{
           names: { en: 'Flour' },
+          links: [{ url: 'https://www.wikidata.org/wiki/Q36465' }],
           targetUnit: 'measurement',
           measurementUnitNames: { en: 'g' },
           amountPerPackage: 500,
@@ -1539,7 +1576,7 @@ describe('ItemForm — readOnly (households H5 task F.5)', () => {
     // Then each text field is readOnly, not disabled (it can be copied)
     for (const id of [
       'name',
-      'wikidataUrl',
+      'links-1',
       'description',
       'packageUnit',
       'consumeAmount',

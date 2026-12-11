@@ -15,6 +15,7 @@ import {
 } from '../../helpers/backupAssertions'
 import { readRows } from '../../helpers/locationSeed'
 import { ItemPage } from '../../pages/ItemPage'
+import { LinksField } from '../../pages/LinksField'
 import { PantryPage } from '../../pages/PantryPage'
 import { SettingsPage } from '../../pages/SettingsPage'
 import { ShoppingPage } from '../../pages/ShoppingPage'
@@ -370,6 +371,76 @@ test('user does not see epoch date (1970-01-01) after importing item with null d
 
   // Then: no "1970" text appears anywhere on the page (epoch date regression guard)
   await expect(page.getByText('1970', { exact: false })).toHaveCount(0)
+})
+
+// Catalog templates plan PR L2 (design 5.2, owner answer Q7): an old backup's
+// item `wikidataUrl` becomes a link; an http:// one is dropped and counted, and
+// the file is still imported.
+test("user can import an old backup: an item's Wikidata URL becomes a link, an http:// one is left out", async ({
+  page,
+}) => {
+  const settings = new SettingsPage(page)
+  const links = new LinksField(page)
+  const item = (id: string, name: string, wikidataUrl: string) => ({
+    id,
+    name,
+    tagIds: [],
+    targetUnit: 'package',
+    targetQuantity: 1,
+    refillThreshold: 0,
+    packedQuantity: 1,
+    unpackedQuantity: 0,
+    consumeAmount: 1,
+    wikidataUrl,
+    createdAt: '2026-03-25T00:00:00.000Z',
+    updatedAt: '2026-03-25T00:00:00.000Z',
+  })
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    tagTypes: [],
+    tags: [],
+    vendors: [],
+    items: [
+      item(
+        'cccccccc-0000-0000-0000-000000000001',
+        'Milk',
+        'https://www.wikidata.org/wiki/Q8495',
+      ),
+      item(
+        'cccccccc-0000-0000-0000-000000000002',
+        'Rice',
+        'http://www.wikidata.org/wiki/Q5090',
+      ),
+    ],
+    recipes: [],
+    inventoryLogs: [],
+    shoppingCarts: [],
+    cartItems: [],
+  }
+  const tmpFile = path.join(os.tmpdir(), 'p1i-old-wikidata-links.json')
+  fs.writeFileSync(tmpFile, JSON.stringify(payload))
+
+  // When: the old backup is imported
+  await settings.navigateTo()
+  await settings.triggerImport(tmpFile)
+  await settings.waitForImportDone('local')
+
+  // Then: the card says one link was left out
+  await expect(
+    page.getByText(
+      '1 link was not imported, because it is not an https:// link or has no kind.',
+    ),
+  ).toBeVisible()
+
+  // And Milk's Info tab shows its Wikidata URL as its one link
+  await page.goto('/items/cccccccc-0000-0000-0000-000000000001')
+  await expect(links.getLinkInput(1)).toHaveValue(
+    'https://www.wikidata.org/wiki/Q8495',
+  )
+  // And Rice has no link
+  await page.goto('/items/cccccccc-0000-0000-0000-000000000002')
+  await expect(links.getField().getByText('No links yet.')).toBeVisible()
 })
 
 test('user importing a cloud backup into local mode gets exactly one default location', async ({
