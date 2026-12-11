@@ -142,12 +142,16 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
   afterEach(() => resetRole())
 
   it('user can add a location note on the Pantry list', async () => {
-    // Given the Pantry list with no note yet
+    // Given the Pantry list with no note yet: the button is an outline,
+    // named "empty"
     await stockItem('Milk')
     renderAt('/')
 
     // When the user opens the notes and writes the location note
-    const { user, panel } = await openNotes('Notes')
+    const { user, panel } = await openNotes('Notes, empty')
+    expect(
+      screen.getByRole('button', { name: 'Notes, empty' }),
+    ).toHaveAttribute('data-note-state', 'empty')
     await user.click(within(panel).getByRole('button', { name: 'Add a note' }))
     await user.type(
       within(panel).getByLabelText('Add a note'),
@@ -171,6 +175,17 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
     expect(rows).toMatchObject([
       { locationId: HOME, targetKey: 'location', text: 'Fridge is full' },
     ])
+    // And the button is filled now, and its name drops "empty" (queried
+    // again on each try: the notes query reads again after the save, and on
+    // a busy machine the button can still say "Notes, empty" for a moment)
+    await waitFor(
+      () =>
+        expect(screen.getByRole('button', { name: 'Notes' })).toHaveAttribute(
+          'data-note-state',
+          'filled',
+        ),
+      APP_LOAD_WAIT,
+    )
   })
 
   it('user sees the location note and the vendor note in the Pantry vendor view, and no other place', async () => {
@@ -406,7 +421,7 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
     // Given the notes open at Home, with a draft typed
     await stockItem('Milk')
     renderAt('/')
-    const { user, panel } = await openNotes('Notes')
+    const { user, panel } = await openNotes('Notes, empty')
     await user.click(within(panel).getByRole('button', { name: 'Add a note' }))
     await user.type(within(panel).getByLabelText('Add a note'), 'Typed at home')
 

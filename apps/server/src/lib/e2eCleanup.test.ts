@@ -14,13 +14,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 //   user ids as a BOUND value, never as text in the SQL. No `$transaction`
 //   and no `deleteMany` (E2E speed plan, task S.2: one round trip instead of
 //   about 25).
-// - Each of the 24 counts the function returns lands under its own key, in
+// - Each of the 30 counts the function returns lands under its own key, in
 //   the order of `CLEANUP_MODEL_KEYS`. A missing or wrong key is a 500 that
 //   names the key.
 // - `forgetSeenToday` runs once per user, only AFTER the query has resolved,
 //   and not when it throws.
-// - The SQL text: the 24 `DELETE FROM "<Model>"` statements are exactly the
-//   24 models, in the order the route must delete them, each once, and each
+// - The SQL text: the 30 `DELETE FROM "<Model>"` statements are exactly the
+//   30 models, in the order the route must delete them, each once, and each
 //   writes its own count key in the same statement (no `GET DIAGNOSTICS`). The owner read asks for `owner` rows
 //   only. The exact WHERE text of each statement is checked in
 //   resolvers/purge-coverage.test.ts.
@@ -37,14 +37,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const shared = vi.hoisted(() => ({
   /** Every call this file sees, in order: `query`, `resolved`, `forget:<id>`. */
   events: [] as string[],
-  /** The 24 Prisma client names, in the order the route must delete them. */
+  /** The 30 Prisma client names, in the order the route must delete them. */
   MODELS: [
     'inventoryLog',
     'locationNote',
     'cartItem',
     'cart',
+    'nameSuggestion',
     'itemTag',
     'itemVendor',
+    'itemNutrient',
     'recipeItem',
     'itemStock',
     'item',
@@ -53,6 +55,10 @@ const shared = vi.hoisted(() => ({
     'vendor',
     'recipe',
     'shelf',
+    'nutrientEffect',
+    'referenceOverride',
+    'nutrient',
+    'effect',
     'locationMember',
     'locationPreference',
     'location',
@@ -66,7 +72,7 @@ const shared = vi.hoisted(() => ({
   ] as const,
   /** `CLEANUP_MODEL_KEYS`, copied in `beforeEach` (the factory runs before the import). */
   keys: [] as string[],
-  /** What the fake `$queryRaw` answers. `undefined` means: the 24 counts. */
+  /** What the fake `$queryRaw` answers. `undefined` means: the 30 counts. */
   answer: undefined as unknown,
   /** Lets a test hold the query open, to check what runs before it finishes. */
   queryGate: null as Promise<void> | null,
@@ -256,8 +262,18 @@ describe('e2eCleanupHandler', () => {
     // sorts its keys by length, so the database's order is not this one.
     const body = res.body as { deleted: Record<string, number> }
     expect(Object.keys(body.deleted)).toEqual([...CLEANUP_MODEL_KEYS])
-    expect(CLEANUP_MODEL_KEYS).toHaveLength(24)
-    expect(CLEANUP_MODEL_KEYS[23]).toBe('users')
+    expect(CLEANUP_MODEL_KEYS).toHaveLength(30)
+    expect(CLEANUP_MODEL_KEYS[29]).toBe('users')
+    // The item nutrients go right after the item vendors, through their item
+    // (catalog templates plan PR N1b): before "Item" and before "Nutrient".
+    expect(CLEANUP_MODEL_KEYS.indexOf('itemNutrients')).toBe(
+      CLEANUP_MODEL_KEYS.indexOf('itemVendors') + 1,
+    )
+    // The four household reference models go after the shelves, links first,
+    // in the order of design 10.6.
+    expect(
+      CLEANUP_MODEL_KEYS.slice(CLEANUP_MODEL_KEYS.indexOf('shelves') + 1).slice(0, 4),
+    ).toEqual(['nutrientEffects', 'referenceOverrides', 'nutrients', 'effects'])
     // The note key sits right after the logs, the same place as its delete
     // (notes plan PR 2): before every table a note has a foreign key to.
     expect(CLEANUP_MODEL_KEYS.indexOf('locationNotes')).toBe(1)
@@ -417,7 +433,7 @@ describe('the allE2eUsers form (E2E speed plan, task S.3)', () => {
     expect(query.values).toEqual([])
     expect(prisma.$transaction).not.toHaveBeenCalled()
 
-    // And the answer carries the 24 counts, in order, and the ids
+    // And the answer carries the 30 counts, in order, and the ids
     expect(res.statusCode).toBe(200)
     expect(res.body).toEqual({
       ok: true,
@@ -523,7 +539,7 @@ describe('the SQL function text (E2E_CLEANUP_FUNCTION_SQL)', () => {
     for (const sql of E2E_CLEANUP_INSTALL_SQL) expect(sql).toContain('LANGUAGE plpgsql')
   })
 
-  it('writes the 24 deletes once: the two entry functions delete nothing themselves', () => {
+  it('writes the 30 deletes once: the two entry functions delete nothing themselves', () => {
     // Each entry function chooses the users and the households, then calls
     // e2e_cleanup_rows. A DELETE in one of them would be a delete the other
     // does not make.
@@ -537,13 +553,13 @@ describe('the SQL function text (E2E_CLEANUP_FUNCTION_SQL)', () => {
     )
   })
 
-  it('deletes exactly the 24 models, in order, each once, each followed by its own count key', () => {
+  it('deletes exactly the 30 models, in order, each once, each followed by its own count key', () => {
     const deletes = deletesWithKeys(E2E_CLEANUP_ROWS_SQL)
 
     // Every DELETE is in the shape the pattern reads, so none is missed
     const allDeletes = withoutComments(E2E_CLEANUP_ROWS_SQL).match(/DELETE FROM/g) ?? []
-    expect(allDeletes).toHaveLength(24)
-    expect(deletes).toHaveLength(24)
+    expect(allDeletes).toHaveLength(30)
+    expect(deletes).toHaveLength(30)
 
     // Children before parents, User last, and each count under its own key
     expect(deletes).toEqual(
@@ -559,9 +575,9 @@ describe('the SQL function text (E2E_CLEANUP_FUNCTION_SQL)', () => {
     const sql = withoutComments(E2E_CLEANUP_ROWS_SQL)
     expect(withoutComments(E2E_CLEANUP_INSTALL_SQL.join('\n'))).not.toMatch(/GET\s+DIAGNOSTICS/i)
     expect(sql).not.toMatch(/ROW_COUNT/i)
-    // `result` is written only by the 24 delete statements (and its start
+    // `result` is written only by the 30 delete statements (and its start
     // value), so no count can be added apart from its delete.
-    expect(sql.match(/INTO result\b/g)).toHaveLength(24)
+    expect(sql.match(/INTO result\b/g)).toHaveLength(30)
     expect(sql.match(/result :=/g)).toBeNull()
   })
 

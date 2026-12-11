@@ -84,7 +84,11 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
 
     const user = userEvent.setup()
     await user.click(
-      await screen.findByRole('button', { name: 'Notes' }, APP_LOAD_WAIT),
+      await screen.findByRole(
+        'button',
+        { name: 'Notes, empty' },
+        APP_LOAD_WAIT,
+      ),
     )
     const panel = screen.getByRole('region', { name: 'Notes' })
     // The location note first, then the cart note

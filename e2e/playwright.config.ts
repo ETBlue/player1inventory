@@ -190,6 +190,12 @@ const CLOUD_SPECS = [
   '**/item-relations-save.spec.ts',
   // Catalog names in two languages, PR 2 task S.6 (2026-11-29). Cloud only.
   '**/catalog-names-api.spec.ts',
+  // Links on items and vendors, catalog templates plan PR L1 task L1.7
+  // (2026-12-10). Cloud only, no browser.
+  '**/links-api.spec.ts',
+  // Nutrient and effect reads, catalog templates plan PR N1b task N1b.6
+  // (2026-12-10). Cloud only, no browser.
+  '**/nutrients-api.spec.ts',
   // The Consumable rule on filter shelves, PR A task A.6 (2026-12-02). Cloud
   // only, no browser.
   '**/shelf-filter-consumable-api.spec.ts',
@@ -227,6 +233,9 @@ const CLOUD_SPECS = [
   // The read-only /mcp endpoint on real SQL, MCP plan PR 2b (2026-12-07). Cloud
   // only, no browser.
   '**/mcp-shopping-api.spec.ts',
+  // Name suggestions through /mcp and their review on real SQL, catalog
+  // templates plan PR M1 (2026-12-11). Cloud only, no browser.
+  '**/mcp-suggestions-api.spec.ts',
   // The access tokens card in the Account panel, MCP plan PR 3b (2026-12-07).
   // Cloud only: local mode has no tokens.
   '**/account-tokens.spec.ts',
@@ -325,6 +334,10 @@ export default defineConfig({
       // (catalog names PR 2 task S.6); local mode has no server.
       // shelf-filter-consumable-api.spec.ts does the same for the shelf
       // Consumable rule (shelf PR A task A.6).
+      // links-api.spec.ts does the same for item and vendor links (catalog
+      // templates plan PR L1 task L1.7).
+      // nutrients-api.spec.ts does the same for the nutrient and effect
+      // reads (catalog templates plan PR N1b task N1b.6).
       testIgnore: [
         '**/settings/import-export-cloud.spec.ts',
         '**/pwa-offline.spec.ts',
@@ -348,12 +361,15 @@ export default defineConfig({
         '**/household-switch.spec.ts',
         '**/location-sort.spec.ts',
         '**/catalog-names-api.spec.ts',
+        '**/links-api.spec.ts',
+        '**/nutrients-api.spec.ts',
         '**/shelf-filter-consumable-api.spec.ts',
         '**/bulk-update-items-api.spec.ts',
         '**/item-counts-api.spec.ts',
         '**/stock-checked-api.spec.ts',
         '**/access-tokens-api.spec.ts',
         '**/mcp-shopping-api.spec.ts',
+        '**/mcp-suggestions-api.spec.ts',
         '**/account-tokens.spec.ts',
         '**/client-too-old.spec.ts',
       ],

@@ -625,7 +625,16 @@ specs below run against real Postgres.
 ## `cleanup-endpoint.spec.ts` — the behavioural guard on `/e2e/cleanup`
 
 `e2e/tests/cleanup-endpoint.spec.ts` (added 2026-09-25, one cloud test) seeds **one row of
-every model `/e2e/cleanup` deletes** — all 24 since notes plan PR 2 (a location note
+every model `/e2e/cleanup` deletes** — all 30 since catalog templates plan PR M1 (the
+name suggestion is sent through the real MCP tool `suggest_names` with the spec's own token) —
+all 29 since catalog templates plan PR N1c-1 (the
+five reference models `itemNutrients`, `nutrientEffects`, `referenceOverrides`,
+`nutrients` and `effects` are written by their real mutations: `createNutrient`,
+`createEffect`, `setNutrientEffect`, `setReferenceOverride`, `setItemNutrients`; from PR
+N1b to N1c-1 there was no writer, and the spec skipped them in a `NOT_SEEDABLE_UNTIL_N1C`
+list; with the `"ReferenceOverride"` delete made to match nothing, the spec fails with
+`"referenceOverrides":0`, measured 2026-12-11) —
+all 24 since notes plan PR 2 (a location note
 written by the real `setLocationNote` on Home; the count `locationNotes` must be at least 1),
 23 since MCP plan PR 2a (the access token is
 made with the real `createAccessToken` for the user's own household, and the count

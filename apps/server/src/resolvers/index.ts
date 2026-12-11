@@ -18,6 +18,11 @@ import { activityResolvers } from './activity.resolver.js'
 import { ownershipResolvers } from './ownership.resolver.js'
 import { accessTokenResolvers } from './accessToken.resolver.js'
 import { locationNoteResolvers } from './locationNote.resolver.js'
+import { nutrientResolvers } from './nutrient.resolver.js'
+import { referenceResolvers } from './reference.resolver.js'
+import { referenceMergeResolvers } from './referenceMerge.resolver.js'
+import { nutrientImportResolvers } from './nutrientImport.resolver.js'
+import { nameSuggestionResolvers } from './nameSuggestion.resolver.js'
 import { forgetRolesAroundEach } from '../lib/mutationRoleCache.js'
 
 const resolversObject: Resolvers = {
@@ -39,6 +44,10 @@ const resolversObject: Resolvers = {
     ...ownershipResolvers.Query,
     ...accessTokenResolvers.Query,
     ...locationNoteResolvers.Query,
+    // The nutrient and effect reads (catalog templates plan PR N1b).
+    ...nutrientResolvers.Query,
+    // Name suggestions (catalog templates plan PR M1).
+    ...nameSuggestionResolvers.Query,
   },
   // Every root mutation field forgets the role caches before and after it
   // runs (lib/mutationRoleCache.ts), so no resolver has to remember to.
@@ -59,17 +68,26 @@ const resolversObject: Resolvers = {
     ...ownershipResolvers.Mutation,
     ...accessTokenResolvers.Mutation,
     ...locationNoteResolvers.Mutation,
+    // The nutrient and effect writes (catalog templates plan PR N1c-1).
+    ...referenceResolvers.Mutation,
+    // The merges, the tag conversion and the two nutrient imports (PR N1c-2).
+    ...referenceMergeResolvers.Mutation,
+    ...nutrientImportResolvers.Mutation,
+    // Name suggestions (catalog templates plan PR M1).
+    ...nameSuggestionResolvers.Mutation,
   }),
   // `names` as a list of pairs (catalog names in two languages). These are
   // type resolvers, not root fields, so `forgetRolesAroundEach` (which wraps
   // only `Mutation`) does not touch them.
-  Item: itemResolvers.Item,
+  // `Item.nutrients` since catalog templates plan PR N1b.
+  Item: { ...itemResolvers.Item, ...nutrientResolvers.Item },
   TagType: tagResolvers.TagType,
   Tag: tagResolvers.Tag,
   Vendor: vendorResolvers.Vendor,
   Shelf: shelfResolvers.Shelf,
   FilterConfig: shelfResolvers.FilterConfig,
   Recipe: recipeResolvers.Recipe,
+  NameSuggestion: nameSuggestionResolvers.NameSuggestion,
   InventoryLog: inventoryLogResolvers.InventoryLog,
   Cart: cartResolvers.Cart,
   // `addedBy`, `addedAt`, `updatedAt` (2026-12-07, for the MCP `get_carts`).

@@ -2102,6 +2102,8 @@ async function assertHouseholdLock(): Promise<void> {
         await tx.itemTag.deleteMany({ where: { item: { householdId } } })
         // `await tx.itemVendor.deleteMany({ where: { item: { householdId } } })`
         await tx.itemVendor.deleteMany({ where: { item: { householdId } } })
+        // `await tx.itemNutrient.deleteMany({ where: { item: { householdId } } })` (catalog templates plan PR N1b)
+        await tx.itemNutrient.deleteMany({ where: { item: { householdId } } })
         // `await tx.itemStock.deleteMany({ where: { location: { householdId } } })`
         await tx.itemStock.deleteMany({ where: { location: { householdId } } })
         // `await tx.item.deleteMany({ where: { householdId } })`
@@ -2114,6 +2116,11 @@ async function assertHouseholdLock(): Promise<void> {
         await tx.vendor.deleteMany({ where: { householdId } })
         // `await tx.shelf.deleteMany({ where: { householdId } })`
         await tx.shelf.deleteMany({ where: { householdId } })
+        // The four household reference deletes (catalog templates plan PR N1b)
+        await tx.nutrientEffect.deleteMany({ where: { householdId } })
+        await tx.referenceOverride.deleteMany({ where: { householdId } })
+        await tx.nutrient.deleteMany({ where: { householdId } })
+        await tx.effect.deleteMany({ where: { householdId } })
         // `await tx.location.deleteMany({ where: { householdId } })`
         const { count: locationsDeleted } = await tx.location.deleteMany({
           where: { householdId },
@@ -2173,6 +2180,9 @@ const CART_ITEM_TIMES_MIGRATION = '20261210000000_cart_item_times'
 const DESCRIPTIONS_MIGRATION = '20261211000000_add_descriptions'
 const LOCATION_NOTES_MIGRATION = '20261212000000_add_location_notes'
 const DROP_ITEM_NOTE_MIGRATION = '20261213000000_drop_item_note'
+const LINKS_MIGRATION = '20261214000000_add_links'
+const REFERENCE_MODELS_MIGRATION = '20261215000000_add_reference_models'
+const NAME_SUGGESTIONS_MIGRATION = '20261217000000_add_name_suggestions'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -2708,8 +2718,13 @@ async function assertHouseholdInvites(): Promise<void> {
   await prisma.$executeRaw`DELETE FROM "User" WHERE "id" LIKE 'hi-%'`
 }
 
-// The 19 values of "ActivityAction", in the order the migration creates them
-// (households H6, decision T51). The H6b values are in it from the start.
+// The values of "ActivityAction", in the order the migrations create them:
+// the 19 of households H6 (decision T51; the H6b values are in it from the
+// start), then the 3 of catalog templates plan PR N1c-1 (#606, migration
+// 20261216000000_add_reference_activity), then NAMES_FILLED of plan PR M1
+// (#608, migration 20261217000000_add_name_suggestions): 23 in all. Until
+// 2026-12-11 this list held only the 19, so a run on a database with N1c-1
+// stopped here; plan PR N1d added NAMES_FILLED for the same reason.
 const ACTIVITY_ACTIONS = [
   'LOCATION_ROLE_SET',
   'LOCATION_ROLE_REMOVED',
@@ -2730,7 +2745,16 @@ const ACTIVITY_ACTIONS = [
   'OWNERSHIP_ACCEPTED',
   'HANDOVER_STARTED',
   'ACCOUNT_DELETED',
+  // add_reference_activity (catalog templates plan PR N1c-1)
+  'REFERENCE_OVERRIDDEN',
+  'REFERENCE_RESTORED',
+  'NUTRIENTS_CONVERTED',
+  // add_name_suggestions (catalog templates plan PR M1)
+  'NAMES_FILLED',
 ] as const
+
+/** The values migration 20261216000000_add_reference_activity adds. */
+const REFERENCE_ACTIVITY_ACTIONS = ['REFERENCE_OVERRIDDEN', 'REFERENCE_RESTORED', 'NUTRIENTS_CONVERTED'] as const
 
 // add_household_activity (households H6, task J.1, decision T46). Written on
 // 2026-11-20 and NOT run yet when it was written: no subagent may reach a
@@ -2774,7 +2798,7 @@ async function assertHouseholdActivity(): Promise<void> {
     `"HouseholdActivity"."action" is of the type "ActivityAction" (read: ${actionType[0]?.udt_name ?? 'column missing'})`,
   )
 
-  // ── 2. The enum holds the 19 values of decision T51, in order ──
+  // ── 2. The enum holds the values of decision T51, of N1c-1 and of M1, in order ──
   const enumValues = await prisma.$queryRaw<{ value: string }[]>`
     SELECT e.enumlabel::text AS value
     FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
@@ -2783,7 +2807,7 @@ async function assertHouseholdActivity(): Promise<void> {
   `
   assert(
     enumValues.map((v) => v.value).join(',') === ACTIVITY_ACTIONS.join(','),
-    `"ActivityAction" holds exactly the ${ACTIVITY_ACTIONS.length} values of decision T51, H6b's included (read: ${enumValues.map((v) => v.value).join(', ') || 'no type'})`,
+    `"ActivityAction" holds exactly the ${ACTIVITY_ACTIONS.length} values: decision T51 (H6b's included), add_reference_activity and add_name_suggestions (read: ${enumValues.map((v) => v.value).join(', ') || 'no type'})`,
   )
 
   // ── 3. Foreign keys: ONE, on "householdId", to "Household", CASCADE ──
@@ -4439,6 +4463,97 @@ async function assertItemNoteDropped(notesBefore: ReadonlyMap<string, string | n
   )
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// add_links (catalog templates plan PR L1, task L1.2)
+// ══════════════════════════════════════════════════════════════════════
+//
+// "links" JSONB NOT NULL DEFAULT '[]' on "Item" and "Vendor", ONE backfill
+// (an item's "wikidataUrl" becomes its one link, trimmed; a blank gives
+// none), and a guard (design 2026-12-10, 5.3 step S1). The four seeded items
+// cover the backfill's WHERE: a URL, a URL with white space around it, a
+// blank, and NULL.
+const LINKS_ITEM_URL = 'item-links-url'
+const LINKS_ITEM_PADDED = 'item-links-padded'
+const LINKS_ITEM_BLANK = 'item-links-blank'
+const LINKS_ITEM_NULL = 'item-links-null'
+const LINKS_WIKIDATA = 'https://www.wikidata.org/wiki/Q8495'
+
+// Runs BEFORE the last deploy. Raw SQL only: the Prisma client is built on
+// the final schema, so `prisma.item.create` would name "links" in its
+// INSERT and fail with P2022 on a table that does not have it yet.
+async function seedItemLinks(): Promise<void> {
+  console.log('Seeding items for the add_links backfill...')
+  const household = await prisma.household.findFirstOrThrow({
+    where: { ownerId: 'user-a' },
+    select: { id: true },
+  })
+  await prisma.$executeRaw`
+    INSERT INTO "Item" ("id","name","wikidataUrl","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt") VALUES
+      (${LINKS_ITEM_URL}, 'Links url', ${LINKS_WIKIDATA}, 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      (${LINKS_ITEM_PADDED}, 'Links padded', ${`  ${LINKS_WIKIDATA}\n`}, 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      (${LINKS_ITEM_BLANK}, 'Links blank', '   ', 'package', 1, 'disabled', ${household.id}, NOW(), NOW()),
+      (${LINKS_ITEM_NULL}, 'Links none', NULL, 'package', 1, 'disabled', ${household.id}, NOW(), NOW())
+  `
+}
+
+// Runs after the last deploy, before any later block writes an item.
+async function assertItemLinks(): Promise<void> {
+  console.log('add_links:')
+
+  // ── 1. The two columns: JSONB, NOT NULL, DEFAULT '[]'; none on "ItemStock" ──
+  for (const table of ['Item', 'Vendor'] as const) {
+    const meta = await columnMetaOf(table, 'links')
+    assert(
+      meta?.dataType === 'jsonb' && meta.isNullable === 'NO',
+      `"${table}"."links" is a NOT NULL jsonb column (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+    )
+    const defaults = await prisma.$queryRaw<{ column_default: string | null }[]>`
+      SELECT column_default::text AS column_default FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name::text = ${table} AND column_name::text = 'links'
+    `
+    assert(
+      (defaults[0]?.column_default ?? '').startsWith("'[]'"),
+      `"${table}"."links" defaults to '[]' (read: ${defaults[0]?.column_default ?? 'none'})`,
+    )
+  }
+  assert(!(await columnNamesOf('ItemStock')).has('links'), '"links" is NOT on "ItemStock"')
+  assert((await columnNamesOf('Item')).has('wikidataUrl'), '"Item"."wikidataUrl" is still there (the mirror)')
+
+  // ── 2. The four seeded items ──
+  const rows = await prisma.$queryRaw<{ id: string; links: unknown }[]>`
+    SELECT "id", "links" FROM "Item"
+    WHERE "id" IN (${LINKS_ITEM_URL}, ${LINKS_ITEM_PADDED}, ${LINKS_ITEM_BLANK}, ${LINKS_ITEM_NULL})
+  `
+  const byId = new Map(rows.map((r) => [r.id, JSON.stringify(r.links)]))
+  const one = JSON.stringify([{ url: LINKS_WIKIDATA }])
+  assert(byId.get(LINKS_ITEM_URL) === one, `an item with a wikidataUrl gets it as its one link (read: ${byId.get(LINKS_ITEM_URL) ?? 'row missing'})`)
+  assert(byId.get(LINKS_ITEM_PADDED) === one, `the URL is trimmed (read: ${byId.get(LINKS_ITEM_PADDED) ?? 'row missing'})`)
+  assert(byId.get(LINKS_ITEM_BLANK) === '[]', `a blank wikidataUrl gives no link (read: ${byId.get(LINKS_ITEM_BLANK) ?? 'row missing'})`)
+  assert(byId.get(LINKS_ITEM_NULL) === '[]', `no wikidataUrl gives no link (read: ${byId.get(LINKS_ITEM_NULL) ?? 'row missing'})`)
+
+  // ── 3. Every item and vendor row: the rule holds ──
+  const wrong = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Item"
+    WHERE "links" <> CASE
+      WHEN "wikidataUrl" IS NOT NULL AND btrim("wikidataUrl", E' \t\n\r') <> ''
+        THEN jsonb_build_array(jsonb_build_object('url', btrim("wikidataUrl", E' \t\n\r')))
+      ELSE '[]'::jsonb END
+  `
+  assert(wrong.length === 0, `every "Item" row's links follow its wikidataUrl (wrong: ${wrong.map((r) => r.id).join(', ') || 'none'})`)
+  const vendors = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Vendor" WHERE "links" <> '[]'::jsonb`
+  const vendorCount = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "Vendor"`
+  assert(
+    (vendorCount[0]?.n ?? 0) > 0 && vendors.length === 0,
+    `every "Vendor" row reads '[]' (vendors: ${vendorCount[0]?.n ?? 0}; not empty: ${vendors.map((r) => r.id).join(', ') || 'none'})`,
+  )
+
+  // ── 4. A NULL is refused (23502) ──
+  const code = await postgresCodeOf(() => prisma.$executeRaw`UPDATE "Item" SET "links" = NULL WHERE "id" = ${LINKS_ITEM_NULL}`)
+  assert(code === '23502', `"Item"."links" refuses NULL with 23502 (read: ${code ?? 'no error'})`)
+
+  await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" LIKE 'item-links-%'`
+}
+
 async function assertAccessTokens(): Promise<void> {
   console.log('add_access_tokens — the shape:')
 
@@ -4784,6 +4899,267 @@ async function assertLocationNotes(): Promise<void> {
   await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'ln-house'`
 }
 
+// ══════════════════════════════════════════════════════════════════════════
+// add_reference_models (catalog templates plan PR N1b, task N1b.1)
+// ══════════════════════════════════════════════════════════════════════════
+//
+// Five new, empty tables, three enums and four hand-written CHECKs. The
+// fakes model the CHECKs and the unique keys (src/test/referenceFake.ts);
+// only this block proves the SQL does the same. Every row it writes has an
+// id starting with "rm-", and it deletes them at the end.
+// add_reference_activity (catalog templates plan PR N1c-1, #606). Only ADD
+// VALUE, so the check is that each of the three values exists, and that a row
+// can use one (the migration itself may not use a new value in its own
+// transaction, so this is the first use).
+async function assertReferenceActivity(): Promise<void> {
+  console.log('add_reference_activity — the three activity actions:')
+  const values = await prisma.$queryRaw<{ value: string }[]>`
+    SELECT e.enumlabel::text AS value
+    FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+    WHERE t.typname = 'ActivityAction'
+  `
+  const have = new Set(values.map((v) => v.value))
+  for (const action of REFERENCE_ACTIVITY_ACTIONS) {
+    assert(have.has(action), `"ActivityAction" has the value ${action}`)
+  }
+  let castError: string | null = null
+  try {
+    await prisma.$queryRaw`SELECT 'NUTRIENTS_CONVERTED'::"ActivityAction"`
+  } catch (err) {
+    castError = err instanceof Error ? err.message : String(err)
+  }
+  assert(castError === null, `'NUTRIENTS_CONVERTED' casts to "ActivityAction" (read: ${castError ?? 'ok'})`)
+}
+
+async function assertReferenceModels(): Promise<void> {
+  console.log('add_reference_models:')
+
+  // ── 1. The tables ──
+  for (const table of ['ReferenceOverride', 'Nutrient', 'Effect', 'NutrientEffect', 'ItemNutrient']) {
+    const columns = await columnNamesOf(table)
+    assert(columns.has('id'), `"${table}" exists (read: ${[...columns].sort().join(', ') || 'no table'})`)
+  }
+
+  // ── Fixture: one household, one item, one own nutrient and effect ──
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","createdAt","updatedAt") VALUES ('rm-house','Reference',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Item" ("id","name","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt")
+    VALUES ('rm-item','Olive oil','package',1,'disabled','rm-house',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Nutrient" ("id","householdId","updatedAt") VALUES ('rm-nut','rm-house',NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Effect" ("id","householdId","updatedAt") VALUES ('rm-eff','rm-house',NOW())
+  `
+
+  // ── 2. The CHECKs refuse with 23514 ──
+  const bothParents = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "Nutrient" ("id","householdId","parentKey","parentId","updatedAt")
+    VALUES ('rm-nut-2','rm-house','omega-3','rm-nut',NOW())
+  `)
+  assert(bothParents === '23514', `an own nutrient with a built-in AND an own parent is refused with 23514 (read: ${bothParents ?? 'no error'})`)
+  const noNutrient = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NutrientEffect" ("id","householdId","effectKey","direction","updatedAt")
+    VALUES ('rm-ne-x','rm-house','inflammation','lowers',NOW())
+  `)
+  assert(noNutrient === '23514', `an own link with no nutrient end is refused with 23514 (read: ${noNutrient ?? 'no error'})`)
+  const twoEffects = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NutrientEffect" ("id","householdId","nutrientKey","effectKey","effectId","direction","updatedAt")
+    VALUES ('rm-ne-y','rm-house','vitamin-c','inflammation','rm-eff','lowers',NOW())
+  `)
+  assert(twoEffects === '23514', `an own link with two effect ends is refused with 23514 (read: ${twoEffects ?? 'no error'})`)
+  const itemBoth = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "ItemNutrient" ("id","itemId","nutrientKey","nutrientId") VALUES ('rm-in-x','rm-item','vitamin-c','rm-nut')
+  `)
+  assert(itemBoth === '23514', `an item nutrient with a key AND an id is refused with 23514 (read: ${itemBoth ?? 'no error'})`)
+
+  // ── 3. One link per nutrient and effect, in each of the four shapes ──
+  await prisma.$executeRaw`
+    INSERT INTO "NutrientEffect" ("id","householdId","nutrientKey","nutrientId","effectKey","effectId","direction","updatedAt") VALUES
+      ('rm-ne-1','rm-house','vitamin-c',NULL,'inflammation',NULL,'lowers',NOW()),
+      ('rm-ne-2','rm-house','vitamin-c',NULL,NULL,'rm-eff','lowers',NOW()),
+      ('rm-ne-3','rm-house',NULL,'rm-nut','inflammation',NULL,'lowers',NOW()),
+      ('rm-ne-4','rm-house',NULL,'rm-nut',NULL,'rm-eff','lowers',NOW())
+  `
+  const shapes = [
+    ['key-key', `'vitamin-c'`, 'NULL', `'inflammation'`, 'NULL'],
+    ['key-id', `'vitamin-c'`, 'NULL', 'NULL', `'rm-eff'`],
+    ['id-key', 'NULL', `'rm-nut'`, `'inflammation'`, 'NULL'],
+    ['id-id', 'NULL', `'rm-nut'`, 'NULL', `'rm-eff'`],
+  ] as const
+  for (const [label, nKey, nId, eKey, eId] of shapes) {
+    const code = await postgresCodeOf(() =>
+      prisma.$executeRawUnsafe(
+        `INSERT INTO "NutrientEffect" ("id","householdId","nutrientKey","nutrientId","effectKey","effectId","direction","updatedAt")
+         VALUES ('rm-ne-dup','rm-house',${nKey},${nId},${eKey},${eId},'raises',NOW())`,
+      ),
+    )
+    assert(code === '23505', `a second ${label} link for the same nutrient and effect is refused with 23505 (read: ${code ?? 'no error'})`)
+  }
+  await prisma.$executeRaw`
+    INSERT INTO "ItemNutrient" ("id","itemId","nutrientKey","nutrientId") VALUES
+      ('rm-in-1','rm-item','vitamin-c',NULL),
+      ('rm-in-2','rm-item',NULL,'rm-nut')
+  `
+  for (const [label, key, id] of [['built-in', `'vitamin-c'`, 'NULL'], ['own', 'NULL', `'rm-nut'`]] as const) {
+    const code = await postgresCodeOf(() =>
+      prisma.$executeRawUnsafe(
+        `INSERT INTO "ItemNutrient" ("id","itemId","nutrientKey","nutrientId") VALUES ('rm-in-dup','rm-item',${key},${id})`,
+      ),
+    )
+    assert(code === '23505', `a second item link to the same ${label} nutrient is refused with 23505 (read: ${code ?? 'no error'})`)
+  }
+  await prisma.$executeRaw`
+    INSERT INTO "ReferenceOverride" ("id","householdId","kind","key","baseRev","updatedById","updatedAt")
+    VALUES ('rm-ro-1','rm-house','nutrient','vitamin-c',1,'rm-user',NOW())
+  `
+  const twoVersions = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "ReferenceOverride" ("id","householdId","kind","key","baseRev","updatedById","updatedAt")
+    VALUES ('rm-ro-2','rm-house','nutrient','vitamin-c',1,'rm-user',NOW())
+  `)
+  assert(twoVersions === '23505', `a second household version of one built-in row is refused with 23505 (read: ${twoVersions ?? 'no error'})`)
+
+  // ── 4. The cascades: an own nutrient takes its links; the household the rest ──
+  await prisma.$executeRaw`DELETE FROM "Nutrient" WHERE "id" = 'rm-nut'`
+  const afterNutrient = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "NutrientEffect" WHERE "id" LIKE 'rm-%'
+    UNION ALL SELECT "id" FROM "ItemNutrient" WHERE "id" LIKE 'rm-%'
+    ORDER BY 1
+  `
+  assert(
+    afterNutrient.map((r) => r.id).join(',') === 'rm-in-1,rm-ne-1,rm-ne-2',
+    `deleting an own nutrient deletes its own links and item links only (read: ${afterNutrient.map((r) => r.id).join(',') || 'none'})`,
+  )
+  await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'rm-house'`
+  const left = await prisma.$queryRaw<{ n: number }[]>`
+    SELECT (
+      (SELECT count(*) FROM "ReferenceOverride" WHERE "id" LIKE 'rm-%') +
+      (SELECT count(*) FROM "Effect" WHERE "id" LIKE 'rm-%') +
+      (SELECT count(*) FROM "NutrientEffect" WHERE "id" LIKE 'rm-%') +
+      (SELECT count(*) FROM "ItemNutrient" WHERE "id" LIKE 'rm-%')
+    )::int AS n
+  `
+  assert((left[0]?.n ?? -1) === 0, `deleting the household deletes every reference row of it (left: ${left[0]?.n ?? 'unknown'})`)
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// add_name_suggestions (catalog templates plan PR M1, task M1.1; checks added
+// in plan PR N1d)
+// ══════════════════════════════════════════════════════════════════════════
+//
+// One new, empty table, three enums, one activity action and one hand-written
+// CHECK. The fake models the CHECK and the unique keys
+// (src/test/nameSuggestionFake.ts); only this block proves the SQL does the
+// same. Every row it writes has an id starting with "ns-", and it deletes them
+// at the end. Written on 2026-12-11 and NOT run when it was written: no
+// subagent may reach a database. The main session runs it with the owner's
+// consent.
+async function assertNameSuggestions(): Promise<void> {
+  console.log('add_name_suggestions:')
+
+  // ── 1. The table and its three enums ──
+  const columns = await columnNamesOf('NameSuggestion')
+  for (const column of ['id', 'householdId', 'itemId', 'nutrientId', 'effectId', 'field', 'lang', 'text', 'source', 'suggestedById', 'state', 'rejectedAt']) {
+    assert(columns.has(column), `"NameSuggestion"."${column}" exists (read: ${[...columns].sort().join(', ') || 'no table'})`)
+  }
+  const enums = await prisma.$queryRaw<{ name: string; value: string }[]>`
+    SELECT t.typname::text AS name, e.enumlabel::text AS value
+    FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+    WHERE t.typname IN ('NameSuggestionField', 'NameSuggestionSource', 'NameSuggestionState')
+    ORDER BY t.typname, e.enumsortorder
+  `
+  const valuesOf = (name: string) => enums.filter((e) => e.name === name).map((e) => e.value).join(',')
+  assert(valuesOf('NameSuggestionField') === 'names,packageUnitNames,measurementUnitNames', `"NameSuggestionField" is names, packageUnitNames, measurementUnitNames (read: ${valuesOf('NameSuggestionField') || 'no type'})`)
+  assert(valuesOf('NameSuggestionSource') === 'mcp,api', `"NameSuggestionSource" is mcp, api (read: ${valuesOf('NameSuggestionSource') || 'no type'})`)
+  assert(valuesOf('NameSuggestionState') === 'pending,rejected', `"NameSuggestionState" is pending, rejected (read: ${valuesOf('NameSuggestionState') || 'no type'})`)
+
+  // ── 2. NAMES_FILLED is an activity action, and a row can use it ──
+  // (The exact list of 23 is checked in assertHouseholdActivity.)
+  let castError: string | null = null
+  try {
+    await prisma.$queryRaw`SELECT 'NAMES_FILLED'::"ActivityAction"`
+  } catch (err) {
+    castError = err instanceof Error ? err.message : String(err)
+  }
+  assert(castError === null, `'NAMES_FILLED' casts to "ActivityAction" (read: ${castError ?? 'ok'})`)
+
+  // ── Fixture: one household, two items, one own nutrient ──
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","createdAt","updatedAt") VALUES ('ns-house','Suggestions',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Item" ("id","name","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt") VALUES
+      ('ns-item','Milk','package',1,'disabled','ns-house',NOW(),NOW()),
+      ('ns-item-2','Rice','package',1,'disabled','ns-house',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Nutrient" ("id","householdId","updatedAt") VALUES ('ns-nut','ns-house',NOW())
+  `
+
+  // ── 3. The CHECK "NameSuggestion_one_target": exactly one target ──
+  const noTarget = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","field","lang","text","source","suggestedById","updatedAt")
+    VALUES ('ns-x','ns-house','names','tw','牛奶','mcp','ns-user',NOW())
+  `)
+  assert(noTarget === '23514', `a suggestion with no target is refused with 23514 (read: ${noTarget ?? 'no error'})`)
+  const twoTargets = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","nutrientId","field","lang","text","source","suggestedById","updatedAt")
+    VALUES ('ns-y','ns-house','ns-item','ns-nut','names','tw','牛奶','mcp','ns-user',NOW())
+  `)
+  assert(twoTargets === '23514', `a suggestion with two targets is refused with 23514 (read: ${twoTargets ?? 'no error'})`)
+  const checks = await prisma.$queryRaw<{ name: string }[]>`
+    SELECT conname::text AS name FROM pg_constraint
+    WHERE conrelid = '"NameSuggestion"'::regclass AND contype = 'c'
+  `
+  assert(
+    checks.some((c) => c.name === 'NameSuggestion_one_target'),
+    `the CHECK is named "NameSuggestion_one_target" (read: ${checks.map((c) => c.name).join(', ') || 'none'})`,
+  )
+
+  // ── 4. The unique key: one suggestion per target, field and language ──
+  await prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","updatedAt") VALUES
+      ('ns-1','ns-house','ns-item','names','tw','牛奶','mcp','ns-user',NOW()),
+      ('ns-2','ns-house','ns-item','names','en','Milk','mcp','ns-user',NOW()),
+      ('ns-3','ns-house','ns-item','packageUnitNames','tw','瓶','mcp','ns-user',NOW()),
+      ('ns-4','ns-house','ns-item-2','names','tw','米','mcp','ns-user',NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","nutrientId","field","lang","text","source","suggestedById","updatedAt")
+    VALUES ('ns-5','ns-house','ns-nut','names','tw','組織胺','mcp','ns-user',NOW())
+  `
+  const sameKey = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","state","rejectedAt","updatedAt")
+    VALUES ('ns-dup','ns-house','ns-item','names','tw','鮮奶','api','ns-user-2','rejected',NOW(),NOW())
+  `)
+  assert(
+    sameKey === '23505',
+    `a second suggestion for the same item, field and language is refused with 23505, even with another text, source, person and state (read: ${sameKey ?? 'no error'})`,
+  )
+
+  // ── 5. The cascades: an item takes its suggestions; the household the rest ──
+  await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" = 'ns-item'`
+  const afterItem = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "NameSuggestion" WHERE "id" LIKE 'ns-%' ORDER BY 1
+  `
+  assert(
+    afterItem.map((r) => r.id).join(',') === 'ns-4,ns-5',
+    `deleting an item deletes its suggestions only (read: ${afterItem.map((r) => r.id).join(',') || 'none'})`,
+  )
+  await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'ns-house'`
+  const left = await prisma.$queryRaw<{ n: number }[]>`
+    SELECT (
+      (SELECT count(*) FROM "NameSuggestion" WHERE "id" LIKE 'ns-%') +
+      (SELECT count(*) FROM "Item" WHERE "id" LIKE 'ns-%') +
+      (SELECT count(*) FROM "Nutrient" WHERE "id" LIKE 'ns-%')
+    )::int AS n
+  `
+  assert((left[0]?.n ?? -1) === 0, `deleting the household deletes every suggestion of it (left: ${left[0]?.n ?? 'unknown'})`)
+}
+
 async function main(): Promise<void> {
   // Self-heal: if a previous run was killed between parking and restoring,
   // recover instead of throwing on the renameSync below.
@@ -4886,6 +5262,12 @@ async function main(): Promise<void> {
     // by assertItemConsumable.
     await seedItemDescriptionBackfill()
 
+    // Items with a "wikidataUrl" (a URL, a padded URL, a blank, none), which
+    // add_links' backfill reads (catalog templates plan PR L1, task L1.2).
+    // Raw SQL only: see the function. Before itemIdsBeforeConsumable, so its
+    // items are also checked by assertItemConsumable.
+    await seedItemLinks()
+
     // The "Item" rows that exist before add_item_consumable, so its check can
     // prove each of them reads true after the deploy.
     itemIdsBeforeLastDeploy = await itemIdsBeforeConsumable()
@@ -4942,6 +5324,11 @@ async function main(): Promise<void> {
   console.log(`Asserting the backfill of ${DESCRIPTIONS_MIGRATION}...`)
   await assertItemDescriptionBackfill(itemNotesBeforeLastDeploy)
 
+  // SEVENTH after the deploy: its "every item row follows its wikidataUrl"
+  // check must run before any later block writes an item.
+  console.log(`Asserting the backfill of ${LINKS_MIGRATION}...`)
+  await assertItemLinks()
+
   console.log(`Asserting, after ${SHARED_CARTS_MIGRATION}...`)
   await assertSharedCarts()
 
@@ -4973,6 +5360,15 @@ async function main(): Promise<void> {
 
   console.log(`Asserting, after ${LOCATION_NOTES_MIGRATION}...`)
   await assertLocationNotes()
+
+  console.log(`Asserting, after ${REFERENCE_MODELS_MIGRATION}...`)
+  await assertReferenceModels()
+
+  // add_reference_activity (catalog templates plan PR N1c-1).
+  await assertReferenceActivity()
+
+  console.log(`Asserting, after ${NAME_SUGGESTIONS_MIGRATION}...`)
+  await assertNameSuggestions()
 
   // ══════════════════════════════════════════════════════════════════════
   // PR 5 — Item's five stock state columns are gone, ItemStock's are not

@@ -102,6 +102,11 @@ vi.mock('../lib/prisma.js', async () => {
   for (const model of ['item', 'tag', 'tagType', 'vendor', 'shelf', 'recipe', 'recipeItem', 'itemTag', 'itemVendor']) {
     recorders[model] = { deleteMany: vi.fn(async () => ({ count: 0 })) }
   }
+  // The reference models (catalog templates plan PR N1b): recorded too, but
+  // not in the catalog lists the tests below assert.
+  for (const model of ['itemNutrient', 'nameSuggestion', 'nutrientEffect', 'referenceOverride', 'nutrient', 'effect']) {
+    recorders[model] = { deleteMany: vi.fn(async () => ({ count: 0 })) }
+  }
   const baseLocation = world.client.location
   const baseHousehold = world.client.household
 

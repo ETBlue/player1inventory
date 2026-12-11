@@ -432,5 +432,15 @@ export * from './longText'
 // local `LocationNote` row.
 export * from './notes'
 
+// The built-in nutrients and effects, the value in force, the effect groups
+// and the nutrient suggestion (catalog templates design 2026-12-10, section 10).
+export * from './reference'
+export * from './effects'
+export * from './nutrientLimits'
+
 // The client version check: the level the web sends and the codes of a refusal.
 export * from './clientApiLevel'
+
+// The link shape and its rules (catalog templates design 2026-12-10, 5.1 and
+// 5.2): `Link`, `LINK_KINDS`, `linkKindOf`, `linkLabel` and `checkLinks`.
+export * from './links'

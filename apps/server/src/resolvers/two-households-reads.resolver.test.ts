@@ -53,6 +53,7 @@ vi.mock('../lib/prisma.js', async () => {
   const { createCartFake } = await import('../test/cartFake.js')
   const { createInventoryLogFake } = await import('../test/inventoryLogFake.js')
   const { createOwnedRowFake } = await import('../test/ownedRowFake.js')
+  const { createReferenceFake } = await import('../test/referenceFake.js')
   const world = createHouseholdWorld()
   const carts = createCartFake()
   const logs = createInventoryLogFake()
@@ -63,13 +64,29 @@ vi.mock('../lib/prisma.js', async () => {
       { id: 'item_a', householdId: 'hh_a', userId: 'user_u', amountPerPackage: null },
       { id: 'item_b', householdId: 'hh_b', userId: 'user_ben', amountPerPackage: null },
     ],
+    // `itemsByEffect` reads the items with their tags and vendors.
+    relations: () => ({ tags: [], vendors: [] }),
   })
+  // One own nutrient in each household (catalog templates plan PR N1b).
+  const nutrients = createOwnedRowFake({
+    model: 'Nutrient',
+    scope: 'householdId',
+    rows: [
+      { id: 'nut_a', householdId: 'hh_a', names: { en: 'Ours' }, description: null, parentKey: null, parentId: null, limits: {}, links: [] },
+      { id: 'nut_b', householdId: 'hh_b', names: { en: 'Theirs' }, description: null, parentKey: null, parentId: null, limits: {}, links: [] },
+    ],
+  })
+  const effects = createOwnedRowFake({ model: 'Effect', scope: 'householdId', rows: [] })
+  const reference = createReferenceFake({ items: () => items.state.rows as { id: string; householdId: string }[] })
   world.extend(
     {
       cart: carts.client.cart,
       cartItem: carts.client.cartItem,
       inventoryLog: logs.client,
       item: { findMany: items.client.findMany },
+      nutrient: nutrients.client,
+      effect: effects.client,
+      ...reference.client,
     },
     [carts.state as unknown as Record<string, unknown>, logs.state as unknown as Record<string, unknown>],
   )
@@ -252,5 +269,31 @@ describe("the two writes read the LOCATION's household, not the caller's", () =>
 
     expect(res.errors).toBeUndefined()
     expect(stockAt('item_b', LOC_B2)).toMatchObject({ targetQuantity: 7, refillThreshold: 3, packedQuantity: 3 })
+  })
+})
+
+// Catalog templates plan PR N1b, task N1b.5: the nutrient reads give the
+// PINNED household's rows only, and `itemsByEffect` gives stock only at a
+// location of that household, even one USER organizes in the other.
+describe('the nutrient reads give one household (catalog templates PR N1b)', () => {
+  it("user in two households sees only the pinned household's own nutrients", async () => {
+    const res = await run(`query { nutrients { ref } }`, {})
+    expect(res.errors).toBeUndefined()
+    const refs = (res.data?.nutrients as { ref: string }[]).map((n) => n.ref)
+    expect(refs).toContain('h:nut_a')
+    expect(refs).not.toContain('h:nut_b')
+  })
+
+  it("user in two households is refused the stock of the other household's location they organize", async () => {
+    const BY_EFFECT = `query Q($locationId: ID) {
+      itemsByEffect(picks: [{ effectRef: "b:inflammation", direction: lowers }], locationId: $locationId) { hiddenCount }
+    }`
+    // A location of the pinned household: answered (item_a has no nutrient)
+    const ok = await run(BY_EFFECT, { locationId: LOC_A1 })
+    expect(ok.errors).toBeUndefined()
+    expect(ok.data?.itemsByEffect).toEqual({ hiddenCount: 1 })
+    // LOC_B1 is hh_b's, and USER organizes it: still FORBIDDEN while pinned to hh_a
+    const res = await run(BY_EFFECT, { locationId: LOC_B1 })
+    expect(res.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
   })
 })

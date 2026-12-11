@@ -72,7 +72,19 @@ vi.mock('./prisma.js', async () => {
   }
 
   const c = () => world.contents.rows
-  function dropBy<K extends 'items' | 'tags' | 'tagTypes' | 'vendors' | 'recipes' | 'shelves'>(key: K) {
+  function dropBy<
+    K extends
+      | 'items'
+      | 'tags'
+      | 'tagTypes'
+      | 'vendors'
+      | 'recipes'
+      | 'shelves'
+      | 'referenceOverrides'
+      | 'nutrients'
+      | 'effects'
+      | 'nutrientEffects',
+  >(key: K) {
     return (householdId: string) => {
       const before = c()[key].length
       ;(c()[key] as { householdId: string }[]) = (c()[key] as { householdId: string }[]).filter(
@@ -106,6 +118,14 @@ vi.mock('./prisma.js', async () => {
     recipe: model('recipe', [], dropBy('recipes')),
     itemTag: model('itemTag', ['item']),
     itemVendor: model('itemVendor', ['item']),
+    // The reference models (catalog templates plan PR N1b)
+    itemNutrient: model('itemNutrient', ['item']),
+    // Name suggestions (catalog templates plan PR M1): no world rows.
+    nameSuggestion: model('nameSuggestion', [], () => 0),
+    nutrientEffect: model('nutrientEffect', [], dropBy('nutrientEffects')),
+    referenceOverride: model('referenceOverride', [], dropBy('referenceOverrides')),
+    nutrient: model('nutrient', [], dropBy('nutrients')),
+    effect: model('effect', [], dropBy('effects')),
     item: model('item', [], dropBy('items')),
     tag: model('tag', [], dropBy('tags')),
     tagType: model('tagType', [], dropBy('tagTypes')),

@@ -15,7 +15,9 @@ interface NoteMarkProps {
 /**
  * The small note icon on a group card or a cart card that has a note at THIS
  * location (notes design 10.2 and 10.7). The icon is hidden from screen
- * readers; a visually hidden "Has a note" says it instead.
+ * readers; a visually hidden "Has a note" says it instead. The icon is
+ * filled, the same as a `NotesButton` with a note (owner request
+ * 2026-12-10). A card with no note shows no mark at all.
  */
 export function NoteMark({ id, className }: NoteMarkProps) {
   const { t } = useTranslation()
@@ -28,7 +30,7 @@ export function NoteMark({ id, className }: NoteMarkProps) {
         className,
       )}
     >
-      <StickyNote aria-hidden="true" className="h-3.5 w-3.5" />
+      <StickyNote aria-hidden="true" className="h-3.5 w-3.5 fill-current" />
       <span className="sr-only">{t('notes.hasNote')}</span>
     </span>
   )

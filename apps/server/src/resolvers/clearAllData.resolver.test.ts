@@ -28,20 +28,26 @@ import { makeStock } from '../test/stockFake.js'
 
 const shared = vi.hoisted(() => ({
   events: [] as string[],
-  /** The twelve models this file only records. */
+  /** The eighteen models this file only records (twelve until catalog templates PR N1b, seventeen until PR M1). */
   RECORDED: [
     'inventoryLog',
     'cartItem',
     'cart',
+    'nameSuggestion',
     'recipeItem',
     'recipe',
     'itemTag',
     'itemVendor',
+    'itemNutrient',
     'item',
     'tag',
     'tagType',
     'vendor',
     'shelf',
+    'nutrientEffect',
+    'referenceOverride',
+    'nutrient',
+    'effect',
   ] as const,
 }))
 const { events } = shared
@@ -149,22 +155,28 @@ async function run(
 const CLEAR = 'mutation { clearAllData }'
 const LOCATIONS = 'query { locations { id name } }'
 
-/** The 15 deletes, in the order `clearAllData` runs them. */
+/** The 21 deletes, in the order `clearAllData` runs them. */
 const DELETE_ORDER = [
   'inventoryLog',
   'locationNote',
   'cartItem',
   'cart',
+  'nameSuggestion',
   'recipeItem',
   'recipe',
   'itemTag',
   'itemVendor',
+  'itemNutrient',
   'itemStock',
   'item',
   'tag',
   'tagType',
   'vendor',
   'shelf',
+  'nutrientEffect',
+  'referenceOverride',
+  'nutrient',
+  'effect',
   'location',
 ] as const
 
@@ -244,15 +256,21 @@ describe('clearAllData clears the household', () => {
       inventoryLog: { where: { location: { householdId: 'hh-1' } } },
       cartItem: { where: { cart: { location: { householdId: 'hh-1' } } } },
       cart: { where: { location: { householdId: 'hh-1' } } },
+      nameSuggestion: { where: { householdId: 'hh-1' } },
       recipeItem: { where: { recipe: { householdId: 'hh-1' } } },
       recipe: { where: { householdId: 'hh-1' } },
       itemTag: { where: { item: { householdId: 'hh-1' } } },
       itemVendor: { where: { item: { householdId: 'hh-1' } } },
+      itemNutrient: { where: { item: { householdId: 'hh-1' } } },
       item: { where: { householdId: 'hh-1' } },
       tag: { where: { householdId: 'hh-1' } },
       tagType: { where: { householdId: 'hh-1' } },
       vendor: { where: { householdId: 'hh-1' } },
       shelf: { where: { householdId: 'hh-1' } },
+      nutrientEffect: { where: { householdId: 'hh-1' } },
+      referenceOverride: { where: { householdId: 'hh-1' } },
+      nutrient: { where: { householdId: 'hh-1' } },
+      effect: { where: { householdId: 'hh-1' } },
     }
     for (const model of shared.RECORDED) {
       expect(recorded[model]?.deleteMany.mock.calls, model).toStrictEqual([[expected[model]]])

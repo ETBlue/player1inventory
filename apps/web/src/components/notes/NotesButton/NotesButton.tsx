@@ -34,6 +34,11 @@ export interface NotesButtonProps {
  * a viewer with no note. The dot says a shown note is new on this device; the
  * label says it too ("Notes, new"), and the dot itself is hidden from screen
  * readers.
+ *
+ * Empty and filled (owner request 2026-12-10): with no note in the panel the
+ * icon is an outline and the name adds "empty" ("Notes, empty"); with a note
+ * the icon is filled. The difference is the shape, not a colour, and the
+ * name says it too. The "new" dot is a separate mark on the corner.
  */
 export function NotesButton({
   canEdit,
@@ -49,12 +54,12 @@ export function NotesButton({
 }: NotesButtonProps) {
   const { t } = useTranslation()
   if (!canEdit && !hasNote) return null
+  // `isNew` needs a shown note, so "empty" and "new" never meet
+  const state = !hasNote ? 'Empty' : isNew ? 'New' : ''
   const label =
     placeName !== undefined
-      ? t(isNew ? 'notes.buttonForNew' : 'notes.buttonFor', {
-          name: placeName,
-        })
-      : t(isNew ? 'notes.buttonNew' : 'notes.button')
+      ? t(`notes.buttonFor${state}`, { name: placeName })
+      : t(`notes.button${state}`)
   return (
     <Button
       ref={ref}
@@ -68,9 +73,10 @@ export function NotesButton({
       aria-expanded={expanded}
       aria-controls={expanded ? controlsId : undefined}
       data-notes-new={isNew ? 'true' : undefined}
+      data-note-state={hasNote ? 'filled' : 'empty'}
       onClick={onClick}
     >
-      <StickyNote />
+      <StickyNote className={cn(hasNote && 'fill-current')} />
       {isNew && (
         <span
           aria-hidden="true"

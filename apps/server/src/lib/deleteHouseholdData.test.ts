@@ -10,8 +10,11 @@ import type { Prisma } from '@prisma/client'
 //
 // ── THE TABLE FAKE ──
 //
-// A small stateful double for the 15 tables the helper deletes (14 until
-// notes plan PR 2 added `locationNote`), with two
+// A small stateful double for the 21 tables the helper deletes (20 until
+// catalog templates plan PR M1 added `nameSuggestion`; 14 until
+// notes plan PR 2 added `locationNote`; 15 until catalog templates plan PR
+// N1b added `itemNutrient`, `nutrientEffect`, `referenceOverride`,
+// `nutrient` and `effect`), with two
 // households of the same shape. It models what decides the result in
 // Postgres:
 //
@@ -56,6 +59,12 @@ const TABLES = [
   'recipe',
   'recipeItem',
   'shelf',
+  'itemNutrient',
+  'nutrientEffect',
+  'referenceOverride',
+  'nutrient',
+  'effect',
+  'nameSuggestion',
 ] as const
 type Table = (typeof TABLES)[number]
 
@@ -82,7 +91,16 @@ const CASCADES: Partial<Record<Table, { table: Table; column: string }[]>> = {
     { table: 'itemTag', column: 'itemId' },
     { table: 'itemVendor', column: 'itemId' },
     { table: 'recipeItem', column: 'itemId' },
+    { table: 'itemNutrient', column: 'itemId' },
+    { table: 'nameSuggestion', column: 'itemId' },
   ],
+  // Catalog templates plan PR N1b: an own nutrient takes its item links and
+  // its effect links; an own effect its nutrient links.
+  nutrient: [
+    { table: 'itemNutrient', column: 'nutrientId' },
+    { table: 'nutrientEffect', column: 'nutrientId' },
+  ],
+  effect: [{ table: 'nutrientEffect', column: 'effectId' }],
   tag: [{ table: 'itemTag', column: 'tagId' }],
   vendor: [
     { table: 'itemVendor', column: 'vendorId' },
@@ -128,6 +146,16 @@ function seedTables(): Record<Table, Row[]> {
       { id: `note-loc-${n}`, locationId: `loc-a${n}` },
       { id: `note-vendor-${n}`, locationId: `loc-b${n}`, vendorId: `vendor-${n}` },
     )
+    // The reference rows (catalog templates plan PR N1b): one household
+    // version, one own nutrient and effect, an own link between them, and an
+    // item linked to a BUILT-IN key (no foreign key, so no cascade reaches it).
+    rows.referenceOverride.push({ id: `ro-${n}`, householdId: h })
+    rows.nutrient.push({ id: `nut-${n}`, householdId: h })
+    rows.effect.push({ id: `eff-${n}`, householdId: h })
+    rows.nutrientEffect.push({ id: `ne-${n}`, householdId: h, nutrientId: `nut-${n}`, effectId: `eff-${n}` })
+    rows.itemNutrient.push({ id: `in-${n}`, itemId: `item-${n}`, nutrientKey: 'vitamin-c' })
+    // A name suggestion for the item (catalog templates plan PR M1).
+    rows.nameSuggestion.push({ id: `ns-${n}`, householdId: h, itemId: `item-${n}` })
   }
   return rows
 }
@@ -228,16 +256,22 @@ describe('deleteHouseholdData (households H6 task J.4, decision T64)', () => {
       'locationNote',
       'cartItem',
       'cart',
+      'nameSuggestion',
       'recipeItem',
       'recipe',
       'itemTag',
       'itemVendor',
+      'itemNutrient',
       'itemStock',
       'item',
       'tag',
       'tagType',
       'vendor',
       'shelf',
+      'nutrientEffect',
+      'referenceOverride',
+      'nutrient',
+      'effect',
       'location',
     ])
   })

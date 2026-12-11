@@ -3,15 +3,28 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './NotesButton.stories'
 
-const { NoNoteParticipant, NewNote, ViewerWithNote, RecipeCard } =
-  composeStories(stories)
+const {
+  NoNoteParticipant,
+  WithNote,
+  NewNote,
+  ViewerWithNote,
+  RecipeCardEmpty,
+  RecipeCard,
+} = composeStories(stories)
 
 describe('NotesButton stories smoke tests', () => {
-  it('NoNoteParticipant shows a closed Notes button', () => {
+  it('NoNoteParticipant shows a closed, empty Notes button', () => {
     render(<NoNoteParticipant />)
+    const button = screen.getByRole('button', { name: 'Notes, empty' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).toHaveAttribute('data-note-state', 'empty')
+  })
+
+  it('WithNote shows the filled Notes button', () => {
+    render(<WithNote />)
     expect(screen.getByRole('button', { name: 'Notes' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
+      'data-note-state',
+      'filled',
     )
   })
 
@@ -29,6 +42,13 @@ describe('NotesButton stories smoke tests', () => {
   it('ViewerWithNote shows the button to a viewer', () => {
     render(<ViewerWithNote />)
     expect(screen.getByRole('button', { name: 'Notes' })).toBeInTheDocument()
+  })
+
+  it('RecipeCardEmpty names the recipe and says "empty"', () => {
+    render(<RecipeCardEmpty />)
+    expect(
+      screen.getByRole('button', { name: 'Notes for Curry, empty' }),
+    ).toHaveAttribute('data-note-state', 'empty')
   })
 
   it('RecipeCard names the recipe', () => {

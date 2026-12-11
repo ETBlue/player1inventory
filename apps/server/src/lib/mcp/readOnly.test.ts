@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { Kind } from 'graphql'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -39,6 +40,7 @@ vi.mock('../prisma.js', async () => {
   const { createCartFake } = await import('../../test/cartFake.js')
   const { householdMemberRow, householdRow, locationMemberRow } = await import('../../test/householdRows.js')
   const { makeStock } = await import('../../test/stockFake.js')
+  const { createNameSuggestionFake } = await import('../../test/nameSuggestionFake.js')
 
   const T = new Date('2026-11-01T00:00:00.000Z')
   const world = createHouseholdWorld()
@@ -81,12 +83,107 @@ vi.mock('../prisma.js', async () => {
         consumeAmount: 1,
         consumable: true,
         expirationMode: 'disabled',
+        // Catalog templates plan PR M1: item answers carry tags and links.
+        links: [{ url: 'https://www.wikidata.org/wiki/Q8495', kind: 'wikidata' }],
+        createdAt: T,
+        updatedAt: T,
+      },
+      // Catalog templates plan PR N1d: an item with nutrients both ways
+      // (EPA and DHA lowers inflammation, the own Histamine raises it). Both
+      // names, so list_missing_names does not list it.
+      {
+        id: 'yogurt',
+        householdId: 'hh_a',
+        name: 'Yogurt',
+        names: { en: 'Yogurt', tw: '優格' },
+        packageUnit: 'cup',
+        packageUnitNames: { en: 'cup', tw: '杯' },
+        measurementUnit: null,
+        measurementUnitNames: {},
+        amountPerPackage: null,
+        targetUnit: 'package',
+        consumeAmount: 1,
+        consumable: true,
+        expirationMode: 'disabled',
+        links: [],
         createdAt: T,
         updatedAt: T,
       },
     ],
-    relations: (row) => ({ tags: [], vendors: itemVendors.filter((r) => r.itemId === row.id) }),
+    relations: (row) => ({
+      tags: row.id === 'milk' ? [{ itemId: 'milk', tagId: 't_dairy' }] : [],
+      vendors: itemVendors.filter((r) => r.itemId === row.id),
+    }),
   })
+  // The tag tools (catalog templates plan PR M1): one tag type, one tag with
+  // an EN name only, and a pending TW suggestion for it.
+  const tagType = createOwnedRowFake<Row>({
+    model: 'TagType',
+    scope: 'householdId',
+    rows: [{ id: 'tt_food', householdId: 'hh_a', name: 'Food', names: { en: 'Food', tw: '食物' }, color: 'blue' }],
+  })
+  const tag = createOwnedRowFake<Row>({
+    model: 'Tag',
+    scope: 'householdId',
+    rows: [{ id: 't_dairy', householdId: 'hh_a', name: 'Dairy', names: { en: 'Dairy' }, typeId: 'tt_food', parentId: null }],
+  })
+  const nutrientRows = createOwnedRowFake<Row>({
+    model: 'Nutrient',
+    scope: 'householdId',
+    rows: [
+      {
+        id: 'nut_h',
+        householdId: 'hh_a',
+        names: { en: 'Histamine', tw: '組織胺' },
+        description: 'We avoid it',
+        parentKey: null,
+        parentId: null,
+        limits: {},
+        links: [],
+      },
+    ],
+  })
+  // The nutrient tools (catalog templates plan PR N1d): the reference fake,
+  // with an own link that RAISES inflammation (no built-in link does), Milk
+  // with EPA and DHA (high) and a DECLINED calcium row, Yogurt both ways.
+  const { createReferenceFake } = await import('../../test/referenceFake.js')
+  const reference = createReferenceFake({ items: () => item.state.rows as { id: string; householdId: string }[] })
+  await reference.client.nutrientEffect.create({
+    data: { id: 'ne_h', householdId: 'hh_a', nutrientId: 'nut_h', effectKey: 'inflammation', direction: 'raises' },
+  })
+  await reference.client.itemNutrient.create({
+    data: { itemId: 'milk', nutrientKey: 'epa-dha', level: 'high', amount: 0.3, unit: 'g', basis: '100mL' },
+  })
+  await reference.client.itemNutrient.create({ data: { itemId: 'milk', nutrientKey: 'calcium', level: 'declined' } })
+  await reference.client.itemNutrient.create({ data: { itemId: 'yogurt', nutrientKey: 'epa-dha' } })
+  await reference.client.itemNutrient.create({ data: { itemId: 'yogurt', nutrientId: 'nut_h' } })
+  const effectRows = createOwnedRowFake<Row>({ model: 'Effect', scope: 'householdId', rows: [] })
+  const nameSuggestions = createNameSuggestionFake([
+    {
+      id: 'ns_1',
+      householdId: 'hh_a',
+      itemId: null,
+      tagId: 't_dairy',
+      tagTypeId: null,
+      vendorId: null,
+      recipeId: null,
+      shelfId: null,
+      nutrientId: null,
+      effectId: null,
+      field: 'names',
+      lang: 'tw',
+      text: '乳製品',
+      source: 'mcp',
+      suggestedById: 'user_mia',
+      state: 'pending',
+      rejectedAt: null,
+      createdAt: T,
+      updatedAt: T,
+    },
+  ])
+  // Reads with `orderBy` or `include`, which ownedRowFake refuses: an empty
+  // list is enough for these documents.
+  const emptyList = { findMany: async () => [] }
   const vendor = createOwnedRowFake<Row>({
     model: 'Vendor',
     scope: 'householdId',
@@ -113,6 +210,16 @@ vi.mock('../prisma.js', async () => {
     vendor: vendor.client,
     cart: carts.client.cart,
     cartItem: carts.client.cartItem,
+    tagType: tagType.client,
+    tag: tag.client,
+    recipe: emptyList,
+    shelf: emptyList,
+    nutrient: nutrientRows.client,
+    effect: effectRows.client,
+    referenceOverride: reference.client.referenceOverride,
+    nutrientEffect: reference.client.nutrientEffect,
+    itemNutrient: reference.client.itemNutrient,
+    nameSuggestion: nameSuggestions.client,
   }
 
   // Every model: its reads pass, its writes throw. Every write method on the
@@ -148,6 +255,7 @@ vi.mock('../prisma.js', async () => {
 
 import { prisma } from '../prisma.js'
 import * as documents from './documents.js'
+import { createExecutableSchema } from '../../schema/executableSchema.js'
 import { createMcpWebHandler } from './handler.js'
 import { authInfoOf, rpcBody, rpcRequest } from '../../test/mcpRpc.js'
 
@@ -160,14 +268,27 @@ afterEach(() => {
 describe('every MCP document', () => {
   it('holds query operations only', () => {
     const all = Object.entries(documents)
-    // Six documents on 2026-12-07, seven since notes PR 4; the count only
-    // proves the loop ran. The new notes document must be among them.
-    expect(all.length).toBeGreaterThanOrEqual(7)
-    expect(all.map(([name]) => name)).toContain('LOCATION_NOTES')
+    // Six documents on 2026-12-07, seven since notes PR 4, nine since catalog
+    // templates plan PR M1; the count only proves the loop ran. The new
+    // documents must be among them.
+    // Twelve since catalog templates plan PR N1d.
+    expect(all.length).toBeGreaterThanOrEqual(12)
+    expect(all.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['LOCATION_NOTES', 'TAGS', 'CATALOG_NAMES', 'NUTRIENTS', 'EFFECTS', 'ITEMS_BY_EFFECT']),
+    )
     for (const [name, document] of all) {
       const operations = document.definitions.filter((d) => d.kind === Kind.OPERATION_DEFINITION)
       expect(operations.length, name).toBeGreaterThan(0)
       for (const op of operations) expect(op.operation, name).toBe('query')
+    }
+  })
+  it('each one is valid against the schema (catalog templates plan PR N1d)', () => {
+    // `runQuery` validates before it runs, so a typo fails the tool call; this
+    // finds it before any tool runs. The CommonJS `graphql`, as in runQuery.ts.
+    const { validate } = createRequire(import.meta.url)('graphql') as typeof import('graphql')
+    const schema = createExecutableSchema()
+    for (const [name, document] of Object.entries(documents)) {
+      expect(validate(schema, document).map((e) => e.message), name).toEqual([])
     }
   })
 })
@@ -208,8 +329,85 @@ describe('each MCP tool, against a Prisma client whose writes throw', () => {
       { vendorId: 'v_costco' },
       (r: Record<string, unknown>) => {
         expect(JSON.stringify(r.inThisCart)).toContain('"itemId":"milk"')
+        // Tags and links (catalog templates plan PR M1), through the real
+        // `Item.tagIds` and `Item.links` resolvers.
+        expect(JSON.stringify(r.inThisCart)).toContain('"tagIds":["t_dairy"]')
+        expect(JSON.stringify(r.inThisCart)).toContain('"links":[{"url":"https://www.wikidata.org/wiki/Q8495","kind":"wikidata"}]')
         expect(r.locationNote).toMatchObject({ text: 'Fridge is broken' })
         expect(r.cartNote).toMatchObject({ text: 'Use the member card' })
+      },
+    ],
+    [
+      'list_tags',
+      {},
+      (r: Record<string, unknown>) => {
+        expect(r.tags).toEqual([
+          { id: 't_dairy', names: { en: 'Dairy' }, description: null, typeId: 'tt_food', parentId: null },
+        ])
+        expect(r.tagTypes).toEqual([{ id: 'tt_food', names: { en: 'Food', tw: '食物' }, description: null }])
+      },
+    ],
+    [
+      'list_missing_names',
+      {},
+      (r: Record<string, unknown>) => {
+        // Through the real `nameSuggestions` resolver: the pending mark.
+        // Milk's package unit has an EN name only, so its TW name is missing.
+        expect(r.missing).toEqual([
+          { kind: 'item', targetId: 'milk', field: 'packageUnitNames', lang: 'tw', names: { en: 'bottle' }, pending: false },
+          { kind: 'tag', targetId: 't_dairy', field: 'names', lang: 'tw', names: { en: 'Dairy' }, pending: true },
+        ])
+        expect(r.nextCursor).toBeNull()
+      },
+    ],
+    // ── Catalog templates plan PR N1d: through the real `nutrients`,
+    // `effects`, `itemsByEffect` and `Item.nutrients` resolvers. ──
+    [
+      'list_nutrients',
+      {},
+      (r: Record<string, unknown>) => {
+        const rows = r.nutrients as { ref: string; origin: string; effects: { ref: string; direction: string }[] }[]
+        expect(rows.find((n) => n.ref === 'b:epa-dha')?.effects).toEqual(
+          expect.arrayContaining([expect.objectContaining({ ref: 'b:epa-dha>inflammation', direction: 'lowers' })]),
+        )
+        expect(rows.find((n) => n.ref === 'h:nut_h')).toMatchObject({
+          origin: 'own',
+          effects: [{ ref: 'h:ne_h', direction: 'raises', evidence: 'household' }],
+        })
+        expect(r.referenceVersion).toBe(1)
+      },
+    ],
+    [
+      'list_effects',
+      {},
+      (r: Record<string, unknown>) => {
+        const rows = r.effects as { ref: string; raises: { nutrientRef: string }[] }[]
+        expect(rows.find((e) => e.ref === 'b:inflammation')?.raises.map((l) => l.nutrientRef)).toEqual(['h:nut_h'])
+      },
+    ],
+    [
+      'get_items_by_effect',
+      { picks: [{ effectRef: 'b:inflammation', direction: 'lowers' }], locationId: 'loc_home' },
+      (r: Record<string, unknown>) => {
+        // The server's groups (`effectGroupsOf`): Milk only lowers, Yogurt goes both ways.
+        const main = r.main as { itemId: string; nutrients: { nutrientRef: string }[]; stock: unknown }[]
+        const both = r.bothWays as { itemId: string; effects: { raises: { nutrient: { names: unknown } }[] }[] }[]
+        expect(main.map((i) => i.itemId)).toEqual(['milk'])
+        expect(both.map((i) => i.itemId)).toEqual(['yogurt'])
+        expect(both[0]?.effects[0]?.raises[0]?.nutrient.names).toEqual({ en: 'Histamine', tw: '組織胺' })
+        // The declined calcium row is not listed.
+        expect(main[0]?.nutrients.map((n) => n.nutrientRef)).toEqual(['b:epa-dha'])
+        expect(main[0]?.stock).toMatchObject({ target: 3, refillThreshold: 1 })
+        expect(r.counts).toMatchObject({ bothWays: 1, hidden: 0 })
+      },
+    ],
+    [
+      'get_shopping_needs',
+      { vendorId: 'v_costco', effects: [{ effectRef: 'b:inflammation', direction: 'lowers' }] },
+      (r: Record<string, unknown>) => {
+        expect((r.inThisCart as { itemId: string }[]).map((l) => l.itemId)).toEqual(['milk'])
+        expect(r.bothWays).toEqual({ inThisCart: [], lowSoldHereNotInCart: [], lowNoVendorSet: [] })
+        expect(JSON.stringify(r.inThisCart)).toContain('"nutrients":[{"nutrientRef":"b:epa-dha","level":"high"')
       },
     ],
   ])('%s answers and writes nothing', async (name, args, check) => {

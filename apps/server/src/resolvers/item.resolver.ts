@@ -2,6 +2,7 @@ import { GraphQLError } from 'graphql'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
 import { namePairsOf, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
 import { descriptionForWrite } from '../lib/longText.js'
+import { itemLinksForWrite, storedLinksOf } from '../lib/links.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth } from '../context.js'
@@ -97,6 +98,9 @@ export type StoredItemNames = {
   packageUnitNames: unknown
   measurementUnitNames: unknown
   description?: string | null
+  // The stored link list, read when an old bundle sends only `wikidataUrl`:
+  // that write replaces the Wikidata links and keeps the others.
+  links?: unknown
 }
 
 /**
@@ -110,7 +114,9 @@ export function needsStoredItemNames(input: UpdateItemInput): boolean {
     (input.packageUnitNames == null && input.packageUnit != null) ||
     (input.measurementUnitNames == null && input.measurementUnit != null) ||
     // The description: D5 compares with the stored text.
-    input.description !== undefined
+    input.description !== undefined ||
+    // An old bundle's `wikidataUrl` alone edits the stored link list.
+    (input.links == null && input.wikidataUrl !== undefined)
   )
 }
 
@@ -129,8 +135,21 @@ export async function readStoredItemNames(
   if (!needsStoredItemNames(input)) return null
   return db.item.findFirst({
     where: { id, householdId },
-    select: { names: true, packageUnitNames: true, measurementUnitNames: true, description: true },
+    select: { names: true, packageUnitNames: true, measurementUnitNames: true, description: true, links: true },
   })
+}
+
+/**
+ * The `links` and `wikidataUrl` part of an item update. An old bundle's
+ * `wikidataUrl` alone needs the stored list; a caller that did not read it
+ * (`stored` is null) would replace the whole list, so that throws instead.
+ * `readStoredItemNames` reads it whenever `needsStoredItemNames` says so.
+ */
+function itemLinksWrite(input: UpdateItemInput, stored: StoredItemNames | null) {
+  if (input.links == null && input.wikidataUrl !== undefined && stored === null) {
+    throw new Error('buildItemUpdateData: a wikidataUrl-only write needs the stored links (readStoredItemNames)')
+  }
+  return itemLinksForWrite({ links: input.links, wikidataUrl: input.wikidataUrl, stored: stored?.links })
 }
 
 /**
@@ -193,11 +212,12 @@ export function buildItemUpdateData(
     // NOT NULL column (default 'disabled', which is "no expiration"): `null`
     // means "leave it".
     ...(expirationMode !== undefined ? { expirationMode: toExpirationMode(expirationMode) } : {}),
-    // Issue #335. A nullable TEXT column, so `strOr` turning an explicit null
-    // into `undefined` would mean "leave it alone" and the user could never
-    // clear it. Pass the value through as it arrived: null clears the column,
-    // a string sets it, and an absent key is not listed here at all.
-    ...(rest.wikidataUrl !== undefined ? { wikidataUrl: rest.wikidataUrl } : {}),
+    // The links and their mirror `wikidataUrl` (catalog templates design
+    // 2026-12-10, 5.3 step S1), always together (lib/links.ts). `links`
+    // wins; `wikidataUrl` alone (an old bundle) edits only the Wikidata links
+    // of the stored list, and is written as it arrived: null clears the
+    // column (issue #335), a string sets it.
+    ...itemLinksWrite(rest, stored),
     // The description (notes design D4): absent leaves it alone, null or
     // blank clears it. D5: the 1000 limit is checked only when the text
     // differs from `stored`.
@@ -217,6 +237,9 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
       namePairsOf((item as unknown as { packageUnitNames: unknown }).packageUnitNames),
     measurementUnitNames: (item) =>
       namePairsOf((item as unknown as { measurementUnitNames: unknown }).measurementUnitNames),
+    // A `Json` column, answered as a list of `{ url, kind }`. A row with no
+    // column (a fake, an old answer) or a hand-edited value reads as no links.
+    links: (item) => storedLinksOf((item as unknown as { links?: unknown }).links),
   },
 
   // ── Household scope (households H3a, task 3.7) ──
@@ -306,6 +329,11 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
       // Before any write too: a refused text writes nothing. A blank or
       // absent text stores no text (null).
       const descriptionData = descriptionForWrite({ description: rest.description })
+      // The links and their mirror, before any write too: a refused link
+      // writes nothing. A create with neither field stores an empty list
+      // (written out: the fakes do not apply the column default) and no
+      // mirror.
+      const linkData = itemLinksForWrite({ links: rest.links, wikidataUrl: rest.wikidataUrl })
 
       // Issue #273: every tag and vendor the new item points at must be the
       // household's. Checked BEFORE the item is created, so a refused call
@@ -339,12 +367,13 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
           estimatedDueDays: numOr(rest.estimatedDueDays),
           expirationThreshold: numOr(rest.expirationThreshold),
           expirationMode: toExpirationMode(expirationMode),
-          // Issue #335. `strOr` maps an absent or null input to `undefined`,
-          // which Prisma writes as NULL on this nullable column — the
-          // same "no value" the local Dexie `Item` stores by leaving the
-          // optional field off. Never '' : an empty string is a different
-          // stored value from "never set".
-          wikidataUrl: strOr(rest.wikidataUrl),
+          // The link list, and its mirror. Issue #335: `strOr` maps an absent
+          // or null value to `undefined`, which Prisma writes as NULL on this
+          // nullable column — the same "no value" the local Dexie `Item`
+          // stores by leaving the optional field off. Never '': an empty
+          // string is a different stored value from "never set".
+          links: linkData.links ?? [],
+          wikidataUrl: strOr(linkData.wikidataUrl) || undefined,
           // The description (notes design D4).
           ...descriptionData,
           // Written out, not left to the column's DEFAULT true, so the value

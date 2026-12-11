@@ -392,10 +392,19 @@ export async function deleteHouseholdData(
   await tx.locationNote.deleteMany({ where: { location: { householdId } } })
   await tx.cartItem.deleteMany({ where: { cart: { location: { householdId } } } })
   await tx.cart.deleteMany({ where: { location: { householdId } } })
+  // The name suggestions (catalog templates plan PR M1, design 9.2). They
+  // would also go by ON DELETE CASCADE with their catalog row, but the
+  // explicit line lets `purge-coverage.test.ts` see the model. Before every
+  // catalog delete.
+  await tx.nameSuggestion.deleteMany({ where: { householdId } })
   await tx.recipeItem.deleteMany({ where: { recipe: { householdId } } })
   await tx.recipe.deleteMany({ where: { householdId } })
   await tx.itemTag.deleteMany({ where: { item: { householdId } } })
   await tx.itemVendor.deleteMany({ where: { item: { householdId } } })
+  // An item's nutrients (catalog templates plan PR N1b). They would also go
+  // by ON DELETE CASCADE with their item, but the explicit line lets
+  // `purge-coverage.test.ts` see the model. Before `item` and `nutrient`.
+  await tx.itemNutrient.deleteMany({ where: { item: { householdId } } })
   // Before both `item` and `location`: ItemStock has a foreign key to each,
   // both ON DELETE CASCADE.
   await tx.itemStock.deleteMany({ where: { location: { householdId } } })
@@ -405,6 +414,13 @@ export async function deleteHouseholdData(
   await tx.tagType.deleteMany({ where: { householdId } })
   await tx.vendor.deleteMany({ where: { householdId } })
   await tx.shelf.deleteMany({ where: { householdId } })
+  // The household reference rows (catalog templates plan PR N1b, design
+  // 10.6): the own links first, then the household versions, the own
+  // nutrients and the own effects.
+  await tx.nutrientEffect.deleteMany({ where: { householdId } })
+  await tx.referenceOverride.deleteMany({ where: { householdId } })
+  await tx.nutrient.deleteMany({ where: { householdId } })
+  await tx.effect.deleteMany({ where: { householdId } })
   // Its `LocationMember` rows go by ON DELETE CASCADE.
   await tx.location.deleteMany({ where: { householdId } })
 }

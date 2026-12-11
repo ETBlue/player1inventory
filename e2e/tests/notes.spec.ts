@@ -199,11 +199,19 @@ test('user can add a location note on the Pantry list and see it on Shopping and
   const ids = await seed(page, request, baseURL)
   const notes = new NotesPanel(page)
 
-  // When the user writes the location note on the Pantry list
+  // Given no note yet: the button is the outline icon, named "empty"
   await page.goto('/')
   await expect(page.getByText('Notes Milk').first()).toBeVisible()
+  await expect(notes.button()).toHaveAccessibleName('Notes, empty')
+  await expect(notes.button()).toHaveAttribute('data-note-state', 'empty')
+
+  // When the user writes the location note on the Pantry list
   const panel = await notes.open()
   await notes.write(panel, 'Note for My Home', 'Freezer door sticks')
+
+  // Then the button is the filled icon, and "empty" leaves its name
+  await expect(notes.button()).toHaveAttribute('data-note-state', 'filled')
+  await expect(notes.button()).toHaveAccessibleName('Notes')
 
   // Then it is stored for Home, and only there
   await expect
@@ -525,9 +533,9 @@ test('user sees the dot when another person changes a note, live, and it goes wh
     },
     refetch: () => operationResponse(page, 'LocationNotes', 10_000),
   })
-  // No location note yet: the owner (a participant) sees a plain button
+  // No location note yet: the owner (a participant) sees the empty button
   await expect(
-    page.getByRole('button', { name: 'Notes', exact: true }),
+    page.getByRole('button', { name: 'Notes, empty', exact: true }),
   ).toBeVisible()
 
   // When Bea writes the location note

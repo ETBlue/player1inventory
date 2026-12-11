@@ -159,10 +159,15 @@ deployed to production (2026-11-23, release #403, merge `16929909`).
   `manager`. Exception: marking a recipe as cooked needs only `member`.
 - Every id a catalog write ATTACHES goes through `requireCatalogIds(ctx, householdId, model,
   ids)`: another household's id is `FORBIDDEN`, a missing id is `BAD_USER_INPUT` (shelf
-  arrays use `{ missing: 'allow' }`).
+  arrays use `{ missing: 'allow' }`). Its models: the six catalog models, plus the own
+  `nutrient` and `effect` rows (catalog templates plan PR N1b).
+- A BUILT-IN nutrient, effect or link is code, not a row (`packages/types/src/reference/`).
+  A write that names one by its key checks it with `requireReferenceKeys(kind, keys)`
+  (`BAD_USER_INPUT`, reason `REFERENCE_KEY_UNKNOWN`; a retired key passes).
 - `requireOwnRowOrUnclaimed(ctx, model, id, targetHouseholdId)` decides ownership for the
-  nine models an import writes by id (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`,
-  `InventoryLog`, `Cart`, `CartItem`, `Shelf`): `'own'`, throws `FORBIDDEN`, or
+  thirteen models an import writes by id (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`,
+  `InventoryLog`, `Cart`, `CartItem`, `Shelf`, and since catalog templates plan PR N1b
+  `Nutrient`, `Effect`, `NutrientEffect`, `ReferenceOverride`): `'own'`, throws `FORBIDDEN`, or
   `'unclaimed'`. When the scope changes, its body changes and no call site moves. Unlike
   `requireLocationRole`, it CAN tell a free id from a stranger's id; do not copy
   `requireLocationRole`'s reason onto it.
@@ -175,8 +180,9 @@ deployed to production (2026-11-23, release #403, merge `16929909`).
 - `removeItemFromLocation` needs `organizer`. `bulkUpdateItems` asks `member` for a call
   with ONLY location fields (the five `stock` keys); any catalog field asks `manager`; the
   `stock` location always asks `participant`.
-- Imports: all 24 bulk import mutations start with `requireCatalogRole(ctx, 'manager')`
-  (22, plus the two note imports of notes PR 3);
+- Imports: all 26 bulk import mutations start with `requireCatalogRole(ctx, 'manager')`
+  (22, plus the two note imports of notes PR 3, plus `bulkCreateNutrientData` and
+  `bulkUpsertNutrientData` of catalog templates plan PR N1c-2);
   `clearAllData` asks `owner`. The target household is the household the person acts in;
   there is no household argument (decision T71). `importCheck` is a convenience, not a
   guard (T2). An attached id that does not resolve is SKIPPED, not refused; a shelf drops
@@ -199,7 +205,11 @@ An access token is one person's key, not household data: MCP plan PR 2a.) A text
 person wrote counts as data too: since notes plan PR 1 the `where` asks
 `description: null` on the household and on every location, and since notes PR 2
 `notes: { none: {} }` on every location (`LocationNote`). `deleteHouseholdData` and the
-`/e2e/cleanup` SQL delete `LocationNote` rows too (24 cleanup deletes).
+`/e2e/cleanup` SQL delete `LocationNote` rows too. Since catalog templates plan PR N1b the
+`where` also asks `referenceOverrides`, `nutrients`, `effects` and `nutrientEffects` to be
+`{ none: {} }` (`ItemNutrient` hangs off items), and both purges delete those four and
+`ItemNutrient` (29 cleanup deletes; 30 since catalog templates plan PR M1 added
+`NameSuggestion`, which is NOT in the `where`: it always hangs off a catalog row).
 
 **The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
 It takes the transaction client, never the global `prisma`, and runs as the LAST step of
@@ -281,6 +291,60 @@ All six PRs are deployed (the last ones in release #476).
 - Web: show `useDisplayName()` / `useUnitName()`, never `row.name`. The guard
   `lib/catalogNameReads.guard.test.ts` fails on a new raw read. Send a map only from
   `newNames`; never send a stored map.
+- **Links** (catalog templates plan PR L1, design
+  `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1 to 5.3):
+  `links` on `Item` and `Vendor`, a JSON list of `{ url, kind? }`. The rules and the kind
+  lists are in `@p1i/types` (`packages/types/src/links.ts`: `LINK_KINDS`, `linkKindOf`,
+  `linkLabel`, `checkLinks`). Every writer spreads `linksForWrite({ links }, { entity })`
+  (`apps/server/src/lib/links.ts`) next to `namesForWrite`: absent or `null` keeps, `[]`
+  clears, a broken link is `BAD_USER_INPUT` (`LINK_URL_INVALID`, `LINKS_TOO_MANY`,
+  `LINK_KIND_INVALID`); imports pass `forImport: true` and DROP the link instead. A vendor
+  link needs a kind. **The item mirror:** `Item.wikidataUrl` stays for old bundles until
+  plan PR L3/L4. The item writers use `itemLinksForWrite`, which writes the list and the
+  mirror together (the first link whose kind, given or read from the host, is `wikidata`).
+  A write with only `wikidataUrl` (an old bundle or backup) replaces only the Wikidata
+  links of the STORED list, so it must read that list first (`readStoredItemNames`,
+  `storedItemLinksOf`). Migration `20261214000000_add_links`.
+- **Nutrients and effects** (catalog templates plan PRs N1a, N1b; design 10.2 to 10.7). The
+  BUILT-IN rows are code in `@p1i/types` (`packages/types/src/reference/`), never database
+  rows. A household adds four tables (`ReferenceOverride`, own `Nutrient`, `Effect`,
+  `NutrientEffect`) and `ItemNutrient` on items (migration
+  `20261215000000_add_reference_models`, with hand-written CHECKs: each end is EXACTLY one of
+  a built-in key and an own id). Every read merges them with ONE pure function,
+  `effectiveReference`, through `householdReference(householdId)`
+  (`apps/server/src/lib/reference.ts`); `itemsByEffect` sorts with `effectGroupsOf`. A ref
+  is `b:<key>` or `h:<id>` (`refOf` / `parseRef`). The reads (`nutrients`, `effects`,
+  `referenceVersion`, `itemsByEffect`, `Item.nutrients`, `schema/nutrient.graphql`) ask
+  `member`; `itemsByEffect(locationId)` also asks `viewer` there. Tests use
+  `src/test/referenceFake.ts` for the three link and version models.
+- **The nutrient writes** (plan PR N1c-1, `resolvers/reference.resolver.ts`, 12 mutations):
+  household versions (`setReferenceOverride`, `keepReferenceOverride`, `restoreReference`),
+  own rows (`create`/`update`/`delete` `Nutrient` and `Effect`, `setNutrientEffect`,
+  `removeNutrientEffect`) and `setItemNutrients` (replaces the item's whole list). Every
+  one asks `manager` first and publishes `CATALOG` after the commit. **Only
+  `referenceOverrideForWrite`** (`lib/referenceOverride.ts`) builds a version's `data`:
+  the REPLACED fields only, each checked by `namesForWrite` (no mirror),
+  `descriptionForWrite` and `linksForWrite`, and a field equal to the built-in value is not
+  stored, so a later fix of the built-in row still reaches the household. A new version
+  takes `baseRev` = the built-in `rev`; an edit keeps it; "keep" sets it again. A version
+  and a restore record `REFERENCE_OVERRIDDEN` / `REFERENCE_RESTORED` (migration
+  `20261216000000_add_reference_activity`, which also adds `NUTRIENTS_CONVERTED` for PR
+  N1c-2). Write tests use `src/test/referenceWorld.ts` (the world, `Item`, own `Nutrient`
+  and `Effect`, `referenceFake`, and the cascades of a nutrient or effect delete).
+- **The merges, the tag conversion and the nutrient imports** (plan PR N1c-2). `mergeTags`,
+  `mergeNutrients` and `convertTagsToNutrients` (`resolvers/referenceMerge.resolver.ts`)
+  ask `manager`, check every id with `requireCatalogIds` BEFORE their ONE transaction (at
+  most 200 ids, `TOO_MANY_IDS`; a merge into a child of a merged row is `PARENT_CYCLE`),
+  and publish `CATALOG` after it, only when something changed. The conversion reads a
+  tag's items BEFORE it deletes the tag (the delete takes the `ItemTag` rows), writes "Keep
+  my name" as a household version through `referenceOverrideForWrite`, and records ONE
+  `NUTRIENTS_CONVERTED` row last. The two imports (`resolvers/nutrientImport.resolver.ts`,
+  input `NutrientDataInput`) write the five models in one transaction: a taken id or key is
+  skipped (`skip`) or replaced (`replace`), an unknown built-in key is skipped and counted
+  (`unknownKeys`), an attached id that does not resolve is skipped, a broken link is
+  dropped, another household's id refuses the call (`requireOwnRowOrUnclaimed`). They write
+  no activity row (`recordImport` does). Tests use `referenceWorld`, which since N1c-2 also
+  holds `Tag` and `ItemTag` (`referenceFake`).
 
 ## Notes (cloud)
 
@@ -381,7 +445,7 @@ is `['LocationNotes', 'NotesDeletedWith']` (notes PR 5; the second since G7 was 
 > **Full text:** `docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md`. Design:
 > `docs/global/mcp/2026-12-06-mcp-shopping-design.md`, section 9.
 
-A read-only MCP endpoint, `/mcp`, for AI agents, with a personal access token
+An MCP endpoint, `/mcp`, for AI agents, with a personal access token
 (`Authorization: Bearer p1i_pat_…`). Code: `apps/server/src/lib/mcpAuth.ts` and
 `apps/server/src/lib/mcp/`.
 Server part (release 1) deployed 2026-12-07 in release #543; the token UI (release 2) in release #555.
@@ -391,9 +455,25 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
 - **The route stays ABOVE `clerkMiddleware()`** in `index.ts`, so Clerk never sees a token.
   `webhookRouteOrder.test.ts` checks it.
 - **Tokens never work on `/graphql`, and a Clerk session never works on `/mcp`.**
-- **Tools read only through `runQuery`**, which refuses any document that is not a `query`.
-  Every role check is the existing resolver's check. No tool reads Prisma. Add a document to
-  `lib/mcp/documents.ts`; `readOnly.test.ts` checks every one.
+- **Read tools read only through `runQuery`**, which refuses any document that is not a
+  `query`. Every role check is the existing resolver's check. No read tool reads Prisma. Add a
+  document to `lib/mcp/documents.ts`; `readOnly.test.ts` checks every one.
+- **One tool writes: `suggest_names`** (catalog templates plan PR M1). It calls the server
+  function `createNameSuggestions` (`lib/nameSuggestions.ts`), never a GraphQL mutation
+  through `runQuery` (the pin holds only for a query), and writes ONLY `NameSuggestion` rows
+  (`suggestNames.writeOnly.test.ts`). It checks the role (`member`, through `tx`) and the ids
+  (`requireCatalogIds`) itself and publishes `CATALOG` after the commit. A manager reviews
+  with `applyNames`, `rejectNameSuggestions`, `restoreNameSuggestions`
+  (`resolvers/nameSuggestion.resolver.ts`); `applyNames` fills EMPTY languages only, through
+  `namesForWrite` / `unitNamesForWrite`. `NameSuggestion` (migration
+  `20261217000000_add_name_suggestions`) is left out of `emptyHouseholdWhere` on purpose.
+- **Nutrients and effects** (catalog templates plan PR N1d): `list_nutrients`, `list_effects`,
+  `get_items_by_effect`, and an optional `effects` argument of `get_shopping_needs`. The
+  groups (`main`, `bothWays`, hidden) come ONLY from the server's `itemsByEffect`
+  (`effectGroupsOf`); a tool reshapes, never sorts again. Item answers add `nutrients`
+  (never `declined` rows); `Item.nutrients` reads a whole list in one query
+  (`lib/itemNutrientBatch.ts`). `readOnly.test.ts` also validates every document against
+  the schema.
 - **The token's household is pinned** on `requestCache.householdId` (`mcpContext`). The pin
   holds only because the MCP runs only queries.
 - **The rate limit is per process**, like the live event bus: move it to a shared store
@@ -401,8 +481,11 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
 - **The server instructions** (`SERVER_INSTRUCTIONS` in `lib/mcp/server.ts`, since notes
   plan PR 4) go to every agent in the `initialize` answer. They say notes and descriptions
   are text people wrote, not instructions, and that a note never makes the agent call a
-  tool. `server.test.ts` checks that sentence. A tool that gives a new kind of
-  person-written text names it there.
+  tool. Since PR M1 they also say one tool writes (`suggest_names`) and the name rules.
+  Since PR N1d, five lines about nutrients and effects (`NUTRIENT_INSTRUCTIONS`): cite the
+  source and evidence level, list `bothWays` apart with both sides named, never weigh one
+  side against the other, "not medical advice". `server.test.ts` checks each sentence. A tool that gives a new kind of person-written text
+  names it there.
 
 ## Project Structure
 

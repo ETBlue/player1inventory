@@ -1018,6 +1018,11 @@ can: the TFDA database lists 72,903 mg of 油酸(18:1) per 100 g of olive oil
    in" limit is the table 3 level. The numbers below come from the general population
    columns of the draft tables ([TFDA draft][tw-draft]); the plan must check them against
    the final 2024-02-19 text.
+   **Checked in plan PR N1a (2026-12-10)** against the final text (the Chinese file of the
+   notice [tw-ann]): every number of the 7 nutrients here matches. But in the final text
+   table 4 is no longer "source of". The "來源 / 供給 / 含 / 含有" claim is gone, and table 4
+   is now the amount a package needs to state the nutrient's body function (point 4(4)).
+   The app keeps the table 4 numbers as the "contains" limits and says what they are.
 2. **Fatty acids: the EU rules.** Taiwan allows no claim for them (10.3.1). The EU
    Regulation (EC) No 1924/2006 annex has fixed conditions for omega-3 and for
    monounsaturated and polyunsaturated fat ([EU nutrition claims][eu-claims]).
@@ -1041,7 +1046,7 @@ limits and suggests a link; the person accepts or declines it.
 
 #### 10.3.3 The nutrient list
 
-34 nutrients: 8 groups and 26 nutrients under them (owner answer Q3: "the tag list looks
+34 nutrients: 8 groups and 26 nutrients under them (counted again in plan PR N1a: the table below has 35 rows, 8 groups, 24 nutrients under them and 3 on their own; all 35 are in the data) (owner answer Q3: "the tag list looks
 good"; it is now the initial nutrient list). TW names use the TFDA database term where one
 exists (shown in brackets); "no TFDA term" means the TFDA database does not list that
 component, and the TW name is the common term, for the owner to check. "Group" means the

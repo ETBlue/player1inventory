@@ -18,8 +18,9 @@ import { createExecutableSchema } from '../schema/executableSchema.js'
 // `stock-live-publish.resolver.test.ts`,
 // `location-live-publish.resolver.test.ts`,
 // `catalog-live-publish.resolver.test.ts`,
-// `notes-live-publish.resolver.test.ts` and
-// `import-location-notes.resolver.test.ts` check that.
+// `notes-live-publish.resolver.test.ts`,
+// `import-location-notes.resolver.test.ts` and
+// `nutrients-live-publish.resolver.test.ts` check that.
 //
 // Until households H3c-2 task D.4 there was a third list, `waitingForH3c2`,
 // for the fields that did not publish yet. D.4 emptied it and deleted it.
@@ -215,6 +216,39 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // when every row was skipped. Tested in import-location-notes.resolver.test.ts.
   bulkCreateLocationNotes: { kinds: ['NOTE'] },
   bulkUpsertLocationNotes: { kinds: ['NOTE'] },
+
+  // ── Nutrients and effects (catalog templates plan PR N1c-1) ──
+  // Household-level CATALOG, after the commit. Nothing for a refused call or
+  // one that changed nothing (keep, restore and the deletes answer false).
+  // Tested in nutrients-live-publish.resolver.test.ts.
+  setReferenceOverride: { kinds: ['CATALOG'] },
+  keepReferenceOverride: { kinds: ['CATALOG'] },
+  restoreReference: { kinds: ['CATALOG'] },
+  createNutrient: { kinds: ['CATALOG'] },
+  updateNutrient: { kinds: ['CATALOG'] },
+  deleteNutrient: { kinds: ['CATALOG'] },
+  createEffect: { kinds: ['CATALOG'] },
+  updateEffect: { kinds: ['CATALOG'] },
+  deleteEffect: { kinds: ['CATALOG'] },
+  setNutrientEffect: { kinds: ['CATALOG'] },
+  removeNutrientEffect: { kinds: ['CATALOG'] },
+  setItemNutrients: { kinds: ['CATALOG'] },
+  // Plan PR N1c-2. The merges and the conversion: after the commit, nothing
+  // when nothing moved. The two imports: in `finally`, once committed, only
+  // when a row was written. Tested in the same file.
+  mergeTags: { kinds: ['CATALOG'] },
+  mergeNutrients: { kinds: ['CATALOG'] },
+  convertTagsToNutrients: { kinds: ['CATALOG'] },
+  bulkCreateNutrientData: { kinds: ['CATALOG'] },
+  bulkUpsertNutrientData: { kinds: ['CATALOG'] },
+
+  // ── Name suggestions (catalog templates plan PR M1) ──
+  // Household-level CATALOG, after the commit; nothing when nothing changed.
+  // Tested in names-live-publish.resolver.test.ts. The MCP writer
+  // `suggest_names` is not a Mutation field; nameSuggestions.test.ts checks it.
+  applyNames: { kinds: ['CATALOG'] },
+  rejectNameSuggestions: { kinds: ['CATALOG'] },
+  restoreNameSuggestions: { kinds: ['CATALOG'] },
 }
 
 /**

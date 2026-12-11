@@ -7,9 +7,9 @@ const { EveryAction, DeletedAccount, MissingFields, Empty } =
   composeStories(stories)
 
 describe('ActivityList stories smoke tests', () => {
-  it('EveryAction shows a sentence for each of the 19 actions', () => {
+  it('EveryAction shows a sentence for each of the 23 actions', () => {
     render(<EveryAction />)
-    expect(screen.getAllByRole('listitem')).toHaveLength(19)
+    expect(screen.getAllByRole('listitem')).toHaveLength(23)
     expect(
       screen.getByText('Olive Lin gave mia the Organizer role on my Kitchen'),
     ).toBeInTheDocument()

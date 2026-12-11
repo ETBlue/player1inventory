@@ -8,6 +8,7 @@ import {
   readCloudUser,
   sendFakeUserDeleted,
 } from '../helpers/cloudUsers'
+import { callTool } from '../helpers/mcpClient'
 import { makeGql } from '../utils/cloud'
 
 // ── WHAT THIS FILE COVERS ────────────────────────────────────────────────────
@@ -22,7 +23,9 @@ import { makeGql } from '../utils/cloud'
 // task J.1 added `householdActivities`, 21 since households H6b task K.1
 // added `ownershipOffers`, 22 since households H7b task M.1 added
 // `locationPreferences`, 23 since MCP plan PR 2a added `accessTokens`, 24 since
-// notes plan PR 2 added `locationNotes`). The seed
+// notes plan PR 2 added `locationNotes`, 29 since catalog templates plan PR
+// N1b added `itemNutrients`, `nutrientEffects`, `referenceOverrides`,
+// `nutrients` and `effects`, 30 since PR M1 added `nameSuggestions`). The seed
 // below makes the user's household on the first request (first sign-in), so
 // the three new counts — `locationMembers`, `householdMembers` and
 // `households` — are at least 1 too. The rule "never delete a household the
@@ -401,7 +404,9 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     const { household: own } = await gql<{ household: { id: string } }>(
       `query { household { id } }`,
     )
-    await gql(
+    const { createAccessToken } = await gql<{
+      createAccessToken: { plainToken: string }
+    }>(
       `mutation ($householdId: ID!) {
         createAccessToken(name: "Cleanup token", expiry: NEVER, householdId: $householdId) { plainToken }
       }`,
@@ -411,6 +416,54 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
       myAccessTokens: { name: string }[]
     }>(`query { myAccessTokens { name } }`)
     expect(myAccessTokens.map((t) => t.name)).toEqual(['Cleanup token'])
+
+    // The five reference models (catalog templates plan PR N1c-1), each
+    // written by its real mutation: an own nutrient and an own effect, an
+    // own link between them, a household version of a built-in nutrient,
+    // and one nutrient of the seeded item. Their deletes run before the item
+    // and household deletes, which would take them by cascade.
+    const { createNutrient } = await gql<{ createNutrient: { ref: string } }>(
+      `mutation { createNutrient(input: { names: [{ lang: "en", value: "Cleanup nutrient" }] }) { ref } }`,
+    )
+    const { createEffect } = await gql<{ createEffect: { ref: string } }>(
+      `mutation { createEffect(input: { names: [{ lang: "en", value: "Cleanup effect" }] }) { ref } }`,
+    )
+    await gql(
+      `mutation ($input: NutrientEffectInput!) { setNutrientEffect(input: $input) { ref } }`,
+      {
+        input: {
+          nutrientRef: createNutrient.ref,
+          effectRef: createEffect.ref,
+          direction: 'lowers',
+        },
+      },
+    )
+    await gql(
+      `mutation { setReferenceOverride(input: { kind: nutrient, key: "iron", names: [{ lang: "en", value: "Cleanup iron" }] }) { key } }`,
+    )
+    const { setItemNutrients } = await gql<{
+      setItemNutrients: { nutrients: { nutrientRef: string }[] }
+    }>(
+      `mutation ($itemId: ID!) { setItemNutrients(itemId: $itemId, nutrients: [{ nutrientRef: "b:iron" }]) { nutrients { nutrientRef } } }`,
+      { itemId },
+    )
+    expect(setItemNutrients.nutrients).toEqual([{ nutrientRef: 'b:iron' }])
+
+    // NameSuggestion — one TW name for Milk, sent through the real MCP tool
+    // `suggest_names` with the token above (catalog templates plan PR M1;
+    // the tool is the only writer). Its delete runs before the "Item" delete,
+    // which would take it by cascade.
+    const suggested = await callTool<{ added: number }>(
+      request,
+      createAccessToken.plainToken,
+      'suggest_names',
+      {
+        suggestions: [
+          { kind: 'item', targetId: itemId, lang: 'tw', text: '牛奶' },
+        ],
+      },
+    )
+    expect(suggested.added).toBe(1)
 
     // ── The seed really wrote rows ───────────────────────────────────────────
     //
@@ -453,6 +506,10 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     // THIS IS THE ASSERTION THAT CATCHES A WRONG `where` CLAUSE. A filter that
     // matches nothing still answers 200 and still satisfies the source-text
     // guard in `purge-coverage.test.ts`; it reports 0 here.
+    //
+    // Every key, the five reference keys too: since catalog templates plan
+    // PR N1c-1 the seed above writes one row of each (until then they were
+    // skipped here, in a `NOT_SEEDABLE_UNTIL_N1C` list).
     const zero = CLEANUP_MODEL_KEYS.filter((key) => deleted[key] < 1)
     expect(
       zero,
@@ -471,6 +528,8 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     expect(deleted.accessTokens).toBeGreaterThanOrEqual(1)
     // And for the model notes plan PR 2 added (the note seeded above).
     expect(deleted.locationNotes).toBeGreaterThanOrEqual(1)
+    // And for the model catalog templates plan PR M1 added (the suggestion).
+    expect(deleted.nameSuggestions).toBeGreaterThanOrEqual(1)
 
     // ── And nothing of the user's is left ────────────────────────────────────
     const after = await gql<ReadBack>(READ_BACK, { itemId })

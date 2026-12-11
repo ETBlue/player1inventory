@@ -37,17 +37,18 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | 🔲 |
-| G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | 🔲 |
-| G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | 🔲 |
-| G | N1c writes: overrides, own rows, item links, conversion, merges, imports | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 (split at a task boundary if larger) | 🔲 |
-| G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | 🔲 |
+| A server | L1 links, server | `feature/templates-l1-links-server` | `origin/develop` | PR #597 merged | ~700 | merged (#604), not deployed |
+| G server (early, Q19) | N1a built-in data and pure functions | `feature/templates-n1a-reference-data` | `origin/develop` | PR #597 merged; may start in parallel with L1 | ~900 (data excluded) | merged (#603), not deployed |
+| G | N1b household models and reads | `feature/templates-n1b-models` | after N1a and L1 merged | N1a (`packages/types`), L1 (`linksForWrite`) | ~900 | merged (#605), not deployed |
+| G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | merged (#606), not deployed |
+| G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | merged (#607), not deployed |
+| G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | PR open |
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | 🔲 |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
-| D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | 🔲 |
+| D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | merged (#608), not deployed |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | 🔲 |
@@ -151,7 +152,7 @@ changed. Each PR section names its spec files.
 
 Design 5.1 to 5.3, step S1.
 
-- [ ] **L1.1 Link rules in `packages/types`.** `packages/types/src/links.ts` (+ export from
+- [x] **L1.1 Link rules in `packages/types`.** `packages/types/src/links.ts` (+ export from
   the package index): `Link`, `LINK_KINDS` (entity → allowed kinds; design 5.1), `linkKindOf(url)`
   (the host table), `linkLabel(link)` (an unknown kind gives the host name), and the pure
   part of the check, `checkLinks(input, { entity, strictKinds, keepUnknownKinds })`.
@@ -161,22 +162,22 @@ Design 5.1 to 5.3, step S1.
   (`LINK_KIND_INVALID`); `"future-kind"` kept when `keepUnknownKinds`, refused when
   `strictKinds`. Mutations: accept `http://` → red; keep the second of two equal URLs → red;
   make `linkLabel` throw on an unknown kind → red.
-- [ ] **L1.2 Migration.** `apps/server/prisma/migrations/<date>_add_links/migration.sql`:
+- [x] **L1.2 Migration.** `apps/server/prisma/migrations/<date>_add_links/migration.sql`:
   `ADD COLUMN "links" JSONB NOT NULL DEFAULT '[]'` on `Item` and `Vendor`; the copy of
   `wikidataUrl` (design 5.3 S1); the guard that fails when a row with a `wikidataUrl` has an
   empty list. `schema.prisma` gets `links Json @default("[]")` on both. Run it on the local E2E
   database only (`pnpm --filter server e2e:db:migrate`). `apps/server/scripts/verify-migration.ts`
   gets the checks of design 5.3. Follow `apps/server/prisma/CLAUDE.md`.
-- [ ] **L1.3 `linksForWrite`.** `apps/server/src/lib/links.ts`: wraps `checkLinks`, throws
+- [x] **L1.3 `linksForWrite`.** `apps/server/src/lib/links.ts`: wraps `checkLinks`, throws
   `BAD_USER_INPUT` with the reason; `{ forImport: true }` drops an invalid link and counts it
   (design 5.2). Test `links.test.ts` (server). Mutation: in import mode, throw instead of
   drop → the import test is red.
-- [ ] **L1.4 Schema.** `type Link`, `input LinkInput` (new `schema/link.graphql` or in
+- [x] **L1.4 Schema.** `type Link`, `input LinkInput` (new `schema/link.graphql` or in
   `schema.graphql`); `Item.links`, `Vendor.links`; an OPTIONAL `links` on the item and vendor
   create, update, bulk create and bulk upsert inputs (`item.graphql`, `vendor.graphql`,
   `import.graphql`). Only additions. `pnpm codegen`; check `grep -c LinkInput
   apps/server/src/generated/graphql.ts`.
-- [ ] **L1.5 The item mirror.** `item.resolver.ts`, `itemBulk.resolver.ts`,
+- [x] **L1.5 The item mirror.** `item.resolver.ts`, `itemBulk.resolver.ts`,
   `import.resolver.ts`: a write with `links` writes `wikidataUrl` = the first link whose kind
   (given or read) is `wikidata`, else `null`; a write with ONLY `wikidataUrl` replaces the
   Wikidata entries of the stored list and keeps the others; `null` or `''` removes them.
@@ -184,47 +185,60 @@ Design 5.1 to 5.3, step S1.
   first Wikidata link (a list with a FoodData Central link first) → red; let an old-bundle
   write replace the whole list (a list with two kinds, then a `wikidataUrl`-only write) →
   red.
-- [ ] **L1.6 Vendor links.** `vendor.resolver.ts` and the vendor imports spread
+- [x] **L1.6 Vendor links.** `vendor.resolver.ts` and the vendor imports spread
   `linksForWrite({ links }, { entity: 'vendor' })`. Test `resolvers/vendor-links.resolver.test.ts`:
   kind required; unknown kind refused on a direct write; an import drops an `http://` link
   and keeps the row. Mutation: skip the kind check → red.
-- [ ] **L1.7 Real SQL.** New `e2e/tests/links-api.spec.ts` (cloud; add to `CLOUD_SPECS`):
+- [x] **L1.7 Real SQL.** New `e2e/tests/links-api.spec.ts` (cloud; add to `CLOUD_SPECS`):
   create an item with two links through `makeGql`, write `wikidataUrl` only, read back the
   list; create a vendor with three kinds; an import with an `http://` link. JSONB has never
   been written by this server before, so this is the only proof against real SQL.
-- [ ] **L1.8 Docs.** `apps/server/prisma/CLAUDE.md` (the migration), root `CLAUDE.md` (a short
+- [x] **L1.8 Docs.** `apps/server/prisma/CLAUDE.md` (the migration), root `CLAUDE.md` (a short
   *Links* note under *Catalog names*: `linksForWrite` next to `namesForWrite`).
 - E2E: `e2e/tests/links-api.spec.ts`, `e2e/tests/item-management.spec.ts`,
   `e2e/tests/settings/vendors.spec.ts`, `e2e/tests/settings/import-export-cloud.spec.ts`
   (cloud): an old web still saves.
 - Gate: full.
 
+**As built (PR L1, 2026-12-10).** Where the code differs from the tasks above:
+
+| The plan said | What was built, and why |
+|---|---|
+| `checkLinks(input, { entity, strictKinds, keepUnknownKinds })` | ONE flag, `keepUnknownKinds` (default `false` = strict). Two booleans could disagree. `checkLinks` never throws: it returns `{ links, problems }` |
+| `linksForWrite` with `{ forImport: true }` "drops an invalid link and counts it" | it drops; it does not count. The import mutations answer rows, not a summary, so the server has nowhere to put a count. The web (L2) counts with the same `checkLinks` before it sends |
+| design 5.2: `linksForWrite(input, { kinds, kindRequired })` | `linksForWrite({ links }, { entity, forImport })`; the kinds and "kind required" come from `LINK_KINDS` and `LINK_KIND_REQUIRED`. The phase 3 entities are already in both tables |
+| L1.4: `schema/link.graphql` or `schema.graphql` | `schema.graphql`, next to `LocalizedName`: a new file would also need `schema/index.ts` and the build copy |
+| L1.5: `itemBulk.resolver.ts` | no change: `bulkUpdateItems` takes no `wikidataUrl` or `links`. `buildItemUpdateData` now throws when a `wikidataUrl`-only write comes without the stored list, so a future caller cannot erase the other links by mistake |
+| Traps: "JSONB is new to this server" | not true: the `names` maps have been JSONB since catalog names PR 2. What IS new is a JSON ARRAY, and a stored list read through `select`, which `ownedRowFake` ignores. That is what `links-api.spec.ts` tests 2 and 6 prove |
+| an old bundle's `wikidataUrl` | written to the column as sent (never refused: the old form took `http://`). The list gets the URL only when it is a valid `https://` link and there is room (10); else the list has no Wikidata link and differs from the mirror until the next `links` write |
+| `null` for `links` | means "keep", like `tagIds`; `[]` clears |
+
 ## PR N1a — built-in data and pure functions (release G, early)
 
 Design 10.2 to 10.5, 10.11. No server or web code reads it yet.
 
-- [ ] **N1a.1 Types.** `packages/types/src/reference/types.ts`: `BuiltInNutrient`,
+- [x] **N1a.1 Types.** `packages/types/src/reference/types.ts`: `BuiltInNutrient`,
   `BuiltInEffect`, `BuiltInNutrientEffect`, `NutrientLimits`, `EvidenceLevel`,
   `ReferenceKind`, refs (`b:<key>`, `h:<id>`) with `parseRef` / `refOf`.
   Test `refs.test.ts`. Mutation: let `parseRef` accept `x:1` → red.
-- [ ] **N1a.2 The data.** `reference/nutrients.ts` (34 nutrients, design 10.3.3, with limits
+- [x] **N1a.2 The data.** `reference/nutrients.ts` (34 nutrients, design 10.3.3, with limits
   from 10.3.5 and descriptions in EN and TW), `reference/effects.ts` (10 effects, 10.4.3,
   with "Inflammatory markers" / 「發炎指標」), `reference/nutrientEffects.ts` (25 links,
   10.4.4), `NUTRIENT_ALIASES` (10.8), `REFERENCE_VERSION = 1`. Check the TFDA table 4 numbers
   against the final 2024-02-19 text (design 10.3.2) and the † INFOODS ids; write what was
   checked in the PR.
-- [ ] **N1a.3 Content test.** `reference/reference.test.ts`: unique keys; a frozen list of
+- [x] **N1a.3 Content test.** `reference/reference.test.ts`: unique keys; a frozen list of
   every key ever shipped (`reference/shippedKeys.ts`; a key may be retired, never removed);
   every row has at least one link; every `parentKey`, `nutrientKey`, `effectKey` exists; a
   hash per row is pinned, and the test fails when the content changed but `rev` did not;
   no link to `inflammation` has evidence `authorised` (design 10.4.1). Mutations: remove a
   key from the data → red; change a description without a `rev` bump → red.
-- [ ] **N1a.4 `effectiveReference`.** `reference/effective.ts` (design 10.2.1): built-in +
+- [x] **N1a.4 `effectiveReference`.** `reference/effective.ts` (design 10.2.1): built-in +
   overrides + own rows → the value in force, `origin`, the built-in value, and
   `builtInChangedSince`. Test `effective.test.ts`. Mutations: ignore an override → red;
   compare `rev >= baseRev` instead of `>` → the "same rev" case is red; let a household
   version keep the built-in evidence level → red (it must be `household`).
-- [ ] **N1a.5 `effectsOfItem` and `effectGroupsOf`.** `packages/types/src/effects.ts`
+- [x] **N1a.5 `effectsOfItem` and `effectGroupsOf`.** `packages/types/src/effects.ts`
   (design 10.11.1, 10.11.2): the group rule goes down only; `declined` and hidden and retired
   links never count; `minEvidence` on both directions; three groups (`main`, `bothWays`,
   hidden) per pick; OR across picks; an item is listed once; counts per strongest level.
@@ -234,35 +248,46 @@ Design 10.2 to 10.5, 10.11. No server or web code reads it yet.
   item in `main`; hide a "both ways" item; apply `minEvidence` to the lowering side only;
   count a `declined` link; list an item twice under two picks; count the strongest level as
   the weakest.
-- [ ] **N1a.6 `nutrientSuggestion`.** `packages/types/src/nutrientLimits.ts` (design 10.3.5).
+- [x] **N1a.6 `nutrientSuggestion`.** `packages/types/src/nutrientLimits.ts` (design 10.3.5).
   Test: above "high" gives `high`; between gives `contains`; below gives nothing; a text rule
   gives nothing. Mutation: ignore the "high in" limit → red.
 - Gate: full (touches `packages/**`). No E2E.
+- **Done in N1a (notes for the next PRs).**
+  - The tests of `packages/types` run from the server: `apps/server/src/lib/reference/*.test.ts`
+    (the package has no test runner). The row hash pins are in `referencePins.ts` beside the
+    content test; print new pins with `P1I_PRINT_REFERENCE_PINS=1`.
+  - 35 nutrients, not 34: the design table has 35 rows (8 groups, 24 under them, 3 on their own).
+  - TW table 4 is no longer the "source of" level in the final 2024-02-19 text. It is the amount a
+    package needs to state the nutrient's body function (point 4(4)). The numbers did not change.
+  - The link type is `ReferenceLink` (`{ url, kind? }`), the same structure as L1's `Link`. N1b
+    may switch to `Link` once both are merged.
+  - `standardIds.infoods` is a list (some nutrients have two tagnames). Five tagnames that no FAO
+    file holds are in `standardIds.infoodsUnverified`.
 
 ## PR N1b — household models and reads (release G)
 
 Design 10.5 to 10.7 (reads), 10.2.6.
 
-- [ ] **N1b.1 Migration.** Models `ReferenceOverride`, `Nutrient`, `Effect`,
+- [x] **N1b.1 Migration.** Models `ReferenceOverride`, `Nutrient`, `Effect`,
   `NutrientEffect`, `ItemNutrient` and the enums (design 10.5). The CHECK constraints (exactly
   one end) and the unique indexes with `NULLS NOT DISTINCT` (check the Neon Postgres version
   first; else a generated key column, design 9.1). Local E2E database only.
-- [ ] **N1b.2 Household rules.** `emptyHouseholdWhere` gets `referenceOverrides`,
+- [x] **N1b.2 Household rules.** `emptyHouseholdWhere` gets `referenceOverrides`,
   `nutrients`, `effects`, `nutrientEffects` (`{ none: {} }`). `deleteHouseholdData`,
   `lib/e2eCleanupSql.ts` (five `DELETE` in the order of design 10.6), `purge-coverage.test.ts`.
   Tests: `invite-join.resolver.test.ts` joins a household that holds only one
   `ReferenceOverride` row and checks it is kept; `e2eCleanup.test.ts` counts the deletes.
   Mutations: remove `referenceOverrides` from the `where` → the join test is red; drop one
   cleanup `DELETE` → red.
-- [ ] **N1b.3 Fakes.** `apps/server/src/test/referenceFake.ts` (+ test): the unique key and
+- [x] **N1b.3 Fakes.** `apps/server/src/test/referenceFake.ts` (+ test): the unique key and
   `P2002`, the CHECK, `NULLS NOT DISTINCT`, the cascades, copies returned. `householdFake`
   models the new keys; `ownedRowFake` gets `Nutrient` and `Effect`. Model the constraint, not
   the happy path.
-- [ ] **N1b.4 authz.** `requireCatalogIds` learns `nutrient` and `effect`;
+- [x] **N1b.4 authz.** `requireCatalogIds` learns `nutrient` and `effect`;
   `requireReferenceKeys(keys)` (unknown → `BAD_USER_INPUT`, `REFERENCE_KEY_UNKNOWN`);
   `requireOwnRowOrUnclaimed` learns the four models (nine become thirteen). Tests in
   `authz.test.ts`. Mutation: let another household's own nutrient id pass → red.
-- [ ] **N1b.5 Reads.** `schema/nutrient.graphql` (design 10.7: types, `nutrients`, `effects`,
+- [x] **N1b.5 Reads.** `schema/nutrient.graphql` (design 10.7: types, `nutrients`, `effects`,
   `referenceVersion`, `Item.nutrients`, `itemsByEffect` with `ItemsByEffectResult`),
   `resolvers/nutrient.resolver.ts`. Reads ask `requireCatalogRole(ctx, 'member')`;
   `itemsByEffect` gives stock fields only for locations from `locationIdsWithRole(ctx,
@@ -270,18 +295,54 @@ Design 10.5 to 10.7 (reads), 10.2.6.
   `resolvers/nutrient-reads.resolver.test.ts` and `two-households-reads.resolver.test.ts`
   (add a case). Mutations: skip the role check → the "no household" test is red; return
   stock of a location without a role → red.
-- [ ] **N1b.6 Real SQL.** New `e2e/tests/nutrients-api.spec.ts` (cloud; `CLOUD_SPECS`): read
+- [x] **N1b.6 Real SQL.** New `e2e/tests/nutrients-api.spec.ts` (cloud; `CLOUD_SPECS`): read
   `nutrients` and `effects` (34 and 10 built-in rows, no database rows), and
   `itemsByEffect` on an empty household.
 - E2E: `e2e/tests/nutrients-api.spec.ts`, `e2e/tests/household-invites.spec.ts`,
   `e2e/tests/cleanup-endpoint.spec.ts`, `e2e/tests/purge-two-households.spec.ts` (cloud).
 - Gate: full.
 
+**As built (PR N1b, 2026-12-10).** Where the code differs from the tasks above, and notes
+for PR N1c:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| unique indexes with `NULLS NOT DISTINCT` (or a generated key column) | plain unique indexes, ONE PER END SHAPE: four on `NutrientEffect` (key-key, key-id, id-key, id-id), two on `ItemNutrient`. With the "exactly one" CHECKs, only the index of a row's own shape has both end columns set, so together they equal one `NULLS NOT DISTINCT` index. Neon is Postgres 17.12 (`e2e/CLAUDE.md`), so `NULLS NOT DISTINCT` would work, but Prisma 6 has no syntax for it and `schema.prisma` would not say what the database does |
+| "34 and 10 built-in rows" (N1b.6) | 35 nutrients (as the N1a note says) and 10 effects |
+| `requireReferenceKeys(keys)` | `requireReferenceKeys(kind, keys)`: a key is only known within its kind (a nutrient key is not an effect key) |
+| design 10.7: `names: Names!`, `description: String` | `names: [LocalizedName!]!` like every catalog row, and `description: [ReferenceText!]!`: a built-in text has two entries (`en`, `tw`), a household text one entry with `lang: null`, none an empty list. A built-in description is in two languages, so one `String` could not hold it |
+| design 10.7: `enum NutrientOrigin` | `enum ReferenceOrigin`: the same three values are used by `Effect` and `NutrientEffect` too |
+| design 10.7: `ItemEffectMatch` (fields not listed) | `item`, `strongestEvidence`, `matches` (per pick: `effectRef`, `direction`, `lowers`, `raises`, each a link and the item's nutrient refs that reach it) and `stock` (the row at `locationId`, else null) |
+| `itemsByEffect` "stock only for locations from `locationIdsWithRole(ctx, 'viewer')`" | the same helper with `{ householdId }`; a `locationId` not in the answer is `FORBIDDEN`, like every other location read, not a silent `null` |
+| `ownedRowFake` gets `Nutrient` and `Effect` | nothing to add: the fake is generic, so the tests build stores with `model: 'Nutrient'` / `'Effect'`, `scope: 'householdId'` |
+| N1a's `ReferenceLink` | now `type ReferenceLink = Link` (`packages/types/src/links.ts`): one link type in the package |
+| `cleanup-endpoint.spec.ts` checks every count is at least 1 | no GraphQL writer exists yet, so the spec cannot seed the five new models. It skips them in that check (`NOT_SEEDABLE_UNTIL_N1C`) and checks they are answered as numbers. **PR N1c must seed one row of each and empty that list** (done in N1c-1). Their deletes are checked by `assertReferenceModels` and the unit tests |
+
+Notes for PR N1c:
+
+- `referenceFake` (`apps/server/src/test/referenceFake.ts`) throws on `update`, `upsert` and
+  `updateMany` on purpose. Add each one when a writer needs it, with a test. It applies
+  `select`, unlike `ownedRowFake`.
+- `householdWorld` keeps the four reference stores only as `contents` rows (for
+  `emptyHouseholdWhere`). A test that writes those models through a store must also push
+  rows into `world.contents.rows.<key>`, as for every other model.
+- `Item.nutrients` reads one item at a time. No web query selects it yet; decide in N2 if
+  a list needs a batch read.
+- The JSON columns are read defensively (`storedReferenceNames`, `storedLimits`, the
+  override `data` filter in `lib/reference.ts`): a wrong shape reads as "nothing". The
+  writers must keep the shapes.
+
 ## PR N1c — writes (release G)
 
 Design 10.2.3, 10.7 (mutations), 10.8 (server side).
 
-- [ ] **N1c.1 Overrides.** `setReferenceOverride`, `keepReferenceOverride`,
+**Split (2026-12-11).** Tasks N1c.1 to N1c.3 alone came to about 1000 changed lines of
+code, so this PR is split at a task boundary: **N1c-1** (this branch) does N1c.1 to N1c.3,
+the guards and real SQL for their 12 fields, and the cleanup seed; **N1c-2** does N1c.4,
+N1c.5, the other 5 fields of N1c.6 and the conversion part of N1c.7. N1c-2 starts from
+`origin/develop` only after N1c-1 has MERGED.
+
+- [x] **N1c.1 Overrides.** (N1c-1) `setReferenceOverride`, `keepReferenceOverride`,
   `restoreReference` in `resolvers/reference.resolver.ts`, with `referenceOverrideForWrite`
   (`lib/referenceOverride.ts`: only the allowed fields of design 10.2.2; names go through
   `namesForWrite` without a mirror; links through `linksForWrite`; description through
@@ -290,54 +351,135 @@ Design 10.2.3, 10.7 (mutations), 10.8 (server side).
   Tests `resolvers/reference-override.resolver.test.ts`. Mutations: let a `member` write →
   red; store the whole built-in row in `data` → the "later built-in change reaches an
   unreplaced field" test is red; restore without deleting → red.
-- [ ] **N1c.2 Own rows.** `createNutrient`, `updateNutrient`, `deleteNutrient` (cascade or
+- [x] **N1c.2 Own rows.** (N1c-1) `createNutrient`, `updateNutrient`, `deleteNutrient` (cascade or
   orphan, like tags), `createEffect`, `updateEffect`, `deleteEffect`, `setNutrientEffect`,
   `removeNutrientEffect`. Tests `resolvers/nutrient-own.resolver.test.ts`. Mutation: let
   `setNutrientEffect` take an own nutrient id of another household → red.
-- [ ] **N1c.3 Item links.** `setItemNutrients(itemId, nutrients)` replaces the list,
+- [x] **N1c.3 Item links.** (N1c-1) `setItemNutrients(itemId, nutrients)` replaces the list,
   including `declined` rows; `requireCatalogIds` on the item; refs checked. Test in the same
   file. Mutation: keep old rows not in the new list → red.
-- [ ] **N1c.4 Merges and conversion.** `mergeTags`, `mergeNutrients`,
+- [x] **N1c.4 Merges and conversion.** (N1c-2) `mergeTags`, `mergeNutrients`,
   `convertTagsToNutrients` (design 10.7, 10.8): one transaction each; at most 200 ids
   (`TOO_MANY_IDS`); `NUTRIENTS_CONVERTED` last. Tests `resolvers/merge-tags.resolver.test.ts`,
   `resolvers/convert-tags.resolver.test.ts`. Mutations: delete the tag before adding the item
   links, with a failing link write inside the transaction → the tag-still-exists test is red;
   skip `requireCatalogIds` in `mergeTags` (fixture of TWO households) → red; ignore "Keep my
   name" → red.
-- [ ] **N1c.5 Imports.** `bulkCreateNutrientData`, `bulkUpsertNutrientData` (design 10.14):
+- [x] **N1c.5 Imports.** (N1c-2) `bulkCreateNutrientData`, `bulkUpsertNutrientData` (design 10.14):
   `requireCatalogRole(ctx, 'manager')` first (24 import mutations become 26); unknown
   built-in keys skipped and counted; `IMPORT` activity; publish in `finally`. Tests in
   `import-nutrients.resolver.test.ts` and the role gate in `import-role-gate.resolver.test.ts`.
   Mutation: refuse the batch on an unknown key → red.
-- [ ] **N1c.6 Guards.** The 17 new fields in `publishes` (`CATALOG`), and
+- [x] **N1c.6 Guards.** (12 of 17 done in N1c-1; the merges, the conversion and the two
+  imports in N1c-2) The 17 new fields in `publishes` (`CATALOG`), and
   `resolvers/nutrients-live-publish.resolver.test.ts` proves each publishes after the commit
   and a refused write publishes nothing. Mutation: publish inside the transaction → red.
-- [ ] **N1c.7 Real SQL.** `e2e/tests/nutrients-api.spec.ts`: make, keep and restore a
+- [x] **N1c.7 Real SQL.** (all but `convertTagsToNutrients` done in N1c-1) `e2e/tests/nutrients-api.spec.ts`: make, keep and restore a
   household version; an own link; `setItemNutrients`; `convertTagsToNutrients` on two tags;
   read back. A transactional resolver no cloud spec reaches has never touched SQL.
-- [ ] **N1c.8 Docs.** Root `CLAUDE.md`, *Authorization*: the thirteen models of
+- [x] **N1c.8 Docs.** (the writes of N1c-1 done; the 26 imports in N1c-2) Root `CLAUDE.md`, *Authorization*: the thirteen models of
   `requireOwnRowOrUnclaimed`, the 26 imports, `requireReferenceKeys`; *A new model…*: the
   four new keys of `emptyHouseholdWhere`.
 - E2E: as N1b, plus `e2e/tests/settings/tags.spec.ts` (cloud: tags still work).
 - Gate: full.
 
+**As built (PR N1c-1, 2026-12-11).** Where the code differs from the tasks and the design:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| one PR N1c, ~1000 lines | split: N1c-1 (N1c.1 to N1c.3) already came to ~1000 changed lines of code (schema, resolver, `referenceOverrideForWrite`, `referenceFake` and the new `referenceWorld` test helper) |
+| design 10.7 `deleteNutrient(id, children: ChildAction!)` | `deleteNutrient(id, deleteChildren: Boolean)`, the same argument as `deleteTag`: no new enum, and the web already knows the form |
+| design 10.7 `keepReferenceOverride` and `restoreReference` return `Boolean!` | as designed; `false` (and no event, no activity row) when the household has no version |
+| design 10.2.3 "a household version and a restore each record one row" | `keepReferenceOverride` records nothing: the value in force does not change |
+| `ReferenceOverrideResult` (fields not listed) | `kind`, `key`, and the merged `nutrient`, `effect` or `nutrientEffect` (one set, by `kind`), read back through `householdReference` |
+| "a version stores only the changed fields" | each `setReferenceOverride` writes the WHOLE version: a field left out is not replaced. A field equal to the built-in value is not stored either (`referenceOverrideForWrite`), so the web may send the whole form |
+| a version may replace `limits` (design 10.2.2) | not writable yet: the input has no `limits`. Adding an OPTIONAL input field later is safe. N3 (the Settings pages) needs it |
+| own `Nutrient` input (not listed) | `names`, `description`, `parentRef` (`b:<key>` or `h:<id>`), `links`. No `standardIds` or `limits` input yet, for the same reason |
+| `setNutrientEffect` between two built-in rows | allowed only when the app has NO built-in link for that pair; else `BAD_USER_INPUT`, reason `BUILT_IN_LINK_EXISTS` (the household makes a version of that link instead) |
+| the activity action values | a migration was needed: `20261216000000_add_reference_activity` adds `REFERENCE_OVERRIDDEN`, `REFERENCE_RESTORED` and (for N1c-2) `NUTRIENTS_CONVERTED` to Prisma and GraphQL. The web's activity list got one sentence each (EN and TW drafts); an older web bundle shows them as "{actor} made a change" |
+
+Notes for PR N1c-2 and N1d:
+
+- Use `src/test/referenceWorld.ts` for resolver tests: it wires `Item`, own `Nutrient` and
+  `Effect`, `referenceFake` and the world into one `$transaction`, and models the delete
+  cascades. Delete a nutrient or effect with `deleteMany` (the helper's `delete` throws on
+  purpose, so the cascade cannot be skipped).
+- `referenceFake` now has `upsert` (by `id` or one whole compound key), `updateMany`,
+  `findFirst` and `findUnique` (by `id`). `ItemNutrient` has no `upsert` and no
+  `createMany`: `setItemNutrients` creates row by row (at most 100). An import of many rows
+  may want `createMany`; add it to the fake on purpose.
+- The answer of every writer is read back through `householdReference`, so it equals what
+  a read gives. The converters `nutrientToGraphQL`, `effectToGraphQL`, `linkToGraphQL` are
+  exported from `nutrient.resolver.ts`.
+- `NUTRIENTS_CONVERTED` already exists in Prisma, GraphQL and the web sentences.
+- The cleanup spec now seeds all five reference models; keep it that way.
+
+**As built (PR N1c-2, 2026-12-11).** Where the code differs from the tasks and the design:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| design 10.7 `mergeNutrients(…): Nutrient!`, and "the answer lists" the `into` links that won | `MergeNutrientsResult { nutrient, keptLinks }`: one `Nutrient!` cannot list the links. A built-in `into` link (`b:<nutrient>><effect>`) wins too: an own link may not repeat it (`BUILT_IN_LINK_EXISTS`) |
+| design 10.7 `mergeNutrients` moves item links and effect links | it also moves the own CHILDREN of the merged rows under `intoRef` (built-in: `parentKey`), and refuses an `intoRef` under a merged row (`PARENT_CYCLE`). Of several merged rows on one item, the first in `fromIds` moves; an item that has `intoRef` keeps its own row |
+| design 10.7 `mergeTags`: "cycle check like `updateTag`" | `updateTag` has no cycle check. `mergeTags` refuses an `intoId` under a merged tag (`PARENT_CYCLE`); `intoId` in `fromIds` is ignored; the tags may be of different types |
+| design 10.8 `TagConversionAction { CONVERT OWN KEEP DELETE }` | lower case (`convert own keep delete`), like every other enum of `nutrient.graphql`. `names` with `convert` is allowed only for a BUILT-IN nutrient ("Keep my name"); for an own one rename the row. A `delete` of a tag that has items is skipped (in `skipped`), not refused |
+| design 10.8 "per CONVERT or OWN row, add the links, then remove the item tag links, then delete the tag" | the tag delete removes its `ItemTag` rows by ON DELETE CASCADE (and orphans its children by SET NULL), so there is no separate step. The item ids are read BEFORE the delete; that order is what the mutation check pins |
+| design 10.8 "Keep my name" writes a version "with only the names replaced" | an existing version keeps its description and links, and its `baseRev` |
+| design 10.6 activity `{ converted, deleted }` | `{ converted, created, deleted }`; no row when nothing changed |
+| design 10.7 `ImportResult!`; plan N1c.5 "`IMPORT` activity" | `NutrientImportResult` (rows written per model, `skipped`, `unknownKeys`). No `ImportResult` type exists. The imports write NO activity row: an import's one `IMPORT` row comes from the web's `recordImport`, as for every import. `ImportCountsInput` has no nutrient count yet (see the notes below) |
+| plan N1c.5 "publish in `finally`" | in `finally`, but only after the ONE transaction committed and only when a row was written: a rolled-back call changed nothing |
+| the imports | an id is checked with `requireOwnRowOrUnclaimed` (another household's id refuses the call); a version is found by (household, kind, key) and an own link by its ends, so a file id that differs from the stored row's replaces the stored row (`replace`) under the stored id. A `parentRef` may name a row LATER in the file. A unit, basis or amount that is not valid is dropped (null), not refused |
+| `referenceOverrideForWrite` | an `{ forImport }` option: drops a broken link; when EVERY link of the file was dropped, the built-in links stay (an empty list would read as "no sources") |
+| plan N1c.4 mutation "delete the tag before adding the item links, with a failing link write inside the transaction" | two tests: the read-before-delete order (the item lost its link) and the transaction (the SECOND link write fails). A failure on the FIRST write could not tell a transaction from none: nothing was written yet either way |
+
+Notes for PR N1d and N2:
+
+- `ImportCountsInput` (`recordImport`) has no key for the nutrient models. N2 (backups)
+  should add optional counts (adding an optional input field is safe), or send them in an
+  existing one.
+- A converted tag whose item already has a `declined` row for that nutrient keeps the
+  `declined` row (`createMany` with `skipDuplicates`). N4 may want "convert" to turn it into
+  `contains`.
+- The imports check a parent loop only inside the file, not through stored rows.
+
 ## PR N1d — MCP for nutrients (release G)
 
 Design 10.2.5, 10.14.
 
-- [ ] **N1d.1 Documents.** `lib/mcp/documents.ts`: `NUTRIENTS`, `EFFECTS`, `ITEMS_BY_EFFECT`;
+- [x] **N1d.1 Documents.** `lib/mcp/documents.ts`: `NUTRIENTS`, `EFFECTS`, `ITEMS_BY_EFFECT`;
   item answers add `nutrients`. `readOnly.test.ts` covers them.
-- [ ] **N1d.2 Tools.** `lib/mcp/tools/listNutrients.ts`, `listEffects.ts`,
+- [x] **N1d.2 Tools.** `lib/mcp/tools/listNutrients.ts`, `listEffects.ts`,
   `getItemsByEffect.ts` (answers `main`, `bothWays`, counts, `hiddenCount`), and the
   `effects` argument of `getShoppingNeeds.ts` (the `bothWays` needs in a separate list). Each
   through `runQuery`. Tests beside each tool (`apps/server/src/test/mcpRpc.ts`). Mutation:
   merge `bothWays` into `main` in the tool → red.
-- [ ] **N1d.3 Instructions.** `SERVER_INSTRUCTIONS` (`lib/mcp/server.ts`) gets the lines of
+- [x] **N1d.3 Instructions.** `SERVER_INSTRUCTIONS` (`lib/mcp/server.ts`) gets the lines of
   design 10.14; `server.test.ts` checks each sentence. Mutation: drop the "not medical
   advice" sentence → red.
-- [ ] **N1d.4 Guide.** `apps/design/src/content/docs/guides/mcp.mdx`: the new tools.
+- [x] **N1d.4 Guide.** `apps/design/src/content/docs/guides/mcp.mdx`: the new tools.
 - E2E: `e2e/tests/mcp-shopping-api.spec.ts` (cloud) with new cases for the three tools.
 - Gate: full (the design guide build too).
+
+**As built (PR N1d, 2026-12-11).** Where the code differs from the tasks and the design:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| (not in the plan) | `Item.nutrients` reads every item of one list in ONE query (`lib/itemNutrientBatch.ts`, `requestCache.itemNutrientBatch`). The item answers select `nutrients` on EVERY item of the household; one read per item would be one query per item. No answer is kept after its batch, so a later field of a mutation reads fresh rows |
+| design 10.14 `get_items_by_effect` "the counts per level of `main`, the count of `bothWays` and `hiddenCount`" | one `counts` object: `mainByLevel` (a map, not the GraphQL list), `bothWays`, `hidden`; with `lowStockOnly` also `notLow`, and `mainByLevel` and `bothWays` counted again from what is kept (the server counted every match) |
+| design 10.14 `lowStockOnly` | needs a location: with no `locationId` it reads the default location (rule M10), like the other tools. It keeps only items with a stock row there whose status is not `ok`, in BOTH groups |
+| design 10.14 `get_shopping_needs` "the `bothWays` items in a separate list" | `bothWays` has the shape of the answer: a list without `vendorId`, the three vendor groups with it. Each kept line gets `effects` (the picks that matched, both sides named). Also `effectPicks` (the picks with effect names) and `leftOutByEffects` (lines no pick matched) |
+| design 10.7 `description: String` | in the MCP answers a text is `{ en, tw }` for built-in text, one string for text the household wrote, `null` for none (`textOf` in `lib/mcp/nutrientShapes.ts`); the GraphQL field is a `ReferenceText` list (as built in N1b) |
+| (not in the design) | an effect ref the household does not have is a tool error ("No effect has the ref … Use a "ref" from list_effects."). The `itemsByEffect` query itself answers "nothing matches" for it, which an agent could read as "no item helps" |
+| (not in the plan) | `readOnly.test.ts` validates every document against the schema. `runQuery` validates at call time, so before this a typo failed only when a tool ran |
+| N1d.2 "tests beside each tool" | `list_effects` is tested in `listNutrients.test.ts` (one fixture for both); the fixture is `src/test/mcpEffectFixtures.ts`. Shared shapes are in `lib/mcp/nutrientShapes.ts` |
+| E2E: `mcp-shopping-api.spec.ts` | test 6 there. `account-tokens.spec.ts` pins the tool names too, so it was updated (ten tools) |
+| (extra task of the main session) | `scripts/verify-migration.ts` gets `assertNameSuggestions` for M1's migration, and the exact `ActivityAction` list now has 23 values (`NAMES_FILLED`). Not run in this PR: only the main session runs `verify:migration` |
+
+Notes for PR N2:
+
+- `Item.nutrients` can now be selected on a list (one query per list). The web documents may
+  select it instead of a new batch read.
+- The MCP reads `NUTRIENTS`, `EFFECTS` and `ITEMS_BY_EFFECT` only through `runQuery`; nothing
+  in `QUERIES_BY_KIND` changes for the MCP.
 
 ## PR L2 — links, web (release B)
 
@@ -465,23 +607,23 @@ Design 8.
 
 Design 9.
 
-- [ ] **M1.1 Migration and model.** `NameSuggestion` (design 9.1) with the CHECK and the
+- [x] **M1.1 Migration and model.** `NameSuggestion` (design 9.1) with the CHECK and the
   unique index (`NULLS NOT DISTINCT` or a generated key). Phase 3's two keys (`nutrientId`,
   `effectId`) are added in this migration only if N1b has merged; else N3 adds them.
-- [ ] **M1.2 Household rules.** NOT in `emptyHouseholdWhere`, on purpose (design 9.2); a test
+- [x] **M1.2 Household rules.** NOT in `emptyHouseholdWhere`, on purpose (design 9.2); a test
   in `invite-join.resolver.test.ts` pins it. `deleteHouseholdData`, `e2eCleanupSql.ts` (one
   more `DELETE` before the catalog deletes), `purge-coverage.test.ts`. A
   `nameSuggestionFake` in `apps/server/src/test/` (the CHECK, the unique key, `P2002`).
-- [ ] **M1.3 GraphQL.** `schema/nameSuggestion.graphql`: `nameSuggestions(state)` (member),
+- [x] **M1.3 GraphQL.** `schema/nameSuggestion.graphql`: `nameSuggestions(state)` (member),
   `applyNames`, `rejectNameSuggestions`, `restoreNameSuggestions` (manager).
   `resolvers/nameSuggestion.resolver.ts`. The 30-day delete of rejected rows inside every
   write (no job). `NAMES_FILLED` last. Tests `resolvers/name-suggestions.resolver.test.ts`.
   Mutations: `applyNames` writes a filled language (a row filled before the call) → red;
   drop the role check → the `member` test is red; remove the 30-day delete (rows of 31 and
   29 days) → red; restore a row whose language is now filled → red.
-- [ ] **M1.4 Guards.** The three fields in `publishes` (`CATALOG`);
+- [x] **M1.4 Guards.** The three fields in `publishes` (`CATALOG`);
   `resolvers/names-live-publish.resolver.test.ts`.
-- [ ] **M1.5 `suggest_names`.** `lib/nameSuggestions.ts`, `createNameSuggestions(prisma,
+- [x] **M1.5 `suggest_names`.** `lib/nameSuggestions.ts`, `createNameSuggestions(prisma,
   caller, input)` with the token's `householdId` passed in; checks with
   `requireHouseholdRole(…, 'member', tx)` and `requireCatalogIds(…, { missing: 'allow' })`;
   the skip rules and limits of design 9.5; `publishHouseholdChange` after the transaction.
@@ -489,15 +631,41 @@ Design 9.
   runs `suggest_names` with a Prisma client whose write methods throw for every model but
   `nameSuggestion`. Mutations: skip `requireCatalogIds` (a fixture of TWO households) → red;
   write another model → red; forget the publish → red.
-- [ ] **M1.6 Read tools.** `documents.ts`: item answers add `tagIds` and `links`; new
+- [x] **M1.6 Read tools.** `documents.ts`: item answers add `tagIds` and `links`; new
   `list_tags`, `list_missing_names` (at most 200, a cursor). `readOnly.test.ts` covers every
   new document.
-- [ ] **M1.7 Instructions.** Replace "Every tool only reads…" with the lines of design 9.5;
+- [x] **M1.7 Instructions.** Replace "Every tool only reads…" with the lines of design 9.5;
   `server.test.ts` checks each. Mutation: keep the old line → red.
 - E2E: new `e2e/tests/mcp-suggestions-api.spec.ts` (cloud; `CLOUD_SPECS`),
   `e2e/tests/mcp-shopping-api.spec.ts`, `e2e/tests/access-tokens-api.spec.ts`,
   `e2e/tests/household-invites.spec.ts` (cloud).
 - Gate: full.
+
+**As built (PR M1, 2026-12-11).** Where the code differs from the tasks and the design:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| M1.1: one unique index with `NULLS NOT DISTINCT` or a generated key | N1b's idea: the CHECK `"NameSuggestion_one_target"` (`num_nonnulls(…) = 1`, by hand in the migration) and one plain unique index per target column, `(<target>, "field", "lang")`. Prisma reads them, so an upsert names one (`itemId_field_lang`). `householdId` is not in the keys: a target row belongs to one household |
+| design 9.1 `@@index([householdId, state, createdAt])` | `@@index([householdId, state, rejectedAt])`: the 30-day delete filters on `rejectedAt` |
+| M1.1: add `nutrientId` and `effectId` only if N1b merged | added (N1b merged as #605). `applyNames` writes an own nutrient's or effect's `names` with no mirror column; built-in rows are never listed (both names are in code) |
+| design 9.3 `NameSuggestion` (no state fields) | also `state` and `rejectedAt` (the Rejected list of M2 shows "when it was rejected"). Additions only |
+| design 9.3 `ApplyNamesResult.skipped: [ID!]` (whose ids?) | the fill's `suggestionId` when given, else its `targetId` |
+| design 9.4 "skip a filled language" | also: two fills of one row in one call build on each other (the second one for the same language is skipped). Input rules: a unit field on a non-item (`FIELD_NOT_ON_KIND`), an unknown language (`UNKNOWN_NAME_LANGUAGE`), a text that is empty, over 100 code points or has a line break (`NAME_TEXT_INVALID`) refuse the call; over 500 fills `TOO_MANY_FILLS`; reject and restore take at most 500 ids (`TOO_MANY_IDS`) |
+| design 9.5 skip rules | the answer's `skipped[].reason` values: `TARGET_NOT_FOUND`, `FIELD_NOT_ON_KIND`, `UNKNOWN_LANGUAGE`, `TEXT_INVALID`, `ALREADY_FILLED`, `REJECTED_BEFORE` (same text, case and outer spaces ignored), `COPY_OF_OTHER_LANGUAGE` (not for vendors), `ALREADY_PENDING` (the same text waits), `DUPLICATE_IN_CALL` |
+| design 9.5 "pending ≤ 2000; over it the call is refused" | the call is refused when the pending rows NOW plus the new pending rows it would add pass 2000 |
+| M1.5 `requireHouseholdRole(…, 'member', tx)` | as planned. `requireCatalogIds` runs before the transaction: it reads with the global client (it has no `db` argument) |
+| M1.6 `list_missing_names` | computed in the tool from one query document (`CATALOG_NAMES`: every name map plus `nameSuggestions`), so no new GraphQL field. A field empty in BOTH languages (an item with no unit) is left out. The cursor is the position in a fixed order |
+| M1.2 `deleteHouseholdData` and the SQL | the delete runs right after the carts, before every catalog delete (30 cleanup deletes). `cleanup-endpoint.spec.ts` seeds the row through the real `suggest_names` |
+| activity sentence (not in the plan) | the web's activity list got `namesFilled` (EN, and a TW draft: "{{actor}} 補上了 {{count}} 個缺少的名稱"), because the generated `ActivityAction` type needs a key for every value. An older bundle shows "{actor} made a change" |
+| E2E: `access-tokens-api.spec.ts`, `household-invites.spec.ts` | also `account-tokens.spec.ts` and `mcp-shopping-api.spec.ts`: both pinned the four tool names |
+
+Notes for PR M2:
+
+- The page reads `nameSuggestions(state: pending | rejected)`; a pending row whose language
+  is filled now is already hidden by the server. `applyNames` answers `skipped` ids for the
+  "filled by someone else" count.
+- Add `NameSuggestions` to `QUERIES_BY_KIND.CATALOG` and its comment table.
+- `suggestedBy` is a `PersonRef` (null for a gone account row).
 
 ## PR M2 — the review list, web (release E)
 
@@ -645,11 +813,11 @@ Design 10.11, 10.12.
 
 | Design said | Check | If wrong |
 |---|---|---|
-| `NULLS NOT DISTINCT` works on Neon (design 9.1, 10.5) | the Postgres version of the Neon project and the local E2E database | use a generated key column |
+| `NULLS NOT DISTINCT` works on Neon (design 9.1, 10.5) | the Postgres version of the Neon project and the local E2E database | use a generated key column. **Checked in N1b (2026-12-10):** both are 17.12, so it works; N1b uses one plain unique index per end shape instead, because Prisma 6 cannot express `NULLS NOT DISTINCT` (see *As built (PR N1b)*). M1's `NameSuggestion` can use the same idea |
 | The phase 1 cloud path needs no server change (design 7.3) | `bulkCreateItems` and `bulkCreateVendors` accept `links` after L1, and `bulkCreateItemStocks` takes the template's target and refill | add the optional input field in a server PR first |
-| `NameSuggestion` can gain `nutrientId` and `effectId` later (design 9.1) | whether M1 merges before or after N1b | add the two keys in whichever PR comes second |
+| `NameSuggestion` can gain `nutrientId` and `effectId` later (design 9.1) | whether M1 merges before or after N1b | add the two keys in whichever PR comes second. **Checked in M1 (2026-12-11):** N1b merged first, so M1 adds both keys |
 | Five imports for one "Add" is acceptable (design 7.3) | count the activity rows and live events in T2's E2E | propose one `addFromTemplate` mutation to the owner |
-| TFDA table 4 numbers come from the draft (design 10.3.2) | the final 2024-02-19 text, in N1a.2 | fix the data and say so in the PR |
+| TFDA table 4 numbers come from the draft (design 10.3.2) | the final 2024-02-19 text, in N1a.2 | fix the data and say so in the PR. **Checked in N1a (2026-12-10):** the numbers match; the MEANING of table 4 changed (no "source of" claim any more; it is the level to state a body function). The descriptions say so |
 | The data in `packages/types` is under 30 KB (design 10.2.1) | measure the reference chunk in N2 | load it lazily in the web, as the template |
 
 ## Questions for the owner (new with this plan)

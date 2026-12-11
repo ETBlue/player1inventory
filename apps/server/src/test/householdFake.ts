@@ -356,6 +356,13 @@ const HOUSEHOLD_WHERE: WhereSpec = {
   vendors: NONE,
   recipes: NONE,
   shelves: NONE,
+  // The household's versions of built-in reference rows and its own
+  // nutrients, effects and links (catalog templates plan PR N1b, task
+  // N1b.2). Read from the optional `contents` keys of the same names.
+  referenceOverrides: NONE,
+  nutrients: NONE,
+  effects: NONE,
+  nutrientEffects: NONE,
   // Read from this fake's own activity store (H6 task J.1). See the head.
   activities: NONE,
   locations: {
@@ -377,6 +384,18 @@ const HOUSEHOLD_WHERE: WhereSpec = {
 
 /** The keys of HOUSEHOLD_WHERE that read the `contents` option. */
 const CONTENT_KEYS = ['items', 'tags', 'tagTypes', 'vendors', 'recipes', 'shelves'] as const
+
+/**
+ * The keys of HOUSEHOLD_WHERE that read an OPTIONAL `contents` key (catalog
+ * templates plan PR N1b): a `where` that asks one when the contents have no
+ * such key throws, as for `locationNotes`.
+ */
+const REFERENCE_CONTENT_KEYS = [
+  'referenceOverrides',
+  'nutrients',
+  'effects',
+  'nutrientEffects',
+] as const
 
 const HOUSEHOLD_MEMBER_WHERE: WhereSpec = {
   householdId: 'in',
@@ -718,6 +737,15 @@ export interface HouseholdContents {
    * `where` that asks `notes` when it is missing throws.
    */
   locationNotes?: readonly { locationId: string }[]
+  /**
+   * The household reference rows (catalog templates plan PR N1b, task
+   * N1b.2), each read by `<key>: { none: {} }`. Optional, so older fixtures
+   * need no change; a `where` that asks one when it is missing throws.
+   */
+  referenceOverrides?: readonly { householdId: string }[]
+  nutrients?: readonly { householdId: string }[]
+  effects?: readonly { householdId: string }[]
+  nutrientEffects?: readonly { householdId: string }[]
 }
 
 export interface HouseholdFakeOptions {
@@ -894,6 +922,17 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       }
       if ((CONTENT_KEYS as readonly string[]).includes(key)) {
         const rows = contents()[key as (typeof CONTENT_KEYS)[number]]
+        if (!noneOf(filter as Where, rows, (r) => r.householdId === row.id)) return false
+        continue
+      }
+      if ((REFERENCE_CONTENT_KEYS as readonly string[]).includes(key)) {
+        const rows = contents()[key as (typeof REFERENCE_CONTENT_KEYS)[number]]
+        if (!rows) {
+          throw new HouseholdFakeUnsupportedError(
+            'Household',
+            `a \`${key}\` filter, because its contents have no \`${key}\``,
+          )
+        }
         if (!noneOf(filter as Where, rows, (r) => r.householdId === row.id)) return false
         continue
       }
@@ -1096,7 +1135,9 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
     // calls it.
     if (!where) return
     const usesContents =
-      CONTENT_KEYS.some((key) => where[key] !== undefined) || where.locations !== undefined
+      CONTENT_KEYS.some((key) => where[key] !== undefined) ||
+      REFERENCE_CONTENT_KEYS.some((key) => where[key] !== undefined) ||
+      where.locations !== undefined
     if (usesContents) contents()
     if (where.locations !== undefined) locations('Household')
   }

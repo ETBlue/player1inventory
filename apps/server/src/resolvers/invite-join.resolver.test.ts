@@ -9,7 +9,7 @@ import type { HouseholdInviteRow } from '../test/householdFake.js'
 import type { FakeLocation } from '../test/stockFake.js'
 import type { UserRow } from '../test/userFake.js'
 import { type ChangeEvent, liveEvents } from '../lib/liveEvents.js'
-import { INVITE_TOKEN_LENGTH } from '../lib/invite.js'
+import { emptyHouseholdWhere, INVITE_TOKEN_LENGTH } from '../lib/invite.js'
 
 // `joinHousehold` (households H5b, task G.4; plan
 // docs/global/permissions/2026-11-18-households-plan-h5b.md, decisions T16,
@@ -540,6 +540,20 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
     ],
     // Notes plan PR 2, task 2.8: a note is text a person wrote.
     ['a location note', () => world.locationNotes.reset([joinNote('note_p', LOC_P)])],
+    // Catalog templates plan PR N1b, task N1b.2 (design 10.6): a household
+    // version of a built-in row, and the household's own nutrients, effects
+    // and links, are household data. A built-in row is not in the database,
+    // so it never keeps a household.
+    [
+      'one household version of a built-in row',
+      () => world.contents.rows.referenceOverrides.push({ householdId: 'hh_p' }),
+    ],
+    ['an own nutrient', () => world.contents.rows.nutrients.push({ householdId: 'hh_p' })],
+    ['an own effect', () => world.contents.rows.effects.push({ householdId: 'hh_p' })],
+    [
+      'an own nutrient-effect link',
+      () => world.contents.rows.nutrientEffects.push({ householdId: 'hh_p' }),
+    ],
   ]
 
   it.each(cases)('%s alone keeps it', async (_, add) => {
@@ -687,6 +701,18 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
     expect(res.errors).toBeUndefined()
     expect(householdIds()).not.toContain('hh_p')
     expect(world.accessTokens.state.rows.map((t) => t.householdId)).toEqual(['hh_x'])
+  })
+
+  it('a name suggestion is left out of the "empty" check on purpose (catalog templates design 9.2)', () => {
+    // A suggestion always belongs to a catalog row (CHECK
+    // "NameSuggestion_one_target"), and that row already keeps the household
+    // (`items: { none: {} }` and so on). So `emptyHouseholdWhere` has no
+    // `nameSuggestions` key. A NEGATIVE CONTROL: it pins the decision, and
+    // goes red only if someone adds the key.
+    const where = emptyHouseholdWhere(PAT, ['hh_p'])
+    expect(Object.keys(where)).not.toContain('nameSuggestions')
+    // The rows that DO keep a household with a suggestion are still asked.
+    expect(where).toMatchObject({ items: { none: {} }, tags: { none: {} }, nutrients: { none: {} } })
   })
 
   it("another household's data does not keep it", async () => {

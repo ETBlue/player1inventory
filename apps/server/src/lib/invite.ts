@@ -172,6 +172,12 @@ export function alreadyMember(): GraphQLError {
  * pins it ("an access token does not keep it"). The household fake has no
  * `accessTokens` key in this filter, so a join that asked it would throw in
  * every join test.
+ *
+ * The name suggestions are left out too (`NameSuggestion`, catalog templates
+ * plan PR M1, design 9.2). A suggestion always belongs to a catalog row (its
+ * CHECK says exactly one target), and that row already makes the household
+ * non-empty through the keys below. `invite-join.resolver.test.ts` pins it
+ * ("a name suggestion is left out").
  */
 export function emptyHouseholdWhere(
   userId: string,
@@ -189,6 +195,14 @@ export function emptyHouseholdWhere(
     vendors: { none: {} },
     recipes: { none: {} },
     shelves: { none: {} },
+    // Catalog templates plan PR N1b (design 10.6): a household version of a
+    // built-in row, and the household's own nutrients, effects and links.
+    // Built-in rows are not in the database, so a new household stays empty.
+    // `ItemNutrient` needs no key: it hangs off items, and `items` is above.
+    referenceOverrides: { none: {} },
+    nutrients: { none: {} },
+    effects: { none: {} },
+    nutrientEffects: { none: {} },
     locations: {
       every: {
         description: null,

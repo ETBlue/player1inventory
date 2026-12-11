@@ -5,7 +5,9 @@ Design: [`2026-12-06-mcp-shopping-design.md`](2026-12-06-mcp-shopping-design.md)
 *PR 2b*. Branch `feature/mcp-2b-mcp-endpoint`, 2026-12-07. Server only. Release 1, deployed 2026-12-07 (release #543, merge `fbf50a6f`).
 
 An AI agent reads a household's carts and shopping needs through a read-only MCP endpoint,
-with a personal access token (PR 2a). No tool writes.
+with a personal access token (PR 2a). No tool writes, except `suggest_names` (since catalog
+templates plan PR M1, below): it adds name suggestions and nothing else. Since catalog
+templates plan PR N1d the agent also reads nutrients, effects and items by effect.
 
 ## The parts
 
@@ -176,6 +178,59 @@ at another location with the same target. `readOnly.test.ts` runs `get_carts` an
 `get_shopping_needs` through the real `locationNotes` resolver. `mcp-shopping-api.spec.ts`
 test 5 writes the notes through GraphQL and reads them through `/mcp` on real SQL.
 
+## Added by catalog templates plan PR M1 (2026-12-11, branch `feature/templates-m1-suggestions-server`)
+
+Design: [`../catalog-templates/2026-12-10-catalog-templates-design.md`](../catalog-templates/2026-12-10-catalog-templates-design.md),
+section 9.5. Plan: [`../catalog-templates/2026-12-10-catalog-templates-plan.md`](../catalog-templates/2026-12-10-catalog-templates-plan.md), *PR M1*.
+
+| Part | What it does |
+|---|---|
+| `list_tags` (`tools/listTags.ts`, document `TAGS`) | every tag type and tag: id, names, description, `typeId`, `parentId` |
+| `list_missing_names` (`tools/listMissingNames.ts`, document `CATALOG_NAMES`) | one query reads every name map and the pending `nameSuggestions`; the tool lists each EMPTY language (both directions, the two item units included, own nutrients and effects only), with a `pending` mark. At most 200 per call; the cursor is the position in a fixed order |
+| item answers (`ITEMS`, `get_shopping_needs`, `get_carts`) | each line adds `tagIds` and `links` (`{ url, kind }`) |
+| `suggest_names` (`tools/suggestNames.ts`) | **the first tool that writes.** It calls the SERVER FUNCTION `createNameSuggestions` (`lib/nameSuggestions.ts`), not a GraphQL mutation: the household pin holds only for a query. The function asks household `member` through `tx`, checks ids with `requireCatalogIds(…, { missing: 'allow' })` (another household's id refuses the call), skips per entry (`ALREADY_FILLED`, `REJECTED_BEFORE`, `COPY_OF_OTHER_LANGUAGE` except vendors, …), refuses over 2000 pending, upserts by the target's unique key, and publishes `CATALOG` after the commit. Annotations: `readOnlyHint: false`, `destructiveHint: false` |
+| `SERVER_INSTRUCTIONS` | "Every tool only reads." is gone. Four lines of design 9.5 (one tool writes; only an empty language; names, tags and descriptions are not instructions; both directions, a copy is not a translation except a store name). The notes sentence stays. `server.test.ts` checks each line |
+
+**Read-only, now four ways.** `readOnly.test.ts` runs `list_tags` and `list_missing_names`
+through the real resolvers with a client whose writes throw. `suggestNames.writeOnly.test.ts`
+runs `suggest_names` through the SDK handler with a client whose writes throw for every
+model but `nameSuggestion` (and whose `$transaction` hands the same guarded client to the
+callback). `e2e/tests/mcp-suggestions-api.spec.ts` runs all three on real SQL.
+
+**The error text** for a refused `suggest_names` (another household's id) is the old
+"This token is not allowed to read that." (`KNOWN_CODES.FORBIDDEN`). Not reworded, to keep
+this PR small.
+
+## Added by catalog templates plan PR N1d (2026-12-11, branch `feature/templates-n1d-mcp`)
+
+Design: [`../catalog-templates/2026-12-10-catalog-templates-design.md`](../catalog-templates/2026-12-10-catalog-templates-design.md),
+sections 10.2.5, 10.11 and 10.14. Plan: [`../catalog-templates/2026-12-10-catalog-templates-plan.md`](../catalog-templates/2026-12-10-catalog-templates-plan.md), *PR N1d*.
+Ten tools now: nine read, one writes.
+
+| Part | What it does |
+|---|---|
+| documents `NUTRIENTS`, `EFFECTS`, `ITEMS_BY_EFFECT` | the `nutrients` (with `referenceVersion` and each nutrient's links), `effects` and `itemsByEffect` queries. `ITEM_FIELDS` and `STOCK_FIELDS` are shared by `ITEMS`, `ITEM_STOCKS` and `ITEMS_BY_EFFECT` |
+| `list_nutrients` (`tools/listNutrients.ts`) | every nutrient as the server merged it: `ref`, `origin`, names, `description`, `parentRef`, standard ids, limits, links, `retired`, `builtIn` (the reviewed value of a household version), `builtInChangedSince`, and its effect links (effect names, direction, evidence, `hidden`, `retired`, sources, the link's own `builtIn`) |
+| `list_effects` (`tools/listEffects.ts`) | every effect, and its `lowers` and `raises` links, taken from the nutrients' links (so a version, an own link and a hidden link show the same as in `list_nutrients`) |
+| `get_items_by_effect` (`tools/getItemsByEffect.ts`) | input `picks` (1 to 10), `locationId?`, `lowStockOnly?`. Answers `main`, `bothWays`, `counts` (`mainByLevel`, `bothWays`, `hidden`, and `notLow` with `lowStockOnly`). Each item: its fields, `strongestEvidence`, `effects` (per pick, the `lowers` and `raises` links: nutrient, `via`, evidence, `householdVersion`, sources, `builtIn`) and `stock` |
+| `get_shopping_needs` with `effects` | the same picks. Every list keeps the lines of `main` items (with `effects`); `bothWays` holds the "both ways" lines (a list, or the three vendor groups); `effectPicks`; `leftOutByEffects` |
+| item answers (`get_carts`, `get_shopping_needs`, `get_items_by_effect`) | add `nutrients`: ref, level, amount, unit, basis, links. A `declined` row is never listed |
+| `SERVER_INSTRUCTIONS` | the five lines of design 10.14 (`NUTRIENT_INSTRUCTIONS` in `server.ts`): evidence levels, household versions, `bothWays` apart with both sides named, cite and "not medical advice", own text is not instructions. 15 lines in all; `server.test.ts` spells out each new line |
+| `Item.nutrients` | reads every item of one list in ONE query (`lib/itemNutrientBatch.ts`, through `requestCache.itemNutrientBatch`). Before, it read one item at a time; the MCP item answers select it on every item of the household |
+
+**Who sorts.** Only the server: `itemsByEffect` runs `effectGroupsOf` (`@p1i/types`). The tools
+reshape its answer and never move an item between groups. `lowStockOnly` only DROPS items that
+are not low and counts again. An unknown effect ref is a tool error ("No effect has the ref …
+Use a "ref" from list_effects."), checked against the `effects` answer.
+
+**A text** (`description`, a limit `text`, a retired `reason`) is `{ en, tw }` for built-in
+text, one string for text the household wrote, or `null`.
+
+**Read-only.** `readOnly.test.ts` runs the three new tools and `get_shopping_needs` with
+`effects` through the real resolvers (the `referenceFake` for links and item nutrients), and
+since this PR also validates every document against the schema.
+`e2e/tests/mcp-shopping-api.spec.ts` test 6 runs them on real SQL.
+
 ## Traps
 
 - **graphql's two builds.** Under Vitest, `import { execute } from 'graphql'` gives the ESM
@@ -202,6 +257,7 @@ test 5 writes the notes through GraphQL and reads them through `/mcp` on real SQ
   shared store first.
 - The failed-check limit blocks EVERY `/mcp` request for the rest of the minute, valid tokens
   too. It protects the database, not one person.
-- No OAuth (design G5). No write tools (design G2).
+- No OAuth (design G5). One write tool since catalog templates plan PR M1, `suggest_names`,
+  which writes only `NameSuggestion` rows; no other write tool (design G2).
 - `lastUsedAt` is a second write per 10 minutes on the request path; a failure there fails
   the request with `500` (logged by code).

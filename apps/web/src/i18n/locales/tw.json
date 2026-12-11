@@ -811,7 +811,13 @@
         "ownershipDeclined": "{{actor}} 拒絕成為擁有者",
         "ownershipAccepted": "{{actor}} 成為了擁有者",
         "handoverStarted": "{{actor}} 的帳號已刪除，家庭需要新的擁有者",
-        "accountDeleted": "{{actor}} 的帳號已刪除"
+        "accountDeleted": "{{actor}} 的帳號已刪除",
+        "referenceOverridden": "{{actor}} 儲存了內建成分或功效的家庭版本",
+        "referenceRestored": "{{actor}} 還原了內建成分或功效",
+        "nutrientsConverted": "{{actor}} 把標籤轉成了成分",
+        "namesFilled_one": "{{actor}} 補上了 1 個缺少的名稱",
+        "namesFilled_other": "{{actor}} 補上了 {{count}} 個缺少的名稱",
+        "namesFilledNoCount": "{{actor}} 補上了缺少的名稱"
       },
       "danger": {
         "title": "危險區域",
@@ -1484,8 +1490,10 @@
   "notes": {
     "button": "便條",
     "buttonNew": "便條（有更新）",
+    "buttonEmpty": "便條（空白）",
     "buttonFor": "{{name}}的便條",
     "buttonForNew": "{{name}}的便條（有更新）",
+    "buttonForEmpty": "{{name}}的便條（空白）",
     "heading": "便條",
     "location": "<location>{{location}}</location>的便條",
     "vendor": "在<location>{{location}}</location>給<name>{{vendor}}</name>的便條",

@@ -20,6 +20,7 @@ import {
 import { recordActivity } from '../lib/activity.js'
 import { type NameWrite, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
 import { cleanTextOrRefuse, descriptionForWrite } from '../lib/longText.js'
+import { itemLinksForWrite, linksForWrite } from '../lib/links.js'
 import { prisma } from '../lib/prisma.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
@@ -966,6 +967,25 @@ async function storedNamesOf(
 }
 
 /**
+ * The stored `links` of the item rows an upsert will REPLACE, for the rows
+ * that send `wikidataUrl` without `links` (an old backup): that write edits
+ * only the Wikidata links of the stored list (lib/links.ts). ONE read per
+ * batch, scoped by the target household, like `storedNamesOf`.
+ */
+async function storedItemLinksOf(
+  rows: readonly ItemInput[],
+  ownIds: ReadonlySet<string>,
+  householdId: string,
+): Promise<Map<string, unknown>> {
+  const ids = [
+    ...new Set(rows.filter((r) => ownIds.has(r.id) && r.links == null && r.wikidataUrl !== undefined).map((r) => r.id)),
+  ]
+  if (ids.length === 0) return new Map()
+  const found = await prisma.item.findMany({ where: { id: { in: ids }, householdId }, select: { id: true, links: true } })
+  return new Map(found.map((r) => [r.id, r.links]))
+}
+
+/**
  * The names computed for `row` before the writes. Throws when the row has
  * none, so a missed lookup fails loudly instead of writing a row with no
  * names. Every name map is built from the same rows it is read with, so this
@@ -1303,16 +1323,23 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       const ownIds = await requireOwnRowIdsOrUnclaimed(ctx, 'item', items, householdId)
       // Every row's names BEFORE the first write: a refused `names` refuses
       // the whole batch and writes nothing.
-      const prepared = items.map((item) => ({ item, nameData: itemNamesForImport(item) }))
+      // The links too (lib/links.ts, `forImport`): a broken link is DROPPED,
+      // the row is written (catalog templates design 2026-12-10, 5.2).
+      const prepared = items.map((item) => ({
+        item,
+        nameData: itemNamesForImport(item),
+        linkData: itemLinksForWrite({ links: item.links, wikidataUrl: item.wikidataUrl }, { forImport: true }),
+      }))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         const results: Item[] = []
-        for (const { item, nameData } of prepared) {
+        for (const { item, nameData, linkData } of prepared) {
           // The names and units are taken OUT of `rest`: they are written from
           // `nameData`, never spread (see *Catalog names in two languages*).
           const {
             id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
             name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
             measurementUnit: _mu, measurementUnitNames: _mun, description,
+            links: _links, wikidataUrl: _wikidataUrl,
             ...rest
           } = item
           // Skip the caller's OWN existing row. The per-row
@@ -1326,10 +1353,11 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           // five per-location state fields from `ItemInput`, so no spread can
           // reach a stock column from here.
           //
-          // `wikidataUrl` (issue #335) travels inside this spread — it is not
-          // destructured above, so it needs no line of its own.
-          // `import.resolver.test.ts` asserts it lands, so a future destructure
-          // that forgets to put it back fails.
+          // `links` and `wikidataUrl` are taken OUT of `rest` and written from
+          // `linkData` (lib/links.ts): the list and its mirror together. An old
+          // backup with only `wikidataUrl` gets it as its one link, and the
+          // column as it was sent (issue #335; `import.resolver.test.ts`
+          // asserts it lands). A row with neither gets an empty list.
           //
           // `description` is taken OUT of `rest` and written by
           // `descriptionForWrite`. `checkLength: false`: a backup may hold an
@@ -1341,6 +1369,8 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
               ...rest,
               ...nameData,
               ...descriptionForWrite({ description, checkLength: false }),
+              links: linkData.links ?? [],
+              ...(linkData.wikidataUrl !== undefined ? { wikidataUrl: linkData.wikidataUrl } : {}),
               targetUnit: targetUnit as TargetUnit,
               expirationThreshold: expirationThreshold ?? undefined,
               // A backup written before this field existed has no
@@ -1557,12 +1587,16 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       const ids = vendors.map((v) => v.id)
       // `name` and `names` are written from `namesForWrite`, never spread.
       const docs = vendors.map((v) => {
-        const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, ...rest } = v as unknown as Record<string, unknown>
+        const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, links: _l, ...rest } = v as unknown as Record<string, unknown>
         return {
           id: id as string,
           ...rest,
           ...namesForWrite({ names: v.names, name: v.name }),
           ...descriptionForWrite({ description: v.description }),
+          // A broken link is DROPPED, the row is written (catalog templates
+          // design 2026-12-10, 5.2). No links: an empty list, written out.
+          links: [],
+          ...linksForWrite({ links: v.links }, { entity: 'vendor', forImport: true }),
           householdId,
         }
       })
@@ -1884,24 +1918,39 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // Every row's names BEFORE the first write, from one read of the stored
       // maps. A refused `names` refuses the whole batch and writes nothing.
       const stored = await storedNamesOf('item', items, ownIds, householdId)
+      // The links, from one read of the stored lists (only the rows that send
+      // `wikidataUrl` without `links`: an old backup). A broken link is
+      // DROPPED, the row is written (catalog templates design 2026-12-10, 5.2).
+      const storedLinks = await storedItemLinksOf(items, ownIds, householdId)
       const prepared = items.map((item) => ({
         item,
         nameData: { create: itemNamesForImport(item), update: itemNamesForImport(item, stored.get(item.id) ?? { names: {} }) },
+        linkData: {
+          create: itemLinksForWrite({ links: item.links, wikidataUrl: item.wikidataUrl }, { forImport: true }),
+          update: itemLinksForWrite(
+            { links: item.links, wikidataUrl: item.wikidataUrl, stored: storedLinks.get(item.id) },
+            { forImport: true },
+          ),
+        },
       }))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         const results: Item[] = []
-        for (const { item, nameData } of prepared) {
+        for (const { item, nameData, linkData } of prepared) {
           // The names and units are taken OUT of `rest`: they are written from
           // `nameData`, never spread (see *Catalog names in two languages*).
           const {
             id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
             name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
             measurementUnit: _mu, measurementUnitNames: _mun, description,
+            links: _links, wikidataUrl: _wikidataUrl,
             ...rest
           } = item
           const expirationMode = (rest as { expirationMode?: string }).expirationMode
           // CONFIGURATION only — same reason as `bulkCreateItems` above.
-          // `wikidataUrl` (issue #335) rides in `...rest` here too. The
+          // `links` and `wikidataUrl` are written from `linkData`: `create` as in
+          // `bulkCreateItems`; `update` keeps the stored list when the row sends
+          // neither, and an old backup's `wikidataUrl` alone replaces only the
+          // Wikidata links of the stored list (lib/links.ts). The
           // description is written by the helper, as in `bulkCreateItems`
           // above. A row with no `description` gives `{}`, so a replace keeps
           // the stored text (T7).
@@ -1922,13 +1971,20 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           }
           await prisma.item.upsert({
             where: { id },
-            create: { id, ...data, ...nameData.create, householdId },
+            create: {
+              id,
+              ...data,
+              ...nameData.create,
+              links: linkData.create.links ?? [],
+              ...(linkData.create.wikidataUrl !== undefined ? { wikidataUrl: linkData.create.wikidataUrl } : {}),
+              householdId,
+            },
             // `householdId` is in `create` and NOT in `update` — the shape
             // `bulkUpsertLocations` uses. A row's owner is not something an
             // import may rewrite, and leaving the column out of `update` means a
             // future edit that drops the guard above cannot reassign a row by
             // accident.
-            update: { ...data, ...nameData.update },
+            update: { ...data, ...nameData.update, ...linkData.update },
           })
           changed()
           // A replace that makes the item non-consumable deletes its recipe
@@ -2126,14 +2182,18 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // Every row's names BEFORE the first write (see bulkUpsertTags).
       const stored = await storedNamesOf('vendor', vendors, ownIds, householdId)
       const nameData = new Map(vendors.map((v) => [v, upsertNames(v, stored)]))
+      // The links: a broken link is DROPPED (design 2026-12-10, 5.2). A row with
+      // no `links` gives `{}`, so a replace keeps the stored list (an old
+      // backup), and a new row gets the empty list below.
+      const linkData = new Map(vendors.map((v) => [v, linksForWrite({ links: v.links }, { entity: 'vendor', forImport: true })]))
       const descriptionData = new Map(vendors.map((v) => [v, descriptionForWrite({ description: v.description })]))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         // Before the writes, for the same reason as `bulkUpsertTagTypes`.
         changed()
         await Promise.all(
           vendors.map((v) => {
-            const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, ...rest } = v as unknown as Record<string, unknown>
-            const data = { ...rest, ...descriptionData.get(v) }
+            const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, links: _l, ...rest } = v as unknown as Record<string, unknown>
+            const data = { ...rest, ...descriptionData.get(v), ...linkData.get(v) }
             const names = namesOfRow(nameData, v)
             // `householdId` is in `create` and NOT in `update` — the shape
             // `bulkUpsertLocations` uses. A row's owner is not something an
@@ -2144,7 +2204,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             return prisma.vendor.upsert({
               where: { id: id as string },
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              create: { id: id as string, ...data, ...names.create, householdId } as any,
+              create: { id: id as string, links: [], ...data, ...names.create, householdId } as any,
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               update: { ...data, ...names.update } as any,
             })

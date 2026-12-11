@@ -537,6 +537,71 @@ than trusting a number here — it said **four** when there were seven.
   wrote it may not run `migrate reset`. `pnpm --filter server e2e:db:migrate` applied it to
   the local E2E database (which every worktree shares: a worktree on an older `develop`
   gets `P2022` on `Item` reads in cloud E2E until it rebases).
+  **Twenty-four** entries since catalog templates plan PR L1, task L1.2 (2026-12-10,
+  `20261214000000_add_links`, in the `last` group too: `"links" JSONB NOT NULL DEFAULT
+  '[]'` on `"Item"` and `"Vendor"`, ONE backfill `UPDATE` that copies a non-blank
+  `"Item"."wikidataUrl"` (trimmed) as the item's one link `[{ "url": … }]`, and a guard
+  that fails when an item with a non-blank `"wikidataUrl"` still has `'[]'`). It is the
+  *constant default PLUS backfill PLUS guard* shape above: the `'[]'` default looks the
+  same as "no link", so it could hide a missed row. So the fourth `migrate deploy` now
+  applies sixteen migrations. The two `ALTER TABLE` lines equal `prisma migrate diff
+  --from-schema-datamodel <the schema before> --to-schema-datamodel prisma/schema.prisma
+  --script` (run with no database). No P2022 trap: every Prisma read of `Item` and
+  `Vendor` before the last deploy already has a `select` (added for `names`), and the
+  seed items are raw SQL. `seedItemLinks` writes four items (a URL, a URL with white
+  space around it, a blank, NULL) before the deploy; `assertItemLinks` runs seventh after
+  it: both columns `jsonb`, `NOT NULL`, default `'[]'`; none on `"ItemStock"`; the four
+  items; every `"Item"` row's list follows its `"wikidataUrl"`; every `"Vendor"` reads
+  `'[]'`; a `NULL` is refused with `23502`. The URL is NOT checked for `https` in SQL (an
+  old web form took `http://`); a later write runs `linksForWrite`. **Not yet run against
+  the test database**: the agent that wrote it may not run `migrate reset`.
+  `pnpm --filter server e2e:db:migrate` applied it to the local E2E database (real
+  Postgres, the backfill and the guard included).
+  **Twenty-five** entries since catalog templates plan PR N1b, task N1b.1 (2026-12-10,
+  `20261215000000_add_reference_models`, in the `last` group too: three enums, five new,
+  empty tables that name only `"Household"` and `"Item"`, and four hand-written CHECK
+  constraints; no seed step). So the fourth `migrate deploy` now applies seventeen
+  migrations. The `CREATE` statements equal `prisma migrate diff --from-schema-datamodel
+  <the schema before> --to-schema-datamodel prisma/schema.prisma --script` (no database).
+  **Two things are new here.** (1) The first CHECK constraints of the schema
+  (`"Nutrient_one_parent"`, `"NutrientEffect_one_nutrient"`, `"NutrientEffect_one_effect"`,
+  `"ItemNutrient_one_nutrient"`). Prisma has no syntax for a CHECK and does not read one,
+  so `migrate diff` never shows them and `schema.prisma` names them in comments only.
+  (2) "One link per nutrient and effect" WITHOUT `NULLS NOT DISTINCT`: one plain unique
+  index per end shape (four on `"NutrientEffect"`, two on `"ItemNutrient"`). With the
+  CHECKs, only the index of a row's own shape has both its end columns set, so together
+  they equal one `NULLS NOT DISTINCT` index, and Prisma reads them (the design asked for
+  `NULLS NOT DISTINCT`; it works on Neon's Postgres 17.12, but Prisma 6 cannot say it).
+  No P2022 trap: the tables are new, and the two back-relations add no column.
+  `assertReferenceModels` runs last after the deploy: the five tables, a `23514` for each
+  CHECK, a `23505` for a second link in each of the four shapes, for a second item link
+  (built-in and own) and for a second household version, and the cascades (an own nutrient
+  takes only its links; the household the rest). `assertHouseholdLock`'s copy of
+  `deleteHouseholdData` gained the five deletes. **Not yet run against the test
+  database**: the agent that wrote it may not run `migrate reset`. `pnpm --filter server
+  e2e:db:migrate` applied it to the local E2E database, and the same CHECKs and unique
+  keys were tried there by hand with `psql` inside a rolled-back transaction (each refused
+  as above; two links of different nutrients were accepted).
+  **Twenty-six** entries since catalog templates plan PR N1c-1 (2026-12-11,
+  `20261216000000_add_reference_activity`, in the `last` group too: three `ALTER TYPE
+  "ActivityAction" ADD VALUE` lines, `REFERENCE_OVERRIDDEN`, `REFERENCE_RESTORED`,
+  `NUTRIENTS_CONVERTED`; no row changes). Postgres 12 and later allow `ADD VALUE` inside a
+  transaction; the migration does not USE a new value in it. So the fourth `migrate
+  deploy` now applies eighteen migrations. No new assertion in `verify-migration.ts`: an
+  enum value has no data to check, and `nutrients-api.spec.ts` writes both new activity
+  rows on the local E2E database. **Not yet run against the test database** (no `migrate
+  reset` by an agent). `pnpm --filter server e2e:db:migrate` applied it to the local E2E
+  database.
+  **Twenty-seven** entries since catalog templates plan PR M1 (2026-12-11,
+  `20261217000000_add_name_suggestions`, in the `last` group too: three enums, one
+  `ADD VALUE` (`NAMES_FILLED`), one new, empty table `"NameSuggestion"` with eight optional
+  target columns, and the hand-written CHECK `"NameSuggestion_one_target"`
+  (`num_nonnulls(…) = 1`). "One live row per target, field and language" uses N1b's idea:
+  one plain unique index per target column, `(<target>, "field", "lang")`, so Prisma can
+  name each key in an upsert (`itemId_field_lang`, …). So the fourth `migrate deploy` now
+  applies nineteen migrations. No new assertion in `verify-migration.ts` (not run by an
+  agent); `pnpm --filter server e2e:db:migrate` applied it to the local E2E database, and
+  `mcp-suggestions-api.spec.ts` writes and cascades rows there.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after
