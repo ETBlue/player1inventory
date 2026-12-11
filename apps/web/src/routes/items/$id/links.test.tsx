@@ -164,4 +164,27 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
     const updates = vi.mocked(updateItem).mock.calls[0]?.[1] ?? {}
     expect(updates).toMatchObject({ links: [{ url: WIKI }] })
   })
+
+  it('a save after a link change keeps the title of a link that stays (plan PR L1b)', async () => {
+    const user = userEvent.setup()
+    // Given an item whose FoodData Central link has a title (written by a
+    // backup or a newer app: this page has no title field yet, plan PR L2c)
+    const item = await newItem()
+    await db.items.update(item.id, {
+      links: [{ url: FDC, title: 'Raw values' }, { url: WIKI }],
+    })
+    renderPage(`/items/${item.id}`)
+    await screen.findByRole('textbox', { name: 'Link 2' })
+
+    // When the user removes the other link and saves
+    await user.click(screen.getByRole('button', { name: 'Remove link 2' }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the stored link keeps its title
+    await waitFor(async () => {
+      expect((await stored(item.id)).links).toEqual([
+        { url: FDC, title: 'Raw values' },
+      ])
+    })
+  })
 })

@@ -193,6 +193,32 @@ describe('LinksField (item)', () => {
   })
 })
 
+describe('LinksField (link title)', () => {
+  // Plan PR L1b added an optional `title`. The field has no title UI yet
+  // (plan PR L2c), so it must pass the stored link object through, never
+  // rebuild it as `{ url, kind }`
+  it('a link title is kept when the person edits the address or removes another link', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <Harness
+        entity="item"
+        initial={[{ url: FDC, title: 'Raw values' }, { url: WIKI }]}
+        onChange={onChange}
+      />,
+    )
+    await user.type(screen.getByRole('textbox', { name: 'Link 1' }), 'x')
+    expect(lastCall(onChange)[0]).toEqual({
+      url: `${FDC}x`,
+      title: 'Raw values',
+    })
+    await user.click(screen.getByRole('button', { name: 'Remove link 2' }))
+    expect(lastCall(onChange)).toEqual([
+      { url: `${FDC}x`, title: 'Raw values' },
+    ])
+  })
+})
+
 describe('LinksField (vendor)', () => {
   const COSTCO = [
     { url: 'https://www.costco.com.tw/', kind: 'website' },
