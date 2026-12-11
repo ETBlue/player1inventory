@@ -554,6 +554,7 @@ export function LocationPeoplePage({ locationId }: { locationId: string }) {
                       })
                 }
                 confirmLabel={t('settings.locations.people.leave')}
+                confirmIcon={<LogOut />}
                 onDelete={handleLeave}
               />
             )}

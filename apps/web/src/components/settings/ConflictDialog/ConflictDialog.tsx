@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { Button } from '@/components/ui/button'
@@ -129,11 +130,17 @@ export function ConflictDialog({
           {allowClear &&
             (clearConfirmName === undefined ? (
               <Button variant="destructive" onClick={onClear}>
+                <Trash2 />
                 {t('settings.import.conflictDialog.clear')}
               </Button>
             ) : (
               <DeleteButton
-                trigger={t('settings.import.conflictDialog.clear')}
+                trigger={
+                  <>
+                    <Trash2 />
+                    {t('settings.import.conflictDialog.clear')}
+                  </>
+                }
                 buttonVariant="destructive"
                 dialogTitle={t('settings.import.conflictDialog.clear')}
                 dialogDescription={t(

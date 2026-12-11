@@ -91,6 +91,31 @@ describe('HouseholdDangerZone — who sees it', () => {
     }
   })
 
+  it('user sees a bin icon before the word on each purge and its confirm', async () => {
+    // Design guide *Components › Button*, *Delete or close*, rule 4: a
+    // button that destroys saved data shows its icon next to its word.
+    const user = userEvent.setup()
+    renderAs('cloud', 'owner')
+    const zone = screen.getByRole('region', { name: 'Danger zone' })
+    for (const [label] of BUTTONS) {
+      const button = within(zone).getByRole('button', { name: label })
+      const icon = button.querySelector('svg.lucide-trash-2')
+      expect(icon).not.toBeNull()
+      expect(icon).toHaveAttribute('aria-hidden', 'true')
+    }
+
+    // The confirm's delete button shows it too; Cancel stays text only
+    await user.click(within(zone).getByRole('button', { name: BUTTONS[0][0] }))
+    const dialog = screen.getByRole('alertdialog')
+    const confirm = within(dialog).getByRole('button', { name: BUTTONS[0][0] })
+    expect(confirm.querySelector('svg.lucide-trash-2')).not.toBeNull()
+    expect(
+      within(dialog)
+        .getByRole('button', { name: 'Cancel' })
+        .querySelector('svg'),
+    ).toBeNull()
+  })
+
   it.each([
     'manager',
     'member',

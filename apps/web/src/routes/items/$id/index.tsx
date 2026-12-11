@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -571,7 +572,12 @@ function ItemInfoTab() {
       {canEditCatalog && (
         <div className="max-w-2xl mx-auto">
           <DeleteButton
-            trigger={t('common.delete')}
+            trigger={
+              <>
+                <Trash2 />
+                {t('common.delete')}
+              </>
+            }
             buttonClassName="w-full max-w-2xl mt-4"
             dialogTitle={t('items.detail.deleteDialog.title')}
             dialogDescription={t('items.detail.deleteDialog.description', {

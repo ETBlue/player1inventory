@@ -121,6 +121,7 @@ export function InviteList({
                       'settings.household.members.revokeConfirm',
                     )}
                     confirmLabel={t('settings.household.members.revoke')}
+                    confirmIcon={<Link2Off />}
                     onDelete={() => onRevoke(invite)}
                   />
                 )}

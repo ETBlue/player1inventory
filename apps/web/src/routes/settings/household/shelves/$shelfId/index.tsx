@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Trash2 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
@@ -194,7 +195,12 @@ function ShelfInfoTab() {
 
           {/* Delete */}
           <DeleteButton
-            trigger={t('settings.shelves.deleteButton')}
+            trigger={
+              <>
+                <Trash2 />
+                {t('settings.shelves.deleteButton')}
+              </>
+            }
             buttonClassName="mt-2 w-full"
             dialogTitle={t('settings.shelves.deleteTitle', {
               name: displayName(shelf),
