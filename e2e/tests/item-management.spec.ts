@@ -228,6 +228,8 @@ test('user can persist a description and two links on the Info tab', async ({
   await item.fillDescription(description)
   await links.addLink(1, FDC_URL)
   await links.addLink(2, WIKIDATA_URL)
+  // and a title on the first link (plan PR L2c)
+  await links.addTitle(1, 'Whole milk, per 100 g')
   await item.saveExisting()
 
   // Then reopening the Info tab shows the description and both links, in order
@@ -235,11 +237,56 @@ test('user can persist a description and two links on the Info tab', async ({
   await expect(item.getDescriptionInput()).toHaveValue(description)
   await expect(links.getLinkInput(1)).toHaveValue(FDC_URL)
   await expect(links.getLinkInput(2)).toHaveValue(WIKIDATA_URL)
+  // And the title of link 1; link 2 still has none
+  await expect(links.getTitleInput(1)).toHaveValue('Whole milk, per 100 g')
+  await expect(links.getAddTitleButton(2)).toBeVisible()
+  await expect(links.getTitleInput(2)).toHaveCount(0)
   // And the source names are read from the addresses
   await expect(
     page.getByRole('link', { name: 'Open FoodData Central' }),
   ).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open Wikidata' })).toBeVisible()
+})
+
+// Plan PR L2c: until then the cloud documents did not select `title`, so a
+// Save that changed another field and sent the list back lost every stored
+// title. This saves a title, then changes the description only and removes
+// the OTHER link, so the list is sent again, and reads the title back.
+test('a save of another field keeps a stored link title', async ({ page }) => {
+  const pantry = new PantryPage(page)
+  const item = new ItemPage(page)
+  const links = new LinksField(page)
+
+  // Given an item with a titled link and an untitled one, saved
+  await pantry.navigateTo()
+  await pantry.clickAddItem()
+  await item.fillName('Titled Link Item')
+  await item.save()
+  const itemId = item.getCurrentItemId()
+  await links.addLink(1, FDC_URL)
+  await links.addLink(2, WIKIDATA_URL)
+  await links.addTitle(1, 'Label photo')
+  await item.saveExisting()
+
+  // When, after a fresh load, the user changes the description and saves
+  await page.goto(`/items/${itemId}`)
+  await expect(links.getTitleInput(1)).toHaveValue('Label photo')
+  await item.fillDescription('Only the description changed')
+  await item.saveExisting()
+
+  // And, after another fresh load, removes the other link and saves
+  await page.goto(`/items/${itemId}`)
+  await expect(item.getDescriptionInput()).toHaveValue(
+    'Only the description changed',
+  )
+  await links.removeLink(2)
+  await item.saveExisting()
+
+  // Then the title is still there
+  await page.goto(`/items/${itemId}`)
+  await expect(links.getLinkInput(1)).toHaveValue(FDC_URL)
+  await expect(links.getTitleInput(1)).toHaveValue('Label photo')
+  await expect(links.getLinkInput(2)).toHaveCount(0)
 })
 
 // CLEARING is a separate path from filling, and it was separately broken (issue #335).

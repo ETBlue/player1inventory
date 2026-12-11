@@ -10,6 +10,9 @@ import { withSteps } from './step'
 // for an item it is text read from the address. Row 2: a textbox named
 // "Link {n}", and an "Open {name} in a new tab" icon link.
 // "Add link" adds an empty row at the end and focuses it.
+// The title (plan PR L2c): a link with no title has an "Add title to link
+// {n}" button in row 1; it opens a textbox "Title of link {n}" ABOVE row 1.
+// An empty title field closes again when the focus leaves it.
 export type VendorLinkKind = 'Website' | 'Online shop' | 'Store list'
 
 export class LinksField {
@@ -28,6 +31,28 @@ export class LinksField {
   getLinkInput(n: number): Locator {
     // aria-label={t('links.address', { n })} (LinksField.tsx)
     return this.page.getByRole('textbox', { name: `Link ${n}`, exact: true })
+  }
+
+  getTitleInput(n: number): Locator {
+    // aria-label={t('links.title', { n })} (LinksField.tsx)
+    return this.page.getByRole('textbox', {
+      name: `Title of link ${n}`,
+      exact: true,
+    })
+  }
+
+  getAddTitleButton(n: number): Locator {
+    // aria-label={t('links.addTitleTo', { n })} (LinksField.tsx)
+    return this.page.getByRole('button', {
+      name: `Add title to link ${n}`,
+      exact: true,
+    })
+  }
+
+  async addTitle(n: number, title: string) {
+    // Add title opens the field and focuses it
+    await this.getAddTitleButton(n).click()
+    await this.getTitleInput(n).fill(title)
   }
 
   async addLink(n: number, url: string, kind?: VendorLinkKind) {
