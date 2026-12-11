@@ -44,7 +44,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | deployed (#607), release #611 |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | deployed (#609, release #611) |
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | merged (#610), not deployed |
-| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | PR open (#613) |
+| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | merged (#613, `b26023a5`), not deployed |
 | B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | merged (#612), not deployed; ships in release B with L2 |
 | B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | 🔲 |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
@@ -601,7 +601,9 @@ comes in a later PR.
   The "Other links" rows have the same two rows.
 - [x] **L2b.2 The delete icon.** Remove uses `Trash2` with `destructive-ghost`, the icon
   every delete button in the app uses (`DeleteButton` callers). The design guide got the
-  rule *Components › Button › Delete or close*.
+  rule *Components › Button › Delete or close*. Follow-up #614 (docs only, merged
+  2026-12-11, `c7e481d2`) added the owner's rules for the pill X, the top bar cancel X and
+  specific delete icons.
 - [x] **L2b.3 The vendor kind is a dropdown** (`components/ui/select`). Three buttons were
   easy to tap by accident, and the change went unseen. The design guide's *A choice of 2 or 3
   options* got an exception for a choice repeated on every row of a list.
@@ -901,6 +903,12 @@ Design 10.11, 10.12.
   file's `wikidataUrl` forever. Gate: full + the release gate.
 
 ## Later (design section 11)
+
+- **Not planned yet: sub-locations** (owner decisions 2026-12-11, emergency supplies
+  addendum section 8). A location with a parent, for bags inside bags; no members of its
+  own. It is a separate feature, with its own design and plan later. T4 does not wait for it.
+  The category icons of Q51 go into the T1a format and the T1b emergency batch when those
+  PRs start.
 
 - AI-assisted item creation (`ItemSuggestion`), its own design.
 - The API-key route (`source: api` into `NameSuggestion`), its own design.

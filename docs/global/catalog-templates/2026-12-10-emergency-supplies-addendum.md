@@ -1,6 +1,8 @@
 # Emergency supplies (防災物資) in the template: design addendum
 
-Date: 2026-12-10. Status: 🔲 design written, open questions Q30 to Q41 waiting for the owner.
+Date: 2026-12-10, section 8 added 2026-12-11. Status: 🔲 design written, open questions Q30 to Q41
+and Q52 to Q61 waiting for the owner. Section 8 records the owner's answers Q42 to Q47 and Q51
+(sub-locations and category icons).
 This is an addendum to the template v2 design
 ([`2026-12-10-catalog-templates-design.md`](2026-12-10-catalog-templates-design.md), sections 6
 and 7) and its plan ([`2026-12-10-catalog-templates-plan.md`](2026-12-10-catalog-templates-plan.md)).
@@ -272,6 +274,9 @@ M lists these "as needed" (依需求準備).
 | 2. A location per scenario | the go bag is a Location; the home stockpile is a Location | stock, `dueDate`, target and refill are per location already (`ItemStock`). The shopping list shows "refill the go bag". The expiry list shows what to rotate. It follows M's "keep apart" rule | more locations to switch between. No "move stock between locations" feature today, so rotating food into the kitchen is two edits |
 | 3. Mixed (recommended) | go bag: always its own location. Home stockpile: the person picks a new location (default) or the active location ("rolling stock", the EN guide's word) | each household chooses the habit it has | one more choice in the flow |
 
+> **2026-12-11:** the owner chose sub-locations (section 8). The recommendation below was
+> written before that; Q30 and Q31 stay open.
+
 **Recommendation: option 3** (Q30). A go bag is a real place with its own items and dates, so
 it must be a Location. For the home stockpile both official texts exist (apart, or rolling),
 so the person picks; the default is a new location, because then the 7-day target does not mix
@@ -497,3 +502,86 @@ the rows are then ordinary template items that "Pick items yourself" can add, wi
 - **No product shelf-life numbers** (for example "bottled water keeps 2 years") are in this
   addendum: the sources give none, and design 6.3 forbids guesses. The person types the
   printed date.
+
+## 8. Sub-locations (bags inside bags)
+
+Owner decisions, 2026-12-11. Q&A: brainstorming log, section *Sixth round: sub-locations*.
+This section replaces the earlier main-session idea "one location per bag; the go bag is a
+location; the home stockpile is a location or rolling stock" (section 4.2, option 3, and the
+recommendations of Q30 and Q31). Q30 and Q31 are still open: the owner answers them with
+this section in mind.
+
+**Sub-locations are a separate feature.** They change locations, access and the location
+switcher in both modes, so they get their own design and plan later. T4 does not wait for
+them, and does not build them. Plan: *Not planned yet: sub-locations*.
+
+### 8.1 The problem
+
+Owner's words, shortened: a modular go bag holds mini bags grouped by category (power,
+first aid, …), like the 京品源 ATLAS kit. The owner forgets what is in each mini bag and
+opens each one to check. Each mini bag needs its own stock status. But a full location with
+its own members for each mini bag is too much. The owner also needs to know which mini bag
+is in which backpack, and a backpack moves (house → car).
+
+| As a | I want | So that I can |
+|---|---|---|
+| household owner or manager | each mini bag to have its own stock, dates and targets | see what is in it without opening it |
+| household owner or manager | to see which mini bag is in which backpack, and the backpack in the house or the car | find a bag and move it in one step |
+| location organizer | mini bags with no members of their own | not manage access for every small bag |
+
+### 8.2 Decision: a sub-location is a location with a parent
+
+| Option | How | Result |
+|---|---|---|
+| A. Sub-location | a `Location` with a parent location | **Chosen.** All per-location stock code works as it is: `ItemStock`, expiry, the log, notes, the shopping list |
+| B. A new "container" entity | a new table with its own contents list | Rejected: a new table, new screens, and most of the stock code changed |
+
+- A sub-location has **no members of its own.** Access comes from its top location (the
+  location at the top of its tree).
+- Its stock, expiry, log and notes **stay with it.**
+- **Moving a bag** (or a backpack with its mini bags) = changing its parent. The whole tree
+  under it moves with it.
+
+### 8.3 Owner answers
+
+| # | Question | Owner answer (2026-12-11) |
+|---|---|---|
+| Q42 | How do the location switcher and Settings › Locations show the tree? | A foldable, indented tree, folded by default. **Settings › Locations** shows the same tree. Reordering by drag stays. Moving a location INTO another one is "Move to…", not drag: drag-into is easy to get wrong on a phone, and it changes access |
+| Q43 | How deep may a tree be? | A household setting. Default 4 levels under a top location, range 1 to 8. The owner or a manager changes it. It cannot be set lower than the deepest existing tree; the setting says which tree, for example "Go bag is 3 levels deep" |
+| Q44 | How does the app count stock in a location with bags inside? | Each person chooses, per location, "including bags inside" (the total) or "this location only". It is a view preference next to the existing ones, saved per person (like `LocationPreference`). On the total view an item shows the total, and when opened, the amount in each bag. Targets live on the bag where the item belongs. The parent's status is "all bags OK" |
+| Q45 | Can a bag move to another top location (home stockpile → go bag, house → car)? | Yes, only for a person who is `organizer` at both. The move dialog shows who gains access and who loses it |
+| Q46 | Where is "Move to…"? | A quick action on the location page, two taps |
+| Q47 | Can a sub-location become a top location, and the other way round? | Yes, both. On promotion to a top location, a dialog shows the members it had through its parent and lets the person change them |
+| Q51 | Icons for categories | Built-in emergency categories (power, first aid, water, food, light, radio, documents, …) get a fixed icon, always shown beside the category name: tags, filters, the by-bag view, onboarding. People can also pick an icon for their own tags (optional). **Option A:** a hand-picked set of about 80 to 120 lucide icons (lucide is already in the repo; no new package), in groups (food, home, power, health, tools, travel, …), searchable by EN and TW keywords. The stored value is the icon name, so a bigger set can come later |
+
+Rejected for Q51:
+
+| Option | Why rejected |
+|---|---|
+| The full lucide set (about 1500 icons) | Hundreds of KB more to download, and its search words are EN only |
+| Free emoji | They look different on each platform and do not match the line icons |
+
+(Q48 to Q50 were not in the decisions passed to this addendum, so they are not recorded here.)
+
+### 8.4 What this means for T4 (go bag and home stockpile packs)
+
+- With sub-locations, a go bag pack could create one top location ("Go bag") and one
+  sub-location per category bag. Until sub-locations exist, T4 works as written in section
+  4.3: one location per pack run.
+- The built-in category icons (Q51) belong to the template data (T1a format, T1b emergency
+  batch). Tag icons for people's own tags are their own small change, not part of T4.
+
+### 8.5 New open questions (Q52 to Q61)
+
+| # | Question | Suggested answer |
+|---|---|---|
+| Q52 | A location with an open cart becomes a sub-location. What happens to the cart? | The cart stays with the location. A cart belongs to the location where the stock lands; moving it does not change that |
+| Q53 | A person's active location becomes a sub-location, or moves to a top location where they lose access. What is active then? | It stays active while they still have access. When they lose access, the app picks another location they can see and says so once (check how the app handles a deleted active location today, and reuse it) |
+| Q54 | Can Shopping and Cooking be used inside a sub-location? | Yes. Each sub-location is a full location for stock, so it can be the active location. On the total view of a parent, Shopping lists the needs of every bag, each line naming its bag |
+| Q55 | On the total view, where does a checkout put new stock? | In the bag the item belongs to (the bag with its target). If more than one bag has a target, the person picks the bag in the checkout |
+| Q56 | How do expiry warnings roll up? | Each bag warns on its own rows. The parent's total view shows the bag's warnings with the bag's name. A bag never moves a warning to the parent |
+| Q57 | What is the "by bag" view? | A grouping of the total view, one group per bag, with the category icon of the bag (Q51). The flat list stays the default |
+| Q58 | Notes on a sub-location: who sees them? | Every person with access to the top location, as with stock. Notes stay with the bag and move with it |
+| Q59 | Deleting a location that has bags inside | The confirm lists the bags inside. The person chooses to delete them too, or to move them up one level. Default: move them up, so no stock is lost by accident |
+| Q60 | Live updates and roles for a sub-location | The role check reads the top location's members. A `STOCK` event of a bag also tells the tabs that show the parent's total view to refetch |
+| Q61 | Local mode | Same tree and same views. Local mode has no members, so Q45 and the promotion dialog of Q47 only move the location |

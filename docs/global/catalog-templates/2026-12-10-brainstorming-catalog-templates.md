@@ -211,6 +211,55 @@ packs, sourced amounts, whether it expires and whether it is food.
 | A new `shopping` kind for emergency goods | Today's kinds (`food`, `personal-care`, `household`) already cover every row |
 | Kuma's kit items as amounts | A news report about a product is not a recommendation with amounts |
 
+## Sixth round: sub-locations (bags inside bags) (2026-12-11)
+
+Design: [`2026-12-10-emergency-supplies-addendum.md`](2026-12-10-emergency-supplies-addendum.md),
+section 8.
+
+**The problem** (owner's words, shortened): a modular go bag holds mini bags grouped by
+category (power, first aid, …), like the 京品源 ATLAS kit. The owner forgets what is in each
+mini bag and opens each one to check. Mini bags need their own stock status, but a full
+location with its own members for each mini bag is too much. The owner also needs to know
+which mini bag is in which backpack, and a backpack moves (house → car).
+
+**What it replaces:** the main session's earlier idea "one location per bag; the go bag is a
+location; the home stockpile is a location or rolling stock" (addendum 4.2, option 3).
+
+**Decision: a sub-location is a location with a parent.** It has no members of its own;
+access comes from its top location. Its stock, expiry, log and notes stay with it. Moving a
+bag (or a backpack with its mini bags) changes its parent, and the whole tree moves.
+
+| Option | Result | Why |
+|---|---|---|
+| A. Sub-location (a location with a parent) | **Chosen** | All per-location stock code works as it is |
+| B. A new "container" entity with its own contents list | Rejected | A new table, new screens, and most of the stock code changed |
+
+**Questions and owner answers:**
+
+| # | Question | Owner answer | Why |
+|---|---|---|---|
+| Q42 | How do the switcher and Settings › Locations show the tree? | A foldable, indented tree, folded by default, in both. Drag still reorders. Moving INTO another location is "Move to…", not drag | Drag-into is easy to get wrong on a phone, and it changes access |
+| Q43 | Depth limit? | A household setting, default 4 levels under a top location, range 1 to 8, changed by the owner or a manager. It cannot go lower than the deepest tree; the setting names that tree ("Go bag is 3 levels deep") | Households differ; a limit keeps the tree readable |
+| Q44 | How is stock counted with bags inside? | Each person picks, per location, "including bags inside" (total) or "this location only", a view preference saved per person (like `LocationPreference`). The total view shows the total, and per bag when the item is opened. Targets live on the bag; the parent's status is "all bags OK" | One target per place, no double counting |
+| Q45 | Can a bag move to another top location? | Yes, only for an `organizer` at both. The dialog shows who gains and who loses access | Access comes from the top location, so a move changes access |
+| Q46 | Where is "Move to…"? | A quick action on the location page, two taps | A bag moves often (house → car) |
+| Q47 | Promote a sub-location, or put a top location inside another? | Both allowed. On promotion a dialog shows the members it had through its parent and lets the person change them | A promoted location needs members of its own |
+| Q51 | Category icons? | Built-in emergency categories get a fixed icon, always next to the name (tags, filters, the by-bag view, onboarding). People may pick an icon for their own tags. Option A: a hand-picked set of about 80 to 120 lucide icons, grouped and searchable in EN and TW; the stored value is the icon name | lucide is already in the repo; no new package. The name lets a bigger set come later |
+
+**Rejected for Q51:**
+
+| Option | Why rejected |
+|---|---|
+| The full lucide set (about 1500) | Hundreds of KB more to download; EN-only search |
+| Free emoji | Looks different on each platform; does not match the line icons |
+
+**New open questions:** Q52 to Q61, in the addendum, section 8.5 (carts, the active location,
+Shopping and Cooking in a bag, checkout on the total view, expiry roll-up, the by-bag view,
+notes, deleting a parent, live updates, local mode).
+
+**Plan:** sub-locations are a separate feature with their own design and plan, not written
+yet. The catalog templates plan has a "not planned yet" note.
+
 ## The owner's tags, as read on 2026-12-10
 
 > **Read from the DEVELOPMENT database, not production.** The real tags may differ. So the
