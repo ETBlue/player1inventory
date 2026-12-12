@@ -43,10 +43,10 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | deployed (#606), release #611 |
 | G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | deployed (#607), release #611 |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | deployed (#609, release #611) |
-| B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | merged (#610), not deployed |
-| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | merged (#613, `b26023a5`), not deployed |
-| B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | merged (#612), not deployed; ships in release B with L2 |
-| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | 🔲 |
+| B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | deployed (#610, release #617) |
+| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | deployed (#613, `b26023a5`, release #617) |
+| B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | deployed (#612, release #617, with L2) |
+| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | open PR (`feature/templates-l2c-link-title`) |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
@@ -71,7 +71,7 @@ grows past its target is split at a task boundary, and the PR says so.
 |---|---|---|---|
 | 1 | A | L1 (deployed with G and D in release #611, merge `58a15e74`, 2026-12-11) | full gate + `pnpm gate:e2e:all`; after the merge, check that Railway started a deploy of that commit and that it is ACTIVE |
 | 2 | G | N1a to N1d (server early, owner answer Q19; deployed in release #611 with A and D) | as above. Adds models, fields and optional arguments only |
-| 3 | B | L2, L2b, L1b | needs A ACTIVE. A web that sends `links` to a server without the input field fails GraphQL validation for the whole mutation. L1b may ship with L2: L2's web documents do not select or send `title` |
+| 3 | B | L2, L2b, L1b (deployed in release #617, merge `2aa04bde`, 2026-12-11, with the icon rule PRs #614 and #615 and the docs PRs #601 and #616) | needs A ACTIVE. A web that sends `links` to a server without the input field fails GraphQL validation for the whole mutation. L1b may ship with L2: L2's web documents do not select or send `title` |
 | 3b | B2 | L2c | needs L1b ACTIVE: a web that selects or sends `title` fails GraphQL validation on a server without it |
 | 4 | C | T1a, T1b, T2, T3 (and T4 if it is ready) | web only. T1b ships only the batches the owner has reviewed. T4 needs T2 and the T1b emergency batch; it may go in a later web release instead |
 | 5 | D | M1 (deployed in release #611) | adds a model and fields only. MCP changes are live at once |
@@ -265,14 +265,28 @@ What L2 does with a title today, once L1b is merged (`checkLinks`, `storedLinksO
 | a cloud Info tab Save that changes the list | the list is rebuilt from rows read WITHOUT `title`, so stored titles are lost. Nothing in the web writes a title before L2c, so only a title from the API or a backup import can be lost |
 | the dirty check (`linkField.ts` `sameLinks`) | ignores the title |
 
-- [ ] **L2c.1** The web documents select `links { url kind title }` and send `title`. This
-  closes the "cloud Save loses the title" row above.
-- [ ] **L2c.2** `LinksField` gets an optional title input per link (100 characters, the count
+- [x] **L2c.1** The web documents select `links { url kind title }` and send `title`. This
+  closes the "cloud Save loses the title" row above. `apollo/linkSelections.test.ts` reads
+  every generated document: a `MockedProvider` read test passed the mock's `title` through
+  even when the document did not select it (measured), so it could not guard this.
+- [x] **L2c.2** `LinksField` gets an optional title input per link (100 characters, the count
   shown near the limit). The link list shows the title ABOVE the kind label when it exists.
-- [ ] **L2c.3** `linkField.ts` `sameLinks` compares the title, so a title edit turns Save on.
+  The input: a link with no title shows a small **Add title** text button in row 1; it opens
+  a one-line input above row 1 and focuses it; an empty input closes when the focus leaves
+  it. One line (`<input>`): a title is a short label like a name; a stored line break is kept
+  until the person edits it, and the read-only text shows it. The count shows from 80, the
+  error over 100 (the `DescriptionField` pattern, with the count only near the limit, like
+  `NoteEditor`'s live region).
+- [x] **L2c.3** `linkField.ts` `sameLinks` compares the title, so a title edit turns Save on.
   Dexie and backups already keep the title (table above); add tests that pin it, and an
   export test that writes `title`. No new Dexie version: `links` is a JSON field of the row.
-- [ ] **L2c.4** Stories, story tests, an a11y scan with a title, screenshots at 390 px, EN and TW.
+  `sameLinks` compares the CLEANED title (`normalizeText`), so an opened empty field is no
+  change; `linkTitleError` refuses over 100 and `linksHaveError` counts it.
+- [x] **L2c.4** Stories, story tests, an a11y scan with a title, screenshots at 390 px, EN and TW.
+  E2E: `item-management.spec.ts` (a title saved and read back; *a save of another field
+  keeps a stored link title*) and `settings/vendors.spec.ts` (a title, then a rename keeps
+  it), local and cloud; `a11y.spec.ts` *links field a11y* with titles, the counter and the
+  error.
 
 ## PR N1a — built-in data and pure functions (release G, early)
 

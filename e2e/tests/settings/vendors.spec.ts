@@ -435,6 +435,8 @@ test('user can save one vendor link of each kind', async ({
   await links.addLink(1, 'https://www.costco.com.tw/store-finder', 'Store list')
   await links.addLink(2, 'https://www.costco.com.tw/', 'Website')
   await links.addLink(3, 'https://www.costco.com.tw/c/hot-buys', 'Online shop')
+  // and a title on the website link (plan PR L2c)
+  await links.addTitle(2, 'Taiwan site')
   await page.getByRole('button', { name: 'Save' }).click()
   await expectSaveDone(page)
 
@@ -449,4 +451,17 @@ test('user can save one vendor link of each kind', async ({
     'https://www.costco.com.tw/c/hot-buys',
   )
   await expect(links.getKindSelect(3)).toHaveText('Online shop')
+  // And the website link's title, and no title on the others
+  await expect(links.getTitleInput(2)).toHaveValue('Taiwan site')
+  await expect(links.getTitleInput(1)).toHaveCount(0)
+  await expect(links.getTitleInput(3)).toHaveCount(0)
+
+  // When: the user renames the vendor only, and saves (the links are not sent)
+  await page.getByLabel('Name', { exact: true }).fill('Costco TW')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expectSaveDone(page)
+
+  // Then: the title is still there after a fresh load
+  await page.goto(`/settings/household/vendors/${vendorId}`)
+  await expect(links.getTitleInput(2)).toHaveValue('Taiwan site')
 })

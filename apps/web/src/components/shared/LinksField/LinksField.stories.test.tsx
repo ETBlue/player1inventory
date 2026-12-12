@@ -6,6 +6,8 @@ import * as stories from './LinksField.stories'
 const {
   ItemEmpty,
   ItemTwoLinks,
+  ItemWithTitle,
+  TitleNearLimit,
   ItemWithErrors,
   VendorThreeKinds,
   VendorOtherLinks,
@@ -27,6 +29,24 @@ describe('LinksField stories smoke tests', () => {
     expect(
       screen.getByRole('link', { name: 'Open Wikidata in a new tab' }),
     ).toBeInTheDocument()
+  })
+
+  it('ItemWithTitle shows the title field of link 1 and Add title on link 2', () => {
+    render(<ItemWithTitle />)
+    expect(
+      screen.getByRole('textbox', { name: 'Title of link 1' }),
+    ).toHaveValue('Whole milk, per 100 g')
+    expect(
+      screen.getByRole('button', { name: 'Add title to link 2' }),
+    ).toBeInTheDocument()
+  })
+
+  it('TitleNearLimit shows the counter and no error', () => {
+    render(<TitleNearLimit />)
+    expect(screen.getByText(/^\d+ \/ 100$/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: 'Title of link 1' }),
+    ).not.toHaveAttribute('aria-invalid')
   })
 
   it('ItemWithErrors shows both errors', () => {
@@ -53,8 +73,10 @@ describe('LinksField stories smoke tests', () => {
     ).toBeInTheDocument()
   })
 
-  it('ReadOnly has no Add link', () => {
+  it('ReadOnly has no Add link, and shows the title as text', () => {
     render(<ReadOnly />)
     expect(screen.queryByRole('button', { name: 'Add link' })).toBeNull()
+    expect(screen.getByText('Taiwan site')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /add title/i })).toBeNull()
   })
 })

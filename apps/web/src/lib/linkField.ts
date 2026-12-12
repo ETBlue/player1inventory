@@ -10,12 +10,17 @@
 // | a row with the same address as an earlier row | `linkRowError` → `'repeated'`; Save is off |
 // | a kind this app does not know (a newer app wrote it), or a vendor link with no kind | `isOtherLink`: listed under "Other links", kept as it is, not checked (design 5.1.2, rule 4) |
 // | at most 10 links | the Add button is off at 10 |
+// | a title longer than 100 code points, after cleaning | `linkTitleError` → `'tooLong'`; Save is off (plan PR L2c) |
+// | a blank title | no title: `linksForSave` drops it, `sameLinks` reads it as none |
 import {
   checkLinks,
   isLinkUrl,
   LINK_KINDS,
+  LINK_TITLE_MAX_LENGTH,
   type Link,
   type LinkEntity,
+  normalizeText,
+  textLength,
 } from '@/types'
 
 export type LinkFieldEntity = Extract<LinkEntity, 'item' | 'vendor'>
@@ -40,18 +45,47 @@ export function linkRowError(
   return earlier ? 'repeated' : undefined
 }
 
-/** True when any row has an error: Save is off. */
-export function linksHaveError(links: readonly Link[]): boolean {
-  return links.some((_, index) => linkRowError(links, index) !== undefined)
+/**
+ * The length of a link title as the server counts it: the CLEANED text
+ * (`normalizeText`: trimmed, line ends made `\n`), in code points. So an
+ * emoji counts 1, and a blank title counts 0.
+ */
+export function linkTitleLength(title: string | undefined): number {
+  return textLength(normalizeText(title) ?? '')
 }
 
-/** True when two lists hold the same links in the same order (the dirty check). */
+export type LinkTitleError = 'tooLong'
+
+/** The error of a link's title, or `undefined` (plan PR L2c). */
+export function linkTitleError(link: Link): LinkTitleError | undefined {
+  return linkTitleLength(link.title) > LINK_TITLE_MAX_LENGTH
+    ? 'tooLong'
+    : undefined
+}
+
+/** True when any row has an error: Save is off. */
+export function linksHaveError(links: readonly Link[]): boolean {
+  return links.some(
+    (link, index) =>
+      linkRowError(links, index) !== undefined ||
+      linkTitleError(link) !== undefined,
+  )
+}
+
+/**
+ * True when two lists hold the same links in the same order (the dirty check).
+ * The titles are compared CLEANED (plan PR L2c): a blank title, `''` and no
+ * title are the same, so opening an empty title field does not turn Save on.
+ */
 export function sameLinks(a: readonly Link[], b: readonly Link[]): boolean {
   if (a.length !== b.length) return false
   return a.every((link, i) => {
     const other = b[i]
     return (
-      other !== undefined && link.url === other.url && link.kind === other.kind
+      other !== undefined &&
+      link.url === other.url &&
+      link.kind === other.kind &&
+      normalizeText(link.title) === normalizeText(other.title)
     )
   })
 }

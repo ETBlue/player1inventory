@@ -68,7 +68,10 @@ Tests: `routes/items/$id.tabs.test.tsx`.
   each in two rows (since plan PR L2b): the source name ("Wikidata", "FoodData Central",
   else the host; "New link" until the address is valid) and Remove (trash icon), then the
   address and an "Open … in a new tab" icon link. The source name is read from the address
-  (`linkLabel`), so nobody types a kind. A link of a kind
+  (`linkLabel`), so nobody types a kind. Since plan PR L2c a link may have a title, shown
+  above the source name (**Add title** in row 1 opens it; see `components/CLAUDE.md`,
+  `LinksField`); a title edit alone turns Save on (`sameLinks`), and over 100 characters
+  Save is off. A link of a kind
   this app does not know is listed under **Other links** and kept. An `http://` address or
   the same address twice shows an error and turns Save off (`linksHaveError`). Save sends
   `links` ONLY when the list changed (`buildInfoUpdates` compares with the saved list),

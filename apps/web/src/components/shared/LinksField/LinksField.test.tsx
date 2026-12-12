@@ -194,9 +194,8 @@ describe('LinksField (item)', () => {
 })
 
 describe('LinksField (link title)', () => {
-  // Plan PR L1b added an optional `title`. The field has no title UI yet
-  // (plan PR L2c), so it must pass the stored link object through, never
-  // rebuild it as `{ url, kind }`
+  // Plan PR L1b added an optional `title`; plan PR L2c shows it above the kind
+  // and lets the person add, edit and clear it.
   it('a link title is kept when the person edits the address or removes another link', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
@@ -216,6 +215,181 @@ describe('LinksField (link title)', () => {
     expect(lastCall(onChange)).toEqual([
       { url: `${FDC}x`, title: 'Raw values' },
     ])
+  })
+
+  it('user sees a titled link with its title ABOVE the kind, and an untitled link with Add title', () => {
+    // Given a titled FDC link and an untitled Wikidata link
+    const { container } = render(
+      <Harness
+        entity="item"
+        initial={[{ url: FDC, title: 'Whole milk, per 100 g' }, { url: WIKI }]}
+      />,
+    )
+    const [first, second] = Array.from(
+      container.querySelectorAll('[data-link-row]'),
+    ) as HTMLElement[]
+
+    // Then link 1's first child is the title field, before the kind
+    const one = defined(first, 'link 1')
+    const title = screen.getByRole('textbox', { name: 'Title of link 1' })
+    expect(title).toHaveValue('Whole milk, per 100 g')
+    const titleBlock = defined(
+      one.querySelector('[data-link-title]') ?? undefined,
+      'the title block',
+    )
+    expect(one.firstElementChild).toBe(titleBlock)
+    const kind = defined(
+      one.querySelector('[data-link-kind]') ?? undefined,
+      'the kind',
+    )
+    expect(
+      titleBlock.compareDocumentPosition(kind) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // And it has no Add title
+    expect(
+      screen.queryByRole('button', { name: 'Add title to link 1' }),
+    ).toBeNull()
+
+    // And link 2 has no title field, only the Add title button in row 1
+    const two = defined(second, 'link 2')
+    expect(two.querySelector('[data-link-title]')).toBeNull()
+    expect(
+      screen.queryByRole('textbox', { name: 'Title of link 2' }),
+    ).toBeNull()
+    expect(
+      within(two).getByRole('button', { name: 'Add title to link 2' }),
+    ).toHaveTextContent('Add title')
+  })
+
+  it('user can add a title: Add title opens the field, focuses it, and the typed text is the title', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <Harness entity="item" initial={[{ url: WIKI }]} onChange={onChange} />,
+    )
+
+    // When the person presses Add title
+    await user.click(
+      screen.getByRole('button', { name: 'Add title to link 1' }),
+    )
+
+    // Then the title field is there, focused, and the button is gone
+    const title = screen.getByRole('textbox', { name: 'Title of link 1' })
+    await vi.waitFor(() => expect(title).toHaveFocus())
+    expect(
+      screen.queryByRole('button', { name: 'Add title to link 1' }),
+    ).toBeNull()
+
+    // And what they type is the link's title
+    await user.type(title, 'Milk')
+    expect(lastCall(onChange)).toEqual([{ url: WIKI, title: 'Milk' }])
+  })
+
+  it('user can clear a title: an empty field closes when the focus leaves it', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <Harness
+        entity="item"
+        initial={[{ url: WIKI, title: 'Milk' }]}
+        onChange={onChange}
+      />,
+    )
+
+    // When the person clears the title and leaves the field
+    await user.clear(screen.getByRole('textbox', { name: 'Title of link 1' }))
+    await user.tab()
+
+    // Then the link has no title, and Add title is back
+    expect(lastCall(onChange)).toEqual([{ url: WIKI }])
+    expect(
+      screen.queryByRole('textbox', { name: 'Title of link 1' }),
+    ).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Add title to link 1' }),
+    ).toBeInTheDocument()
+  })
+
+  it('a title that is not empty stays open when the focus leaves it', async () => {
+    const user = userEvent.setup()
+    render(<Harness entity="item" initial={[{ url: WIKI, title: 'Milk' }]} />)
+    await user.click(screen.getByRole('textbox', { name: 'Title of link 1' }))
+    await user.tab()
+    expect(
+      screen.getByRole('textbox', { name: 'Title of link 1' }),
+    ).toHaveValue('Milk')
+  })
+
+  it('user sees the count only near the limit of 100, and an error over it', () => {
+    // 79 characters: no count
+    const { rerender } = render(
+      <Harness
+        key="79"
+        entity="item"
+        initial={[{ url: WIKI, title: 'a'.repeat(79) }]}
+      />,
+    )
+    expect(screen.queryByText(/\/ 100$/)).toBeNull()
+
+    // 80 characters: the count, read politely, and no error
+    rerender(
+      <Harness
+        key="80"
+        entity="item"
+        initial={[{ url: WIKI, title: 'a'.repeat(80) }]}
+      />,
+    )
+    const count = screen.getByText('80 / 100')
+    expect(count).toHaveAttribute('aria-live', 'polite')
+    const field = screen.getByRole('textbox', { name: 'Title of link 1' })
+    expect(field).not.toHaveAttribute('aria-invalid')
+    expect(field.getAttribute('aria-describedby')).toBe(count.id)
+
+    // 101 characters: the error, named by the field
+    rerender(
+      <Harness
+        key="101"
+        entity="item"
+        initial={[{ url: WIKI, title: 'a'.repeat(101) }]}
+      />,
+    )
+    const error = screen.getByText(
+      'At most 100 characters. Please shorten it to save.',
+    )
+    const tooLong = screen.getByRole('textbox', { name: 'Title of link 1' })
+    expect(tooLong).toHaveAttribute('aria-invalid', 'true')
+    expect(tooLong.getAttribute('aria-describedby')).toContain(error.id)
+    expect(screen.getByText('101 / 100')).toBeInTheDocument()
+  })
+
+  it('a vendor link keeps its title when its kind changes', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const link = {
+      url: 'https://www.costco.com.tw/',
+      kind: 'website',
+      title: 'Taiwan site',
+    }
+    render(<Harness entity="vendor" initial={[link]} onChange={onChange} />)
+    await user.click(screen.getByRole('combobox', { name: 'Kind of link 1' }))
+    await user.click(await screen.findByRole('option', { name: 'Store list' }))
+    expect(lastCall(onChange)).toEqual([{ ...link, kind: 'store-list' }])
+  })
+
+  it('an Other link shows its title as text above its kind', () => {
+    render(
+      <Harness
+        entity="item"
+        initial={[{ ...FUTURE, title: 'Coupons for May' }]}
+      />,
+    )
+    const other = screen.getByRole('list', { name: 'Other links' })
+    const title = within(other).getByText('Coupons for May')
+    expect(
+      title.compareDocumentPosition(within(other).getByText('future-kind')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 })
 
@@ -295,5 +469,40 @@ describe('LinksField (read only)', () => {
     expect(
       screen.getByRole('link', { name: 'Open www.costco.com.tw in a new tab' }),
     ).toHaveAttribute('href', 'https://www.costco.com.tw/')
+  })
+
+  it('a household member sees a title as text above the kind, with no title field and no Add title', () => {
+    // Given a titled link (with a stored line break) and an untitled one
+    const { container } = render(
+      <Harness
+        entity="vendor"
+        readOnly
+        initial={[
+          {
+            url: 'https://www.costco.com.tw/',
+            kind: 'website',
+            title: 'Taiwan site\nOpen 10 to 21',
+          },
+          { url: 'https://www.costco.com.tw/stores', kind: 'store-list' },
+        ]}
+      />,
+    )
+    // Then the title is text, with its line break kept
+    const title = defined(
+      container.querySelector('[data-link-title]') ?? undefined,
+      'the title',
+    )
+    expect(title.tagName).toBe('P')
+    expect(title.textContent).toBe('Taiwan site\nOpen 10 to 21')
+    expect(title).toHaveClass('whitespace-pre-wrap')
+    expect(
+      title.compareDocumentPosition(screen.getByText('Website')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // And nothing to edit it with
+    expect(screen.queryByRole('textbox', { name: /title/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /add title/i })).toBeNull()
+    // And only one title is shown
+    expect(container.querySelectorAll('[data-link-title]')).toHaveLength(1)
   })
 })

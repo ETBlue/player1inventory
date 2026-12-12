@@ -322,6 +322,28 @@ describe('toUpdateItemInput', () => {
     expect(result.links).toEqual([{ url: 'https://example.com/a' }])
   })
 
+  it('a link title is sent with its link (plan PR L2c)', () => {
+    // Given a cached link with a title, and one with a null title
+    const cached = [
+      {
+        __typename: 'Link',
+        url: 'https://example.com/a',
+        kind: null,
+        title: 'Label photo',
+      },
+      { __typename: 'Link', url: 'https://example.com/b', title: null },
+    ] as unknown as Link[]
+
+    // When converted to GraphQL input
+    const result = toUpdateItemInput({ links: cached })
+
+    // Then the title goes with its link, and a null title is left out
+    expect(result.links).toEqual([
+      { url: 'https://example.com/a', title: 'Label photo' },
+      { url: 'https://example.com/b' },
+    ])
+  })
+
   it('serializes a full payload including all optional fields', () => {
     // Given a complete update payload from the full ItemForm
     const dueDate = new Date('2026-12-01')

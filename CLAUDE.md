@@ -314,8 +314,10 @@ All six PRs are deployed (the last ones in release #476).
   bundle's `wikidataUrl` write keeps every stored title. MCP answers give `title` only on
   a link that has one; `SERVER_INSTRUCTIONS` names it as text people wrote.
   `checkLinks`, `storedLinksOf` and `linksWithWikidataUrl` are shared, so the web keeps
-  a title too (Dexie rows, backups, the `links` variable), but the web documents do not
-  select `title` until plan PR L2c.
+  a title too (Dexie rows, backups, the `links` variable). Since plan PR L2c the web
+  documents select `links { url kind title }` and `LinksField` shows and edits it (an
+  **Add title** button, a one-line field above the kind, Save off over 100);
+  `apps/web/src/apollo/linkSelections.test.ts` fails on a document without `title`.
 - **Links on the web** (plan PR L2): Dexie v25 copies `wikidataUrl` into `links`
   (`apps/web/src/db/CLAUDE.md`, *v25*); the item and vendor Info tabs show `LinksField`
   (`components/shared/`; since PR L2b two rows per link, a trash icon, a vendor kind
