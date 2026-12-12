@@ -1,5 +1,12 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { aboutOf } from '@/lib/noteAbout'
 import { locationNote } from '@/test/noteFixtures'
@@ -67,6 +74,16 @@ function Page({ vendor }: { vendor?: typeof COSTCO }) {
   )
 }
 
+// The open panel holds `NoteDraftGuard`, which blocks route changes with
+// TanStack's `useBlocker` and so needs a router (gap G4)
+function renderInRouter(ui: ReactNode) {
+  const router = createRouter({
+    routeTree: createRootRoute({ component: () => <>{ui}</> }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  return render(<RouterProvider router={router} />)
+}
+
 beforeEach(() => {
   localStorage.clear()
   state.canEditHere = false
@@ -84,10 +101,10 @@ describe('useNotesPanel with descriptions', () => {
 
   it('location viewer with only a vendor description sees the button and the description', async () => {
     // Given a viewer, no note, and a vendor with a description and a link
-    render(<Page vendor={COSTCO} />)
+    renderInRouter(<Page vendor={COSTCO} />)
 
     // Then the button shows, empty, with no dot (P7, P8)
-    const button = screen.getByRole('button', { name: 'Notes, empty' })
+    const button = await screen.findByRole('button', { name: 'Notes, empty' })
     expect(button).toHaveAttribute('data-note-state', 'empty')
     expect(screen.queryByTestId('notes-new-dot')).toBeNull()
 
@@ -114,10 +131,12 @@ describe('useNotesPanel with descriptions', () => {
       name: 'My Home',
       description: 'The kitchen and the hall cupboard.',
     }
-    render(<Page />)
+    renderInRouter(<Page />)
 
     // Then the viewer gets the button, and the panel shows it (P2)
-    await userEvent.click(screen.getByRole('button', { name: 'Notes, empty' }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Notes, empty' }),
+    )
     expect(
       screen.getByRole('region', { name: 'About My Home' }),
     ).toHaveTextContent('The kitchen and the hall cupboard.')
