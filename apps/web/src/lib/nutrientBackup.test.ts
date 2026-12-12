@@ -326,18 +326,15 @@ describe('the local import', () => {
   })
 })
 
-// The owner rule of the review of PR #627: a nutrient-side row is in the
-// file only when an item of the household uses it (lib/nutrientBackup.ts).
-describe('only what the items use is in the backup', () => {
-  it('user exporting a backup gets the own nutrients and household versions an item uses, and not the others', async () => {
-    // Given an item that links an own nutrient (under an own parent no item
-    // links) and the built-in EPA and DHA
+// The owner rule of 2026-12-13: the backup holds everything the household
+// made, whether or not an item uses it, and no built-in row it never edited.
+// (The rule of 2026-12-12, "only what the items use", was reversed.)
+describe('everything the household made is in the backup', () => {
+  it('user exporting a backup gets every own row and household version, also those no item uses', async () => {
+    // Given an item that links one own nutrient, an own nutrient no item
+    // uses, two own effects and two own links
     const fish = await createItem({ name: 'Salmon', tagIds: [] })
-    const parent = await createNutrient({ names: { en: 'Fish oils' } })
-    const used = await createNutrient({
-      names: { en: 'Smoke' },
-      parentRef: parent,
-    })
+    const used = await createNutrient({ names: { en: 'Smoke' } })
     const unused = await createNutrient({ names: { en: 'Unused' } })
     const reached = await createEffect({ names: { en: 'Calm' } })
     const notReached = await createEffect({ names: { en: 'Sleepy' } })
@@ -351,24 +348,11 @@ describe('only what the items use is in the backup', () => {
       effectRef: notReached,
       direction: 'raises',
     })
-    await setItemNutrients(fish.id, [
-      { nutrientRef: used },
-      { nutrientRef: 'b:epa-dha' },
-    ])
-    // And household versions: of a used nutrient (EPA and DHA) and of its
-    // built-in parent (omega-3), of one no item uses (vitamin C), of an
-    // effect EPA and DHA reaches (inflammation) and of one nothing reaches
-    // (alertness), and of a built-in link of a used and of an unused nutrient
-    await setReferenceOverride('nutrient', 'epa-dha', { description: 'Ours' })
-    await setReferenceOverride('nutrient', 'omega-3', { description: 'Ours' })
+    await setItemNutrients(fish.id, [{ nutrientRef: used }])
+    // And household versions of a nutrient, an effect and a link that no
+    // item uses
     await setReferenceOverride('nutrient', 'vitamin-c', { description: 'Ours' })
-    await setReferenceOverride('effect', 'inflammation', {
-      description: 'Ours',
-    })
     await setReferenceOverride('effect', 'alertness', { description: 'Ours' })
-    await setReferenceOverride('nutrientEffect', 'epa-dha>inflammation', {
-      hidden: true,
-    })
     await setReferenceOverride('nutrientEffect', 'caffeine>alertness', {
       hidden: true,
     })
@@ -376,53 +360,57 @@ describe('only what the items use is in the backup', () => {
     // When the household is exported
     const payload = await fetchLocalPayload()
 
-    // Then only what the item uses is in the file
+    // Then every row the household made is in the file
     const ids = (rows: unknown[] | undefined) =>
       (rows as Array<{ id: string }>).map((r) => `h:${r.id}`).sort()
-    expect(ids(payload.nutrients)).toEqual([parent, used].sort())
-    expect(ids(payload.effects)).toEqual([reached])
-    expect(
-      (payload.nutrientEffects as Array<{ nutrientRef: string }>).map(
-        (l) => l.nutrientRef,
-      ),
-    ).toEqual([used])
+    expect(ids(payload.nutrients)).toEqual([used, unused].sort())
+    expect(ids(payload.effects)).toEqual([reached, notReached].sort())
+    expect(payload.nutrientEffects).toHaveLength(2)
     expect(
       (payload.referenceOverrides as Array<{ kind: string; key: string }>)
         .map((o) => `${o.kind}:${o.key}`)
         .sort(),
     ).toEqual(
       [
-        'effect:inflammation',
-        'nutrient:epa-dha',
-        'nutrient:omega-3',
-        'nutrientEffect:epa-dha>inflammation',
+        'effect:alertness',
+        'nutrient:vitamin-c',
+        'nutrientEffect:caffeine>alertness',
       ].sort(),
     )
-    expect(payload.itemNutrients).toHaveLength(2)
+    expect(payload.itemNutrients).toHaveLength(1)
   })
 
-  it('a household with no item nutrients exports no nutrient row at all', async () => {
-    await createNutrient({ names: { en: 'Unused' } })
-    await setReferenceOverride('nutrient', 'omega-3', { description: 'Ours' })
+  it('a household with nothing of its own exports no nutrient row, and no built-in row', async () => {
+    // Given only an item that links a built-in nutrient
+    const fish = await createItem({ name: 'Salmon', tagIds: [] })
+    await setItemNutrients(fish.id, [{ nutrientRef: 'b:epa-dha' }])
 
     const payload = await fetchLocalPayload()
 
+    // Then only the item's row: no built-in nutrient, effect or link
     expect(payload.nutrients).toEqual([])
-    expect(payload.referenceOverrides).toEqual([])
     expect(payload.effects).toEqual([])
     expect(payload.nutrientEffects).toEqual([])
+    expect(payload.referenceOverrides).toEqual([])
+    expect(payload.itemNutrients).toHaveLength(1)
   })
 
-  it('a declined row keeps its own nutrient in the file, so the row can come back', async () => {
-    const bread = await createItem({ name: 'Bread', tagIds: [] })
-    const own = await createNutrient({ names: { en: 'Gluten' } })
-    await setItemNutrients(bread.id, [{ nutrientRef: own, level: 'declined' }])
+  it('user restoring the file gets the unused own nutrient and the unused version back', async () => {
+    const unused = await createNutrient({ names: { en: 'Unused' } })
+    await setReferenceOverride('nutrient', 'vitamin-c', { description: 'Ours' })
+    const payload = JSON.parse(
+      JSON.stringify(await fetchLocalPayload()),
+    ) as ExportPayload
+    await clearAll()
 
-    const payload = await fetchLocalPayload()
+    await importLocalData(payload, 'clear')
 
-    expect(
-      (payload.nutrients as Array<{ id: string }>).map((n) => `h:${n.id}`),
-    ).toEqual([own])
+    expect((await db.nutrients.toArray()).map((n) => `h:${n.id}`)).toEqual([
+      unused,
+    ])
+    expect((await db.referenceOverrides.toArray()).map((o) => o.key)).toEqual([
+      'vitamin-c',
+    ])
   })
 })
 
@@ -502,7 +490,7 @@ describe('the cloud export (cloudNutrientBackup)', () => {
           parentRef: 'b:carbohydrates',
           links: [],
         }),
-        // An own nutrient no item uses: not in the file
+        // An own nutrient no item uses: in the file too (owner rule, 2026-12-13)
         wireNutrient({
           ref: 'h:unused',
           origin: 'own',
@@ -560,6 +548,13 @@ describe('the cloud export (cloudNutrientBackup)', () => {
         names: { tw: '低 FODMAP' },
         description: null,
         parentRef: 'b:carbohydrates',
+        links: [],
+      },
+      {
+        id: 'unused',
+        names: { en: 'Unused' },
+        description: null,
+        parentRef: null,
         links: [],
       },
     ])

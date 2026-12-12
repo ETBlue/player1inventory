@@ -25,21 +25,13 @@
 // | an end, a parent or an item that does not resolve | skipped (a parent: the row is top-level) |
 // | a taken id, key or pair | `skip`: skipped; `replace`: replaced |
 //
-// **Only what the household's items use** (owner rule, review of PR #627,
-// 2026-12-12: "For a nutrient not linked to any item in user's household, it
-// should be excluded from user's backup, because the backup and restore
-// feature is for user's inventory data, not for system built-in data."). Both
-// exports run `onlyUsedByItems`:
-//
-// | Row | Written when |
-// |---|---|
-// | `itemNutrients` | always: they are item data (a `declined` row too) |
-// | a nutrient, own row or household version | an item links to it, or to a nutrient under it (its parent chain is kept: an item counts the links of every nutrient above its own, design 10.11.1, and a child names its parent) |
-// | an own `nutrientEffects` row, a household version of a built-in link | its nutrient is kept |
-// | an effect, own row or household version | a kept nutrient reaches it through a kept own link or a built-in link |
-//
-// So an own nutrient or a household version that no item uses yet is NOT in
-// the file, and a restore does not bring it back.
+// **Everything the household made, and nothing that is only built in**
+// (owner rule, 2026-12-13: "an own nutrient I created, or a built-in one I
+// edited, should be included in the backup"). Every own nutrient, own effect,
+// own link, household version and item nutrient is written, whether or not an
+// item uses it; a built-in row the household never edited is never written.
+// (The rule of 2026-12-12, "only what the items use", was reversed the next
+// day.)
 //
 // A cloud backup is rebuilt from the merged reads (`Nutrients`, `Effects`,
 // `AllItemNutrients`): the server sends no version id and no `baseRev`. So a
@@ -162,7 +154,7 @@ export async function localNutrientBackup(): Promise<NutrientBackup> {
       db.nutrientEffects.toArray(),
       db.itemNutrients.toArray(),
     ])
-  return onlyUsedByItems({
+  return {
     referenceOverrides: overrides.map(
       (o): BackupReferenceOverride => ({
         id: o.id,
@@ -212,7 +204,7 @@ export async function localNutrientBackup(): Promise<NutrientBackup> {
       basis: r.basis ?? null,
       links: r.links,
     })),
-  })
+  }
 }
 
 const sameJson = (a: unknown, b: unknown) =>
@@ -357,70 +349,7 @@ export function cloudNutrientBackup(
       })
     }
   }
-  return onlyUsedByItems(backup)
-}
-
-/**
- * The backup rows the household's items use (the owner rule in the header).
- * Pure; the same in both modes.
- */
-export function onlyUsedByItems(backup: NutrientBackup): NutrientBackup {
-  // 1. The nutrients the items link to, and every nutrient above them
-  const ownParent = new Map(
-    backup.nutrients.map((n) => [
-      refOf({ origin: 'own', id: n.id }),
-      n.parentRef,
-    ]),
-  )
-  const builtInParent = new Map(
-    BUILT_IN_REFERENCE.nutrients.map((n) => [
-      refOf({ origin: 'builtIn', key: n.key }),
-      n.parentKey ? refOf({ origin: 'builtIn', key: n.parentKey }) : null,
-    ]),
-  )
-  const nutrients = new Set<string>()
-  for (const row of backup.itemNutrients) {
-    let ref: string | null | undefined = row.nutrientRef
-    while (ref && !nutrients.has(ref)) {
-      nutrients.add(ref)
-      ref = ownParent.has(ref) ? ownParent.get(ref) : builtInParent.get(ref)
-    }
-  }
-
-  // 2. The links of those nutrients, and the effects they reach
-  const nutrientEffects = backup.nutrientEffects.filter((l) =>
-    nutrients.has(l.nutrientRef),
-  )
-  const effects = new Set<string>(nutrientEffects.map((l) => l.effectRef))
-  const builtInLinkNutrient = new Map<string, string>()
-  for (const l of BUILT_IN_REFERENCE.nutrientEffects) {
-    const nutrient = refOf({ origin: 'builtIn', key: l.nutrientKey })
-    builtInLinkNutrient.set(l.key, nutrient)
-    if (nutrients.has(nutrient)) {
-      effects.add(refOf({ origin: 'builtIn', key: l.effectKey }))
-    }
-  }
-
-  return {
-    referenceOverrides: backup.referenceOverrides.filter((o) => {
-      if (o.kind === 'effect') {
-        return effects.has(refOf({ origin: 'builtIn', key: o.key }))
-      }
-      if (o.kind === 'nutrientEffect') {
-        const nutrient = builtInLinkNutrient.get(o.key)
-        return nutrient !== undefined && nutrients.has(nutrient)
-      }
-      return nutrients.has(refOf({ origin: 'builtIn', key: o.key }))
-    }),
-    nutrients: backup.nutrients.filter((n) =>
-      nutrients.has(refOf({ origin: 'own', id: n.id })),
-    ),
-    effects: backup.effects.filter((e) =>
-      effects.has(refOf({ origin: 'own', id: e.id })),
-    ),
-    nutrientEffects,
-    itemNutrients: backup.itemNutrients,
-  }
+  return backup
 }
 
 // ── Reading a file row ──
