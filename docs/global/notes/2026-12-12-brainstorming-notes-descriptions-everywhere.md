@@ -47,11 +47,17 @@ options. The ones the owner may want to change are the open questions below.
 | Notes button for a viewer | Shows when a note or a description exists | Else a viewer never sees a vendor description |
 | Filled icon and dot | Still mean "a note" | A description has no author or time (D8) |
 
-## Open questions (for the owner's review of the design PR)
+## Second round: the open questions (owner answers on PR #622, 2026-12-12)
 
-| # | Question | Recommendation |
-|---|---|---|
-| Q1 | Vendor notes: a third tab **Notes**, or a section at the end of the **Info** tab? | A tab |
-| Q2 | Should the shelf and recipe Settings pages get the same Notes tab? | Later, if asked |
-| Q3 | Should the location card of every panel show the location's description? | Yes |
-| Q4 | Should a description alone make the notes button look filled? | No |
+| # | Question | Recommendation | Owner's answer (2026-12-12) |
+|---|---|---|---|
+| Q1 | Vendor notes: a third tab **Notes**, or a section at the end of the **Info** tab? | A tab | ✅ **A tab** |
+| Q2 | Should the shelf and recipe Settings pages get the same Notes tab? | Later, if asked | ✅ **Yes, in scope now** |
+| Q3 | Should the location card of every panel show the location's description? | Yes | ✅ **Yes** |
+| Q4 | Should a description alone make the notes button look filled? | No | ✅ **No** |
+
+**What changed:** Q2 widens request 1. Settings › Shelves › a shelf (`shelf:<id>`) and
+Settings › Recipes › a recipe (`recipe:<id>`) get the same Notes tab as the vendor page,
+with the same generic component (`TargetNotesList`). Every shelf type gets it, also a
+system shelf, which had only an Info tab. They go in PR A (design V9 and 5.1; plan PR A).
+The other three answers keep the recommendation, so nothing else changed.
