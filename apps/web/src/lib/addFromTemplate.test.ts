@@ -1,0 +1,447 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import * as template from '@/data/template'
+import type {
+  TemplateItem,
+  TemplateTag,
+  TemplateTagType,
+  TemplateVendor,
+} from '@/data/template/types'
+import { db } from '@/db'
+import {
+  createLocation,
+  createTag,
+  createTagType,
+  createVendor,
+  getAllItems,
+  getAllTags,
+  getAllTagTypes,
+  getVendors,
+} from '@/db/operations'
+import { defined } from '@/test/narrow'
+import { DEFAULT_LOCATION_ID, TagColor } from '@/types'
+import {
+  type HouseholdCatalog,
+  planTemplateAdd,
+  runTemplatePlanLocal,
+  type TemplateRows,
+} from './addFromTemplate'
+
+const must = <T>(value: T | undefined): T => defined(value, 'a row')
+
+// A small template, so each rule has one row that shows it
+const tagTypes: TemplateTagType[] = [
+  {
+    key: 'category',
+    names: { en: 'Category', tw: '類別' },
+    color: TagColor.pink,
+  },
+  {
+    key: 'preservation',
+    names: { en: 'Preservation', tw: '保存方式' },
+    color: TagColor.cyan,
+  },
+]
+const tags: TemplateTag[] = [
+  {
+    key: 'room-temperature',
+    names: { en: 'Room Temperature', tw: '常溫' },
+    typeKey: 'preservation',
+  },
+  {
+    key: 'food-and-dining',
+    names: { en: 'Food & Dining', tw: '飲食' },
+    typeKey: 'category',
+  },
+  {
+    key: 'grains',
+    names: { en: 'Grains', tw: '穀物' },
+    typeKey: 'category',
+    parentKey: 'food-and-dining',
+  },
+  {
+    key: 'snacks',
+    names: { en: 'Snacks', tw: '零食' },
+    typeKey: 'category',
+    parentKey: 'food-and-dining',
+  },
+]
+const vendors: TemplateVendor[] = [
+  {
+    key: 'px-mart',
+    names: { en: 'PX Mart', tw: '全聯福利中心' },
+    kind: 'supermarket',
+    links: [{ url: 'https://www.pxmart.com.tw', kind: 'website' }],
+  },
+  {
+    key: 'poya',
+    names: { en: 'POYA', tw: '寶雅' },
+    kind: 'drugstore',
+    links: [{ url: 'https://www.poya.com.tw', kind: 'website' }],
+  },
+  {
+    key: 'costco',
+    names: { en: 'Costco', tw: '好市多' },
+    kind: 'warehouse',
+    links: [{ url: 'https://www.costco.com.tw', kind: 'website' }],
+  },
+]
+const items: TemplateItem[] = [
+  {
+    key: 'rice',
+    names: { en: 'Rice', tw: '米' },
+    tagKeys: ['room-temperature', 'grains'],
+    shopping: 'food',
+    targetUnit: 'package',
+    consumeAmount: 1,
+  },
+  {
+    key: 'crackers',
+    names: { en: 'Crackers', tw: '餅乾' },
+    tagKeys: ['snacks'],
+    shopping: 'food',
+    targetUnit: 'package',
+    consumeAmount: 1,
+  },
+  {
+    key: 'toothpaste',
+    names: { en: 'Toothpaste', tw: '牙膏' },
+    tagKeys: [],
+    shopping: 'personal-care',
+    fixedVendorKeys: ['costco'],
+    targetUnit: 'package',
+    consumeAmount: 1,
+  },
+]
+const small: TemplateRows = {
+  templateItems: items,
+  templateTags: tags,
+  templateTagTypes: tagTypes,
+  templateVendors: vendors,
+}
+const empty: HouseholdCatalog = {
+  items: [],
+  tags: [],
+  tagTypes: [],
+  vendors: [],
+}
+
+function counter() {
+  let n = 0
+  return () => `id-${++n}`
+}
+
+describe('planTemplateAdd', () => {
+  it('matches a household tag whose name starts with an emoji, and creates no copy', () => {
+    // Given a household tag "‼️Grains" under its own type "Usage"
+    const household: HouseholdCatalog = {
+      ...empty,
+      tagTypes: [{ id: 'usage', names: { en: 'Usage' } }],
+      tags: [{ id: 'my-grains', names: { en: '‼️Grains' }, typeId: 'usage' }],
+    }
+
+    // When rice is planned
+    const plan = planTemplateAdd(
+      small,
+      household,
+      { itemKeys: ['rice'], vendorKeys: [], language: 'en' },
+      counter(),
+    )
+
+    // Then rice uses the household tag, and no Grains tag is made
+    expect(plan.matchedTags.map((m) => m.id)).toEqual(['my-grains'])
+    expect(plan.tags.map((t) => t.names.en)).toEqual(['Room Temperature'])
+    expect(must(plan.items[0]).tagIds).toContain('my-grains')
+  })
+
+  it('puts a new category tag under the household type that holds the matched category tags', () => {
+    // Given the household keeps Grains under "Usage", and has no "Category"
+    const household: HouseholdCatalog = {
+      ...empty,
+      tagTypes: [{ id: 'usage', names: { en: 'Usage' } }],
+      tags: [{ id: 'my-grains', names: { en: 'grains' }, typeId: 'usage' }],
+    }
+
+    // When crackers (tag Snacks, under Food & Dining) is planned
+    const plan = planTemplateAdd(
+      small,
+      household,
+      { itemKeys: ['crackers'], vendorKeys: [], language: 'en' },
+      counter(),
+    )
+
+    // Then Food & Dining and Snacks are made under "Usage", parent first,
+    // and no Category type is made
+    expect(plan.tagTypes).toEqual([])
+    expect(plan.tags.map((t) => [t.names.en, t.typeId])).toEqual([
+      ['Food & Dining', 'usage'],
+      ['Snacks', 'usage'],
+    ])
+    expect(must(plan.tags[1]).parentId).toBe(must(plan.tags[0]).id)
+  })
+
+  it('makes a new tag type when no household type or tag matches', () => {
+    const plan = planTemplateAdd(
+      small,
+      empty,
+      { itemKeys: ['rice'], vendorKeys: [], language: 'tw' },
+      counter(),
+    )
+    expect(plan.tagTypes.map((t) => t.name).sort()).toEqual([
+      '保存方式',
+      '類別',
+    ])
+    // The mirror is the language asked for; both names are kept
+    expect(must(plan.items[0]).name).toBe('米')
+    expect(must(plan.items[0]).names).toEqual({ en: 'Rice', tw: '米' })
+  })
+
+  it('skips a picked item the household has already', () => {
+    const household: HouseholdCatalog = {
+      ...empty,
+      items: [{ id: 'mine', names: { tw: '米' } }],
+    }
+    const plan = planTemplateAdd(
+      small,
+      household,
+      { itemKeys: ['rice', 'crackers'], vendorKeys: [], language: 'en' },
+      counter(),
+    )
+    expect(plan.skippedItemKeys).toEqual(['rice'])
+    expect(plan.items.map((i) => i.key)).toEqual(['crackers'])
+  })
+
+  it('gives template links to a matched store with no links, and keeps the links of one that has them', () => {
+    // Given "px mart" with no links and "Costco" with the household's own link
+    const household: HouseholdCatalog = {
+      ...empty,
+      vendors: [
+        { id: 'v-px', names: { en: 'px mart' }, links: [] },
+        {
+          id: 'v-costco',
+          names: { en: 'Costco' },
+          links: [{ url: 'https://example.com/costco', kind: 'website' }],
+        },
+      ],
+    }
+    const plan = planTemplateAdd(
+      small,
+      household,
+      { itemKeys: [], vendorKeys: ['px-mart', 'costco'], language: 'en' },
+      counter(),
+    )
+    expect(plan.vendors).toEqual([])
+    expect(plan.vendorLinks).toEqual([
+      {
+        id: 'v-px',
+        names: { en: 'px mart' },
+        links: [{ url: 'https://www.pxmart.com.tw', kind: 'website' }],
+      },
+    ])
+    expect(plan.matchedVendors.map((m) => m.id)).toEqual(['v-px', 'v-costco'])
+  })
+
+  it('links an item to the picked stores of its kind, and to its picked fixed stores', () => {
+    const plan = planTemplateAdd(
+      small,
+      empty,
+      {
+        itemKeys: ['rice', 'toothpaste'],
+        vendorKeys: ['px-mart', 'poya', 'costco'],
+        language: 'en',
+      },
+      counter(),
+    )
+    const idOf = (en: string) =>
+      must(plan.vendors.find((v) => v.names.en === en)).id
+    const byKey = (key: string) => must(plan.items.find((i) => i.key === key))
+    // Food: supermarket and warehouse, not the drugstore
+    expect(byKey('rice').vendorIds).toEqual([idOf('PX Mart'), idOf('Costco')])
+    // Personal care: the drugstore, and Costco as a fixed store
+    expect(byKey('toothpaste').vendorIds).toEqual([
+      idOf('POYA'),
+      idOf('Costco'),
+    ])
+  })
+
+  it('uses the oldest of several matching stores, and says so', () => {
+    const household: HouseholdCatalog = {
+      ...empty,
+      vendors: [
+        {
+          id: 'new',
+          names: { en: 'PX Mart' },
+          createdAt: new Date(2026, 5, 1),
+        },
+        {
+          id: 'old',
+          names: { tw: '全聯福利中心' },
+          createdAt: new Date(2025, 0, 1),
+        },
+      ],
+    }
+    const plan = planTemplateAdd(
+      small,
+      household,
+      { itemKeys: [], vendorKeys: ['px-mart'], language: 'en' },
+      counter(),
+    )
+    expect(plan.matchedVendors.map((m) => m.id)).toEqual(['old'])
+    expect(plan.severalMatches).toEqual([{ en: 'PX Mart', tw: '全聯福利中心' }])
+  })
+
+  it('plans no stock without a location, and zero stock at the location given', () => {
+    const input = {
+      itemKeys: ['rice'],
+      vendorKeys: [],
+      language: 'en' as const,
+    }
+    expect(planTemplateAdd(small, empty, input, counter()).stocks).toEqual([])
+
+    const plan = planTemplateAdd(
+      small,
+      empty,
+      { ...input, stockAt: 'garage' },
+      counter(),
+    )
+    expect(plan.stocks).toHaveLength(1)
+    expect(must(plan.stocks[0])).toMatchObject({
+      itemId: must(plan.items[0]).id,
+      locationId: 'garage',
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      targetQuantity: 0,
+      refillThreshold: 0,
+      isActive: true,
+    })
+  })
+})
+
+// The real template and real Dexie: what the local path writes
+async function householdNow(): Promise<HouseholdCatalog> {
+  return {
+    items: await getAllItems(),
+    tags: await getAllTags(),
+    tagTypes: await getAllTagTypes(),
+    vendors: await getVendors(),
+  }
+}
+
+async function addLocal(input: {
+  itemKeys: string[]
+  vendorKeys: string[]
+  stockAt?: string
+}) {
+  const plan = planTemplateAdd(template, await householdNow(), {
+    ...input,
+    language: 'en',
+  })
+  await runTemplatePlanLocal(plan, input.stockAt ?? DEFAULT_LOCATION_ID)
+  return plan
+}
+
+describe('runTemplatePlanLocal', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.tagTypes.clear()
+    await db.tags.clear()
+    await db.vendors.clear()
+    await db.shoppingCarts.clear()
+  })
+
+  it('user can add from the template twice and gets no second row', async () => {
+    // Given the user added rice, milk and two stores once
+    const input = {
+      itemKeys: ['rice', 'milk'],
+      vendorKeys: ['px-mart', 'costco'],
+    }
+    await addLocal(input)
+    const first = await householdNow()
+
+    // When the same add runs again
+    const second = await addLocal(input)
+
+    // Then nothing new is written
+    expect(second.items).toEqual([])
+    expect(second.tags).toEqual([])
+    expect(second.vendors).toEqual([])
+    const after = await householdNow()
+    expect(after.items).toHaveLength(first.items.length)
+    expect(after.tags).toHaveLength(first.tags.length)
+    expect(after.tagTypes).toHaveLength(first.tagTypes.length)
+    expect(after.vendors).toHaveLength(2)
+  })
+
+  it('user can add items to the catalog only, with no stock row', async () => {
+    await addLocal({ itemKeys: ['rice'], vendorKeys: [] })
+    expect(await getAllItems()).toHaveLength(1)
+    expect(await db.itemStocks.count()).toBe(0)
+  })
+
+  it('user can stock the new items at the chosen location, with quantity 0', async () => {
+    // Given a second location, so a row at the default one would show
+    const garage = await createLocation('Garage')
+
+    // When the user adds rice with the box on for the Garage
+    await addLocal({ itemKeys: ['rice'], vendorKeys: [], stockAt: garage.id })
+
+    // Then one row, at the Garage, with nothing on hand
+    const rows = await db.itemStocks.toArray()
+    expect(rows).toHaveLength(1)
+    expect(must(rows[0])).toMatchObject({
+      locationId: garage.id,
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      targetQuantity: 0,
+      refillThreshold: 0,
+      isActive: true,
+    })
+  })
+
+  it('user sees template links on an existing store that had none, and the same links on a store that had some', async () => {
+    // Given the household's "PX Mart" with no links, and its "Costco" with one
+    const px = await createVendor({ names: { en: 'PX Mart' } })
+    const costco = await createVendor({ names: { en: 'Costco' } }, 'local', {
+      links: [{ url: 'https://example.com/my-costco', kind: 'website' }],
+    })
+
+    // When the user adds from the template with both stores picked
+    await addLocal({ itemKeys: ['rice'], vendorKeys: ['px-mart', 'costco'] })
+
+    // Then PX Mart has the template links, Costco keeps its own
+    const after = await getVendors()
+    expect(after).toHaveLength(2)
+    const pxAfter = must(after.find((v) => v.id === px.id))
+    const pxTemplate = must(
+      template.templateVendors.find((v) => v.key === 'px-mart'),
+    )
+    expect(pxAfter.links?.map((l) => l.url)).toEqual(
+      pxTemplate.links.map((l) => l.url),
+    )
+    expect(
+      must(after.find((v) => v.id === costco.id)).links?.map((l) => l.url),
+    ).toEqual(['https://example.com/my-costco'])
+    // And rice is linked to both (food: supermarket and warehouse)
+    const [rice] = await getAllItems()
+    expect(must(rice).vendorIds?.sort()).toEqual([px.id, costco.id].sort())
+  })
+
+  it('user gets new tags under the household tag type of a matched parent', async () => {
+    // Given the household's own "Food & Dining" tag, under its type "Usage"
+    const usage = await createTagType({ names: { en: 'Usage' } })
+    const food = await createTag({
+      names: { en: 'food & dining' },
+      typeId: usage.id,
+    })
+
+    // When the user adds rice (tags Room Temperature and Grains)
+    await addLocal({ itemKeys: ['rice'], vendorKeys: [] })
+
+    // Then Grains is made under the household's Food & Dining, in "Usage"
+    const grains = must(
+      (await getAllTags()).find((tag) => tag.names?.en === 'Grains'),
+    )
+    expect(grains.parentId).toBe(food.id)
+    expect(grains.typeId).toBe(usage.id)
+  })
+})
