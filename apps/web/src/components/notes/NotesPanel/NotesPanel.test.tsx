@@ -175,4 +175,106 @@ describe('NotesPanel', () => {
       expect(el?.className).not.toMatch(/bg-overlay\/\d+/)
     }
   })
+
+  it('location viewer sees a place with only a description, and no read-only line', () => {
+    // Given a viewer: the location has a description and no note, and a
+    // vendor place has nothing at all
+    render(
+      <NotesPanel
+        id="p"
+        canEdit={false}
+        showReadOnlyNote
+        onClose={vi.fn()}
+        placement="inline"
+        entries={[
+          {
+            key: 'location',
+            heading: 'Note for My Home',
+            about: {
+              name: 'My Home',
+              description: 'The kitchen and the hall.',
+            },
+          },
+          { key: 'vendor:v1', heading: 'Note for Costco at My Home' },
+        ]}
+      />,
+    )
+
+    // Then the location card shows its description
+    expect(
+      screen.getByRole('article', { name: 'Note for My Home' }),
+    ).toHaveTextContent('The kitchen and the hall.')
+    // And the empty vendor place is not shown
+    expect(
+      screen.queryByRole('article', { name: 'Note for Costco at My Home' }),
+    ).toBeNull()
+    // And there is no "you cannot change this note" line: no note shows
+    expect(
+      screen.queryByText('You can read this note, but not change it.'),
+    ).toBeNull()
+  })
+
+  it('location viewer sees the read-only line when a note shows next to a description', () => {
+    render(
+      <NotesPanel
+        id="p"
+        canEdit={false}
+        showReadOnlyNote
+        onClose={vi.fn()}
+        placement="inline"
+        entries={[
+          {
+            key: 'location',
+            heading: 'Note for My Home',
+            note: locationNote,
+            about: { name: 'My Home', description: 'The kitchen.' },
+          },
+        ]}
+      />,
+    )
+    expect(
+      screen.getByText('You can read this note, but not change it.'),
+    ).toBeInTheDocument()
+  })
+
+  it('location participant sees the description above the editor', async () => {
+    // Given a participant and a vendor with a description and a link
+    render(
+      <NotesPanel
+        id="p"
+        canEdit
+        onClose={vi.fn()}
+        placement="inline"
+        entries={[
+          {
+            key: 'vendor:v1',
+            heading: 'Note for Costco at My Home',
+            about: {
+              name: 'Costco',
+              description: 'Bring the membership card.',
+              links: [{ url: 'https://www.costco.com.tw/', kind: 'website' }],
+            },
+            onSave: vi.fn(async () => {}),
+          },
+        ]}
+      />,
+    )
+    const card = screen.getByRole('article', {
+      name: 'Note for Costco at My Home',
+    })
+    // When they start a note
+    await userEvent.click(screen.getByRole('button', { name: 'Add a note' }))
+
+    // Then the description and the links come before the editor
+    const description = screen.getByText('Bring the membership card.')
+    const editor = screen.getByRole('textbox', { name: 'Add a note' })
+    expect(card).toContainElement(description)
+    expect(
+      description.compareDocumentPosition(editor) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('list', { name: 'Links of Costco' }),
+    ).toBeInTheDocument()
+  })
 })

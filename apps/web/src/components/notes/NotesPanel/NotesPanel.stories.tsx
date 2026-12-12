@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { fn } from 'storybook/test'
 import { NoteHeading } from '@/components/notes/NoteHeading'
-import { locationNote, longNote, vendorNote } from '@/test/noteFixtures'
+import {
+  costcoAbout,
+  homeAbout,
+  locationNote,
+  longNote,
+  vendorNote,
+} from '@/test/noteFixtures'
 import { NotesPanel } from '.'
 
 const save = fn(async () => {})
@@ -86,6 +92,61 @@ export const TwoNotes: Story = {
         ),
         note: vendorNote,
         onSave: save,
+      },
+    ],
+  },
+}
+
+// Descriptions (notes descriptions PR B): the location card shows the
+// location's description, the vendor card its description and links, each
+// above the note
+export const WithDescriptions: Story = {
+  args: {
+    entries: [
+      {
+        key: 'location',
+        heading: <NoteHeading target={{ kind: 'location' }} location="Home" />,
+        about: homeAbout,
+        onSave: save,
+      },
+      {
+        key: 'vendor:vendor-costco',
+        heading: (
+          <NoteHeading
+            target={{ kind: 'vendor', id: 'vendor-costco' }}
+            name="Costco"
+            location="Home"
+          />
+        ),
+        note: vendorNote,
+        about: costcoAbout,
+        onSave: save,
+      },
+    ],
+  },
+}
+
+// A location viewer with no note at all: the vendor's description and links
+// still show, and there is no "you cannot change this note" line
+export const ViewerDescriptionOnly: Story = {
+  args: {
+    canEdit: false,
+    showReadOnlyNote: true,
+    entries: [
+      {
+        key: 'location',
+        heading: <NoteHeading target={{ kind: 'location' }} location="Home" />,
+      },
+      {
+        key: 'vendor:vendor-costco',
+        heading: (
+          <NoteHeading
+            target={{ kind: 'vendor', id: 'vendor-costco' }}
+            name="Costco"
+            location="Home"
+          />
+        ),
+        about: costcoAbout,
       },
     ],
   },

@@ -1,11 +1,13 @@
 import { Pencil, Plus } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
+import { NoteAbout } from '@/components/notes/NoteAbout'
 import { NoteEditor } from '@/components/notes/NoteEditor'
 import { Button } from '@/components/ui/button'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import type { PlaceNote } from '@/hooks/useLocationNotes'
 import { formatRelativeTimeWithHours } from '@/lib/formatRelativeTime'
+import type { NoteAboutContent } from '@/lib/noteAbout'
 import { showSaveError } from '@/lib/saveError'
 import { NoteChangedError, TextTooLongError } from '@/types'
 
@@ -14,6 +16,11 @@ export interface NoteCardProps {
   heading: ReactNode
   /** The stored note, or none. */
   note?: PlaceNote | undefined
+  /**
+   * What the household wrote about the place (its description, a vendor's
+   * links), shown above the note (`NoteAbout`; notes descriptions design P1).
+   */
+  about?: NoteAboutContent | undefined
   /** A location participant or organizer (local mode: always). */
   canEdit: boolean
   /**
@@ -26,11 +33,19 @@ export interface NoteCardProps {
 }
 
 /**
- * One note (notes design 10.2): the heading, the text, "Ana, 3 hours ago",
- * and ✎ for a participant or organizer. With no note, a participant gets
- * "Add a note"; the panel shows no card to a viewer for a place with no note.
+ * One note (notes design 10.2): the heading, the place's description and
+ * links (`about`, since notes descriptions PR B), the text, "Ana, 3 hours
+ * ago", and ✎ for a participant or organizer. With no note, a participant
+ * gets "Add a note"; the panel shows no card to a viewer for a place with no
+ * note and nothing in `about`.
  */
-export function NoteCard({ heading, note, canEdit, onSave }: NoteCardProps) {
+export function NoteCard({
+  heading,
+  note,
+  about,
+  canEdit,
+  onSave,
+}: NoteCardProps) {
   const { t } = useTranslation()
   const headingId = useId()
   const [editing, setEditing] = useState(false)
@@ -90,6 +105,7 @@ export function NoteCard({ heading, note, canEdit, onSave }: NoteCardProps) {
           </Button>
         )}
       </div>
+      <NoteAbout about={about} />
       {editing && changed && note && (
         <NoteBody
           note={note}
