@@ -178,7 +178,7 @@ gap, the same as the panel today).
 | `NotesPanelEntry.about` | passed through to `NoteCard` |
 | `NoteCard` | renders `<NoteAbout>` above the note when `about` has content; a viewer's card shows when the note OR the about block has content |
 | `NoteAbout` (new, `components/notes/NoteAbout`) | the **Description** label and the folded text (`whitespace-pre-wrap break-words line-clamp-3`, Show more / Show less); `LinkList` for links |
-| `LinkList` (new, `components/shared/LinkList`) | the read-only rows of `LinksField` moved out: label (`linkLabel` or the custom title), the address as `<a target="_blank" rel="noopener noreferrer">` with the sr-only `links.opensNewTab`. `LinksField` read only uses it |
+| `LinkList` (new, `components/shared/LinkList`) | a compact read-only list: per link, the label (`linkLabel`, or the custom title) and the address. The address is `LinkAddress`, moved out of `LinksField.tsx` (today a private function there): an `https://` address is `<a target="_blank" rel="noopener noreferrer">` with the sr-only `links.opensNewTab`, anything else plain text. `LinksField` keeps its own two-row read-only layout and imports the same `LinkAddress` |
 | `useNotesPanel` | `hasContent` for the viewer button rule (P7); `hasNote` (the icon) unchanged (P8) |
 
 Pages that pass `about` (the places of `routes/CLAUDE.md`, *Notes on Pantry, Shopping and
