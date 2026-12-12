@@ -216,8 +216,10 @@ test('user can give an existing store the template links and add an item, with n
   expect(await readStocksForItem(page, request, baseURL, riceId)).toEqual([])
 
   if (isCloud(baseURL)) {
-    // The cost of one Add: one IMPORT row per import sent (tags and items
-    // here; the link update is `updateVendor`, which records none)
+    // The cost of one Add in the activity log. Measured in the T2 gate: 0.
+    // The bulk imports record no activity row themselves (the backup import
+    // calls `recordImport` for that), and `updateVendor` records none.
+    // Design 7.3 expected one IMPORT row per import; it fails above 5
     const added = (await importRows(request)) - importsBefore
     console.log(`catalog-templates: IMPORT rows for one Add = ${added}`)
     expect(added).toBeLessThanOrEqual(5)

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { CLOUD_WEB_URL } from '../constants'
+import { ensureCloudHomeLocation } from '../helpers/cloudSeed'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { readRows } from '../helpers/locationSeed'
 import { readStocksForItem } from '../helpers/stockReadback'
@@ -15,7 +16,23 @@ import { makeGql } from '../utils/cloud'
 // here is read back from the BACKEND (IndexedDB in local, GraphQL in cloud):
 // a cloud run that wrote Dexie again would find no item on the server.
 
-type ItemRow = { id: string; name: string }
+// `names` too: in cloud the mirror `name` of a row with both names is the
+// EN one (`mirrorName`), so a TW onboarding's 牛奶 has `name: 'Milk'`
+type ItemRow = {
+  id: string
+  name: string
+  names?: { lang: string; value: string }[] | Record<string, string>
+}
+
+/** True when the row has `text` as its mirror or as any of its names */
+function hasName(row: ItemRow, text: string): boolean {
+  if (row.name === text) return true
+  const names = row.names ?? []
+  const values = Array.isArray(names)
+    ? names.map((pair) => pair.value)
+    : Object.values(names)
+  return values.includes(text)
+}
 
 /** The items the backend holds, in either mode */
 async function readItems(
@@ -25,7 +42,7 @@ async function readItems(
 ): Promise<ItemRow[]> {
   if (baseURL === CLOUD_WEB_URL) {
     const { items } = await makeGql(request)<{ items: ItemRow[] }>(
-      'query { items { id name } }',
+      'query { items { id name names { lang value } } }',
     )
     return items
   }
@@ -35,7 +52,12 @@ async function readItems(
 test.beforeEach(async ({ request, baseURL }) => {
   // Cloud mode: start from a clean account. The cleanup runs here only, not
   // in afterEach (E2E speed plan, decision D7).
-  if (baseURL === CLOUD_WEB_URL) await cleanupCloudData(request)
+  if (baseURL === CLOUD_WEB_URL) {
+    await cleanupCloudData(request)
+    // First sign-in through the API, so every test starts from the same
+    // household with its "Home"
+    await ensureCloudHomeLocation(request)
+  }
 })
 
 test.afterEach(async ({ page, baseURL }) => {
@@ -212,13 +234,14 @@ test('user gets units and amounts from a template item', async ({
   await expect
     .poll(async () =>
       (await readItems(page, request, baseURL)).some(
-        (row) => row.name === '牛奶',
+        (row) => hasName(row, '牛奶'),
       ),
     )
     .toBe(true)
   const itemId =
-    (await readItems(page, request, baseURL)).find((row) => row.name === '牛奶')
-      ?.id ?? ''
+    (await readItems(page, request, baseURL)).find((row) =>
+      hasName(row, '牛奶'),
+    )?.id ?? ''
   await page.goto(`/items/${itemId}`)
 
   // Then the units and the amount come from the template, in Chinese
