@@ -4,8 +4,9 @@ description: The notes panel, the "new" dot and the card mark on Pantry, Shoppin
 ---
 
 A **note** is a short message for the people at one location: about the location
-itself, or about one vendor, shelf or recipe there. Notes show only where people act
-(Pantry, Shopping, Cooking), never on a Settings page. Design:
+itself, or about one vendor, shelf or recipe there. Notes show where people act
+(Pantry, Shopping, Cooking). Since 2026-12-12 the vendor, shelf and recipe Settings pages
+also have a **Notes** tab (see the last section). Design:
 `docs/global/notes/2026-12-07-notes-design.md`, sections 10.2 to 10.7.
 
 ## The notes button
@@ -105,3 +106,25 @@ the note while the dialog is open, the dialog shows their note and the box untic
 Deleting a location, vendor, shelf or recipe that a note is about adds "Its notes are
 deleted too." to the confirm. In cloud mode the app knows only the notes of locations it
 has read on this device, so it says this only when it found one.
+
+## The Notes tab in Settings
+
+Settings › Vendors, Shelves and Recipes: each row's page has a third tab, **Notes**
+(every shelf type has it, so a system shelf has Info and Notes). It shows the note about
+that row at **every location the person has a role at**, one card per location. Design:
+`docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, 4.1 and 5.1.
+
+- Each card heading names the location: "Note for Costco at Cabin". Never "here".
+- A participant or organizer at a location gets ✎, or **Add a note** when that location
+  has no note. It is the same editor as the panel, with the same "Someone changed this
+  note" check.
+- A viewer at a location reads the note, with "You can read this note, but not change
+  it." under it. A location where the person is a viewer and there is no note is not
+  listed.
+- When no card shows, one line says "No location has a note for Costco yet." A person
+  with no location role reads "Notes belong to locations. You can read the notes of the
+  locations where you have a role."
+- A note saves on its own: the tab has no top-bar Save. Reading the tab does not clear
+  the "new" dot of the notes button on Pantry, Shopping and Cooking.
+- The "none" groups (No vendor, Unsorted, Not added to recipe) have no Settings page, so
+  their notes show on Pantry and Shopping only.

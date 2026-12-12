@@ -296,6 +296,9 @@ the panel.
   it. The notes button toggles; the panel has no close button and no heading row. The
   Cooking recipe card's panel is `inline`.
 - **Headings name the location** ("Note for Costco at My Home"), never "here".
+- **The vendor, shelf and recipe Settings pages show the same notes** in a **Notes** tab,
+  at every location the person has a role at (since 2026-12-12; L4 narrowed). See
+  `settings/CLAUDE.md`, *The Notes tab*.
 - **The Pantry "No vendor" view and the No vendor cart share `vendor:none`** (L2, L3, T13):
   both group ids go through `noteTargetOfGroup` (`@p1i/types`). Cooking has no
   "Not added to recipe" card, so `recipe:none` shows on the Pantry view only.

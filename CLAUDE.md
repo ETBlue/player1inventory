@@ -436,7 +436,11 @@ opened from the top bar lies OVER the page (the page behind is dimmed and inert)
 opened from a list item (a Cooking recipe card) pushes the content down; the notes button
 toggles; note headings name the location. **Never write "here" or "this location" in a text:
 name the location** (design guide *Voice & Tone › Copy Guidelines*; guarded in
-`apps/web/src/i18n/locales/locales.test.ts`). **Never customise a colour: use design
+`apps/web/src/i18n/locales/locales.test.ts`). **Since 2026-12-12 the vendor, recipe and
+shelf Settings pages have a Notes tab** (`TargetNotesList`, notes descriptions plan PR A):
+that row's note at every location the person has a role at, editable where they are a
+participant or organizer (`apps/web/src/routes/settings/CLAUDE.md`, *The Notes tab*).
+**Never customise a colour: use design
 tokens** (`apps/web/src/design-tokens/CLAUDE.md`; guarded in
 `apps/web/src/lib/colorTokens.guard.test.ts`).
 

@@ -71,6 +71,11 @@ household member. The Vendors list does not show links. Tests: `VendorInfoForm.t
 (*links*), `vendors/$id.links.test.tsx`, `hooks/useVendors.test.ts`; E2E
 `settings/vendors.spec.ts` (*user can save one vendor link of each kind*, local and cloud).
 
+**Notes tab** (since 2026-12-12, notes descriptions plan PR A): a third tab, **Notes**
+(`vendors/$id/notes.tsx`), shows the note about this vendor (`vendor:<id>`) at every location
+the person has a role at, editable where they are a participant or organizer. See
+`routes/settings/CLAUDE.md`, *The Notes tab*.
+
 **Description** (notes plan PR 6): the vendor Info tab has a Description field under the
 name, saved by the top bar Save, read only for a household member; the list shows it as a
 muted line. See `routes/settings/CLAUDE.md`, *Descriptions*.
