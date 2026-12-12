@@ -52,12 +52,6 @@ type Counts = { name?: number; unit?: number }
 /** The helpers themselves. Every read in these files is allowed. */
 const HELPER_FILES: Record<string, string> = {
   'hooks/useDisplayName.ts': 'the display helpers',
-  'lib/addFromTemplate.ts': {
-    name: 3,
-    unit: 2,
-    reason:
-      'template item units, and the plan rows passed on to the local writers',
-  },
   'lib/catalogRows.ts': 'fills `names` from the old `name` on read',
   'lib/catalogNameWrites.ts': 'builds the names map and the mirror on write',
   'lib/catalogNameBackup.ts': 'the names fields of a backup row',
@@ -168,6 +162,12 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   'hooks/useItemSearchTailWiring.tsx': { name: 2, reason: 'location names' },
   'hooks/useLocations.ts': { name: 2, reason: 'location name write' },
+  'lib/addFromTemplate.ts': {
+    name: 3,
+    unit: 2,
+    reason:
+      'template item units, and the plan rows passed on to the local writers',
+  },
   'lib/itemSettingsChange.ts': {
     name: 1,
     reason: 'the location name of a stock conversion row',
