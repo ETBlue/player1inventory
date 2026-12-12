@@ -1,6 +1,7 @@
 import { ExternalLink, Plus, Trash2 } from 'lucide-react'
 import { Fragment, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LinkAddress } from '@/components/shared/LinkList'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -541,46 +542,5 @@ function LinkSeparator() {
       aria-hidden="true"
       data-link-separator
     />
-  )
-}
-
-/**
- * The address of a read-only link, or of an "Other link". An `https://`
- * address is a real link that opens in a new tab; the ExternalLink icon and
- * a screen-reader-only "(opens in a new tab)" say so. Anything else (a
- * hand-edited row) is plain text. A long address wraps (`break-all`), so a
- * phone never scrolls sideways. No `capitalize`.
- */
-function LinkAddress({
-  url,
-  describedBy,
-}: {
-  url: string
-  /** The id of row 1's text (the title or the kind): read after the address. */
-  describedBy?: string
-}) {
-  const { t } = useTranslation()
-  const href = url.trim()
-  if (!isLinkUrl(href)) {
-    return <span className="text-sm break-all">{url}</span>
-  }
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-describedby={describedBy}
-      className="text-sm text-foreground-default underline underline-offset-2 break-all"
-      data-link-address
-    >
-      {href}
-      <ExternalLink
-        aria-hidden="true"
-        className="ml-1 inline size-3.5 align-[-0.125em]"
-      />
-      {/* A text node, not a space inside the span: a screen reader and the
-          accessible name keep it, so the name reads "… (opens in a new tab)" */}{' '}
-      <span className="sr-only">{t('links.opensNewTab')}</span>
-    </a>
   )
 }
