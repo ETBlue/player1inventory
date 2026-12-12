@@ -51,7 +51,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | deployed (#619, release #621); the store rename was run on production 2026-12-12 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
-| C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
+| C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | open (#626) |
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
@@ -818,12 +818,12 @@ Design 7, 7.3.1.
 
 Design 8.
 
-- [ ] **T3.1 The list.** `lib/missingNames.ts`: every row with an empty language, both
+- [x] **T3.1 The list.** `lib/missingNames.ts`: every row with an empty language, both
   directions, units included; template proposals by `templateMatchKey`; the unit rule of
   `lib/catalogNameFill.ts`; a copy is dropped except for vendors. Test `missingNames.test.ts`.
   Mutations: propose for a filled language → red; keep a TW copy of the EN name on an item →
   red.
-- [ ] **T3.2 The page.** `routes/settings/household/names.tsx`, the sidebar entry with a
+- [x] **T3.2 The page.** `routes/settings/household/names.tsx`, the sidebar entry with a
   count, filters by kind and language, Approve / Reject, the bulk actions (at most 50 per
   click in cloud through the update mutations). A `member` sees it read only
   (`settings.catalogReadOnly`). Labels name the row and the language ("TW name of Milk").
@@ -832,6 +832,28 @@ Design 8.
   only in cloud), `e2e/tests/catalog-names.spec.ts` (local, cloud), `e2e/tests/a11y.spec.ts`
   (local).
 - Gate: full (i18n).
+
+### As built (PR T3, 2026-12-12)
+
+| Part | What was built |
+|---|---|
+| The list (T3.1) | `lib/missingNames.ts`: `missingNames(catalog, template?)`, one line per row and empty language (`key`, `kind`, `rowId`, `field`, `names`, `existing`, `missing`, `ownerNames` for a unit, `proposal`, `source`). Kinds in page order: item, unit, tag, tag type, vendor, recipe, shelf. The system shelf is left out (its name is a translated text). A unit with an EMPTY map is "no unit" and is not listed. A row with no name at all is not listed. Two template rows that match with different names give no proposal. Units use `catalogNameFill()`'s two lists (`unitsEnToTw`, `unitsTwToEn`). Without the template, no line has a proposal (units too), so the sidebar count never loads the template chunk. Test `missingNames.test.ts`, 10 tests |
+| Data and writes | `hooks/useMissingNames.ts`: `useMissingNames(template?)` reads the six catalog hooks; `useApproveMissingName()` sends the stored map plus the one new language through `newNames` of the existing update hook of the row (`useUpdateItem` for items and units, then tag, tag type, vendor, recipe, shelf); `approveBatch(lines, mode)` caps cloud at 50 (`CLOUD_BULK_LIMIT`). Test `useMissingNames.test.tsx` |
+| The page (T3.2) | `routes/settings/household/names.tsx`: filters (kind, language) as toggle button groups, one `h2` section per kind with a count, "Approve all shown" and "Reject all shown", a status line ("Saved 3 names."; in cloud, "N more names wait…"). One line is `components/settings/MissingNameLine`. A member gets `ReadOnlyNote` (`settings.catalogReadOnly`) and lines with the proposal as text. Labels name the row and the language ("TW name of Milk"; a unit: "TW name of bottle, the package unit of Juice") |
+| The sidebar entry | `HOUSEHOLD_SETTINGS_PAGES` gains `/settings/household/names` after Tags, in both modes, with `countsMissingNames: true`. `MissingNamesCount` (`components/settings/`) shows the count after the link in `HouseholdSidebar` and on the mobile `/settings` card (`SettingsNavCard`'s new `badge` prop). It is hidden at 0 and while loading |
+| i18n | one new top-level block, `missingNames.*` (EN and TW drafts) |
+
+**Differs from the plan or the design:**
+
+- The read-only text is the existing `settings.catalogReadOnly`, "Only a household owner or
+  manager can add or change these." The design quotes "…can change these.", which is no
+  existing key. The plan names the key, so the key won.
+- "Approve all shown" saves only the shown lines that have a text (the proposal, or what the
+  person typed). A line with an empty field stays.
+- Reject hides the proposal and empties the field; the line stays, because the name is still
+  missing. Reject shows only on a line with a proposal.
+- Local mode has no cap: all shown lines are saved in one click, one write each.
+- Nutrients and effects are not listed yet: the web has no nutrient data until plan PR N2.
 
 ## PR M1 — name suggestions, server (release D)
 
