@@ -3,6 +3,10 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
 
+// Stable: `useBlocker` registers its blocker again whenever this function
+// changes, so an inline arrow would do it on every render
+const alwaysBlock = () => true
+
 export interface NoteDraftGuardProps {
   /**
    * The names of the locations whose note has an unsaved draft, in the order
@@ -48,7 +52,7 @@ export function NoteDraftGuard({
   const { t } = useTranslation()
   const dirty = locations.length > 0
   const blocker = useBlocker({
-    shouldBlockFn: () => true,
+    shouldBlockFn: alwaysBlock,
     enableBeforeUnload: true,
     disabled: !dirty,
     withResolver: true,
