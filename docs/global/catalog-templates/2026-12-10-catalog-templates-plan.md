@@ -46,9 +46,9 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | deployed (#610, release #617) |
 | B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | deployed (#613, `b26023a5`, release #617) |
 | B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | deployed (#612, release #617, with L2) |
-| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | merged (#618, `c606fc03`) |
-| B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | open PR (#620) |
-| C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | open (#619), owner review of the content (Q28) |
+| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | deployed (#618, `c606fc03`, release #621) |
+| B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | deployed (#620, release #621) |
+| C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | deployed (#619, release #621); the store rename was run on production 2026-12-12 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
@@ -740,6 +740,18 @@ gets the official name; a row matching two stores is skipped. The URL comes only
 `VENDOR_RENAME_DATABASE_URL` (never `.env`); no message prints a URL or host. No activity
 row (`updateVendor` writes none) and no live event (open tabs refetch later). Local Dexie
 data is not covered.
+
+**Run on production, 2026-12-12.** The owner ran it on their household: 4 stores were
+renamed. Many rows were skipped as `no-match`, because the owner writes both names in ONE
+field (all in `names.tw`, the mirror `name` the same), for example `Poya 寶雅`. PR
+`chore/vendor-rename-combined-names` adds those combined spellings to the map for 10
+template stores (`PX Mart 全聯`, `I-Mei Food 義美食品`, `Nitori 宜得利家居`, `Poya 寶雅`,
+`Costco 好市多`, `Cosmed 康是美`, `Simple Mart 美廉社`, `Muji 無印良品`,
+`Uni-Prosperity 樂家康`, `Daiso 大創`). MUJI, DAISO and Uni-PROSPERiTY are new to the map.
+The rule did not change: a match on `tw` sets `tw` to the official TW name and fills the
+empty `en`. A second run reports the renamed rows as `already-official`. Left out: names
+that are not template stores, and `Family Mart 全家（天和鮮物）` (the branch note may be on
+purpose).
 
 **Later, its own PR (Q51):** SHOWING the category icons (tags, filters, onboarding) and
 letting a person pick an icon for their own tag (the hand-picked set of 80 to 120 lucide
