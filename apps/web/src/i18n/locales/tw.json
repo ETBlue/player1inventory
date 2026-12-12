@@ -702,6 +702,12 @@
   "settings": {
     "catalogReadOnly": "只有家庭擁有者或管理者可以新增或修改這些項目。",
     "catalogReadOnlyItem": "只有家庭擁有者或管理者可以修改這個項目。",
+    "notes": {
+      "heading": "{{name}}的便條",
+      "none": "還沒有任何據點有給<name>{{name}}</name>的便條。",
+      "noLocations": "便條屬於據點。你可以看你有角色的據點的便條。",
+      "loadError": "無法載入{{location}}的便條。"
+    },
     "title": "設定",
     "household": {
       "title": "我的資料",
@@ -982,7 +988,8 @@
       "tabsLabel": "供應商分頁",
       "tabs": {
         "info": "基本資訊",
-        "items": "品項"
+        "items": "品項",
+        "notes": "便條"
       }
     },
     "locations": {
@@ -1096,7 +1103,8 @@
       "tabs": {
         "info": "基本資訊",
         "filters": "篩選條件",
-        "items": "品項"
+        "items": "品項",
+        "notes": "便條"
       },
       "notApplicable": "不適用",
       "items": {
@@ -1135,7 +1143,8 @@
       "tabsLabel": "食譜分頁",
       "tabs": {
         "info": "基本資訊",
-        "items": "品項"
+        "items": "品項",
+        "notes": "便條"
       }
     },
     "language": {

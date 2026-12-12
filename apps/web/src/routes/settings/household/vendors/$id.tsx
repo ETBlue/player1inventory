@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, useRouter } from '@tanstack/react-router'
-import { Info, ListTodo, Store } from 'lucide-react'
+import { Info, ListTodo, StickyNote, Store } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DetailTab, DetailTabs } from '@/components/shared/DetailTabs'
 import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
@@ -33,7 +33,7 @@ function VendorDetailLayoutInner() {
   // The title is an entity switcher (design
   // docs/global/navigation/2026-12-05-entity-switcher-design.md): the other
   // vendors of Settings › Vendors, in that list's order. A pick
-  // keeps the tab (Info or Items) and replaces the history entry.
+  // keeps the tab (Info, Items or Notes) and replaces the history entry.
   const tabSuffix = router.state.location.pathname
     .slice(`/settings/household/vendors/${id}`.length)
     .replace(/\/$/, '')
@@ -89,6 +89,18 @@ function VendorDetailLayoutInner() {
               label={t('settings.vendors.tabs.items')}
               onClick={(e) =>
                 guard.onTabClick(e, `/settings/household/vendors/${id}/items`)
+              }
+            />
+            {/* The vendor's note at every location (notes descriptions
+                plan PR A). A note saves on its own, so this tab has no
+                top-bar Save and no unsaved-changes guard of its own. */}
+            <DetailTab
+              to="/settings/household/vendors/$id/notes"
+              params={{ id }}
+              icon={StickyNote}
+              label={t('settings.vendors.tabs.notes')}
+              onClick={(e) =>
+                guard.onTabClick(e, `/settings/household/vendors/${id}/notes`)
               }
             />
           </DetailTabs>

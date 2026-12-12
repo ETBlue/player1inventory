@@ -143,7 +143,7 @@ Top Bar*). Until then the tabs were small icon links at the right end of row 1, 
 | Rule | Detail |
 |---|---|
 | Row 1 | Back, the `EntitySwitcher` title, the shelf type badge (shelves only), the Info tab's Save slot (`toolbarEnd`) |
-| Row 2 | `DetailTabs` (`components/shared/DetailTabs`) as `LayoutInnerPages`' `tabs`: Info · Items (tag, vendor, recipe, selection shelf), Info · Filters (filter shelf), Info only (system shelf) |
+| Row 2 | `DetailTabs` (`components/shared/DetailTabs`) as `LayoutInnerPages`' `tabs`: Info · Items (tag), Info · Items · Notes (vendor, recipe, selection shelf), Info · Filters · Notes (filter shelf), Info · Notes (system shelf). **Notes** since 2026-12-12 (notes descriptions plan PR A; see *The Notes tab* below) |
 | Names | the `<nav>` is `settings.{tags,vendors,recipes,shelves}.tabsLabel` ("Tag sections", TW 標籤分頁, …). Each tab's accessible name is its visible text, `settings.*.tabs.info` / `.items` / `.filters` ("Info", "Items", "Filters"; TW 基本資訊, 品項, 篩選條件). Until 2026-12-07 these keys held `aria-label`s such as "Tag info tab". Find a tab with `within(nav).getByRole('link', { name: 'Items' })`: a bare "Items" link can also match elsewhere |
 | The shelf badge | stays in row 1: it says what the shelf is, like the title, and row 2 holds only tabs |
 | Leave guard | each tab's `onClick` is `guard.onTabClick` (`useDetailLeaveGuard`), as before |
@@ -152,11 +152,32 @@ Tests: `settings/household/detailTabsRow2.test.tsx` (the 4 pages, both shelf typ
 row, its order, Info open, not in row 1, Save in row 1, the badge in row 1),
 `settingsTexts.tw.test.tsx` (TW names), `DetailTabs.stories.test.tsx`.
 
+### The Notes tab (vendor, recipe and shelf pages, since 2026-12-12)
+
+Design `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md` (4.1, 5.1);
+plan `docs/global/notes/2026-12-12-notes-descriptions-everywhere-plan.md`, PR A. Decision L4
+of the notes design is narrowed: these three Settings pages show notes too.
+
+| Part | What |
+|---|---|
+| Routes | `vendors/$id/notes.tsx`, `recipes/$id/notes.tsx`, `shelves/$shelfId/notes.tsx`. Each renders `TargetNotesList` (`components/notes/`) with `{ kind, id }` and `useDisplayName()(row)` |
+| Tab | the last `DetailTab` (`StickyNote` icon, `settings.{vendors,recipes,shelves}.tabs.notes`). On a shelf it is OUTSIDE the type branches, so every shelf type has it; a system shelf has Info · Notes |
+| Which locations | `useLocations()` (only locations with a role). Each row reads `useLocationNotes(location.id)`, its OWN location, never the active one |
+| Rights | ✎ or **Add a note** for `canEditLocation(id)`; `notes.readOnly` under the card for `roleAt(id) === 'viewer'`; a location with no note and no edit right is not listed |
+| Empty | `settings.notes.none` when no row shows; `settings.notes.noLocations` when the person has no location role |
+| Save | bound to the row's location; marks the saved note seen (`markNotesSeen`); the `notes.saved` / `notes.cleared` toast. No top-bar Save, no leave guard of its own. Viewing does not mark notes seen (V8) |
+| Switcher | the shelf `switchTo` keeps `/notes` for every next shelf (`keepsTab`) |
+
+Tests: `components/notes/TargetNotesList/TargetNotesList.test.tsx` (local Dexie, roles through
+`test/rolePermissions.ts`), the three `notes.test.tsx` beside the routes, `detailTabsRow2.test.tsx`;
+E2E `e2e/tests/settings/notes-tabs.spec.ts` (local and cloud). Known gap (design G1, G4): one
+`LocationNotes` request per location, and leaving the tab with an open editor drops the draft.
+
 ### The entity switcher in the title of a detail page (since 2026-12-05)
 
 Design `docs/global/navigation/2026-12-05-entity-switcher-design.md`. The title of a tag, vendor, recipe or shelf page (`LayoutInnerPages`' `title`) is an `EntitySwitcher` with the rows of its list page, in the same order: tags by `tagListGroups` (types by name, a child under its parent, one group per type), shelves by `settingsShelfRows` (the list's own order; no Unsorted, it has no page), vendors and recipes by `sortRowsByName`.
 
-- **A pick keeps the tab** (Info, Items, Filters). A shelf has a Filters tab only when it is a filter shelf and an Items tab only when it is a selection shelf; when the new shelf lacks the tab, the switch opens its Info tab.
+- **A pick keeps the tab** (Info, Items, Filters, Notes). A shelf has a Filters tab only when it is a filter shelf and an Items tab only when it is a selection shelf; when the new shelf lacks the tab, the switch opens its Info tab. Every shelf has Notes (since 2026-12-12), so Notes is always kept.
 - **The leave guard is shared**: `useDetailLeaveGuard` (`hooks/CLAUDE.md`). With unsaved changes on the Info tab a pick opens `UnsavedChangesDialog` first, the same as a tab or Back. The switch navigates with `replace: true`, also after the dialog, so Back still goes to the list.
 - **Each layout is keyed by its id** (`<TagLayoutProvider key={id}>` and the same for the other three), so the form, the dirty state and the Items tab start clean on the new row. Search and filters are URL params and are dropped.
 - Vendor names show as stored (`normal-case`). Until this change the vendor page's title had the `capitalize` of `LayoutInnerPages`' `h1`, so "iHerb" showed as "IHerb".

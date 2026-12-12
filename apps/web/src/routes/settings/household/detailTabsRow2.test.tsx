@@ -51,21 +51,21 @@ const PAGES = [
   {
     page: 'vendor',
     nav: 'Vendor sections',
-    tabs: ['Info', 'Items'],
+    tabs: ['Info', 'Items', 'Notes'],
     open: async () =>
       `/settings/household/vendors/${(await createVendor('Costco')).id}`,
   },
   {
     page: 'recipe',
     nav: 'Recipe sections',
-    tabs: ['Info', 'Items'],
+    tabs: ['Info', 'Items', 'Notes'],
     open: async () =>
       `/settings/household/recipes/${(await createRecipe({ name: 'Soup' })).id}`,
   },
   {
     page: 'selection shelf',
     nav: 'Shelf sections',
-    tabs: ['Info', 'Items'],
+    tabs: ['Info', 'Items', 'Notes'],
     open: async () => {
       const shelf = await createShelf({
         name: 'Breakfast',
@@ -79,7 +79,7 @@ const PAGES = [
   {
     page: 'filter shelf',
     nav: 'Shelf sections',
-    tabs: ['Info', 'Filters'],
+    tabs: ['Info', 'Filters', 'Notes'],
     open: async () => {
       const shelf = await createShelf({
         name: 'Snacks',

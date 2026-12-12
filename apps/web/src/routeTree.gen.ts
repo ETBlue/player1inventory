@@ -50,10 +50,13 @@ import { Route as SettingsHouseholdVendorsIdIndexRouteImport } from './routes/se
 import { Route as SettingsHouseholdTagsIdIndexRouteImport } from './routes/settings/household/tags/$id/index'
 import { Route as SettingsHouseholdShelvesShelfIdIndexRouteImport } from './routes/settings/household/shelves/$shelfId/index'
 import { Route as SettingsHouseholdRecipesIdIndexRouteImport } from './routes/settings/household/recipes/$id/index'
+import { Route as SettingsHouseholdVendorsIdNotesRouteImport } from './routes/settings/household/vendors/$id/notes'
 import { Route as SettingsHouseholdVendorsIdItemsRouteImport } from './routes/settings/household/vendors/$id/items'
 import { Route as SettingsHouseholdTagsIdItemsRouteImport } from './routes/settings/household/tags/$id/items'
+import { Route as SettingsHouseholdShelvesShelfIdNotesRouteImport } from './routes/settings/household/shelves/$shelfId/notes'
 import { Route as SettingsHouseholdShelvesShelfIdItemsRouteImport } from './routes/settings/household/shelves/$shelfId/items'
 import { Route as SettingsHouseholdShelvesShelfIdFiltersRouteImport } from './routes/settings/household/shelves/$shelfId/filters'
+import { Route as SettingsHouseholdRecipesIdNotesRouteImport } from './routes/settings/household/recipes/$id/notes'
 import { Route as SettingsHouseholdRecipesIdItemsRouteImport } from './routes/settings/household/recipes/$id/items'
 
 const SignUpRoute = SignUpRouteImport.update({
@@ -280,6 +283,12 @@ const SettingsHouseholdRecipesIdIndexRoute =
     path: '/',
     getParentRoute: () => SettingsHouseholdRecipesIdRoute,
   } as any)
+const SettingsHouseholdVendorsIdNotesRoute =
+  SettingsHouseholdVendorsIdNotesRouteImport.update({
+    id: '/notes',
+    path: '/notes',
+    getParentRoute: () => SettingsHouseholdVendorsIdRoute,
+  } as any)
 const SettingsHouseholdVendorsIdItemsRoute =
   SettingsHouseholdVendorsIdItemsRouteImport.update({
     id: '/items',
@@ -292,6 +301,12 @@ const SettingsHouseholdTagsIdItemsRoute =
     path: '/items',
     getParentRoute: () => SettingsHouseholdTagsIdRoute,
   } as any)
+const SettingsHouseholdShelvesShelfIdNotesRoute =
+  SettingsHouseholdShelvesShelfIdNotesRouteImport.update({
+    id: '/notes',
+    path: '/notes',
+    getParentRoute: () => SettingsHouseholdShelvesShelfIdRoute,
+  } as any)
 const SettingsHouseholdShelvesShelfIdItemsRoute =
   SettingsHouseholdShelvesShelfIdItemsRouteImport.update({
     id: '/items',
@@ -303,6 +318,12 @@ const SettingsHouseholdShelvesShelfIdFiltersRoute =
     id: '/filters',
     path: '/filters',
     getParentRoute: () => SettingsHouseholdShelvesShelfIdRoute,
+  } as any)
+const SettingsHouseholdRecipesIdNotesRoute =
+  SettingsHouseholdRecipesIdNotesRouteImport.update({
+    id: '/notes',
+    path: '/notes',
+    getParentRoute: () => SettingsHouseholdRecipesIdRoute,
   } as any)
 const SettingsHouseholdRecipesIdItemsRoute =
   SettingsHouseholdRecipesIdItemsRouteImport.update({
@@ -350,10 +371,13 @@ export interface FileRoutesByFullPath {
   '/settings/household/tags/': typeof SettingsHouseholdTagsIndexRoute
   '/settings/household/vendors/': typeof SettingsHouseholdVendorsIndexRoute
   '/settings/household/recipes/$id/items': typeof SettingsHouseholdRecipesIdItemsRoute
+  '/settings/household/recipes/$id/notes': typeof SettingsHouseholdRecipesIdNotesRoute
   '/settings/household/shelves/$shelfId/filters': typeof SettingsHouseholdShelvesShelfIdFiltersRoute
   '/settings/household/shelves/$shelfId/items': typeof SettingsHouseholdShelvesShelfIdItemsRoute
+  '/settings/household/shelves/$shelfId/notes': typeof SettingsHouseholdShelvesShelfIdNotesRoute
   '/settings/household/tags/$id/items': typeof SettingsHouseholdTagsIdItemsRoute
   '/settings/household/vendors/$id/items': typeof SettingsHouseholdVendorsIdItemsRoute
+  '/settings/household/vendors/$id/notes': typeof SettingsHouseholdVendorsIdNotesRoute
   '/settings/household/recipes/$id/': typeof SettingsHouseholdRecipesIdIndexRoute
   '/settings/household/shelves/$shelfId/': typeof SettingsHouseholdShelvesShelfIdIndexRoute
   '/settings/household/tags/$id/': typeof SettingsHouseholdTagsIdIndexRoute
@@ -387,10 +411,13 @@ export interface FileRoutesByTo {
   '/settings/household/tags': typeof SettingsHouseholdTagsIndexRoute
   '/settings/household/vendors': typeof SettingsHouseholdVendorsIndexRoute
   '/settings/household/recipes/$id/items': typeof SettingsHouseholdRecipesIdItemsRoute
+  '/settings/household/recipes/$id/notes': typeof SettingsHouseholdRecipesIdNotesRoute
   '/settings/household/shelves/$shelfId/filters': typeof SettingsHouseholdShelvesShelfIdFiltersRoute
   '/settings/household/shelves/$shelfId/items': typeof SettingsHouseholdShelvesShelfIdItemsRoute
+  '/settings/household/shelves/$shelfId/notes': typeof SettingsHouseholdShelvesShelfIdNotesRoute
   '/settings/household/tags/$id/items': typeof SettingsHouseholdTagsIdItemsRoute
   '/settings/household/vendors/$id/items': typeof SettingsHouseholdVendorsIdItemsRoute
+  '/settings/household/vendors/$id/notes': typeof SettingsHouseholdVendorsIdNotesRoute
   '/settings/household/recipes/$id': typeof SettingsHouseholdRecipesIdIndexRoute
   '/settings/household/shelves/$shelfId': typeof SettingsHouseholdShelvesShelfIdIndexRoute
   '/settings/household/tags/$id': typeof SettingsHouseholdTagsIdIndexRoute
@@ -436,10 +463,13 @@ export interface FileRoutesById {
   '/settings/household/tags/': typeof SettingsHouseholdTagsIndexRoute
   '/settings/household/vendors/': typeof SettingsHouseholdVendorsIndexRoute
   '/settings/household/recipes/$id/items': typeof SettingsHouseholdRecipesIdItemsRoute
+  '/settings/household/recipes/$id/notes': typeof SettingsHouseholdRecipesIdNotesRoute
   '/settings/household/shelves/$shelfId/filters': typeof SettingsHouseholdShelvesShelfIdFiltersRoute
   '/settings/household/shelves/$shelfId/items': typeof SettingsHouseholdShelvesShelfIdItemsRoute
+  '/settings/household/shelves/$shelfId/notes': typeof SettingsHouseholdShelvesShelfIdNotesRoute
   '/settings/household/tags/$id/items': typeof SettingsHouseholdTagsIdItemsRoute
   '/settings/household/vendors/$id/items': typeof SettingsHouseholdVendorsIdItemsRoute
+  '/settings/household/vendors/$id/notes': typeof SettingsHouseholdVendorsIdNotesRoute
   '/settings/household/recipes/$id/': typeof SettingsHouseholdRecipesIdIndexRoute
   '/settings/household/shelves/$shelfId/': typeof SettingsHouseholdShelvesShelfIdIndexRoute
   '/settings/household/tags/$id/': typeof SettingsHouseholdTagsIdIndexRoute
@@ -486,10 +516,13 @@ export interface FileRouteTypes {
     | '/settings/household/tags/'
     | '/settings/household/vendors/'
     | '/settings/household/recipes/$id/items'
+    | '/settings/household/recipes/$id/notes'
     | '/settings/household/shelves/$shelfId/filters'
     | '/settings/household/shelves/$shelfId/items'
+    | '/settings/household/shelves/$shelfId/notes'
     | '/settings/household/tags/$id/items'
     | '/settings/household/vendors/$id/items'
+    | '/settings/household/vendors/$id/notes'
     | '/settings/household/recipes/$id/'
     | '/settings/household/shelves/$shelfId/'
     | '/settings/household/tags/$id/'
@@ -523,10 +556,13 @@ export interface FileRouteTypes {
     | '/settings/household/tags'
     | '/settings/household/vendors'
     | '/settings/household/recipes/$id/items'
+    | '/settings/household/recipes/$id/notes'
     | '/settings/household/shelves/$shelfId/filters'
     | '/settings/household/shelves/$shelfId/items'
+    | '/settings/household/shelves/$shelfId/notes'
     | '/settings/household/tags/$id/items'
     | '/settings/household/vendors/$id/items'
+    | '/settings/household/vendors/$id/notes'
     | '/settings/household/recipes/$id'
     | '/settings/household/shelves/$shelfId'
     | '/settings/household/tags/$id'
@@ -571,10 +607,13 @@ export interface FileRouteTypes {
     | '/settings/household/tags/'
     | '/settings/household/vendors/'
     | '/settings/household/recipes/$id/items'
+    | '/settings/household/recipes/$id/notes'
     | '/settings/household/shelves/$shelfId/filters'
     | '/settings/household/shelves/$shelfId/items'
+    | '/settings/household/shelves/$shelfId/notes'
     | '/settings/household/tags/$id/items'
     | '/settings/household/vendors/$id/items'
+    | '/settings/household/vendors/$id/notes'
     | '/settings/household/recipes/$id/'
     | '/settings/household/shelves/$shelfId/'
     | '/settings/household/tags/$id/'
@@ -890,6 +929,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsHouseholdRecipesIdIndexRouteImport
       parentRoute: typeof SettingsHouseholdRecipesIdRoute
     }
+    '/settings/household/vendors/$id/notes': {
+      id: '/settings/household/vendors/$id/notes'
+      path: '/notes'
+      fullPath: '/settings/household/vendors/$id/notes'
+      preLoaderRoute: typeof SettingsHouseholdVendorsIdNotesRouteImport
+      parentRoute: typeof SettingsHouseholdVendorsIdRoute
+    }
     '/settings/household/vendors/$id/items': {
       id: '/settings/household/vendors/$id/items'
       path: '/items'
@@ -904,6 +950,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsHouseholdTagsIdItemsRouteImport
       parentRoute: typeof SettingsHouseholdTagsIdRoute
     }
+    '/settings/household/shelves/$shelfId/notes': {
+      id: '/settings/household/shelves/$shelfId/notes'
+      path: '/notes'
+      fullPath: '/settings/household/shelves/$shelfId/notes'
+      preLoaderRoute: typeof SettingsHouseholdShelvesShelfIdNotesRouteImport
+      parentRoute: typeof SettingsHouseholdShelvesShelfIdRoute
+    }
     '/settings/household/shelves/$shelfId/items': {
       id: '/settings/household/shelves/$shelfId/items'
       path: '/items'
@@ -917,6 +970,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/household/shelves/$shelfId/filters'
       preLoaderRoute: typeof SettingsHouseholdShelvesShelfIdFiltersRouteImport
       parentRoute: typeof SettingsHouseholdShelvesShelfIdRoute
+    }
+    '/settings/household/recipes/$id/notes': {
+      id: '/settings/household/recipes/$id/notes'
+      path: '/notes'
+      fullPath: '/settings/household/recipes/$id/notes'
+      preLoaderRoute: typeof SettingsHouseholdRecipesIdNotesRouteImport
+      parentRoute: typeof SettingsHouseholdRecipesIdRoute
     }
     '/settings/household/recipes/$id/items': {
       id: '/settings/household/recipes/$id/items'
@@ -985,12 +1045,14 @@ const SettingsHouseholdLocationsRouteWithChildren =
 
 interface SettingsHouseholdRecipesIdRouteChildren {
   SettingsHouseholdRecipesIdItemsRoute: typeof SettingsHouseholdRecipesIdItemsRoute
+  SettingsHouseholdRecipesIdNotesRoute: typeof SettingsHouseholdRecipesIdNotesRoute
   SettingsHouseholdRecipesIdIndexRoute: typeof SettingsHouseholdRecipesIdIndexRoute
 }
 
 const SettingsHouseholdRecipesIdRouteChildren: SettingsHouseholdRecipesIdRouteChildren =
   {
     SettingsHouseholdRecipesIdItemsRoute: SettingsHouseholdRecipesIdItemsRoute,
+    SettingsHouseholdRecipesIdNotesRoute: SettingsHouseholdRecipesIdNotesRoute,
     SettingsHouseholdRecipesIdIndexRoute: SettingsHouseholdRecipesIdIndexRoute,
   }
 
@@ -1019,6 +1081,7 @@ const SettingsHouseholdRecipesRouteWithChildren =
 interface SettingsHouseholdShelvesShelfIdRouteChildren {
   SettingsHouseholdShelvesShelfIdFiltersRoute: typeof SettingsHouseholdShelvesShelfIdFiltersRoute
   SettingsHouseholdShelvesShelfIdItemsRoute: typeof SettingsHouseholdShelvesShelfIdItemsRoute
+  SettingsHouseholdShelvesShelfIdNotesRoute: typeof SettingsHouseholdShelvesShelfIdNotesRoute
   SettingsHouseholdShelvesShelfIdIndexRoute: typeof SettingsHouseholdShelvesShelfIdIndexRoute
 }
 
@@ -1028,6 +1091,8 @@ const SettingsHouseholdShelvesShelfIdRouteChildren: SettingsHouseholdShelvesShel
       SettingsHouseholdShelvesShelfIdFiltersRoute,
     SettingsHouseholdShelvesShelfIdItemsRoute:
       SettingsHouseholdShelvesShelfIdItemsRoute,
+    SettingsHouseholdShelvesShelfIdNotesRoute:
+      SettingsHouseholdShelvesShelfIdNotesRoute,
     SettingsHouseholdShelvesShelfIdIndexRoute:
       SettingsHouseholdShelvesShelfIdIndexRoute,
   }
@@ -1087,12 +1152,14 @@ const SettingsHouseholdTagsRouteWithChildren =
 
 interface SettingsHouseholdVendorsIdRouteChildren {
   SettingsHouseholdVendorsIdItemsRoute: typeof SettingsHouseholdVendorsIdItemsRoute
+  SettingsHouseholdVendorsIdNotesRoute: typeof SettingsHouseholdVendorsIdNotesRoute
   SettingsHouseholdVendorsIdIndexRoute: typeof SettingsHouseholdVendorsIdIndexRoute
 }
 
 const SettingsHouseholdVendorsIdRouteChildren: SettingsHouseholdVendorsIdRouteChildren =
   {
     SettingsHouseholdVendorsIdItemsRoute: SettingsHouseholdVendorsIdItemsRoute,
+    SettingsHouseholdVendorsIdNotesRoute: SettingsHouseholdVendorsIdNotesRoute,
     SettingsHouseholdVendorsIdIndexRoute: SettingsHouseholdVendorsIdIndexRoute,
   }
 
