@@ -8,7 +8,6 @@ import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { NewItemDialog } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
-import { NoteHeading } from '@/components/notes/NoteHeading'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
@@ -28,7 +27,7 @@ import {
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
-import { useNotesPanel } from '@/hooks/useNotesPanel'
+import { useLocationNotesPlace, useNotesPanel } from '@/hooks/useNotesPanel'
 import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
@@ -63,12 +62,8 @@ export function PantryListView() {
   const { data: items = [], isLoading } = useStockedItems()
   // The location note (notes design 10.3): the button in row 1, the panel in
   // the header's note slot
-  const notes = useNotesPanel([
-    {
-      target: { kind: 'location' },
-      heading: <NoteHeading target={{ kind: 'location' }} />,
-    },
-  ])
+  const locationPlace = useLocationNotesPlace()
+  const notes = useNotesPanel([locationPlace])
   const { data: tags = [], isLoading: isTagsLoading } = useTags()
   const { data: tagTypes = [], isLoading: isTagTypesLoading } = useTagTypes()
   const { data: vendors = [], isLoading: isVendorsLoading } = useVendors()

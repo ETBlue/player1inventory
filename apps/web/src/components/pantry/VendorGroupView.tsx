@@ -1,7 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Lock, Settings, Store } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { NoteHeading } from '@/components/notes/NoteHeading'
 import { NoteMark } from '@/components/notes/NoteMark'
 import { GroupByToggle } from '@/components/shared/GroupByToggle'
 import { GroupCard } from '@/components/shared/GroupCard'
@@ -13,7 +12,11 @@ import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
 import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useDisplayName } from '@/hooks/useDisplayName'
-import { useNotedTargets, useNotesPanel } from '@/hooks/useNotesPanel'
+import {
+  useLocationNotesPlace,
+  useNotedTargets,
+  useNotesPanel,
+} from '@/hooks/useNotesPanel'
 import {
   type PantryGroupEntry,
   UNSORTED_GROUP_ID,
@@ -38,12 +41,8 @@ export function VendorGroupView() {
   // The location note (notes design 10.3): the button in the toolbar, the
   // panel under it. A card shows the note mark when its vendor has a note at
   // THIS location (T17), the "none" card too (L3).
-  const notes = useNotesPanel([
-    {
-      target: { kind: 'location' },
-      heading: <NoteHeading target={{ kind: 'location' }} />,
-    },
-  ])
+  const locationPlace = useLocationNotesPlace()
+  const notes = useNotesPanel([locationPlace])
   const hasNote = useNotedTargets()
   const markFor = (groupId: string) =>
     hasNote(noteTargetOfGroup('vendor', groupId)) ? <NoteMark /> : undefined

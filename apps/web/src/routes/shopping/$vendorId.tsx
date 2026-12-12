@@ -72,7 +72,7 @@ import {
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useLocationNotes } from '@/hooks/useLocationNotes'
-import { useNotesPanel } from '@/hooks/useNotesPanel'
+import { useLocationNotesPlace, useNotesPanel } from '@/hooks/useNotesPanel'
 import { useRecipes } from '@/hooks/useRecipes'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import { isCartChangedError } from '@/hooks/useShoppingCart'
@@ -88,6 +88,7 @@ import {
   filterItemsByConsumable,
   filterItemsByRecipes,
 } from '@/lib/filterUtils'
+import { aboutOf } from '@/lib/noteAbout'
 import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { loadNavigationHistory } from '@/lib/sessionStorage'
@@ -193,11 +194,9 @@ function VendorCart() {
   // "No vendor" view too (L3, T13).
   const { activeLocationId } = useActiveLocation()
   const cartNoteTarget = noteTargetOfGroup('vendor', vendorIdParam)
+  const locationPlace = useLocationNotesPlace()
   const notes = useNotesPanel([
-    {
-      target: { kind: 'location' },
-      heading: <NoteHeading target={{ kind: 'location' }} />,
-    },
+    locationPlace,
     {
       target: cartNoteTarget,
       heading: (
@@ -206,6 +205,8 @@ function VendorCart() {
           name={vendor ? displayName(vendor) : t('shopping.noVendor')}
         />
       ),
+      // The vendor's description and links; none for the No vendor cart (P4)
+      about: vendor ? aboutOf(vendor, displayName(vendor)) : undefined,
     },
   ])
   const { data: locationNotes } = useLocationNotes(
