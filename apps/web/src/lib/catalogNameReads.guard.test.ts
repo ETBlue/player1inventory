@@ -200,10 +200,6 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     unit: 4,
     reason: 'the write hook passes on its input',
   },
-  'hooks/useOnboardingSetup.ts': {
-    unit: 2,
-    reason: 'template item units, not a stored row',
-  },
   'hooks/useAddFromTemplate.ts': {
     name: 1,
     reason: 'a location name, for the stock box text',
