@@ -106,10 +106,13 @@ main area (a list item) pushes the content down.**
   would pass the bottom of the screen stops there, and scrolls on its own.
 - The top bar row stays usable while a top bar panel is open: the notes button that closes
   it is there, and so is the location switcher.
-- Closing drops an unsaved draft: Escape, the button and a click on the dimmed page all
-  close the panel.
-- Switching the location closes the panel, and a draft is dropped: a note typed for one
-  location is never saved at another.
+- Closing the panel (Escape, the button, a click on the dimmed page) with an unsaved
+  draft asks first: "Unsaved note", "Your note at My Home is not saved. If you leave, it is
+  lost.", with **Cancel** and **Discard**. A link, Back, or closing or reloading the page
+  asks too (the browser's own prompt for a close or reload). A draft that equals the
+  saved note, or an empty one with no saved note, is not unsaved: nothing asks.
+- Switching the location closes the panel, and a draft is dropped without asking: a
+  note typed for one location is never saved at another.
 - A viewer reads only, and the panel says "You can read this note, but not change it."
   The line does not show while the roles load, and not when the panel shows only
   descriptions (a description is not a note). A viewer sees a card when its place has a
@@ -160,5 +163,9 @@ that row at **every location the person has a role at**, one card per location. 
   locations where you have a role."
 - A note saves on its own: the tab has no top-bar Save. Reading the tab does not clear
   the "new" dot of the notes button on Pantry, Shopping and Cooking.
+- Leaving with an unsaved note asks first, with the same dialog as the panel: a tab, Back,
+  a link, the title switcher, or closing or reloading the page. With drafts at two
+  locations it names both ("Your notes at My Home, Cabin are not saved."). There is no
+  Save in this dialog: each note has its own Save.
 - The "none" groups (No vendor, Unsorted, Not added to recipe) have no Settings page, so
   their notes show on Pantry and Shopping only.

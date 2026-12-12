@@ -188,13 +188,15 @@ of the notes design is narrowed: these three Settings pages show notes too.
 | Which locations | `useLocations()` (only locations with a role). Each row reads `useLocationNotes(location.id)`, its OWN location, never the active one |
 | Rights | ✎ or **Add a note** for `canEditLocation(id)`; `notes.readOnly` under the card for `roleAt(id) === 'viewer'`; a location with no note and no edit right is not listed |
 | Empty | `settings.notes.none` when no row shows; `settings.notes.noLocations` when the person has no location role |
-| Save | bound to the row's location; marks the saved note seen (`markNotesSeen`); the `notes.saved` / `notes.cleared` toast. No top-bar Save, no leave guard of its own. Viewing does not mark notes seen (V8) |
+| Save | bound to the row's location; marks the saved note seen (`markNotesSeen`); the `notes.saved` / `notes.cleared` toast. No top-bar Save. Viewing does not mark notes seen (V8) |
+| Unsaved draft (gap G4, since 2026-12-12) | `TargetNotesList`'s `onUnsavedChange` gives the route the names of the locations with a draft that differs from the saved note; the route renders `NoteDraftGuard` (`components/notes/`) with them. It blocks EVERY route change (`useBlocker`: a tab, Back, a link, the entity switcher, the browser's Back) and the page close or reload (`beforeunload`), and shows `UnsavedChangesDialog` with `notes.unsavedTitle` and `notes.unsavedOne` / `unsavedMany`, Cancel and Discard, no Save. It is NOT the layout's `useDetailLeaveGuard`: that guard covers only the tabs, Back and the switcher, and runs `goBack` (which saves the cut history) before it asks |
 | Switcher | the shelf `switchTo` keeps `/notes` for every next shelf (`keepsTab`) |
 
 Tests: `components/notes/TargetNotesList/TargetNotesList.test.tsx` (local Dexie, roles through
 `test/rolePermissions.ts`), the three `notes.test.tsx` beside the routes, `detailTabsRow2.test.tsx`;
-E2E `e2e/tests/settings/notes-tabs.spec.ts` (local and cloud). Known gap (design G1, G4): one
-`LocationNotes` request per location, and leaving the tab with an open editor drops the draft.
+E2E `e2e/tests/settings/notes-tabs.spec.ts` (local and cloud). Known gap (design G1, issue
+#629): one `LocationNotes` request per location. A memory history runs no blocker for
+`history.back()`, so the browser's Back is tested only in E2E.
 
 ### The entity switcher in the title of a detail page (since 2026-12-05)
 
