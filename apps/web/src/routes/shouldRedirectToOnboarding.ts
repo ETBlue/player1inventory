@@ -30,6 +30,13 @@ export function shouldRedirectToOnboarding({
   // brand-new person who opens the link has an empty catalog, so without
   // this they would be sent away from the link before they could join.
   if (pathname.startsWith('/join/')) return false
+  // A Settings page (catalog templates plan PR T2). A "Clear & import"
+  // restore and the household purges empty the catalog for a moment, in
+  // cloud mode too since the redirect works there; the import must finish on
+  // the page that started it, not on /onboarding.
+  if (pathname === '/settings' || pathname.startsWith('/settings/')) {
+    return false
+  }
   if (dismissed) return false
   return true
 }
