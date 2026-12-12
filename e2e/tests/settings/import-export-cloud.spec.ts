@@ -1109,12 +1109,13 @@ test('user can export and re-import cloud nutrients and effects', async ({
     },
   )
   const ownRef = own.createNutrient.ref
-  // An own nutrient and a household version no item uses: not in the file
-  // (owner rule, review of PR #627)
-  await gql(
+  // An own nutrient and a household version no item uses: still household
+  // data, so in the file and back after a restore (owner rule, 2026-12-13)
+  const unused = await gql<{ createNutrient: { ref: string } }>(
     `mutation ($input: NutrientInput!) { createNutrient(input: $input) { ref } }`,
     { input: { names: [{ lang: 'en', value: 'Unused' }] } },
   )
+  const unusedRef = unused.createNutrient.ref
   await gql(
     `mutation ($input: ReferenceOverrideInput!) { setReferenceOverride(input: $input) { key } }`,
     { input: { kind: 'nutrient', key: 'vitamin-c', description: 'Ours' } },
@@ -1161,10 +1162,16 @@ test('user can export and re-import cloud nutrients and effects', async ({
     string,
     Array<Record<string, unknown>>
   >
-  expect(file.referenceOverrides?.map((r) => [r.key, r.names])).toEqual([
-    ['omega-3', { en: 'Fish fats' }],
+  expect(file.referenceOverrides?.map((r) => r.key).sort()).toEqual([
+    'omega-3',
+    'vitamin-c',
   ])
-  expect(file.nutrients?.map((r) => `h:${r.id}`)).toEqual([ownRef])
+  expect(
+    file.referenceOverrides?.find((r) => r.key === 'omega-3')?.names,
+  ).toEqual({ en: 'Fish fats' })
+  expect(file.nutrients?.map((r) => `h:${r.id}`).sort()).toEqual(
+    [ownRef, unusedRef].sort(),
+  )
   expect(file.nutrientEffects).toHaveLength(1)
   expect(file.itemNutrients?.map((r) => r.nutrientRef).sort()).toEqual(
     ['b:epa-dha', ownRef].sort(),
@@ -1211,4 +1218,9 @@ test('user can export and re-import cloud nutrients and effects', async ({
   expect(smoke?.effects).toEqual([
     { origin: 'own', effectRef: 'b:inflammation', direction: 'raises' },
   ])
+  // The unused own nutrient and the vitamin C version are back too
+  expect(back.nutrients.find((n) => n.ref === unusedRef)?.origin).toBe('own')
+  expect(back.nutrients.find((n) => n.ref === 'b:vitamin-c')?.origin).toBe(
+    'household',
+  )
 })

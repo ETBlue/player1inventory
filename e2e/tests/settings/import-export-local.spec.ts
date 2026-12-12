@@ -620,8 +620,8 @@ test('user can export and re-import nutrients and effects; a row from a newer ap
         parentRef: null,
         links: [],
       },
-      // No item uses it: imported, but left out of the next export (owner
-      // rule, review of PR #627)
+      // No item uses it: still household data, so it is in the next export
+      // and comes back after a restore (owner rule, 2026-12-13)
       {
         id: 'e2e-own-unused',
         names: { en: 'Unused' },
@@ -705,12 +705,11 @@ test('user can export and re-import nutrients and effects; a row from a newer ap
     Array<Record<string, unknown>>
   >
   expect(file.referenceOverrides?.map((r) => r.key)).toEqual(['omega-3'])
-  // Only what an item uses: the unused own nutrient is stored, but not exported
-  expect((await readRows(page, 'nutrients')).map((r) => r.id).sort()).toEqual([
+  // Every own nutrient, also the one no item uses
+  expect(file.nutrients?.map((r) => r.id).sort()).toEqual([
     'e2e-own-1',
     'e2e-own-unused',
   ])
-  expect(file.nutrients?.map((r) => r.id)).toEqual(['e2e-own-1'])
   expect(file.nutrientEffects?.map((r) => r.id)).toEqual(['e2e-link-1'])
   expect(file.effects).toEqual([])
   expect(file.itemNutrients).toHaveLength(2)
@@ -743,5 +742,8 @@ test('user can export and re-import nutrients and effects; a row from a newer ap
     ['h:e2e-own-1', 'b:inflammation', 'raises'],
   ])
   const own = await readRows(page, 'nutrients')
-  expect(own.map((r) => r.description)).toEqual(['Written by the household'])
+  expect(own.map((r) => r.id).sort()).toEqual(['e2e-own-1', 'e2e-own-unused'])
+  expect(own.find((r) => r.id === 'e2e-own-1')?.description).toBe(
+    'Written by the household',
+  )
 })
