@@ -31,6 +31,7 @@ import { makeGql } from '../utils/cloud'
 // |---|---|
 // | 1 | a location note written on the Pantry list shows on Shopping and Cooking |
 // | 1b | a location switch closes the panel and drops the draft (review fix) |
+// | 1d | closing the panel or following a link with an unsaved draft asks first; Cancel keeps it, Discard drops it (gap G4) |
 // | 1c | the top bar panel lies over the list (it does not move; it is inert), a long one scrolls inside the screen; the button, Escape and a click on the dimmed page close it (follow-ups after #570) |
 // | 2 | the cart note written on the cart page shows in the Pantry vendor view (L2) |
 // | 3 | the checkout keeps the cart note by default, and clears it when ticked (L11) |
@@ -346,6 +347,45 @@ test('user switching the location loses an unsaved draft, and nothing is written
   // Then the panel is closed, and no note was written anywhere
   await expect(panel).toBeHidden()
   expect(await readNotes(page, request, baseURL, ids.CABIN)).toEqual([])
+  expect(await readNotes(page, request, baseURL, ids.HOME)).toEqual([])
+})
+
+test('user is asked before the notes panel or a link drops an unsaved note', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+
+  // Given a draft for the My Home note on the Pantry list
+  await page.goto('/')
+  await expect(page.getByText('Notes Milk').first()).toBeVisible()
+  const panel = await notes.open()
+  const card = notes.card(panel, 'Note for My Home')
+  await card.getByRole('button', { name: 'Add a note' }).click()
+  await card.getByRole('textbox').fill('Typed at home')
+
+  // When the user presses the notes button to close the panel
+  await notes.button().click()
+
+  // Then the dialog names the location; Cancel keeps the panel and the draft
+  const dialog = page.getByRole('alertdialog', { name: 'Unsaved note' })
+  await expect(dialog).toContainText('Your note at My Home is not saved.')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(card.getByRole('textbox')).toHaveValue('Typed at home')
+
+  // When the user follows the Shopping link (desktop sidebar), then Discard
+  // (getByRole skips the hidden bottom bar copy of the link)
+  await page.getByRole('link', { name: 'Shopping', exact: true }).click()
+  await expect(dialog).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
+  await dialog.getByRole('button', { name: 'Discard' }).click()
+
+  // Then the page leaves, and nothing was written
+  // (Shopping adds its sort to the URL)
+  await expect(page).toHaveURL(/\/shopping(\?|$)/)
   expect(await readNotes(page, request, baseURL, ids.HOME)).toEqual([])
 })
 
