@@ -224,6 +224,11 @@ describe('QUERIES_BY_KIND', () => {
         'MyHouseholds',
         // MCP plan PR 3b: each token names its household
         'MyAccessTokens',
+        // Catalog templates plan PR N2: every nutrient write publishes CATALOG
+        'Nutrients',
+        'Effects',
+        'ItemNutrients',
+        'ItemsByEffect',
         'ItemCountByRecipe',
         'ItemCountByTag',
         'ItemCountsByTag',

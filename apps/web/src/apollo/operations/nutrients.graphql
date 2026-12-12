@@ -1,0 +1,332 @@
+# Nutrients and effects (catalog templates design 2026-12-10, sections 10.2,
+# 10.7 and 10.11; plan PR N2, task N2.3). The server merges the built-in
+# rows, the household versions and the own rows into one answer
+# (`effectiveReference`); the web shows that answer as it is.
+#
+# `Nutrient`, `Effect` and `NutrientEffect` have no `id` (their key is
+# `ref`), so Apollo keeps them inside each query's answer, not as normalized
+# entities.
+#
+# Every `links` selection names `url kind title` itself, not through a
+# fragment: `apollo/linkSelections.test.ts` reads the fields of each `links`
+# selection. Every write hook refetches the reads by name after the write
+# (`refetchAfterWrite`), and the live kind `CATALOG` refetches them too
+# (`QUERIES_BY_KIND.CATALOG`, apollo/liveUpdates.ts).
+
+fragment NutrientLimitFields on NutrientLimit {
+  type
+  unit
+  measure
+  per100g
+  per100mL
+  per100kcal
+  kcalRule
+  text {
+    lang
+    value
+  }
+  source
+  proposal
+}
+
+fragment NutrientEffectFields on NutrientEffect {
+  ref
+  origin
+  nutrientRef
+  effectRef
+  direction
+  evidence
+  hidden
+  retired
+  links {
+    url
+    kind
+    title
+  }
+  description {
+    lang
+    value
+  }
+  builtIn {
+    rev
+    direction
+    evidence
+    description {
+      lang
+      value
+    }
+    links {
+      url
+      kind
+      title
+    }
+  }
+  builtInChangedSince
+}
+
+fragment RetiredFields on Retired {
+  since
+  reason {
+    lang
+    value
+  }
+  links {
+    url
+    kind
+    title
+  }
+}
+
+# Every nutrient: built-in rows first, in the order of the data, then the own
+# rows. Each with the links whose nutrient it is (hidden and retired links
+# too, each marked).
+query Nutrients {
+  nutrients {
+    ref
+    origin
+    names {
+      lang
+      value
+    }
+    description {
+      lang
+      value
+    }
+    parentRef
+    standardIds {
+      infoods
+      fdc
+    }
+    limits {
+      contains {
+        ...NutrientLimitFields
+      }
+      high {
+        ...NutrientLimitFields
+      }
+    }
+    links {
+      url
+      kind
+      title
+    }
+    retired {
+      ...RetiredFields
+    }
+    builtIn {
+      rev
+      names {
+        lang
+        value
+      }
+      description {
+        lang
+        value
+      }
+      limits {
+        contains {
+          ...NutrientLimitFields
+        }
+        high {
+          ...NutrientLimitFields
+        }
+      }
+      links {
+        url
+        kind
+        title
+      }
+    }
+    builtInChangedSince
+    effects {
+      ...NutrientEffectFields
+    }
+  }
+}
+
+query Effects {
+  effects {
+    ref
+    origin
+    names {
+      lang
+      value
+    }
+    description {
+      lang
+      value
+    }
+    links {
+      url
+      kind
+      title
+    }
+    retired {
+      ...RetiredFields
+    }
+    builtIn {
+      rev
+      names {
+        lang
+        value
+      }
+      description {
+        lang
+        value
+      }
+      links {
+        url
+        kind
+        title
+      }
+    }
+    builtInChangedSince
+  }
+}
+
+fragment ItemNutrientFields on ItemNutrient {
+  nutrientRef
+  level
+  amount
+  unit
+  basis
+  links {
+    url
+    kind
+    title
+  }
+}
+
+# The nutrients of one item, `declined` rows included.
+query ItemNutrients($id: ID!) {
+  item(id: $id) {
+    id
+    nutrients {
+      ...ItemNutrientFields
+    }
+  }
+}
+
+fragment ItemEffectLinkFields on ItemEffectLink {
+  link {
+    ref
+    origin
+    nutrientRef
+    effectRef
+    direction
+    evidence
+  }
+  viaRefs
+}
+
+fragment ItemEffectMatchFields on ItemEffectMatch {
+  item {
+    id
+  }
+  strongestEvidence
+  matches {
+    effectRef
+    direction
+    lowers {
+      ...ItemEffectLinkFields
+    }
+    raises {
+      ...ItemEffectLinkFields
+    }
+  }
+}
+
+# The effect filter's groups (design 10.11.1): the items that go only the
+# picked way, the items that go both ways, and how many are hidden. Only the
+# item ids: the lists join them to the items they already read. No
+# `locationId` and no stock yet (plan PR N5 may add them).
+query ItemsByEffect($picks: [EffectPick!]!) {
+  itemsByEffect(picks: $picks) {
+    main {
+      ...ItemEffectMatchFields
+    }
+    bothWays {
+      ...ItemEffectMatchFields
+    }
+    mainCountsByLevel {
+      level
+      count
+    }
+    hiddenCount
+  }
+}
+
+# ── The writes. Each answers only what the hook needs; the hook then reads
+# `Nutrients`, `Effects`, `ItemNutrients` and `ItemsByEffect` again. ──
+
+mutation SetReferenceOverride($input: ReferenceOverrideInput!) {
+  setReferenceOverride(input: $input) {
+    kind
+    key
+  }
+}
+
+mutation KeepReferenceOverride($kind: ReferenceKind!, $key: String!) {
+  keepReferenceOverride(kind: $kind, key: $key)
+}
+
+mutation RestoreReference($kind: ReferenceKind!, $key: String!) {
+  restoreReference(kind: $kind, key: $key)
+}
+
+mutation CreateNutrient($input: NutrientInput!) {
+  createNutrient(input: $input) {
+    ref
+  }
+}
+
+mutation UpdateNutrient($id: ID!, $input: NutrientInput!) {
+  updateNutrient(id: $id, input: $input) {
+    ref
+  }
+}
+
+mutation DeleteNutrient($id: ID!, $deleteChildren: Boolean) {
+  deleteNutrient(id: $id, deleteChildren: $deleteChildren)
+}
+
+mutation CreateEffect($input: EffectInput!) {
+  createEffect(input: $input) {
+    ref
+  }
+}
+
+mutation UpdateEffect($id: ID!, $input: EffectInput!) {
+  updateEffect(id: $id, input: $input) {
+    ref
+  }
+}
+
+mutation DeleteEffect($id: ID!) {
+  deleteEffect(id: $id)
+}
+
+mutation SetNutrientEffect($input: NutrientEffectInput!) {
+  setNutrientEffect(input: $input) {
+    ref
+  }
+}
+
+mutation RemoveNutrientEffect($id: ID!) {
+  removeNutrientEffect(id: $id)
+}
+
+mutation SetItemNutrients($itemId: ID!, $nutrients: [ItemNutrientInput!]!) {
+  setItemNutrients(itemId: $itemId, nutrients: $nutrients) {
+    id
+  }
+}
+
+mutation ConvertTagsToNutrients($input: TagConversionInput!) {
+  convertTagsToNutrients(input: $input) {
+    converted
+    created
+    deleted
+    skipped
+  }
+}

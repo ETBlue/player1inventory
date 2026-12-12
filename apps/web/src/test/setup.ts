@@ -122,6 +122,30 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // The nutrient and effect reads (catalog templates plan PR N2,
+    // `hooks/useNutrients.ts`) are called in both modes (a hook cannot sit
+    // behind the `mode === 'cloud'` branch). The writes go through
+    // `useApolloClient().mutate`, stubbed above.
+    useNutrientsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useEffectsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useItemNutrientsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useItemsByEffectQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     useGetItemQuery: () => ({
       data: undefined,
       loading: false,
