@@ -1070,3 +1070,135 @@ test('user can export and re-import cloud items with both names, also an item wh
     ],
   })
 })
+
+// Catalog templates plan PR N2, task N2.4 (design 10.14): a cloud backup
+// carries the household's nutrient rows (never a built-in row), and a restore
+// writes them back through `bulkCreateNutrientData`.
+test('user can export and re-import cloud nutrients and effects', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60000)
+  const settings = new SettingsPage(page)
+  const gql = makeGql(request)
+
+  // Given an item, a household version, an own nutrient with an own link,
+  // and two item nutrients
+  const item = await gql<{ createItem: { id: string } }>(
+    `mutation ($input: CreateItemInput!) { createItem(input: $input) { id } }`,
+    { input: { name: 'Salmon' } },
+  )
+  const itemId = item.createItem.id
+  await gql(
+    `mutation ($input: ReferenceOverrideInput!) { setReferenceOverride(input: $input) { key } }`,
+    {
+      input: {
+        kind: 'nutrient',
+        key: 'omega-3',
+        names: [{ lang: 'en', value: 'Fish fats' }],
+      },
+    },
+  )
+  const own = await gql<{ createNutrient: { ref: string } }>(
+    `mutation ($input: NutrientInput!) { createNutrient(input: $input) { ref } }`,
+    {
+      input: {
+        names: [{ lang: 'en', value: 'Smoke' }],
+        description: 'Written by the household',
+      },
+    },
+  )
+  const ownRef = own.createNutrient.ref
+  await gql(
+    `mutation ($input: NutrientEffectInput!) { setNutrientEffect(input: $input) { ref } }`,
+    {
+      input: {
+        nutrientRef: ownRef,
+        effectRef: 'b:inflammation',
+        direction: 'raises',
+      },
+    },
+  )
+  await gql(
+    `mutation ($itemId: ID!, $nutrients: [ItemNutrientInput!]!) {
+      setItemNutrients(itemId: $itemId, nutrients: $nutrients) { id }
+    }`,
+    {
+      itemId,
+      nutrients: [
+        {
+          nutrientRef: 'b:epa-dha',
+          level: 'high',
+          amount: 1.5,
+          unit: 'g',
+          basis: '100g',
+        },
+        { nutrientRef: ownRef },
+      ],
+    },
+  )
+
+  // When the data is exported through the UI
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await settings.navigateTo()
+  const download = await settings.triggerExport()
+  const downloadPath = await download.path()
+  if (!downloadPath) throw new Error('Download path is null')
+
+  // Then the file holds only the household's rows
+  const file = JSON.parse(fs.readFileSync(downloadPath, 'utf-8')) as Record<
+    string,
+    Array<Record<string, unknown>>
+  >
+  expect(file.referenceOverrides?.map((r) => [r.key, r.names])).toEqual([
+    ['omega-3', { en: 'Fish fats' }],
+  ])
+  expect(file.nutrients?.map((r) => `h:${r.id}`)).toEqual([ownRef])
+  expect(file.nutrientEffects).toHaveLength(1)
+  expect(file.itemNutrients?.map((r) => r.nutrientRef).sort()).toEqual(
+    ['b:epa-dha', ownRef].sort(),
+  )
+
+  // When all cloud data is cleared and the file is imported
+  await cleanupCloudData(request)
+  await forgetDeletedHousehold(page)
+  await settings.navigateTo()
+  await settings.triggerImport(downloadPath)
+  await settings.waitForImportDone('cloud')
+
+  // Then the server holds every row again
+  type ReadBack = {
+    nutrients: Array<{
+      ref: string
+      origin: string
+      names: Array<{ lang: string; value: string }>
+      effects: Array<{ origin: string; effectRef: string; direction: string }>
+    }>
+    item: { nutrients: Array<{ nutrientRef: string; level: string }> } | null
+  }
+  const readBack = () =>
+    gql<ReadBack>(
+      `query ($id: ID!) {
+        nutrients { ref origin names { lang value } effects { origin effectRef direction } }
+        item(id: $id) { nutrients { nutrientRef level } }
+      }`,
+      { id: itemId },
+    )
+  await expect
+    .poll(async () =>
+      ((await readBack()).item?.nutrients ?? [])
+        .map((n) => n.nutrientRef)
+        .sort(),
+    )
+    .toEqual(['b:epa-dha', ownRef].sort())
+  const back = await readBack()
+  const omega3 = back.nutrients.find((n) => n.ref === 'b:omega-3')
+  expect(omega3?.origin).toBe('household')
+  expect(omega3?.names).toEqual([{ lang: 'en', value: 'Fish fats' }])
+  const smoke = back.nutrients.find((n) => n.ref === ownRef)
+  expect(smoke?.origin).toBe('own')
+  expect(smoke?.effects).toEqual([
+    { origin: 'own', effectRef: 'b:inflammation', direction: 'raises' },
+  ])
+})
