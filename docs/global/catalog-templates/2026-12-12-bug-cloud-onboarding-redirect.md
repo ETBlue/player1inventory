@@ -36,6 +36,17 @@ child of `ActiveLocationProvider`. It reads the same three hooks and the same
 `shouldRedirectToOnboarding` rule. Now `useItems()` sees the real active location in both
 modes.
 
+**Not on Settings pages.** The first fix mounted the redirect on every page. In the
+full `cloud` run that made `settings/import-households.spec.ts`, *user restoring a cloud
+backup with Clear & import gets no extra empty Home*, fail: the import showed "Some rows
+in this file belong to another household, so the import was refused." With the redirect
+mounted, `useItems()` kept a `PantryData` query active on the General page, and the
+restore's read-again refetched it for a location the clear had just deleted. So
+`OnboardingRedirect` is not mounted on `/settings` or below (`isSettingsPath` in
+`__root.tsx`), and `shouldRedirectToOnboarding` returns `false` there too (a restore or
+a purge empties the catalog for a moment, and must finish on its page). The spec passed
+again (7 of 7), and failed with the redirect mounted everywhere.
+
 Behaviour change in cloud: a household with an empty catalog is now sent to
 `/onboarding`, as the design says, unless `onboarding-dismissed` (Start from scratch,
 Continue, or a finished onboarding on this device) or `e2e-skip-onboarding` is set.
