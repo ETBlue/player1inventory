@@ -33,12 +33,17 @@ UI) before and after screenshots in the scratchpad, with full paths.
 
 ## PR A: the Notes tab on the vendor, recipe and shelf pages
 
+**Status: ✅ built 2026-12-12 on `feature/notes-settings-tabs` (PR into `develop`, open).**
+What changed from the tasks below: the E2E tests are in a new file,
+`e2e/tests/settings/notes-tabs.spec.ts` (in the cloud list), not in the three Settings spec
+files; and the route stories share one helper, `src/test/notesTabStory.tsx`.
+
 All three detail layouts already have the row-2 tabs (`DetailTabs` as
 `LayoutInnerPages`' `tabs`; checked 2026-12-12): vendor Info · Items, recipe Info · Items,
 shelf Info · Filters / Info · Items / Info only. So each page adds one `DetailTab` link and
 one child route. No page needs a new layout.
 
-### Task A.1 `TargetNotesList`
+### Task A.1 `TargetNotesList` ✅
 
 Files: `apps/web/src/components/notes/TargetNotesList/` (`TargetNotesList.tsx`, `index.ts`,
 `.stories.tsx`, `.stories.test.tsx`, `.test.tsx`); `i18n/locales/en.json`, `tw.json` (the
@@ -89,7 +94,7 @@ Mutation checks (each must go red, then restore):
 5. Drop the `noteTargetKey(target)` lookup and show the first note of the location.
 6. Build the key as `vendor:${id}` whatever the kind (the shelf test goes red).
 
-### Task A.2 The vendor Notes tab
+### Task A.2 The vendor Notes tab ✅
 
 Files: `routes/settings/household/vendors/$id.tsx` (third `DetailTabs` link),
 `routes/settings/household/vendors/$id/notes.tsx` (new), its `.stories.tsx`,
@@ -107,7 +112,7 @@ green (it also guards "here" and "this location").
 
 Mutation check: remove the tab link (the tab test goes red).
 
-### Task A.3 The recipe Notes tab
+### Task A.3 The recipe Notes tab ✅
 
 Files: `routes/settings/household/recipes/$id.tsx` (third `DetailTabs` link; today Info ·
 Items), `routes/settings/household/recipes/$id/notes.tsx` (new), stories, smoke test,
@@ -118,7 +123,7 @@ right target and name.
 
 Mutation check: pass `kind: 'vendor'` in the recipe route (the target test goes red).
 
-### Task A.4 The shelf Notes tab
+### Task A.4 The shelf Notes tab ✅
 
 Files: `routes/settings/household/shelves/$shelfId.tsx`,
 `routes/settings/household/shelves/$shelfId/notes.tsx` (new), stories, smoke test,
@@ -139,7 +144,7 @@ Tests: the Notes link on a filter, a selection and a system shelf; the switcher 
 Mutation checks: put the link inside the `filter` branch (the selection and system shelf
 tests go red); drop the `/notes` case from `keepsTab` (the switcher test goes red).
 
-### Task A.5 E2E
+### Task A.5 E2E ✅
 
 All the files below are in the cloud list. Run them in `local` and `cloud`.
 
@@ -168,7 +173,7 @@ e2e/tests/settings/shelves.spec.ts e2e/tests/notes.spec.ts e2e/tests/a11y.spec.t
 --project=local`, then the files in the cloud list with `--project=cloud`. Check the
 selection with `--list` first.
 
-### Task A.6 Docs
+### Task A.6 Docs ✅
 
 - `apps/web/src/routes/settings/household/vendors/CLAUDE.md` and
   `apps/web/src/routes/settings/household/recipes/CLAUDE.md`: the Notes tab. Shelves have
