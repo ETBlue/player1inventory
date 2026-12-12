@@ -1,7 +1,7 @@
-# Plan: vendor notes in Settings, and descriptions in the notes panel
+# Plan: vendor, shelf and recipe notes in Settings, and descriptions in the notes panel
 
-Date: 2026-12-12. Status: 🔲 Pending (no code yet; waits for the owner's review of the
-design). Design:
+Date: 2026-12-12. Status: 🔲 Pending (no code yet). The owner answered Q1–Q4 on 2026-12-12
+(design section 8). The answer to Q2 added the shelf and recipe Notes tabs to PR A. Design:
 [`2026-12-12-notes-descriptions-everywhere-design.md`](2026-12-12-notes-descriptions-everywhere-design.md).
 Brainstorming log:
 [`2026-12-12-brainstorming-notes-descriptions-everywhere.md`](2026-12-12-brainstorming-notes-descriptions-everywhere.md).
@@ -14,12 +14,13 @@ the next normal release from `develop` to `main`.
 
 | PR | Branch (suggested) | Contents | Size (code only, about) |
 |---|---|---|---|
-| A | `feature/vendor-notes-tab` | The vendor **Notes** tab (design 4.1, 5.1) | 300 lines |
+| A | `feature/settings-notes-tabs` | The **Notes** tab on the vendor, recipe and shelf pages (design 4.1, 5.1) | 450 lines |
 | B | `feature/notes-panel-descriptions` | Descriptions and vendor links in the notes panel (design 4.2, 5.2); reverses D9 | 450 lines |
 
-If the owner answers Q1 with "a section in the Info tab", PR A changes only task A.2 (the
-section goes under Links in `VendorInfoForm`'s page, outside the form). If Q3 or Q4 get a
-different answer, PR B changes only task B.4 or B.3.
+**Why the shelf and recipe tabs go in PR A, not in a new PR.** The three pages share one
+component (`TargetNotesList`) and the same four `settings.notes.*` keys. Each page adds only
+a tab link and a thin route. Together they stay under the 800-line guide. In a separate
+PR, the component would first merge with only one page using it.
 
 **Gate tier.** Both PRs touch `apps/web/src/i18n/**`, which `scripts/gate.mjs` counts as
 shared, so `pnpm gate` runs the **full** gate for both. Run heavy commands only through the
@@ -30,43 +31,52 @@ UI) before and after screenshots in the scratchpad, with full paths.
 
 ---
 
-## PR A: the vendor Notes tab
+## PR A: the Notes tab on the vendor, recipe and shelf pages
+
+All three detail layouts already have the row-2 tabs (`DetailTabs` as
+`LayoutInnerPages`' `tabs`; checked 2026-12-12): vendor Info · Items, recipe Info · Items,
+shelf Info · Filters / Info · Items / Info only. So each page adds one `DetailTab` link and
+one child route. No page needs a new layout.
 
 ### Task A.1 `TargetNotesList`
 
 Files: `apps/web/src/components/notes/TargetNotesList/` (`TargetNotesList.tsx`, `index.ts`,
-`.stories.tsx`, `.stories.test.tsx`, `.test.tsx`).
+`.stories.tsx`, `.stories.test.tsx`, `.test.tsx`); `i18n/locales/en.json`, `tw.json` (the
+four shared `settings.notes.*` keys of design 5.4).
 
-- Props: `target: NoteTarget` (only `{ kind: 'vendor', id }` is used now; the type allows
-  shelf and recipe for later, V9), `name: string` (the display name, for the headings).
+- Props: `target: NoteTarget` with an id (`vendor`, `shelf` or `recipe`; never a "none"
+  target, never `location`), `name: string` (the display name, for the headings).
 - Reads `useLocations()`. For each location, a `LocationNoteRow` that calls
   `useLocationNotes(location.id)` and finds the note by `noteTargetKey(target)`.
 - `canEdit = usePermissions().canEditLocation(location.id)`. `showReadOnly =
   roleAt(location.id) === 'viewer'`.
 - A viewer row with no note returns `null`. A participant row with no note shows
   `NoteCard` with no note (Add a note).
-- `onSave` is bound to `location.id` when the row renders; it calls
+- `onSave` is bound to `location.id` when the row renders. It calls
   `useSetLocationNote().setNote`, then `markNotesSeen(location.id, [saved])`, then the
   `notes.saved` / `notes.cleared` toast.
-- The heading: `NoteHeading` with `notes.vendor` (names the vendor and the location).
-- The empty line (`settings.vendors.notes.none`) when no row shows. The no-role line
-  (`settings.vendors.notes.noLocations`) when `useLocations()` has loaded and is empty.
-- A row whose read failed shows `settings.vendors.notes.loadError`; the other rows still
-  show.
+- The heading: `NoteHeading` with the key of the target's kind (`notes.vendor`,
+  `notes.shelf`, `notes.recipe`). Each names the row and the location.
+- The empty line (`settings.notes.none`) when no row shows. The no-role line
+  (`settings.notes.noLocations`) when `useLocations()` has loaded and is empty.
+- A row whose read failed shows `settings.notes.loadError`; the other rows still show.
+- Stories: vendor, shelf and recipe targets; participant and viewer; empty.
 
 Tests (`TargetNotesList.test.tsx`, local mode through Dexie, and one cloud file with
 `MockedProvider` if the role fixtures need it). Fixtures follow the location rule: a note
-for the vendor at a location that is NOT the active one, a note for ANOTHER vendor at the
-same location, and a second location.
+for the target at a location that is NOT the active one; a note for ANOTHER row of the same
+kind at the same location; a note for a row of ANOTHER kind with the SAME id string (so a
+key built from the id alone fails); a second location.
 
 | Test | Proves |
 |---|---|
-| user sees the vendor's note of every location, also one that is not the active location | reads each row's location |
-| user does not see a note about another vendor | the target key filter |
+| user sees the row's note of every location, also one that is not the active location | reads each row's location |
+| user does not see a note about another vendor, nor a shelf note with the same id | the target key filter, kind included |
 | location participant sees Edit at one location, and a viewer at the other sees the read-only line and no Edit | per-location rights |
 | a viewer location with no note is not listed; a participant location with no note shows Add a note | V3 |
-| user can save a note at the second location, and the write names that location | the save binding |
+| user can save a note at the second location, and the write names that location and the target | the save binding |
 | a changed note keeps the draft and shows the new note | `NoteChangedError` handling |
+| a shelf target and a recipe target show the shelf and recipe headings | one component, three kinds |
 | the empty line, the no-role line | V3, the no-role case |
 | one row's failed read shows its error line and the other rows still show | row independence |
 
@@ -77,56 +87,105 @@ Mutation checks (each must go red, then restore):
 3. Remove the "viewer with no note returns `null`" branch.
 4. Bind `onSave` to the first location's id.
 5. Drop the `noteTargetKey(target)` lookup and show the first note of the location.
+6. Build the key as `vendor:${id}` whatever the kind (the shelf test goes red).
 
-### Task A.2 The route and the tab
+### Task A.2 The vendor Notes tab
 
 Files: `routes/settings/household/vendors/$id.tsx` (third `DetailTabs` link),
 `routes/settings/household/vendors/$id/notes.tsx` (new), its `.stories.tsx`,
-`.stories.test.tsx` and `notes.test.tsx`; `i18n/locales/en.json`, `tw.json` (keys of design
-5.4, the `settings.vendors.*` ones).
+`.stories.test.tsx` and `notes.test.tsx`; `settings.vendors.tabs.notes` in both locales.
 
-- The page title stays the vendor name. The tab has an `h2` with
-  `settings.vendors.notes.heading` (visually hidden).
+- The page title stays the vendor name. The tab has an `h2` with `settings.notes.heading`
+  (visually hidden).
 - No unsaved-changes guard on this tab (design 5.1).
 - `routeTree.gen.ts` is generated; check it is committed the way the other routes are.
 
-Tests: the tab link shows on all three tabs and goes to `/settings/household/vendors/<id>/notes`;
-the tab renders `TargetNotesList` with the vendor's display name (EN and TW);
-`locales.test.ts` stays green (it also guards "here" and "this location").
+Tests: the tab link shows on all three tabs and goes to
+`/settings/household/vendors/<id>/notes`; the tab renders `TargetNotesList` with
+`{ kind: 'vendor', id }` and the vendor's display name (EN and TW); `locales.test.ts` stays
+green (it also guards "here" and "this location").
 
-Mutation check: remove the tab link: the tab test goes red.
+Mutation check: remove the tab link (the tab test goes red).
 
-### Task A.3 E2E
+### Task A.3 The recipe Notes tab
 
-`e2e/tests/settings/vendors.spec.ts` (in the cloud list; runs in `local` and `cloud`):
+Files: `routes/settings/household/recipes/$id.tsx` (third `DetailTabs` link; today Info ·
+Items), `routes/settings/household/recipes/$id/notes.tsx` (new), stories, smoke test,
+`notes.test.tsx`; `settings.recipes.tabs.notes`.
 
-- **user can write a vendor note on the vendor Notes tab and see it in the cart page
-  notes** (local and cloud).
-- **user sees the vendor's notes of two locations, and edits only where they are a
-  participant** (cloud only: two locations, the person is a participant at one and a viewer
-  at the other; set the roles through the E2E helpers used by `notes.spec.ts`).
-- **user sees a note written on the cart page in another browser appear on the vendor
-  Notes tab, live** (cloud only, two browsers: `addHouseholdMember`, `newUserContext`).
+The same as A.2, with `{ kind: 'recipe', id }`. Tests: the tab link on both other tabs; the
+right target and name.
 
-`e2e/tests/notes.spec.ts`: add the vendor Notes tab to its accessibility test (light and
-dark, 390×844), or `a11y.spec.ts` for `local`.
+Mutation check: pass `kind: 'vendor'` in the recipe route (the target test goes red).
 
-Run: `pnpm gate:e2e e2e/tests/settings/vendors.spec.ts e2e/tests/notes.spec.ts
-e2e/tests/a11y.spec.ts --project=local`, then the first two with `--project=cloud`.
+### Task A.4 The shelf Notes tab
 
-### Task A.4 Docs
+Files: `routes/settings/household/shelves/$shelfId.tsx`,
+`routes/settings/household/shelves/$shelfId/notes.tsx` (new), stories, smoke test,
+`notes.test.tsx`; `settings.shelves.tabs.notes`.
 
-- `apps/web/src/routes/settings/household/vendors/CLAUDE.md`: the Notes tab.
+- The tab link goes after the type's own tab, OUTSIDE the `shelf.type === 'filter'` and
+  `shelf.type === 'selection'` branches, so every shelf type has it. A system shelf, which
+  has only Info today, gets Info · Notes. Update the comment above `tabs` ("a system shelf
+  only Info").
+- The entity switcher: `switchTo` keeps `/notes` for every next shelf (add
+  `tabSuffix === '/notes'` to `keepsTab`).
+- `{ kind: 'shelf', id: shelfId }`.
+
+Tests: the Notes link on a filter, a selection and a system shelf; the switcher keeps
+`/notes` when it moves from a filter shelf to a selection shelf, and still opens Info from
+`/filters` to a selection shelf.
+
+Mutation checks: put the link inside the `filter` branch (the selection and system shelf
+tests go red); drop the `/notes` case from `keepsTab` (the switcher test goes red).
+
+### Task A.5 E2E
+
+All the files below are in the cloud list. Run them in `local` and `cloud`.
+
+- `e2e/tests/settings/vendors.spec.ts`:
+  - **user can write a vendor note on the vendor Notes tab and see it in the cart page
+    notes** (local and cloud);
+  - **user sees the vendor's notes of two locations, and edits only where they are a
+    participant** (cloud only: participant at one location, viewer at the other; set the
+    roles with the helpers `notes.spec.ts` uses);
+  - **user sees a note written on the cart page in another browser appear on the vendor
+    Notes tab, live** (cloud only, two browsers: `addHouseholdMember`, `newUserContext`).
+- `e2e/tests/settings/recipes.spec.ts`: **user can write a recipe note on the recipe Notes
+  tab and see it on the Cooking recipe card** (local and cloud).
+- `e2e/tests/settings/shelves.spec.ts`: **user can write a shelf note on the shelf Notes
+  tab and see it in the Pantry shelf view notes** (local and cloud), and **user sees the
+  Notes tab on a filter shelf and a selection shelf**.
+- Accessibility: the three Notes tabs in the accessibility test of `notes.spec.ts`, or in
+  `a11y.spec.ts` for `local` (light, dark, 390×844).
+
+Also run, for the pages the notes appear on and the tabs that changed: `notes.spec.ts`,
+`shelves.spec.ts`, `cooking.spec.ts`, `shopping.spec.ts`, `settings-link-back.spec.ts`
+(the detail tabs) and `entity-switcher.spec.ts` (the shelf switcher).
+
+Run: `pnpm gate:e2e e2e/tests/settings/vendors.spec.ts e2e/tests/settings/recipes.spec.ts
+e2e/tests/settings/shelves.spec.ts e2e/tests/notes.spec.ts e2e/tests/a11y.spec.ts
+--project=local`, then the files in the cloud list with `--project=cloud`. Check the
+selection with `--list` first.
+
+### Task A.6 Docs
+
+- `apps/web/src/routes/settings/household/vendors/CLAUDE.md` and
+  `apps/web/src/routes/settings/household/recipes/CLAUDE.md`: the Notes tab. Shelves have
+  no `CLAUDE.md` of their own: write it in `apps/web/src/routes/settings/CLAUDE.md`.
+- `apps/web/src/routes/settings/CLAUDE.md`, *The tabs in row 2*: Notes on the three pages
+  (the table there lists the tabs of each page).
 - `apps/web/src/routes/CLAUDE.md`, *Notes on Pantry, Shopping and Cooking*: one line that
-  the vendor Settings page shows the same notes (L4 narrowed).
-- Root `CLAUDE.md`, *Notes (cloud)*: one sentence for the vendor Notes tab.
+  the vendor, shelf and recipe Settings pages show the same notes (L4 narrowed).
+- Root `CLAUDE.md`, *Notes (cloud)*: one sentence for the Notes tabs.
 - Design guide *Patterns › Notes* (`apps/design/src/content/docs/...`): where notes show.
   This adds the `apps/design/**` tier (`pnpm design:build`).
 - `docs/INDEX.md`: the row's status.
 
-Screenshots (scratchpad, full paths in the report): the vendor page before (two tabs) and
-after (the Notes tab) at 390 px, EN and TW; a participant card with Edit and a viewer card
-with the read-only line; dark mode once.
+Screenshots (scratchpad, full paths in the report): the vendor, recipe and shelf pages
+before (their tabs) and after (the Notes tab) at 390 px, EN and TW; a system shelf with
+its new second tab; a participant card with Edit and a viewer card with the read-only
+line; dark mode once.
 
 ---
 
@@ -204,7 +263,7 @@ Files (every user of `useNotesPanel` / `NotesPlaces`):
 
 - One helper, `aboutOf(row)` in `lib/noteAbout.ts`: `{ description, links }` from a vendor,
   shelf, recipe or location row (`undefined` for no row).
-- The location card: `aboutOf(activeLocation)` on every page (Q3).
+- The location card: `aboutOf(activeLocation)` on every page (owner, Q3: yes).
 - The narrower card: the vendor (with links), shelf or recipe row the page already has;
   nothing for a "none" group (`vendor:none`, `shelf:none`, `recipe:none`).
 - The Cooking recipe card: `aboutOf(recipe)`.
@@ -264,4 +323,4 @@ recipe description; desktop once.
 - Both PRs merged into `develop` with `pnpm gate` green and the E2E files above green in
   `local` and `cloud`.
 - Every mutation above was run and went red, and the report says so.
-- The open questions Q1 to Q4 of the design are answered (or the recommendation stands).
+- What was built matches the owner's answers to Q1–Q4 (2026-12-12, design section 8).
