@@ -179,6 +179,22 @@ describe('planVendorRename with combined names', () => {
     })
   })
 
+  it('renames 馬可先生烘焙坊 held in names.en to Mr. Mark, and fills the empty TW', () => {
+    // The production row shape (owner answer on #623)
+    const plan = planVendorRename({
+      id: 'c5',
+      name: '馬可先生烘焙坊',
+      names: { en: '馬可先生烘焙坊' },
+    })
+    expect(plan).toEqual({
+      kind: 'rename',
+      id: 'c5',
+      store: 'mr-mark',
+      old: { name: '馬可先生烘焙坊', names: { en: '馬可先生烘焙坊' } },
+      new: { name: 'Mr. Mark', names: { en: 'Mr. Mark', tw: '馬可先生' } },
+    })
+  })
+
   it('skips the names that are not template stores, or carry a branch note', () => {
     for (const name of [
       "Brother's Hotel 兄弟飯店",
@@ -194,7 +210,7 @@ describe('planVendorRename with combined names', () => {
         planVendorRename({ id: 'c3', name, names: { tw: name } }),
       ).toMatchObject({ kind: 'skip', reason: 'no-match' })
     }
-    for (const name of ['tka', '馬可先生烘焙坊']) {
+    for (const name of ['tka']) {
       expect(
         planVendorRename({ id: 'c4', name, names: { en: name } }),
       ).toMatchObject({ kind: 'skip', reason: 'no-match' })

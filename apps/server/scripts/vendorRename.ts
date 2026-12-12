@@ -41,7 +41,7 @@ export interface OfficialStore {
 // v2 dropped (家樂福, 大潤發, Watsons, city'super, Jasons) are not here:
 // 家樂福 became two stores, so there is no one official name to rename to.
 // A combined name with a branch note, such as "Family Mart 全家（天和鮮物）",
-// is not here either: the note may be on purpose.
+// is not here either (the owner renamed that row by hand).
 export const VENDOR_RENAME_MAP: readonly OfficialStore[] = [
   {
     key: 'px-mart',
@@ -109,6 +109,12 @@ export const VENDOR_RENAME_MAP: readonly OfficialStore[] = [
     key: 'daiso',
     names: { en: 'DAISO', tw: '大創百貨' },
     spellings: ['daiso 大創'],
+  },
+  {
+    // Owner answer on #623: the production row holds it in names.en
+    key: 'mr-mark',
+    names: { en: 'Mr. Mark', tw: '馬可先生' },
+    spellings: ['馬可先生烘焙坊'],
   },
   {
     key: 'cosmed',
