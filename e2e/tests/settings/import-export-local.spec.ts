@@ -620,6 +620,15 @@ test('user can export and re-import nutrients and effects; a row from a newer ap
         parentRef: null,
         links: [],
       },
+      // No item uses it: imported, but left out of the next export (owner
+      // rule, review of PR #627)
+      {
+        id: 'e2e-own-unused',
+        names: { en: 'Unused' },
+        description: null,
+        parentRef: null,
+        links: [],
+      },
     ],
     effects: [],
     nutrientEffects: [
@@ -696,6 +705,11 @@ test('user can export and re-import nutrients and effects; a row from a newer ap
     Array<Record<string, unknown>>
   >
   expect(file.referenceOverrides?.map((r) => r.key)).toEqual(['omega-3'])
+  // Only what an item uses: the unused own nutrient is stored, but not exported
+  expect((await readRows(page, 'nutrients')).map((r) => r.id).sort()).toEqual([
+    'e2e-own-1',
+    'e2e-own-unused',
+  ])
   expect(file.nutrients?.map((r) => r.id)).toEqual(['e2e-own-1'])
   expect(file.nutrientEffects?.map((r) => r.id)).toEqual(['e2e-link-1'])
   expect(file.effects).toEqual([])

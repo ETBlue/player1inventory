@@ -1109,6 +1109,16 @@ test('user can export and re-import cloud nutrients and effects', async ({
     },
   )
   const ownRef = own.createNutrient.ref
+  // An own nutrient and a household version no item uses: not in the file
+  // (owner rule, review of PR #627)
+  await gql(
+    `mutation ($input: NutrientInput!) { createNutrient(input: $input) { ref } }`,
+    { input: { names: [{ lang: 'en', value: 'Unused' }] } },
+  )
+  await gql(
+    `mutation ($input: ReferenceOverrideInput!) { setReferenceOverride(input: $input) { key } }`,
+    { input: { kind: 'nutrient', key: 'vitamin-c', description: 'Ours' } },
+  )
   await gql(
     `mutation ($input: NutrientEffectInput!) { setNutrientEffect(input: $input) { ref } }`,
     {
