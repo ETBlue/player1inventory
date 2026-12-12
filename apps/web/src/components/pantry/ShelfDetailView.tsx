@@ -41,7 +41,7 @@ import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
-import { useNotesPanel } from '@/hooks/useNotesPanel'
+import { useLocationNotesPlace, useNotesPanel } from '@/hooks/useNotesPanel'
 import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { usePantryShelfGroups } from '@/hooks/usePantryGroups'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -71,6 +71,7 @@ import {
   locationRolesStatus,
   planItemSettingsChange,
 } from '@/lib/itemSettingsChange'
+import { aboutOf } from '@/lib/noteAbout'
 import { isInactive } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import {
@@ -607,11 +608,9 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   // ('unsorted') maps to the shelf:none note (L3, T13), so the vendor one is
   // the same note as the No vendor cart's.
   const narrowTarget = noteTargetOfGroup('shelf', shelfId)
+  const locationPlace = useLocationNotesPlace()
   const notes = useNotesPanel([
-    {
-      target: { kind: 'location' },
-      heading: <NoteHeading target={{ kind: 'location' }} />,
-    },
+    locationPlace,
     {
       target: narrowTarget,
       heading: (
@@ -622,6 +621,9 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           }
         />
       ),
+      // None for "Unsorted" (P4)
+      about:
+        shelf && !isUnsorted ? aboutOf(shelf, displayName(shelf)) : undefined,
     },
   ])
 

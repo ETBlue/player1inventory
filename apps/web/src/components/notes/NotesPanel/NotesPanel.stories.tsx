@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { fn } from 'storybook/test'
 import { NoteHeading } from '@/components/notes/NoteHeading'
-import { locationNote, longNote, vendorNote } from '@/test/noteFixtures'
+import {
+  costcoAbout,
+  homeAbout,
+  locationNote,
+  longNote,
+  vendorNote,
+} from '@/test/noteFixtures'
 import { NotesPanel } from '.'
 
 const save = fn(async () => {})
@@ -86,6 +92,64 @@ export const TwoNotes: Story = {
         ),
         note: vendorNote,
         onSave: save,
+      },
+    ],
+  },
+}
+
+// Descriptions (notes descriptions PR B, owner order 2026-12-12): both notes
+// first, then one separator, then the location's description and the
+// vendor's description and links
+export const WithDescriptions: Story = {
+  args: {
+    entries: [
+      {
+        key: 'location',
+        heading: <NoteHeading target={{ kind: 'location' }} location="Home" />,
+        kind: 'location',
+        about: homeAbout,
+        onSave: save,
+      },
+      {
+        key: 'vendor:vendor-costco',
+        heading: (
+          <NoteHeading
+            target={{ kind: 'vendor', id: 'vendor-costco' }}
+            name="Costco"
+            location="Home"
+          />
+        ),
+        note: vendorNote,
+        kind: 'vendor',
+        about: costcoAbout,
+        onSave: save,
+      },
+    ],
+  },
+}
+
+// A location viewer with no note at all: only the vendor's description and
+// links show, with no separator and no "you cannot change this note" line
+export const ViewerDescriptionOnly: Story = {
+  args: {
+    canEdit: false,
+    showReadOnlyNote: true,
+    entries: [
+      {
+        key: 'location',
+        heading: <NoteHeading target={{ kind: 'location' }} location="Home" />,
+      },
+      {
+        key: 'vendor:vendor-costco',
+        heading: (
+          <NoteHeading
+            target={{ kind: 'vendor', id: 'vendor-costco' }}
+            name="Costco"
+            location="Home"
+          />
+        ),
+        kind: 'vendor',
+        about: costcoAbout,
       },
     ],
   },

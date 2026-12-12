@@ -73,7 +73,7 @@ Two small additions, both owner requests of 2026-12-12:
 
 | Where | Before | After (merged AND deployed) |
 |---|---|---|
-| Notes panel, location card (every top bar panel) | the location note | plus the location's description, above the note |
+| Notes panel, every top bar panel | the location note | plus the location's description, after all the notes and one separator (4.4; it said "above the note" until 2026-12-12) |
 | Notes panel on a cart page and on the Pantry vendor view | location note, then the vendor note | the vendor card also shows the vendor's description and its links (each address is a real link that opens in a new tab) |
 | Notes panel on the Pantry shelf view and recipe view | location note, then the shelf or recipe note | that card also shows the shelf's or recipe's description |
 | Cooking recipe card notes | the recipe note | plus the recipe's description |
@@ -87,7 +87,7 @@ Two small additions, both owner requests of 2026-12-12:
 | Where | Before | After |
 |---|---|---|
 | `hooks/useNotesPanel.tsx` | `NotesPlace = { target, heading }` | `NotesPlace` gains an optional `about: { description?, links? }`. The page fills it from the row it already reads |
-| `components/notes/NoteCard` | heading, note, editor | plus an optional about block above the note (new `NoteAbout` component) |
+| `components/notes/NotesPanel` | note cards | the note cards, then one separator, then a `NoteAbout` block per place (4.4). `NoteCard` is unchanged (it held the block in the first version of PR B) |
 | `components/shared/` | `LinksField` shows read-only links inside a form | a small read-only `LinkList`, shared by `LinksField` read only and `NoteAbout`, so a link opens the same way in both |
 | `routes/settings/household/vendors/$id/notes.tsx`, `recipes/$id/notes.tsx`, `shelves/$shelfId/notes.tsx` | — | three new routes, each a thin wrapper of the generic `TargetNotesList`; one `LocationNoteRow` per location, each reading `useLocationNotes(location.id)` |
 | `apollo/liveUpdates.ts` (`QUERIES_BY_KIND`) | — | no change: `LocationNotes` already refetches on `NOTE`, `GetVendors` / `GetShelves` / `GetRecipes` on `CATALOG`, `GetLocations` on `LOCATION` |
@@ -136,7 +136,7 @@ The table says "vendor"; V9 extends every row to shelves and recipes unchanged.
 
 | # | Decision | Rejected, and why |
 |---|---|---|
-| P1 | **Each note card shows the description of its own place, above the note** (`NoteAbout`). The card heading stays the note heading. The description has a small muted label, **Description**, so nobody mistakes it for the note | **A separate "About" card at the top of the panel**: two cards for one place, and with two places (location, then vendor) the reader must match them up |
+| P1 | **Replaced on 2026-12-12 by the owner's order (section 4.4).** Built first, in the first version of PR B (#624): **each note card shows the description of its own place, above the note** (`NoteAbout`). The card heading stays the note heading. The description has a small muted label, **Description**, so nobody mistakes it for the note | **A separate "About" card at the top of the panel**: two cards for one place, and with two places (location, then vendor) the reader must match them up |
 | P2 | **The location card shows the location's description too**, on every top bar panel (owner, Q3, answered 2026-12-12: yes) | **Only catalog rows** (the owner's words were "household-level info"): the location description is the same kind of lasting text, and leaving it out would need a rule the reader cannot see |
 | P3 | **Vendor links**, read only, under the vendor's description: the kind (or the custom title) and the address as a real link that opens in a new tab, the same as `LinksField` read only since PR L2d (one `LinkList` component). "Other links" (a kind this app does not know) are listed too | **Links as icon buttons** ("Open the online shop"): shorter, but the person cannot see which address they open |
 | P4 | **"None" groups show nothing extra:** `vendor:none`, `shelf:none`, `recipe:none` have no row | — |
@@ -149,6 +149,33 @@ The table says "vendor"; V9 extends every row to shelves and recipes unchanged.
 | P11 | **Live updates:** a vendor, shelf or recipe description or link change publishes `CATALOG`, which refetches `GetVendors`, `GetShelves`, `GetRecipes`; a location description publishes `LOCATION`, which refetches every active query. The page rebuilds `about`, and an open panel shows the new text at once. A description has no draft in the panel, so nothing is lost | — |
 | P12 | **The checkout confirm** shows the cart note only, no description (it is a confirm, not a place to read) | — |
 | P13 | **The MCP is unchanged:** it already returns vendor, location and household descriptions (notes design, section 8) | — |
+
+### 4.4 The order in the panel (owner, 2026-12-12, after the review of #624)
+
+The owner reviewed the first version of PR B, where each note card held its own place's
+description. Decision, from the top of the panel ("location" means the ACTIVE location):
+
+| # | Shows | Notes |
+|---|---|---|
+| 1 | the location's own note (target `location`) | as before |
+| 2 | the shelf, vendor or recipe note of that location, when the page is about one | the cart note IS the vendor note (`vendor:<id>`, or `vendor:none` on the No vendor cart), so it is here |
+| 3 | ONE full-width separator | `h-px bg-accessory-default`, the panel's side padding undone (`-mx-4`), `aria-hidden`; the same token as the link separator of #620. Only when a note card AND a description show |
+| 4 | the location's description | `NoteAbout`, its own block, a `<section>` named by its `h3` "About My Home" (`notes.about.heading`) |
+| 5 | the shelf, vendor or recipe description, then the vendor's links | the same block, "About Costco" |
+
+Rules kept from 4.2: the 3-line fold with Show more / Show less (P6); an empty description
+shows nothing (P5); a description alone does not fill the icon and adds no "new" dot (P8);
+a viewer gets the button when a note, a description or a link exists (P7); the read-only
+line shows only when a note shows. The "none" groups have no row, so no description (P4).
+
+Choices made with it (not asked of the owner):
+
+| Question | Chosen | Rejected, and why |
+|---|---|---|
+| What heads a description block, now that it is not under a note heading? | "About {name}" / 「關於{name}」 (a heading per place) | the old small label "Description": with two places in one list, the reader could not tell whose description it is. "Description of {name}" reads wrong for a vendor with only links |
+| A viewer with no note at all | only the descriptions, with no separator above them | a separator with nothing above it separates nothing |
+| A participant with no note | the note cards still show (Add a note), so the separator shows too | — |
+| Where the viewer's read-only line goes | after the notes, before the separator | after the descriptions: it is about the notes |
 
 ### 4.3 D9 reversed: the reason
 
@@ -197,7 +224,7 @@ tab; nor do `vendor:none` and `recipe:none` (V9).
 |---|---|
 | `NotesPlace.about?: { description?: string; links?: Link[] }` | filled by each page (P9) |
 | `NotesPanelEntry.about` | passed through to `NoteCard` |
-| `NoteCard` | renders `<NoteAbout>` above the note when `about` has content; a viewer's card shows when the note OR the about block has content |
+| `NotesPanel` | since 4.4: the note cards (a viewer: only those with a note), then one separator when notes and descriptions both show, then `NoteAbout` per place with content. (Until 4.4 `NoteCard` rendered `NoteAbout` above the note.) |
 | `NoteAbout` (new, `components/notes/NoteAbout`) | the **Description** label and the folded text (`whitespace-pre-wrap break-words line-clamp-3`, Show more / Show less); `LinkList` for links |
 | `LinkList` (new, `components/shared/LinkList`) | a compact read-only list: per link, the label (`linkLabel`, or the custom title) and the address. The address is `LinkAddress`, moved out of `LinksField.tsx` (today a private function there): an `https://` address is `<a target="_blank" rel="noopener noreferrer">` with the sr-only `links.opensNewTab`, anything else plain text. `LinksField` keeps its own two-row read-only layout and imports the same `LinkAddress` |
 | `useNotesPanel` | `hasContent` for the viewer button rule (P7); `hasNote` (the icon) unchanged (P8) |

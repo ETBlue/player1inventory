@@ -3,8 +3,16 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './NotesPanel.stories'
 
-const { NoNoteParticipant, OneNote, TwoNotes, Viewer, LongNote, InList } =
-  composeStories(stories)
+const {
+  NoNoteParticipant,
+  OneNote,
+  TwoNotes,
+  WithDescriptions,
+  ViewerDescriptionOnly,
+  Viewer,
+  LongNote,
+  InList,
+} = composeStories(stories)
 
 describe('NotesPanel stories smoke tests', () => {
   it('NoNoteParticipant is a Notes region with Add a note', () => {
@@ -55,5 +63,35 @@ describe('NotesPanel stories smoke tests', () => {
     expect(screen.getByText('Apples').closest('ul')).not.toHaveAttribute(
       'inert',
     )
+  })
+
+  it('WithDescriptions shows the notes, one separator, then the descriptions and the links', () => {
+    const { container } = render(<WithDescriptions />)
+    const order = Array.from(
+      container.querySelectorAll('h3, [data-notes-separator]'),
+    ).map((el) => (el.tagName === 'H3' ? el.textContent : '---'))
+    expect(order).toEqual([
+      'Note for Home',
+      'Note for Costco at Home',
+      '---',
+      'About Home',
+      'About Costco',
+    ])
+    expect(screen.getByText(/hall cupboard/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('list', { name: 'Links of Costco' }),
+    ).toBeInTheDocument()
+  })
+
+  it('ViewerDescriptionOnly shows only the vendor description, with no separator and no read-only line', () => {
+    const { container } = render(<ViewerDescriptionOnly />)
+    expect(
+      screen.getByRole('heading', { name: 'About Costco' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(container.querySelector('[data-notes-separator]')).toBeNull()
+    expect(
+      screen.queryByText('You can read this note, but not change it.'),
+    ).toBeNull()
   })
 })

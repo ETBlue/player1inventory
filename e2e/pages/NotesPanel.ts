@@ -48,6 +48,30 @@ export class NotesPanel {
     return region.getByRole('article', { name: heading })
   }
 
+  /**
+   * The description block of one place, after the notes (notes descriptions
+   * PR B, owner order 2026-12-12). NoteAbout.tsx: <section
+   * aria-labelledby={h3}>, the heading "About {name}" (notes.about.heading).
+   */
+  about(region: Locator, name: string): Locator {
+    return region.getByRole('region', {
+      name: new RegExp(`^About ${name}$`, 'i'),
+    })
+  }
+
+  /**
+   * Every heading and the separator of an open panel, in the order they
+   * show: a heading's text, or "---" for the separator
+   * (NotesPanel.tsx, `data-notes-separator`).
+   */
+  async order(region: Locator): Promise<string[]> {
+    return region
+      .locator('h3, [data-notes-separator]')
+      .evaluateAll((els) =>
+        els.map((el) => (el.tagName === 'H3' ? (el.textContent ?? '') : '---')),
+      )
+  }
+
   /** Write (add or replace) the note under `heading`, and wait for it. */
   async write(region: Locator, heading: string, text: string) {
     const card = this.card(region, heading)
