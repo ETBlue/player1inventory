@@ -1,0 +1,227 @@
+import { describe, expect, it } from 'vitest'
+import * as template from '@/data/template'
+import {
+  type MissingNameCatalog,
+  missingNameKey,
+  missingNames,
+} from './missingNames'
+
+// The "Missing names" list (catalog templates design 8; plan PR T3, task
+// T3.1). Every test builds its own small catalog, so a test fails on the
+// rule it names and not on the size of the template.
+
+const EMPTY: MissingNameCatalog = {
+  items: [],
+  tags: [],
+  tagTypes: [],
+  vendors: [],
+  recipes: [],
+  shelves: [],
+}
+
+function catalog(rows: Partial<MissingNameCatalog>): MissingNameCatalog {
+  return { ...EMPTY, ...rows }
+}
+
+describe('missingNames', () => {
+  it('lists a row with only an EN name, and a row with only a TW name', () => {
+    // Given one item with only EN, one with only TW, and one with both
+    const rows = catalog({
+      items: [
+        { id: 'a', names: { en: 'Milk' } },
+        { id: 'b', names: { tw: '豆漿' } },
+        { id: 'c', names: { en: 'Eggs', tw: '雞蛋' } },
+      ],
+    })
+
+    // When the list is built with no template
+    const list = missingNames(rows)
+
+    // Then both directions are listed, and the full row is not
+    expect(
+      list.map((line) => [line.rowId, line.missing, line.existing]),
+    ).toEqual([
+      ['a', 'tw', 'Milk'],
+      ['b', 'en', '豆漿'],
+    ])
+    expect(list.every((line) => line.proposal === undefined)).toBe(true)
+  })
+
+  it('proposes the other name of the matching template row', () => {
+    // Given Milk (EN only) and 豆漿 (TW only), both template items
+    const rows = catalog({
+      items: [
+        { id: 'a', names: { en: 'milk' } },
+        { id: 'b', names: { tw: '豆漿' } },
+      ],
+    })
+
+    const list = missingNames(rows, template)
+
+    // Then each gets the other language of its template row
+    expect(list.map((line) => [line.rowId, line.proposal])).toEqual([
+      ['a', '牛奶'],
+      ['b', 'Soy Milk'],
+    ])
+    expect(list.every((line) => line.source === 'template')).toBe(true)
+  })
+
+  it('matches by the template match key: a leading emoji and case do not count', () => {
+    const rows = catalog({
+      tagTypes: [{ id: 't', names: { en: '‼️ STORE TYPE ' } }],
+      tags: [],
+    })
+    const someType = template.templateTagTypes[0]
+    if (!someType) throw new Error('the template has no tag type')
+    const withKnown = catalog({
+      tagTypes: [
+        { id: 't', names: { en: `⭐ ${someType.names.en.toUpperCase()}` } },
+      ],
+    })
+
+    expect(missingNames(rows, template)[0]?.proposal).toBeUndefined()
+    expect(missingNames(withKnown, template)[0]?.proposal).toBe(
+      someType.names.tw,
+    )
+  })
+
+  it('never proposes for a language that is already set', () => {
+    // Given Milk with both names, though its TW name is not the template one
+    const rows = catalog({
+      items: [{ id: 'a', names: { en: 'Milk', tw: '鮮奶' } }],
+    })
+
+    // Then nothing is listed: the TW name is set
+    expect(missingNames(rows, template)).toEqual([])
+  })
+
+  it('drops a proposal that copies the existing name, except for vendors', () => {
+    // Given the template knows "IKEA宜家家居" as a store
+    const ikea = template.templateVendors.find((v) => v.key === 'ikea')
+    if (!ikea) throw new Error('no IKEA in the template')
+    // An item whose EN name equals its proposed TW name, from a fake template
+    const fakeTemplate = {
+      ...template,
+      templateItems: [
+        {
+          ...template.templateItems[0],
+          names: { en: 'Cola', tw: 'cola' },
+        },
+      ] as typeof template.templateItems,
+      templateVendors: [
+        { ...ikea, names: { en: 'IKEA', tw: 'IKEA' } },
+      ] as typeof template.templateVendors,
+    }
+    const rows = catalog({
+      items: [{ id: 'i', names: { en: 'Cola' } }],
+      vendors: [{ id: 'v', names: { en: 'IKEA' } }],
+    })
+
+    const list = missingNames(rows, fakeTemplate)
+
+    // Then the item keeps the line but has no proposal; the vendor keeps it
+    expect(list.find((line) => line.kind === 'item')?.proposal).toBeUndefined()
+    expect(list.find((line) => line.kind === 'vendor')?.proposal).toBe('IKEA')
+  })
+
+  it('proposes no name when two template rows match with different names', () => {
+    const base = template.templateItems[0]
+    if (!base) throw new Error('no template item')
+    const fakeTemplate = {
+      ...template,
+      templateItems: [
+        { ...base, key: 'one', names: { en: 'Pepper', tw: '胡椒' } },
+        { ...base, key: 'two', names: { en: 'Pepper', tw: '甜椒' } },
+      ] as typeof template.templateItems,
+    }
+    const rows = catalog({ items: [{ id: 'a', names: { en: 'pepper' } }] })
+
+    expect(missingNames(rows, fakeTemplate)[0]?.proposal).toBeUndefined()
+  })
+
+  it('lists each unit of an item with the unit rule of the one-time fill', () => {
+    // Given an item with an EN package unit "bottle" and an EN measurement
+    // unit "piece" (14 TW units), and one with a TW package unit 毫升
+    const rows = catalog({
+      items: [
+        {
+          id: 'a',
+          names: { en: 'Juice', tw: '果汁' },
+          packageUnitNames: { en: 'bottle' },
+          measurementUnitNames: { en: 'piece' },
+        },
+        {
+          id: 'b',
+          names: { en: 'Oil', tw: '油' },
+          packageUnitNames: { tw: '毫升' },
+          measurementUnitNames: {},
+        },
+      ],
+    })
+
+    const list = missingNames(rows, template)
+
+    // Then "bottle" gets 瓶, "piece" gets no proposal, 毫升 gets "mL", and
+    // the empty measurement unit (no unit) is not listed
+    expect(
+      list.map((line) => [
+        line.rowId,
+        line.field,
+        line.existing,
+        line.proposal,
+      ]),
+    ).toEqual([
+      ['a', 'packageUnitNames', 'bottle', '瓶'],
+      ['a', 'measurementUnitNames', 'piece', undefined],
+      ['b', 'packageUnitNames', '毫升', 'mL'],
+    ])
+    expect(list.every((line) => line.kind === 'unit')).toBe(true)
+    // A unit line names its item, in both languages
+    expect(list[0]?.ownerNames).toEqual({ en: 'Juice', tw: '果汁' })
+  })
+
+  it('reads an old row with only the mirror name', () => {
+    const rows = catalog({ vendors: [{ id: 'v', name: 'Costco' }] })
+
+    const list = missingNames(rows, template)
+
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({
+      kind: 'vendor',
+      existing: 'Costco',
+      missing: 'tw',
+      proposal: '好市多',
+    })
+  })
+
+  it('lists every kind, in the page order, and leaves out system shelves', () => {
+    const rows = catalog({
+      shelves: [
+        { id: 's1', names: { en: 'Fridge' }, type: 'selection' },
+        { id: 's0', names: { en: 'Unsorted' }, type: 'system' },
+      ],
+      recipes: [{ id: 'r', names: { tw: '咖哩' } }],
+      vendors: [{ id: 'v', names: { en: 'Corner shop' } }],
+      tags: [{ id: 'g', names: { en: 'Snacks' } }],
+      tagTypes: [{ id: 'y', names: { tw: '類別' } }],
+      items: [
+        { id: 'i', names: { en: 'Tofu' }, packageUnitNames: { en: 'box' } },
+      ],
+    })
+
+    expect(missingNames(rows).map((line) => line.key)).toEqual([
+      missingNameKey('item', 'i', 'names'),
+      missingNameKey('unit', 'i', 'packageUnitNames'),
+      missingNameKey('tag', 'g', 'names'),
+      missingNameKey('tagType', 'y', 'names'),
+      missingNameKey('vendor', 'v', 'names'),
+      missingNameKey('recipe', 'r', 'names'),
+      missingNameKey('shelf', 's1', 'names'),
+    ])
+  })
+
+  it('lists nothing for a row with no name at all', () => {
+    const rows = catalog({ items: [{ id: 'a', names: {}, name: '' }] })
+    expect(missingNames(rows)).toEqual([])
+  })
+})
