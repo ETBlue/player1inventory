@@ -4,7 +4,10 @@ import { OnboardingWelcome } from '@/components/onboarding/OnboardingWelcome'
 import { TemplateItemsBrowser } from '@/components/onboarding/TemplateItemsBrowser'
 import { TemplateOverview } from '@/components/onboarding/TemplateOverview'
 import { TemplateVendorsBrowser } from '@/components/onboarding/TemplateVendorsBrowser'
+import { TemplateStockBox } from '@/components/template/TemplateStockBox'
 import { useOnboardingSetup } from '@/hooks'
+import { useTemplateStockTarget } from '@/hooks/useAddFromTemplate'
+import { usePermissions } from '@/hooks/usePermissions'
 import { useTemplate } from '@/lib/templateLoader'
 
 // Step state machine for the onboarding flow
@@ -30,6 +33,12 @@ function OnboardingPage() {
     new Set(),
   )
   const setupMutation = useOnboardingSetup()
+  // The stock box (design 7.3.1): on by default in onboarding; it waits for
+  // the cloud location list and never writes at the `'local'` sentinel
+  const stockTarget = useTemplateStockTarget()
+  const [stockOn, setStockOn] = useState(true)
+  // A cloud household `member` may not run the imports (owner answer Q23)
+  const { roleKnown, canEditCatalog } = usePermissions()
   // The template loads on demand (`lib/templateLoader.ts`). The load starts
   // here, on the welcome step, so it is in before the overview needs it.
   const template = useTemplate()
@@ -58,6 +67,8 @@ function OnboardingPage() {
             localStorage.setItem('onboarding-dismissed', 'true')
             navigate({ to: '/', search: {} })
           }}
+          managersOnly={roleKnown && !canEditCatalog}
+          templateDisabled={!roleKnown}
         />
       )}
       {currentStep.type === 'template-overview' && (
@@ -73,11 +84,22 @@ function OnboardingPage() {
             setupMutation.mutate({
               itemKeys: [...selectedItemKeys],
               vendorKeys: [...selectedVendorKeys],
+              stockAt:
+                stockOn && stockTarget.state === 'ready'
+                  ? stockTarget.locationId
+                  : undefined,
             })
           }}
+          confirmDisabled={stockTarget.state === 'waiting'}
           isLoading={setupMutation.isPending}
           error={setupMutation.isError ? (setupMutation.error as Error) : null}
-        />
+        >
+          <TemplateStockBox
+            target={stockTarget}
+            checked={stockOn}
+            onCheckedChange={setStockOn}
+          />
+        </TemplateOverview>
       )}
       {currentStep.type === 'items-browser' && (
         <TemplateItemsBrowser
