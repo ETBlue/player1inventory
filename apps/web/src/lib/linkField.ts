@@ -11,7 +11,16 @@
 // | a kind this app does not know (a newer app wrote it), or a vendor link with no kind | `isOtherLink`: listed under "Other links", kept as it is, not checked (design 5.1.2, rule 4) |
 // | at most 10 links | the Add button is off at 10 |
 // | a title longer than 100 code points, after cleaning | `linkTitleError` → `'tooLong'`; Save is off (plan PR L2c) |
-// | a blank title | no title: `linksForSave` drops it, `sameLinks` reads it as none |
+// | a Custom link with a blank title | `linkTitleError` → `'missing'`; Save is off (plan PR L2d) |
+// | a blank title on a stored link | no title: `linksForSave` drops it, `sameLinks` reads it as none |
+//
+// **"Custom"** (plan PR L2d, owner request 2026-12-12) is NOT a stored kind.
+// A link is Custom when it has a title (`title !== undefined` in the form,
+// so `''` is a Custom link whose title is not typed yet). The stored `kind`
+// stays as it was, so no server or schema change is needed: a vendor link
+// keeps the kind the server requires, and an item link keeps its kind (or
+// none, read from the host). `linkKindChoice` reads the dropdown value,
+// `withLinkKind` writes a pick back.
 import {
   checkLinks,
   isLinkUrl,
@@ -19,6 +28,7 @@ import {
   LINK_TITLE_MAX_LENGTH,
   type Link,
   type LinkEntity,
+  linkKindOf,
   normalizeText,
   textLength,
 } from '@/types'
@@ -54,13 +64,70 @@ export function linkTitleLength(title: string | undefined): number {
   return textLength(normalizeText(title) ?? '')
 }
 
-export type LinkTitleError = 'tooLong'
+export type LinkTitleError = 'tooLong' | 'missing'
 
-/** The error of a link's title, or `undefined` (plan PR L2c). */
+/**
+ * The error of a link's title, or `undefined` (plan PRs L2c and L2d):
+ * `'tooLong'` over 100 code points, `'missing'` for a Custom link (a title
+ * field is open) whose title is blank.
+ */
 export function linkTitleError(link: Link): LinkTitleError | undefined {
+  if (link.title === undefined) return undefined
+  if (normalizeText(link.title) === null) return 'missing'
   return linkTitleLength(link.title) > LINK_TITLE_MAX_LENGTH
     ? 'tooLong'
     : undefined
+}
+
+/** The dropdown value of "Custom". Never stored: see the top of this file. */
+export const CUSTOM_LINK_KIND = '__custom'
+
+/** True for a Custom link: one with a title (plan PR L2d). */
+export function isCustomLink(link: Link): boolean {
+  return link.title !== undefined
+}
+
+/**
+ * The value the kind dropdown shows for a link (plan PR L2d):
+ *
+ * | Link | Value |
+ * |---|---|
+ * | has a title | `CUSTOM_LINK_KIND` (also a known kind WITH a title, from L2c or the API) |
+ * | a stored kind | that kind |
+ * | an item link with no kind and a valid address | the kind read from the host |
+ * | an item link with no kind and no valid address yet | `''`: the dropdown shows "New link" |
+ */
+export function linkKindChoice(link: Link, entity: LinkFieldEntity): string {
+  if (isCustomLink(link)) return CUSTOM_LINK_KIND
+  if (link.kind !== undefined) return link.kind
+  if (entity === 'vendor') return ''
+  const url = link.url.trim()
+  return isLinkUrl(url) ? linkKindOf(url) : ''
+}
+
+/**
+ * The link after the person picks `choice` in the kind dropdown (plan PR L2d):
+ *
+ * - **Custom**: the stored kind is KEPT and the title field opens (`title:
+ *   ''`, or the title it had). A vendor link so keeps the kind the server
+ *   needs.
+ * - **A kind**: the title is REMOVED (the person left Custom). A vendor link
+ *   stores the kind. An item link stores no kind when the pick is the kind
+ *   the host gives, so it keeps following the address; any other pick is
+ *   stored.
+ */
+export function withLinkKind(
+  link: Link,
+  choice: string,
+  entity: LinkFieldEntity,
+): Link {
+  if (choice === CUSTOM_LINK_KIND) return { ...link, title: link.title ?? '' }
+  const { title: _title, kind: _kind, ...rest } = link
+  const url = link.url.trim()
+  if (entity === 'item' && isLinkUrl(url) && linkKindOf(url) === choice) {
+    return rest
+  }
+  return { ...rest, kind: choice }
 }
 
 /** True when any row has an error: Save is off. */

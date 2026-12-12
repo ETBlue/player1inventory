@@ -188,7 +188,7 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
     })
   })
 
-  it('user can add a title to a link, and the title edit alone turns Save on (plan PR L2c)', async () => {
+  it('user can make a link Custom and type its title, and the title edit alone turns Save on (plan PRs L2c, L2d)', async () => {
     const user = userEvent.setup()
     // Given an item with one link and no title
     const item = await newItem({ links: [{ url: FDC }] })
@@ -197,11 +197,10 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
     const save = screen.getByRole('button', { name: /save/i })
     expect(save).toBeDisabled()
 
-    // When the user adds a title
-    await user.click(
-      screen.getByRole('button', { name: 'Add title to link 1' }),
-    )
-    // An empty title field is no change yet
+    // When the user picks Custom in the kind dropdown
+    await user.click(screen.getByRole('combobox', { name: 'Kind of link 1' }))
+    await user.click(await screen.findByRole('option', { name: 'Custom' }))
+    // A blank title is an error, so Save stays off
     expect(save).toBeDisabled()
     await user.type(
       screen.getByRole('textbox', { name: 'Title of link 1' }),

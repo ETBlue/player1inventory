@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Link } from '@/types'
 import {
+  CUSTOM_LINK_KIND,
+  linkKindChoice,
   linksForSave,
   linksHaveError,
   linkTitleError,
   linkTitleLength,
   sameLinks,
+  withLinkKind,
 } from './linkField'
 
 // The link title rules of the Links field (catalog templates plan PR L2c).
@@ -86,5 +89,70 @@ describe('linksForSave keeps the title', () => {
     expect(
       linksForSave([{ url: URL_A, title: 'Line one\nLine two' }], 'item'),
     ).toEqual([{ url: URL_A, title: 'Line one\nLine two' }])
+  })
+})
+
+// Plan PR L2d: "Custom" is a link with a title, never a stored kind.
+describe('Custom links', () => {
+  const WIKI = 'https://www.wikidata.org/wiki/Q8495'
+
+  it('a Custom link with a blank title is an error, so Save is off', () => {
+    expect(linkTitleError({ url: URL_A, title: '' })).toBe('missing')
+    expect(linkTitleError({ url: URL_A, title: '   ' })).toBe('missing')
+    expect(linkTitleError({ url: URL_A })).toBe(undefined)
+    expect(linksHaveError([{ url: URL_A, title: '' }])).toBe(true)
+  })
+
+  it('linkKindChoice: a title is Custom, else the stored kind, else the host kind of an item', () => {
+    expect(
+      linkKindChoice({ url: URL_A, kind: 'website', title: 'X' }, 'vendor'),
+    ).toBe(CUSTOM_LINK_KIND)
+    expect(linkKindChoice({ url: URL_A, kind: 'store-list' }, 'vendor')).toBe(
+      'store-list',
+    )
+    expect(linkKindChoice({ url: WIKI }, 'item')).toBe('wikidata')
+    expect(linkKindChoice({ url: URL_A }, 'item')).toBe('other')
+    expect(linkKindChoice({ url: WIKI, kind: 'pubmed' }, 'item')).toBe('pubmed')
+    // No full address yet: no value, the dropdown shows "New link"
+    expect(linkKindChoice({ url: 'https://' }, 'item')).toBe('')
+  })
+
+  it('withLinkKind: Custom keeps the stored kind and opens the title', () => {
+    expect(
+      withLinkKind(
+        { url: URL_A, kind: 'online-shop' },
+        CUSTOM_LINK_KIND,
+        'vendor',
+      ),
+    ).toEqual({ url: URL_A, kind: 'online-shop', title: '' })
+    expect(withLinkKind({ url: WIKI }, CUSTOM_LINK_KIND, 'item')).toEqual({
+      url: WIKI,
+      title: '',
+    })
+    // A title already there is kept
+    expect(
+      withLinkKind({ url: WIKI, title: 'Milk' }, CUSTOM_LINK_KIND, 'item'),
+    ).toEqual({ url: WIKI, title: 'Milk' })
+  })
+
+  it('withLinkKind: a kind removes the title; an item stores no kind the host already gives', () => {
+    expect(
+      withLinkKind(
+        { url: URL_A, kind: 'website', title: 'X' },
+        'store-list',
+        'vendor',
+      ),
+    ).toEqual({ url: URL_A, kind: 'store-list' })
+    expect(
+      withLinkKind(
+        { url: WIKI, kind: 'pubmed', title: 'X' },
+        'wikidata',
+        'item',
+      ),
+    ).toEqual({ url: WIKI })
+    expect(withLinkKind({ url: WIKI }, 'doi', 'item')).toEqual({
+      url: WIKI,
+      kind: 'doi',
+    })
   })
 })

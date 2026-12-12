@@ -1526,17 +1526,17 @@
     "label": "連結",
     "none": "還沒有連結。",
     "newLink": "新連結",
-    "addTitle": "新增標題",
-    "addTitleTo": "為連結 {{n}} 新增標題",
     "title": "連結 {{n}} 的標題",
-    "titlePlaceholder": "標題（選填）",
+    "titlePlaceholder": "輸入標題",
     "titleCount": "{{count}} / {{max}}",
     "address": "連結 {{n}}",
     "kindOf": "連結 {{n}} 的類型",
     "kinds": {
       "website": "官網",
       "online-shop": "線上購物",
-      "store-list": "門市據點"
+      "store-list": "門市據點",
+      "other": "其他網站",
+      "custom": "自訂"
     },
     "remove": "移除連結 {{n}}",
     "open": "在新分頁開啟 {{name}}",
@@ -1545,7 +1545,8 @@
     "error": {
       "invalid": "請輸入以 https:// 開頭的完整網址",
       "repeated": "這個網址已經在清單裡了。",
-      "titleTooLong": "最多 {{max}} 個字，請縮短後再儲存。"
+      "titleTooLong": "最多 {{max}} 個字，請縮短後再儲存。",
+      "titleMissing": "請輸入標題，或選擇其他類型。"
     },
     "other": "其他連結",
     "otherHint": "這個版本的 App 不認得這些連結的類型，會原樣保留。",

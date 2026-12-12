@@ -1526,17 +1526,17 @@
     "label": "Links",
     "none": "No links yet.",
     "newLink": "New link",
-    "addTitle": "Add title",
-    "addTitleTo": "Add title to link {{n}}",
     "title": "Title of link {{n}}",
-    "titlePlaceholder": "Title (optional)",
+    "titlePlaceholder": "Type a title",
     "titleCount": "{{count}} / {{max}}",
     "address": "Link {{n}}",
     "kindOf": "Kind of link {{n}}",
     "kinds": {
       "website": "Website",
       "online-shop": "Online shop",
-      "store-list": "Store list"
+      "store-list": "Store list",
+      "other": "Other site",
+      "custom": "Custom"
     },
     "remove": "Remove link {{n}}",
     "open": "Open {{name}} in a new tab",
@@ -1545,7 +1545,8 @@
     "error": {
       "invalid": "Enter a full address that starts with https://",
       "repeated": "This address is already in the list.",
-      "titleTooLong": "At most {{max}} characters. Please shorten it to save."
+      "titleTooLong": "At most {{max}} characters. Please shorten it to save.",
+      "titleMissing": "Type a title, or pick another kind."
     },
     "other": "Other links",
     "otherHint": "This version of the app does not know what kind of links these are. They are kept as they are.",
