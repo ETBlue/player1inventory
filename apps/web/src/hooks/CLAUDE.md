@@ -161,6 +161,13 @@ sends a map that came in with the update").
 **`useCreateVendor` with a map mirrors the EN name first.** No caller passes a map yet. Since
 PR 4 no screen shows the mirror, so this only matters to an old bundle.
 
+**The Missing names page** (catalog templates plan PR T3): `useMissingNames(template?)`
+(`hooks/useMissingNames.ts`) reads the six catalog hooks and runs `missingNames`; pass the
+template only for proposals (the sidebar count passes none). `useApproveMissingName()`
+sends the STORED map plus the one new language in `newNames`, the one case where a stored
+map is sent on purpose: the person approves exactly that map. `approveBatch` caps a cloud
+"Approve all shown" at 50.
+
 **Showing, searching and sorting names** (catalog names PR 4, tasks D.1 to D.5). Never read
 `row.name`, `item.packageUnit` or `item.measurementUnit` for a screen. The guard
 `lib/catalogNameReads.guard.test.ts` (decision D11) counts every such read in app code and

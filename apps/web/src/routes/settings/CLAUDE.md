@@ -22,6 +22,7 @@ name; the name card and the sidebar heading show the name with no `capitalize`);
 tests stay in `index.test.tsx` and `settings/index.test.tsx`.
 | `/settings/household/members` | `settings/household/members.tsx` | Cloud only (local mode: `<Navigate to="/settings/household">`). Every person and their household role; Invite, open invites, role control, Remove and Leave by role. See *The Members page* below. |
 | `/settings/household/activity` | `settings/household/activity.tsx` | Cloud only (local mode: `<Navigate to="/settings/household">`). The household activity log, read only for every household role (since 2026-12-09; owner or manager before). See *The Activity page* below. |
+| `/settings/household/names` | `settings/household/names.tsx` | Both modes. **Missing names** (catalog templates plan PR T3): every catalog row with a name in one language only, in both directions, with the template proposal. See *The Missing names page* below. |
 | `/settings/household/{locations,shelves,vendors,recipes,tags}` | `settings/household/<section>/index.tsx` | The five list pages. Each has its own Back button on mobile only (`lg:hidden`). |
 | `/settings/household/<section>/<id>…` | detail pages | Full-screen on every screen size |
 
@@ -421,3 +422,24 @@ line `DescriptionLine` (`components/CLAUDE.md`).
   `descriptionLines.test.tsx` (the lists), `locations/$id.test.tsx` and `$id.cloud.test.tsx`,
   `HouseholdNameCard.test.tsx`, `TagTypeInfoForm.test.tsx`. E2E: `e2e/tests/descriptions.spec.ts`
   (local and cloud, with axe scans light and dark at 390×844).
+
+### The Missing names page (catalog templates plan PR T3)
+
+Design `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, section 8;
+plan PR T3 and its *As built (PR T3)*. Both modes.
+
+| Part | Rule |
+|---|---|
+| The list | `missingNames` (`lib/missingNames.ts`): items, each item's two units, tags, tag types, vendors, recipes, shelves (not the system shelf). Both directions, whatever the app language |
+| Proposals | from the template only (`useTemplate()`), matched by `templateMatchKey`; units by the one-time fill rule ("piece" and "bunch" get none). A proposal equal to the existing name is dropped, except for vendors. Nothing is stored |
+| Approve | fills ONLY the empty language, through the row's existing update hook with `newNames` (`useApproveMissingName`). "Approve all shown" saves the shown lines that have a text; at most 50 per click in cloud (`approveBatch`) |
+| Reject | hides the proposal for this visit and empties the field. The line stays |
+| Filters | kind and language (Missing TW / Missing EN), toggle buttons with `aria-pressed`; page state, not URL state |
+| Who | a household `member` sees the list and the proposals read only, with `settings.catalogReadOnly` (only when the role is known) |
+| Sidebar | after Tags, with the count (`MissingNamesCount`, hidden at 0). The count reads the catalog only, never the template |
+
+Tests: `lib/missingNames.test.ts`, `hooks/useMissingNames.test.tsx`,
+`routes/settings/household/names.test.tsx` (local, real Dexie, read back; the member and the
+manager), `names.stories.test.tsx` (the cloud member through `MockedProvider`),
+`components/settings/MissingNameLine/MissingNameLine.stories.test.tsx`. E2E
+`e2e/tests/missing-names.spec.ts` (local and cloud) and two scans in `a11y.spec.ts`.
