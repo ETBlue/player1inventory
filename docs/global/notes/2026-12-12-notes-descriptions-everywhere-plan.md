@@ -191,7 +191,7 @@ line; dark mode once.
 
 ## PR B: descriptions and links in the notes panel
 
-**Status (2026-12-12): ✅ built** on `feature/notes-panel-descriptions` (PR into `develop`,
+**Status (2026-12-12): ✅ built** on `feature/notes-panel-descriptions` (PR #624 into `develop`,
 not merged). What the build did differently from the tasks below:
 
 - B.3: the location place of every top bar panel comes from one new hook,
