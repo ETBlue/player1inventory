@@ -441,6 +441,44 @@ test('user can view settings vendors list without accessibility violations', asy
   await checkA11y(page, undefined, AXE_OPTIONS)
 })
 
+// Settings > Missing names (/settings/household/names, catalog templates
+// plan PR T3), at phone width, light and dark. Milk has an EN name only, so
+// the page shows a line with a field, the template proposal 牛奶 and the
+// Approve and Reject buttons.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can view the missing names page without accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') {
+      await page.addInitScript(() =>
+        localStorage.setItem('theme-preference', 'dark'),
+      )
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await seedLocalFixture(page, {
+      locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+      vendors: [],
+      items: [
+        {
+          id: 'aaaaaaaa-a11e-0000-0000-000000000001',
+          name: 'Milk',
+          names: { en: 'Milk' },
+        },
+      ],
+      stocks: [],
+      shelves: [],
+      recipes: [],
+    })
+    await page.goto('/settings/household/names')
+    await expect(
+      page.getByRole('textbox', { name: 'TW name of Milk' }),
+    ).toHaveValue('牛奶')
+
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+}
+
 // Settings > Recipes list (/settings/household/recipes)
 test('user can view settings recipes list without accessibility violations', async ({
   page,

@@ -211,6 +211,7 @@ const CLOUD_SPECS = [
   // Catalog names in two languages, PR 4 task D.6 (2026-11-30). Runs in local
   // too; its Dexie upgrade test is local only.
   '**/catalog-names.spec.ts',
+  '**/missing-names.spec.ts',
   // The shelf Consumable rule from the web, shelf PR B task B.7 (2026-12-03).
   // Runs in local too; its view-only location test is cloud only.
   '**/shelf-filter-consumable.spec.ts',
