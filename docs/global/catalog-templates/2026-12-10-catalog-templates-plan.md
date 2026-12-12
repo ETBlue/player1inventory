@@ -1032,12 +1032,17 @@ data."
 | built-in nutrients, effects and links never enter the household's data until a person adds them | already true in both modes: they are code (`@p1i/types`), and no Dexie upgrade, `on('populate')`, read or import writes one; the server has no table for them. Now pinned by `db/upgradeV26.test.ts` (a fresh database, a read) |
 | built-in template ITEMS enter only through onboarding and Add Item (a person picks them) | true. Onboarding (`useOnboardingSetup`) creates only the items and stores the person picked; Add Item creates one item per Create |
 | built-in template TAGS | **not true today, and not changed in this PR**: onboarding's template setup creates EVERY template tag type and tag (2 + all `templateTags`), even those no picked item uses. This is the onboarding of before plan PR T2; T2 replaces it with "Add from template" and should create only the tags the picked items use (and their parents and types). Add Item's template pick already creates only the tags the person keeps on |
-| the backup writes a nutrient-side row only when an item uses it | **changed** (`onlyUsedByItems`, `lib/nutrientBackup.ts`, both exports). Kept: every `itemNutrients` row (item data, `declined` too); a nutrient (own row or household version) that an item links to, or that is ABOVE one (an item counts the links of every nutrient above its own, design 10.11.1, and a child names its parent); an own link or a household version of a built-in link whose nutrient is kept; an effect (own row or household version) that a kept own link or a built-in link of a kept nutrient reaches |
+| the backup writes a nutrient-side row only when an item uses it | **reversed the next day** (below) |
 
-**What this means for the person:** an own nutrient they made, an own effect, an own link,
-or a household version they edited, that no item uses yet, is NOT in the backup file, and a
-restore does not bring it back. A `declined` row counts as use, so its own nutrient stays in
-the file and the row can come back.
+**The owner's corrected backup rule (2026-12-13).** The owner's words: "an own nutrient I
+created, or a built-in one I edited, should be included in the backup. sorry for the wrong
+direction earlier". So the backup holds **everything the household made, and nothing that
+is only built in**: every own nutrient, own effect and own link, every household version of
+a built-in nutrient, effect or link, and every item nutrient, whether or not an item uses
+it. A built-in row the household never edited is never written. A restore brings all of
+these back. The `onlyUsedByItems` filter of 2026-12-12 was removed from both exports; the
+tests that prove built-in data is never copied into the household's data
+(`db/upgradeV26.test.ts`) stay.
 
 **The built-in data in the main chunk: not moved behind a lazy load in this PR.** It is
 reached through `@/types`, which re-exports all of `@p1i/types` (`export * from

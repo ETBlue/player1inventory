@@ -383,10 +383,10 @@ All six PRs are deployed (the last ones in release #476).
   `apps/web/src/hooks/CLAUDE.md`, *Nutrients and effects*) give one shape in both modes and
   reject a refusal as `ReferenceWriteError` in both. `Nutrients`, `Effects`, `ItemNutrients`
   and `ItemsByEffect` are in `QUERIES_BY_KIND.CATALOG`. Backups carry five keys
-  (`lib/nutrientBackup.ts`): built-in rows are never written, and **only the rows the
-  household's items use are written** (owner rule, review of #627: `onlyUsedByItems`; an own
-  nutrient or a household version no item uses is NOT in the file, so a restore does not
-  bring it back). A built-in key this app does not know is skipped and counted on the import
+  (`lib/nutrientBackup.ts`): **everything the household made** (every own nutrient,
+  effect and link, every household version, every item nutrient, also those no item uses)
+  and **never a built-in row** it did not edit (owner rule, 2026-12-13; the rule of
+  2026-12-12, "only what the items use", was reversed). A built-in key this app does not know is skipped and counted on the import
   card, a cloud restore sends the rows to
   `bulkCreateNutrientData` / `bulkUpsertNutrientData` after the other rows. A cloud backup
   is rebuilt from the merged reads: a household version gets a new id on each export, and
