@@ -13,6 +13,7 @@ import {
   createLocation,
   createVendor,
   setLocationNote,
+  updateLocation,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
@@ -38,6 +39,7 @@ function renderAt(path: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
+  return queryClient
 }
 
 function stockItem(name: string, vendorIds: string[] = []) {
@@ -168,5 +170,101 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
     expect(
       screen.getByRole('button', { name: /^Aldi/ }),
     ).not.toHaveAccessibleName(/Has a note/)
+  })
+
+  it("user sees the vendor description and links in the cart page notes, and not another vendor's", async () => {
+    // Given two vendors with different descriptions; Costco has links
+    const costco = await createVendor('Costco', HOME, {
+      links: [
+        { url: 'https://www.costco.com.tw/', kind: 'online-shop' },
+        { url: 'https://www.costco.com.tw/flyer', kind: 'website' },
+      ],
+    })
+    const aldi = await createVendor('Aldi')
+    await db.vendors.update(costco.id, { description: 'Bring the card.' })
+    await db.vendors.update(aldi.id, { description: 'Closed on Sundays.' })
+    await stockItem('Milk', [costco.id])
+    renderAt(`/shopping/${costco.id}`)
+
+    // When the user opens the notes on the Costco cart
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^Notes/ }, APP_LOAD_WAIT),
+    )
+    const panel = screen.getByRole('region', { name: 'Notes' })
+    const card = within(panel).getByRole('article', {
+      name: 'Note for Costco at My Home',
+    })
+
+    // Then the Costco card shows its description and its two links
+    expect(card).toHaveTextContent('Bring the card.')
+    const links = within(card).getByRole('list', { name: 'Links of Costco' })
+    expect(within(links).getAllByRole('link')).toHaveLength(2)
+    expect(within(links).getByText('Online shop')).toBeInTheDocument()
+    // And never Aldi's
+    expect(within(panel).queryByText('Closed on Sundays.')).toBeNull()
+  })
+
+  it('user sees no vendor description on the No vendor cart', async () => {
+    // Given a vendor with a description, and an item with no vendor
+    const costco = await createVendor('Costco')
+    await db.vendors.update(costco.id, { description: 'Bring the card.' })
+    await stockItem('Rice')
+    renderAt('/shopping/no-vendor')
+
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^Notes/ }, APP_LOAD_WAIT),
+    )
+    const panel = screen.getByRole('region', { name: 'Notes' })
+    // The No vendor card shows (something present first) …
+    expect(
+      within(panel).getByRole('heading', {
+        name: 'Note for items with no vendor at My Home',
+      }),
+    ).toBeInTheDocument()
+    // … with no description and no link
+    expect(within(panel).queryByText('Bring the card.')).toBeNull()
+    expect(within(panel).queryByRole('list')).toBeNull()
+  })
+
+  it('user sees the location description on the location card of the Shopping list', async () => {
+    // Given My Home has a description, and Cabin another one
+    await updateLocation(HOME, { description: 'The kitchen and the hall.' })
+    await updateLocation(cabinId, { description: 'The cabin shed.' })
+    renderAt('/shopping')
+
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^Notes/ }, APP_LOAD_WAIT),
+    )
+    const card = within(
+      screen.getByRole('region', { name: 'Notes' }),
+    ).getByRole('article', { name: 'Note for My Home' })
+    expect(card).toHaveTextContent('The kitchen and the hall.')
+    expect(card).not.toHaveTextContent('The cabin shed.')
+  })
+
+  it('user sees a new vendor description in an open panel after the vendors are read again', async () => {
+    // Given the Costco cart with its notes open
+    const costco = await createVendor('Costco')
+    await db.vendors.update(costco.id, { description: 'Old text.' })
+    await stockItem('Milk', [costco.id])
+    const queryClient = renderAt(`/shopping/${costco.id}`)
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^Notes/ }, APP_LOAD_WAIT),
+    )
+    const panel = screen.getByRole('region', { name: 'Notes' })
+    expect(await within(panel).findByText('Old text.')).toBeInTheDocument()
+
+    // When another tab changes the description and the vendors are read
+    // again (cloud: the live CATALOG event refetches GetVendors)
+    await db.vendors.update(costco.id, { description: 'New text.' })
+    await queryClient.invalidateQueries({ queryKey: ['vendors'] })
+
+    // Then the open panel shows the new text
+    expect(await within(panel).findByText('New text.')).toBeInTheDocument()
+    expect(within(panel).queryByText('Old text.')).toBeNull()
   })
 })

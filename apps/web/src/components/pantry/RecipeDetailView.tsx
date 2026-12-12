@@ -23,7 +23,7 @@ import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
-import { useNotesPanel } from '@/hooks/useNotesPanel'
+import { useLocationNotesPlace, useNotesPanel } from '@/hooks/useNotesPanel'
 import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { usePantryRecipeGroups } from '@/hooks/usePantryGroups'
 import { useRecipes, useUpdateRecipe } from '@/hooks/useRecipes'
@@ -34,6 +34,7 @@ import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
 import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { pantrySwitcherGroups } from '@/lib/entitySwitcherGroups'
+import { aboutOf } from '@/lib/noteAbout'
 import { isInactive } from '@/lib/quantityUtils'
 import { cookingRecipe, nonConsumableItemIds } from '@/lib/recipeConsumables'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
@@ -302,11 +303,9 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   // ('unsorted') maps to the recipe:none note (L3, T13), so the vendor one is
   // the same note as the No vendor cart's.
   const narrowTarget = noteTargetOfGroup('recipe', recipeId)
+  const locationPlace = useLocationNotesPlace()
   const notes = useNotesPanel([
-    {
-      target: { kind: 'location' },
-      heading: <NoteHeading target={{ kind: 'location' }} />,
-    },
+    locationPlace,
     {
       target: narrowTarget,
       heading: (
@@ -319,6 +318,8 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
           }
         />
       ),
+      // None for "Not added to recipe" (P4)
+      about: recipe ? aboutOf(recipe, displayName(recipe)) : undefined,
     },
   ])
 
