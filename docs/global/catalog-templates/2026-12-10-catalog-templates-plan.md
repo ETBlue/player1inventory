@@ -826,6 +826,7 @@ Design 7, 7.3.1.
 | Hooks | `hooks/useAddFromTemplate.ts`: `useTemplateHousehold` (the four lists; `read()` reads Dexie again in local), `useTemplateStockTarget` (`waiting`, `none`, or `ready` with the location; never the `'local'` sentinel in cloud), `useRunTemplatePlan` (the writer of the mode, then the reads again) |
 | The page (T2.2) | `routes/settings/household/template.tsx`, a card on General (`AddFromTemplateCard`, owner or manager only). Steps: overview with the stock box (off), the item and store pickers (the onboarding browsers, with "Already added", "In the household" and the link count), the preview, the progress and a summary. A household `member` sees a read-only note. Components in `components/template/`: `TemplateStockBox`, `TemplatePreview`, `TemplateProgress` |
 | Onboarding (T2.3) | `useOnboardingSetup` runs the same plan and writer in both modes. The stock box is on by default and names the location; Confirm waits while the cloud location list loads. A cloud `member` sees `onboarding.templateManagersOnly` and Continue. Onboarding now makes only the tags the picked items use, links the items to the picked stores of their kind, and writes the store links |
+| Bug found (T2.4) | a new cloud account was never sent to onboarding: the redirect read `useItems()` above `ActiveLocationProvider` and got the `'local'` sentinel. Fixed (`OnboardingRedirect`, not on Settings pages). Bug doc: `2026-12-12-bug-cloud-onboarding-redirect.md` |
 | Cloud E2E (T2.4) | `onboarding.spec.ts` is in `CLOUD_SPECS` with a backend read-back (closes #347). New `catalog-templates.spec.ts` (local, cloud): an existing store with no links gets the template links, the "‼️Grains" tag is used and not copied, no duplicate after a second visit, the box off and on |
 
 **The stock target is one package, not 0.** Design 7.2 says "the template's
@@ -839,8 +840,10 @@ in `components/template/`; the two onboarding browsers already did it, so they g
 optional props instead of moving.
 
 **Five imports for one Add.** `catalog-templates.spec.ts` (cloud) counts the IMPORT activity
-rows of one Add and prints them; it fails above 5. A store link update is `updateVendor`,
-which records no activity row.
+rows of one Add and prints them; it fails above 5. Measured: **0**. The bulk imports record
+no activity row themselves (the backup import calls `recordImport` for that), and
+`updateVendor` records none. Design 7.3 expected one IMPORT row per import. The live events
+are still one per import call (each publishes `CATALOG` or `STOCK` in `finally`).
 
 ## PR T3 — "Missing names" page (release C)
 
