@@ -2,11 +2,11 @@
 
 The local-mode data source. `index.ts` declares the Dexie schema, `operations.ts` holds every read/write. Components never touch Dexie directly — they go through the Query hooks in `src/hooks/` (see `src/hooks/CLAUDE.md`).
 
-**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`, `operations.links.test.ts`), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`, `upgradeV25.test.ts`.
+**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`, `operations.links.test.ts`), `referenceRows.ts` and `referenceOperations.ts` (+ `operations.reference.test.ts`, v26), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`, `upgradeV25.test.ts`.
 
 ## Schema versioning
 
-One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **25**.
+One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **26**.
 
 Rules:
 - **Add a new version; never edit a shipped one.** An upgrade function must be valid on a database built only from committed history.
@@ -283,6 +283,60 @@ not know is KEPT. The forms offer only known kinds, so only a link the person di
 can carry one. `createVendor` takes `{ links }` as a third argument. Tests:
 `operations.links.test.ts`.
 
+### v26 — nutrients and effects
+
+Catalog templates plan PR N2, task N2.1 (design
+`docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 10.13). The stores of
+25, plus five new ones, the local twins of the five household models (`referenceRows.ts`):
+
+| Store | Keys | One row |
+|---|---|---|
+| `referenceOverrides` | `id, &[kind+key]` | a household version of one built-in row: only the REPLACED fields in `data`, `hidden` (links only), `baseRev` |
+| `nutrients` | `id, parentId, parentKey` | an own nutrient; its parent is a built-in key (`parentKey`) OR an own id (`parentId`) |
+| `effects` | `id` | an own effect |
+| `nutrientEffects` | `id, nutrientRef, effectRef, &[nutrientRef+effectRef]` | an own link; one per nutrient and effect |
+| `itemNutrients` | `id, itemId, nutrientRef, &[itemId+nutrientRef]` | one nutrient of one item, `declined` included |
+
+**The built-in rows are never stored.** They are code in `@p1i/types`
+(`packages/types/src/reference/`). Every read merges them with these tables through ONE
+pure function, `effectiveReference`, in `getLocalReference()` (`referenceOperations.ts`),
+the same function the server's `householdReference` calls.
+
+**A link and an item nutrient name their ends by ref** (`b:<key>` or `h:<id>`), not by a key
+column and an id column as the Prisma models do. Dexie has no CHECK constraint, and a ref
+cannot hold both. `getLocalReference` turns the refs into the key and id pairs
+`effectiveReference` reads.
+
+**No upgrade function** (the stores are new and empty), and **`on('populate')` needed no
+change**: it seeds nothing here. `nutrientEffects` has a unique `[nutrientRef+effectRef]`
+the design table did not list: the cloud has the same rule (one link per nutrient and
+effect), and `setNutrientEffect` reads by it.
+
+**The writers** (`referenceOperations.ts`, task N2.2) are the local twins of the server's
+plan PR N1c resolvers, with the same reasons for a refusal (`ReferenceWriteError`,
+`lib/referenceWrites.ts`; `TextTooLongError` and `LinksInvalidError` as for every local
+write). Each runs in ONE `rw` transaction; the checks that read nothing run before it, the
+checks that read inside it, before the first write.
+
+| Writer | Rule (the server's) |
+|---|---|
+| `setReferenceOverride(kind, key, fields)` | the WHOLE version each call, through `referenceOverrideForLocalWrite` (the twin of `referenceOverrideForWrite`): a field equal to the built-in value is not stored. A new version gets `baseRev` = the built-in rev; an edit keeps its `baseRev` |
+| `keepReferenceOverride`, `restoreReference` | `baseRev` = the built-in rev now; delete the version. Both answer `false` when there is none |
+| `createNutrient`, `updateNutrient`, `deleteNutrient(id, deleteChildren)` | a name is required; a parent cycle is `PARENT_CYCLE`; a delete orphans the own children (or deletes them) and deletes the item links and own links of every deleted row |
+| `createEffect`, `updateEffect`, `deleteEffect` | a delete deletes the effect's own links |
+| `setNutrientEffect`, `removeNutrientEffect` | one link per pair: a second call replaces the first (a field it leaves out keeps the stored value); two built-in ends the app links already are `BUILT_IN_LINK_EXISTS` |
+| `setItemNutrients(itemId, list)` | replaces the item's whole list; at most 100; a repeat, a bad unit (g, mg, µg), basis (100g, 100mL) or amount (< 0) is refused |
+| `convertTagsToNutrients(rows)` | design 10.8: `convert`, `own`, `keep`, `delete`, "Keep my name" as a household version with only the names; an item that has the nutrient keeps its row (a `declined` one too); the tag's children become top-level; a tag deleted in the meantime is skipped |
+
+Not here: `mergeNutrients` and `mergeTags` (not in plan PR N2).
+
+**Reads.** `getItemNutrients(itemId)` sorts by `nutrientRef`: the index alone orders by the
+random row id, so a test that read a list in insertion order was flaky (measured during
+PR N2). The server keeps no order either.
+
+**Cascades.** `deleteItem` deletes the item's `itemNutrients` (pinned in
+`operations.reference.test.ts`, *the item cascade*). A tag delete does not touch nutrients.
+
 ### Catalog names: reads and writes (catalog names PR 3, tasks W.1 and W.3)
 
 **Every read of the 6 catalog models goes through `withNames`** (or `withItemNames` for
@@ -356,7 +410,7 @@ An item is **"stocked at" a location iff an `ItemStock` row exists for the pair.
 
 ## Cascades
 
-- `deleteItem(id)` — removes the item everywhere: its stock rows, logs, cart entries, and recipe references.
+- `deleteItem(id)` — removes the item everywhere: its stock rows, logs, cart entries, recipe references, and (since v26) its `itemNutrients`.
 - `deleteLocation(id)` — refuses the default location, then removes that location's `itemStocks`, `inventoryLogs`, carts and cart items. Global `Item`s survive.
 - `removeItemFromLocation(itemId, locationId)` — the narrow one: that pair's `ItemStock`, that location's logs for the item, and its entries in that location's carts. The cart rows themselves, the other locations, and the global `Item` all survive.
 - **The note cascades (notes plan task 5.2, trap T9: Dexie has no foreign keys).** `deleteLocation` also deletes that location's `locationNotes`. `deleteVendor`, `deleteShelf` and `deleteRecipe` delete the notes that name the row (`vendor:<id>`, `shelf:<id>`, `recipe:<id>`) at every location, and nothing else (`deleteNotesOfTarget`). `removeItemFromLocation` and `abandonCart` keep notes (design 5.3).
@@ -378,6 +432,7 @@ Eighteen operations wrap their writes in a single `db.transaction('rw', …)`: s
 | `deleteLocation`, `deleteVendor`, `deleteShelf`, `deleteRecipe` | the row's table, `locationNotes`, and the other tables each one cascades into | notes plan PR 5 review fix (T9): the notes and the row go together |
 | `checkout`'s note clear | `locationNotes` | notes plan task 5.2: read the cart note, delete it only when its time matches. The stock and cart writes before it are NOT in this transaction |
 | `importLocalNotes` (`lib/importData.ts`) | `locationNotes`, `locations`, `vendors`, `shelves`, `recipes` | notes plan task 5.4: the import's last step |
+| the nutrient writers in `referenceOperations.ts` (see *v26*) and `importLocalNutrientData` (`lib/nutrientBackup.ts`) | the five v26 stores, plus `items` (read) and, for the conversion, `tags` | catalog templates plan PR N2 |
 
 All of them must declare **every** table they touch (touching an undeclared one throws at runtime, not compile time) and none may `await` a non-Dexie promise inside the body — a Dexie transaction is zone-scoped, and awaiting a foreign promise can detach the zone so later writes commit *outside* the transaction. **This does not force a caller to compute everything up front**: a plain Dexie read (`db.items.get`, `db.recipes.get`, …) is itself a Dexie promise, so it stays inside the zone and is safe to await mid-transaction — the hazard is specifically a *non*-Dexie await (a network call, a timer, another library's promise), and only `applyShelfFilterPicksBatch` and `setItemRecipesBatch` below actually need the distinction; `consumeRecipesBatch` and `applyUnitSwitchBatch` do compute their rows first, but that is a property of what they happen to need, not a rule the transaction imposes.
 

@@ -56,7 +56,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
-| H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | 🔲 |
+| H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | open (#627, Dexie v26) |
 | H | N3 Settings › Nutrients and Effects, the item Nutrients tab, suggestions in "Add from template" | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 | 🔲 |
 | H | N4 the tag conversion step | `feature/templates-n4-conversion` | after N2 | N2 | ~700 | 🔲 |
 | H | N5 the effect filter, "Both ways", evidence counts | `feature/templates-n5-effect-filter` | after N2 | N2 | ~900 | 🔲 |
@@ -934,21 +934,45 @@ Design 5.3 S3.
 
 Design 10.13, 10.14 (backups).
 
-- [ ] **N2.1 Dexie.** The next free version: the five tables of design 10.13; no upgrade
+- [x] **N2.1 Dexie.** The next free version: the five tables of design 10.13; no upgrade
   function; `on('populate')` unchanged; cascades in `db/operations.ts`. Tests in
   `operations.test.ts`. Mutation: deleting an item keeps its `itemNutrients` → red.
-- [ ] **N2.2 Local writers.** The local twins of N1c (overrides, own rows, item links,
+- [x] **N2.2 Local writers.** The local twins of N1c (overrides, own rows, item links,
   conversion in one `rw` transaction), using `effectiveReference` from `packages/types`.
   Tests mirror the server tests by name.
-- [ ] **N2.3 Hooks.** `useNutrients`, `useEffects`, `useItemNutrients`,
+- [x] **N2.3 Hooks.** `useNutrients`, `useEffects`, `useItemNutrients`,
   `useReferenceOverride`, `useConvertTags`, `useItemsByEffect`, both modes (like
   `useLocationNotes`). Documents in `apollo/operations/nutrients.graphql`. `QUERIES_BY_KIND`:
   `Nutrients`, `Effects`, `ItemsByEffect` under `CATALOG`.
-- [ ] **N2.4 Backups.** Five keys; built-in rows never written; an unknown built-in key
+- [x] **N2.4 Backups.** Five keys; built-in rows never written; an unknown built-in key
   skipped and counted. Tests in `exportData.test.ts`, `importData.test.ts`.
 - E2E: `e2e/tests/settings/import-export-local.spec.ts` (local),
   `e2e/tests/settings/import-export-cloud.spec.ts` (cloud).
 - Gate: full.
+
+**As built (PR N2, 2026-12-12).** Where the code differs from the tasks and the design:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| N2.1 "the next free version" | **Dexie v26.** No open PR added a version (checked #624, #625 and the T3 branch on 2026-12-12) |
+| design 10.13 `nutrientEffects`: `id, nutrientRef, effectRef` | also a unique `&[nutrientRef+effectRef]`: the cloud rule "one link per nutrient and effect", and `setNutrientEffect` reads by it |
+| design 10.5 (Prisma): a key column and an id column per end | Dexie stores a REF (`b:<key>` or `h:<id>`) per end of a link and an item nutrient: no CHECK constraint in Dexie, and a ref cannot hold both. `getLocalReference` turns refs into the pairs `effectiveReference` reads. The own nutrient keeps `parentKey` / `parentId`, as the design table says |
+| N2.1 "cascades in `db/operations.ts`" | the item cascade is in `deleteItem` (`operations.ts`); the nutrient and effect cascades live with their writers in `db/referenceOperations.ts`. Tests: `db/operations.reference.test.ts` (26), not `operations.test.ts` |
+| N2.2 "the local twins of N1c" | the twins of N1c-1 and of `convertTagsToNutrients`. **`mergeNutrients` and `mergeTags` have no local twin and no hook**: no N2 task names them; N4 can add them when its conversion step needs them. The rules are in `lib/referenceWrites.ts` (`referenceOverrideForLocalWrite`, `ReferenceWriteError` with the server's reasons) |
+| N2.3 hooks list | the eight hooks of the plan, plus `useOwnReferenceWrites()` (own rows and links) and `useSetItemNutrients()`. The cloud writes go through `useApolloClient().mutate`; one answer shape in both modes (`lib/referenceView.ts`). `ItemNutrients` is a new query (`item(id) { nutrients }`); it is in `QUERIES_BY_KIND.CATALOG` with the three the plan names |
+| N2.3 `useItemsByEffect` | selects only the item ids and the counted links: no `locationId` and no stock. N5 joins the ids to the lists it already reads, and may add the location |
+| N2.4 "an unknown built-in key skipped and counted" | counted on the import card too, like the dropped links: `settings.import.nutrientData.unknownKeys` (EN and TW). The count is read from the file (`countUnknownReferenceKeys`), the same in both modes |
+| N2.4 (not in the plan) | a cloud backup is rebuilt from the merged reads (`Nutrients`, `Effects`, a new `AllItemNutrients`): the server sends no version id and no `baseRev`. A household version gets a NEW id on each export (an id is global on the server, so a fixed one would make another household's import `FORBIDDEN`), and `baseRev` is the built-in rev, or one less when `builtInChangedSince`, so the mark comes back after a restore |
+| N2.4 (not in the plan) | a cloud restore sends the four row lists in ONE `bulk…NutrientData` call and the item nutrients in batches of 50, after every other bulk pass; they are not in `ENTITY_SPECS`, because `ImportCountsInput` has no nutrient key (no server change in this PR). So the import's activity row does not count nutrient rows |
+| N1d notes "N2 may select `Item.nutrients` on a list" | not done: no screen needs it yet. `useItemsByEffect` asks the server, and the export reads `AllItemNutrients` once |
+| plan *What the design may have got wrong*: "measure the reference chunk in N2"; "load it lazily, as the template" | measured 2026-12-12: the reference sources are 64,350 bytes (18,808 gzipped; an upper bound, comments included), over the design's "under 30 KB". They are now in the MAIN chunk (`index-*.js`, 1,912 kB, 563 kB gzipped): the backup import (`KNOWN_KEYS`), `lib/referenceWrites.ts` and the hooks import them statically through `@/types`. **Not loaded lazily yet** (a known gap): a lazy load needs every local reader to await the data, which is best done with N3, the first screen that reads it |
+
+Notes for PRs N3 to N5:
+
+- The hooks are not used by any screen yet. `src/test/setup.ts` stubs the four query hooks.
+- `getItemNutrients` sorts by `nutrientRef`; neither mode keeps the order a list was saved in.
+- `importCheck` does not know the nutrient models: another household's own nutrient id in a
+  file refuses the nutrient call (`FORBIDDEN`) AFTER the other rows were written.
 
 ## PR N3 — Settings pages, item tab, suggestions (release H)
 

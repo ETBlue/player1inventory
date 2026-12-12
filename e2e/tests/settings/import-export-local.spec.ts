@@ -571,3 +571,163 @@ test('user can export and re-import an item with both names, and sees its name i
   await pantry.navigateTo()
   await expect(pantry.getItemCard('Milk')).toBeVisible()
 })
+
+// Catalog templates plan PR N2, task N2.4 (design 10.14): the five nutrient
+// keys of a backup. A row with a built-in key this app does not know (a file
+// from a newer app) is left out and counted on the card.
+test('user can export and re-import nutrients and effects; a row from a newer app is left out', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  const settings = new SettingsPage(page)
+  const itemId = 'dddddddd-0000-0000-0000-000000000001'
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    tagTypes: [],
+    tags: [],
+    vendors: [],
+    items: [
+      {
+        id: itemId,
+        name: 'Salmon',
+        tagIds: [],
+        targetUnit: 'package',
+        consumeAmount: 1,
+        createdAt: '2026-12-12T00:00:00.000Z',
+        updatedAt: '2026-12-12T00:00:00.000Z',
+      },
+    ],
+    recipes: [],
+    inventoryLogs: [],
+    shoppingCarts: [],
+    cartItems: [],
+    referenceOverrides: [
+      {
+        id: 'e2e-version-1',
+        kind: 'nutrient',
+        key: 'omega-3',
+        names: { en: 'Fish fats' },
+        hidden: false,
+        baseRev: 1,
+      },
+    ],
+    nutrients: [
+      {
+        id: 'e2e-own-1',
+        names: { en: 'Smoke' },
+        description: 'Written by the household',
+        parentRef: null,
+        links: [],
+      },
+    ],
+    effects: [],
+    nutrientEffects: [
+      {
+        id: 'e2e-link-1',
+        nutrientRef: 'h:e2e-own-1',
+        effectRef: 'b:inflammation',
+        direction: 'raises',
+        description: null,
+        links: [],
+      },
+    ],
+    itemNutrients: [
+      {
+        itemId,
+        nutrientRef: 'b:epa-dha',
+        level: 'high',
+        amount: 1.5,
+        unit: 'g',
+        basis: '100g',
+        links: [],
+      },
+      {
+        itemId,
+        nutrientRef: 'h:e2e-own-1',
+        level: 'contains',
+        amount: null,
+        unit: null,
+        basis: null,
+        links: [],
+      },
+      // A built-in key this app does not know: skipped and counted
+      {
+        itemId,
+        nutrientRef: 'b:from-a-newer-app',
+        level: 'contains',
+        amount: null,
+        unit: null,
+        basis: null,
+        links: [],
+      },
+    ],
+  }
+  const tmpFile = path.join(os.tmpdir(), 'p1i-nutrient-backup.json')
+  fs.writeFileSync(tmpFile, JSON.stringify(payload))
+
+  // When the file is imported
+  await settings.navigateTo()
+  await settings.triggerImport(tmpFile)
+  await settings.waitForImportDone('local')
+
+  // Then the card says one nutrient row was left out
+  await expect(
+    page.getByText(
+      '1 nutrient row was not imported, because this version of the app does not know its built-in nutrient or effect. Update the app and import the file again.',
+    ),
+  ).toBeVisible()
+  // And the known rows are stored
+  const refsOf = async () =>
+    (await readRows(page, 'itemNutrients')).map((r) => r.nutrientRef).sort()
+  await expect.poll(refsOf).toEqual(['b:epa-dha', 'h:e2e-own-1'])
+  expect(
+    (await readRows(page, 'referenceOverrides')).map((r) => r.key),
+  ).toEqual(['omega-3'])
+
+  // When the data is exported
+  const download = await settings.triggerExport()
+  const downloadPath = await download.path()
+  if (!downloadPath) throw new Error('Download path is null')
+
+  // Then the file holds the five keys and no built-in row
+  const file = JSON.parse(fs.readFileSync(downloadPath, 'utf-8')) as Record<
+    string,
+    Array<Record<string, unknown>>
+  >
+  expect(file.referenceOverrides?.map((r) => r.key)).toEqual(['omega-3'])
+  expect(file.nutrients?.map((r) => r.id)).toEqual(['e2e-own-1'])
+  expect(file.nutrientEffects?.map((r) => r.id)).toEqual(['e2e-link-1'])
+  expect(file.effects).toEqual([])
+  expect(file.itemNutrients).toHaveLength(2)
+
+  // When the database is cleared and the exported file is imported
+  await page.goto('/')
+  await page.evaluate(async () => {
+    const dbs = await indexedDB.databases()
+    await Promise.all(
+      dbs.map(
+        ({ name }) =>
+          new Promise<void>((resolve) => {
+            if (!name) return resolve()
+            const req = indexedDB.deleteDatabase(name)
+            req.onsuccess = () => resolve()
+            req.onerror = () => resolve()
+            req.onblocked = () => resolve()
+          }),
+      ),
+    )
+  })
+  await settings.navigateTo()
+  await settings.triggerImport(downloadPath)
+  await settings.waitForImportDone('local')
+
+  // Then every nutrient row is back
+  await expect.poll(refsOf).toEqual(['b:epa-dha', 'h:e2e-own-1'])
+  const links = await readRows(page, 'nutrientEffects')
+  expect(links.map((r) => [r.nutrientRef, r.effectRef, r.direction])).toEqual([
+    ['h:e2e-own-1', 'b:inflammation', 'raises'],
+  ])
+  const own = await readRows(page, 'nutrients')
+  expect(own.map((r) => r.description)).toEqual(['Written by the household'])
+})

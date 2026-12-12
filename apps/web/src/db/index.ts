@@ -15,6 +15,13 @@ import type {
   Vendor,
 } from '@/types'
 import { DEFAULT_LOCATION_ID, namesFromLegacyName } from '@/types'
+import type {
+  ItemNutrientRow,
+  OwnEffectRow,
+  OwnNutrientEffectRow,
+  OwnNutrientRow,
+  ReferenceOverrideRow,
+} from './referenceRows'
 
 const db = new Dexie('Player1Inventory') as Dexie & {
   items: EntityTable<Item, 'id'>
@@ -29,6 +36,12 @@ const db = new Dexie('Player1Inventory') as Dexie & {
   shelves: EntityTable<Shelf, 'id'>
   locations: EntityTable<Location, 'id'>
   locationNotes: EntityTable<LocationNote, 'id'>
+  // Nutrients and effects (v26, catalog templates plan PR N2): see referenceRows.ts
+  referenceOverrides: EntityTable<ReferenceOverrideRow, 'id'>
+  nutrients: EntityTable<OwnNutrientRow, 'id'>
+  effects: EntityTable<OwnEffectRow, 'id'>
+  nutrientEffects: EntityTable<OwnNutrientEffectRow, 'id'>
+  itemNutrients: EntityTable<ItemNutrientRow, 'id'>
 }
 
 // Stock/unit/expiration fields that moved from Item onto ItemStock in v15.
@@ -992,6 +1005,43 @@ db.version(25)
         if (!Array.isArray(row.links)) row.links = []
       })
   })
+
+// Version 26: nutrients and effects (catalog templates plan task N2.1,
+// design docs/global/catalog-templates/2026-12-10-catalog-templates-design.md,
+// 10.13). Five new stores, the local twins of the five household models
+// (`db/referenceRows.ts`). The BUILT-IN rows are code in `@p1i/types`, never
+// stored, so a fresh database holds nothing here either.
+//
+// - `referenceOverrides`: one household version per kind and key.
+// - `nutrients` (own rows), with the two parent columns indexed for the
+//   delete cascade.
+// - `effects` (own rows).
+// - `nutrientEffects` (own links). The unique `[nutrientRef+effectRef]` is
+//   the cloud's one link per nutrient and effect (design 10.5).
+// - `itemNutrients`: one row per item and nutrient, the cloud's
+//   `@@unique([itemId, nutrientKey, nutrientId])`.
+//
+// No upgrade function: the stores are new and empty. `on('populate')` needs
+// no change: it seeds nothing here.
+db.version(26).stores({
+  items: 'id, name, createdAt, updatedAt',
+  itemStocks: 'id, itemId, locationId, [itemId+locationId], updatedAt',
+  tags: 'id, typeId, parentId, createdAt',
+  tagTypes: 'id, name',
+  inventoryLogs: 'id, itemId, locationId, occurredAt, createdAt',
+  shoppingCarts: 'id',
+  cartItems: 'id, cartId, itemId, &[cartId+itemId]',
+  vendors: 'id, name',
+  recipes: 'id, name, lastCookedAt',
+  shelves: 'id, name, type, order',
+  locations: 'id, order, name',
+  locationNotes: 'id, locationId, &[locationId+targetKey]',
+  referenceOverrides: 'id, &[kind+key]',
+  nutrients: 'id, parentId, parentKey',
+  effects: 'id',
+  nutrientEffects: 'id, nutrientRef, effectRef, &[nutrientRef+effectRef]',
+  itemNutrients: 'id, itemId, nutrientRef, &[itemId+nutrientRef]',
+})
 
 // Fresh-DB seed: `on('populate')` fires exactly once, when the database is
 // first created at the latest version (brand-new users). The version upgrade

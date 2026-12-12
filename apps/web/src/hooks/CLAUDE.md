@@ -297,6 +297,44 @@ builders in `src/test/cloudFixtures.ts` carry `links: []`).
   `useSetLocationNoteMutation` (`routes/shopping/index.cloud.test.tsx`,
   `routes/cooking.cloud.test.tsx`).
 
+**Nutrients and effects** (catalog templates plan PR N2, task N2.3; design
+`docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 10.2, 10.7, 10.11,
+10.13). `useNutrients.ts`. Built like `useLocationNotes`: ONE answer shape in both modes
+(`lib/referenceView.ts`: `NutrientView`, `EffectView`, `NutrientEffectView`,
+`ItemNutrientView`, `ItemsByEffectView`) and one error class per refusal.
+
+| Hook | Cloud | Local (TanStack key) |
+|---|---|---|
+| `useNutrients()` | `Nutrients` | `['reference']`: `getLocalReference()` (`effectiveReference` over the v26 stores) |
+| `useEffects()` | `Effects` | `['reference']` (the same read) |
+| `useItemNutrients(itemId)` | `ItemNutrients` (`item(id) { nutrients }`); an item the answer does not hold reads as `[]` | `['itemNutrients', itemId]`, sorted by `nutrientRef` |
+| `useItemsByEffect(picks)` | `ItemsByEffect` (only item ids; no `locationId` or stock yet) | `['itemsByEffect', picks]`: `effectGroupsOf` over every item, the server's pure function |
+| `useReferenceOverride()` → `setOverride(kind, key, fields)`, `keep`, `restore` | the three mutations | `setReferenceOverride`, `keepReferenceOverride`, `restoreReference` |
+| `useOwnReferenceWrites()` → create, update, delete of own nutrients and effects, `setNutrientEffect`, `removeNutrientEffect` | the eight mutations | the eight local writers |
+| `useSetItemNutrients()` → `setItemNutrients(itemId, list)` | `SetItemNutrients` | `setItemNutrients` |
+| `useConvertTags()` → `convert(rows)` | `ConvertTagsToNutrients` | `convertTagsToNutrients` (one `rw` transaction) |
+
+- Reads: `cache-and-network` and the usual `isLoading` / `isError` pair. All four queries are
+  in `QUERIES_BY_KIND.CATALOG`: every nutrient write publishes `CATALOG`.
+- Names in a write are a map; the hooks send pairs (`toNamePairs`). A field left out of an
+  update keeps the stored value (`definedKeys`); the update and delete calls take the own
+  ref `h:<id>` or the plain id.
+- After a cloud write the hook reads the four queries again by name (`refetchAfterWrite`; a
+  failed read does not reject); `useConvertTags` reads every ACTIVE query (it changes tags
+  and items too). After a local write it invalidates `['reference']`, `['itemNutrients']`,
+  `['itemsByEffect']`; the conversion invalidates every key. `isPending` covers the read.
+- **One error class per refusal** (`referenceWriteError`, `lib/referenceWrites.ts`): a
+  `BAD_USER_INPUT` whose `extensions.reason` is one of `REFERENCE_WRITE_REASONS`
+  (`NAME_REQUIRED`, `REFERENCE_KEY_UNKNOWN`, `BUILT_IN_LINK_EXISTS`, `PARENT_CYCLE`, …)
+  rejects as `ReferenceWriteError` with that `reason`, the class the local writers throw.
+  `FORBIDDEN` and a network error pass as they are. Local also throws `TextTooLongError`
+  and `LinksInvalidError` (the forms check first).
+- The writes go through `useApolloClient().mutate`, not generated mutation hooks, so only the
+  four query hooks are stubbed in `src/test/setup.ts`.
+- Tests: `useNutrients.test.tsx` (local), `useNutrients.cloud.test.tsx` (`MockedProvider`).
+- No screen uses them yet: plan PRs N3 (Settings pages, item tab), N4 (the conversion step)
+  and N5 (the effect filter) do.
+
 **Unsaved-changes Save:**
 - `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout` (the settings detail layouts) - `isDirty` / `registerDirtyState`, `saveControl` / `registerSaveControl`, and since 2026-12-07 (issue #540) `saveSlot` / `setSaveSlot`: the top bar element the Info tab portals its Save into, the same pair as `useItemLayout`. See `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*.
 - `useSaveControl.ts` (since 2026-11-25, design `docs/global/ui-polish/2026-11-25-unsaved-dialog-save-design.md`) - the `SaveControl` type, `{ canSave: boolean; save: () => Promise<boolean> }`, that a page's form gives its layout so the layout's `UnsavedChangesDialog` can save. `save()` runs the SAME code as the form's own Save, answers whether it worked, never rejects, and never navigates (the dialog's caller decides where to go). `useSaveControlState()` is for the five layout providers (`useItemLayout`, `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout`), which each expose `saveControl` and `registerSaveControl` beside `isDirty`. `useRegisterSaveControl(register, canSave, save)` is for a form: it registers `{ canSave, save }` when `canSave` changes and `null` on unmount, and keeps ONE stable `save` that calls the latest closure, so the layout re-renders only when `canSave` changes. Callers: `ItemForm`, `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm` (each through an `onSaveControlChange` prop), the shelf Info page (directly) and, since 2026-11-28, the item Tags, Vendors and Recipes tabs (through `useRelationTabSave`).

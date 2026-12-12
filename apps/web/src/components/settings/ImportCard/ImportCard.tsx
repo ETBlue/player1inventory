@@ -36,6 +36,7 @@ import {
   needsImportLocation,
 } from '@/lib/importData'
 import { countDroppedBackupLinks } from '@/lib/linkBackup'
+import { countUnknownReferenceKeys } from '@/lib/nutrientBackup'
 import { ConflictDialog } from '../ConflictDialog'
 import { ImportLocationDialog } from '../ImportLocationDialog'
 
@@ -145,6 +146,9 @@ export function ImportCard() {
   // is imported anyway (design 5.2, owner answer Q7). Both modes; stays until
   // the next file is picked, like `skipped`.
   const [droppedLinks, setDroppedLinks] = useState(0)
+  // Nutrient rows with a built-in key this app does not know (a file from a
+  // newer app): skipped, and counted here (catalog templates plan PR N2).
+  const [unknownNutrientRows, setUnknownNutrientRows] = useState(0)
   const targetLocations = useImportTargetLocations(
     importStatus.phase === 'location',
   )
@@ -162,6 +166,7 @@ export function ImportCard() {
     event.target.value = ''
     setSkipped(NOTHING_SKIPPED)
     setDroppedLinks(0)
+    setUnknownNutrientRows(0)
 
     try {
       const text = await file.text()
@@ -212,6 +217,7 @@ export function ImportCard() {
         // location while they are elsewhere shows an empty pantry.
         await importLocalData(payload, strategy, { activeLocationId })
         setDroppedLinks(countDroppedBackupLinks(payload))
+        setUnknownNutrientRows(countUnknownReferenceKeys(payload))
         await queryClient.invalidateQueries()
         toast.success(t('settings.import.success'))
         setImportStatus({ phase: 'idle' })
@@ -283,6 +289,7 @@ export function ImportCard() {
       }
       setSkipped(result.skipped)
       setDroppedLinks(countDroppedBackupLinks(payload))
+      setUnknownNutrientRows(countUnknownReferenceKeys(payload))
       setImportStatus({ phase: 'done' })
       setTimeout(() => setImportStatus({ phase: 'idle' }), 2000)
     } catch (err) {
@@ -440,6 +447,14 @@ export function ImportCard() {
           {!isImporting && droppedLinks > 0 && (
             <p className="text-xs text-foreground-muted">
               {t('settings.import.droppedLinks', { count: droppedLinks })}
+            </p>
+          )}
+
+          {!isImporting && unknownNutrientRows > 0 && (
+            <p className="text-xs text-foreground-muted">
+              {t('settings.import.nutrientData.unknownKeys', {
+                count: unknownNutrientRows,
+              })}
             </p>
           )}
 

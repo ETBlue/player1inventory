@@ -58,3 +58,16 @@ query AllItemStocks {
     updatedAt
   }
 }
+
+# Every item's nutrients, `declined` rows included, for a cloud backup
+# (catalog templates plan PR N2, task N2.4). The server reads every list in
+# ONE query (`lib/itemNutrientBatch.ts`). Run once by `fetchCloudPayload`;
+# no component watches it, so it is not in `QUERIES_BY_KIND`.
+query AllItemNutrients {
+  items {
+    id
+    nutrients {
+      ...ItemNutrientFields
+    }
+  }
+}

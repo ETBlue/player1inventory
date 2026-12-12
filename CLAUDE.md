@@ -82,7 +82,7 @@ Components never access the database directly — they use Query hooks from `src
 
 ## Local Database & Dexie Schema
 
-> See `apps/web/src/db/CLAUDE.md` — schema versioning rules (forward-only, add a version rather than editing one, fresh DBs never run upgrade functions so `on('populate')` must seed too), the v14 `locations` / v15 `Item`+`ItemStock` / v16 global-stock-settings / v18 `Location.isDefault` / v24 `locationNotes` and item `description` migrations, the Item/ItemStock join (configuration on `Item`, per-location state on `ItemStock`), and the cascades (the note cascades since v24).
+> See `apps/web/src/db/CLAUDE.md` — schema versioning rules (forward-only, add a version rather than editing one, fresh DBs never run upgrade functions so `on('populate')` must seed too), the v14 `locations` / v15 `Item`+`ItemStock` / v16 global-stock-settings / v18 `Location.isDefault` / v24 `locationNotes` and item `description` migrations, the v26 nutrient and effect stores, the Item/ItemStock join (configuration on `Item`, per-location state on `ItemStock`), and the cascades (the note cascades since v24).
 
 ## Living Spec Site
 
@@ -376,6 +376,18 @@ All six PRs are deployed (the last ones in release #476).
   dropped, another household's id refuses the call (`requireOwnRowOrUnclaimed`). They write
   no activity row (`recordImport` does). Tests use `referenceWorld`, which since N1c-2 also
   holds `Tag` and `ItemTag` (`referenceFake`).
+- **Nutrients and effects on the web** (plan PR N2; no screen uses them yet, PRs N3 to N5
+  do). Dexie v26 adds the five stores, the local writers are the twins of N1c
+  (`db/referenceOperations.ts`, `apps/web/src/db/CLAUDE.md`, *v26*), and every local read
+  merges through the same `effectiveReference`. The hooks (`hooks/useNutrients.ts`,
+  `apps/web/src/hooks/CLAUDE.md`, *Nutrients and effects*) give one shape in both modes and
+  reject a refusal as `ReferenceWriteError` in both. `Nutrients`, `Effects`, `ItemNutrients`
+  and `ItemsByEffect` are in `QUERIES_BY_KIND.CATALOG`. Backups carry five keys
+  (`lib/nutrientBackup.ts`): built-in rows are never written, a built-in key this app does
+  not know is skipped and counted on the import card, a cloud restore sends the rows to
+  `bulkCreateNutrientData` / `bulkUpsertNutrientData` after the other rows. A cloud backup
+  is rebuilt from the merged reads: a household version gets a new id on each export, and
+  `baseRev` is the built-in rev (one less when `builtInChangedSince`).
 
 ## Notes (cloud)
 

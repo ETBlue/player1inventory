@@ -1253,6 +1253,10 @@
       "skippedRows_other": "{{count}} rows were skipped, because they point at locations or items you cannot use.",
       "droppedLinks_one": "{{count}} link was not imported, because it is not an https:// link or has no kind.",
       "droppedLinks_other": "{{count}} links were not imported, because they are not https:// links or have no kind.",
+      "nutrientData": {
+        "unknownKeys_one": "{{count}} nutrient row was not imported, because this version of the app does not know its built-in nutrient or effect. Update the app and import the file again.",
+        "unknownKeys_other": "{{count}} nutrient rows were not imported, because this version of the app does not know their built-in nutrients or effects. Update the app and import the file again."
+      },
       "locationDialog": {
         "title": "Import into which location?",
         "description": "The rows of the file's default location go into the location you pick.",

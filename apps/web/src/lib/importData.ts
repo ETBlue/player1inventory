@@ -11,6 +11,7 @@ import {
   BulkCreateItemsDocument,
   BulkCreateLocationNotesDocument,
   BulkCreateLocationsDocument,
+  BulkCreateNutrientDataDocument,
   BulkCreateRecipesDocument,
   BulkCreateShelvesDocument,
   BulkCreateShoppingCartsDocument,
@@ -23,6 +24,7 @@ import {
   BulkUpsertItemsDocument,
   BulkUpsertLocationNotesDocument,
   BulkUpsertLocationsDocument,
+  BulkUpsertNutrientDataDocument,
   BulkUpsertRecipesDocument,
   BulkUpsertShelvesDocument,
   BulkUpsertShoppingCartsDocument,
@@ -118,6 +120,14 @@ import type { ExportPayload } from './exportData'
 import type { Language } from './language'
 import { linkImportField, withBackupLinks } from './linkBackup'
 import { usableBackupNote } from './noteBackup'
+import {
+  checkBackupNutrientData,
+  clearLocalNutrientData,
+  hasNutrientData,
+  importLocalNutrientData,
+  itemNutrientsInput,
+  nutrientRowsInput,
+} from './nutrientBackup'
 import { expectLocationLoss } from './seenLocations'
 
 export type ImportStrategy = 'skip' | 'replace' | 'clear'
@@ -2574,6 +2584,9 @@ export async function importLocalData(
   // before anything is written, as the cloud import does
   // (`checkBackupDescriptions`, lib/descriptionBackup.ts).
   checkBackupDescriptions(rawPayload)
+  // An own nutrient or effect with no name, or a nutrient text over 1000
+  // characters, refuses the file too (catalog templates plan PR N2).
+  checkBackupNutrientData(rawPayload)
   const upgraded = upgradeLegacyPayload(rawPayload, activeLocationId)
 
   // THE REMAP RULE, cloud -> local direction (design §1): the payload's own
@@ -2631,6 +2644,7 @@ export async function importLocalData(
     await db.itemStocks.clear()
     await db.items.clear()
     await db.locationNotes.clear()
+    await clearLocalNutrientData()
     await db.locations.clear()
 
     // Bulk add all entities in reverse order (parents before children)
@@ -2683,6 +2697,8 @@ export async function importLocalData(
     )
 
     await importLocalNotes(payload, strategy)
+    // After the items: an item nutrient names an item (lib/nutrientBackup.ts)
+    await importLocalNutrientData(payload, strategy)
 
     // Only consumable items can be in a recipe: a link the file holds to a
     // non-consumable item is dropped, not refused (the server skips it too).
@@ -2812,6 +2828,8 @@ export async function importLocalData(
     }
 
     await importLocalNotes(payload, strategy)
+    // After the items: an item nutrient names an item (lib/nutrientBackup.ts)
+    await importLocalNutrientData(payload, strategy)
 
     // Only consumable items can be in a recipe: a link the file holds to a
     // non-consumable item is dropped, not refused (the server skips it too).
@@ -2956,6 +2974,7 @@ export async function importLocalData(
     ),
   )
   await importLocalNotes(payload, strategy)
+  await importLocalNutrientData(payload, strategy)
 
   // Only consumable items can be in a recipe: a link the file holds to a
   // non-consumable item is dropped, not refused (the server skips it too).
@@ -3468,6 +3487,51 @@ async function runBulkBatches(
   return completedBatches
 }
 
+/**
+ * The nutrient rows of the file, after every bulk pass (catalog templates
+ * plan PR N2, task N2.4): `bulkCreateNutrientData` for `skip` and `clear`,
+ * `bulkUpsertNutrientData` for `replace`. The four row lists go in ONE call
+ * (the server writes them in order in one transaction, so a link finds an
+ * own nutrient of the same file); the item nutrients follow in batches of
+ * BATCH_SIZE, so a big file is not one huge request. They are not in
+ * `ENTITY_SPECS`: `ImportCountsInput` has no nutrient key, and the server
+ * resolves every row by itself. A resumed import skips the calls its session
+ * recorded.
+ */
+async function importCloudNutrientData(
+  client: ApolloClient,
+  payload: ExportPayload,
+  mode: 'create' | 'upsert',
+  session: ImportSession,
+): Promise<void> {
+  if (!hasNutrientData(payload)) return
+  const mutation =
+    mode === 'create'
+      ? BulkCreateNutrientDataDocument
+      : BulkUpsertNutrientDataDocument
+  const rows = nutrientRowsInput(payload)
+  const rowsKey = `${mode}:nutrientData:rows`
+  if (
+    Object.keys(rows).length > 0 &&
+    !session.completedBatchKeys.has(rowsKey)
+  ) {
+    await client.mutate({ mutation, variables: { input: rows } })
+    session.completedBatchKeys.add(rowsKey)
+  }
+  for (const [i, batch] of chunk(
+    itemNutrientsInput(payload),
+    BATCH_SIZE,
+  ).entries()) {
+    const key = `${mode}:nutrientData:items:${i}`
+    if (session.completedBatchKeys.has(key)) continue
+    await client.mutate({
+      mutation,
+      variables: { input: { itemNutrients: batch } },
+    })
+    session.completedBatchKeys.add(key)
+  }
+}
+
 function bulkCreate(args: BatchedBulkArgs): Promise<number> {
   return runBulkBatches(args, 'create')
 }
@@ -3893,6 +3957,7 @@ export async function importCloudData(
   // whole batch, after the batches before it were written. Refuse the file
   // here, before the first request, as the local import does.
   checkBackupDescriptions(rawPayload)
+  checkBackupNutrientData(rawPayload)
 
   try {
     // ── 1. Place the default location, as far as it is known now ──
@@ -3981,6 +4046,7 @@ export async function importCloudData(
         startCompleted: 0,
         totalBatches: computeTotalBatches(payload),
       })
+      await importCloudNutrientData(client, payload, 'create', session)
       await deleteHomeIfUnused(client, payload, home)
       await recordImport(client, countRowsSent(payload))
       await resetStoreAfterImport(client)
@@ -4098,6 +4164,7 @@ export async function importCloudData(
         })
       }
 
+      await importCloudNutrientData(client, payload, 'create', session)
       const switchTo = await showAfter()
       await recordImport(client, countRowsSent(toCreate))
       await resetStoreAfterImport(client)
@@ -4129,6 +4196,7 @@ export async function importCloudData(
       startCompleted: afterCreate,
       totalBatches,
     })
+    await importCloudNutrientData(client, payload, 'upsert', session)
     const switchTo = await showAfter()
     await recordImport(client, countRowsSent(toCreate, toUpsert))
     await resetStoreAfterImport(client)
