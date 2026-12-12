@@ -270,7 +270,14 @@ builders in `src/test/cloudFixtures.ts` carry `links: []`).
   drafts, and every save goes to `openAt`, never to a later active location. The button
   toggles: a second press closes the panel. `options.placement` (`overlay`, the default, for a
   top bar; `inline` for a list item) is passed to `NotesPanel` (since 2026-12-09, follow-ups
-  after #570). `NotesPlaces` is the same as
+  after #570). **A place may carry `about`** (notes descriptions PR B, design
+  `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, P1 to P9): the
+  place's description and a vendor's links, built by the page with `aboutOf(row, name)`
+  (`lib/noteAbout.ts`) from the row it already reads; the hook reads no catalog row itself.
+  A viewer gets the button when a note OR an `about` with content shows (`hasAbout`); the
+  filled icon and the dot still follow notes only (P8). **`useLocationNotesPlace()`** (same
+  file) is the location place of every top bar panel: the heading and the ACTIVE
+  location's description (`useActiveLocation().activeLocation`). `NotesPlaces` is the same as
   a render-prop component, for a list (the Cooking recipe cards). `useNotedTargets()` gives
   `(target) => boolean` for the card marks, from the active location only.
 - `useNotesDeletedWith(target)` (`useNotesDeletedWith.ts`, gap G7 closed 2026-12-09) - does
