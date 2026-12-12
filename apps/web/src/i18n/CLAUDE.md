@@ -77,7 +77,14 @@ that hook calls `i18n.changeLanguage` on mount, which saves a language choice th
 made. A test for each browser checks that no choice is saved. Onboarding also writes the
 template's `amountPerPackage`, `targetUnit` and `consumeAmount`. E2E:
 `e2e/tests/onboarding.spec.ts`, *user gets units and amounts from a template item*
-(TW onboarding, 牛奶 gets 瓶, 毫升 and 936; local only).
+(TW onboarding, 牛奶 gets 瓶, 毫升 and 936; local and cloud since catalog templates plan PR
+T2, with the item read back from the backend).
+
+**"Add from template" texts** (catalog templates plan PR T2) are in their own block,
+`addFromTemplate.*`, plus two keys in the onboarding block: `onboarding.templateManagersOnly`
+(the cloud `member` note, design 7.3.1) and `onboarding.continue`. The stock box names the
+location (`addFromTemplate.stockBox`, "Also stock them at {{location}}"); no text says
+"here". The TW texts of this block are drafts for the owner's review.
 
 **Settings UI:** `LanguageCard`, with a Globe icon and three buttons, Auto / English / 正體中文 (a select until 2026-12-10; a third language goes in a "More languages" dropdown after them). It lives in `PreferencesPanel`, after the Theme card. Desktop shows the panel in the sidebar's Preferences view (⚙ at the bottom of `Sidebar`); mobile shows it in the Preferences item of the `/settings` accordion.
 
