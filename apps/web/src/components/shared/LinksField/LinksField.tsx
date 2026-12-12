@@ -221,12 +221,16 @@ export function LinksField({
                   >
                     <SelectTrigger
                       aria-label={t('links.kindOf', { n })}
-                      className="w-auto min-w-28 shrink-0"
+                      className="w-auto min-w-28 shrink-0 gap-2"
                       data-link-kind
                     >
                       <SelectValue placeholder={t('links.newLink')} />
                     </SelectTrigger>
                     <SelectContent
+                      // The item list has 12 entries, a little over the
+                      // default max-h-96: it grows to the room there is, so
+                      // it does not scroll when it fits
+                      className="max-h-[min(28rem,var(--radix-select-content-available-height))]"
                       onCloseAutoFocus={(e) => {
                         const at = focusTitleOf.current
                         focusTitleOf.current = null
