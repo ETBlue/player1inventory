@@ -326,6 +326,106 @@ describe('the local import', () => {
   })
 })
 
+// The owner rule of the review of PR #627: a nutrient-side row is in the
+// file only when an item of the household uses it (lib/nutrientBackup.ts).
+describe('only what the items use is in the backup', () => {
+  it('user exporting a backup gets the own nutrients and household versions an item uses, and not the others', async () => {
+    // Given an item that links an own nutrient (under an own parent no item
+    // links) and the built-in EPA and DHA
+    const fish = await createItem({ name: 'Salmon', tagIds: [] })
+    const parent = await createNutrient({ names: { en: 'Fish oils' } })
+    const used = await createNutrient({
+      names: { en: 'Smoke' },
+      parentRef: parent,
+    })
+    const unused = await createNutrient({ names: { en: 'Unused' } })
+    const reached = await createEffect({ names: { en: 'Calm' } })
+    const notReached = await createEffect({ names: { en: 'Sleepy' } })
+    await setNutrientEffect({
+      nutrientRef: used,
+      effectRef: reached,
+      direction: 'raises',
+    })
+    await setNutrientEffect({
+      nutrientRef: unused,
+      effectRef: notReached,
+      direction: 'raises',
+    })
+    await setItemNutrients(fish.id, [
+      { nutrientRef: used },
+      { nutrientRef: 'b:epa-dha' },
+    ])
+    // And household versions: of a used nutrient (EPA and DHA) and of its
+    // built-in parent (omega-3), of one no item uses (vitamin C), of an
+    // effect EPA and DHA reaches (inflammation) and of one nothing reaches
+    // (alertness), and of a built-in link of a used and of an unused nutrient
+    await setReferenceOverride('nutrient', 'epa-dha', { description: 'Ours' })
+    await setReferenceOverride('nutrient', 'omega-3', { description: 'Ours' })
+    await setReferenceOverride('nutrient', 'vitamin-c', { description: 'Ours' })
+    await setReferenceOverride('effect', 'inflammation', {
+      description: 'Ours',
+    })
+    await setReferenceOverride('effect', 'alertness', { description: 'Ours' })
+    await setReferenceOverride('nutrientEffect', 'epa-dha>inflammation', {
+      hidden: true,
+    })
+    await setReferenceOverride('nutrientEffect', 'caffeine>alertness', {
+      hidden: true,
+    })
+
+    // When the household is exported
+    const payload = await fetchLocalPayload()
+
+    // Then only what the item uses is in the file
+    const ids = (rows: unknown[] | undefined) =>
+      (rows as Array<{ id: string }>).map((r) => `h:${r.id}`).sort()
+    expect(ids(payload.nutrients)).toEqual([parent, used].sort())
+    expect(ids(payload.effects)).toEqual([reached])
+    expect(
+      (payload.nutrientEffects as Array<{ nutrientRef: string }>).map(
+        (l) => l.nutrientRef,
+      ),
+    ).toEqual([used])
+    expect(
+      (payload.referenceOverrides as Array<{ kind: string; key: string }>)
+        .map((o) => `${o.kind}:${o.key}`)
+        .sort(),
+    ).toEqual(
+      [
+        'effect:inflammation',
+        'nutrient:epa-dha',
+        'nutrient:omega-3',
+        'nutrientEffect:epa-dha>inflammation',
+      ].sort(),
+    )
+    expect(payload.itemNutrients).toHaveLength(2)
+  })
+
+  it('a household with no item nutrients exports no nutrient row at all', async () => {
+    await createNutrient({ names: { en: 'Unused' } })
+    await setReferenceOverride('nutrient', 'omega-3', { description: 'Ours' })
+
+    const payload = await fetchLocalPayload()
+
+    expect(payload.nutrients).toEqual([])
+    expect(payload.referenceOverrides).toEqual([])
+    expect(payload.effects).toEqual([])
+    expect(payload.nutrientEffects).toEqual([])
+  })
+
+  it('a declined row keeps its own nutrient in the file, so the row can come back', async () => {
+    const bread = await createItem({ name: 'Bread', tagIds: [] })
+    const own = await createNutrient({ names: { en: 'Gluten' } })
+    await setItemNutrients(bread.id, [{ nutrientRef: own, level: 'declined' }])
+
+    const payload = await fetchLocalPayload()
+
+    expect(
+      (payload.nutrients as Array<{ id: string }>).map((n) => `h:${n.id}`),
+    ).toEqual([own])
+  })
+})
+
 // ── The cloud side ──
 
 type WireNutrient = NutrientsQuery['nutrients'][number]
@@ -402,9 +502,31 @@ describe('the cloud export (cloudNutrientBackup)', () => {
           parentRef: 'b:carbohydrates',
           links: [],
         }),
+        // An own nutrient no item uses: not in the file
+        wireNutrient({
+          ref: 'h:unused',
+          origin: 'own',
+          names: pairs({ en: 'Unused' }),
+          description: [],
+          parentRef: null,
+          links: [],
+        }),
       ],
       [],
       [
+        {
+          id: 'item-2',
+          nutrients: [
+            {
+              nutrientRef: 'b:omega-3',
+              level: 'contains',
+              amount: null,
+              unit: null,
+              basis: null,
+              links: [],
+            },
+          ],
+        },
         {
           id: 'item-1',
           nutrients: [
@@ -452,6 +574,15 @@ describe('the cloud export (cloudNutrientBackup)', () => {
       },
     ])
     expect(backup.itemNutrients).toEqual([
+      {
+        itemId: 'item-2',
+        nutrientRef: 'b:omega-3',
+        level: 'contains',
+        amount: null,
+        unit: null,
+        basis: null,
+        links: [],
+      },
       {
         itemId: 'item-1',
         nutrientRef: 'h:own1',
