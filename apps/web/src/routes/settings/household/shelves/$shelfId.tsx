@@ -6,6 +6,7 @@ import {
   ShelvingUnit,
   SlidersVertical,
   SquareMousePointer,
+  StickyNote,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DetailTab, DetailTabs } from '@/components/shared/DetailTabs'
@@ -42,7 +43,8 @@ function ShelfDetailLayoutInner() {
   // of Settings › Shelves, in that list's order (`settingsShelfRows`). A pick
   // keeps the tab and replaces the history entry. A filter shelf has a
   // Filters tab and a selection shelf an Items tab; when the new shelf does
-  // not have the tab, the switch opens its Info tab.
+  // not have the tab, the switch opens its Info tab. Every shelf has Notes,
+  // so Notes is always kept.
   const shelfRows = settingsShelfRows(allShelves)
   const tabSuffix = router.state.location.pathname
     .slice(`/settings/household/shelves/${shelfId}`.length)
@@ -51,7 +53,8 @@ function ShelfDetailLayoutInner() {
     const next = shelfRows.find((s) => s.id === nextId)
     const keepsTab =
       (tabSuffix === '/filters' && next?.type === 'filter') ||
-      (tabSuffix === '/items' && next?.type === 'selection')
+      (tabSuffix === '/items' && next?.type === 'selection') ||
+      tabSuffix === '/notes'
     guard.switchTo(
       `/settings/household/shelves/${nextId}${keepsTab ? tabSuffix : ''}`,
     )
@@ -108,7 +111,8 @@ function ShelfDetailLayoutInner() {
         // Row 2: the tabs, the same row as the item page (design guide,
         // *Patterns › Detail Page Top Bar*). Until 2026-12-07 they were
         // icon links at the end of row 1. A filter shelf has Filters, a
-        // selection shelf Items, a system shelf only Info.
+        // selection shelf Items. Every shelf type has Notes, so a system
+        // shelf has Info and Notes (notes descriptions plan PR A).
         tabs={
           <DetailTabs label={t('settings.shelves.tabsLabel')}>
             <DetailTab
@@ -149,6 +153,18 @@ function ShelfDetailLayoutInner() {
                 }
               />
             )}
+            <DetailTab
+              to="/settings/household/shelves/$shelfId/notes"
+              params={{ shelfId }}
+              icon={StickyNote}
+              label={t('settings.shelves.tabs.notes')}
+              onClick={(e) =>
+                guard.onTabClick(
+                  e,
+                  `/settings/household/shelves/${shelfId}/notes`,
+                )
+              }
+            />
           </DetailTabs>
         }
       >

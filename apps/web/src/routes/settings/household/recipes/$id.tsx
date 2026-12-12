@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, useRouter } from '@tanstack/react-router'
-import { ChefHat, Info, ListTodo } from 'lucide-react'
+import { ChefHat, Info, ListTodo, StickyNote } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DetailTab, DetailTabs } from '@/components/shared/DetailTabs'
 import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
@@ -89,6 +89,17 @@ function RecipeDetailLayoutInner() {
               label={t('settings.recipes.tabs.items')}
               onClick={(e) =>
                 guard.onTabClick(e, `/settings/household/recipes/${id}/items`)
+              }
+            />
+            {/* The recipe's note at every location (notes descriptions
+                plan PR A). A note saves on its own. */}
+            <DetailTab
+              to="/settings/household/recipes/$id/notes"
+              params={{ id }}
+              icon={StickyNote}
+              label={t('settings.recipes.tabs.notes')}
+              onClick={(e) =>
+                guard.onTabClick(e, `/settings/household/recipes/${id}/notes`)
               }
             />
           </DetailTabs>
