@@ -1,0 +1,400 @@
+import { icons } from 'lucide-react'
+import { describe, expect, it } from 'vitest'
+import {
+  BUILT_IN_NUTRIENTS,
+  checkLinks,
+  linkHost,
+  NAME_LANGUAGES,
+} from '@/types'
+import { FILL_ITEMS, FILL_TAG_TYPES, FILL_TAGS } from '../catalogNameFillPairs'
+import { templateUnits } from '../units'
+import {
+  emergencySources,
+  TEMPLATE_TAG_ICONS,
+  templateItems,
+  templateTags,
+  templateTagTypes,
+  templateVendors,
+} from '.'
+
+// The template data: v1 (design docs/features/items/2026-11-28-catalog-name-i18n-design.md,
+// *The template data*, decisions D19 to D27, appendices B to D) and the v2
+// content rules (catalog templates design
+// docs/global/catalog-templates/2026-12-10-catalog-templates-design.md,
+// sections 6.2, 6.3, 6.6 and 10.3; emergency supplies addendum 4.7; plan PR
+// T1a, tasks T1a.4 and T1a.7).
+
+const kinds = {
+  tagTypes: templateTagTypes,
+  tags: templateTags,
+  items: templateItems,
+  vendors: templateVendors,
+} as const
+
+function duplicates(values: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const repeated = new Set<string>()
+  for (const value of values) {
+    if (seen.has(value)) repeated.add(value)
+    seen.add(value)
+  }
+  return [...repeated]
+}
+
+describe('template data', () => {
+  it('has 2 tag types, 27 tags, 125 items and 47 stores', () => {
+    expect(templateTagTypes).toHaveLength(2)
+    expect(templateTags).toHaveLength(27)
+    expect(templateItems).toHaveLength(125)
+    expect(templateVendors).toHaveLength(47)
+  })
+
+  // Design 6.2: never change the names of the v1 rows in place. The one-time
+  // fill keeps their names (`catalogNameFillPairs.ts`); a household that took
+  // a v1 row matches the v2 row by name. (The v1 stores are not all kept:
+  // design 6.6.2 left five out.)
+  it('keeps every v1 tag type, tag and item name pair', () => {
+    const pairsOf = (rows: readonly { names: { en: string; tw: string } }[]) =>
+      new Set(rows.map((row) => `${row.names.en} | ${row.names.tw}`))
+    for (const [list, rows] of [
+      [FILL_TAG_TYPES, templateTagTypes],
+      [FILL_TAGS, templateTags],
+      [FILL_ITEMS, templateItems],
+    ] as const) {
+      const now = pairsOf(rows)
+      const lost = list
+        .map(([en, tw]) => `${en} | ${tw}`)
+        .filter((pair) => !now.has(pair))
+      expect(lost).toEqual([])
+    }
+  })
+
+  it('gives every row both names, not blank', () => {
+    const rows = [
+      ...Object.values(kinds).flat(),
+      ...Object.values(emergencySources),
+    ]
+    const blank = rows.flatMap((row) =>
+      NAME_LANGUAGES.filter((lang) => row.names[lang].trim() === '').map(
+        (lang) => `${JSON.stringify(row.names)} ${lang}`,
+      ),
+    )
+    expect(blank).toEqual([])
+  })
+
+  for (const [kind, rows] of Object.entries(kinds)) {
+    it(`has unique keys among the ${kind}`, () => {
+      expect(duplicates(rows.map((row) => row.key))).toEqual([])
+    })
+
+    // The one-time fill matches whole names. Two rows of one kind with the same
+    // name in one language would make that match ambiguous.
+    for (const lang of NAME_LANGUAGES) {
+      it(`has no two ${kind} with the same ${lang} name (case-insensitive)`, () => {
+        const names = rows.map((row) => row.names[lang].trim().toLowerCase())
+        expect(duplicates(names)).toEqual([])
+      })
+    }
+  }
+
+  it('names a real tag in every tagKeys entry', () => {
+    const tagKeys = new Set(templateTags.map((tag) => tag.key))
+    const missing = templateItems.flatMap((item) =>
+      item.tagKeys
+        .filter((key) => !tagKeys.has(key))
+        .map((key) => `${item.key} → ${key}`),
+    )
+    expect(missing).toEqual([])
+  })
+
+  // Types cannot check parentKey: it points into the same array it is typed from.
+  it('names a real tag in every parentKey and a real tag type in every typeKey', () => {
+    const tagKeys = new Set(templateTags.map((tag) => tag.key))
+    const typeKeys = new Set(templateTagTypes.map((type) => type.key))
+    const missing = templateTags.flatMap((tag) => [
+      ...(typeKeys.has(tag.typeKey)
+        ? []
+        : [`${tag.key} typeKey ${tag.typeKey}`]),
+      ...(tag.parentKey !== undefined && !tagKeys.has(tag.parentKey)
+        ? [`${tag.key} parentKey ${tag.parentKey}`]
+        : []),
+    ])
+    expect(missing).toEqual([])
+  })
+
+  it('names a unit of the unit table in every unit field', () => {
+    const unitKeys = new Set<string>(templateUnits.map((unit) => unit.key))
+    const missing = templateItems.flatMap((item) =>
+      [item.packageUnit, item.measurementUnit]
+        .filter((key): key is NonNullable<typeof key> => key !== undefined)
+        .filter((key) => !unitKeys.has(key))
+        .map((key) => `${item.key} → ${key}`),
+    )
+    expect(missing).toEqual([])
+  })
+
+  // The rule ItemForm enforces (ItemForm.tsx:422-424): an amount per package and
+  // a target in the measurement unit both need a measurement unit.
+  it('gives a measurement unit to every item with an amount per package or a measurement target', () => {
+    const broken = templateItems
+      .filter(
+        (item) =>
+          (item.amountPerPackage !== undefined ||
+            item.targetUnit === 'measurement') &&
+          item.measurementUnit === undefined,
+      )
+      .map((item) => item.key)
+    expect(broken).toEqual([])
+  })
+
+  // Onboarding sets a measurement item's target to one package, which is
+  // `amountPerPackage` in the measurement unit (decision D25). Without an
+  // amount there is no size of one package to use. An amount of 0 is as bad
+  // as none: ItemForm treats both as missing (`!amountPerPackage`), and
+  // onboarding's `?? 1` does not catch 0, so the target would be 0.
+  it('gives an amount per package above 0 to every item counted in the measurement unit', () => {
+    const broken = templateItems
+      .filter(
+        (item) =>
+          item.targetUnit === 'measurement' &&
+          !((item.amountPerPackage ?? 0) > 0),
+      )
+      .map((item) => item.key)
+    expect(broken).toEqual([])
+  })
+
+  it('gives a consume amount above 0 to every item', () => {
+    const broken = templateItems
+      .filter((item) => !(item.consumeAmount > 0))
+      .map((item) => item.key)
+    expect(broken).toEqual([])
+  })
+
+  // Decision D21: 75% alcohol has 500 mL a bottle and is consumed 0.25 bottle
+  // at a time. No other item with a measurement unit is consumed by the package.
+  it('consumes alcohol-75 by the package, the only such item with a measurement unit', () => {
+    const byPackage = templateItems
+      .filter(
+        (item) =>
+          item.measurementUnit !== undefined && item.targetUnit === 'package',
+      )
+      .map((item) => item.key)
+    expect(byPackage).toEqual(['alcohol-75'])
+  })
+})
+
+// Design 6.6.2 and the owner's rule (design 6.1, Q4, Q17, Q24): stores left
+// out. A name (either language, any case) or a link host that matches one of
+// these fails. A household may still add such a store itself.
+const LEFT_OUT_STORES = [
+  { names: ['shopee', '蝦皮'], hosts: ['shopee.tw', 'shopee.com'] },
+  { names: ['rt-mart', '大潤發'], hosts: ['rt-mart.com.tw'] },
+  { names: ['carrefour', '家樂福'], hosts: ['carrefour.com.tw'] },
+  { names: ['wellcome', '頂好'], hosts: [] },
+  { names: ['jasons'], hosts: [] },
+  { names: ['watsons', '屈臣氏'], hosts: ['watsons.com.tw'] },
+  {
+    names: ["city'super", 'city super', 'citysuper'],
+    hosts: ['citysuper.com.tw'],
+  },
+  { names: ['croissants de france', '可頌坊'], hosts: [] },
+  { names: ['原麥山丘'], hosts: [] },
+  { names: ['不二家'], hosts: [] },
+  { names: ['胖達人'], hosts: [] },
+] as const
+
+// The 14 stores kept from template v1 use the brand's own writing (design
+// 6.6.1; owner decision 2026-12-12). This list changed ON PURPOSE from the v1
+// names (Poya, Nitori, Cosmed, 7-Eleven, Momo, PChome, Lopia, I-Mei Food
+// 義美食品, IKEA): a change here is a decision, not a fix.
+const KEPT_STORE_NAMES: Record<string, { en: string; tw: string }> = {
+  costco: { en: 'Costco', tw: '好市多' },
+  'px-mart': { en: 'PX Mart', tw: '全聯福利中心' },
+  'simple-mart': { en: 'Simple Mart', tw: '美廉社' },
+  'i-mei': { en: 'I-Mei', tw: '義美' },
+  lopia: { en: 'LOPIA', tw: 'LOPIA' },
+  'mia-cbon': { en: "Mia C'bon", tw: "Mia C'bon" },
+  poya: { en: 'POYA', tw: '寶雅' },
+  nitori: { en: 'NITORI', tw: '宜得利家居' },
+  ikea: { en: 'IKEA', tw: 'IKEA宜家家居' },
+  cosmed: { en: 'COSMED', tw: '康是美' },
+  'family-mart': { en: 'FamilyMart', tw: '全家便利商店' },
+  '7-eleven': { en: '7-ELEVEN', tw: '統一超商 7-ELEVEN' },
+  momo: { en: 'momo', tw: 'momo購物網' },
+  pchome: { en: 'PChome 24h', tw: 'PChome 24h購物' },
+}
+
+describe('template v2 content rules (T1a.4)', () => {
+  it("keeps the 14 v1 stores, under the brand's own names", () => {
+    const now = Object.fromEntries(
+      templateVendors
+        .filter((vendor) => vendor.key in KEPT_STORE_NAMES)
+        .map((vendor) => [vendor.key, vendor.names]),
+    )
+    expect(now).toEqual(KEPT_STORE_NAMES)
+  })
+
+  it('has no store of the "left out" list, by name or by link', () => {
+    const found = templateVendors.flatMap((vendor) => {
+      const names = NAME_LANGUAGES.map((lang) =>
+        vendor.names[lang].toLowerCase(),
+      )
+      const hosts = vendor.links.map((link) => linkHost(link.url) ?? '')
+      return LEFT_OUT_STORES.filter(
+        (out) =>
+          out.names.some((name) => names.some((n) => n.includes(name))) ||
+          out.hosts.some((host) =>
+            hosts.some((h) => h === host || h.endsWith(`.${host}`)),
+          ),
+      ).map((out) => `${vendor.key} is ${out.names[0]}`)
+    })
+    expect(found).toEqual([])
+  })
+
+  it('gives every store link a vendor kind, and passes the link rules', () => {
+    const broken = templateVendors.flatMap((vendor) => {
+      const missingKind = vendor.links
+        .filter((link) => !link.kind)
+        .map((link) => `${vendor.key} ${link.url}: no kind`)
+      const { links, problems } = checkLinks(vendor.links, {
+        entity: 'vendor',
+      })
+      return [
+        ...missingKind,
+        ...problems.map((p) => `${vendor.key} ${p.url}: ${p.reason}`),
+        // A repeated URL is dropped without a problem: count it too
+        ...(links.length === vendor.links.length
+          ? []
+          : [`${vendor.key}: a repeated URL`]),
+      ]
+    })
+    expect(broken).toEqual([])
+  })
+
+  it('passes the link rules on every item link', () => {
+    const broken = templateItems.flatMap((item) => {
+      const { links, problems } = checkLinks(item.links, { entity: 'item' })
+      return [
+        ...problems.map((p) => `${item.key} ${p.url}: ${p.reason}`),
+        ...(links.length === (item.links ?? []).length
+          ? []
+          : [`${item.key}: a repeated URL`]),
+      ]
+    })
+    expect(broken).toEqual([])
+  })
+
+  it('names a real store in every fixedVendorKeys entry', () => {
+    const keys = new Set(templateVendors.map((vendor) => vendor.key))
+    const missing = templateItems.flatMap((item) =>
+      (item.fixedVendorKeys ?? [])
+        .filter((key) => !keys.has(key))
+        .map((key) => `${item.key} → ${key}`),
+    )
+    expect(missing).toEqual([])
+  })
+
+  // Design 6.3: no guesses. A nutrient amount needs the page that shows it.
+  it('gives every nutrient amount a built-in nutrient key and an https source', () => {
+    const builtIn = new Set(BUILT_IN_NUTRIENTS.map((nutrient) => nutrient.key))
+    const broken = templateItems.flatMap((item) =>
+      Object.entries(item.nutrients ?? {}).flatMap(([key, amount]) => [
+        ...(builtIn.has(key) ? [] : [`${item.key} ${key}: not a built-in key`]),
+        ...(amount?.source?.startsWith('https://')
+          ? []
+          : [`${item.key} ${key}: no https source`]),
+      ]),
+    )
+    expect(broken).toEqual([])
+  })
+
+  // Design 10.3.4: the amount is per 100 g AS SOLD. Raw brown rice has 3.6 g
+  // fibre (FDC 169703); cooked has 1.6 g and would get no fibre link.
+  it('gives raw brown rice 3.6 g fibre per 100 g, as sold', () => {
+    const rice = templateItems.find((item) => item.key === 'brown-rice')
+    expect(rice?.nutrients?.['dietary-fibre']).toEqual({
+      amount: 3.6,
+      unit: 'g',
+      basis: '100g',
+      source: 'https://fdc.nal.usda.gov/food-details/169703/nutrients',
+    })
+  })
+
+  // Owner answer Q51: a built-in category may carry an icon from one list
+  it('names a real lucide icon in every entry of the icon list', () => {
+    const pascal = (name: string) =>
+      name.replace(/(^|-)([a-z0-9])/g, (_m, _dash, c: string) =>
+        c.toUpperCase(),
+      )
+    const missing = TEMPLATE_TAG_ICONS.filter(
+      (name) => !Object.keys(icons).includes(pascal(name)),
+    )
+    expect(missing).toEqual([])
+  })
+
+  it('gives template tags only icons of the list', () => {
+    const allowed = new Set<string>(TEMPLATE_TAG_ICONS)
+    const broken = templateTags
+      .filter((tag) => tag.icon !== undefined && !allowed.has(tag.icon))
+      .map((tag) => `${tag.key} → ${tag.icon}`)
+    expect(broken).toEqual([])
+  })
+})
+
+// Addendum 4.7. No emergency rows yet (the T1b emergency batch adds them),
+// so today these run over zero rows. Each was proved by adding a broken row
+// to the data (the PR lists the mutations).
+describe('template v2 emergency rules (T1a.7)', () => {
+  const emergencyRows = templateItems.filter((item) => item.emergency)
+
+  it('gives every emergency entry at least one known source', () => {
+    const known = Object.keys(emergencySources)
+    const broken = emergencyRows
+      .filter((item) => {
+        const sources = item.emergency?.sources ?? []
+        return (
+          sources.length === 0 || sources.some((key) => !known.includes(key))
+        )
+      })
+      .map((item) => item.key)
+    expect(broken).toEqual([])
+  })
+
+  // A news report about a product (Kuma's kit) is not an amount
+  it('never rests an amount only on kuma-news', () => {
+    const broken = emergencyRows
+      .filter((item) => {
+        const packs = Object.values(item.emergency?.packs ?? {})
+        const hasAmount = packs.some(
+          (pack) =>
+            pack?.perPerson !== undefined ||
+            pack?.perPersonPerDay !== undefined,
+        )
+        const sources = item.emergency?.sources ?? []
+        return hasAmount && sources.every((key) => key === 'kuma-news')
+      })
+      .map((item) => item.key)
+    expect(broken).toEqual([])
+  })
+
+  // A tool is counted, not used up per day
+  it('gives a row that is not consumable no amount per day', () => {
+    const broken = emergencyRows
+      .filter(
+        (item) =>
+          item.consumable === false &&
+          Object.values(item.emergency?.packs ?? {}).some(
+            (pack) => pack?.perPersonPerDay !== undefined,
+          ),
+      )
+      .map((item) => item.key)
+    expect(broken).toEqual([])
+  })
+
+  it('gives every emergency source an https URL', () => {
+    const broken = Object.entries(emergencySources)
+      .filter(([, source]) => !source.url.startsWith('https://'))
+      .map(([key]) => key)
+    expect(broken).toEqual([])
+  })
+})

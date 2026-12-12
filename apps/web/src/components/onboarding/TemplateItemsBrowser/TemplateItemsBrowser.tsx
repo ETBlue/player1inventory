@@ -6,14 +6,11 @@ import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
-import {
-  type TemplateTag,
-  templateItems,
-  templateTags,
-  templateTagTypes,
-} from '@/data/template'
+import { templateTags, templateTagTypes } from '@/data/template/tags'
+import type { TemplateItem, TemplateTag } from '@/data/template/types'
 import { convertDetectedLanguage } from '@/lib/language'
 import { buildDepthFirstTagList } from '@/lib/tagUtils'
+import { useTemplate } from '@/lib/templateLoader'
 import {
   type Item,
   namesInclude,
@@ -37,6 +34,9 @@ function buildMockTag(templateTag: TemplateTag, resolvedName: string): Tag {
       : {}),
   }
 }
+
+// No rows while the template loads (`lib/templateLoader.ts`)
+const NO_ITEMS: readonly TemplateItem[] = []
 
 function buildMockTagType(key: string, name: string, color: TagColor): TagType {
   return { id: key, name, color }
@@ -67,6 +67,8 @@ export function TemplateItemsBrowser({
   // i18n.changeLanguage on mount, so the names would not follow a later
   // language change, and a list that only shows names would write the language.
   const language = convertDetectedLanguage(i18n.language ?? 'en')
+  // The items load on demand; the list is empty for that moment
+  const templateItems = useTemplate()?.templateItems ?? NO_ITEMS
 
   // Unified filter state: tagTypeId → selected tag ids
   const [filterState, setFilterState] = useState<Record<string, string[]>>({})
@@ -125,7 +127,7 @@ export function TemplateItemsBrowser({
         createdAt: new Date(0),
         updatedAt: new Date(0),
       })),
-    [],
+    [templateItems],
   )
 
   // ---------------------------------------------------------------------------
@@ -158,7 +160,7 @@ export function TemplateItemsBrowser({
 
       return true
     })
-  }, [search, filterState])
+  }, [templateItems, search, filterState])
 
   // ---------------------------------------------------------------------------
   // Selection handlers

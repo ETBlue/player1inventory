@@ -3,6 +3,9 @@
 //
 // A row written before catalog names had two languages holds one name. The
 // one-time fill gives it the second language when the name is a template name.
+// The names are a FROZEN copy of the template of 2026-11-29
+// (`data/catalogNameFillPairs.ts`), not the live template: template v2 adds
+// rows, drops stores and loads on demand (catalog templates plan PR T1a).
 // Two places run that fill, and both read the lists built here:
 // - the Postgres migration (PR 2, task S.2) holds a frozen copy, printed once by
 //   `catalogNameFillSql()` (see apps/web/scripts/print-catalog-name-fill.ts);
@@ -19,11 +22,12 @@
 //   have no single TW name, so they are left out of `unitsEnToTw` (D20).
 
 import {
-  templateItems,
-  templateTags,
-  templateTagTypes,
-  templateVendors,
-} from '@/data/template'
+  FILL_ITEMS,
+  FILL_TAG_TYPES,
+  FILL_TAGS,
+  FILL_VENDORS,
+  type FrozenPair,
+} from '@/data/catalogNameFillPairs'
 import { templateUnits } from '@/data/units'
 import type { LocalizedNames } from '@/types'
 
@@ -58,6 +62,10 @@ function pairsOf(
   return rows.map((row) => ({ en: row.names.en, tw: row.names.tw })).sort(byEn)
 }
 
+function frozen(pairs: readonly FrozenPair[]): FillPair[] {
+  return pairs.map(([en, tw]) => ({ en, tw })).sort(byEn)
+}
+
 export function catalogNameFill(): CatalogNameFill {
   const units = pairsOf(templateUnits)
   const enCount = new Map<string, number>()
@@ -65,10 +73,10 @@ export function catalogNameFill(): CatalogNameFill {
     enCount.set(key(unit.en), (enCount.get(key(unit.en)) ?? 0) + 1)
   }
   return {
-    tagTypes: pairsOf(templateTagTypes),
-    tags: pairsOf(templateTags),
-    items: pairsOf(templateItems),
-    vendors: pairsOf(templateVendors),
+    tagTypes: frozen(FILL_TAG_TYPES),
+    tags: frozen(FILL_TAGS),
+    items: frozen(FILL_ITEMS),
+    vendors: frozen(FILL_VENDORS),
     unitsTwToEn: units,
     unitsEnToTw: units.filter((unit) => enCount.get(key(unit.en)) === 1),
   }

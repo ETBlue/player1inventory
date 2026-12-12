@@ -32,11 +32,11 @@ describe('TemplateSuggestions stories smoke tests', () => {
     expect(options.map((o) => o.textContent)).toContain('冷凍 · Frozen')
   })
 
-  it('VendorSameName shows "IKEA" once', async () => {
+  it('VendorSameName shows "LOPIA" once', async () => {
     const { container } = render(<VendorSameName />)
     await VendorSameName.play?.({ canvasElement: container } as never)
     const options = await screen.findAllByRole('option')
-    expect(options.map((o) => o.textContent)).toEqual(['IKEA'])
+    expect(options.map((o) => o.textContent)).toEqual(['LOPIA'])
   })
 
   it('ReadOnly is a plain read-only text field', () => {

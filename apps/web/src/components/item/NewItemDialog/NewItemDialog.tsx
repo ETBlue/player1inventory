@@ -63,6 +63,7 @@ import {
   withNameFieldText,
 } from '@/lib/nameField'
 import { pressOnEnter } from '@/lib/submitShortcut'
+import { useTemplate } from '@/lib/templateLoader'
 import {
   suggest,
   suggestionText,
@@ -324,9 +325,12 @@ export function NewItemDialog({
   // Create row: it needs `canEditCatalog` (not for a household member) and
   // a name no item has. A template with the name of an item the household
   // already has is left out: that item is in the list above.
+  // The item templates load on demand (`lib/templateLoader.ts`): this starts
+  // the load and renders the list again once they are in
+  const template = useTemplate()
   const templateRows = useMemo(
     () =>
-      showCreate
+      showCreate && template
         ? suggest('item', query).filter(
             (entry) =>
               !allItems.some((item) =>
@@ -336,7 +340,7 @@ export function NewItemDialog({
               ),
           )
         : [],
-    [showCreate, query, allItems],
+    [showCreate, query, allItems, template],
   )
   // The sections feed Create only (design T14): an editor sees them while
   // Create is possible or before anything is typed. A household member

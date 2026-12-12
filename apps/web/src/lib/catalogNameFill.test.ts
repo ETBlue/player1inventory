@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   type CatalogNameFill,
@@ -192,5 +195,22 @@ describe('catalogNameFillSql', () => {
 
   it("doubles a ' inside a name", () => {
     expect(sql).toContain("  ('Mia C''bon', 'Mia C''bon')")
+  })
+
+  // The migration holds a printed copy of the four name lists and the unit
+  // lists. The fill reads a frozen copy (`data/catalogNameFillPairs.ts`),
+  // not the live template (catalog templates plan PR T1a). If either side
+  // changes, the Dexie v23 upgrade and the migration fill different names.
+  it('prints every list exactly as the catalog names migration holds it', () => {
+    const migration = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../../server/prisma/migrations/20261130000000_add_catalog_names/migration.sql',
+      ),
+      'utf8',
+    )
+    for (const block of sql.split('\n\n')) {
+      expect(migration, block.split('\n')[0]).toContain(block)
+    }
   })
 })

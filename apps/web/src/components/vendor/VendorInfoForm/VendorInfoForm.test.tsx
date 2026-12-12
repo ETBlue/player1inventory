@@ -175,9 +175,9 @@ describe('VendorInfoForm template fill (F.6)', () => {
       <VendorInfoForm vendor={bigStore} onSave={vi.fn()} templateSuggestions />,
     )
     await pick(user, 'cos', 'Costco · 好市多')
-    const box = await pick(user, 'carre', 'Carrefour · 家樂福')
+    const box = await pick(user, 'santa', 'Santa Cruz · 聖德科斯')
 
-    expect(box).toHaveValue('Carrefour')
+    expect(box).toHaveValue('Santa Cruz')
     expect(screen.getByText('Was: Big store')).toBeInTheDocument()
   })
 
