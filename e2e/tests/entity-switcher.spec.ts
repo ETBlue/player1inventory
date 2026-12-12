@@ -558,6 +558,7 @@ test.describe('household settings pages on a phone', () => {
       'Vendors',
       'Recipes',
       'Tags',
+      'Missing names',
       ...(cloud ? ['Activity'] : []),
     ])
 
