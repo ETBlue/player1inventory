@@ -11,6 +11,7 @@ import { NoteCard } from '@/components/notes/NoteCard'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import type { PlaceNote } from '@/hooks/useLocationNotes'
 import { inertAfter } from '@/lib/inertAfter'
+import { hasAboutContent, type NoteAboutContent } from '@/lib/noteAbout'
 import { isComposingKey } from '@/lib/submitShortcut'
 import { cn } from '@/lib/utils'
 
@@ -19,6 +20,8 @@ export interface NotesPanelEntry {
   key: string
   heading: ReactNode
   note?: PlaceNote | undefined
+  /** The place's description and links (`NoteAbout`), shown above the note. */
+  about?: NoteAboutContent | undefined
   onSave?: (text: string, baseUpdatedAt: Date | null) => Promise<void>
 }
 
@@ -59,8 +62,9 @@ export interface NotesPanelProps {
  * closes it. Focus goes to the panel when it opens, and back to the button
  * when Escape or a click on the dimmed page closes it.
  *
- * A viewer sees only the places that have a note, and one line that says
- * they cannot change them.
+ * A viewer sees only the places that have a note or something in `about`
+ * (a description, a link; notes descriptions design P7), and, when a note
+ * shows, one line that says they cannot change it.
  */
 export function NotesPanel({
   id,
@@ -79,7 +83,12 @@ export function NotesPanel({
   // The room from the top of the panel to the bottom of `<main>`, in px.
   // `undefined` until measured (jsdom measures 0, so it stays undefined).
   const [room, setRoom] = useState<number | undefined>(undefined)
-  const shown = canEdit ? entries : entries.filter((e) => e.note)
+  const shown = canEdit
+    ? entries
+    : entries.filter((e) => e.note || hasAboutContent(e.about))
+  // "You can read this note, but not change it." only when a note shows: a
+  // description alone is not a note, and nobody at a location can change it
+  const showsNote = shown.some((e) => e.note)
   const overlay = placement === 'overlay'
 
   useEffect(() => {
@@ -145,11 +154,12 @@ export function NotesPanel({
           key={entry.key}
           heading={entry.heading}
           note={entry.note}
+          about={entry.about}
           canEdit={canEdit}
           {...(entry.onSave ? { onSave: entry.onSave } : {})}
         />
       ))}
-      {showReadOnlyNote && (
+      {showReadOnlyNote && showsNote && (
         <ReadOnlyNote text={t('notes.readOnly')} className="px-0 py-0" />
       )}
     </section>

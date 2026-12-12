@@ -9,6 +9,12 @@ export interface NotesButtonProps {
   canEdit: boolean
   /** A note shows in the panel this button opens. */
   hasNote: boolean
+  /**
+   * A description or a link shows in the panel (notes descriptions design
+   * P7). It only makes the button show for a viewer: the icon, its name and
+   * the dot still follow `hasNote` (P8).
+   */
+  hasAbout?: boolean
   /** A shown note changed since this device last opened it (`lib/noteSeen.ts`). */
   isNew: boolean
   expanded: boolean
@@ -30,8 +36,10 @@ export interface NotesButtonProps {
  * The notes icon button (notes design L10, 10.2 and 10.7).
  *
  * Who sees it: a location participant or organizer always, so they can add
- * the first note; a viewer only when a note exists. So it renders nothing for
- * a viewer with no note. The dot says a shown note is new on this device; the
+ * the first note; a viewer only when a note, a description or a link shows in
+ * the panel (`hasAbout`, since notes descriptions PR B). So it renders nothing
+ * for a viewer with nothing to read. A description alone keeps the icon
+ * empty ("Notes, empty"): the filled icon means a note (owner, Q4). The dot says a shown note is new on this device; the
  * label says it too ("Notes, new"), and the dot itself is hidden from screen
  * readers.
  *
@@ -43,6 +51,7 @@ export interface NotesButtonProps {
 export function NotesButton({
   canEdit,
   hasNote,
+  hasAbout = false,
   isNew,
   expanded,
   controlsId,
@@ -53,7 +62,7 @@ export function NotesButton({
   className,
 }: NotesButtonProps) {
   const { t } = useTranslation()
-  if (!canEdit && !hasNote) return null
+  if (!canEdit && !hasNote && !hasAbout) return null
   // `isNew` needs a shown note, so "empty" and "new" never meet
   const state = !hasNote ? 'Empty' : isNew ? 'New' : ''
   const label =
