@@ -117,6 +117,11 @@ function OnboardingRedirect() {
   return null
 }
 
+/** `/settings` and every page below it */
+function isSettingsPath(pathname: string): boolean {
+  return pathname === '/settings' || pathname.startsWith('/settings/')
+}
+
 function RootComponent() {
   // Global navigation tracking for all pages
   useNavigationTracker()
@@ -135,7 +140,15 @@ function RootComponent() {
     // docs/global/pwa/2026-12-10-client-version-check-design.md, D8).
     <ClientTooOldGate>
       <ActiveLocationProvider>
-        <OnboardingRedirect />
+        {/*
+          Not mounted on a Settings page: its `useItems()` would keep a
+          `PantryData` query active there, and a "Clear & import" restore's
+          read-again would then refetch it for a location the clear just
+          deleted, which refused the whole import (measured in the T2 cloud
+          run of `settings/import-households.spec.ts`). The redirect never
+          fires on a Settings page anyway (`shouldRedirectToOnboarding`).
+        */}
+        {!isSettingsPath(pathname) && <OnboardingRedirect />}
         {/*
         CloudAuthGuard stays gated off in E2E test mode: it calls useAuth(),
         which needs ClerkProvider context the E2E cloud tree does not render,
