@@ -100,4 +100,24 @@ describe('NotesButton', () => {
     expect(screen.getByRole('button')).toHaveAttribute('aria-controls', 'panel')
     expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'true')
   })
+
+  it('location viewer sees the button when only a description shows, and the icon stays empty', () => {
+    // Given a viewer, no note, but a description in the panel
+    render(
+      <NotesButton
+        canEdit={false}
+        hasNote={false}
+        hasAbout
+        isNew={false}
+        expanded={false}
+        controlsId="panel"
+        onClick={vi.fn()}
+      />,
+    )
+    // Then the button shows, and it still says "empty": the filled icon
+    // means a note (owner, Q4)
+    const button = screen.getByRole('button', { name: 'Notes, empty' })
+    expect(button).toHaveAttribute('data-note-state', 'empty')
+    expect(button.querySelector('svg')).not.toHaveClass('fill-current')
+  })
 })

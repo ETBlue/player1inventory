@@ -18,7 +18,7 @@ import {
   warmUpLiveSocket,
 } from '../helpers/liveSocket'
 import { seedLocalFixture } from '../helpers/localSeed'
-import { readRows } from '../helpers/locationSeed'
+import { readRows, seedRows } from '../helpers/locationSeed'
 import { newUserContext } from '../helpers/userContext'
 import { NotesPanel } from '../pages/NotesPanel'
 import { makeGql } from '../utils/cloud'
@@ -39,7 +39,10 @@ import { makeGql } from '../utils/cloud'
 // | 6 | cloud: another person's change shows the dot, live, and opening clears it |
 // | 7 | cloud: a location viewer reads the note and has no Edit |
 // | 7b | cloud: a note at a location this browser never opened makes the delete confirms say "Its notes are deleted too." (gap G7) |
-// | 8, 9 | axe, light and dark, 390 x 844: the panel, a card mark, a recipe card note, the checkout dialog |
+// | 8, 9 | axe, light and dark, 390 x 844: the panel, a card mark, a recipe card note, the checkout dialog, and (PR B) a cart page panel with a description and links |
+// | 10 | PR B: the cart page notes show the vendor's description and links; a link opens in a new tab |
+// | 11 | PR B: the Cooking recipe card notes show the recipe's description |
+// | 12 | PR B, cloud: a location viewer with no note sees the button and the vendor's description |
 //
 // Every note is read back from the BACKEND (IndexedDB or GraphQL), because a
 // note shows on the page before its write lands too.
@@ -155,6 +158,60 @@ async function seed(
   return baseURL === CLOUD_WEB_URL
     ? seedCloudFixture(request, FIXTURE)
     : seedLocalFixture(page, FIXTURE)
+}
+
+// What the household wrote about the places (notes descriptions PR B):
+// written straight to IndexedDB in local mode, through GraphQL in cloud.
+const HOME_DESCRIPTION = 'The kitchen and the hall cupboard.'
+const COSTCO_DESCRIPTION = 'Bring the membership card.'
+const COSTCO_SHOP = 'https://www.costco.com.tw/'
+const COSTCO_LINKS = [
+  { url: COSTCO_SHOP, kind: 'online-shop' },
+  {
+    url: 'https://www.costco.com.tw/flyer',
+    kind: 'website',
+    title: 'Weekly flyer',
+  },
+]
+const CURRY_DESCRIPTION = 'Use the mild curry blocks.'
+
+async function writeDescriptions(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+  ids: Record<string, string>,
+) {
+  if (baseURL === CLOUD_WEB_URL) {
+    const gql = makeGql(request)
+    await gql(
+      `mutation ($id: ID!, $d: String) { updateLocation(id: $id, input: { description: $d }) { id } }`,
+      { id: ids.HOME, d: HOME_DESCRIPTION },
+    )
+    await gql(
+      `mutation ($id: ID!, $d: String, $l: [LinkInput!]) { updateVendor(id: $id, description: $d, links: $l) { id } }`,
+      { id: COSTCO, d: COSTCO_DESCRIPTION, l: COSTCO_LINKS },
+    )
+    await gql(
+      `mutation ($id: ID!, $d: String) { updateRecipe(id: $id, description: $d) { id } }`,
+      { id: CURRY, d: CURRY_DESCRIPTION },
+    )
+    return
+  }
+  const merge = async (
+    store: string,
+    id: string | undefined,
+    patch: Record<string, unknown>,
+  ) => {
+    const row = (await readRows(page, store)).find((r) => r.id === id)
+    if (!row) throw new Error(`no ${store} row ${id}`)
+    await seedRows(page, store, [{ ...row, ...patch }])
+  }
+  await merge('locations', ids.HOME, { description: HOME_DESCRIPTION })
+  await merge('vendors', COSTCO, {
+    description: COSTCO_DESCRIPTION,
+    links: COSTCO_LINKS,
+  })
+  await merge('recipes', CURRY, { description: CURRY_DESCRIPTION })
 }
 
 test.beforeEach(async ({ page, request, baseURL }) => {
@@ -672,6 +729,103 @@ test('user is told the notes go too when the only note is at a location they nev
   await expect(page.getByRole('alertdialog')).toContainText(DELETED_TOO)
 })
 
+test('user sees the vendor description and links in the cart page notes, and a link opens in a new tab', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given Costco has a description and two links, and My Home one too
+  const ids = await seed(page, request, baseURL)
+  await writeDescriptions(page, request, baseURL, ids)
+  const notes = new NotesPanel(page)
+
+  // When the user opens the notes on the Costco cart page
+  await page.goto(`/shopping/${COSTCO}`)
+  const panel = await notes.open()
+
+  // Then the location card shows My Home's description
+  await expect(notes.card(panel, 'Note for My Home')).toContainText(
+    HOME_DESCRIPTION,
+  )
+  // And the Costco card shows its description and its links
+  const card = notes.card(panel, 'Note for Costco at My Home')
+  await expect(card).toContainText(COSTCO_DESCRIPTION)
+  const links = card.getByRole('list', { name: 'Links of Costco' })
+  await expect(links.getByRole('listitem')).toHaveCount(2)
+  await expect(links).toContainText('Online shop')
+  await expect(links).toContainText('Weekly flyer')
+  // And the address is a real link that opens in a new tab (not followed)
+  const shop = links.getByRole('link', {
+    name: `${COSTCO_SHOP} (opens in a new tab)`,
+  })
+  await expect(shop).toHaveAttribute('href', COSTCO_SHOP)
+  await expect(shop).toHaveAttribute('target', '_blank')
+  await expect(shop).toHaveAttribute('rel', 'noopener noreferrer')
+  // And a description alone does not fill the notes icon
+  await expect(notes.button()).toHaveAttribute('data-note-state', 'empty')
+})
+
+test('user sees the recipe description on the Cooking recipe card notes', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  await writeDescriptions(page, request, baseURL, ids)
+  const notes = new NotesPanel(page)
+
+  await page.goto('/cooking')
+  const card = await notes.open(notes.recipeButton('Notes Curry'))
+  await expect(
+    notes.card(card, 'Note for Notes Curry at My Home'),
+  ).toContainText(CURRY_DESCRIPTION)
+})
+
+test('location viewer with no note sees the vendor description in the notes', async ({
+  page,
+  request,
+  baseURL,
+  browser,
+}) => {
+  test.skip(baseURL !== CLOUD_WEB_URL, 'roles: cloud only')
+  test.setTimeout(60_000)
+  // Given a viewer of My Home, no note anywhere, and Costco's description
+  const ids = await seed(page, request, baseURL)
+  await writeDescriptions(page, request, baseURL, ids)
+  const vic = `${E2E_SECOND_USER_ID}-notes`
+  await addHouseholdMember(request, {
+    ownerUserId: E2E_USER_ID,
+    memberUserId: vic,
+    householdRole: 'member',
+    locations: [{ locationId: ids.HOME as string, role: 'viewer' }],
+  })
+
+  const context = await newUserContext(browser, vic)
+  try {
+    const viewerPage = await context.newPage()
+    await viewerPage.goto(`/shopping/${COSTCO}`)
+    await expect(viewerPage.getByText('Notes Milk').first()).toBeVisible()
+    const notes = new NotesPanel(viewerPage)
+
+    // Then the viewer gets the button, still empty: a description is not
+    // a note
+    await expect(notes.button()).toHaveAttribute('data-note-state', 'empty')
+    const panel = await notes.open()
+    // And reads Costco's description and links, with no Add or Edit
+    const card = notes.card(panel, 'Note for Costco at My Home')
+    await expect(card).toContainText(COSTCO_DESCRIPTION)
+    await expect(card.getByRole('link').first()).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Add a note' })).toHaveCount(
+      0,
+    )
+    await expect(
+      panel.getByText('You can read this note, but not change it.'),
+    ).toHaveCount(0)
+  } finally {
+    await context.close()
+  }
+})
+
 for (const theme of ['light', 'dark'] as const) {
   test(`user can use the notes without accessibility violations (${theme})`, async ({
     page,
@@ -685,7 +839,7 @@ for (const theme of ['light', 'dark'] as const) {
         localStorage.setItem('theme-preference', 'dark'),
       )
     }
-    await seed(page, request, baseURL)
+    const ids = await seed(page, request, baseURL)
     const notes = new NotesPanel(page)
 
     // The Pantry list with the panel open and a note in it
@@ -709,6 +863,15 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/cooking')
     const card = await notes.open(notes.recipeButton('Notes Curry'))
     await notes.write(card, 'Note for Notes Curry at My Home', 'Big pot')
+    await scanPage(page)
+
+    // (PR B) The cart page panel with the location's and the vendor's
+    // descriptions and the vendor's links
+    await writeDescriptions(page, request, baseURL, ids)
+    await page.goto(`/shopping/${COSTCO}`)
+    panel = await notes.open()
+    await expect(panel.getByText(COSTCO_DESCRIPTION)).toBeVisible()
+    await expect(panel.getByRole('link').first()).toBeVisible()
     await scanPage(page)
 
     // The checkout dialog with the cart note

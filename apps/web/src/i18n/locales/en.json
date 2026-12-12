@@ -1520,7 +1520,13 @@
     "hasNote": "Has a note",
     "deletedToo": "Its notes are deleted too.",
     "count": "{{count}} / 1000",
-    "tooLong": "At most 1000 characters. Please shorten it to save."
+    "tooLong": "At most 1000 characters. Please shorten it to save.",
+    "about": {
+      "description": "Description",
+      "showMore": "Show more",
+      "showLess": "Show less",
+      "linksOf": "Links of {{name}}"
+    }
   },
   "links": {
     "label": "Links",

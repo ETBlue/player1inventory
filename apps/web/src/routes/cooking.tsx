@@ -44,11 +44,16 @@ import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
-import { NotesPlaces, useNotesPanel } from '@/hooks/useNotesPanel'
+import {
+  NotesPlaces,
+  useLocationNotesPlace,
+  useNotesPanel,
+} from '@/hooks/useNotesPanel'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useConsumeRecipes, useRecipes } from '@/hooks/useRecipes'
 import { compareRowsByName, rowNameIncludes } from '@/lib/catalogNameRows'
 import { namesOrLegacy } from '@/lib/catalogRows'
+import { aboutOf } from '@/lib/noteAbout'
 import {
   getCurrentQuantity,
   isEmptyStock,
@@ -110,12 +115,8 @@ function CookingPage() {
   const locationName = useActiveLocationName()
   // The location note (notes design 10.3): the button in row 1, the panel in
   // the header's note slot
-  const notes = useNotesPanel([
-    {
-      target: { kind: 'location' },
-      heading: <NoteHeading target={{ kind: 'location' }} />,
-    },
-  ])
+  const locationPlace = useLocationNotesPlace()
+  const notes = useNotesPanel([locationPlace])
   const displayName = useDisplayName()
   const language = useAppLanguage()
   // Creating a recipe is a catalog write: not for a household member
@@ -617,6 +618,7 @@ function CookingPage() {
                   name={displayName(recipe)}
                 />
               ),
+              about: aboutOf(recipe, displayName(recipe)),
             },
           ]}
           options={{

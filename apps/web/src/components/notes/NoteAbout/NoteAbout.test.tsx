@@ -1,0 +1,98 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { NoteAbout } from './NoteAbout'
+
+const LONG =
+  'The shelf above the sink.\nHeavy jars on the left.\nLight boxes on the right.\nWipe it on Sundays.'
+
+// jsdom has no layout, so every element measures 0. The fold is measured
+// (`scrollHeight > clientHeight`), so these tests set the two values.
+function measureAs(scrollHeight: number, clientHeight: number) {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(
+    scrollHeight,
+  )
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(
+    clientHeight,
+  )
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('NoteAbout', () => {
+  it('renders nothing with no description and no links', () => {
+    const { container } = render(
+      <NoteAbout
+        about={{ placeName: 'Costco', description: '  ', links: [] }}
+      />,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('renders nothing with no about block at all', () => {
+    const { container } = render(<NoteAbout about={undefined} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('user sees a long description folded at 3 lines, and can open and close it', async () => {
+    // Given a description longer than 3 lines
+    measureAs(120, 60)
+    render(<NoteAbout about={{ placeName: 'Top shelf', description: LONG }} />)
+
+    // Then it is folded, with Show more
+    const text = screen.getByText(/The shelf above the sink/)
+    expect(text).toHaveClass('line-clamp-3')
+    const more = screen.getByRole('button', { name: 'Show more' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(more).toHaveAttribute('aria-controls', text.id)
+
+    // When the user opens it
+    const user = userEvent.setup()
+    await user.click(more)
+
+    // Then the whole text shows, and the button says Show less
+    expect(text).not.toHaveClass('line-clamp-3')
+    const less = screen.getByRole('button', { name: 'Show less' })
+    expect(less).toHaveAttribute('aria-expanded', 'true')
+
+    // When the user closes it again, it is folded
+    await user.click(less)
+    expect(text).toHaveClass('line-clamp-3')
+  })
+
+  it('a short description has no Show more button', () => {
+    measureAs(40, 40)
+    render(
+      <NoteAbout
+        about={{ placeName: 'Costco', description: 'Bring the card.' }}
+      />,
+    )
+    expect(screen.getByText('Bring the card.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
+
+  it('shows the label "Description" above the text, and keeps the line breaks', () => {
+    render(<NoteAbout about={{ placeName: 'Top shelf', description: LONG }} />)
+    expect(screen.getByText('Description')).toBeInTheDocument()
+    expect(screen.getByText(/The shelf above the sink/)).toHaveClass(
+      'whitespace-pre-wrap',
+    )
+  })
+
+  it('links with no description show the links and no "Description" label', () => {
+    render(
+      <NoteAbout
+        about={{
+          placeName: 'Costco',
+          links: [{ url: 'https://www.costco.com.tw/', kind: 'online-shop' }],
+        }}
+      />,
+    )
+    expect(
+      screen.getByRole('list', { name: 'Links of Costco' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Description')).toBeNull()
+  })
+})

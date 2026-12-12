@@ -302,16 +302,30 @@ the panel.
 - **Card marks**: the group cards (`GroupCard` `mark`, `ShelfList` `getMark`) and the cart
   cards (`VendorCartCard` `mark`) show `NoteMark` when the place has a note at THIS location
   (`useNotedTargets`). A note of another location never marks a card here (T17).
+- **Descriptions and links in the panel** (notes descriptions PR B, design
+  `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, P1 to P12; this
+  reverses notes decision D9). Each `NotesPlace` takes an optional `about` (`aboutOf(row,
+  name)`, `lib/noteAbout.ts`), and `NoteCard` shows it above the note (`NoteAbout`: the
+  label "Description", the text folded at 3 lines with Show more, and a vendor's links as
+  real links, `LinkList`). Every top bar panel gets its location place from
+  `useLocationNotesPlace()`, which carries the ACTIVE location's description. The cart page
+  and the Pantry vendor view pass the vendor (description and links), the shelf and recipe
+  views their row, the Cooking card its recipe. The "none" groups (`vendor:none`,
+  `shelf:none`, `recipe:none`) pass nothing (P4). Pantry, Shopping and Cooking still show
+  no description OUTSIDE the panel (list, group and cart cards are unchanged), and the
+  checkout confirm shows the cart note only (P12).
 - **Who**: `useActiveLocationRights().canEditHere` writes; a viewer reads and sees the
-  button only with a note. The panel says `notes.readOnly` only for a KNOWN viewer
-  (`isViewerHere`), never while the roles load or for a person with no role.
+  button when a note OR a description or link shows (`hasAbout`, P7). The panel says
+  `notes.readOnly` only for a KNOWN viewer (`isViewerHere`) and only when a note shows
+  (a description is not a note), never while the roles load or for a person with no role.
 - **A location switch closes the panel** and drops every draft (review of PR 7). The panel
   remembers the location it was opened at (`openAt`), is keyed by it, and every save is
   bound to it, so a draft typed at Home is never saved at Cabin.
 - **Empty and filled** (owner request 2026-12-10): `NotesButton` shows an outline
   `StickyNote` and adds "empty" to its name (`notes.buttonEmpty`, `notes.buttonForEmpty`)
   when `hasNote` is false, and a filled one (`fill-current`) when a note shows in its
-  panel. `data-note-state` is `empty` or `filled`. `NoteMark` is always the filled icon;
+  panel. `data-note-state` is `empty` or `filled`. A description or a link alone keeps the
+  icon empty and adds no dot (owner, Q4 of 2026-12-12). `NoteMark` is always the filled icon;
   a card with no note has no mark. The "new" dot is a separate mark on the corner. Design
   guide *Patterns › Notes*.
 - **The dot**: `lib/noteSeen.ts` (`notes-seen` in `localStorage`, per device). A note is

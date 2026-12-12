@@ -287,6 +287,127 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
     expect(within(panel).queryByText('Curry at home')).toBeNull()
   })
 
+  it("user sees the shelf description in the Pantry shelf view, and not another shelf's", async () => {
+    // Given two shelves with different descriptions
+    // (Pantry is first in the shelf order, so "the first shelf" is never
+    // the page's)
+    const milk = await stockItem('Milk')
+    const pantry = await createShelf({
+      name: 'Pantry',
+      type: 'selection',
+      order: 0,
+      itemIds: [],
+    })
+    const fridge = await createShelf({
+      name: 'Fridge',
+      type: 'selection',
+      order: 1,
+      itemIds: [milk.id],
+    })
+    await db.shelves.update(fridge.id, { description: 'Top shelf is cold.' })
+    await db.shelves.update(pantry.id, { description: 'Dry food only.' })
+    renderAt(`/?groupBy=shelf&id=${fridge.id}`)
+
+    // When the user opens the notes of the Fridge view
+    const { panel } = await openNotes()
+    const card = within(panel).getByRole('article', {
+      name: 'Note for Fridge at My Home',
+    })
+
+    // Then the Fridge card shows its own description only
+    expect(card).toHaveTextContent('Top shelf is cold.')
+    expect(within(panel).queryByText('Dry food only.')).toBeNull()
+  })
+
+  it('user sees no shelf description in the Unsorted view', async () => {
+    await stockItem('Rice')
+    const fridge = await createShelf({
+      name: 'Fridge',
+      type: 'selection',
+      order: 0,
+      itemIds: [],
+    })
+    await db.shelves.update(fridge.id, { description: 'Top shelf is cold.' })
+    renderAt('/?groupBy=shelf&id=unsorted')
+
+    const { panel } = await openNotes()
+    expect(
+      within(panel).getByRole('heading', {
+        name: 'Note for unsorted items at My Home',
+      }),
+    ).toBeInTheDocument()
+    expect(within(panel).queryByText('Top shelf is cold.')).toBeNull()
+  })
+
+  it("user sees the recipe description in the Pantry recipe view, and not another recipe's", async () => {
+    // (Apple pie first by name and by creation, so "the first recipe"
+    // is never the page's)
+    const rice = await stockItem('Rice')
+    const pie = await createRecipe({ name: 'Apple pie', items: [] })
+    const curry = await createRecipe({
+      name: 'Curry',
+      items: [{ itemId: rice.id, defaultAmount: 1 }],
+    })
+    await db.recipes.update(curry.id, { description: 'Mild blocks only.' })
+    await db.recipes.update(pie.id, { description: 'Use the big pot.' })
+    renderAt(`/?groupBy=recipe&id=${curry.id}`)
+
+    const { panel } = await openNotes()
+    const card = within(panel).getByRole('article', {
+      name: 'Note for Curry at My Home',
+    })
+    expect(card).toHaveTextContent('Mild blocks only.')
+    expect(within(panel).queryByText('Use the big pot.')).toBeNull()
+  })
+
+  it('user sees the vendor description and links in the Pantry vendor view', async () => {
+    const costco = await createVendor('Costco', HOME, {
+      links: [{ url: 'https://www.costco.com.tw/', kind: 'store-list' }],
+    })
+    await db.vendors.update(costco.id, { description: 'Bring the card.' })
+    await stockItem('Milk', { vendorIds: [costco.id] })
+    renderAt(`/?groupBy=vendor&id=${costco.id}`)
+
+    const { panel } = await openNotes()
+    const card = within(panel).getByRole('article', {
+      name: 'Note for Costco at My Home',
+    })
+    expect(card).toHaveTextContent('Bring the card.')
+    expect(
+      within(card).getByRole('link', { name: /costco\.com\.tw/ }),
+    ).toHaveAttribute('target', '_blank')
+  })
+
+  it('user sees the location description on the Pantry list notes', async () => {
+    await db.locations.update(HOME, { description: 'Kitchen and hall.' })
+    await db.locations.update(cabinId, { description: 'The shed.' })
+    await stockItem('Milk')
+    renderAt('/')
+
+    const { panel } = await openNotes()
+    expect(
+      within(panel).getByRole('article', { name: 'Note for My Home' }),
+    ).toHaveTextContent('Kitchen and hall.')
+    expect(within(panel).queryByText('The shed.')).toBeNull()
+  })
+
+  it('location viewer sees the notes button when only the location has a description', async () => {
+    // Given a viewer at My Home, no note anywhere, and a location description
+    asLocationRole('viewer')
+    await db.locations.update(HOME, { description: 'Kitchen and hall.' })
+    await stockItem('Milk')
+    renderAt('/')
+
+    // Then the button shows, still "empty" (a description is not a note)
+    const button = await screen.findByRole(
+      'button',
+      { name: 'Notes, empty' },
+      APP_LOAD_WAIT,
+    )
+    expect(button).toHaveAttribute('data-note-state', 'empty')
+    expect(button).not.toHaveAttribute('data-notes-new')
+  })
+
   it('user sees a note mark only on the group cards with a note at this location', async () => {
     // Given Costco with a note here, Aldi with a note only at Cabin, and the
     // No vendor group with a note here

@@ -6,7 +6,9 @@ description: The notes panel, the "new" dot and the card mark on Pantry, Shoppin
 A **note** is a short message for the people at one location: about the location
 itself, or about one vendor, shelf or recipe there. Notes show only where people act
 (Pantry, Shopping, Cooking), never on a Settings page. Design:
-`docs/global/notes/2026-12-07-notes-design.md`, sections 10.2 to 10.7.
+`docs/global/notes/2026-12-07-notes-design.md`, sections 10.2 to 10.7. Since 2026-12-12 the
+panel also shows each place's description and a vendor's links
+(`docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`).
 
 ## The notes button
 
@@ -16,7 +18,7 @@ settings link stays the last control of the row.
 | Who | Sees the button |
 |---|---|
 | a location participant or organizer (local mode: always) | always, to add the first note |
-| a location viewer | only when a note applies to the page |
+| a location viewer | only when a note applies to the page, or a place of the panel has a description or a link (since 2026-12-12) |
 
 - Its name is **Notes**, or **Notes, new** when a shown note changed since this device
   last opened it, or **Notes, empty** when no note shows in its panel. On a Cooking
@@ -28,7 +30,8 @@ settings link stays the last control of the row.
   is the shape, not a colour, and the name says it too ("empty"). The top bar button
   counts every note its panel shows (the location note, plus the vendor, shelf or recipe
   note of the page); a recipe card button counts that recipe's note. Only notes of the
-  active location count.
+  active location count. **A description or a link is not a note**: alone, it keeps the
+  icon an outline, the name "empty", and adds no dot (owner decision 2026-12-12).
 - **The dot** is a small filled circle on the button's corner, separate from the
   filled icon: it says "new", the fill says "has a note". It is hidden from screen
   readers; the button's name says "new" instead. It is per device (`localStorage`,
@@ -47,6 +50,27 @@ settings link stays the last control of the row.
   a vendor, shelf or recipe note).
 - Each note shows its heading, the text as written (line breaks kept, long words wrap),
   and who wrote it and when ("Ana, 3 hours ago"; local mode: "Updated 3 hours ago").
+- **What the household wrote about the place** (since 2026-12-12) shows between the
+  heading and the note. It is the place's description, under a small muted label
+  **Description** so nobody takes it for the note, and for a vendor its links:
+
+  | Card | Shows |
+  |---|---|
+  | the location note | the location's description |
+  | a vendor note (a cart page, the Pantry vendor view) | the vendor's description, then its links |
+  | a shelf or recipe note (the Pantry views, a Cooking recipe card) | the shelf's or recipe's description |
+  | a "none" note (No vendor, Unsorted, Not added to recipe) | nothing: a "none" group has no row |
+
+  - A description longer than 3 lines is folded at 3 lines, with **Show more** /
+    **Show less** (a button with `aria-expanded`). The note itself is never folded.
+  - Each link is two lines: its custom title or its kind ("Online shop"), then the address
+    as a real link that opens in a new tab, the same as a read-only link on the vendor's
+    Info tab. The list is named "Links of Costco".
+  - An empty description shows nothing: no label, no "No description" line.
+  - Nobody edits a description in the panel. It is edited on the Settings page of that
+    place. A change shows in an open panel at once (a live update).
+  - Descriptions still show nowhere else on Pantry, Shopping and Cooking: not on list,
+    group or cart cards, and not in the checkout confirm.
 - **The heading names the location**, as stored (no capital letters added): "Note for
   My Home", "Note for Costco at My Home", "Note for items with no vendor at My Home". TW:
   「My Home的便條」, 「在My Home給Costco的便條」. Never "here" (see
@@ -78,7 +102,9 @@ main area (a list item) pushes the content down.**
 - Switching the location closes the panel, and a draft is dropped: a note typed for one
   location is never saved at another.
 - A viewer reads only, and the panel says "You can read this note, but not change it."
-  The line does not show while the roles load.
+  The line does not show while the roles load, and not when the panel shows only
+  descriptions (a description is not a note). A viewer sees a card when its place has a
+  note or a description.
 - When someone else changed the note while the person was typing, the save is refused,
   the person's text stays in the field, and the panel shows the new note above it with
   "Someone changed this note. Check it and save again."

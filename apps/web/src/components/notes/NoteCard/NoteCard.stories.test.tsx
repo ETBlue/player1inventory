@@ -10,6 +10,7 @@ const {
   DeletedAuthor,
   LocalMode,
   LongNote,
+  WithDescription,
 } = composeStories(stories)
 
 describe('NoteCard stories smoke tests', () => {
@@ -53,5 +54,16 @@ describe('NoteCard stories smoke tests', () => {
   it('LongNote wraps', () => {
     render(<LongNote />)
     expect(screen.getByText(/Keep the shelf tidy/)).toHaveClass('break-words')
+  })
+
+  it('WithDescription shows the description and the links above the note', () => {
+    render(<WithDescription />)
+    const description = screen.getByText(/membership card/)
+    const note = screen.getByText('Check the rice before Sunday.')
+    expect(
+      description.compareDocumentPosition(note) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(screen.getAllByRole('link')).toHaveLength(3)
   })
 })

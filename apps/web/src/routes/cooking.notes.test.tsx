@@ -194,4 +194,31 @@ describe('Cooking notes', APP_TEST_TIMEOUT, () => {
     expect(within(panel).getByText('Kitchen note')).toBeInTheDocument()
     expect(screen.queryByText('Not in a recipe note')).toBeNull()
   })
+
+  it("user sees the recipe description on the Cooking recipe card notes, and not another recipe's", async () => {
+    // Given Curry and Soup with different descriptions
+    const { rice, curry } = await seed()
+    const soup = await createRecipe({
+      name: 'Soup',
+      items: [{ itemId: rice.id, defaultAmount: 1 }],
+    })
+    await db.recipes.update(curry.id, { description: 'Mild blocks only.' })
+    await db.recipes.update(soup.id, { description: 'Soup needs salt.' })
+    renderCooking()
+
+    // When the user opens Curry's notes
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: /^Notes for Curry/ },
+        APP_LOAD_WAIT,
+      ),
+    )
+    const panel = screen.getByRole('region', { name: 'Notes for Curry' })
+
+    // Then Curry's description shows, not Soup's
+    expect(within(panel).getByText('Mild blocks only.')).toBeInTheDocument()
+    expect(within(panel).queryByText('Soup needs salt.')).toBeNull()
+  })
 })

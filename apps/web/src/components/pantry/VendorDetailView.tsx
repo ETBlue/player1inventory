@@ -23,7 +23,7 @@ import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
-import { useNotesPanel } from '@/hooks/useNotesPanel'
+import { useLocationNotesPlace, useNotesPanel } from '@/hooks/useNotesPanel'
 import { usePantryBulkEdit } from '@/hooks/usePantryBulkEdit'
 import { usePantryVendorGroups } from '@/hooks/usePantryGroups'
 import { useRecipes } from '@/hooks/useRecipes'
@@ -34,6 +34,7 @@ import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { useVendors } from '@/hooks/useVendors'
 import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { pantrySwitcherGroups } from '@/lib/entitySwitcherGroups'
+import { aboutOf } from '@/lib/noteAbout'
 import { isInactive } from '@/lib/quantityUtils'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
 import { noteTargetOfGroup, type PantryItem, type Recipe } from '@/types'
@@ -289,11 +290,9 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   // ('unsorted') maps to the vendor:none note (L3, T13), so the vendor one is
   // the same note as the No vendor cart's.
   const narrowTarget = noteTargetOfGroup('vendor', vendorId)
+  const locationPlace = useLocationNotesPlace()
   const notes = useNotesPanel([
-    {
-      target: { kind: 'location' },
-      heading: <NoteHeading target={{ kind: 'location' }} />,
-    },
+    locationPlace,
     {
       target: narrowTarget,
       heading: (
@@ -306,6 +305,8 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
           }
         />
       ),
+      // The vendor's description and links; none for "No vendor" (P4)
+      about: vendor ? aboutOf(vendor, displayName(vendor)) : undefined,
     },
   ])
 

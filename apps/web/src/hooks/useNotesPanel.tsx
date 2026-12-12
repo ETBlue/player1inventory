@@ -8,8 +8,14 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { NoteHeading } from '@/components/notes/NoteHeading'
 import { NotesButton } from '@/components/notes/NotesButton'
 import { NotesPanel } from '@/components/notes/NotesPanel'
+import {
+  aboutOf,
+  hasAboutContent,
+  type NoteAboutContent,
+} from '@/lib/noteAbout'
 import { isNoteUnseen, markNotesSeen } from '@/lib/noteSeen'
 import { type NoteTarget, noteTargetKey } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
@@ -25,6 +31,12 @@ export interface NotesPlace {
   target: NoteTarget
   /** The card heading (`NoteHeading`). */
   heading: ReactNode
+  /**
+   * The place's description and, for a vendor, its links (notes
+   * descriptions design P1 to P4, P9). The page fills it from the row it
+   * already reads (`aboutOf(row, name)`); none for a "none" group.
+   */
+  about?: NoteAboutContent | undefined
 }
 
 export interface NotesPanelOptions {
@@ -44,7 +56,7 @@ export interface NotesPanelOptions {
 }
 
 export interface NotesPanelParts {
-  /** The notes button, or `null` (a viewer with no note here). */
+  /** The notes button, or `null` (a viewer with nothing to read). */
   button: ReactNode
   /** The open panel, or `null` while it is closed. */
   panel: ReactNode
@@ -58,7 +70,10 @@ export interface NotesPanelParts {
  * - The places are listed in order: the location note first.
  * - Who: `useActiveLocationRights().canEditHere` (participant or organizer;
  *   local mode: always) writes; a viewer reads, and sees the button only when
- *   one of these places has a note.
+ *   one of these places has a note, a description or a link (`hasAbout`,
+ *   notes descriptions design P7).
+ * - The filled icon and the dot are about NOTES only (P8, owner Q4): a
+ *   description has no author and no time.
  * - The dot: a shown note this device has not shown since it changed
  *   (`lib/noteSeen.ts`). Opening the panel marks the shown notes seen, also
  *   when one changes while it is open (a live update); a save marks the saved
@@ -94,6 +109,7 @@ export function useNotesPanel(
     .map((e) => e.note)
     .filter((n): n is PlaceNote => n !== undefined)
   const isNew = shown.some((n) => isNoteUnseen(activeLocationId, n))
+  const hasAbout = places.some((place) => hasAboutContent(place.about))
   // One string for "which note versions are shown", for the effect below
   const shownSignature = entries
     .map((e) => (e.note ? `${e.key}@${e.note.updatedAt.toISOString()}` : ''))
@@ -129,6 +145,7 @@ export function useNotesPanel(
       ref={buttonRef}
       canEdit={canEditHere}
       hasNote={shown.length > 0}
+      hasAbout={hasAbout}
       isNew={isNew && !open}
       expanded={open}
       controlsId={panelId}
@@ -158,12 +175,27 @@ export function useNotesPanel(
           key: e.key,
           heading: e.place.heading,
           note: e.note,
+          about: e.place.about,
           onSave: saveFor(openAt, e.place.target),
         }))}
       />
     ) : null
 
   return { button, panel, open }
+}
+
+/**
+ * The location place every top bar panel lists first: the heading "Note for
+ * {location}" and the ACTIVE location's description (notes descriptions
+ * design P2, owner Q3). The location name is shown as stored.
+ */
+export function useLocationNotesPlace(): NotesPlace {
+  const { activeLocation } = useActiveLocation()
+  return {
+    target: { kind: 'location' },
+    heading: <NoteHeading target={{ kind: 'location' }} />,
+    about: aboutOf(activeLocation, activeLocation?.name ?? ''),
+  }
 }
 
 /**

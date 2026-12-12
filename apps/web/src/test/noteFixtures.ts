@@ -1,4 +1,5 @@
 import type { PlaceNote } from '@/hooks/useLocationNotes'
+import type { NoteAboutContent } from '@/lib/noteAbout'
 
 // Demo notes for the note component stories and tests (notes plan task 7.2).
 // Shared here because a `.stories.tsx` must not export a fixture.
@@ -42,4 +43,25 @@ export const longNote: PlaceNote = {
   text: `${'Keep the shelf tidy. '.repeat(47)}${'x'.repeat(13)}`,
   updatedAt: hoursAgo(5),
   updatedBy: { name: 'Ana', deleted: false, isMe: false },
+}
+
+/** The location's description (notes descriptions PR B). */
+export const homeAbout: NoteAboutContent = {
+  placeName: 'Home',
+  description: 'The kitchen and the hall cupboard.',
+}
+
+/** A vendor's description and three links (notes descriptions PR B). */
+export const costcoAbout: NoteAboutContent = {
+  placeName: 'Costco',
+  description: 'Bring the membership card. Parking is easier before 10 am.',
+  links: [
+    { url: 'https://www.costco.com.tw/', kind: 'online-shop' },
+    { url: 'https://www.costco.com.tw/store-finder', kind: 'store-list' },
+    {
+      url: 'https://www.costco.com.tw/flyer',
+      kind: 'website',
+      title: 'Weekly flyer',
+    },
+  ],
 }

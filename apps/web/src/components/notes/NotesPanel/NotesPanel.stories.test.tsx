@@ -3,8 +3,16 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './NotesPanel.stories'
 
-const { NoNoteParticipant, OneNote, TwoNotes, Viewer, LongNote, InList } =
-  composeStories(stories)
+const {
+  NoNoteParticipant,
+  OneNote,
+  TwoNotes,
+  WithDescriptions,
+  ViewerDescriptionOnly,
+  Viewer,
+  LongNote,
+  InList,
+} = composeStories(stories)
 
 describe('NotesPanel stories smoke tests', () => {
   it('NoNoteParticipant is a Notes region with Add a note', () => {
@@ -55,5 +63,24 @@ describe('NotesPanel stories smoke tests', () => {
     expect(screen.getByText('Apples').closest('ul')).not.toHaveAttribute(
       'inert',
     )
+  })
+
+  it('WithDescriptions shows the location and vendor descriptions and the links', () => {
+    render(<WithDescriptions />)
+    expect(screen.getByText(/hall cupboard/)).toBeInTheDocument()
+    expect(screen.getByText(/membership card/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('list', { name: 'Links of Costco' }),
+    ).toBeInTheDocument()
+  })
+
+  it('ViewerDescriptionOnly shows the vendor card with no read-only line', () => {
+    render(<ViewerDescriptionOnly />)
+    expect(
+      screen.getByRole('heading', { name: 'Note for Costco at Home' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('You can read this note, but not change it.'),
+    ).toBeNull()
   })
 })

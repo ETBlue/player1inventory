@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { fn } from 'storybook/test'
 import {
+  costcoAbout,
   deletedAuthorNote,
   localNote,
   locationNote,
@@ -39,3 +40,12 @@ export const LocalMode: Story = { args: { note: localNote } }
 
 // A note at the 1000-character limit wraps
 export const LongNote: Story = { args: { note: longNote } }
+
+// A vendor note with the vendor's description and links above it
+export const WithDescription: Story = {
+  args: {
+    heading: 'Note for Costco at Home',
+    note: localNote,
+    about: costcoAbout,
+  },
+}

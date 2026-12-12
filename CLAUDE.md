@@ -424,7 +424,9 @@ descriptions) keeps the stored one on `replace`. Notes go through the location r
 Info tabs of item, vendor, recipe, shelf and tag, the tag type edit dialog. The page's own
 Save sends it in the same mutation, only when it changed; over 1000 characters Save is off.
 The Settings lists show it as a muted line (`DescriptionLine`). Pantry, Shopping and Cooking
-show no description (D9). The item form field is `description` (it was `note`). Details:
+show descriptions only inside the notes panel (D9 reversed 2026-12-12, notes descriptions
+PR B: each note card shows its place's description, a vendor card also its links; a
+description alone does not fill the notes icon). The item form field is `description` (it was `note`). Details:
 `apps/web/src/routes/settings/CLAUDE.md`, *Descriptions*.
 
 **Web (notes PR 7).** The notes panel on Pantry, Shopping and Cooking (`components/notes/`,
