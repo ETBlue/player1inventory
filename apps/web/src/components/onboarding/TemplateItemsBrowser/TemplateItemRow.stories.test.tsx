@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './TemplateItemRow.stories'
 
-const { Unchecked, Checked } = composeStories(stories)
+const { Unchecked, Checked, AlreadyAdded } = composeStories(stories)
 
 describe('TemplateItemRow stories smoke tests', () => {
   describe('Unchecked', () => {
@@ -19,6 +19,14 @@ describe('TemplateItemRow stories smoke tests', () => {
       expect(
         screen.getByRole('checkbox', { name: /remove rice/i }),
       ).toBeChecked()
+    })
+  })
+
+  describe('AlreadyAdded', () => {
+    it('renders "Already added" and a checkbox that cannot be picked', () => {
+      render(<AlreadyAdded />)
+      expect(screen.getByText('Already added')).toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: /rice/i })).toBeDisabled()
     })
   })
 })

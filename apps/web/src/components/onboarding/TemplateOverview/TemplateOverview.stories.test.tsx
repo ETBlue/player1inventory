@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './TemplateOverview.stories'
 
-const { NothingSelected, SomeSelected, Loading, WithError } =
+const { NothingSelected, SomeSelected, Loading, WithError, AsAddFromTemplate } =
   composeStories(stories)
 
 describe('TemplateOverview stories smoke tests', () => {
@@ -36,6 +36,17 @@ describe('TemplateOverview stories smoke tests', () => {
     it('renders the error message', () => {
       render(<WithError />)
       expect(screen.getByText(/something went wrong/i)).toBeInTheDocument()
+    })
+  })
+
+  describe('AsAddFromTemplate', () => {
+    it('renders its title, the slot and Preview', () => {
+      render(<AsAddFromTemplate />)
+      expect(
+        screen.getByRole('heading', { name: 'Add from template' }),
+      ).toBeInTheDocument()
+      expect(screen.getByText('The stock box goes here')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /preview/i })).toBeEnabled()
     })
   })
 })

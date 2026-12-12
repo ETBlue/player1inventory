@@ -17,3 +17,6 @@ export default meta
 type Story = StoryObj<typeof OnboardingWelcome>
 
 export const Default: Story = {}
+
+/** A cloud household member: the template steps are skipped (Q23) */
+export const ManagersOnly: Story = { args: { managersOnly: true } }
