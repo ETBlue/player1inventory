@@ -672,8 +672,26 @@ Design 6.2 to 6.4.
 | Loader (T1a.3) | `lib/templateLoader.ts`: `loadTemplate()` (`import()`), `loadedTemplate()`, `useTemplate()`. Readers: onboarding (route, both browsers, `useOnboardingSetup`), `suggest` (item and store rows only once loaded). Static: `tags.ts` (`applyTemplate`, `templateTagCreate`, the tag suggestions). Guard: `lib/templateLoader.guard.test.ts`. Tests load the template once in `src/test/setup.ts` |
 | Content tests (T1a.4, T1a.7) | `data/template/template.test.ts` |
 | Match rule (T1a.5) | `lib/templateMatch.ts`, `templateMatchKey` |
-| Content (T1a.6) | 47 stores (design 6.6.1; HOLA and 特力屋 are two rows), 40 new produce rows, brown rice with two FDC amounts. 125 items in all. After the owner's review (2026-12-12): the 14 stores kept from v1 use the brand's own names (POYA, NITORI, COSMED, 7-ELEVEN, momo, PChome 24h, LOPIA, I-Mei 義美, IKEA宜家家居, 宜得利家居), and three stores got EN names (Funcom Supermarket, GAKUDEN Bakery, Cheese Duke). Renaming the vendor rows households already have is NOT in this PR: options in the PR |
+| Content (T1a.6) | 47 stores (design 6.6.1; HOLA and 特力屋 are two rows), 40 new produce rows, brown rice with two FDC amounts. 125 items in all. After the owner's review (2026-12-12): the 14 stores kept from v1 use the brand's own names (POYA, NITORI, COSMED, 7-ELEVEN, momo, PChome 24h, LOPIA, I-Mei 義美, IKEA宜家家居, 宜得利家居), and three stores got EN names (Funcom Supermarket, GAKUDEN Bakery, Cheese Duke). Renaming the vendor rows a household already has: a one-off script, below (owner decision 2026-12-12, option B) |
 | Category icons (Q51) | `TemplateTag.icon`, a union of the 39 names in `tagIcons.ts` (lucide kebab-case names); every template tag has one. Data only |
+
+**Renaming one household's store rows** (owner decision 2026-12-12, option B; no migration,
+no Dexie upgrade, no deploy: a person runs it by hand with the owner's consent).
+`apps/server/scripts/rename-template-vendors.ts`, with its rule and map in
+`apps/server/scripts/vendorRename.ts` (unit tests `vendorRename.test.ts`):
+
+| Step | Command (from the repo root) | What it does |
+|---|---|---|
+| Dry run | `VENDOR_RENAME_DATABASE_URL=<url> pnpm --filter server rename:vendors <householdId>` | Prints every row it would rename (id, old and new `names` and `name`) and every row it skips, with the reason (`no-match`, `two-stores`, `already-official`). Writes nothing |
+| Apply | the same, plus `--apply` | Writes all renames in ONE transaction, `names` and the mirror `name` together; prints the undo JSON and saves it as `apps/server/vendor-rename-<household>-<time>.json` |
+| Undo | the same, plus `--undo <file>` | Restores the old values, in one transaction, only on rows that still hold exactly what `--apply` wrote |
+
+The rule: trim and lower-case; a row matches a store when any language or the mirror is one
+of its spellings; a language holding anything else is never changed; an empty language
+gets the official name; a row matching two stores is skipped. The URL comes only from
+`VENDOR_RENAME_DATABASE_URL` (never `.env`); no message prints a URL or host. No activity
+row (`updateVendor` writes none) and no live event (open tabs refetch later). Local Dexie
+data is not covered.
 
 **Later, its own PR (Q51):** SHOWING the category icons (tags, filters, onboarding) and
 letting a person pick an icon for their own tag (the hand-picked set of 80 to 120 lucide
