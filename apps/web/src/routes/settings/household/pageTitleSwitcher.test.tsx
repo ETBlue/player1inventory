@@ -68,6 +68,7 @@ const PAGES = [
   ['/settings/household/vendors', 'Vendors'],
   ['/settings/household/recipes', 'Recipes'],
   ['/settings/household/tags', 'Tags'],
+  ['/settings/household/names', 'Missing names'],
 ] as const
 
 describe('household settings page title switcher', APP_TEST_TIMEOUT, () => {

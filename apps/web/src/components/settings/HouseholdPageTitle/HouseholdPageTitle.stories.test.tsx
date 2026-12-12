@@ -30,6 +30,7 @@ describe('HouseholdPageTitle stories smoke tests', () => {
       'Vendors',
       'Recipes',
       'Tags',
+      'Missing names',
     ])
     expect(screen.getByRole('option', { name: /Locations/ })).toHaveTextContent(
       '(current)',

@@ -1,6 +1,7 @@
 import {
   ChefHat,
   History,
+  Languages,
   type LucideIcon,
   MapPin,
   ShelvingUnit,
@@ -19,6 +20,7 @@ export type HouseholdSettingsPath =
   | '/settings/household/vendors'
   | '/settings/household/recipes'
   | '/settings/household/tags'
+  | '/settings/household/names'
   | '/settings/household/activity'
 
 export interface HouseholdSettingsPage {
@@ -37,6 +39,11 @@ export interface HouseholdSettingsPage {
   cloudOnly: boolean
   /** Shown only when `usePermissions().canReadActivity` is true. */
   readsActivity: boolean
+  /**
+   * The link shows the number of missing names (catalog templates plan PR
+   * T3), through `MissingNamesCount`.
+   */
+  countsMissingNames?: boolean
 }
 
 /**
@@ -47,7 +54,9 @@ export interface HouseholdSettingsPage {
  * - the mobile `/settings` accordion (`routes/settings/index.tsx`),
  * - the title switcher of these pages (`HouseholdPageTitle`, 2026-12-10).
  *
- * Members (households H5b task G.9) is second, cloud only. Activity (H6 task
+ * Members (households H5b task G.9) is second, cloud only. Missing names
+ * (catalog templates plan PR T3) comes after Tags, in both modes, with a
+ * count. Activity (H6 task
  * J.6) is last, cloud only, and only for `canReadActivity`. **Switch to…**
  * (H7 task L.4) is not a page, so it is not in this list.
  */
@@ -114,6 +123,16 @@ export const HOUSEHOLD_SETTINGS_PAGES: readonly HouseholdSettingsPage[] = [
     exact: false,
     cloudOnly: false,
     readsActivity: false,
+  },
+  {
+    to: '/settings/household/names',
+    labelKey: 'missingNames.title',
+    descriptionKey: 'missingNames.description',
+    icon: Languages,
+    exact: false,
+    cloudOnly: false,
+    readsActivity: false,
+    countsMissingNames: true,
   },
   {
     to: '/settings/household/activity',

@@ -168,7 +168,7 @@ describe('Settings page (/settings)', () => {
       expect(
         links.map((link) => [
           link.textContent?.match(
-            /^(General|Locations|Shelves|Vendors|Recipes|Tags)/,
+            /^(General|Locations|Shelves|Vendors|Recipes|Tags|Missing names)/,
           )?.[0],
           link.getAttribute('href'),
         ]),
@@ -179,6 +179,7 @@ describe('Settings page (/settings)', () => {
         ['Vendors', '/settings/household/vendors'],
         ['Recipes', '/settings/household/recipes'],
         ['Tags', '/settings/household/tags'],
+        ['Missing names', '/settings/household/names'],
       ])
     })
 
@@ -206,6 +207,7 @@ describe('Settings page (/settings)', () => {
         '/settings/household/vendors',
         '/settings/household/recipes',
         '/settings/household/tags',
+        '/settings/household/names',
       ])
       expect(
         within(region).getByRole('link', { name: /Members/ }),

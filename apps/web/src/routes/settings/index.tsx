@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { HouseholdSwitcher } from '@/components/household/HouseholdSwitcher'
 import { AccountLabel, AccountPanel } from '@/components/settings/AccountPanel'
 import { HouseholdLabel } from '@/components/settings/HouseholdLabel'
+import { MissingNamesCount } from '@/components/settings/MissingNamesCount'
 import { PreferencesPanel } from '@/components/settings/PreferencesPanel'
 import { SettingsNavCard } from '@/components/settings/SettingsNavCard'
 import { Toolbar } from '@/components/shared/Toolbar'
@@ -82,6 +83,9 @@ function SettingsAccordion() {
                   label={t(page.labelKey)}
                   description={t(page.descriptionKey)}
                   to={page.to}
+                  badge={
+                    page.countsMissingNames ? <MissingNamesCount /> : undefined
+                  }
                 />
               ))}
               {/* Ninth, **Switch to…** (households H7 task L.4). It opens
