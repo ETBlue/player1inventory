@@ -2705,11 +2705,14 @@ test.describe('links field a11y', () => {
         page.getByRole('link', { name: 'Open Wikidata' }),
       ).toBeVisible()
       await expect(
-        page.getByRole('textbox', { name: 'Title of link 1', exact: true }),
+        page.getByRole('textbox', {
+          name: 'Custom title of link 1',
+          exact: true,
+        }),
       ).toHaveValue('Whole milk, per 100 g')
       await page.getByRole('button', { name: 'Add link' }).click()
       await page
-        .getByRole('textbox', { name: 'Link 3', exact: true })
+        .getByRole('textbox', { name: 'URL of link 3', exact: true })
         .fill('http://example.com/')
       await expect(
         page.getByText('Enter a full address that starts with https://'),
@@ -2717,11 +2720,11 @@ test.describe('links field a11y', () => {
       // And link 2 set to Custom (plan PR L2d) with a title over 100
       // characters: the counter and the error show
       await page
-        .getByRole('combobox', { name: 'Kind of link 2', exact: true })
+        .getByRole('combobox', { name: 'Title of link 2', exact: true })
         .click()
       await page.getByRole('option', { name: 'Custom', exact: true }).click()
       await page
-        .getByRole('textbox', { name: 'Title of link 2', exact: true })
+        .getByRole('textbox', { name: 'Custom title of link 2', exact: true })
         .fill('a'.repeat(101))
       await expect(page.getByText('101 / 100')).toBeVisible()
       await expect(
@@ -2735,7 +2738,7 @@ test.describe('links field a11y', () => {
       // And the open item kind dropdown has none either (plan PR L2d). It is
       // a portal, so it is scanned on its own
       await page
-        .getByRole('combobox', { name: 'Kind of link 1', exact: true })
+        .getByRole('combobox', { name: 'Title of link 1', exact: true })
         .click()
       await expect(
         page.getByRole('option', { name: 'Custom', exact: true }),
@@ -2758,7 +2761,10 @@ test.describe('links field a11y', () => {
         page.getByRole('list', { name: 'Other links' }),
       ).toBeVisible()
       await expect(
-        page.getByRole('textbox', { name: 'Title of link 1', exact: true }),
+        page.getByRole('textbox', {
+          name: 'Custom title of link 1',
+          exact: true,
+        }),
       ).toHaveValue('Taiwan site')
       await expect(page.getByText('Coupons', { exact: true })).toBeVisible()
 
@@ -2768,7 +2774,7 @@ test.describe('links field a11y', () => {
 
       // And the open kind dropdown has none either (plan PR L2b). It is a
       // portal, so it is scanned on its own
-      await page.getByRole('combobox', { name: 'Kind of link 1' }).click()
+      await page.getByRole('combobox', { name: 'Title of link 1' }).click()
       await expect(
         page.getByRole('option', { name: 'Store list' }),
       ).toBeVisible()

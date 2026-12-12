@@ -4,14 +4,17 @@ import { withSteps } from './step'
 // The Links field of the item and vendor Info tabs
 // (apps/web/src/components/shared/LinksField/LinksField.tsx, catalog
 // templates plan PRs L2 and L2b). One `fieldset` with the legend "Links".
-// Each link is exactly two rows (plan PR L2d). Row 1: the kind dropdown, a
-// combobox named "Kind of link {n}" (vendor: Website, Online shop, Store
+// Each link is exactly two rows (plan PR L2d), and a thin line separates two
+// links. Edit mode: row 1 has the visible label "Title": the kind dropdown,
+// a combobox named "Title of link {n}" (vendor: Website, Online shop, Store
 // list; item: the source names and "Other site"; both: "Custom" last), and
 // a "Remove link {n}" button (trash icon). With Custom picked, a textbox
-// "Title of link {n}" shows in row 1, after the dropdown. Row 2: a textbox
-// named "Link {n}", and an "Open {name} in a new tab" icon link, named by the
-// title for a Custom link. "Add link" adds an empty row at the end and
-// focuses it.
+// "Custom title of link {n}" shows in row 1, after the dropdown. Row 2 has
+// the visible label "URL": a textbox named "URL of link {n}", and an
+// "Open {name} in a new tab" icon link, named by the title for a Custom link.
+// "Add link" adds an empty row at the end and focuses it. Read only (and the
+// "Other links"): row 1 is the title or the kind as text; row 2 is the
+// address as a real link named "{url} (opens in a new tab)".
 export type VendorLinkKind = 'Website' | 'Online shop' | 'Store list'
 export type LinkKindOption = VendorLinkKind | 'Custom' | (string & {})
 
@@ -29,14 +32,17 @@ export class LinksField {
   }
 
   getLinkInput(n: number): Locator {
-    // aria-label={t('links.address', { n })} (LinksField.tsx)
-    return this.page.getByRole('textbox', { name: `Link ${n}`, exact: true })
+    // <label for> with the sr-only text t('links.urlOf', { n }) (LinksField.tsx)
+    return this.page.getByRole('textbox', {
+      name: `URL of link ${n}`,
+      exact: true,
+    })
   }
 
   getTitleInput(n: number): Locator {
-    // aria-label={t('links.title', { n })} (LinksField.tsx)
+    // aria-label={t('links.customTitleOf', { n })} (LinksField.tsx)
     return this.page.getByRole('textbox', {
-      name: `Title of link ${n}`,
+      name: `Custom title of link ${n}`,
       exact: true,
     })
   }
@@ -55,9 +61,9 @@ export class LinksField {
   }
 
   getKindSelect(n: number): Locator {
-    // <SelectTrigger aria-label={t('links.kindOf', { n })}> (LinksField.tsx)
+    // <label for> the SelectTrigger, sr-only t('links.titleOf', { n }) (LinksField.tsx)
     return this.page.getByRole('combobox', {
-      name: `Kind of link ${n}`,
+      name: `Title of link ${n}`,
       exact: true,
     })
   }
