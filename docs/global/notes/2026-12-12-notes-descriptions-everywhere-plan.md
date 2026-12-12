@@ -33,7 +33,7 @@ UI) before and after screenshots in the scratchpad, with full paths.
 
 ## PR A: the Notes tab on the vendor, recipe and shelf pages
 
-**Status: ✅ built 2026-12-12 on `feature/notes-settings-tabs` (PR into `develop`, open).**
+**Status: ✅ built 2026-12-12 on `feature/notes-settings-tabs` (#625 into `develop`, open).**
 What changed from the tasks below: the E2E tests are in a new file,
 `e2e/tests/settings/notes-tabs.spec.ts` (in the cloud list), not in the three Settings spec
 files; and the route stories share one helper, `src/test/notesTabStory.tsx`.
