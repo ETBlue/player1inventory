@@ -13,8 +13,9 @@
 // website and the shop) is written once, as `website`: `checkLinks` drops a
 // repeated URL.
 //
-// Keys and names of the 14 stores kept from template v1 do not change, so a
-// household that took them in onboarding still matches by name.
+// The 14 stores kept from template v1 keep their keys. Their names are the
+// brand's own writing (design 6.6.1; owner decision 2026-12-12), so some
+// differ from v1 (Poya → POYA, 義美食品 → 義美). `template.test.ts` pins them.
 
 import type { TemplateVendor } from './types'
 
@@ -88,7 +89,7 @@ export const templateVendors: TemplateVendor[] = [
   },
   {
     key: 'lopia',
-    names: { en: 'Lopia', tw: 'Lopia' },
+    names: { en: 'LOPIA', tw: 'LOPIA' },
     kind: 'supermarket',
     links: [],
   },
@@ -106,10 +107,11 @@ export const templateVendors: TemplateVendor[] = [
     ],
   },
   {
-    // No EN name found: the brand writes only 楓康. Its only online shop is
-    // on Shopee, so it has no online-shop link (owner answer Q25).
+    // EN name: Funcom Supermarket (Wikipedia, "Funcom Supermarket"). Its
+    // only online shop is on Shopee, so it has no online-shop link (owner
+    // answer Q25).
     key: 'fengkang',
-    names: { en: '楓康超市', tw: '楓康超市' },
+    names: { en: 'Funcom Supermarket', tw: '楓康超市' },
     kind: 'supermarket',
     links: [
       { url: 'https://www.supermarket.com.tw', kind: 'website' },
@@ -134,7 +136,7 @@ export const templateVendors: TemplateVendor[] = [
   // Convenience stores
   {
     key: '7-eleven',
-    names: { en: '7-Eleven', tw: '7-ELEVEN' },
+    names: { en: '7-ELEVEN', tw: '統一超商 7-ELEVEN' },
     kind: 'convenience',
     links: [
       { url: 'https://www.7-11.com.tw', kind: 'website' },
@@ -176,7 +178,7 @@ export const templateVendors: TemplateVendor[] = [
   // Drugstores
   {
     key: 'cosmed',
-    names: { en: 'Cosmed', tw: '康是美' },
+    names: { en: 'COSMED', tw: '康是美' },
     kind: 'drugstore',
     links: [
       { url: 'https://www.cosmed.com.tw', kind: 'website' },
@@ -185,7 +187,7 @@ export const templateVendors: TemplateVendor[] = [
   },
   {
     key: 'poya',
-    names: { en: 'Poya', tw: '寶雅' },
+    names: { en: 'POYA', tw: '寶雅' },
     kind: 'drugstore',
     links: [
       { url: 'https://www.poya.com.tw', kind: 'website' },
@@ -235,7 +237,7 @@ export const templateVendors: TemplateVendor[] = [
   // Home goods
   {
     key: 'ikea',
-    names: { en: 'IKEA', tw: 'IKEA' },
+    names: { en: 'IKEA', tw: 'IKEA宜家家居' },
     kind: 'home-goods',
     links: [
       { url: 'https://www.ikea.com.tw', kind: 'website' },
@@ -244,7 +246,7 @@ export const templateVendors: TemplateVendor[] = [
   },
   {
     key: 'nitori',
-    names: { en: 'Nitori', tw: '宜得利' },
+    names: { en: 'NITORI', tw: '宜得利家居' },
     kind: 'home-goods',
     links: [
       { url: 'https://www.nitori.com.tw', kind: 'website' },
@@ -372,18 +374,22 @@ export const templateVendors: TemplateVendor[] = [
     links: [{ url: 'https://www.donutes.com.tw/donutes/tw', kind: 'website' }],
   },
   {
-    // No EN name and no official site found (design 6.5)
+    // EN name and site from the owner (2026-12-12). The site calls the shop
+    // 樂田麵包屋; the template keeps the owner's 樂田麵包.
     key: 'letian',
-    names: { en: '樂田麵包', tw: '樂田麵包' },
+    names: { en: 'GAKUDEN Bakery', tw: '樂田麵包' },
     kind: 'bakery',
-    links: [],
+    links: [{ url: 'https://gakuden.oddle.me', kind: 'online-shop' }],
   },
   {
-    // No EN name and no official site found (design 6.5)
+    // 起士公爵有限公司, Tainan. The shop site writes "Cheese Duke"
     key: 'duke-cheese',
-    names: { en: '起士公爵', tw: '起士公爵' },
+    names: { en: 'Cheese Duke', tw: '起士公爵' },
     kind: 'bakery',
-    links: [],
+    links: [
+      { url: 'https://www.cheeseduke.com.tw', kind: 'website' },
+      { url: 'https://shop.cheeseduke.com.tw', kind: 'online-shop' },
+    ],
   },
   {
     key: '85c',
@@ -398,7 +404,7 @@ export const templateVendors: TemplateVendor[] = [
   // Food makers with their own shops
   {
     key: 'i-mei',
-    names: { en: 'I-Mei Food', tw: '義美食品' },
+    names: { en: 'I-Mei', tw: '義美' },
     kind: 'food-maker',
     links: [
       { url: 'https://www.imeifoods.com.tw', kind: 'website' },
@@ -440,13 +446,13 @@ export const templateVendors: TemplateVendor[] = [
   // Online shops
   {
     key: 'momo',
-    names: { en: 'Momo', tw: 'Momo 商城' },
+    names: { en: 'momo', tw: 'momo購物網' },
     kind: 'online',
     links: [{ url: 'https://www.momoshop.com.tw', kind: 'online-shop' }],
   },
   {
     key: 'pchome',
-    names: { en: 'PChome', tw: 'PChome 線上購物' },
+    names: { en: 'PChome 24h', tw: 'PChome 24h購物' },
     kind: 'online',
     links: [{ url: 'https://24h.pchome.com.tw', kind: 'online-shop' }],
   },

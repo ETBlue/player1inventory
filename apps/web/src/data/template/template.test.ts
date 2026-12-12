@@ -203,7 +203,37 @@ const LEFT_OUT_STORES = [
   { names: ['胖達人'], hosts: [] },
 ] as const
 
+// The 14 stores kept from template v1 use the brand's own writing (design
+// 6.6.1; owner decision 2026-12-12). This list changed ON PURPOSE from the v1
+// names (Poya, Nitori, Cosmed, 7-Eleven, Momo, PChome, Lopia, I-Mei Food
+// 義美食品, IKEA): a change here is a decision, not a fix.
+const KEPT_STORE_NAMES: Record<string, { en: string; tw: string }> = {
+  costco: { en: 'Costco', tw: '好市多' },
+  'px-mart': { en: 'PX Mart', tw: '全聯福利中心' },
+  'simple-mart': { en: 'Simple Mart', tw: '美廉社' },
+  'i-mei': { en: 'I-Mei', tw: '義美' },
+  lopia: { en: 'LOPIA', tw: 'LOPIA' },
+  'mia-cbon': { en: "Mia C'bon", tw: "Mia C'bon" },
+  poya: { en: 'POYA', tw: '寶雅' },
+  nitori: { en: 'NITORI', tw: '宜得利家居' },
+  ikea: { en: 'IKEA', tw: 'IKEA宜家家居' },
+  cosmed: { en: 'COSMED', tw: '康是美' },
+  'family-mart': { en: 'FamilyMart', tw: '全家便利商店' },
+  '7-eleven': { en: '7-ELEVEN', tw: '統一超商 7-ELEVEN' },
+  momo: { en: 'momo', tw: 'momo購物網' },
+  pchome: { en: 'PChome 24h', tw: 'PChome 24h購物' },
+}
+
 describe('template v2 content rules (T1a.4)', () => {
+  it("keeps the 14 v1 stores, under the brand's own names", () => {
+    const now = Object.fromEntries(
+      templateVendors
+        .filter((vendor) => vendor.key in KEPT_STORE_NAMES)
+        .map((vendor) => [vendor.key, vendor.names]),
+    )
+    expect(now).toEqual(KEPT_STORE_NAMES)
+  })
+
   it('has no store of the "left out" list, by name or by link', () => {
     const found = templateVendors.flatMap((vendor) => {
       const names = NAME_LANGUAGES.map((lang) =>
