@@ -308,9 +308,12 @@ the panel.
 - **Descriptions and links in the panel** (notes descriptions PR B, design
   `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, P1 to P12; this
   reverses notes decision D9). Each `NotesPlace` takes an optional `about` (`aboutOf(row,
-  name)`, `lib/noteAbout.ts`), and `NoteCard` shows it above the note (`NoteAbout`: the
-  label "Description", the text folded at 3 lines with Show more, and a vendor's links as
-  real links, `LinkList`). Every top bar panel gets its location place from
+  name)`, `lib/noteAbout.ts`). **The order** (owner, 2026-12-12, design 4.4): every note
+  card first (the location note, then the vendor, shelf or recipe note; the cart note is
+  the vendor note), then ONE full-width separator (only when notes and descriptions both
+  show), then one `NoteAbout` block per place in the same order: a heading "About {name}",
+  the text folded at 3 lines with Show more, and a vendor's links as real links
+  (`LinkList`). A viewer with no note sees only the descriptions, with no separator. Every top bar panel gets its location place from
   `useLocationNotesPlace()`, which carries the ACTIVE location's description. The cart page
   and the Pantry vendor view pass the vendor (description and links), the shelf and recipe
   views their row, the Cooking card its recipe. The "none" groups (`vendor:none`,

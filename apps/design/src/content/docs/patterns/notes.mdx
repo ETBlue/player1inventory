@@ -51,23 +51,31 @@ settings link stays the last control of the row.
   a vendor, shelf or recipe note).
 - Each note shows its heading, the text as written (line breaks kept, long words wrap),
   and who wrote it and when ("Ana, 3 hours ago"; local mode: "Updated 3 hours ago").
-- **What the household wrote about the place** (since 2026-12-12) shows between the
-  heading and the note. It is the place's description, under a small muted label
-  **Description** so nobody takes it for the note, and for a vendor its links:
+- **What the household wrote about the places** (since 2026-12-12) shows AFTER all the
+  notes. The order, from the top (owner decision 2026-12-12):
 
-  | Card | Shows |
+  | # | Shows |
   |---|---|
-  | the location note | the location's description |
-  | a vendor note (a cart page, the Pantry vendor view) | the vendor's description, then its links |
-  | a shelf or recipe note (the Pantry views, a Cooking recipe card) | the shelf's or recipe's description |
-  | a "none" note (No vendor, Unsorted, Not added to recipe) | nothing: a "none" group has no row |
+  | 1 | the location's note |
+  | 2 | the vendor, shelf or recipe note of the page (the cart note is the vendor note) |
+  | 3 | one full-width line (a design token colour, like the line between two links) |
+  | 4 | **About My Home**: the location's description |
+  | 5 | **About Costco** (or the shelf or recipe): its description, then a vendor's links |
+
+  - The line shows only when there are notes AND descriptions. A viewer with no note sees
+    only the descriptions, with no line above them. A participant always sees the note
+    cards (Add a note), so the line shows whenever a description does.
+  - A "none" note (No vendor, Unsorted, Not added to recipe) has no description: a "none"
+    group has no row.
+  - The viewer's line "You can read this note, but not change it." stays with the notes,
+    above the separator.
 
   - A description longer than 3 lines is folded at 3 lines, with **Show more** /
     **Show less** (a button with `aria-expanded`). The note itself is never folded.
   - Each link is two lines: its custom title or its kind ("Online shop"), then the address
     as a real link that opens in a new tab, the same as a read-only link on the vendor's
     Info tab. The list is named "Links of Costco".
-  - An empty description shows nothing: no label, no "No description" line.
+  - An empty description shows nothing: no heading, no "No description" line.
   - Nobody edits a description in the panel. It is edited on the Settings page of that
     place. A change shows in an open panel at once (a live update).
   - Descriptions still show nowhere else on Pantry, Shopping and Cooking: not on list,
