@@ -117,6 +117,116 @@ describe('planVendorRename', () => {
   })
 })
 
+// The combined names the owner's first production run skipped as no-match
+// (2026-12-12). The owner writes both names in ONE field: all in names.tw,
+// names.en empty, the mirror the same.
+const COMBINED: readonly [string, string, { en: string; tw: string }][] = [
+  ['PX Mart 全聯', 'px-mart', { en: 'PX Mart', tw: '全聯福利中心' }],
+  ['I-Mei Food 義美食品', 'i-mei', { en: 'I-Mei', tw: '義美' }],
+  ['Nitori 宜得利家居', 'nitori', { en: 'NITORI', tw: '宜得利家居' }],
+  ['Poya 寶雅', 'poya', { en: 'POYA', tw: '寶雅' }],
+  ['Costco 好市多', 'costco', { en: 'Costco', tw: '好市多' }],
+  ['Cosmed 康是美', 'cosmed', { en: 'COSMED', tw: '康是美' }],
+  ['Simple Mart 美廉社', 'simple-mart', { en: 'Simple Mart', tw: '美廉社' }],
+  ['Muji 無印良品', 'muji', { en: 'MUJI', tw: '無印良品' }],
+  [
+    'Uni-Prosperity 樂家康',
+    'uni-prosperity',
+    { en: 'Uni-PROSPERiTY', tw: '樂家康' },
+  ],
+  ['Daiso 大創', 'daiso', { en: 'DAISO', tw: '大創百貨' }],
+]
+
+describe('planVendorRename with combined names', () => {
+  it('renames a combined TW name and fills the empty EN', () => {
+    const plan = planVendorRename({
+      id: 'c1',
+      name: 'Poya 寶雅',
+      names: { tw: 'Poya 寶雅' },
+    })
+    expect(plan).toEqual({
+      kind: 'rename',
+      id: 'c1',
+      store: 'poya',
+      old: { name: 'Poya 寶雅', names: { tw: 'Poya 寶雅' } },
+      new: { name: 'POYA', names: { en: 'POYA', tw: '寶雅' } },
+    })
+  })
+
+  it('renames every combined name the first run skipped to its official names', () => {
+    for (const [combined, store, official] of COMBINED) {
+      expect(
+        planVendorRename({ id: 'c', name: combined, names: { tw: combined } }),
+      ).toEqual({
+        kind: 'rename',
+        id: 'c',
+        store,
+        old: { name: combined, names: { tw: combined } },
+        new: { name: official.en, names: official },
+      })
+    }
+  })
+
+  it('keeps an EN name the person wrote, and renames only the combined TW', () => {
+    const plan = planVendorRename({
+      id: 'c2',
+      name: 'My Poya',
+      names: { en: 'My Poya', tw: 'Poya 寶雅' },
+    })
+    expect(plan).toMatchObject({
+      kind: 'rename',
+      new: { name: 'My Poya', names: { en: 'My Poya', tw: '寶雅' } },
+    })
+  })
+
+  it('skips the names that are not template stores, or carry a branch note', () => {
+    for (const name of [
+      "Brother's Hotel 兄弟飯店",
+      'iHerb',
+      '黑熊商城',
+      '搬家 TEMP',
+      'Decathlon 迪卡儂',
+      'Caldi 咖樂迪',
+      'Family Mart 全家（天和鮮物）',
+      '福圓號（大成）',
+    ]) {
+      expect(
+        planVendorRename({ id: 'c3', name, names: { tw: name } }),
+      ).toMatchObject({ kind: 'skip', reason: 'no-match' })
+    }
+    for (const name of ['tka', '馬可先生烘焙坊']) {
+      expect(
+        planVendorRename({ id: 'c4', name, names: { en: name } }),
+      ).toMatchObject({ kind: 'skip', reason: 'no-match' })
+    }
+  })
+
+  it('changes nothing on a second run: every renamed row is already official', () => {
+    for (const [combined] of COMBINED) {
+      const first = planVendorRename({
+        id: 'c',
+        name: combined,
+        names: { tw: combined },
+      })
+      if (first.kind !== 'rename') throw new Error(`no rename: ${combined}`)
+      expect(planVendorRename({ id: 'c', ...first.new })).toMatchObject({
+        kind: 'skip',
+        reason: 'already-official',
+      })
+    }
+  })
+
+  it('reports every store that holds its official names as already-official', () => {
+    // The 4 stores the first production run renamed now hold official names
+    for (const store of VENDOR_RENAME_MAP) {
+      const names = { ...store.names }
+      expect(
+        planVendorRename({ id: store.key, name: names.en, names }),
+      ).toMatchObject({ kind: 'skip', reason: 'already-official' })
+    }
+  })
+})
+
 describe('VENDOR_RENAME_MAP', () => {
   it('gives every spelling to one store only', () => {
     const owner = new Map<string, string>()
