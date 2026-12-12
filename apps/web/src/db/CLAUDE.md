@@ -2,7 +2,7 @@
 
 The local-mode data source. `index.ts` declares the Dexie schema, `operations.ts` holds every read/write. Components never touch Dexie directly — they go through the Query hooks in `src/hooks/` (see `src/hooks/CLAUDE.md`).
 
-**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`, `operations.links.test.ts`), `referenceRows.ts` and `referenceOperations.ts` (+ `operations.reference.test.ts`, v26), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`, `upgradeV25.test.ts`.
+**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`, `operations.links.test.ts`), `referenceRows.ts` and `referenceOperations.ts` (+ `operations.reference.test.ts`, v26), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`, `upgradeV25.test.ts`, `upgradeV26.test.ts`.
 
 ## Schema versioning
 
@@ -308,9 +308,19 @@ cannot hold both. `getLocalReference` turns the refs into the key and id pairs
 `effectiveReference` reads.
 
 **No upgrade function** (the stores are new and empty), and **`on('populate')` needed no
-change**: it seeds nothing here. `nutrientEffects` has a unique `[nutrientRef+effectRef]`
-the design table did not list: the cloud has the same rule (one link per nutrient and
-effect), and `setNutrientEffect` reads by it.
+change**: it seeds nothing here.
+
+**Nothing copies a built-in row into Dexie** (owner rule, review of PR #627: "The built-in
+ones should not be added to user's data until user adds them to user's household"). Checked
+2026-12-12: no upgrade, no `on('populate')`, no read and no import writes one. A row lands
+in these stores only through a person's own write (a household version, an own row, an item
+nutrient) or a backup that holds one. `upgradeV26.test.ts` pins the two easy places to get
+wrong: a fresh database has the five stores empty (and no item, tag, tag type or vendor),
+and `getLocalReference()` shows every built-in row while it writes none.
+
+`nutrientEffects` has a unique `[nutrientRef+effectRef]` the design table did not list: the
+cloud has the same rule (one link per nutrient and effect), and `setNutrientEffect` reads
+by it.
 
 **The writers** (`referenceOperations.ts`, task N2.2) are the local twins of the server's
 plan PR N1c resolvers, with the same reasons for a refusal (`ReferenceWriteError`,

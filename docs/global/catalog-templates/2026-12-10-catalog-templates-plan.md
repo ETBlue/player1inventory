@@ -1020,6 +1020,34 @@ Design 10.13, 10.14 (backups).
 | N1d notes "N2 may select `Item.nutrients` on a list" | not done: no screen needs it yet. `useItemsByEffect` asks the server, and the export reads `AllItemNutrients` once |
 | plan *What the design may have got wrong*: "measure the reference chunk in N2"; "load it lazily, as the template" | measured 2026-12-12: the reference sources are 64,350 bytes (18,808 gzipped; an upper bound, comments included), over the design's "under 30 KB". They are now in the MAIN chunk (`index-*.js`, 1,912 kB, 563 kB gzipped): the backup import (`KNOWN_KEYS`), `lib/referenceWrites.ts` and the hooks import them statically through `@/types`. **Not loaded lazily yet** (a known gap): a lazy load needs every local reader to await the data, which is best done with N3, the first screen that reads it |
 
+**The owner's review of #627 (2026-12-12).** The owner's words: "I want the built-in
+template of items, tags, nutrient, effects separated from user's own data. The built-in ones
+should not be added to user's data until user adds them to user's household. For a nutrient
+not linked to any item in user's household, it should be excluded from user's backup,
+because the backup and restore feature is for user's inventory data, not for system built-in
+data."
+
+| Rule | What was true, or what changed |
+|---|---|
+| built-in nutrients, effects and links never enter the household's data until a person adds them | already true in both modes: they are code (`@p1i/types`), and no Dexie upgrade, `on('populate')`, read or import writes one; the server has no table for them. Now pinned by `db/upgradeV26.test.ts` (a fresh database, a read) |
+| built-in template ITEMS enter only through onboarding and Add Item (a person picks them) | true. Onboarding (`useOnboardingSetup`) creates only the items and stores the person picked; Add Item creates one item per Create |
+| built-in template TAGS | **not true today, and not changed in this PR**: onboarding's template setup creates EVERY template tag type and tag (2 + all `templateTags`), even those no picked item uses. This is the onboarding of before plan PR T2; T2 replaces it with "Add from template" and should create only the tags the picked items use (and their parents and types). Add Item's template pick already creates only the tags the person keeps on |
+| the backup writes a nutrient-side row only when an item uses it | **changed** (`onlyUsedByItems`, `lib/nutrientBackup.ts`, both exports). Kept: every `itemNutrients` row (item data, `declined` too); a nutrient (own row or household version) that an item links to, or that is ABOVE one (an item counts the links of every nutrient above its own, design 10.11.1, and a child names its parent); an own link or a household version of a built-in link whose nutrient is kept; an effect (own row or household version) that a kept own link or a built-in link of a kept nutrient reaches |
+
+**What this means for the person:** an own nutrient they made, an own effect, an own link,
+or a household version they edited, that no item uses yet, is NOT in the backup file, and a
+restore does not bring it back. A `declined` row counts as use, so its own nutrient stays in
+the file and the row can come back.
+
+**The built-in data in the main chunk: not moved behind a lazy load in this PR.** It is
+reached through `@/types`, which re-exports all of `@p1i/types` (`export * from
+'./reference'`). Rollup cannot put a module that is in the static import graph into its own
+chunk, even when only a dynamic `import()` uses its values, so a lazy load needs either a
+separate entry of `@p1i/types` for the data (the server imports it from the same barrel) or
+every web reader of `BUILT_IN_REFERENCE` behind an `await` (the local writers' key checks,
+`KNOWN_KEYS` of the backup, `countUnknownReferenceKeys` on the import card). Left for N3,
+the first screen that reads the data.
+
 Notes for PRs N3 to N5:
 
 - The hooks are not used by any screen yet. `src/test/setup.ts` stubs the four query hooks.
