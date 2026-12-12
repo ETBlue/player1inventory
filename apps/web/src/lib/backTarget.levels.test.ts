@@ -39,6 +39,10 @@ const ROUTES: Record<
     sample: '/settings/household/activity',
     level: 5,
   },
+  '/settings/household/names': {
+    sample: '/settings/household/names',
+    level: 5,
+  },
   '/settings/household/members': {
     sample: '/settings/household/members',
     level: 5,

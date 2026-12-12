@@ -1,0 +1,286 @@
+// The list of the "Missing names" page (catalog templates design 8; plan PR
+// T3, task T3.1).
+//
+// A catalog row holds one name per language (`names`, catalog names design).
+// A row with a name in one language only is "missing" the other one. This
+// module lists every such row, in BOTH directions (owner answer Q10): a row
+// with only an EN name misses its TW name, and a row with only a TW name
+// misses its EN name. The app language does not matter.
+//
+// Rules:
+// - Rows: items, tags, tag types, vendors, recipes, shelves (not the system
+//   shelf: its name is a translated text, not a stored name), and each
+//   item's two units. A unit with an EMPTY map is "no unit", not a missing
+//   name (the `useUnitName` rule). Nutrients and effects join in phase 3.
+// - A row with no name at all is not listed: there is nothing to translate.
+// - A proposal comes from the template only (phase 1), computed here and
+//   never stored. Rows match by `templateMatchKey` (design 6.4). When two
+//   template rows match with different names, there is no proposal.
+// - Units use the unit table with the rule of the one-time fill
+//   (`lib/catalogNameFill.ts`): TW to EN always; EN to TW only for an EN
+//   name of ONE unit, so "piece" and "bunch" get no proposal.
+// - A proposal only ever fills an EMPTY language.
+// - A copy is not a translation: a proposal equal to the existing name is
+//   dropped, except for vendors, whose names are often the same in both
+//   languages (IKEA, 7-ELEVEN).
+
+import { catalogNameFill, type FillPair } from '@/lib/catalogNameFill'
+import { namesOrLegacy } from '@/lib/catalogRows'
+import type { Template } from '@/lib/templateLoader'
+import { templateMatchKey } from '@/lib/templateMatch'
+import {
+  type LocalizedNames,
+  NAME_LANGUAGES,
+  type NameLanguage,
+  namesFromLegacyName,
+  normaliseNames,
+} from '@/types'
+
+/** The kinds of the page, in the order of its tables. */
+export const MISSING_NAME_KINDS = [
+  'item',
+  'unit',
+  'tag',
+  'tagType',
+  'vendor',
+  'recipe',
+  'shelf',
+] as const
+export type MissingNameKind = (typeof MISSING_NAME_KINDS)[number]
+
+/** Which map of the row the name belongs to. Units live on the item. */
+export type MissingNameField =
+  | 'names'
+  | 'packageUnitNames'
+  | 'measurementUnitNames'
+
+/** One line of the page: one row (or one unit), one empty language. */
+export interface MissingName {
+  /** Unique on the page: `kind:rowId:field` (`missingNameKey`). */
+  key: string
+  kind: MissingNameKind
+  /** The id of the row. For a unit, the id of its item. */
+  rowId: string
+  field: MissingNameField
+  /** The stored map, cleaned. Approve writes it with the new language. */
+  names: LocalizedNames
+  /** The name the row has (in the other language). */
+  existing: string
+  /** The empty language. */
+  missing: NameLanguage
+  /** A unit only: the names of its item, so the line can say whose unit. */
+  ownerNames?: LocalizedNames
+  /** The proposed name, if the template knows one. */
+  proposal?: string
+  /** Where the proposal came from. Phase 2 adds AI suggestions. */
+  source?: 'template'
+}
+
+interface NamedRow {
+  id: string
+  names?: LocalizedNames | null
+  /** The old single name, read only when `names` holds nothing. */
+  name?: string | null
+}
+
+export interface MissingNameItem extends NamedRow {
+  packageUnitNames?: LocalizedNames | null
+  packageUnit?: string | null
+  measurementUnitNames?: LocalizedNames | null
+  measurementUnit?: string | null
+}
+
+export interface MissingNameShelf extends NamedRow {
+  type?: string
+}
+
+/** The household catalog, as the read hooks return it. */
+export interface MissingNameCatalog {
+  items: readonly MissingNameItem[]
+  tags: readonly NamedRow[]
+  tagTypes: readonly NamedRow[]
+  vendors: readonly NamedRow[]
+  recipes: readonly NamedRow[]
+  shelves: readonly MissingNameShelf[]
+}
+
+/** The template parts the proposals read. */
+export type MissingNameTemplate = Pick<
+  Template,
+  'templateItems' | 'templateTags' | 'templateTagTypes' | 'templateVendors'
+>
+
+export function missingNameKey(
+  kind: MissingNameKind,
+  rowId: string,
+  field: MissingNameField,
+): string {
+  return `${kind}:${rowId}:${field}`
+}
+
+/** One template row's names, as the match reads them. */
+type TemplateNames = { names: Required<LocalizedNames> }
+
+/**
+ * The missing name from the ONE template name it matches, or `undefined`
+ * when no row or rows with different names match.
+ */
+function templateProposal(
+  existing: string,
+  missing: NameLanguage,
+  rows: readonly TemplateNames[],
+): string | undefined {
+  const wanted = templateMatchKey(existing)
+  if (wanted === '') return undefined
+  const found = new Set<string>()
+  for (const row of rows) {
+    const matches = NAME_LANGUAGES.some(
+      (lang) => templateMatchKey(row.names[lang]) === wanted,
+    )
+    if (matches) found.add(row.names[missing])
+  }
+  const [only] = found
+  return found.size === 1 ? only : undefined
+}
+
+let unitPairs: { twToEn: FillPair[]; enToTw: FillPair[] } | undefined
+
+/**
+ * The unit proposal: the rule of the one-time fill (D20). A TW unit is one
+ * row, so TW to EN always works; EN to TW only from an EN name of one row.
+ */
+function unitProposal(
+  existing: string,
+  missing: NameLanguage,
+): string | undefined {
+  if (!unitPairs) {
+    const fill = catalogNameFill()
+    unitPairs = { twToEn: fill.unitsTwToEn, enToTw: fill.unitsEnToTw }
+  }
+  const from: NameLanguage = missing === 'tw' ? 'en' : 'tw'
+  const pairs = missing === 'tw' ? unitPairs.enToTw : unitPairs.twToEn
+  const wanted = existing.trim().toLowerCase()
+  const matches = pairs.filter(
+    (pair) => pair[from].trim().toLowerCase() === wanted,
+  )
+  const [only] = matches
+  return matches.length === 1 && only ? only[missing] : undefined
+}
+
+function sameText(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase()
+}
+
+/** The lines of one map: one per empty language, when another one is set. */
+function linesOf(
+  kind: MissingNameKind,
+  rowId: string,
+  field: MissingNameField,
+  names: LocalizedNames,
+  propose: (existing: string, missing: NameLanguage) => string | undefined,
+  ownerNames?: LocalizedNames,
+): MissingName[] {
+  const set = NAME_LANGUAGES.filter((lang) => names[lang] !== undefined)
+  const [firstSet] = set
+  if (firstSet === undefined) return []
+  const lines: MissingName[] = []
+  for (const missing of NAME_LANGUAGES) {
+    if (names[missing] !== undefined) continue
+    const existing = names[firstSet] ?? ''
+    let proposal = propose(existing, missing)
+    // A copy is not a translation, except for a store name
+    if (proposal !== undefined && kind !== 'vendor') {
+      if (sameText(proposal, existing)) proposal = undefined
+    }
+    lines.push({
+      key: missingNameKey(kind, rowId, field),
+      kind,
+      rowId,
+      field,
+      names,
+      existing,
+      missing,
+      ...(ownerNames && { ownerNames }),
+      ...(proposal !== undefined && { proposal, source: 'template' as const }),
+    })
+  }
+  return lines
+}
+
+/** A unit map, or the old single value when there is no map. */
+function unitNames(
+  map: LocalizedNames | null | undefined,
+  legacy: string | null | undefined,
+): LocalizedNames {
+  return map ? normaliseNames(map) : namesFromLegacyName(legacy)
+}
+
+/**
+ * Every missing name of the catalog, in the page order (`MISSING_NAME_KINDS`,
+ * then the catalog order). Pass the template for proposals; without it the
+ * lines have none (the sidebar count needs no proposal, so it never loads
+ * the template).
+ */
+export function missingNames(
+  catalog: MissingNameCatalog,
+  template?: MissingNameTemplate,
+): MissingName[] {
+  const none = () => undefined
+  const from =
+    (rows: readonly TemplateNames[] | undefined) =>
+    (existing: string, missing: NameLanguage) =>
+      rows ? templateProposal(existing, missing, rows) : undefined
+  const named = (
+    kind: MissingNameKind,
+    rows: readonly NamedRow[],
+    propose: (existing: string, missing: NameLanguage) => string | undefined,
+  ) =>
+    rows.flatMap((row) =>
+      linesOf(
+        kind,
+        row.id,
+        'names',
+        namesOrLegacy(row.names, row.name),
+        propose,
+      ),
+    )
+
+  const items = named('item', catalog.items, from(template?.templateItems))
+  // The unit table is not the template, but the page shows a unit proposal
+  // only where it shows the others: with the template passed
+  const unitPropose = template ? unitProposal : none
+  const units = catalog.items.flatMap((item) => {
+    const owner = namesOrLegacy(item.names, item.name)
+    return [
+      ...linesOf(
+        'unit',
+        item.id,
+        'packageUnitNames',
+        unitNames(item.packageUnitNames, item.packageUnit),
+        unitPropose,
+        owner,
+      ),
+      ...linesOf(
+        'unit',
+        item.id,
+        'measurementUnitNames',
+        unitNames(item.measurementUnitNames, item.measurementUnit),
+        unitPropose,
+        owner,
+      ),
+    ]
+  })
+  return [
+    ...items,
+    ...units,
+    ...named('tag', catalog.tags, from(template?.templateTags)),
+    ...named('tagType', catalog.tagTypes, from(template?.templateTagTypes)),
+    ...named('vendor', catalog.vendors, from(template?.templateVendors)),
+    ...named('recipe', catalog.recipes, none),
+    ...named(
+      'shelf',
+      catalog.shelves.filter((shelf) => shelf.type !== 'system'),
+      none,
+    ),
+  ]
+}
