@@ -4,16 +4,16 @@ import { withSteps } from './step'
 // The Links field of the item and vendor Info tabs
 // (apps/web/src/components/shared/LinksField/LinksField.tsx, catalog
 // templates plan PRs L2 and L2b). One `fieldset` with the legend "Links".
-// Each link is two rows. Row 1: the kind, and a "Remove link {n}" button
-// (trash icon). For a vendor the kind is a dropdown, a combobox named
-// "Kind of link {n}" with three options (Website, Online shop, Store list);
-// for an item it is text read from the address. Row 2: a textbox named
-// "Link {n}", and an "Open {name} in a new tab" icon link.
-// "Add link" adds an empty row at the end and focuses it.
-// The title (plan PR L2c): a link with no title has an "Add title to link
-// {n}" button in row 1; it opens a textbox "Title of link {n}" ABOVE row 1.
-// An empty title field closes again when the focus leaves it.
+// Each link is exactly two rows (plan PR L2d). Row 1: the kind dropdown, a
+// combobox named "Kind of link {n}" (vendor: Website, Online shop, Store
+// list; item: the source names and "Other site"; both: "Custom" last), and
+// a "Remove link {n}" button (trash icon). With Custom picked, a textbox
+// "Title of link {n}" shows in row 1, after the dropdown. Row 2: a textbox
+// named "Link {n}", and an "Open {name} in a new tab" icon link, named by the
+// title for a Custom link. "Add link" adds an empty row at the end and
+// focuses it.
 export type VendorLinkKind = 'Website' | 'Online shop' | 'Store list'
+export type LinkKindOption = VendorLinkKind | 'Custom' | (string & {})
 
 export class LinksField {
   readonly page: Page
@@ -41,17 +41,9 @@ export class LinksField {
     })
   }
 
-  getAddTitleButton(n: number): Locator {
-    // aria-label={t('links.addTitleTo', { n })} (LinksField.tsx)
-    return this.page.getByRole('button', {
-      name: `Add title to link ${n}`,
-      exact: true,
-    })
-  }
-
-  async addTitle(n: number, title: string) {
-    // Add title opens the field and focuses it
-    await this.getAddTitleButton(n).click()
+  async setCustomTitle(n: number, title: string) {
+    // Pick Custom in the kind dropdown: the title field opens in row 1
+    await this.pickKind(n, 'Custom')
     await this.getTitleInput(n).fill(title)
   }
 
@@ -70,7 +62,7 @@ export class LinksField {
     })
   }
 
-  async pickKind(n: number, kind: VendorLinkKind) {
+  async pickKind(n: number, kind: LinkKindOption) {
     // The Radix Select list is a portal: its options are not inside the field
     await this.getKindSelect(n).click()
     await this.page.getByRole('option', { name: kind, exact: true }).click()

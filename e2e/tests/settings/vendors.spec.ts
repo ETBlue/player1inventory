@@ -435,8 +435,8 @@ test('user can save one vendor link of each kind', async ({
   await links.addLink(1, 'https://www.costco.com.tw/store-finder', 'Store list')
   await links.addLink(2, 'https://www.costco.com.tw/', 'Website')
   await links.addLink(3, 'https://www.costco.com.tw/c/hot-buys', 'Online shop')
-  // and a title on the website link (plan PR L2c)
-  await links.addTitle(2, 'Taiwan site')
+  // and makes the website link Custom with a title (plan PRs L2c, L2d)
+  await links.setCustomTitle(2, 'Taiwan site')
   await page.getByRole('button', { name: 'Save' }).click()
   await expectSaveDone(page)
 
@@ -446,7 +446,7 @@ test('user can save one vendor link of each kind', async ({
     'https://www.costco.com.tw/store-finder',
   )
   await expect(links.getKindSelect(1)).toHaveText('Store list')
-  await expect(links.getKindSelect(2)).toHaveText('Website')
+  await expect(links.getKindSelect(2)).toHaveText('Custom')
   await expect(links.getLinkInput(3)).toHaveValue(
     'https://www.costco.com.tw/c/hot-buys',
   )
