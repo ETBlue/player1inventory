@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { AddFromTemplateCard } from '@/components/settings/AddFromTemplateCard'
 import { ExportCard } from '@/components/settings/ExportCard'
 import { HouseholdDangerZone } from '@/components/settings/HouseholdDangerZone'
 import { HouseholdNameCard } from '@/components/settings/HouseholdNameCard'
@@ -50,6 +51,7 @@ function HouseholdConfig() {
 
       <div className="overflow-y-auto [container-type:size] space-y-px">
         <HouseholdNameCard />
+        <AddFromTemplateCard />
         <ExportCard />
         <ImportCard />
         <HouseholdDangerZone />

@@ -309,7 +309,7 @@ describe('planTemplateAdd', () => {
       locationId: 'garage',
       packedQuantity: 0,
       unpackedQuantity: 0,
-      targetQuantity: 0,
+      targetQuantity: 1,
       refillThreshold: 0,
       isActive: true,
     })
@@ -392,7 +392,7 @@ describe('runTemplatePlanLocal', () => {
       locationId: garage.id,
       packedQuantity: 0,
       unpackedQuantity: 0,
-      targetQuantity: 0,
+      targetQuantity: 3000, // one bag of 3000 g (D25)
       refillThreshold: 0,
       isActive: true,
     })

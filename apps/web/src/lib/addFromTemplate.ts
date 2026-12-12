@@ -30,8 +30,9 @@
 // - Each new item is linked to the picked stores whose kind sells its
 //   `shopping` kind (`SHOPPING_STORE_KINDS`), plus its picked `fixedVendorKeys`.
 // - Stock only when `stockAt` names a location: one row per NEW item there,
-//   with quantity 0 (the app does not know what the household owns), target 0
-//   and refill 0 (the template has no target), and "Active here" on.
+//   with quantity 0 (the app does not know what the household owns), a target
+//   of one package (`oneTemplatePackage`, decision D25 of the catalog names
+//   design: the template has no target field), refill 0, and "Active here" on.
 import type { ApolloClient } from '@apollo/client'
 import type {
   ShoppingKind,
@@ -164,7 +165,7 @@ export interface PlannedStock {
   id: string
   itemId: string
   locationId: string
-  targetQuantity: 0
+  targetQuantity: number
   refillThreshold: 0
   packedQuantity: 0
   unpackedQuantity: 0
@@ -253,6 +254,18 @@ function unitFields(
   return { [`${field}Names`]: { ...names }, [field]: names[language] }
 }
 
+/**
+ * The stock target of a new template item: one package, counted in its
+ * `targetUnit` (decision D25): `1` for 'package', `amountPerPackage` for
+ * 'measurement' (milk: 936 mL). `template.test.ts` checks every
+ * measurement item has an amount, so the `?? 1` is only for the type.
+ */
+export function oneTemplatePackage(
+  item: Pick<PlannedItem, 'targetUnit' | 'amountPerPackage'>,
+): number {
+  return item.targetUnit === 'measurement' ? (item.amountPerPackage ?? 1) : 1
+}
+
 function namesAndMirror(
   names: Required<LocalizedNames>,
   language: Language,
@@ -297,7 +310,9 @@ export function planTemplateAdd(
   // Tags: the ones the new items use. A new tag's parent is resolved when
   // the tag is made (`resolveTag`), so a matched tag needs no parent.
   const tagByKey = new Map(template.templateTags.map((tag) => [tag.key, tag]))
-  const neededTagKeys = new Set(newItems.flatMap((item) => item.tagKeys))
+  const neededTagKeys = new Set<string>(
+    newItems.flatMap((item) => item.tagKeys),
+  )
 
   // Which household tag each template tag matches (all of them, not only the
   // needed ones: the tag type rule looks at every tag of a type)
@@ -462,7 +477,7 @@ export function planTemplateAdd(
           id: makeId(),
           itemId: item.id,
           locationId: stockAt,
-          targetQuantity: 0,
+          targetQuantity: oneTemplatePackage(item),
           refillThreshold: 0,
           packedQuantity: 0,
           unpackedQuantity: 0,
@@ -486,6 +501,31 @@ export function planTemplateAdd(
   }
 }
 
+/**
+ * The template items and stores the household has already, by key: the
+ * items show "Already added" (design 7.2 step 1), the stores start ticked
+ * (step 2). The same match as `planTemplateAdd`.
+ */
+export function templateKeysInHousehold(
+  template: Pick<TemplateRows, 'templateItems' | 'templateVendors'>,
+  household: Pick<HouseholdCatalog, 'items' | 'vendors'>,
+): { items: Set<string>; vendors: Set<string> } {
+  return {
+    items: new Set(
+      template.templateItems
+        .filter((item) => matchesOf(household.items, item.names).length > 0)
+        .map((item) => item.key),
+    ),
+    vendors: new Set(
+      template.templateVendors
+        .filter(
+          (vendor) => matchesOf(household.vendors, vendor.names).length > 0,
+        )
+        .map((vendor) => vendor.key),
+    ),
+  }
+}
+
 /** True when the plan writes nothing */
 export function isEmptyPlan(plan: TemplatePlan): boolean {
   return (
@@ -499,7 +539,7 @@ export function isEmptyPlan(plan: TemplatePlan): boolean {
 
 export interface TemplateRunOptions {
   /** Called after each step with the steps done and the steps in all */
-  onProgress?: (done: number, total: number) => void
+  onProgress?: ((done: number, total: number) => void) | undefined
 }
 
 /**
@@ -575,7 +615,7 @@ export async function runTemplatePlanLocal(
         tagIds: item.tagIds.map(real),
         vendorIds: item.vendorIds.map(real),
         // The stock row's state (written only when `stockAt` is set)
-        targetQuantity: 0,
+        targetQuantity: oneTemplatePackage(item),
         refillThreshold: 0,
         packedQuantity: 0,
         unpackedQuantity: 0,
