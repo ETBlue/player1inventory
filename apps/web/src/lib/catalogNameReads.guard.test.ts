@@ -108,9 +108,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   // Notes descriptions plan PR A: each Notes tab row names its location
   'components/notes/TargetNotesList/TargetNotesList.tsx': {
-    name: 2,
+    name: 3,
     reason:
-      'location.name, twice (the card heading and the load error): a location name, shown as stored (no names map)',
+      'location.name, three times (the card heading, the load error, and the unsaved note dialog, gap G4): a location name, shown as stored (no names map)',
   },
   // Follow-ups after #570: a note heading names its location
   'components/notes/NoteHeading/NoteHeading.tsx': {
@@ -170,9 +170,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   'hooks/useItemSearchTailWiring.tsx': { name: 2, reason: 'location names' },
   'hooks/useNotesPanel.tsx': {
-    name: 1,
+    name: 2,
     reason:
-      'the active location name, as stored, names the location card about block',
+      'the active location name, as stored: the location card about block, and the unsaved note dialog (gap G4)',
   },
   'hooks/useLocations.ts': { name: 2, reason: 'location name write' },
   'lib/addFromTemplate.ts': {
