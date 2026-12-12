@@ -315,9 +315,15 @@ All six PRs are deployed (the last ones in release #476).
   a link that has one; `SERVER_INSTRUCTIONS` names it as text people wrote.
   `checkLinks`, `storedLinksOf` and `linksWithWikidataUrl` are shared, so the web keeps
   a title too (Dexie rows, backups, the `links` variable). Since plan PR L2c the web
-  documents select `links { url kind title }` and `LinksField` shows and edits it (an
-  **Add title** button, a one-line field above the kind, Save off over 100);
+  documents select `links { url kind title }` and `LinksField` shows and edits it;
   `apps/web/src/apollo/linkSelections.test.ts` fails on a document without `title`.
+  **Since plan PR L2d (owner request 2026-12-12)** every link is two rows: row 1 a kind
+  dropdown (items too) with the entity's kinds plus **Custom**, row 2 the address. Custom
+  is NOT a stored kind: a link is Custom when it has a title (`isCustomLink`,
+  `linkKindChoice`, `withLinkKind` in `apps/web/src/lib/linkField.ts`), and its stored
+  `kind` stays, so no server or schema change was needed and a vendor link keeps the kind
+  `linksForWrite` requires. Custom shows the title input in row 1 (Save off when blank or
+  over 100); picking a kind removes the title.
 - **Links on the web** (plan PR L2): Dexie v25 copies `wikidataUrl` into `links`
   (`apps/web/src/db/CLAUDE.md`, *v25*); the item and vendor Info tabs show `LinksField`
   (`components/shared/`; since PR L2b two rows per link, a trash icon, a vendor kind

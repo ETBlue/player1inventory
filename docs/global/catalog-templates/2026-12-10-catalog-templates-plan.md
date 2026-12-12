@@ -46,7 +46,8 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | deployed (#610, release #617) |
 | B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | deployed (#613, `b26023a5`, release #617) |
 | B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | deployed (#612, release #617, with L2) |
-| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | open PR (`feature/templates-l2c-link-title`) |
+| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | merged (#618, `c606fc03`) |
+| B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | open PR |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | open (#619), owner review of the content (Q28) |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
@@ -287,6 +288,44 @@ What L2 does with a title today, once L1b is merged (`checkLinks`, `storedLinksO
   keeps a stored link title*) and `settings/vendors.spec.ts` (a title, then a rename keeps
   it), local and cloud; `a11y.spec.ts` *links field a11y* with titles, the counter and the
   error.
+
+## PR L2d — the kind dropdown with Custom (release B2, owner request 2026-12-12)
+
+Web only. Goes after L2c (#618) and replaces its title UI. No server, schema or Dexie
+change, so it can ship in any release after L2c.
+
+The owner's design: every link is always exactly two rows, for items and vendors. Row 1 is
+a kind dropdown (the entity's kinds plus **Custom**) and the trash button; row 2 is the
+address and the Open icon. Custom shows a title input in row 1. Read only shows the title
+of a Custom link, else the kind. The Open icon is named by the title of a Custom link.
+
+**How Custom is stored (decided in the PR, no server change):** Custom is a link WITH a
+title. No kind "custom" is stored. Rejected: a new `custom` kind in `LINK_KINDS` (a
+server-first release, and an older server refuses the kind on a vendor link, which needs
+one); using the item kind `other` (it already means "a host not in the table", read from
+the address).
+
+| Stored link | The dropdown shows | A save that does not touch it |
+|---|---|---|
+| a known kind and a title (possible since L1b, L2c) | Custom, with the title | keeps the kind and the title |
+| an item link with no kind | the kind read from the host, or "New link" before the address is valid | keeps no kind |
+| a kind this app does not know | not in the dropdown: listed under Other links, row 1 is its title or its kind | kept as it is |
+
+Picking a kind on a Custom link removes the title. A vendor link keeps its stored kind
+under Custom. An item pick equal to the host kind stores no kind.
+
+- [x] **L2d.1** `linkField.ts`: `CUSTOM_LINK_KIND`, `isCustomLink`, `linkKindChoice`,
+  `withLinkKind`; `linkTitleError` gives `'missing'` for a blank Custom title. Tests in
+  `linkField.test.ts`.
+- [x] **L2d.2** `LinksField`: the dropdown for items too, Custom and its title input in row
+  1, the focus moves to the title, read only and Other links show the title in row 1, the
+  Open icon named by the title. The Add title button and the title row are removed, with
+  `links.addTitle` and `links.addTitleTo`. New keys `links.kinds.custom`,
+  `links.kinds.other`, `links.error.titleMissing`; `links.titlePlaceholder` is now "Type a
+  title".
+- [x] **L2d.3** Tests (`LinksField.test.tsx`, `links.test.tsx`), stories (`ItemCustomTitle`,
+  `VendorCustomBlank`), E2E (`item-management`, `settings/vendors`, `a11y` with the open
+  item dropdown), screenshots at 390 px, EN and TW. Mutation checks: 9, all red.
 
 ## PR N1a — built-in data and pure functions (release G, early)
 

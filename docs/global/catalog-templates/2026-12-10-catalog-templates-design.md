@@ -113,6 +113,14 @@ person writes about one link, for example "Order before 3 pm" or "The 2021 revie
 does not replace the kind: the kind still says what the link is, and the web shows the
 title above it (plan PR L2c). Rules in section 5.2.
 
+**Changed 2026-12-12 (owner request, plan PR L2d).** The web no longer shows a title above
+the kind. Every link is two rows; row 1 is a kind dropdown with the entity's kinds plus
+**Custom**, and a link with a title shows as Custom, with the title in row 1 in place of
+the kind's name. The data is unchanged: Custom is not a stored kind, and the stored
+`kind` stays (a vendor link still needs one). So the title now REPLACES the kind on screen,
+but the kind is still stored for the server, MCP answers and backups. See the plan, *PR
+L2d*.
+
 `kind` is a `String`, never a GraphQL enum. An enum would make an old web bundle fail on a
 kind it does not know (section 5.1.2).
 
