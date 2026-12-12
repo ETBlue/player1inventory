@@ -309,8 +309,8 @@ test('user sees My data, Account and Preferences pinned to the bottom of the sid
   await sidebar.getByRole('link', { name: homeLabel }).click()
 
   // Then the household config page opens, and the sidebar shows the
-  // household view: Back, the heading, and six links, eight in cloud, where
-  // Members is second and Activity is last
+  // household view: Back, the heading, and seven links, nine in cloud, where
+  // Members is second, Missing names follows Tags and Activity is last
   // (src/components/global/Sidebar/HouseholdSidebar.tsx; Members is
   // `cloudOnly` since households H5b task G.9, Activity since households H6
   // task J.6, and Activity shows only to an owner or manager. This spec's
@@ -328,6 +328,8 @@ test('user sees My data, Account and Preferences pinned to the bottom of the sid
     'Vendors',
     'Recipes',
     'Tags',
+    // With its count when a name is missing (catalog templates plan PR T3)
+    /^Missing names( \d+)?$/,
     ...(baseURL === CLOUD_WEB_URL ? ['Activity'] : []),
   ])
   // General is the active item on `/settings/household` itself
