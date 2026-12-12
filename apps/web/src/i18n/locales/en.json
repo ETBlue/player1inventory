@@ -702,6 +702,12 @@
   "settings": {
     "catalogReadOnly": "Only a household owner or manager can add or change these.",
     "catalogReadOnlyItem": "Only a household owner or manager can change this.",
+    "notes": {
+      "heading": "Notes for {{name}}",
+      "none": "No location has a note for <name>{{name}}</name> yet.",
+      "noLocations": "Notes belong to locations. You can read the notes of the locations where you have a role.",
+      "loadError": "Could not load the note of {{location}}."
+    },
     "title": "Settings",
     "household": {
       "title": "My data",
@@ -982,7 +988,8 @@
       "tabsLabel": "Vendor sections",
       "tabs": {
         "info": "Info",
-        "items": "Items"
+        "items": "Items",
+        "notes": "Notes"
       }
     },
     "locations": {
@@ -1096,7 +1103,8 @@
       "tabs": {
         "info": "Info",
         "filters": "Filters",
-        "items": "Items"
+        "items": "Items",
+        "notes": "Notes"
       },
       "notApplicable": "Not applicable",
       "items": {
@@ -1135,7 +1143,8 @@
       "tabsLabel": "Recipe sections",
       "tabs": {
         "info": "Info",
-        "items": "Items"
+        "items": "Items",
+        "notes": "Notes"
       }
     },
     "language": {
