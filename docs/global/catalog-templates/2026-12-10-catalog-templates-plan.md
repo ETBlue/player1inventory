@@ -743,15 +743,16 @@ data is not covered.
 
 **Run on production, 2026-12-12.** The owner ran it on their household: 4 stores were
 renamed. Many rows were skipped as `no-match`, because the owner writes both names in ONE
-field (all in `names.tw`, the mirror `name` the same), for example `Poya 寶雅`. PR
-`chore/vendor-rename-combined-names` adds those combined spellings to the map for 10
+field (all in `names.tw`, the mirror `name` the same), for example `Poya 寶雅`. PR #623
+(`chore/vendor-rename-combined-names`) adds those combined spellings to the map for 10
 template stores (`PX Mart 全聯`, `I-Mei Food 義美食品`, `Nitori 宜得利家居`, `Poya 寶雅`,
 `Costco 好市多`, `Cosmed 康是美`, `Simple Mart 美廉社`, `Muji 無印良品`,
-`Uni-Prosperity 樂家康`, `Daiso 大創`). MUJI, DAISO and Uni-PROSPERiTY are new to the map.
-The rule did not change: a match on `tw` sets `tw` to the official TW name and fills the
-empty `en`. A second run reports the renamed rows as `already-official`. Left out: names
-that are not template stores, and `Family Mart 全家（天和鮮物）` (the branch note may be on
-purpose).
+`Uni-Prosperity 樂家康`, `Daiso 大創`), plus `馬可先生烘焙坊` for Mr. Mark (owner answer on
+#623; that row holds it in `names.en`). MUJI, DAISO, Uni-PROSPERiTY and Mr. Mark are new to
+the map. The rule did not change: a match on one language sets it to the official name, and
+the empty language is filled. A second run reports the renamed rows as `already-official`.
+Left out: names that are not template stores, and `Family Mart 全家（天和鮮物）`, which the
+owner renamed by hand on production.
 
 **Later, its own PR (Q51):** SHOWING the category icons (tags, filters, onboarding) and
 letting a person pick an icon for their own tag (the hand-picked set of 80 to 120 lucide
