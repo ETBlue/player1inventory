@@ -21,7 +21,7 @@ type Story = StoryObj<typeof meta>
 export const VendorWithLinks: Story = {
   args: {
     about: {
-      name: 'Costco',
+      placeName: 'Costco',
       description: 'Bring the membership card. Parking is easier before 10 am.',
       links: [
         { url: 'https://www.costco.com.tw/', kind: 'online-shop' },
@@ -41,7 +41,7 @@ export const VendorWithLinks: Story = {
 export const LongDescription: Story = {
   args: {
     about: {
-      name: 'Top shelf',
+      placeName: 'Top shelf',
       description:
         'The shelf above the sink.\nHeavy jars go on the left side, light boxes on the right.\nKeep the rice and the flour in the sealed tubs, never in the bags.\nWipe the shelf on Sundays and check the dates.',
     },
@@ -50,5 +50,5 @@ export const LongDescription: Story = {
 
 // Nothing written: nothing shows.
 export const Empty: Story = {
-  args: { about: { name: 'Costco' } },
+  args: { about: { placeName: 'Costco' } },
 }

@@ -47,13 +47,13 @@ export const longNote: PlaceNote = {
 
 /** The location's description (notes descriptions PR B). */
 export const homeAbout: NoteAboutContent = {
-  name: 'Home',
+  placeName: 'Home',
   description: 'The kitchen and the hall cupboard.',
 }
 
 /** A vendor's description and three links (notes descriptions PR B). */
 export const costcoAbout: NoteAboutContent = {
-  name: 'Costco',
+  placeName: 'Costco',
   description: 'Bring the membership card. Parking is easier before 10 am.',
   links: [
     { url: 'https://www.costco.com.tw/', kind: 'online-shop' },

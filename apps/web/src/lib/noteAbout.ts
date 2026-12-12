@@ -6,8 +6,11 @@ import type { Link } from '@/types'
 // dot, and it never fills the notes icon (P8).
 
 export interface NoteAboutContent {
-  /** The place's name as the page shows it: names the link list. */
-  name: string
+  /**
+   * The place's name as the page shows it (already through `useDisplayName`
+   * for a catalog row): names the link list. Not a row's `name`.
+   */
+  placeName: string
   description?: string | null | undefined
   links?: readonly Link[] | null | undefined
 }
@@ -20,16 +23,16 @@ interface AboutRow {
 /**
  * The about block of a location, vendor, shelf or recipe row, or `undefined`
  * when there is no row (a "none" group: `vendor:none`, `shelf:none`,
- * `recipe:none`, P4). `name` is the name the page shows (`useDisplayName()`
+ * `recipe:none`, P4). `placeName` is the name the page shows (`useDisplayName()`
  * for a catalog row, as stored for a location).
  */
 export function aboutOf(
   row: AboutRow | null | undefined,
-  name: string,
+  placeName: string,
 ): NoteAboutContent | undefined {
   if (!row) return undefined
   return {
-    name,
+    placeName,
     ...(row.description ? { description: row.description } : {}),
     ...(row.links && row.links.length > 0 ? { links: row.links } : {}),
   }
