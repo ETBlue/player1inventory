@@ -242,6 +242,10 @@ const CLOUD_SPECS = [
   // Location notes on Pantry, Shopping and Cooking, notes plan PR 7
   // (2026-12-09). Runs in local too; its dot and viewer tests are cloud only.
   '**/notes.spec.ts',
+  // The Notes tab of the vendor, recipe and shelf Settings pages, notes
+  // descriptions plan PR A (2026-12-12). Runs in local too; its role and
+  // live tests are cloud only.
+  '**/settings/notes-tabs.spec.ts',
   // The client version check (2026-12-10): the server refuses a level below
   // E2E_MIN_CLIENT_API_LEVEL, and the page shows the new-version screen.
   // Cloud only: local mode sends no GraphQL request.
