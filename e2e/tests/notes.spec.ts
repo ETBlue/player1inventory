@@ -40,7 +40,7 @@ import { makeGql } from '../utils/cloud'
 // | 7 | cloud: a location viewer reads the note and has no Edit |
 // | 7b | cloud: a note at a location this browser never opened makes the delete confirms say "Its notes are deleted too." (gap G7) |
 // | 8, 9 | axe, light and dark, 390 x 844: the panel, a card mark, a recipe card note, the checkout dialog, and (PR B) a cart page panel with a description and links |
-// | 10 | PR B: the cart page notes show the vendor's description and links; a link opens in a new tab |
+// | 10 | PR B: the cart page notes show the notes, one separator, then the descriptions (owner order 2026-12-12) and the vendor's links; a link opens in a new tab |
 // | 11 | PR B: the Cooking recipe card notes show the recipe's description |
 // | 12 | PR B, cloud: a location viewer with no note sees the button and the vendor's description |
 //
@@ -743,12 +743,21 @@ test('user sees the vendor description and links in the cart page notes, and a l
   await page.goto(`/shopping/${COSTCO}`)
   const panel = await notes.open()
 
-  // Then the location card shows My Home's description
-  await expect(notes.card(panel, 'Note for My Home')).toContainText(
-    HOME_DESCRIPTION,
-  )
-  // And the Costco card shows its description and its links
-  const card = notes.card(panel, 'Note for Costco at My Home')
+  // Then the notes come first, then one separator, then the descriptions
+  // (owner order, 2026-12-12). A participant sees both note cards (Add a
+  // note) even with no note yet.
+  await expect(notes.about(panel, 'Costco')).toBeVisible()
+  expect(await notes.order(panel)).toEqual([
+    'Note for My Home',
+    'Note for Costco at My Home',
+    '---',
+    'About My Home',
+    'About Costco',
+  ])
+  // And My Home's description
+  await expect(notes.about(panel, 'My Home')).toContainText(HOME_DESCRIPTION)
+  // And Costco's description and its links
+  const card = notes.about(panel, 'Costco')
   await expect(card).toContainText(COSTCO_DESCRIPTION)
   const links = card.getByRole('list', { name: 'Links of Costco' })
   await expect(links.getByRole('listitem')).toHaveCount(2)
@@ -776,9 +785,9 @@ test('user sees the recipe description on the Cooking recipe card notes', async 
 
   await page.goto('/cooking')
   const card = await notes.open(notes.recipeButton('Notes Curry'))
-  await expect(
-    notes.card(card, 'Note for Notes Curry at My Home'),
-  ).toContainText(CURRY_DESCRIPTION)
+  await expect(notes.about(card, 'Notes Curry')).toContainText(
+    CURRY_DESCRIPTION,
+  )
 })
 
 test('location viewer with no note sees the vendor description in the notes', async ({
@@ -812,8 +821,11 @@ test('location viewer with no note sees the vendor description in the notes', as
     await expect(notes.button()).toHaveAttribute('data-note-state', 'empty')
     const panel = await notes.open()
     // And reads Costco's description and links, with no Add or Edit
-    const card = notes.card(panel, 'Note for Costco at My Home')
+    const card = notes.about(panel, 'Costco')
     await expect(card).toContainText(COSTCO_DESCRIPTION)
+    // No note shows, so there is no note card and no separator: only the
+    // two descriptions
+    expect(await notes.order(panel)).toEqual(['About My Home', 'About Costco'])
     await expect(card.getByRole('link').first()).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Add a note' })).toHaveCount(
       0,
