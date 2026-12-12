@@ -11,6 +11,11 @@ interface TemplateItemRowProps {
   tagTypes: TagType[]
   isChecked: boolean
   onToggle: () => void
+  /**
+   * The household has this item already ("Add from template", design 7.2
+   * step 1): it shows "Already added" and cannot be picked.
+   */
+  isAdded?: boolean
 }
 
 export function TemplateItemRow({
@@ -19,6 +24,7 @@ export function TemplateItemRow({
   tagTypes,
   isChecked,
   onToggle,
+  isAdded = false,
 }: TemplateItemRowProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -26,7 +32,8 @@ export function TemplateItemRow({
     <div className={isChecked ? 'bg-background-surface' : ''}>
       <Card className="ml-10 space-y-1 px-3 py-2">
         <Checkbox
-          checked={isChecked}
+          checked={isChecked && !isAdded}
+          disabled={isAdded}
           onCheckedChange={onToggle}
           aria-label={
             isChecked
@@ -36,7 +43,12 @@ export function TemplateItemRow({
           className="absolute -ml-10 mt-[2px]"
         />
         <CardHeader className="truncate capitalize">{name}</CardHeader>
-        <CardContent className="flex items-center gap-2">
+        <CardContent className="flex flex-wrap items-center gap-2">
+          {isAdded && (
+            <Badge variant="neutral-outline" className="normal-case">
+              {t('addFromTemplate.alreadyAdded')}
+            </Badge>
+          )}
           {tags.map((tag) => {
             const tagType = tagTypes.find((tt) => tt.id === tag.typeId)
             if (!tagType) return null

@@ -1,4 +1,5 @@
 import { ArrowLeft, Blocks, Check, ChevronRight, Loader2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 
@@ -13,6 +14,14 @@ interface TemplateOverviewProps {
   onConfirm: () => void
   isLoading?: boolean
   error?: Error | null
+  /** The page title. Onboarding: "Build your pantry". */
+  title?: string
+  /** The confirm button's text. Onboarding: "Confirm". */
+  confirmLabel?: string
+  /** Turns the confirm button off (the stock box still waits, for example) */
+  confirmDisabled?: boolean
+  /** Shown under the two rows: the stock box (plan PR T2) */
+  children?: ReactNode
 }
 
 export function TemplateOverview({
@@ -26,10 +35,15 @@ export function TemplateOverview({
   onConfirm,
   isLoading = false,
   error = null,
+  title,
+  confirmLabel,
+  confirmDisabled = false,
+  children,
 }: TemplateOverviewProps) {
   const { t } = useTranslation()
 
-  const isConfirmDisabled = selectedItemCount === 0 && selectedVendorCount === 0
+  const isConfirmDisabled =
+    confirmDisabled || (selectedItemCount === 0 && selectedVendorCount === 0)
 
   return (
     <div className="min-h-[100cqh] flex flex-col items-center justify-center p-6 gap-6">
@@ -37,7 +51,7 @@ export function TemplateOverview({
       <div className="text-center">
         <h2 className="text-xl flex gap-2 items-center">
           <Blocks />
-          {t('onboarding.templateOverview.title')}
+          {title ?? t('onboarding.templateOverview.title')}
         </h2>
       </div>
 
@@ -90,6 +104,10 @@ export function TemplateOverview({
         </Button>
       </div>
 
+      {children !== undefined && (
+        <div className="w-full max-w-sm">{children}</div>
+      )}
+
       {/* Action buttons */}
       <div className="w-full max-w-sm flex gap-6">
         <Button
@@ -109,7 +127,7 @@ export function TemplateOverview({
           disabled={isConfirmDisabled || isLoading}
         >
           {isLoading ? <Loader2 className="animate-spin" /> : <Check />}
-          {t('onboarding.templateOverview.confirm')}
+          {confirmLabel ?? t('onboarding.templateOverview.confirm')}
         </Button>
       </div>
       {error && (

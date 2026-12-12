@@ -50,7 +50,11 @@ interface TemplateItemsBrowserProps {
   selectedKeys: Set<string>
   onSelectionChange: (keys: Set<string>) => void
   onBack: () => void
+  /** Template items the household has already: shown, not pickable */
+  addedKeys?: ReadonlySet<string>
 }
+
+const NO_KEYS: ReadonlySet<string> = new Set()
 
 // ---------------------------------------------------------------------------
 // Component
@@ -60,6 +64,7 @@ export function TemplateItemsBrowser({
   selectedKeys,
   onSelectionChange,
   onBack,
+  addedKeys = NO_KEYS,
 }: TemplateItemsBrowserProps) {
   const { t, i18n } = useTranslation()
   // Read the language from i18next, the same source useOnboardingSetup uses.
@@ -168,7 +173,7 @@ export function TemplateItemsBrowser({
   const handleSelectAllVisible = () => {
     const next = new Set(selectedKeys)
     for (const item of visibleItems) {
-      next.add(item.key)
+      if (!addedKeys.has(item.key)) next.add(item.key)
     }
     onSelectionChange(next)
   }
@@ -353,6 +358,7 @@ export function TemplateItemsBrowser({
               tags={tags}
               tagTypes={mockTagTypes}
               isChecked={isChecked}
+              isAdded={addedKeys.has(templateItem.key)}
               onToggle={() => {
                 const next = new Set(selectedKeys)
                 if (isChecked) {

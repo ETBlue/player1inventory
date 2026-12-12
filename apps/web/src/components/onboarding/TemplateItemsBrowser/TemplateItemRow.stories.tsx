@@ -35,3 +35,11 @@ export const Checked: Story = {
     tags: mockTags,
   },
 }
+
+/** "Add from template": the household has this item already */
+export const AlreadyAdded: Story = {
+  args: {
+    isAdded: true,
+    tags: mockTags,
+  },
+}
