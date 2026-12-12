@@ -297,6 +297,18 @@ builders in `src/test/cloudFixtures.ts` carry `links: []`).
   `useSetLocationNoteMutation` (`routes/shopping/index.cloud.test.tsx`,
   `routes/cooking.cloud.test.tsx`).
 
+**Add from template** (catalog templates plan PR T2; `useAddFromTemplate.ts`). The rules are
+in `lib/addFromTemplate.ts` (`planTemplateAdd`, `runTemplatePlanLocal`,
+`runTemplatePlanCloud`). `useTemplateHousehold()` gives the four lists to match against
+(`catalog`, `undefined` while one loads) and `read()` (local: Dexie read again; cloud: the
+loaded lists). `useTemplateStockTarget()` gives `waiting` (the cloud list loads, or the
+active id is still the `'local'` sentinel), `none` (no location, or not `participant` or
+above there) or `ready` with the location id and name. `useRunTemplatePlan()` runs the
+writer of the mode, then reads again: every active Apollo query in cloud (also after a
+failure, so a second run matches the rows already sent), every TanStack query in local.
+Used by the Settings page and `useOnboardingSetup`. Tests `useAddFromTemplate.test.tsx`,
+`lib/addFromTemplate.test.ts`, `lib/addFromTemplate.cloud.test.ts`.
+
 **Unsaved-changes Save:**
 - `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout` (the settings detail layouts) - `isDirty` / `registerDirtyState`, `saveControl` / `registerSaveControl`, and since 2026-12-07 (issue #540) `saveSlot` / `setSaveSlot`: the top bar element the Info tab portals its Save into, the same pair as `useItemLayout`. See `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*.
 - `useSaveControl.ts` (since 2026-11-25, design `docs/global/ui-polish/2026-11-25-unsaved-dialog-save-design.md`) - the `SaveControl` type, `{ canSave: boolean; save: () => Promise<boolean> }`, that a page's form gives its layout so the layout's `UnsavedChangesDialog` can save. `save()` runs the SAME code as the form's own Save, answers whether it worked, never rejects, and never navigates (the dialog's caller decides where to go). `useSaveControlState()` is for the five layout providers (`useItemLayout`, `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout`), which each expose `saveControl` and `registerSaveControl` beside `isDirty`. `useRegisterSaveControl(register, canSave, save)` is for a form: it registers `{ canSave, save }` when `canSave` changes and `null` on unmount, and keeps ONE stable `save` that calls the latest closure, so the layout re-renders only when `canSave` changes. Callers: `ItemForm`, `TagInfoForm`, `VendorInfoForm`, `RecipeInfoForm` (each through an `onSaveControlChange` prop), the shelf Info page (directly) and, since 2026-11-28, the item Tags, Vendors and Recipes tabs (through `useRelationTabSave`).

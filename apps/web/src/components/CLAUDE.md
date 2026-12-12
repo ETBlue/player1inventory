@@ -11,9 +11,10 @@ src/components/
   tag/            — tag-specific: ColorSelect, EditTagTypeDialog, TagBadge, TagInfoForm, TagTreeLines, TagTypeDropdown, TagTypeInfoForm, TagTypeMenu, TagTypeSection
   vendor/         — vendor-specific: NewVendorDialog, VendorCard, VendorInfoForm
   recipe/         — recipe-specific: CookingControlBar, NewRecipeDialog, RecipeCard, RecipeInfoForm
-  settings/       — settings-specific: AccessTokensCard, ConflictDialog, DataModeCard, ExportCard, HouseholdDangerZone, HouseholdLabel, HouseholdNameCard, HouseholdPageTitle, ImportCard, ImportLocationDialog, LanguageCard, AccountPanel, PreferencesPanel, SettingsNavCard, ThemeCard
+  settings/       — settings-specific: AccessTokensCard, AddFromTemplateCard, ConflictDialog, DataModeCard, ExportCard, HouseholdDangerZone, HouseholdLabel, HouseholdNameCard, HouseholdPageTitle, ImportCard, ImportLocationDialog, LanguageCard, AccountPanel, PreferencesPanel, SettingsNavCard, ThemeCard
   shelf/          — shelf-specific: ShelfList, AddShelfDialog, ClearRecipeFiltersDialog
   shopping/       — shopping-specific: VendorCartCard, CartAmountDialog
+  template/       — "Add from template" (catalog templates plan PR T2): TemplateStockBox, TemplatePreview, TemplateProgress. The item and store pickers are the onboarding browsers in onboarding/
   notes/          — location notes (notes plan PR 7): NotesButton, NotesPanel, NoteCard, NoteEditor, NoteMark, NoteHeading, NotesDeletedToo (gap G7)
   location/       — location-specific: LocationList, LocationNameField (the name on the location page, since 2026-12-07; `readOnly` for a person who cannot rename, since 2026-12-09), LocationSortSelect (the **Sort by** control, households H7b), LocationPeopleList, LocationDangerZone, AddLocationPersonDialog, NoLocationsEmptyState, NoLocationsGate (LocationSwitcher is in shared/)
   household/      — households, cloud only: NoHouseholdGate, NoHouseholdScreen, MemberList, InviteDialog, InviteList, ActivityList, OwnershipOfferBanner, HouseholdSwitcher, CreateHouseholdDialog

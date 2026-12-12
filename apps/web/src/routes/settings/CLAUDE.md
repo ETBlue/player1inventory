@@ -38,6 +38,28 @@ list pages. The account card and data mode are in `AccountPanel`, theme and lang
 decided by `isFullscreenPage(pathname, { desktop, search })` in `src/lib/layoutRules.ts`. See
 `components/CLAUDE.md` (`Navigation`, `Sidebar`) for the full table.
 
+### Add from template (catalog templates plan PR T2, 2026-12-12)
+
+Design `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 6.4 and 7;
+plan section *PR T2* and its *As built*. `/settings/household/template`
+(`settings/household/template.tsx`), opened from the **Add from template** card on General
+(`components/settings/AddFromTemplateCard`).
+
+| Rule | Detail |
+|---|---|
+| Who | local: always. Cloud: household `owner` or `manager` (the bulk imports ask `manager`). A `member` gets no card; the URL shows `addFromTemplate.managersOnly` |
+| Steps | overview (the item and store rows, the stock box) → the pickers → **Preview** → **Add** with a progress bar → a summary with **Go to Pantry** and **Open stores**. Nothing is written before Add |
+| Pickers | the onboarding browsers. An item the household has is "Already added" and cannot be picked; a template store the household has starts ticked and says "In the household"; each store shows its link count |
+| The stock box | OFF by default here (owner answer Q5), ON in onboarding. It names the active location. Cloud: shown only for `participant` or above there; Preview waits while the location list loads (`useTemplateStockTarget`) |
+| Store links | a picked store that matches a household store with no links gives it the template links; links are never replaced. The preview lists those stores |
+| Writes | one plan (`planTemplateAdd`, `lib/addFromTemplate.ts`), written by `useRunTemplatePlan`: Dexie in local, the bulk imports plus `updateVendor` in cloud. A failure shows `addFromTemplate.error` on the preview; Add again writes only what is still missing |
+
+Mobile: full-screen with its own Back (`lg:hidden`, `useAppNavigation('/settings/household')`); desktop: the household sidebar and its Back. Level 5
+for Back (`lib/backTarget.levels.test.ts`). It is not in the household sidebar: it is a
+step from General, not a list. Tests `household/template.test.tsx`, stories
+`template.stories.tsx`; E2E `e2e/tests/catalog-templates.spec.ts` (local, cloud) and
+`a11y.spec.ts`.
+
 ### The Members page (cloud, households H5b task G.9)
 
 Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Server fields: `apps/server/src/schema/household.graphql`.
