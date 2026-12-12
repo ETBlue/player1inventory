@@ -57,6 +57,8 @@ const HELPER_FILES: Record<string, string> = {
   'lib/catalogNameBackup.ts': 'the names fields of a backup row',
   'lib/deserialization.ts': 'reads `name` and `names` from the wire',
   'lib/catalogNameRows.ts': 'search, exact match and sort by every name',
+  'lib/missingNames.ts':
+    'finds the empty language; reads the old `name` and units only as the fallback of a row with no map',
 }
 
 /** Reads that are not a catalog row's name for display. */

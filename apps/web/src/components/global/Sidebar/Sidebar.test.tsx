@@ -55,7 +55,7 @@ function renderSidebar(path: string) {
   return router
 }
 
-// The six household links, in order, as [label, href].
+// The seven household links, in order, as [label, href].
 const HOUSEHOLD_LINKS = [
   ['General', '/settings/household'],
   ['Locations', '/settings/household/locations'],
@@ -63,6 +63,7 @@ const HOUSEHOLD_LINKS = [
   ['Vendors', '/settings/household/vendors'],
   ['Recipes', '/settings/household/recipes'],
   ['Tags', '/settings/household/tags'],
+  ['Missing names', '/settings/household/names'],
 ]
 
 async function findSidebar() {

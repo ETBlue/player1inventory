@@ -1,0 +1,334 @@
+// The "Missing names" page (catalog templates design 8; plan PR T3, task
+// T3.2). Local mode, real route tree, real Dexie, the real template.
+//
+// The household has:
+// - Milk with only an EN name (the template gives 牛奶),
+// - 咖哩飯, a recipe with only a TW name (recipes have no template rows),
+// - Costco, a vendor saved with one name (the template gives 好市多),
+// - Eggs with both names (never listed),
+// - Juice with both names and the EN package unit "bottle" (the unit table
+//   gives 瓶).
+// Every write is read back from Dexie.
+import { ApolloProvider } from '@apollo/client/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '@/db'
+import { createItem, createRecipe, createVendor } from '@/db/operations'
+import { routeTree } from '@/routeTree.gen'
+import { noopApolloClient } from '@/test/apolloStub'
+import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
+import {
+  asHouseholdManager,
+  asHouseholdMember,
+  resetRole,
+} from '@/test/rolePermissions'
+import { mockScreen } from '@/test/viewport'
+
+vi.mock('@/hooks/usePermissions', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/hooks/usePermissions')>()
+  const { roleOverride } = await import('@/test/rolePermissions')
+  return {
+    ...real,
+    usePermissions: () => {
+      // The real hook always runs, so the hook order never changes
+      const live = real.usePermissions()
+      const role = roleOverride()
+      return role ? real.permissionsFor(role) : live
+    },
+  }
+})
+
+let ids: { milk: string; curry: string; costco: string; juice: string }
+
+beforeEach(async () => {
+  localStorage.setItem('e2e-skip-onboarding', 'true')
+  await Promise.all([
+    db.items.clear(),
+    db.itemStocks.clear(),
+    db.tags.clear(),
+    db.tagTypes.clear(),
+    db.vendors.clear(),
+    db.recipes.clear(),
+    db.shelves.clear(),
+  ])
+  sessionStorage.clear()
+  const milk = await createItem({ names: { en: 'Milk' }, tagIds: [] })
+  await createItem({ names: { en: 'Eggs', tw: '雞蛋' }, tagIds: [] })
+  const juice = await createItem({
+    names: { en: 'Juice', tw: '果汁' },
+    tagIds: [],
+    packageUnitNames: { en: 'bottle' },
+  })
+  const curry = await createRecipe({ names: { tw: '咖哩飯' } })
+  const costco = await createVendor('Costco')
+  ids = { milk: milk.id, curry: curry.id, costco: costco.id, juice: juice.id }
+})
+
+afterEach(() => {
+  resetRole()
+})
+
+function renderPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({
+      initialEntries: ['/settings/household/names'],
+    }),
+    context: { queryClient },
+  })
+  render(
+    <ApolloProvider client={noopApolloClient}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ApolloProvider>,
+  )
+}
+
+async function findField(name: string) {
+  return screen.findByRole('textbox', { name }, APP_LOAD_WAIT)
+}
+
+describe('the Missing names page', APP_TEST_TIMEOUT, () => {
+  it('user sees missing names in both directions, with template proposals', async () => {
+    renderPage()
+
+    // Then Milk misses TW (proposal 牛奶), 咖哩飯 misses EN (no proposal),
+    // Costco misses TW (proposal 好市多), and the unit bottle gets 瓶
+    expect(await findField('TW name of Milk')).toHaveValue('牛奶')
+    expect(await findField('EN name of 咖哩飯')).toHaveValue('')
+    expect(await findField('TW name of Costco')).toHaveValue('好市多')
+    expect(
+      await findField('TW name of bottle, the package unit of Juice'),
+    ).toHaveValue('瓶')
+    // And Eggs (both names) is not listed
+    expect(screen.queryByRole('textbox', { name: /Eggs/ })).toBeNull()
+    // And each kind has its own heading
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Items (1)' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Recipes (1)' }),
+    ).toBeInTheDocument()
+  })
+
+  it('user can approve a proposal, and only the empty language is written', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await findField('TW name of Milk')
+
+    // When the user approves the TW name of Milk
+    await user.click(
+      screen.getByRole('button', { name: 'Approve the TW name of Milk' }),
+    )
+
+    // Then Milk holds both names, and the EN name is unchanged
+    await waitFor(async () => {
+      expect((await db.items.get(ids.milk))?.names).toEqual({
+        en: 'Milk',
+        tw: '牛奶',
+      })
+    })
+    // And the line goes away
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('textbox', { name: 'TW name of Milk' }),
+      ).toBeNull(),
+    )
+    expect(screen.getByText('Saved 1 name.')).toBeInTheDocument()
+  })
+
+  it('user can type a name where there is no proposal', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const field = await findField('EN name of 咖哩飯')
+
+    await user.type(field, 'Curry rice')
+    await user.click(
+      screen.getByRole('button', { name: 'Approve the EN name of 咖哩飯' }),
+    )
+
+    await waitFor(async () => {
+      expect((await db.recipes.get(ids.curry))?.names).toEqual({
+        en: 'Curry rice',
+        tw: '咖哩飯',
+      })
+    })
+  })
+
+  it('user can approve a unit name, and the item names do not change', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await findField('TW name of bottle, the package unit of Juice')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Approve the TW name of bottle, the package unit of Juice',
+      }),
+    )
+
+    await waitFor(async () => {
+      const juice = await db.items.get(ids.juice)
+      expect(juice?.packageUnitNames).toEqual({ en: 'bottle', tw: '瓶' })
+      expect(juice?.names).toEqual({ en: 'Juice', tw: '果汁' })
+    })
+  })
+
+  it('user can reject a proposal: it is hidden and nothing is written', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const field = await findField('TW name of Costco')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Reject the proposal for the TW name of Costco',
+      }),
+    )
+
+    expect(field).toHaveValue('')
+    expect(
+      screen.getByRole('button', { name: 'Approve the TW name of Costco' }),
+    ).toBeDisabled()
+    expect((await db.vendors.get(ids.costco))?.names).toEqual({ en: 'Costco' })
+  })
+
+  it('user can filter by language', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await findField('TW name of Milk')
+
+    await user.click(screen.getByRole('button', { name: 'Missing EN' }))
+
+    // Then only the row with a TW name only is left
+    expect(
+      screen.getByRole('textbox', { name: 'EN name of 咖哩飯' }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('textbox', { name: 'TW name of Milk' }),
+    ).toBeNull()
+    expect(screen.getByRole('button', { name: 'Missing EN' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('user can filter by kind', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await findField('TW name of Milk')
+
+    await user.click(screen.getByRole('button', { name: 'Vendors' }))
+
+    expect(
+      screen.getByRole('textbox', { name: 'TW name of Costco' }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('textbox', { name: 'TW name of Milk' }),
+    ).toBeNull()
+  })
+
+  it('user can approve all shown: every line with a text is saved, the empty one stays', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await findField('TW name of Milk')
+
+    await user.click(screen.getByRole('button', { name: 'Approve all shown' }))
+
+    await waitFor(async () => {
+      expect((await db.items.get(ids.milk))?.names?.tw).toBe('牛奶')
+      expect((await db.vendors.get(ids.costco))?.names?.tw).toBe('好市多')
+      expect((await db.items.get(ids.juice))?.packageUnitNames?.tw).toBe('瓶')
+    })
+    expect(await screen.findByText('Saved 3 names.')).toBeInTheDocument()
+    // The recipe had no text, so it is still listed and unchanged
+    expect(await findField('EN name of 咖哩飯')).toHaveValue('')
+    expect((await db.recipes.get(ids.curry))?.names).toEqual({ tw: '咖哩飯' })
+  })
+
+  it('user can reject all shown proposals', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await findField('TW name of Milk')
+
+    await user.click(screen.getByRole('button', { name: 'Reject all shown' }))
+
+    expect(
+      screen.getByRole('textbox', { name: 'TW name of Milk' }),
+    ).toHaveValue('')
+    expect(
+      screen.getByRole('textbox', { name: 'TW name of Costco' }),
+    ).toHaveValue('')
+    expect(
+      screen.getByRole('button', { name: 'Approve all shown' }),
+    ).toBeDisabled()
+  })
+
+  it('user sees "No missing names" when every name has both languages', async () => {
+    await db.items.clear()
+    await db.recipes.clear()
+    await db.vendors.clear()
+    renderPage()
+    expect(
+      await screen.findByText('No missing names', {}, APP_LOAD_WAIT),
+    ).toBeInTheDocument()
+  })
+
+  it('user on desktop sees the count after the Missing names link in the sidebar', async () => {
+    mockScreen({ desktop: true })
+    renderPage()
+    const nav = await screen.findByRole(
+      'navigation',
+      { name: 'Sidebar navigation' },
+      APP_LOAD_WAIT,
+    )
+    // Milk, 咖哩飯, Costco and the unit bottle: 4 missing names
+    expect(
+      await within(nav).findByRole('link', { name: 'Missing names 4' }),
+    ).toHaveAttribute('href', '/settings/household/names')
+  })
+})
+
+describe('the Missing names page by household role', APP_TEST_TIMEOUT, () => {
+  it('household member sees the names read only, with the proposals', async () => {
+    asHouseholdMember()
+    renderPage()
+
+    expect(
+      await screen.findByText(
+        'Only a household owner or manager can add or change these.',
+        {},
+        APP_LOAD_WAIT,
+      ),
+    ).toBeInTheDocument()
+    // The list has loaded: the proposal shows, as text
+    expect(
+      await screen.findByText('牛奶', {}, APP_LOAD_WAIT),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Reject all shown' }),
+    ).toBeNull()
+  })
+
+  it('household manager can approve (the control for the member test)', async () => {
+    asHouseholdManager()
+    renderPage()
+    expect(await findField('TW name of Milk')).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Only a household owner or manager can add or change these.',
+      ),
+    ).toBeNull()
+  })
+})

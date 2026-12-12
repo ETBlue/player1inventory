@@ -88,7 +88,7 @@ describe('Settings accordion — Switch to…', () => {
   it('user in local mode does not see Switch to…', async () => {
     const region = await householdRegion('local')
     // Present first: the links have rendered
-    expect(within(region).getAllByRole('link')).toHaveLength(6)
+    expect(within(region).getAllByRole('link')).toHaveLength(7)
     expect(
       within(region).queryByRole('button', { name: /Switch to…/ }),
     ).toBeNull()

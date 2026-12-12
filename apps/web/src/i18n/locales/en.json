@@ -1303,6 +1303,67 @@
       }
     }
   },
+  "missingNames": {
+    "title": "Missing names",
+    "description": "Names written in one language only",
+    "language": {
+      "en": "EN",
+      "tw": "TW"
+    },
+    "missing": "Missing {{language}}",
+    "fieldLabel": "{{language}} name of {{name}}",
+    "unitName": "{{unit}}, the {{field}} of {{item}}",
+    "unitField": {
+      "packageUnitNames": "package unit",
+      "measurementUnitNames": "measurement unit"
+    },
+    "unitOf": {
+      "packageUnitNames": "Package unit of {{item}}",
+      "measurementUnitNames": "Measurement unit of {{item}}"
+    },
+    "proposal": "Proposal: ",
+    "source": {
+      "template": "Template"
+    },
+    "loadError": "Could not load the names. Try again later.",
+    "noProposal": "No proposal. Type the name.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approveLabel": "Approve the {{language}} name of {{name}}",
+    "rejectLabel": "Reject the proposal for the {{language}} name of {{name}}",
+    "approveAll": "Approve all shown",
+    "rejectAll": "Reject all shown",
+    "filter": {
+      "kind": "Kind",
+      "language": "Language",
+      "all": "All",
+      "missingEn": "Missing EN",
+      "missingTw": "Missing TW"
+    },
+    "kinds": {
+      "item": "Items",
+      "unit": "Units",
+      "tag": "Tags",
+      "tagType": "Tag types",
+      "vendor": "Vendors",
+      "recipe": "Recipes",
+      "shelf": "Shelves"
+    },
+    "empty": {
+      "title": "No missing names",
+      "description": "Every name is written in both languages."
+    },
+    "emptyFiltered": {
+      "title": "No missing names in this filter",
+      "description": "Pick another kind or language."
+    },
+    "saved_one": "Saved {{count}} name.",
+    "saved_other": "Saved {{count}} names.",
+    "moreLeft_one": "{{count}} more name waits. Press Approve all shown again.",
+    "moreLeft_other": "{{count}} more names wait. Press Approve all shown again.",
+    "count_one": "{{count}} missing name",
+    "count_other": "{{count}} missing names"
+  },
   "onboarding": {
     "welcome": {
       "subtitle": "～Ultimate real-life asset management～",

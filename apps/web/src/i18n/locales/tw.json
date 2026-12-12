@@ -1303,6 +1303,67 @@
       }
     }
   },
+  "missingNames": {
+    "title": "缺少的名稱",
+    "description": "只寫了一種語言的名稱",
+    "language": {
+      "en": "英文",
+      "tw": "中文"
+    },
+    "missing": "缺少{{language}}",
+    "fieldLabel": "{{name}}的{{language}}名稱",
+    "unitName": "{{item}}的{{field}}「{{unit}}」",
+    "unitField": {
+      "packageUnitNames": "包裝單位",
+      "measurementUnitNames": "計量單位"
+    },
+    "unitOf": {
+      "packageUnitNames": "{{item}}的包裝單位",
+      "measurementUnitNames": "{{item}}的計量單位"
+    },
+    "proposal": "建議：",
+    "source": {
+      "template": "範例"
+    },
+    "loadError": "無法載入名稱，請稍後再試。",
+    "noProposal": "沒有建議，請輸入名稱。",
+    "approve": "核准",
+    "reject": "拒絕",
+    "approveLabel": "核准{{name}}的{{language}}名稱",
+    "rejectLabel": "拒絕{{name}}的{{language}}名稱建議",
+    "approveAll": "核准所有顯示的",
+    "rejectAll": "拒絕所有顯示的",
+    "filter": {
+      "kind": "種類",
+      "language": "語言",
+      "all": "全部",
+      "missingEn": "缺少英文",
+      "missingTw": "缺少中文"
+    },
+    "kinds": {
+      "item": "品項",
+      "unit": "單位",
+      "tag": "標籤",
+      "tagType": "標籤類型",
+      "vendor": "供應商",
+      "recipe": "食譜",
+      "shelf": "貨架"
+    },
+    "empty": {
+      "title": "沒有缺少的名稱",
+      "description": "每個名稱都有兩種語言。"
+    },
+    "emptyFiltered": {
+      "title": "這個篩選沒有缺少的名稱",
+      "description": "請選擇其他種類或語言。"
+    },
+    "saved_one": "已儲存 {{count}} 個名稱。",
+    "saved_other": "已儲存 {{count}} 個名稱。",
+    "moreLeft_one": "還有 {{count}} 個名稱，請再按一次「核准所有顯示的」。",
+    "moreLeft_other": "還有 {{count}} 個名稱，請再按一次「核准所有顯示的」。",
+    "count_one": "缺少 {{count}} 個名稱",
+    "count_other": "缺少 {{count}} 個名稱"
+  },
   "onboarding": {
     "welcome": {
       "subtitle": "～在現實世界也要追求極致的庫存管理～",

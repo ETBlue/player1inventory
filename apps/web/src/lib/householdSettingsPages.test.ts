@@ -14,7 +14,7 @@ describe('visibleHouseholdSettingsPages', () => {
       mode: 'local',
       canReadActivity: false,
     })
-    // Then the six local pages show, in sidebar order
+    // Then the seven local pages show, in sidebar order
     expect(paths(pages)).toEqual([
       '/settings/household',
       '/settings/household/locations',
@@ -22,6 +22,7 @@ describe('visibleHouseholdSettingsPages', () => {
       '/settings/household/vendors',
       '/settings/household/recipes',
       '/settings/household/tags',
+      '/settings/household/names',
     ])
   })
 
@@ -35,7 +36,7 @@ describe('visibleHouseholdSettingsPages', () => {
     expect(paths(pages)).not.toContain('/settings/household/members')
   })
 
-  it('user in cloud who can read the activity sees all eight pages, Members second and Activity last', () => {
+  it('user in cloud who can read the activity sees all nine pages, Members second and Activity last', () => {
     const pages = visibleHouseholdSettingsPages({
       mode: 'cloud',
       canReadActivity: true,
@@ -48,6 +49,7 @@ describe('visibleHouseholdSettingsPages', () => {
       '/settings/household/vendors',
       '/settings/household/recipes',
       '/settings/household/tags',
+      '/settings/household/names',
       '/settings/household/activity',
     ])
   })
