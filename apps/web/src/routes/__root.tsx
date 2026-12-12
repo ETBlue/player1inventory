@@ -66,15 +66,16 @@ export function CloudAuthGuard() {
   return null
 }
 
-function RootComponent() {
-  // Global navigation tracking for all pages
-  useNavigationTracker()
-  // Sync language preference on app load
-  useLanguage()
-  // Ask the user to reload when a new version is ready, and look for one
-  // every hour and when the page comes back. Never reloads by itself.
-  useServiceWorkerUpdate()
-
+/**
+ * The empty-data redirect to `/onboarding`. It must render INSIDE
+ * `ActiveLocationProvider`: `useItems()` reads the active location, and
+ * outside the provider it gets the `'local'` sentinel. In cloud mode that id
+ * names no location, so `PantryData` stayed skipped, the items never
+ * "loaded", and a new cloud account was never sent to onboarding (found by
+ * the cloud run of `e2e/tests/onboarding.spec.ts`, catalog templates plan PR
+ * T2; until then the spec ran in local mode only).
+ */
+function OnboardingRedirect() {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const offline = useIsOffline()
@@ -113,12 +114,28 @@ function RootComponent() {
     }
   }, [allLoaded, isEmpty, pathname, navigate, offline, mode])
 
+  return null
+}
+
+function RootComponent() {
+  // Global navigation tracking for all pages
+  useNavigationTracker()
+  // Sync language preference on app load
+  useLanguage()
+  // Ask the user to reload when a new version is ready, and look for one
+  // every hour and when the page comes back. Never reloads by itself.
+  useServiceWorkerUpdate()
+
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const { mode } = useDataMode()
+
   return (
     // When the server refuses this web as too old (`CLIENT_TOO_OLD`), the
     // whole page becomes the "new version" screen (client version check,
     // docs/global/pwa/2026-12-10-client-version-check-design.md, D8).
     <ClientTooOldGate>
       <ActiveLocationProvider>
+        <OnboardingRedirect />
         {/*
         CloudAuthGuard stays gated off in E2E test mode: it calls useAuth(),
         which needs ClerkProvider context the E2E cloud tree does not render,
