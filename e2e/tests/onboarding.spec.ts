@@ -233,8 +233,8 @@ test('user gets units and amounts from a template item', async ({
   // When the user opens the item's Info tab (the id read from the backend)
   await expect
     .poll(async () =>
-      (await readItems(page, request, baseURL)).some(
-        (row) => hasName(row, '牛奶'),
+      (await readItems(page, request, baseURL)).some((row) =>
+        hasName(row, '牛奶'),
       ),
     )
     .toBe(true)
