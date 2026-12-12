@@ -104,6 +104,12 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     name: 1,
     reason: 'the name of the person who wrote the note',
   },
+  // Notes descriptions plan PR A: each Notes tab row names its location
+  'components/notes/TargetNotesList/TargetNotesList.tsx': {
+    name: 2,
+    reason:
+      'location.name, twice (the card heading and the load error): a location name, shown as stored (no names map)',
+  },
   // Follow-ups after #570: a note heading names its location
   'components/notes/NoteHeading/NoteHeading.tsx': {
     name: 1,
