@@ -191,15 +191,20 @@ export function AddFromTemplatePage() {
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
       <Toolbar>
+        {/* Mobile only, like the other household pages: on desktop the
+            household sidebar has Back */}
         <Button
           variant="neutral-ghost"
           size="icon"
+          className="lg:hidden"
           aria-label={t('common.goBack')}
           onClick={goBack}
         >
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <h1 className="min-w-0 truncate">{t('addFromTemplate.title')}</h1>
+        <h1 className="lg:px-3 min-w-0 truncate">
+          {t('addFromTemplate.title')}
+        </h1>
         <span className="h-8" />
       </Toolbar>
       <div className="overflow-y-auto [container-type:size]">{body}</div>
