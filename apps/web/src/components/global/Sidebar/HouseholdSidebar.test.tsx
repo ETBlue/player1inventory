@@ -106,6 +106,7 @@ describe('HouseholdSidebar', () => {
         '/',
         '/items/i1/tags',
         '/settings/household/tags',
+        '/settings/household/names',
         '/settings/household/vendors',
       ]),
     )
@@ -143,6 +144,7 @@ describe('HouseholdSidebar', () => {
           '/settings/household/vendors',
           '/settings/household/recipes',
           '/settings/household/tags',
+          '/settings/household/names',
         ])
       } finally {
         localStorage.removeItem('data-mode')
@@ -156,7 +158,7 @@ describe('HouseholdSidebar', () => {
         // Present first: the list has rendered
         await screen.findByRole('link', { name: 'General' })
         expect(screen.queryByRole('link', { name: 'Members' })).toBeNull()
-        expect(linkHrefs()).toHaveLength(6)
+        expect(linkHrefs()).toHaveLength(7)
       } finally {
         localStorage.removeItem('data-mode')
       }

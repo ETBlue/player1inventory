@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { HouseholdSwitcher } from '@/components/household/HouseholdSwitcher'
 import { HouseholdLabel } from '@/components/settings/HouseholdLabel'
+import { MissingNamesCount } from '@/components/settings/MissingNamesCount'
 import { Button } from '@/components/ui/button'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDataMode } from '@/hooks/useDataMode'
@@ -64,26 +65,29 @@ export function HouseholdSidebar() {
         </h2>
       </div>
       <div className="flex flex-col gap-1 px-2">
-        {links.map(({ to, labelKey, icon: Icon, exact }) => (
-          <Link
-            key={to}
-            to={to}
-            // TanStack sets aria-current="page" and applies activeProps from
-            // the same match, so the styling and the a11y state cannot differ.
-            activeOptions={{ exact, includeSearch: false }}
-            className="flex items-center gap-3 px-3 py-2 rounded-md text-sm"
-            activeProps={{
-              className: 'text-foreground-emphasized bg-background-elevated',
-            }}
-            inactiveProps={{
-              className:
-                'text-foreground-muted hover:bg-background-elevated hover:text-foreground',
-            }}
-          >
-            <Icon className="h-5 w-5 shrink-0" />
-            <span>{t(labelKey)}</span>
-          </Link>
-        ))}
+        {links.map(
+          ({ to, labelKey, icon: Icon, exact, countsMissingNames }) => (
+            <Link
+              key={to}
+              to={to}
+              // TanStack sets aria-current="page" and applies activeProps from
+              // the same match, so the styling and the a11y state cannot differ.
+              activeOptions={{ exact, includeSearch: false }}
+              className="flex items-center gap-3 px-3 py-2 rounded-md text-sm"
+              activeProps={{
+                className: 'text-foreground-emphasized bg-background-elevated',
+              }}
+              inactiveProps={{
+                className:
+                  'text-foreground-muted hover:bg-background-elevated hover:text-foreground',
+              }}
+            >
+              <Icon className="h-5 w-5 shrink-0" />
+              <span className="flex-1">{t(labelKey)}</span>
+              {countsMissingNames && <MissingNamesCount />}
+            </Link>
+          ),
+        )}
       </div>
       {/* Item 9, pinned to the bottom of the panel (`mt-auto`), below the
           links, like the 🏠 and 👤 block of the main sidebar. The `<nav>` is
