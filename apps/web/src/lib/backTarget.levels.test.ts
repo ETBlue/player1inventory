@@ -99,6 +99,10 @@ const ROUTES: Record<
     sample: '/settings/household/recipes/r1/items',
     level: 6,
   },
+  '/settings/household/recipes/$id/notes': {
+    sample: '/settings/household/recipes/r1/notes',
+    level: 6,
+  },
   '/settings/household/shelves/$shelfId': {
     sample: '/settings/household/shelves/s1',
     level: 6,
@@ -113,6 +117,10 @@ const ROUTES: Record<
   },
   '/settings/household/shelves/$shelfId/items': {
     sample: '/settings/household/shelves/s1/items',
+    level: 6,
+  },
+  '/settings/household/shelves/$shelfId/notes': {
+    sample: '/settings/household/shelves/s1/notes',
     level: 6,
   },
   '/settings/household/tags/$id': {
@@ -137,6 +145,10 @@ const ROUTES: Record<
   },
   '/settings/household/vendors/$id/items': {
     sample: '/settings/household/vendors/v1/items',
+    level: 6,
+  },
+  '/settings/household/vendors/$id/notes': {
+    sample: '/settings/household/vendors/v1/notes',
     level: 6,
   },
   '/onboarding': { sample: '/onboarding', level: null },
