@@ -2,7 +2,9 @@ import type { ApolloClient } from '@apollo/client'
 import { db } from '@/db'
 import type {
   AllCartItemsQuery,
+  AllItemNutrientsQuery,
   AllItemStocksQuery,
+  EffectsQuery,
   GetItemsQuery,
   GetLocationsQuery,
   GetRecipesQuery,
@@ -12,11 +14,14 @@ import type {
   GetVendorsQuery,
   InventoryLogsQuery,
   LocationNotesQuery,
+  NutrientsQuery,
   ShoppingCartsQuery,
 } from '@/generated/graphql'
 import {
   AllCartItemsDocument,
+  AllItemNutrientsDocument,
   AllItemStocksDocument,
+  EffectsDocument,
   GetItemsDocument,
   GetLocationsDocument,
   GetRecipesDocument,
@@ -26,6 +31,7 @@ import {
   GetVendorsDocument,
   InventoryLogsDocument,
   LocationNotesDocument,
+  NutrientsDocument,
   ShoppingCartsDocument,
 } from '@/generated/graphql'
 import { noteTargetKey } from '@/types'
@@ -45,6 +51,7 @@ import {
   toTagTypeInput,
   toVendorInput,
 } from './importData'
+import { cloudNutrientBackup, localNutrientBackup } from './nutrientBackup'
 
 export interface ExportPayload {
   version: number
@@ -83,6 +90,16 @@ export interface ExportPayload {
   // the importer the author. Optional: a file from before notes has none, and
   // still imports. `version` stays 1.
   locationNotes?: unknown[]
+  // Nutrients and effects (catalog templates plan PR N2, design 10.14): the
+  // household versions, the own rows and links, and the item nutrients. The
+  // built-in rows are never in a file. Row shapes: lib/nutrientBackup.ts.
+  // Optional: a file from before has none, and an import keeps the stored
+  // rows. `version` stays 1.
+  referenceOverrides?: unknown[]
+  nutrients?: unknown[]
+  effects?: unknown[]
+  nutrientEffects?: unknown[]
+  itemNutrients?: unknown[]
 }
 
 /** One note as the backup file stores it. */
@@ -250,6 +267,7 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
     db.locations.toArray(),
     db.locationNotes.toArray(),
   ])
+  const nutrientData = await localNutrientBackup()
 
   // Permanent carts (v13+): every cart is exported. Scope cartItems to existing
   // carts so orphaned items (cartId pointing at a deleted cart) are dropped.
@@ -281,6 +299,7 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
         updatedAt: n.updatedAt.toISOString(),
       }),
     ),
+    ...nutrientData,
   })
 }
 
@@ -318,6 +337,9 @@ export async function fetchCloudPayload(
     shelvesResult,
     locationsResult,
     itemStocksResult,
+    nutrientsResult,
+    effectsResult,
+    itemNutrientsResult,
   ] = await Promise.all([
     client.query<GetItemsQuery>({ query: GetItemsDocument, fetchPolicy }),
     client.query<GetTagsQuery>({ query: GetTagsDocument, fetchPolicy }),
@@ -350,6 +372,14 @@ export async function fetchCloudPayload(
     // cost one request per location and a backup needs them all.
     client.query<AllItemStocksQuery>({
       query: AllItemStocksDocument,
+      fetchPolicy,
+    }),
+    // Nutrients and effects (catalog templates plan PR N2): the merged reads,
+    // rebuilt into the five file keys by `cloudNutrientBackup`.
+    client.query<NutrientsQuery>({ query: NutrientsDocument, fetchPolicy }),
+    client.query<EffectsQuery>({ query: EffectsDocument, fetchPolicy }),
+    client.query<AllItemNutrientsQuery>({
+      query: AllItemNutrientsDocument,
       fetchPolicy,
     }),
   ])
@@ -433,6 +463,11 @@ export async function fetchCloudPayload(
     locations: locationsResult.data?.locations ?? [],
     itemStocks: itemStocksResult.data?.allItemStocks ?? [],
     locationNotes,
+    ...cloudNutrientBackup(
+      nutrientsResult.data?.nutrients ?? [],
+      effectsResult.data?.effects ?? [],
+      itemNutrientsResult.data?.items ?? [],
+    ),
   })
 
   return sanitiseCloudPayload(payload)

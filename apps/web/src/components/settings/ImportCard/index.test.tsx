@@ -1115,3 +1115,100 @@ describe('ImportCard — dropped links', () => {
     expect(screen.queryByText(/links? (was|were) not imported/)).toBeNull()
   })
 })
+
+// Catalog templates plan task N2.4 (design 10.14): a nutrient row with a
+// built-in key this app does not know (a file from a newer app) is skipped,
+// and the card says how many.
+describe('ImportCard — unknown nutrient keys', () => {
+  afterEach(async () => {
+    localStorage.clear()
+    householdRole.current = undefined
+    vi.mocked(importCloudData).mockClear()
+    await db.locations.clear()
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.itemNutrients.clear()
+    await db.referenceOverrides.clear()
+  })
+
+  function payloadWithNutrients() {
+    const payload = v15Payload()
+    const itemId = (payload.items[0] as { id: string }).id
+    return {
+      ...payload,
+      referenceOverrides: [
+        // Known: imported
+        {
+          id: 'o1',
+          kind: 'nutrient',
+          key: 'omega-3',
+          description: 'Ours',
+          hidden: false,
+          baseRev: 1,
+        },
+        // Unknown: skipped and counted
+        {
+          id: 'o2',
+          kind: 'effect',
+          key: 'from-a-newer-app',
+          description: 'X',
+          hidden: false,
+          baseRev: 1,
+        },
+      ],
+      itemNutrients: [
+        {
+          itemId,
+          nutrientRef: 'b:epa-dha',
+          level: 'high',
+          amount: null,
+          unit: null,
+          basis: null,
+          links: [],
+        },
+        {
+          itemId,
+          nutrientRef: 'b:from-a-newer-app',
+          level: 'contains',
+          amount: null,
+          unit: null,
+          basis: null,
+          links: [],
+        },
+      ],
+    }
+  }
+
+  it('user importing a local backup sees how many nutrient rows were left out', async () => {
+    await seedLocations(['local', 'My Home'])
+    vi.mocked(importLocalData).mockClear()
+    const { container } = renderCard()
+
+    await uploadPayload(container, payloadWithNutrients())
+    await localImportFinished()
+
+    expect(
+      await screen.findByText(
+        '2 nutrient rows were not imported, because this version of the app does not know their built-in nutrients or effects. Update the app and import the file again.',
+      ),
+    ).toBeInTheDocument()
+    // And the known rows are stored
+    expect(
+      (await db.itemNutrients.toArray()).map((r) => r.nutrientRef),
+    ).toEqual(['b:epa-dha'])
+    expect((await db.referenceOverrides.toArray()).map((r) => r.key)).toEqual([
+      'omega-3',
+    ])
+  })
+
+  it('user importing a backup with only known keys sees no such line', async () => {
+    await seedLocations(['local', 'My Home'])
+    vi.mocked(importLocalData).mockClear()
+    const { container } = renderCard()
+    await uploadPayload(container, v15Payload())
+    await localImportFinished()
+    expect(
+      screen.queryByText(/nutrient rows? (was|were) not imported/),
+    ).toBeNull()
+  })
+})

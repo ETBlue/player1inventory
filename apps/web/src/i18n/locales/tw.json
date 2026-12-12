@@ -1253,6 +1253,10 @@
       "skippedRows_other": "有 {{count}} 筆資料指向你無法使用的據點或品項，所以略過了",
       "droppedLinks_one": "有 {{count}} 個連結不是 https:// 連結或沒有類型，所以沒有匯入",
       "droppedLinks_other": "有 {{count}} 個連結不是 https:// 連結或沒有類型，所以沒有匯入",
+      "nutrientData": {
+        "unknownKeys_one": "有 {{count}} 筆成分資料沒有匯入，因為這個版本的 App 不認得它的內建成分或功效。請更新 App 後再匯入一次。",
+        "unknownKeys_other": "有 {{count}} 筆成分資料沒有匯入，因為這個版本的 App 不認得它們的內建成分或功效。請更新 App 後再匯入一次。"
+      },
       "locationDialog": {
         "title": "要匯入到哪個據點？",
         "description": "檔案中預設據點的資料，會匯入到你選的據點。",
