@@ -20,6 +20,7 @@ type Story = StoryObj<typeof meta>
 // A vendor: a short description and three links.
 export const VendorWithLinks: Story = {
   args: {
+    kind: 'vendor',
     about: {
       placeName: 'Costco',
       description: 'Bring the membership card. Parking is easier before 10 am.',
@@ -40,6 +41,7 @@ export const VendorWithLinks: Story = {
 // browser; the measure needs a layout).
 export const LongDescription: Story = {
   args: {
+    kind: 'shelf',
     about: {
       placeName: 'Top shelf',
       description:
@@ -50,5 +52,5 @@ export const LongDescription: Story = {
 
 // Nothing written: nothing shows.
 export const Empty: Story = {
-  args: { about: { placeName: 'Costco' } },
+  args: { kind: 'vendor', about: { placeName: 'Costco' } },
 }

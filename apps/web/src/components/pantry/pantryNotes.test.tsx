@@ -310,9 +310,7 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
 
     // When the user opens the notes of the Fridge view
     const { panel } = await openNotes()
-    const card = within(panel).getByRole('article', {
-      name: 'Note for Fridge at My Home',
-    })
+    const card = within(panel).getByRole('region', { name: 'About Fridge' })
 
     // Then the Fridge card shows its own description only
     expect(card).toHaveTextContent('Top shelf is cold.')
@@ -353,9 +351,7 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
     renderAt(`/?groupBy=recipe&id=${curry.id}`)
 
     const { panel } = await openNotes()
-    const card = within(panel).getByRole('article', {
-      name: 'Note for Curry at My Home',
-    })
+    const card = within(panel).getByRole('region', { name: 'About Curry' })
     expect(card).toHaveTextContent('Mild blocks only.')
     expect(within(panel).queryByText('Use the big pot.')).toBeNull()
   })
@@ -369,9 +365,7 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
     renderAt(`/?groupBy=vendor&id=${costco.id}`)
 
     const { panel } = await openNotes()
-    const card = within(panel).getByRole('article', {
-      name: 'Note for Costco at My Home',
-    })
+    const card = within(panel).getByRole('region', { name: 'About Costco' })
     expect(card).toHaveTextContent('Bring the card.')
     expect(
       within(card).getByRole('link', { name: /costco\.com\.tw/ }),
@@ -386,7 +380,7 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
 
     const { panel } = await openNotes()
     expect(
-      within(panel).getByRole('article', { name: 'Note for My Home' }),
+      within(panel).getByRole('region', { name: 'About My Home' }),
     ).toHaveTextContent('Kitchen and hall.')
     expect(within(panel).queryByText('The shed.')).toBeNull()
   })

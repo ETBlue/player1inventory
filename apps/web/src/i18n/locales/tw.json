@@ -1647,7 +1647,7 @@
     "count": "{{count}} / 1000",
     "tooLong": "最多 1000 個字，請縮短後再儲存。",
     "about": {
-      "description": "說明",
+      "heading": "關於<name>{{name}}</name>",
       "showMore": "顯示更多",
       "showLess": "收合",
       "linksOf": "{{name}}的連結"

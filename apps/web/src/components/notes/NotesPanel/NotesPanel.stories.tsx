@@ -97,15 +97,16 @@ export const TwoNotes: Story = {
   },
 }
 
-// Descriptions (notes descriptions PR B): the location card shows the
-// location's description, the vendor card its description and links, each
-// above the note
+// Descriptions (notes descriptions PR B, owner order 2026-12-12): both notes
+// first, then one separator, then the location's description and the
+// vendor's description and links
 export const WithDescriptions: Story = {
   args: {
     entries: [
       {
         key: 'location',
         heading: <NoteHeading target={{ kind: 'location' }} location="Home" />,
+        kind: 'location',
         about: homeAbout,
         onSave: save,
       },
@@ -119,6 +120,7 @@ export const WithDescriptions: Story = {
           />
         ),
         note: vendorNote,
+        kind: 'vendor',
         about: costcoAbout,
         onSave: save,
       },
@@ -126,8 +128,8 @@ export const WithDescriptions: Story = {
   },
 }
 
-// A location viewer with no note at all: the vendor's description and links
-// still show, and there is no "you cannot change this note" line
+// A location viewer with no note at all: only the vendor's description and
+// links show, with no separator and no "you cannot change this note" line
 export const ViewerDescriptionOnly: Story = {
   args: {
     canEdit: false,
@@ -146,6 +148,7 @@ export const ViewerDescriptionOnly: Story = {
             location="Home"
           />
         ),
+        kind: 'vendor',
         about: costcoAbout,
       },
     ],

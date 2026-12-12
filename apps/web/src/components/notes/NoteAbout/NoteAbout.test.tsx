@@ -25,6 +25,7 @@ describe('NoteAbout', () => {
   it('renders nothing with no description and no links', () => {
     const { container } = render(
       <NoteAbout
+        kind="vendor"
         about={{ placeName: 'Costco', description: '  ', links: [] }}
       />,
     )
@@ -32,14 +33,19 @@ describe('NoteAbout', () => {
   })
 
   it('renders nothing with no about block at all', () => {
-    const { container } = render(<NoteAbout about={undefined} />)
+    const { container } = render(<NoteAbout kind="vendor" about={undefined} />)
     expect(container).toBeEmptyDOMElement()
   })
 
   it('user sees a long description folded at 3 lines, and can open and close it', async () => {
     // Given a description longer than 3 lines
     measureAs(120, 60)
-    render(<NoteAbout about={{ placeName: 'Top shelf', description: LONG }} />)
+    render(
+      <NoteAbout
+        kind="vendor"
+        about={{ placeName: 'Top shelf', description: LONG }}
+      />,
+    )
 
     // Then it is folded, with Show more
     const text = screen.getByText(/The shelf above the sink/)
@@ -66,6 +72,7 @@ describe('NoteAbout', () => {
     measureAs(40, 40)
     render(
       <NoteAbout
+        kind="vendor"
         about={{ placeName: 'Costco', description: 'Bring the card.' }}
       />,
     )
@@ -73,17 +80,25 @@ describe('NoteAbout', () => {
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 
-  it('shows the label "Description" above the text, and keeps the line breaks', () => {
-    render(<NoteAbout about={{ placeName: 'Top shelf', description: LONG }} />)
-    expect(screen.getByText('Description')).toBeInTheDocument()
+  it('shows a heading that names the place, and keeps the line breaks', () => {
+    render(
+      <NoteAbout
+        kind="shelf"
+        about={{ placeName: 'Top shelf', description: LONG }}
+      />,
+    )
+    const heading = screen.getByRole('heading', { name: 'About Top shelf' })
+    // A shelf name is capitalized, as everywhere (Name Display Convention)
+    expect(heading.querySelector('.capitalize')).toHaveTextContent('Top shelf')
     expect(screen.getByText(/The shelf above the sink/)).toHaveClass(
       'whitespace-pre-wrap',
     )
   })
 
-  it('links with no description show the links and no "Description" label', () => {
+  it('links with no description show the heading and the links, and no text', () => {
     render(
       <NoteAbout
+        kind="vendor"
         about={{
           placeName: 'Costco',
           links: [{ url: 'https://www.costco.com.tw/', kind: 'online-shop' }],
@@ -93,6 +108,15 @@ describe('NoteAbout', () => {
     expect(
       screen.getByRole('list', { name: 'Links of Costco' }),
     ).toBeInTheDocument()
-    expect(screen.queryByText('Description')).toBeNull()
+    expect(
+      screen.getByRole('heading', { name: 'About Costco' }),
+    ).toBeInTheDocument()
+    // A vendor name is shown as stored
+    expect(
+      screen
+        .getByRole('heading', { name: 'About Costco' })
+        .querySelector('.capitalize'),
+    ).toBeNull()
+    expect(document.querySelector('[data-note-description]')).toBeNull()
   })
 })

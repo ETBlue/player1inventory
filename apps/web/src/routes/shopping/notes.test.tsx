@@ -192,9 +192,7 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
       await screen.findByRole('button', { name: /^Notes/ }, APP_LOAD_WAIT),
     )
     const panel = screen.getByRole('region', { name: 'Notes' })
-    const card = within(panel).getByRole('article', {
-      name: 'Note for Costco at My Home',
-    })
+    const card = within(panel).getByRole('region', { name: 'About Costco' })
 
     // Then the Costco card shows its description and its two links
     expect(card).toHaveTextContent('Bring the card.')
@@ -240,7 +238,7 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
     )
     const card = within(
       screen.getByRole('region', { name: 'Notes' }),
-    ).getByRole('article', { name: 'Note for My Home' })
+    ).getByRole('region', { name: 'About My Home' })
     expect(card).toHaveTextContent('The kitchen and the hall.')
     expect(card).not.toHaveTextContent('The cabin shed.')
   })
@@ -266,5 +264,43 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
     // Then the open panel shows the new text
     expect(await within(panel).findByText('New text.')).toBeInTheDocument()
     expect(within(panel).queryByText('Old text.')).toBeNull()
+  })
+
+  it("user sees the location note and the cart note first, then one separator, then My Home's and Costco's descriptions", async () => {
+    // Given a location note, a Costco note, and a description on each place
+    const costco = await createVendor('Costco', HOME, {
+      links: [{ url: 'https://www.costco.com.tw/', kind: 'online-shop' }],
+    })
+    await db.vendors.update(costco.id, { description: 'Bring the card.' })
+    await updateLocation(HOME, { description: 'The kitchen.' })
+    await setLocationNote(HOME, { kind: 'location' }, 'Buy milk', null)
+    await setLocationNote(
+      HOME,
+      { kind: 'vendor', id: costco.id },
+      'Big bags',
+      null,
+    )
+    await stockItem('Milk', [costco.id])
+    renderAt(`/shopping/${costco.id}`)
+
+    // When the user opens the cart page notes
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^Notes/ }, APP_LOAD_WAIT),
+    )
+    const panel = screen.getByRole('region', { name: 'Notes' })
+    await within(panel).findByText('Big bags')
+
+    // Then the order is the owner's: notes, separator, descriptions
+    const order = Array.from(
+      panel.querySelectorAll('h3, [data-notes-separator]'),
+    ).map((el) => (el.tagName === 'H3' ? el.textContent : '---'))
+    expect(order).toEqual([
+      'Note for My Home',
+      'Note for Costco at My Home',
+      '---',
+      'About My Home',
+      'About Costco',
+    ])
   })
 })

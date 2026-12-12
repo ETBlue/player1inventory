@@ -8,13 +8,20 @@ const { VendorWithLinks, LongDescription, Empty } = composeStories(stories)
 describe('NoteAbout stories smoke tests', () => {
   it('VendorWithLinks shows the description and the links', () => {
     render(<VendorWithLinks />)
-    expect(screen.getByText('Description')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'About Costco' }),
+    ).toBeInTheDocument()
     expect(screen.getByText(/Bring the membership card/)).toBeInTheDocument()
     expect(screen.getAllByRole('link')).toHaveLength(3)
   })
 
-  it('LongDescription shows the text, folded', () => {
+  it('LongDescription shows the text, folded, under a capitalized shelf name', () => {
     render(<LongDescription />)
+    expect(
+      screen
+        .getByRole('heading', { name: 'About Top shelf' })
+        .querySelector('.capitalize'),
+    ).not.toBeNull()
     expect(screen.getByText(/The shelf above the sink/)).toHaveClass(
       'line-clamp-3',
     )

@@ -82,7 +82,7 @@ describe('useNotesPanel with descriptions', () => {
     expect(screen.queryByRole('button', { name: /^Notes/ })).toBeNull()
   })
 
-  it('location viewer with only a vendor description sees the button and the card', async () => {
+  it('location viewer with only a vendor description sees the button and the description', async () => {
     // Given a viewer, no note, and a vendor with a description and a link
     render(<Page vendor={COSTCO} />)
 
@@ -91,23 +91,23 @@ describe('useNotesPanel with descriptions', () => {
     expect(button).toHaveAttribute('data-note-state', 'empty')
     expect(screen.queryByTestId('notes-new-dot')).toBeNull()
 
-    // When the viewer opens it, the vendor card shows the description
+    // When the viewer opens it, the vendor's description and links show
     await userEvent.click(button)
     const panel = screen.getByRole('region', { name: 'Notes' })
-    const card = within(panel).getByRole('article', {
-      name: 'Note for Costco at My Home',
-    })
-    expect(card).toHaveTextContent('Bring the membership card.')
+    const about = within(panel).getByRole('region', { name: 'About Costco' })
+    expect(about).toHaveTextContent('Bring the membership card.')
     expect(
-      within(card).getByRole('link', { name: /costco\.com\.tw/ }),
+      within(about).getByRole('link', { name: /costco\.com\.tw/ }),
     ).toHaveAttribute('target', '_blank')
-    // And no card for the location, which has nothing to show
+    // And no note card: the viewer has no note to read
+    expect(within(panel).queryByRole('article')).toBeNull()
+    // And nothing about the location, which has nothing written
     expect(
-      within(panel).queryByRole('article', { name: 'Note for My Home' }),
+      within(panel).queryByRole('region', { name: 'About My Home' }),
     ).toBeNull()
   })
 
-  it('location viewer sees the location description on the location card', async () => {
+  it('location viewer sees the location description', async () => {
     // Given the active location has a description, and nothing else exists
     state.location = {
       id: 'home',
@@ -116,10 +116,10 @@ describe('useNotesPanel with descriptions', () => {
     }
     render(<Page />)
 
-    // Then the viewer gets the button, and the location card shows it (P2)
+    // Then the viewer gets the button, and the panel shows it (P2)
     await userEvent.click(screen.getByRole('button', { name: 'Notes, empty' }))
     expect(
-      screen.getByRole('article', { name: 'Note for My Home' }),
+      screen.getByRole('region', { name: 'About My Home' }),
     ).toHaveTextContent('The kitchen and the hall cupboard.')
   })
 

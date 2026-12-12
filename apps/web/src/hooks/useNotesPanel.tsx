@@ -175,6 +175,7 @@ export function useNotesPanel(
           key: e.key,
           heading: e.place.heading,
           note: e.note,
+          kind: e.place.target.kind,
           about: e.place.about,
           onSave: saveFor(openAt, e.place.target),
         }))}

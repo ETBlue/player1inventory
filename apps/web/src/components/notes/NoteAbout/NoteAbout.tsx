@@ -1,31 +1,38 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { LinkList } from '@/components/shared/LinkList'
 import { Button } from '@/components/ui/button'
 import { hasAboutContent, type NoteAboutContent } from '@/lib/noteAbout'
 import { cn } from '@/lib/utils'
+import type { NoteTarget } from '@/types'
 
 export interface NoteAboutProps {
   about: NoteAboutContent | undefined
+  /**
+   * The kind of place. A shelf or recipe name is capitalized in the heading,
+   * a location or vendor name is shown as stored (root `CLAUDE.md`, *Name
+   * Display Convention*).
+   */
+  kind: NoteTarget['kind']
 }
 
 /**
- * What the household wrote about the place of one note card (notes
- * descriptions design, P1 to P6; plan PR B, task B.2): the place's
- * description, with a small muted label "Description" so nobody takes it for
- * the note, and for a vendor its links (`LinkList`).
+ * What the household wrote about one place of the notes panel (notes
+ * descriptions design P1 to P6, and the owner's order of 2026-12-12): a
+ * heading "About Costco", the place's description, and for a vendor
+ * its links (`LinkList`). The panel lists these blocks AFTER all the notes,
+ * under one separator, so a description is never taken for a note.
  *
  * - Nothing at all when there is no description and no link (P5).
  * - A long description is folded at 3 lines (`line-clamp-3`). **Show more** /
  *   **Show less** shows only when the text really is longer than 3 lines: the
  *   text is measured after layout (`scrollHeight > clientHeight`). jsdom
  *   measures 0, so tests mock the two values.
- * - The label is text, not a heading, so the panel's heading order stays the
- *   same. The text keeps its line breaks and is shown as written (no
- *   `capitalize`).
+ * - The text keeps its line breaks and is shown as written.
  */
-export function NoteAbout({ about }: NoteAboutProps) {
+export function NoteAbout({ about, kind }: NoteAboutProps) {
   const { t } = useTranslation()
+  const headingId = useId()
   const textId = useId()
   const textRef = useRef<HTMLParagraphElement>(null)
   const [expanded, setExpanded] = useState(false)
@@ -35,9 +42,8 @@ export function NoteAbout({ about }: NoteAboutProps) {
   useLayoutEffect(() => {
     const el = textRef.current
     // While open, the text is not clamped, so it cannot be measured: keep
-    // the button (Show less) as it is
-    // A new text is measured again (`description` is read, so Biome keeps it
-    // in the dependencies)
+    // the button (Show less) as it is. A new text is measured again
+    // (`description` is read, so Biome keeps it in the dependencies)
     if (!el || expanded || description === null) return
     const measure = () => setOverflows(el.scrollHeight > el.clientHeight)
     measure()
@@ -48,12 +54,30 @@ export function NoteAbout({ about }: NoteAboutProps) {
   if (!about || !hasAboutContent(about)) return null
 
   return (
-    <div className="space-y-2" data-note-about>
+    <section
+      aria-labelledby={headingId}
+      className="space-y-1"
+      data-note-about={kind}
+    >
+      <h3 id={headingId} className="text-sm font-medium">
+        <Trans
+          i18nKey="notes.about.heading"
+          values={{ name: about.placeName }}
+          components={{
+            name: (
+              <span
+                className={
+                  kind === 'shelf' || kind === 'recipe'
+                    ? 'capitalize'
+                    : undefined
+                }
+              />
+            ),
+          }}
+        />
+      </h3>
       {description !== null && (
         <div>
-          <p className="text-xs text-foreground-muted">
-            {t('notes.about.description')}
-          </p>
           <p
             ref={textRef}
             id={textId}
@@ -83,6 +107,6 @@ export function NoteAbout({ about }: NoteAboutProps) {
       {about.links && about.links.length > 0 && (
         <LinkList links={about.links} name={about.placeName} />
       )}
-    </div>
+    </section>
   )
 }
