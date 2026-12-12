@@ -1321,7 +1321,7 @@
       "packageUnitNames": "{{item}}的包裝單位",
       "measurementUnitNames": "{{item}}的計量單位"
     },
-    "proposal": "建議",
+    "proposal": "建議：",
     "source": {
       "template": "範例"
     },

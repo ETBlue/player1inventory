@@ -1,13 +1,28 @@
 import { composeStories } from '@storybook/react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import i18n from '@/i18n'
 import * as stories from './MissingNameLine.stories'
 
 const { WithProposal, NoProposal, Unit, VendorSameName, ReadOnly, Rejected } =
   composeStories(stories)
 
+afterEach(async () => {
+  await i18n.changeLanguage('en')
+})
+
 describe('MissingNameLine stories smoke tests', () => {
+  it('WithProposal in TW names the field in TW and uses a full-width colon', async () => {
+    await i18n.changeLanguage('tw')
+    render(<WithProposal />)
+    expect(screen.getByRole('textbox', { name: 'Milk的中文名稱' })).toHaveValue(
+      '牛奶',
+    )
+    expect(screen.getByText('建議：')).toBeInTheDocument()
+    expect(screen.getByText('範例')).toBeInTheDocument()
+  })
+
   it('WithProposal names the field and the buttons after the row and the language', async () => {
     render(<WithProposal />)
     expect(

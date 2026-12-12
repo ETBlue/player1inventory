@@ -78,7 +78,8 @@ export function MissingNameLine({
       {proposal !== undefined ? (
         <p className="text-sm">
           <span className="text-foreground-muted">
-            {t('missingNames.proposal')}:{' '}
+            {/* The label holds its own colon: "Proposal: " / 「建議：」 */}
+            {t('missingNames.proposal')}
           </span>
           <span className={nameClass}>{proposal}</span>
           <span className="text-foreground-muted">

@@ -1321,7 +1321,7 @@
       "packageUnitNames": "Package unit of {{item}}",
       "measurementUnitNames": "Measurement unit of {{item}}"
     },
-    "proposal": "Proposal",
+    "proposal": "Proposal: ",
     "source": {
       "template": "Template"
     },
