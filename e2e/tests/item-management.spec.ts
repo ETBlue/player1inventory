@@ -228,8 +228,8 @@ test('user can persist a description and two links on the Info tab', async ({
   await item.fillDescription(description)
   await links.addLink(1, FDC_URL)
   await links.addLink(2, WIKIDATA_URL)
-  // and a title on the first link (plan PR L2c)
-  await links.addTitle(1, 'Whole milk, per 100 g')
+  // and makes the first link Custom with a title (plan PRs L2c, L2d)
+  await links.setCustomTitle(1, 'Whole milk, per 100 g')
   await item.saveExisting()
 
   // Then reopening the Info tab shows the description and both links, in order
@@ -237,13 +237,15 @@ test('user can persist a description and two links on the Info tab', async ({
   await expect(item.getDescriptionInput()).toHaveValue(description)
   await expect(links.getLinkInput(1)).toHaveValue(FDC_URL)
   await expect(links.getLinkInput(2)).toHaveValue(WIKIDATA_URL)
-  // And the title of link 1; link 2 still has none
+  // And link 1 is Custom with its title; link 2 has none
+  await expect(links.getKindSelect(1)).toHaveText('Custom')
   await expect(links.getTitleInput(1)).toHaveValue('Whole milk, per 100 g')
-  await expect(links.getAddTitleButton(2)).toBeVisible()
   await expect(links.getTitleInput(2)).toHaveCount(0)
-  // And the source names are read from the addresses
+  // And link 2's kind is read from its address
+  await expect(links.getKindSelect(2)).toHaveText('Wikidata')
+  // And the Open icons are named by the title and by the source
   await expect(
-    page.getByRole('link', { name: 'Open FoodData Central' }),
+    page.getByRole('link', { name: 'Open Whole milk, per 100 g' }),
   ).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open Wikidata' })).toBeVisible()
 })
@@ -265,7 +267,7 @@ test('a save of another field keeps a stored link title', async ({ page }) => {
   const itemId = item.getCurrentItemId()
   await links.addLink(1, FDC_URL)
   await links.addLink(2, WIKIDATA_URL)
-  await links.addTitle(1, 'Label photo')
+  await links.setCustomTitle(1, 'Label photo')
   await item.saveExisting()
 
   // When, after a fresh load, the user changes the description and saves

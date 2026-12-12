@@ -6,7 +6,8 @@ import * as stories from './LinksField.stories'
 const {
   ItemEmpty,
   ItemTwoLinks,
-  ItemWithTitle,
+  ItemCustomTitle,
+  VendorCustomBlank,
   TitleNearLimit,
   ItemWithErrors,
   VendorThreeKinds,
@@ -31,13 +32,23 @@ describe('LinksField stories smoke tests', () => {
     ).toBeInTheDocument()
   })
 
-  it('ItemWithTitle shows the title field of link 1 and Add title on link 2', () => {
-    render(<ItemWithTitle />)
+  it('ItemCustomTitle shows Custom and the title on link 1, Wikidata on link 2', () => {
+    render(<ItemCustomTitle />)
     expect(
-      screen.getByRole('textbox', { name: 'Title of link 1' }),
+      screen.getByRole('combobox', { name: 'Title of link 1' }),
+    ).toHaveTextContent('Custom')
+    expect(
+      screen.getByRole('textbox', { name: 'Custom title of link 1' }),
     ).toHaveValue('Whole milk, per 100 g')
     expect(
-      screen.getByRole('button', { name: 'Add title to link 2' }),
+      screen.getByRole('combobox', { name: 'Title of link 2' }),
+    ).toHaveTextContent('Wikidata')
+  })
+
+  it('VendorCustomBlank shows the missing title error', () => {
+    render(<VendorCustomBlank />)
+    expect(
+      screen.getByText('Type a title, or pick another kind.'),
     ).toBeInTheDocument()
   })
 
@@ -45,7 +56,7 @@ describe('LinksField stories smoke tests', () => {
     render(<TitleNearLimit />)
     expect(screen.getByText(/^\d+ \/ 100$/)).toBeInTheDocument()
     expect(
-      screen.getByRole('textbox', { name: 'Title of link 1' }),
+      screen.getByRole('textbox', { name: 'Custom title of link 1' }),
     ).not.toHaveAttribute('aria-invalid')
   })
 
@@ -62,7 +73,7 @@ describe('LinksField stories smoke tests', () => {
   it('VendorThreeKinds has one kind dropdown per link', () => {
     render(<VendorThreeKinds />)
     expect(
-      screen.getAllByRole('combobox', { name: /kind of link/i }),
+      screen.getAllByRole('combobox', { name: /title of link/i }),
     ).toHaveLength(3)
   })
 
@@ -77,6 +88,9 @@ describe('LinksField stories smoke tests', () => {
     render(<ReadOnly />)
     expect(screen.queryByRole('button', { name: 'Add link' })).toBeNull()
     expect(screen.getByText('Taiwan site')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /add title/i })).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    // Each address is a real link, not a text box
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getAllByRole('link')).toHaveLength(3)
   })
 })

@@ -1,8 +1,12 @@
 import { expect, type Page, test } from '@playwright/test'
-import { CLOUD_WEB_URL } from '../../constants'
+import { checkA11y, injectAxe } from 'axe-playwright'
+import { CLOUD_WEB_URL, E2E_SECOND_USER_ID, E2E_USER_ID } from '../../constants'
+import { AXE_OPTIONS } from '../../helpers/axe'
 import { cleanupCloudData } from '../../helpers/cloudTeardown'
+import { addHouseholdMember } from '../../helpers/cloudUsers'
 import { splitInlineStock } from '../../helpers/locationSeed'
 import { expectSaveDone } from '../../helpers/saveDone'
+import { newUserContext } from '../../helpers/userContext'
 import { ItemPage } from '../../pages/ItemPage'
 import { LinksField } from '../../pages/LinksField'
 import { PantryPage } from '../../pages/PantryPage'
@@ -435,8 +439,8 @@ test('user can save one vendor link of each kind', async ({
   await links.addLink(1, 'https://www.costco.com.tw/store-finder', 'Store list')
   await links.addLink(2, 'https://www.costco.com.tw/', 'Website')
   await links.addLink(3, 'https://www.costco.com.tw/c/hot-buys', 'Online shop')
-  // and a title on the website link (plan PR L2c)
-  await links.addTitle(2, 'Taiwan site')
+  // and makes the website link Custom with a title (plan PRs L2c, L2d)
+  await links.setCustomTitle(2, 'Taiwan site')
   await page.getByRole('button', { name: 'Save' }).click()
   await expectSaveDone(page)
 
@@ -446,7 +450,7 @@ test('user can save one vendor link of each kind', async ({
     'https://www.costco.com.tw/store-finder',
   )
   await expect(links.getKindSelect(1)).toHaveText('Store list')
-  await expect(links.getKindSelect(2)).toHaveText('Website')
+  await expect(links.getKindSelect(2)).toHaveText('Custom')
   await expect(links.getLinkInput(3)).toHaveValue(
     'https://www.costco.com.tw/c/hot-buys',
   )
@@ -464,4 +468,88 @@ test('user can save one vendor link of each kind', async ({
   // Then: the title is still there after a fresh load
   await page.goto(`/settings/household/vendors/${vendorId}`)
   await expect(links.getTitleInput(2)).toHaveValue('Taiwan site')
+})
+
+// Owner review of #620 (plan PR L2d): a household member sees each link as
+// its title (or kind) and the address as a real link that opens in a new tab,
+// with no text box and no separate Open button. A long address wraps, so a
+// 390 px phone does not scroll sideways. Cloud only: local mode has no roles.
+const LINKS_MEMBER = `${E2E_SECOND_USER_ID}-vendor-links-member`
+const LONG_URL =
+  'https://www.costco.com.tw/c/hot-buys/weekly-offers-for-members-only?region=north&sort=price-asc'
+
+test('user who is a household member sees vendor links as real links', async ({
+  page,
+  request,
+  browser,
+  baseURL,
+}) => {
+  test.skip(baseURL !== CLOUD_WEB_URL, 'roles exist in cloud mode only')
+  await cleanupCloudData(request, [E2E_USER_ID, LINKS_MEMBER])
+  const vendorsPage = new VendorsPage(page)
+  const links = new LinksField(page)
+
+  // Given: the owner's vendor with a Custom website link and a long shop link
+  await vendorsPage.navigateTo()
+  await vendorsPage.clickNewVendor()
+  await vendorsPage.fillVendorName('Costco')
+  await vendorsPage.clickSave()
+  await page.waitForURL(/\/settings\/household\/vendors\/(?!new)[^/]/)
+  const vendorId =
+    new URL(page.url()).pathname.split('/').filter(Boolean).pop() ?? ''
+  await links.addLink(1, 'https://www.costco.com.tw/', 'Website')
+  await links.setCustomTitle(1, 'Taiwan site')
+  await links.addLink(2, LONG_URL, 'Online shop')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expectSaveDone(page)
+
+  // And: a household member, added BEFORE their first request (else 409)
+  await addHouseholdMember(request, {
+    ownerUserId: E2E_USER_ID,
+    memberUserId: LINKS_MEMBER,
+    householdRole: 'member',
+    locations: [],
+  })
+  const context = await newUserContext(browser, LINKS_MEMBER)
+  try {
+    const member = await context.newPage()
+    await member.setViewportSize({ width: 390, height: 844 })
+
+    // When: the member opens the vendor page
+    await member.goto(`/settings/household/vendors/${vendorId}`)
+
+    // Then: each address is a real link that opens in a new tab
+    const site = member.getByRole('link', {
+      name: 'https://www.costco.com.tw/ (opens in a new tab)',
+      exact: true,
+    })
+    await expect(site).toBeVisible()
+    await expect(site).toHaveAttribute('target', '_blank')
+    await expect(site).toHaveAttribute('rel', 'noopener noreferrer')
+    const shop = member.getByRole('link', {
+      name: `${LONG_URL} (opens in a new tab)`,
+      exact: true,
+    })
+    await expect(shop).toBeVisible()
+    // And: row 1 is the title of the Custom link, and the kind of the other
+    await expect(member.getByText('Taiwan site', { exact: true })).toBeVisible()
+    await expect(member.getByText('Online shop', { exact: true })).toBeVisible()
+    // And: there is no address text box and no Open icon button
+    await expect(
+      member.getByRole('textbox', { name: /URL of link/ }),
+    ).toHaveCount(0)
+    await expect(member.getByRole('link', { name: /^Open / })).toHaveCount(0)
+    // And: the long address wraps, so the page does not scroll sideways
+    const overflow = await member.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    )
+    expect(overflow).toBe(0)
+    // And: no accessibility violations (a11y.spec.ts does not run in cloud)
+    await injectAxe(member)
+    await checkA11y(member, undefined, AXE_OPTIONS)
+  } finally {
+    await context.close()
+  }
 })
