@@ -246,6 +246,12 @@ const CLOUD_SPECS = [
   // E2E_MIN_CLIENT_API_LEVEL, and the page shows the new-version screen.
   // Cloud only: local mode sends no GraphQL request.
   '**/client-too-old.spec.ts',
+  // "Add from template", catalog templates plan PR T2 (2026-12-12). Runs in
+  // local too. In cloud it sends the bulk imports with client-made ids.
+  '**/catalog-templates.spec.ts',
+  // Onboarding, since catalog templates plan PR T2 task T2.4 (issue #347):
+  // it writes through the bulk imports in cloud, with a backend read-back.
+  '**/onboarding.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so
