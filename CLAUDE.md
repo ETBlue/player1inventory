@@ -323,7 +323,11 @@ All six PRs are deployed (the last ones in release #476).
   `linkKindChoice`, `withLinkKind` in `apps/web/src/lib/linkField.ts`), and its stored
   `kind` stays, so no server or schema change was needed and a vendor link keeps the kind
   `linksForWrite` requires. Custom shows the title input in row 1 (Save off when blank or
-  over 100); picking a kind removes the title.
+  over 100); picking a kind removes the title. After the owner's review of #620 each edit
+  row has a visible label, "Title" and "URL" (real `<label>`s; names "Title of link {n}",
+  "Custom title of link {n}", "URL of link {n}"), a design-token line separates two links,
+  and read only (and under Other links) the address is a real link that opens in a new
+  tab, with no separate Open button.
 - **Links on the web** (plan PR L2): Dexie v25 copies `wikidataUrl` into `links`
   (`apps/web/src/db/CLAUDE.md`, *v25*); the item and vendor Info tabs show `LinksField`
   (`components/shared/`; since PR L2b two rows per link, a trash icon, a vendor kind

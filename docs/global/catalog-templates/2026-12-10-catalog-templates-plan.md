@@ -326,6 +326,15 @@ under Custom. An item pick equal to the host kind stores no kind.
 - [x] **L2d.3** Tests (`LinksField.test.tsx`, `links.test.tsx`), stories (`ItemCustomTitle`,
   `VendorCustomBlank`), E2E (`item-management`, `settings/vendors`, `a11y` with the open
   item dropdown), screenshots at 390 px, EN and TW. Mutation checks: 9, all red.
+- [x] **L2d.4** Owner review of #620 (2026-12-12). Edit mode: a visible label on each row,
+  **Title** and **URL** (real `<label>`s; names "Title of link {n}", "Custom title of link
+  {n}", "URL of link {n}"; keys `links.rowTitle`, `rowUrl`, `titleOf`, `customTitleOf`,
+  `urlOf`, which replace `kindOf`, `title` and `address`), and a thin design-token line
+  between links. Read only and Other links: the address is a real link
+  (`target="_blank"`, `rel="noopener noreferrer"`, `break-all`, a `sr-only` "(opens in a new
+  tab)", key `links.opensNewTab`) described by row 1's text; the separate Open icon button
+  is gone there (the address itself opens). Cloud E2E: a household member sees vendor
+  links as real links, with no sideways scroll at 390 px and an axe scan.
 
 ## PR N1a — built-in data and pure functions (release G, early)
 

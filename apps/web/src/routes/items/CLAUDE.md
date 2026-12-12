@@ -69,7 +69,8 @@ Tests: `routes/items/$id.tabs.test.tsx`.
   and Remove (trash icon), then the address and an "Open … in a new tab" icon link. The
   dropdown shows the source read from the address ("Wikidata", "FoodData Central", …,
   "Other site"; "New link" until the address is valid), so nobody has to pick a kind; a
-  pick of another source is stored. **Custom** (plan PR L2d) shows a title input in row 1;
+  pick of another source is stored. Row 1 is labelled "Title" and row 2 "URL" (owner review
+  of #620), and a thin line separates two links. **Custom** (plan PR L2d) shows a title input in row 1;
   see `components/CLAUDE.md`, `LinksField`. A title edit alone turns Save on
   (`sameLinks`); a blank Custom title or one over 100 characters turns Save off. A link of a kind
   this app does not know is listed under **Other links** and kept. An `http://` address or
