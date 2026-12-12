@@ -161,6 +161,11 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'the active location name, for texts that name the location',
   },
   'hooks/useItemSearchTailWiring.tsx': { name: 2, reason: 'location names' },
+  'hooks/useNotesPanel.tsx': {
+    name: 1,
+    reason:
+      'the active location name, as stored, names the location card about block',
+  },
   'hooks/useLocations.ts': { name: 2, reason: 'location name write' },
   'lib/itemSettingsChange.ts': {
     name: 1,

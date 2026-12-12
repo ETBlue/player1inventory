@@ -191,7 +191,21 @@ line; dark mode once.
 
 ## PR B: descriptions and links in the notes panel
 
-### Task B.1 `LinkList` (refactor first, no behaviour change)
+**Status (2026-12-12): ✅ built** on `feature/notes-panel-descriptions` (PR into `develop`,
+not merged). What the build did differently from the tasks below:
+
+- B.3: the location place of every top bar panel comes from one new hook,
+  `useLocationNotesPlace()` (`hooks/useNotesPanel.tsx`), instead of each page building it
+  and calling `aboutOf(activeLocation)` itself. So the "drop `about` on the location place"
+  mutation lives in that hook.
+- B.3: `NotesButton` takes `hasAbout` (not a `hasContent` from the hook). The viewer's
+  `notes.readOnly` line shows only when a NOTE shows, not for a panel of descriptions only.
+- B.4: `aboutOf(row, name)` takes the name the page shows (it names the link list).
+- B.4: the `CATALOG` live test is a local test (`routes/shopping/notes.test.tsx`: the open
+  panel shows a new description after `['vendors']` is read again); the cloud mapping
+  `CATALOG` → `GetVendors` is unchanged and already tested in `apollo/liveUpdates.test.ts`.
+
+### Task B.1 `LinkList` (refactor first, no behaviour change) ✅
 
 Files: `components/shared/LinkList/` (new: `LinkList.tsx`, `index.ts`, stories, smoke test,
 `.test.tsx`); `components/shared/LinksField/LinksField.tsx`.
@@ -211,7 +225,7 @@ a custom link shows its title; the existing `LinksField` tests and
 Mutation checks: drop `rel` (red); drop the `isLinkUrl` check (the plain-text test goes
 red).
 
-### Task B.2 `NoteAbout`
+### Task B.2 `NoteAbout` ✅
 
 Files: `components/notes/NoteAbout/` (new, with stories, smoke test and `.test.tsx`).
 
@@ -230,7 +244,7 @@ click shows the whole text and Show less; a short text has no button; links rend
 Mutation checks: remove `line-clamp-3` (the fold test goes red); render the label when the
 description is empty (red).
 
-### Task B.3 The panel takes `about`
+### Task B.3 The panel takes `about` ✅
 
 Files: `hooks/useNotesPanel.tsx`, `components/notes/NotesPanel/NotesPanel.tsx`,
 `components/notes/NoteCard/NoteCard.tsx`, their tests and stories.
@@ -253,7 +267,7 @@ Mutation checks: use `hasContent` for `hasNote` (the "icon stays empty" test goe
 keep the old viewer rule `shown.length > 0` (the viewer test goes red); drop `NoteAbout`
 from `NoteCard` (red).
 
-### Task B.4 The pages pass `about`
+### Task B.4 The pages pass `about` ✅
 
 Files (every user of `useNotesPanel` / `NotesPlaces`):
 `components/pantry/PantryListView.tsx`, `ShelfGroupView.tsx`, `VendorGroupView.tsx`,
@@ -284,7 +298,7 @@ description.
 Mutation checks: pass the first vendor of `useVendors()` instead of the page's vendor (red);
 map `vendor:none` to a vendor row (red); drop `about` on the location place (red).
 
-### Task B.5 E2E
+### Task B.5 E2E ✅
 
 `e2e/tests/notes.spec.ts` (local and cloud):
 
@@ -300,7 +314,7 @@ Also run (pages touched): `shopping.spec.ts`, `cooking.spec.ts`, `shelves.spec.t
 `LinkAddress` move), `a11y.spec.ts`. `pnpm gate:e2e <files> --project=local`, then the
 files in the cloud list with `--project=cloud`.
 
-### Task B.6 Docs
+### Task B.6 Docs ✅
 
 - Notes design D9: change the dated note to "reversed and built in PR B (#…)".
 - Root `CLAUDE.md`, *Notes (cloud)*, the PR 6 paragraph: "Pantry, Shopping and Cooking

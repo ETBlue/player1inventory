@@ -10,12 +10,12 @@ describe('aboutOf', () => {
     const links = [{ url: 'https://www.costco.com.tw/', kind: 'website' }]
     expect(
       aboutOf({ description: 'Bring the card.', links }, 'Costco'),
-    ).toEqual({ name: 'Costco', description: 'Bring the card.', links })
+    ).toEqual({ placeName: 'Costco', description: 'Bring the card.', links })
   })
 
   it('leaves out an empty description and an empty link list (cloud sends null)', () => {
     expect(aboutOf({ description: null, links: [] }, 'Costco')).toEqual({
-      name: 'Costco',
+      placeName: 'Costco',
     })
   })
 })
@@ -23,15 +23,19 @@ describe('aboutOf', () => {
 describe('hasAboutContent', () => {
   it('is false for nothing, a blank description, or no links', () => {
     expect(hasAboutContent(undefined)).toBe(false)
-    expect(hasAboutContent({ name: 'Costco', description: '  ' })).toBe(false)
-    expect(hasAboutContent({ name: 'Costco', links: [] })).toBe(false)
+    expect(hasAboutContent({ placeName: 'Costco', description: '  ' })).toBe(
+      false,
+    )
+    expect(hasAboutContent({ placeName: 'Costco', links: [] })).toBe(false)
   })
 
   it('is true for a description or a link', () => {
-    expect(hasAboutContent({ name: 'Home', description: 'Kitchen' })).toBe(true)
+    expect(hasAboutContent({ placeName: 'Home', description: 'Kitchen' })).toBe(
+      true,
+    )
     expect(
       hasAboutContent({
-        name: 'Costco',
+        placeName: 'Costco',
         links: [{ url: 'https://www.costco.com.tw/', kind: 'website' }],
       }),
     ).toBe(true)

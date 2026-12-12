@@ -191,7 +191,7 @@ describe('NotesPanel', () => {
             key: 'location',
             heading: 'Note for My Home',
             about: {
-              name: 'My Home',
+              placeName: 'My Home',
               description: 'The kitchen and the hall.',
             },
           },
@@ -227,7 +227,7 @@ describe('NotesPanel', () => {
             key: 'location',
             heading: 'Note for My Home',
             note: locationNote,
-            about: { name: 'My Home', description: 'The kitchen.' },
+            about: { placeName: 'My Home', description: 'The kitchen.' },
           },
         ]}
       />,
@@ -250,7 +250,7 @@ describe('NotesPanel', () => {
             key: 'vendor:v1',
             heading: 'Note for Costco at My Home',
             about: {
-              name: 'Costco',
+              placeName: 'Costco',
               description: 'Bring the membership card.',
               links: [{ url: 'https://www.costco.com.tw/', kind: 'website' }],
             },

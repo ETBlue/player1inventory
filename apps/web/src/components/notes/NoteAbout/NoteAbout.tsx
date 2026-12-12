@@ -81,7 +81,7 @@ export function NoteAbout({ about }: NoteAboutProps) {
         </div>
       )}
       {about.links && about.links.length > 0 && (
-        <LinkList links={about.links} name={about.name} />
+        <LinkList links={about.links} name={about.placeName} />
       )}
     </div>
   )

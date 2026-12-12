@@ -24,7 +24,9 @@ afterEach(() => {
 describe('NoteAbout', () => {
   it('renders nothing with no description and no links', () => {
     const { container } = render(
-      <NoteAbout about={{ name: 'Costco', description: '  ', links: [] }} />,
+      <NoteAbout
+        about={{ placeName: 'Costco', description: '  ', links: [] }}
+      />,
     )
     expect(container).toBeEmptyDOMElement()
   })
@@ -37,7 +39,7 @@ describe('NoteAbout', () => {
   it('user sees a long description folded at 3 lines, and can open and close it', async () => {
     // Given a description longer than 3 lines
     measureAs(120, 60)
-    render(<NoteAbout about={{ name: 'Top shelf', description: LONG }} />)
+    render(<NoteAbout about={{ placeName: 'Top shelf', description: LONG }} />)
 
     // Then it is folded, with Show more
     const text = screen.getByText(/The shelf above the sink/)
@@ -63,14 +65,16 @@ describe('NoteAbout', () => {
   it('a short description has no Show more button', () => {
     measureAs(40, 40)
     render(
-      <NoteAbout about={{ name: 'Costco', description: 'Bring the card.' }} />,
+      <NoteAbout
+        about={{ placeName: 'Costco', description: 'Bring the card.' }}
+      />,
     )
     expect(screen.getByText('Bring the card.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 
   it('shows the label "Description" above the text, and keeps the line breaks', () => {
-    render(<NoteAbout about={{ name: 'Top shelf', description: LONG }} />)
+    render(<NoteAbout about={{ placeName: 'Top shelf', description: LONG }} />)
     expect(screen.getByText('Description')).toBeInTheDocument()
     expect(screen.getByText(/The shelf above the sink/)).toHaveClass(
       'whitespace-pre-wrap',
@@ -81,7 +85,7 @@ describe('NoteAbout', () => {
     render(
       <NoteAbout
         about={{
-          name: 'Costco',
+          placeName: 'Costco',
           links: [{ url: 'https://www.costco.com.tw/', kind: 'online-shop' }],
         }}
       />,
