@@ -162,6 +162,12 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   'hooks/useItemSearchTailWiring.tsx': { name: 2, reason: 'location names' },
   'hooks/useLocations.ts': { name: 2, reason: 'location name write' },
+  'lib/addFromTemplate.ts': {
+    name: 3,
+    unit: 2,
+    reason:
+      'template item units, and the plan rows passed on to the local writers',
+  },
   'lib/itemSettingsChange.ts': {
     name: 1,
     reason: 'the location name of a stock conversion row',
@@ -194,9 +200,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     unit: 4,
     reason: 'the write hook passes on its input',
   },
-  'hooks/useOnboardingSetup.ts': {
-    unit: 2,
-    reason: 'template item units, not a stored row',
+  'hooks/useAddFromTemplate.ts': {
+    name: 1,
+    reason: 'a location name, for the stock box text',
   },
   'hooks/useRecipes.ts': {
     name: 4,

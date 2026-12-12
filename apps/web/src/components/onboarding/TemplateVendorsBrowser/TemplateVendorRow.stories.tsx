@@ -22,3 +22,12 @@ export const Checked: Story = {
     isChecked: true,
   },
 }
+
+/** "Add from template": a store the household has, with its link count */
+export const InHouseholdWithLinks: Story = {
+  args: {
+    isChecked: true,
+    inHousehold: true,
+    linkCount: 2,
+  },
+}

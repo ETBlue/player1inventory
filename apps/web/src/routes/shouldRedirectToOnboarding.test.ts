@@ -128,4 +128,27 @@ describe('shouldRedirectToOnboarding', () => {
     // Then the usual rule applies
     expect(result).toBe(true)
   })
+
+  it.each([
+    ['local', '/settings/household'],
+    ['cloud', '/settings/household'],
+    ['cloud', '/settings'],
+    ['cloud', '/settings/household/template'],
+  ] as const)('user on a Settings page with no data is NOT sent to onboarding (%s, %s)', (mode, pathname) => {
+    // Given an empty catalog on a Settings page: a "Clear & import" restore
+    // or a purge empties the catalog for a moment, and the import must
+    // finish on the page that started it (catalog templates plan PR T2)
+    const input = { ...baseInput, mode, pathname }
+
+    // When the decision is made
+    const result = shouldRedirectToOnboarding(input)
+
+    // Then they stay on the Settings page
+    expect(result).toBe(false)
+  })
+
+  it('user on a page whose name only starts with "settings" IS sent to onboarding', () => {
+    const input = { ...baseInput, pathname: '/settingsx' }
+    expect(shouldRedirectToOnboarding(input)).toBe(true)
+  })
 })

@@ -22,7 +22,13 @@ interface TemplateVendorsBrowserProps {
   selectedKeys: Set<string>
   onSelectionChange: (keys: Set<string>) => void
   onBack: () => void
+  /** Template stores the household has already ("In the household") */
+  householdKeys?: ReadonlySet<string>
+  /** Show each store's link count ("Add from template", design 7.2) */
+  showLinks?: boolean
 }
+
+const NO_KEYS: ReadonlySet<string> = new Set()
 
 // ---------------------------------------------------------------------------
 // Component
@@ -32,6 +38,8 @@ export function TemplateVendorsBrowser({
   selectedKeys,
   onSelectionChange,
   onBack,
+  householdKeys = NO_KEYS,
+  showLinks = false,
 }: TemplateVendorsBrowserProps) {
   const { t, i18n } = useTranslation()
   // Read the language from i18next, the same source useOnboardingSetup uses.
@@ -183,6 +191,8 @@ export function TemplateVendorsBrowser({
               key={templateVendor.key}
               name={resolvedName}
               isChecked={isChecked}
+              inHousehold={householdKeys.has(templateVendor.key)}
+              {...(showLinks ? { linkCount: templateVendor.links.length } : {})}
               onToggle={() => {
                 const next = new Set(selectedKeys)
                 if (isChecked) {

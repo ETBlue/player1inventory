@@ -23,6 +23,7 @@ import { Route as ItemsIdRouteImport } from './routes/items/$id'
 import { Route as SettingsHouseholdIndexRouteImport } from './routes/settings/household/index'
 import { Route as ItemsIdIndexRouteImport } from './routes/items/$id/index'
 import { Route as SettingsHouseholdVendorsRouteImport } from './routes/settings/household/vendors'
+import { Route as SettingsHouseholdTemplateRouteImport } from './routes/settings/household/template'
 import { Route as SettingsHouseholdTagsRouteImport } from './routes/settings/household/tags'
 import { Route as SettingsHouseholdShelvesRouteImport } from './routes/settings/household/shelves'
 import { Route as SettingsHouseholdRecipesRouteImport } from './routes/settings/household/recipes'
@@ -125,6 +126,12 @@ const SettingsHouseholdVendorsRoute =
   SettingsHouseholdVendorsRouteImport.update({
     id: '/settings/household/vendors',
     path: '/settings/household/vendors',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SettingsHouseholdTemplateRoute =
+  SettingsHouseholdTemplateRouteImport.update({
+    id: '/settings/household/template',
+    path: '/settings/household/template',
     getParentRoute: () => rootRouteImport,
   } as any)
 const SettingsHouseholdTagsRoute = SettingsHouseholdTagsRouteImport.update({
@@ -334,6 +341,7 @@ export interface FileRoutesByFullPath {
   '/settings/household/recipes': typeof SettingsHouseholdRecipesRouteWithChildren
   '/settings/household/shelves': typeof SettingsHouseholdShelvesRouteWithChildren
   '/settings/household/tags': typeof SettingsHouseholdTagsRouteWithChildren
+  '/settings/household/template': typeof SettingsHouseholdTemplateRoute
   '/settings/household/vendors': typeof SettingsHouseholdVendorsRouteWithChildren
   '/items/$id/': typeof ItemsIdIndexRoute
   '/settings/household/': typeof SettingsHouseholdIndexRoute
@@ -376,6 +384,7 @@ export interface FileRoutesByTo {
   '/items/$id/vendors': typeof ItemsIdVendorsRoute
   '/settings/household/activity': typeof SettingsHouseholdActivityRoute
   '/settings/household/members': typeof SettingsHouseholdMembersRoute
+  '/settings/household/template': typeof SettingsHouseholdTemplateRoute
   '/items/$id': typeof ItemsIdIndexRoute
   '/settings/household': typeof SettingsHouseholdIndexRoute
   '/items/$id/relation/$': typeof ItemsIdRelationSplatRoute
@@ -420,6 +429,7 @@ export interface FileRoutesById {
   '/settings/household/recipes': typeof SettingsHouseholdRecipesRouteWithChildren
   '/settings/household/shelves': typeof SettingsHouseholdShelvesRouteWithChildren
   '/settings/household/tags': typeof SettingsHouseholdTagsRouteWithChildren
+  '/settings/household/template': typeof SettingsHouseholdTemplateRoute
   '/settings/household/vendors': typeof SettingsHouseholdVendorsRouteWithChildren
   '/items/$id/': typeof ItemsIdIndexRoute
   '/settings/household/': typeof SettingsHouseholdIndexRoute
@@ -470,6 +480,7 @@ export interface FileRouteTypes {
     | '/settings/household/recipes'
     | '/settings/household/shelves'
     | '/settings/household/tags'
+    | '/settings/household/template'
     | '/settings/household/vendors'
     | '/items/$id/'
     | '/settings/household/'
@@ -512,6 +523,7 @@ export interface FileRouteTypes {
     | '/items/$id/vendors'
     | '/settings/household/activity'
     | '/settings/household/members'
+    | '/settings/household/template'
     | '/items/$id'
     | '/settings/household'
     | '/items/$id/relation/$'
@@ -555,6 +567,7 @@ export interface FileRouteTypes {
     | '/settings/household/recipes'
     | '/settings/household/shelves'
     | '/settings/household/tags'
+    | '/settings/household/template'
     | '/settings/household/vendors'
     | '/items/$id/'
     | '/settings/household/'
@@ -597,6 +610,7 @@ export interface RootRouteChildren {
   SettingsHouseholdRecipesRoute: typeof SettingsHouseholdRecipesRouteWithChildren
   SettingsHouseholdShelvesRoute: typeof SettingsHouseholdShelvesRouteWithChildren
   SettingsHouseholdTagsRoute: typeof SettingsHouseholdTagsRouteWithChildren
+  SettingsHouseholdTemplateRoute: typeof SettingsHouseholdTemplateRoute
   SettingsHouseholdVendorsRoute: typeof SettingsHouseholdVendorsRouteWithChildren
   SettingsHouseholdIndexRoute: typeof SettingsHouseholdIndexRoute
 }
@@ -699,6 +713,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/household/vendors'
       fullPath: '/settings/household/vendors'
       preLoaderRoute: typeof SettingsHouseholdVendorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/household/template': {
+      id: '/settings/household/template'
+      path: '/settings/household/template'
+      fullPath: '/settings/household/template'
+      preLoaderRoute: typeof SettingsHouseholdTemplateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/household/tags': {
@@ -1134,6 +1155,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsHouseholdRecipesRoute: SettingsHouseholdRecipesRouteWithChildren,
   SettingsHouseholdShelvesRoute: SettingsHouseholdShelvesRouteWithChildren,
   SettingsHouseholdTagsRoute: SettingsHouseholdTagsRouteWithChildren,
+  SettingsHouseholdTemplateRoute: SettingsHouseholdTemplateRoute,
   SettingsHouseholdVendorsRoute: SettingsHouseholdVendorsRouteWithChildren,
   SettingsHouseholdIndexRoute: SettingsHouseholdIndexRoute,
 }

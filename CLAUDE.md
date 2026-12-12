@@ -1203,10 +1203,10 @@ awk '/^const CLOUD_SPECS = \[/,/^\]/' e2e/playwright.config.ts \
 find e2e/tests -name '*.spec.ts' | wc -l              # every spec file
 ```
 
-- The 4 files outside the cloud list are `a11y.spec.ts`, `pwa-offline.spec.ts`,
-  `settings/import-export-local.spec.ts` and `onboarding.spec.ts`. **Do not add
-  `onboarding.spec.ts`** (issue #347: it writes to Dexie in both modes, so it would pass in
-  cloud while reaching no resolver).
+- The 3 files outside the cloud list are `a11y.spec.ts`, `pwa-offline.spec.ts` and
+  `settings/import-export-local.spec.ts`. `onboarding.spec.ts` joined the list in catalog
+  templates plan PR T2 (issue #347): onboarding now runs "Add from template", which writes
+  through the bulk imports in cloud, and the spec reads every write back from the backend.
 - Two people in one cloud household: `addHouseholdMember` (`e2e/helpers/cloudUsers.ts`),
   called BEFORE the member sends any request (else 409). Two browsers:
   `newUserContext(browser, userId)` (`e2e/helpers/userContext.ts`). GraphQL as another user:

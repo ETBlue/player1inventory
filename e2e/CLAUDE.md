@@ -1026,13 +1026,15 @@ real SQL, and its tag branch is covered by mutation". All three measured 2026-10
    make the run a serial single writer, so nothing races a concurrent `updateItem` on the
    same item.
 
-**One file that could join `cloud` and must not: `onboarding.spec.ts`.** Issue #323 rated it
-a candidate. `useOnboardingSetup` imports `createItem`, `createTag`, `createTagType` and
-`createVendor` from `@/db/operations`, which is pure Dexie — `grep -c "apollo\|useQuery\|gql"
-apps/web/src/db/operations.ts` returns **0** — and the hook's own comment says "Local-mode
-only". So in cloud its template test would write to IndexedDB, reach **zero** resolvers, and
-still pass `await expect(page).toHaveURL('/')`. That is a test reporting as covered while
-covering nothing. The product gap is issue **#347**.
+**`onboarding.spec.ts` joined `cloud` in catalog templates plan PR T2 (2026-12-12, issue
+#347).** Until then it had to stay out: `useOnboardingSetup` wrote Dexie in both modes, so
+in cloud its template test reached zero resolvers and still passed. Since T2 onboarding runs
+"Add from template" (`lib/addFromTemplate.ts`), which sends the bulk imports in cloud, and
+the spec reads every write back from the BACKEND (`readItems`, `readStocksForItem`): a cloud
+run that wrote Dexie again would find no item on the server. The same PR added
+`catalog-templates.spec.ts` (local, cloud): the first real-SQL run of the imports with
+client-made ids from the web, and of `updateVendor` giving an existing store the template
+links.
 
 The `local` project is 23 spec files: 41 files under `e2e/tests/` minus the 18 in its
 `testIgnore` (measured 2026-11-20, after households H6 task J.8; 40 minus 17 on 2026-11-19,

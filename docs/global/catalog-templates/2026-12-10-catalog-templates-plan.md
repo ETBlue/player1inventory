@@ -50,7 +50,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | deployed (#620, release #621) |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | deployed (#619, release #621); the store rename was run on production 2026-12-12 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
-| C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
+| C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | open (see *As built (PR T2)*) |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
@@ -784,7 +784,7 @@ Gate: full (i18n changes). E2E: `e2e/tests/catalog-templates.spec.ts` (local, cl
 
 Design 7, 7.3.1.
 
-- [ ] **T2.1 The function.** `lib/addFromTemplate.ts`: one input (picked items, picked
+- [x] **T2.1 The function.** `lib/addFromTemplate.ts`: one input (picked items, picked
   stores, `stockAt?: locationId`), a local path (`db/operations.ts`) and a cloud path (the
   bulk imports in the order of design 7.3, ids made on the client). Matching by
   `templateMatchKey`; tag types by the rule of 6.4; vendors with no links get the template
@@ -793,26 +793,57 @@ Design 7, 7.3.1.
   match → the "run twice, no second row" test is red; write stock when `stockAt` is absent →
   red; write a quantity other than 0 → red; stock at `DEFAULT_LOCATION_ID` instead of
   `stockAt` → red.
-- [ ] **T2.2 The page.** `routes/settings/household/template.tsx` and the card on
+- [x] **T2.2 The page.** `routes/settings/household/template.tsx` and the card on
   `/settings/household`; components in `components/template/` (pick items, pick stores, the
   stock box, the preview, the progress). Cloud: `owner` or `manager` only; the stock box only
   for `participant` or above at the active location; the box text names the location.
   Stories and story tests for each component.
-- [ ] **T2.3 Onboarding.** `hooks/useOnboardingSetup.ts` calls `addFromTemplate`. The box is
+- [x] **T2.3 Onboarding.** `hooks/useOnboardingSetup.ts` calls `addFromTemplate`. The box is
   on by default when an active location exists and the person may write stock there; the
   step waits for the cloud location list; a cloud `member` skips the template steps and sees
   `onboarding.templateManagersOnly` and "Continue" (design 7.3.1, Q23). Tests in
   `routes/onboarding.test.tsx` and `useOnboardingSetup.test.ts`. Mutation: write at the
   `'local'` sentinel in cloud → red.
-- [ ] **T2.4 Cloud E2E for onboarding (#347).** Add `e2e/tests/onboarding.spec.ts` to
+- [x] **T2.4 Cloud E2E for onboarding (#347).** Add `e2e/tests/onboarding.spec.ts` to
   `CLOUD_SPECS`, with a backend read-back. Update the root `CLAUDE.md` line "Do not add
   `onboarding.spec.ts`" (the reason is gone), and close issue #347 in the PR.
-- [ ] **T2.5 Docs.** `routes/settings/CLAUDE.md`, `i18n/CLAUDE.md` (onboarding), the design
+- [x] **T2.5 Docs.** `routes/settings/CLAUDE.md`, `i18n/CLAUDE.md` (onboarding), the design
   guide if a new pattern appears.
 - E2E: new `e2e/tests/catalog-templates.spec.ts` (local, cloud; a household with "‼️Omega-6"
   and one vendor; preview; no duplicates; box off and on; read back),
   `e2e/tests/onboarding.spec.ts` (local, cloud), `e2e/tests/a11y.spec.ts` (local).
 - Gate: full.
+
+### As built (PR T2, 2026-12-12)
+
+| Part | What was built |
+|---|---|
+| The plan (T2.1) | `lib/addFromTemplate.ts`: `planTemplateAdd(template, household, input)` is pure and gives the rows to write, with ids made on the client. The preview reads the same plan, so the preview and the write cannot differ. `templateKeysInHousehold` gives the picked items that are "Already added" and the stores that start ticked |
+| Local writer | `runTemplatePlanLocal(plan, cartLocationId)`: `createTagType`, `createTag`, `createVendor` (with links), `updateVendor` (links of a store that had none), `createItem` (stock only with `stockAt`) |
+| Cloud writer | `runTemplatePlanCloud(client, plan)`: `bulkCreateTagTypes`, `bulkCreateTags`, `bulkCreateVendors`, one `updateVendor` per store that gets links, `bulkCreateItems`, then `bulkCreateItemStocks` only with `stockAt`; at most 50 rows a call. No server change. A failed call stops the run; the rows already sent stay, and a second run matches them |
+| Existing stores get links (owner request 2026-12-12) | a picked template store that matches a household store with NO links gets the template links (`vendorLinks` in the plan; `updateVendor` in cloud, `updateVendor` in Dexie). A store with links keeps them. The household's matching stores start ticked, so they are picked unless the person unticks them |
+| The match | `templateMatchKey` on every name of both sides. A tag type with no match goes under the household type that holds the matched tags of that template type, when they are all under one type. A new tag with a parent takes the parent's type. The first match by creation date wins; the preview names a template row that matched more than one household row |
+| Hooks | `hooks/useAddFromTemplate.ts`: `useTemplateHousehold` (the four lists; `read()` reads Dexie again in local), `useTemplateStockTarget` (`waiting`, `none`, or `ready` with the location; never the `'local'` sentinel in cloud), `useRunTemplatePlan` (the writer of the mode, then the reads again) |
+| The page (T2.2) | `routes/settings/household/template.tsx`, a card on General (`AddFromTemplateCard`, owner or manager only). Steps: overview with the stock box (off), the item and store pickers (the onboarding browsers, with "Already added", "In the household" and the link count), the preview, the progress and a summary. A household `member` sees a read-only note. Components in `components/template/`: `TemplateStockBox`, `TemplatePreview`, `TemplateProgress` |
+| Onboarding (T2.3) | `useOnboardingSetup` runs the same plan and writer in both modes. The stock box is on by default and names the location; Confirm waits while the cloud location list loads. A cloud `member` sees `onboarding.templateManagersOnly` and Continue. Onboarding now makes only the tags the picked items use, links the items to the picked stores of their kind, and writes the store links |
+| Bug found (T2.4) | a new cloud account was never sent to onboarding: the redirect read `useItems()` above `ActiveLocationProvider` and got the `'local'` sentinel. Fixed (`OnboardingRedirect`, not on Settings pages). Bug doc: `2026-12-12-bug-cloud-onboarding-redirect.md` |
+| Cloud E2E (T2.4) | `onboarding.spec.ts` is in `CLOUD_SPECS` with a backend read-back (closes #347). New `catalog-templates.spec.ts` (local, cloud): an existing store with no links gets the template links, the "‼️Grains" tag is used and not copied, no duplicate after a second visit, the box off and on |
+
+**The stock target is one package, not 0.** Design 7.2 says "the template's
+`targetQuantity` and `refillThreshold` (0 when the template has none)", but the template has
+no target field. Onboarding has given one package since decision D25 of the catalog names
+design (`amountPerPackage` for a measurement item, else 1). T2 keeps D25
+(`oneTemplatePackage`) and refill 0, so onboarding does not change its stock numbers.
+
+**The pickers stayed in `components/onboarding/`.** The plan put "pick items, pick stores"
+in `components/template/`; the two onboarding browsers already did it, so they gained
+optional props instead of moving.
+
+**Five imports for one Add.** `catalog-templates.spec.ts` (cloud) counts the IMPORT activity
+rows of one Add and prints them; it fails above 5. Measured: **0**. The bulk imports record
+no activity row themselves (the backup import calls `recordImport` for that), and
+`updateVendor` records none. Design 7.3 expected one IMPORT row per import. The live events
+are still one per import call (each publishes `CATALOG` or `STOCK` in `finally`).
 
 ## PR T3 — "Missing names" page (release C)
 

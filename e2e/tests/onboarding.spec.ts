@@ -1,12 +1,63 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { CLOUD_WEB_URL } from '../constants'
+import { ensureCloudHomeLocation } from '../helpers/cloudSeed'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
+import { readRows } from '../helpers/locationSeed'
+import { readStocksForItem } from '../helpers/stockReadback'
 import { OnboardingPage } from '../pages/OnboardingPage'
+import { makeGql } from '../utils/cloud'
+
+// Onboarding (catalog templates plan PR T2, task T2.4; issue #347).
+//
+// RUNS IN BOTH PROJECTS since T2. Until then it ran in `local` only: the
+// onboarding hook wrote Dexie in both modes, so in `cloud` it would have
+// passed while reaching no resolver. Since T2 onboarding runs "Add from
+// template", which writes through the bulk imports in cloud. So every write
+// here is read back from the BACKEND (IndexedDB in local, GraphQL in cloud):
+// a cloud run that wrote Dexie again would find no item on the server.
+
+// `names` too: in cloud the mirror `name` of a row with both names is the
+// EN one (`mirrorName`), so a TW onboarding's 牛奶 has `name: 'Milk'`
+type ItemRow = {
+  id: string
+  name: string
+  names?: { lang: string; value: string }[] | Record<string, string>
+}
+
+/** True when the row has `text` as its mirror or as any of its names */
+function hasName(row: ItemRow, text: string): boolean {
+  if (row.name === text) return true
+  const names = row.names ?? []
+  const values = Array.isArray(names)
+    ? names.map((pair) => pair.value)
+    : Object.values(names)
+  return values.includes(text)
+}
+
+/** The items the backend holds, in either mode */
+async function readItems(
+  page: Page,
+  request: Parameters<typeof makeGql>[0],
+  baseURL: string | undefined,
+): Promise<ItemRow[]> {
+  if (baseURL === CLOUD_WEB_URL) {
+    const { items } = await makeGql(request)<{ items: ItemRow[] }>(
+      'query { items { id name names { lang value } } }',
+    )
+    return items
+  }
+  return (await readRows(page, 'items')) as unknown as ItemRow[]
+}
 
 test.beforeEach(async ({ request, baseURL }) => {
   // Cloud mode: start from a clean account. The cleanup runs here only, not
   // in afterEach (E2E speed plan, decision D7).
-  if (baseURL === CLOUD_WEB_URL) await cleanupCloudData(request)
+  if (baseURL === CLOUD_WEB_URL) {
+    await cleanupCloudData(request)
+    // First sign-in through the API, so every test starts from the same
+    // household with its "Home"
+    await ensureCloudHomeLocation(request)
+  }
 })
 
 test.afterEach(async ({ page, baseURL }) => {
@@ -98,6 +149,8 @@ test('user can start from scratch and land on pantry page', async ({
 
 test('user can select template items and complete onboarding', async ({
   page,
+  request,
+  baseURL,
 }) => {
   const onboarding = new OnboardingPage(page)
 
@@ -134,9 +187,23 @@ test('user can select template items and complete onboarding', async ({
   // (no "Get started" step — onboarding auto-navigates on import success)
   await onboarding.waitForPantryPage()
   await expect(page).toHaveURL('/')
+
+  // And the backend holds exactly one item, stocked at the active location
+  // (the stock box is on by default in onboarding, design 7.3.1)
+  await expect
+    .poll(async () => (await readItems(page, request, baseURL)).length)
+    .toBe(1)
+  const [item] = await readItems(page, request, baseURL)
+  const stocks = await readStocksForItem(page, request, baseURL, item?.id ?? '')
+  expect(stocks).toHaveLength(1)
+  expect(stocks[0]?.packedQuantity).toBe(0)
 })
 
-test('user gets units and amounts from a template item', async ({ page }) => {
+test('user gets units and amounts from a template item', async ({
+  page,
+  request,
+  baseURL,
+}) => {
   // Given the user is on the onboarding page and picks Traditional Chinese
   // The language buttons (src/components/onboarding/OnboardingWelcome/OnboardingWelcome.tsx)
   // use t('settings.language.languages.tw') = "Taiwanese Mandarin" in English.
@@ -163,26 +230,18 @@ test('user gets units and amounts from a template item', async ({ page }) => {
   await page.getByRole('button', { name: '確認', exact: true }).click()
   await onboarding.waitForPantryPage()
 
-  // When the user opens the item's Info tab
-  const itemId = await page.evaluate(async () => {
-    return await new Promise<string>((resolve, reject) => {
-      const req = indexedDB.open('Player1Inventory')
-      req.onsuccess = () => {
-        const db = req.result
-        const tx = db.transaction('items', 'readonly')
-        const all = tx.objectStore('items').getAll()
-        tx.oncomplete = () => {
-          db.close()
-          const rows = all.result as { id: string; name: string }[]
-          const milk = rows.find((row) => row.name === '牛奶')
-          if (milk) resolve(milk.id)
-          else reject(new Error(`no 牛奶 among ${rows.length} items`))
-        }
-        tx.onerror = () => reject(tx.error)
-      }
-      req.onerror = () => reject(req.error)
-    })
-  })
+  // When the user opens the item's Info tab (the id read from the backend)
+  await expect
+    .poll(async () =>
+      (await readItems(page, request, baseURL)).some((row) =>
+        hasName(row, '牛奶'),
+      ),
+    )
+    .toBe(true)
+  const itemId =
+    (await readItems(page, request, baseURL)).find((row) =>
+      hasName(row, '牛奶'),
+    )?.id ?? ''
   await page.goto(`/items/${itemId}`)
 
   // Then the units and the amount come from the template, in Chinese
