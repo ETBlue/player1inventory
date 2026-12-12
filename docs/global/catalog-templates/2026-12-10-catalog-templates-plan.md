@@ -672,7 +672,7 @@ Design 6.2 to 6.4.
 | Loader (T1a.3) | `lib/templateLoader.ts`: `loadTemplate()` (`import()`), `loadedTemplate()`, `useTemplate()`. Readers: onboarding (route, both browsers, `useOnboardingSetup`), `suggest` (item and store rows only once loaded). Static: `tags.ts` (`applyTemplate`, `templateTagCreate`, the tag suggestions). Guard: `lib/templateLoader.guard.test.ts`. Tests load the template once in `src/test/setup.ts` |
 | Content tests (T1a.4, T1a.7) | `data/template/template.test.ts` |
 | Match rule (T1a.5) | `lib/templateMatch.ts`, `templateMatchKey` |
-| Content (T1a.6) | 47 stores (design 6.6.1; HOLA and 特力屋 are two rows), 40 new produce rows, brown rice with two FDC amounts. 125 items in all |
+| Content (T1a.6) | 47 stores (design 6.6.1; HOLA and 特力屋 are two rows), 40 new produce rows, brown rice with two FDC amounts. 125 items in all. After the owner's review (2026-12-12): the 14 stores kept from v1 use the brand's own names (POYA, NITORI, COSMED, 7-ELEVEN, momo, PChome 24h, LOPIA, I-Mei 義美, IKEA宜家家居, 宜得利家居), and three stores got EN names (Funcom Supermarket, GAKUDEN Bakery, Cheese Duke). Renaming the vendor rows households already have is NOT in this PR: options in the PR |
 | Category icons (Q51) | `TemplateTag.icon`, a union of the 39 names in `tagIcons.ts` (lucide kebab-case names); every template tag has one. Data only |
 
 **Later, its own PR (Q51):** SHOWING the category icons (tags, filters, onboarding) and
