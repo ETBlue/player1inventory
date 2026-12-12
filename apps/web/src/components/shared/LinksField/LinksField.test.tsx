@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import i18n from '@/i18n'
 import { linksHaveError } from '@/lib/linkField'
 import { defined } from '@/test/narrow'
 import type { Link } from '@/types'
@@ -50,8 +51,12 @@ function lastCall(spy: ReturnType<typeof vi.fn>): Link[] {
 describe('LinksField (item)', () => {
   it('user sees each link with the source name read from its address', () => {
     render(<Harness entity="item" initial={[{ url: FDC }, { url: WIKI }]} />)
-    expect(screen.getByRole('textbox', { name: 'Link 1' })).toHaveValue(FDC)
-    expect(screen.getByRole('textbox', { name: 'Link 2' })).toHaveValue(WIKI)
+    expect(screen.getByRole('textbox', { name: 'URL of link 1' })).toHaveValue(
+      FDC,
+    )
+    expect(screen.getByRole('textbox', { name: 'URL of link 2' })).toHaveValue(
+      WIKI,
+    )
     expect(
       screen.getByRole('link', { name: 'Open FoodData Central in a new tab' }),
     ).toHaveAttribute('href', FDC)
@@ -81,7 +86,7 @@ describe('LinksField (item)', () => {
 
     // Row 2: the address, then the Open icon link
     const two = within(defined(second, 'row 2'))
-    expect(two.getByRole('textbox', { name: 'Link 1' })).toHaveValue(FDC)
+    expect(two.getByRole('textbox', { name: 'URL of link 1' })).toHaveValue(FDC)
     expect(
       two.getByRole('link', { name: 'Open FoodData Central in a new tab' }),
     ).toBeInTheDocument()
@@ -100,7 +105,7 @@ describe('LinksField (item)', () => {
     expect(screen.getByText('No links yet.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Add link' }))
-    const input = screen.getByRole('textbox', { name: 'Link 1' })
+    const input = screen.getByRole('textbox', { name: 'URL of link 1' })
     await vi.waitFor(() => expect(input).toHaveFocus())
     await user.type(input, WIKI)
     expect(lastCall(onChange)).toEqual([{ url: WIKI }])
@@ -113,16 +118,15 @@ describe('LinksField (item)', () => {
       <Harness entity="item" initial={[{ url: '' }]} onChange={onChange} />,
     )
     await user.type(
-      screen.getByRole('textbox', { name: 'Link 1' }),
+      screen.getByRole('textbox', { name: 'URL of link 1' }),
       'http://example.com',
     )
     expect(
       screen.getByText('Enter a full address that starts with https://'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Link 1' })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    )
+    expect(
+      screen.getByRole('textbox', { name: 'URL of link 1' }),
+    ).toHaveAttribute('aria-invalid', 'true')
     expect(linksHaveError(lastCall(onChange))).toBe(true)
   })
 
@@ -170,13 +174,15 @@ describe('LinksField (item)', () => {
       />,
     )
     // It is not an editable row
-    expect(screen.queryByRole('textbox', { name: 'Link 2' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'URL of link 2' })).toBeNull()
     const other = screen.getByRole('list', { name: 'Other links' })
-    expect(
-      within(other).getByRole('link', {
-        name: 'Open example.com in a new tab',
-      }),
-    ).toHaveAttribute('href', FUTURE.url)
+    // Its address is a real link that opens in a new tab (plan PR L2d)
+    const address = within(other).getByRole('link', {
+      name: `${FUTURE.url} (opens in a new tab)`,
+    })
+    expect(address).toHaveAttribute('href', FUTURE.url)
+    expect(address).toHaveAttribute('target', '_blank')
+    expect(address).toHaveAttribute('rel', 'noopener noreferrer')
     // Its kind is shown as stored, and its Delete has the trash icon
     expect(within(other).getByText('future-kind')).toBeInTheDocument()
     expect(
@@ -186,7 +192,7 @@ describe('LinksField (item)', () => {
     ).not.toBeNull()
 
     // When the person edits the other link
-    await user.type(screen.getByRole('textbox', { name: 'Link 1' }), 'x')
+    await user.type(screen.getByRole('textbox', { name: 'URL of link 1' }), 'x')
 
     // Then the unknown kind goes back as it was, in its place
     expect(lastCall(onChange)).toEqual([{ url: `${FDC}x` }, FUTURE])
@@ -203,7 +209,7 @@ describe('LinksField (kind dropdown and Custom)', () => {
     option: string,
   ) {
     await user.click(
-      screen.getByRole('combobox', { name: `Kind of link ${n}` }),
+      screen.getByRole('combobox', { name: `Title of link ${n}` }),
     )
     await user.click(await screen.findByRole('option', { name: option }))
   }
@@ -218,7 +224,7 @@ describe('LinksField (kind dropdown and Custom)', () => {
         onChange={onChange}
       />,
     )
-    await user.type(screen.getByRole('textbox', { name: 'Link 1' }), 'x')
+    await user.type(screen.getByRole('textbox', { name: 'URL of link 1' }), 'x')
     expect(lastCall(onChange)[0]).toEqual({
       url: `${FDC}x`,
       title: 'Raw values',
@@ -246,11 +252,11 @@ describe('LinksField (kind dropdown and Custom)', () => {
     expect(one.children).toHaveLength(2)
     const row1 = within(defined(one.children[0] as HTMLElement, 'row 1'))
     expect(
-      row1.getByRole('combobox', { name: 'Kind of link 1' }),
+      row1.getByRole('combobox', { name: 'Title of link 1' }),
     ).toHaveTextContent('Custom')
-    expect(row1.getByRole('textbox', { name: 'Title of link 1' })).toHaveValue(
-      'Whole milk, per 100 g',
-    )
+    expect(
+      row1.getByRole('textbox', { name: 'Custom title of link 1' }),
+    ).toHaveValue('Whole milk, per 100 g')
     expect(
       row1.getByRole('button', { name: 'Remove link 1' }),
     ).toBeInTheDocument()
@@ -265,10 +271,10 @@ describe('LinksField (kind dropdown and Custom)', () => {
     const two = defined(second, 'link 2')
     expect(two.children).toHaveLength(2)
     expect(
-      screen.getByRole('combobox', { name: 'Kind of link 2' }),
+      screen.getByRole('combobox', { name: 'Title of link 2' }),
     ).toHaveTextContent('Wikidata')
     expect(
-      screen.queryByRole('textbox', { name: 'Title of link 2' }),
+      screen.queryByRole('textbox', { name: 'Custom title of link 2' }),
     ).toBeNull()
     expect(screen.queryByRole('button', { name: /add title/i })).toBeNull()
   })
@@ -276,7 +282,7 @@ describe('LinksField (kind dropdown and Custom)', () => {
   it('the item dropdown lists the source kinds, then Custom', async () => {
     const user = userEvent.setup()
     render(<Harness entity="item" initial={[{ url: WIKI }]} />)
-    await user.click(screen.getByRole('combobox', { name: 'Kind of link 1' }))
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 1' }))
     const names = (await screen.findAllByRole('option')).map(
       (o) => o.textContent,
     )
@@ -304,7 +310,7 @@ describe('LinksField (kind dropdown and Custom)', () => {
         initial={[{ url: 'https://www.costco.com.tw/', kind: 'website' }]}
       />,
     )
-    await user.click(screen.getByRole('combobox', { name: 'Kind of link 1' }))
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 1' }))
     const names = (await screen.findAllByRole('option')).map(
       (o) => o.textContent,
     )
@@ -325,7 +331,9 @@ describe('LinksField (kind dropdown and Custom)', () => {
 
     // Then the stored kind is kept and the title field is open and focused
     expect(lastCall(onChange)).toEqual([{ ...link, title: '' }])
-    const title = screen.getByRole('textbox', { name: 'Title of link 1' })
+    const title = screen.getByRole('textbox', {
+      name: 'Custom title of link 1',
+    })
     await vi.waitFor(() => expect(title).toHaveFocus())
 
     // And a blank title is an error, so Save is off
@@ -358,7 +366,7 @@ describe('LinksField (kind dropdown and Custom)', () => {
       { url: 'https://www.costco.com.tw/', kind: 'store-list' },
     ])
     expect(
-      screen.queryByRole('textbox', { name: 'Title of link 1' }),
+      screen.queryByRole('textbox', { name: 'Custom title of link 1' }),
     ).toBeNull()
   })
 
@@ -380,7 +388,7 @@ describe('LinksField (kind dropdown and Custom)', () => {
     await pick(user, 1, 'PubMed')
     expect(lastCall(onChange)).toEqual([{ url: WIKI, kind: 'pubmed' }])
     expect(
-      screen.getByRole('combobox', { name: 'Kind of link 1' }),
+      screen.getByRole('combobox', { name: 'Title of link 1' }),
     ).toHaveTextContent('PubMed')
   })
 
@@ -403,9 +411,9 @@ describe('LinksField (kind dropdown and Custom)', () => {
       />,
     )
     expect(
-      screen.getByRole('combobox', { name: 'Kind of link 1' }),
+      screen.getByRole('combobox', { name: 'Title of link 1' }),
     ).toHaveTextContent('Custom')
-    await user.type(screen.getByRole('textbox', { name: 'Link 2' }), 'x')
+    await user.type(screen.getByRole('textbox', { name: 'URL of link 2' }), 'x')
     expect(lastCall(onChange)).toEqual([
       titled,
       { url: 'https://www.costco.com.tw/x', kind: 'website' },
@@ -423,9 +431,9 @@ describe('LinksField (kind dropdown and Custom)', () => {
       />,
     )
     expect(
-      screen.getByRole('combobox', { name: 'Kind of link 1' }),
+      screen.getByRole('combobox', { name: 'Title of link 1' }),
     ).toHaveTextContent('FoodData Central')
-    await user.type(screen.getByRole('textbox', { name: 'Link 2' }), 'x')
+    await user.type(screen.getByRole('textbox', { name: 'URL of link 2' }), 'x')
     expect(lastCall(onChange)).toEqual([{ url: FDC }, { url: `${WIKI}x` }])
   })
 
@@ -450,7 +458,9 @@ describe('LinksField (kind dropdown and Custom)', () => {
     )
     const count = screen.getByText('80 / 100')
     expect(count).toHaveAttribute('aria-live', 'polite')
-    const field = screen.getByRole('textbox', { name: 'Title of link 1' })
+    const field = screen.getByRole('textbox', {
+      name: 'Custom title of link 1',
+    })
     expect(field).not.toHaveAttribute('aria-invalid')
     expect(field.getAttribute('aria-describedby')).toBe(count.id)
 
@@ -465,7 +475,9 @@ describe('LinksField (kind dropdown and Custom)', () => {
     const error = screen.getByText(
       'At most 100 characters. Please shorten it to save.',
     )
-    const tooLong = screen.getByRole('textbox', { name: 'Title of link 1' })
+    const tooLong = screen.getByRole('textbox', {
+      name: 'Custom title of link 1',
+    })
     expect(tooLong).toHaveAttribute('aria-invalid', 'true')
     expect(tooLong.getAttribute('aria-describedby')).toContain(error.id)
     expect(screen.getByText('101 / 100')).toBeInTheDocument()
@@ -481,11 +493,138 @@ describe('LinksField (kind dropdown and Custom)', () => {
     const other = screen.getByRole('list', { name: 'Other links' })
     expect(within(other).getByText('Coupons for May')).toBeInTheDocument()
     expect(within(other).queryByText('future-kind')).toBeNull()
+    // And the address link is described by the title
     expect(
       within(other).getByRole('link', {
-        name: 'Open Coupons for May in a new tab',
+        name: `${FUTURE.url} (opens in a new tab)`,
       }),
+    ).toHaveAccessibleDescription('Coupons for May')
+  })
+})
+
+describe('LinksField (row labels and separators)', () => {
+  // Owner review of #620 (2026-12-12): each row of a link has a visible
+  // label, "Title" and "URL", and a thin line separates two links.
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('user sees a "Title" label on row 1 and a "URL" label on row 2, tied to their controls', () => {
+    const { container } = render(
+      <Harness entity="item" initial={[{ url: FDC }, { url: WIKI }]} />,
+    )
+    const [first] = Array.from(
+      container.querySelectorAll('[data-link-row]'),
+    ) as HTMLElement[]
+    const one = defined(first, 'link 1')
+    const titleRow = defined(
+      one.querySelector<HTMLElement>('[data-link-line="title"]') ?? undefined,
+      'row 1',
+    )
+    const urlRow = defined(
+      one.querySelector<HTMLElement>('[data-link-line="url"]') ?? undefined,
+      'row 2',
+    )
+
+    // Row 1: a real <label> whose visible word is "Title", for the dropdown
+    const titleLabel = defined(
+      titleRow.querySelector('label') ?? undefined,
+      'the Title label',
+    )
+    expect(titleLabel.querySelector('[aria-hidden="true"]')).toHaveTextContent(
+      /^Title$/,
+    )
+    const kind = screen.getByRole('combobox', { name: 'Title of link 1' })
+    expect(titleLabel).toHaveAttribute('for', kind.id)
+    expect(titleRow).toContainElement(kind)
+
+    // Row 2: a real <label> whose visible word is "URL", for the address
+    const urlLabel = defined(
+      urlRow.querySelector('label') ?? undefined,
+      'the URL label',
+    )
+    expect(urlLabel.querySelector('[aria-hidden="true"]')).toHaveTextContent(
+      /^URL$/,
+    )
+    const address = screen.getByRole('textbox', { name: 'URL of link 1' })
+    expect(urlLabel).toHaveAttribute('for', address.id)
+    expect(urlRow).toContainElement(address)
+
+    // Link 2's controls have their own names
+    expect(
+      screen.getByRole('combobox', { name: 'Title of link 2' }),
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: 'URL of link 2' }),
+    ).toBeInTheDocument()
+  })
+
+  it('the Custom title box is in the "Title" row, named "Custom title of link {n}"', () => {
+    const { container } = render(
+      <Harness entity="item" initial={[{ url: FDC, title: 'Raw values' }]} />,
+    )
+    const titleRow = defined(
+      container.querySelector<HTMLElement>('[data-link-line="title"]') ??
+        undefined,
+      'row 1',
+    )
+    expect(titleRow).toContainElement(
+      screen.getByRole('textbox', { name: 'Custom title of link 1' }),
+    )
+  })
+
+  it('user sees one line between two links, and none for one link', () => {
+    const { container, unmount } = render(
+      <Harness
+        entity="item"
+        initial={[{ url: FDC }, { url: WIKI }, { url: 'https://doi.org/1' }]}
+      />,
+    )
+    const lines = container.querySelectorAll('[data-link-separator]')
+    expect(lines).toHaveLength(2)
+    // A design token colour, never a custom one
+    for (const line of Array.from(lines)) {
+      expect(line).toHaveClass('bg-accessory-default')
+      expect(line).toHaveAttribute('aria-hidden', 'true')
+    }
+    unmount()
+
+    const one = render(<Harness entity="item" initial={[{ url: FDC }]} />)
+    expect(
+      one.container.querySelectorAll('[data-link-separator]'),
+    ).toHaveLength(0)
+  })
+
+  it('a household member sees one line between two links too', () => {
+    const { container } = render(
+      <Harness
+        entity="vendor"
+        readOnly
+        initial={[
+          { url: 'https://www.costco.com.tw/', kind: 'website' },
+          { url: 'https://www.costco.com.tw/stores', kind: 'store-list' },
+        ]}
+      />,
+    )
+    expect(container.querySelectorAll('[data-link-separator]')).toHaveLength(1)
+    // And no row labels: the title and the address explain themselves
+    expect(container.querySelector('label')).toBeNull()
+  })
+
+  it('user sees the row labels and names in Traditional Chinese', async () => {
+    await i18n.changeLanguage('tw')
+    render(<Harness entity="item" initial={[{ url: FDC, title: '原始值' }]} />)
+    expect(
+      screen.getByRole('combobox', { name: '連結 1 的標題' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: '連結 1 的自訂標題' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: '連結 1 的網址' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('標題')).toBeInTheDocument()
+    expect(screen.getByText('網址')).toBeInTheDocument()
   })
 })
 
@@ -498,10 +637,10 @@ describe('LinksField (vendor)', () => {
   it('user sees the kind of each link in a dropdown, not in a group of buttons', () => {
     render(<Harness entity="vendor" initial={COSTCO} />)
     expect(
-      screen.getByRole('combobox', { name: 'Kind of link 1' }),
+      screen.getByRole('combobox', { name: 'Title of link 1' }),
     ).toHaveTextContent('Website')
     expect(
-      screen.getByRole('combobox', { name: 'Kind of link 2' }),
+      screen.getByRole('combobox', { name: 'Title of link 2' }),
     ).toHaveTextContent('Online shop')
     // One tap can no longer change a kind: there is no kind button
     expect(screen.queryByRole('button', { name: 'Store list' })).toBeNull()
@@ -511,7 +650,7 @@ describe('LinksField (vendor)', () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<Harness entity="vendor" initial={COSTCO} onChange={onChange} />)
-    await user.click(screen.getByRole('combobox', { name: 'Kind of link 2' }))
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 2' }))
     await user.click(await screen.findByRole('option', { name: 'Store list' }))
     expect(lastCall(onChange)).toEqual([
       COSTCO[0],
@@ -553,18 +692,25 @@ describe('LinksField (read only)', () => {
         initial={[{ url: 'https://www.costco.com.tw/', kind: 'website' }]}
       />,
     )
-    expect(screen.getByRole('textbox', { name: 'Link 1' })).toHaveAttribute(
-      'readonly',
-    )
+    // The address is not a text box (plan PR L2d)
+    expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Add link' })).toBeNull()
     expect(screen.queryByRole('button', { name: /remove/i })).toBeNull()
     // The kind is text, not a control
     expect(screen.queryByRole('combobox')).toBeNull()
     expect(screen.getByText('Website')).toBeInTheDocument()
-    // The link still opens
-    expect(
-      screen.getByRole('link', { name: 'Open www.costco.com.tw in a new tab' }),
-    ).toHaveAttribute('href', 'https://www.costco.com.tw/')
+    // The address is ONE real link that opens in a new tab: no Open icon
+    // button beside it
+    const address = screen.getByRole('link', {
+      name: 'https://www.costco.com.tw/ (opens in a new tab)',
+    })
+    expect(address).toHaveAttribute('href', 'https://www.costco.com.tw/')
+    expect(address).toHaveAttribute('target', '_blank')
+    expect(address).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(address).toHaveAccessibleDescription('Website')
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    // A long address wraps instead of making the page scroll sideways
+    expect(address).toHaveClass('break-all')
   })
 
   it('a household member sees the title of a Custom link in row 1, in place of the kind', () => {
@@ -589,9 +735,11 @@ describe('LinksField (read only)', () => {
     const one = defined(first, 'link 1')
 
     // Then link 1 has two rows, and row 1 is the title as text, line break kept
-    expect(one.children).toHaveLength(2)
+    expect(one.querySelectorAll('[data-link-line]')).toHaveLength(2)
     const title = defined(
-      one.children[0]?.querySelector('[data-link-title]') ?? undefined,
+      one
+        .querySelector('[data-link-line="title"]')
+        ?.querySelector('[data-link-title]') ?? undefined,
       'the title',
     )
     expect(title.tagName).toBe('P')
@@ -600,12 +748,12 @@ describe('LinksField (read only)', () => {
     // And its kind is not shown; the untitled link shows its kind
     expect(screen.queryByText('Website')).toBeNull()
     expect(screen.getByText('Store list')).toBeInTheDocument()
-    // And the Open icon is named by the title
+    // And the address link is described by the title
     expect(
       screen.getByRole('link', {
-        name: 'Open Taiwan site Open 10 to 21 in a new tab',
+        name: 'https://www.costco.com.tw/ (opens in a new tab)',
       }),
-    ).toHaveAttribute('href', 'https://www.costco.com.tw/')
+    ).toHaveAccessibleDescription(/^Taiwan site\s+Open 10 to 21$/)
     // And nothing to edit it with
     expect(screen.queryByRole('textbox', { name: /title/i })).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()

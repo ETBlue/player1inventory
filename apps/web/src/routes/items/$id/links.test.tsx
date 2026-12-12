@@ -81,9 +81,12 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
 
     // When the user adds a FoodData Central link and a Wikidata link
     await user.click(screen.getByRole('button', { name: 'Add link' }))
-    await user.type(screen.getByRole('textbox', { name: 'Link 1' }), FDC)
+    await user.type(screen.getByRole('textbox', { name: 'URL of link 1' }), FDC)
     await user.click(screen.getByRole('button', { name: 'Add link' }))
-    await user.type(screen.getByRole('textbox', { name: 'Link 2' }), WIKI)
+    await user.type(
+      screen.getByRole('textbox', { name: 'URL of link 2' }),
+      WIKI,
+    )
     await user.click(screen.getByRole('button', { name: /save/i }))
 
     // Then both are stored in order, and the mirror is the Wikidata link
@@ -98,7 +101,7 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
     const user = userEvent.setup()
     const item = await newItem({ links: [{ url: FDC }, { url: WIKI }] })
     renderPage(`/items/${item.id}`)
-    await screen.findByRole('textbox', { name: 'Link 2' })
+    await screen.findByRole('textbox', { name: 'URL of link 2' })
 
     await user.click(screen.getByRole('button', { name: 'Remove link 2' }))
     await user.click(screen.getByRole('button', { name: /save/i }))
@@ -134,7 +137,7 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
     // Given an item with two links
     const item = await newItem({ links: [{ url: FDC }, { url: WIKI }] })
     renderPage(`/items/${item.id}`)
-    await screen.findByRole('textbox', { name: 'Link 2' })
+    await screen.findByRole('textbox', { name: 'URL of link 2' })
 
     // When the user changes the description only
     const field = await screen.findByRole('textbox', { name: /^description$/i })
@@ -153,7 +156,7 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
     // Given an item with two links
     const item = await newItem({ links: [{ url: FDC }, { url: WIKI }] })
     renderPage(`/items/${item.id}`)
-    await screen.findByRole('textbox', { name: 'Link 2' })
+    await screen.findByRole('textbox', { name: 'URL of link 2' })
 
     // When the user removes the first one
     await user.click(screen.getByRole('button', { name: 'Remove link 1' }))
@@ -174,7 +177,7 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
       links: [{ url: FDC, title: 'Raw values' }, { url: WIKI }],
     })
     renderPage(`/items/${item.id}`)
-    await screen.findByRole('textbox', { name: 'Link 2' })
+    await screen.findByRole('textbox', { name: 'URL of link 2' })
 
     // When the user removes the other link and saves
     await user.click(screen.getByRole('button', { name: 'Remove link 2' }))
@@ -193,17 +196,17 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
     // Given an item with one link and no title
     const item = await newItem({ links: [{ url: FDC }] })
     renderPage(`/items/${item.id}`)
-    await screen.findByRole('textbox', { name: 'Link 1' })
+    await screen.findByRole('textbox', { name: 'URL of link 1' })
     const save = screen.getByRole('button', { name: /save/i })
     expect(save).toBeDisabled()
 
     // When the user picks Custom in the kind dropdown
-    await user.click(screen.getByRole('combobox', { name: 'Kind of link 1' }))
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 1' }))
     await user.click(await screen.findByRole('option', { name: 'Custom' }))
     // A blank title is an error, so Save stays off
     expect(save).toBeDisabled()
     await user.type(
-      screen.getByRole('textbox', { name: 'Title of link 1' }),
+      screen.getByRole('textbox', { name: 'Custom title of link 1' }),
       '  Whole milk, per 100 g ',
     )
 
@@ -224,7 +227,7 @@ describe('Item Info tab - links', { timeout: 15_000 }, () => {
     })
     renderPage(`/items/${item.id}`)
     const title = await screen.findByRole('textbox', {
-      name: 'Title of link 1',
+      name: 'Custom title of link 1',
     })
     await user.type(title, 'b')
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()

@@ -261,10 +261,10 @@ describe('VendorInfoForm — links', () => {
 
     // When the person adds a link, picks Store list and types the address
     await user.click(screen.getByRole('button', { name: 'Add link' }))
-    await user.click(screen.getByRole('combobox', { name: 'Kind of link 2' }))
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 2' }))
     await user.click(await screen.findByRole('option', { name: 'Store list' }))
     await user.type(
-      screen.getByRole('textbox', { name: 'Link 2' }),
+      screen.getByRole('textbox', { name: 'URL of link 2' }),
       'https://www.costco.com.tw/store-finder',
     )
     await user.click(screen.getByRole('button', { name: /save/i }))
@@ -296,7 +296,7 @@ describe('VendorInfoForm — links', () => {
   it('Save is off while a link is not https://', async () => {
     const user = userEvent.setup()
     render(<VendorInfoForm vendor={linked} onSave={vi.fn()} />)
-    const link = screen.getByRole('textbox', { name: 'Link 1' })
+    const link = screen.getByRole('textbox', { name: 'URL of link 1' })
     await user.clear(link)
     await user.type(link, 'http://www.costco.com.tw/')
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
@@ -321,7 +321,9 @@ describe('VendorInfoForm — links', () => {
     expect(save).toBeDisabled()
 
     // When the person edits only the title
-    const title = screen.getByRole('textbox', { name: 'Title of link 1' })
+    const title = screen.getByRole('textbox', {
+      name: 'Custom title of link 1',
+    })
     await user.clear(title)
     await user.type(title, 'Costco Taiwan')
     expect(save).toBeEnabled()
@@ -343,9 +345,11 @@ describe('VendorInfoForm — links', () => {
 
   it('a household member sees the links read only', () => {
     render(<VendorInfoForm vendor={linked} onSave={vi.fn()} readOnly />)
-    expect(screen.getByRole('textbox', { name: 'Link 1' })).toHaveAttribute(
-      'readonly',
-    )
+    // The address is a real link that opens in a new tab, not a text box
+    expect(screen.queryByRole('textbox', { name: 'URL of link 1' })).toBeNull()
+    expect(
+      screen.getByRole('link', { name: /^https:\/\/www\.costco\.com\.tw\// }),
+    ).toHaveAttribute('target', '_blank')
     expect(screen.queryByRole('button', { name: 'Add link' })).toBeNull()
   })
 })

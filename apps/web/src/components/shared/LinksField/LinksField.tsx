@@ -1,5 +1,5 @@
 import { ExternalLink, Plus, Trash2 } from 'lucide-react'
-import { useId, useRef } from 'react'
+import { Fragment, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -31,6 +31,15 @@ import {
   linkLabel,
   normalizeText,
 } from '@/types'
+
+// The visible row labels ("Title", "URL") are one narrow column on the
+// left, so the controls of both rows start at the same place. The title's
+// error and counter line starts there too.
+const ROW_LABEL_WIDTH = 'w-10'
+const ROW_INDENT = 'pl-12'
+
+// The start of every address: a scheme, the same in every language
+const URL_PLACEHOLDER = 'https://'
 
 // The title's counter shows from this length on, so it is seen (and heard: a
 // live region) only when the limit of 100 is near (plan PR L2c).
@@ -154,7 +163,7 @@ export function LinksField({
     return linkLabel({ url: '', kind })
   }
 
-  // Numbered among the rows shown, so the names read "Link 1", "Link 2"
+  // Numbered among the rows shown, so the names read "… of link 1", "… of link 2"
   return (
     <fieldset className={cn('space-y-3', className)}>
       <legend id={id} className="text-sm font-medium leading-none mb-2">
@@ -168,6 +177,9 @@ export function LinksField({
       {rows.map(({ link, index }, position) => {
         const n = position + 1
         const inputId = `${id}-${n}`
+        const kindId = `${id}-${n}-kind`
+        // Row 1's text in read-only mode: it describes the address link
+        const nameId = `${id}-${n}-name`
         const error = linkRowError(value, index)
         const url = link.url.trim()
         const opens = isLinkUrl(url) && !error
@@ -189,178 +201,203 @@ export function LinksField({
         const titleError = linkTitleError(link)
         const showCount = custom && titleLength >= TITLE_COUNT_FROM
         return (
-          <div
+          <Fragment
             // The place in the list is the row's identity: the inputs are
             // controlled, so a removed row takes its text with it
             key={index}
-            className="space-y-1"
-            data-link-row
           >
-            {/* Row 1: the kind (and the title of a Custom link), and Delete */}
-            <div className="flex min-h-8 items-center gap-1">
-              {readOnly ? (
-                custom && link.title ? (
-                  <LinkTitleText title={link.title} />
-                ) : (
-                  <span
-                    className="min-w-0 truncate text-sm text-foreground-muted"
-                    data-link-kind
-                  >
-                    {entity === 'vendor'
-                      ? t(`links.kinds.${link.kind}`)
-                      : isLinkUrl(url)
-                        ? linkLabel(link)
-                        : t('links.newLink')}
-                  </span>
-                )
-              ) : (
-                <>
-                  <Select
-                    value={linkKindChoice(link, entity)}
-                    onValueChange={(next) => pickKind(index, next)}
-                  >
-                    <SelectTrigger
-                      aria-label={t('links.kindOf', { n })}
-                      className="w-auto min-w-28 shrink-0 gap-2"
+            {position > 0 && <LinkSeparator />}
+            {readOnly ? (
+              <div className="space-y-1" data-link-row>
+                {/* Row 1: the title of a Custom link, else the kind */}
+                <div
+                  className="flex min-h-6 items-center"
+                  data-link-line="title"
+                >
+                  {custom && link.title ? (
+                    <LinkTitleText id={nameId} title={link.title} />
+                  ) : (
+                    <span
+                      id={nameId}
+                      className="min-w-0 truncate text-sm text-foreground-muted"
                       data-link-kind
                     >
-                      <SelectValue placeholder={t('links.newLink')} />
-                    </SelectTrigger>
-                    <SelectContent
-                      // The item list has 12 entries, a little over the
-                      // default max-h-96: it grows to the room there is, so
-                      // it does not scroll when it fits
-                      className="max-h-[min(28rem,var(--radix-select-content-available-height))]"
-                      onCloseAutoFocus={(e) => {
-                        const at = focusTitleOf.current
-                        focusTitleOf.current = null
-                        if (at === null) return
-                        // Custom was picked: the title is typed next
-                        e.preventDefault()
-                        titleRefs.current.get(at)?.focus()
-                      }}
-                    >
-                      {[...kinds, CUSTOM_LINK_KIND].map((kind) => (
-                        <SelectItem key={kind} value={kind}>
-                          {kindName(kind)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {custom && (
-                    <Input
-                      id={titleId}
-                      ref={(node) => {
-                        if (node) titleRefs.current.set(index, node)
-                        else titleRefs.current.delete(index)
-                      }}
-                      autoComplete="off"
-                      aria-label={t('links.title', { n })}
-                      aria-invalid={titleError ? true : undefined}
-                      aria-describedby={
-                        [
-                          titleError ? titleErrorId : null,
-                          showCount ? titleCountId : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' ') || undefined
-                      }
-                      className={cn(
-                        'min-w-0 flex-1 font-medium',
-                        titleError &&
-                          'border-importance-destructive-foreground',
-                      )}
-                      value={link.title}
-                      placeholder={t('links.titlePlaceholder')}
-                      onChange={(e) => update(index, { title: e.target.value })}
-                    />
+                      {entity === 'vendor'
+                        ? t(`links.kinds.${link.kind}`)
+                        : isLinkUrl(url)
+                          ? linkLabel(link)
+                          : t('links.newLink')}
+                    </span>
                   )}
-                </>
-              )}
-              {!readOnly && (
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="destructive-ghost"
-                  className="ml-auto shrink-0"
-                  aria-label={t('links.remove', { n })}
-                  onClick={() => remove(index)}
+                </div>
+                {/* Row 2: the address, as a link that opens in a new tab */}
+                <div data-link-line="url">
+                  <LinkAddress url={link.url} describedBy={nameId} />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1" data-link-row>
+                {/* Row 1, "Title": the kind dropdown, the title of a Custom
+                    link, and Delete */}
+                <div
+                  className="flex min-h-8 items-center gap-2"
+                  data-link-line="title"
                 >
-                  <Trash2 />
-                </Button>
-              )}
-            </div>
-            {/* The title's error and counter, only when there is one */}
-            {!readOnly && custom && (titleError || showCount) && (
-              <div className="flex items-start gap-2">
-                {titleError && (
-                  <p
-                    id={titleErrorId}
-                    className="flex-1 text-sm text-importance-destructive-foreground"
-                  >
-                    {titleError === 'tooLong'
-                      ? t('links.error.titleTooLong', {
-                          max: LINK_TITLE_MAX_LENGTH,
-                        })
-                      : t('links.error.titleMissing')}
-                  </p>
-                )}
-                {showCount && (
-                  <p
-                    id={titleCountId}
-                    className={cn(
-                      'ml-auto shrink-0 text-xs tabular-nums',
-                      titleError === 'tooLong'
-                        ? 'text-importance-destructive-foreground'
-                        : 'text-foreground-muted',
+                  <RowLabel htmlFor={kindId} text={t('links.rowTitle')}>
+                    {t('links.titleOf', { n })}
+                  </RowLabel>
+                  <div className="flex min-w-0 flex-1 items-center gap-1">
+                    <Select
+                      value={linkKindChoice(link, entity)}
+                      onValueChange={(next) => pickKind(index, next)}
+                    >
+                      <SelectTrigger
+                        id={kindId}
+                        className="w-auto min-w-28 shrink-0 gap-2"
+                        data-link-kind
+                      >
+                        <SelectValue placeholder={t('links.newLink')} />
+                      </SelectTrigger>
+                      <SelectContent
+                        // The item list has 12 entries, a little over the
+                        // default max-h-96: it grows to the room there is,
+                        // so it does not scroll when it fits
+                        className="max-h-[min(28rem,var(--radix-select-content-available-height))]"
+                        onCloseAutoFocus={(e) => {
+                          const at = focusTitleOf.current
+                          focusTitleOf.current = null
+                          if (at === null) return
+                          // Custom was picked: the title is typed next
+                          e.preventDefault()
+                          titleRefs.current.get(at)?.focus()
+                        }}
+                      >
+                        {[...kinds, CUSTOM_LINK_KIND].map((kind) => (
+                          <SelectItem key={kind} value={kind}>
+                            {kindName(kind)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {custom && (
+                      <Input
+                        id={titleId}
+                        ref={(node) => {
+                          if (node) titleRefs.current.set(index, node)
+                          else titleRefs.current.delete(index)
+                        }}
+                        autoComplete="off"
+                        aria-label={t('links.customTitleOf', { n })}
+                        aria-invalid={titleError ? true : undefined}
+                        aria-describedby={
+                          [
+                            titleError ? titleErrorId : null,
+                            showCount ? titleCountId : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' ') || undefined
+                        }
+                        className={cn(
+                          'min-w-0 flex-1 font-medium',
+                          titleError &&
+                            'border-importance-destructive-foreground',
+                        )}
+                        value={link.title}
+                        placeholder={t('links.titlePlaceholder')}
+                        onChange={(e) =>
+                          update(index, { title: e.target.value })
+                        }
+                      />
                     )}
-                    aria-live="polite"
-                  >
-                    {t('links.titleCount', {
-                      count: titleLength,
-                      max: LINK_TITLE_MAX_LENGTH,
-                    })}
-                  </p>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="destructive-ghost"
+                      className="ml-auto shrink-0"
+                      aria-label={t('links.remove', { n })}
+                      onClick={() => remove(index)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </div>
+                {/* The title's error and counter, only when there is one,
+                    under the controls (not under the label) */}
+                {custom && (titleError || showCount) && (
+                  <div className={cn('flex items-start gap-2', ROW_INDENT)}>
+                    {titleError && (
+                      <p
+                        id={titleErrorId}
+                        className="flex-1 text-sm text-importance-destructive-foreground"
+                      >
+                        {titleError === 'tooLong'
+                          ? t('links.error.titleTooLong', {
+                              max: LINK_TITLE_MAX_LENGTH,
+                            })
+                          : t('links.error.titleMissing')}
+                      </p>
+                    )}
+                    {showCount && (
+                      <p
+                        id={titleCountId}
+                        className={cn(
+                          'ml-auto shrink-0 text-xs tabular-nums',
+                          titleError === 'tooLong'
+                            ? 'text-importance-destructive-foreground'
+                            : 'text-foreground-muted',
+                        )}
+                        aria-live="polite"
+                      >
+                        {t('links.titleCount', {
+                          count: titleLength,
+                          max: LINK_TITLE_MAX_LENGTH,
+                        })}
+                      </p>
+                    )}
+                  </div>
                 )}
+                {/* Row 2, "URL": the address, and Open in a new tab */}
+                <div className="flex items-start gap-2" data-link-line="url">
+                  <RowLabel htmlFor={inputId} text={t('links.rowUrl')} input>
+                    {t('links.urlOf', { n })}
+                  </RowLabel>
+                  <div className="flex min-w-0 flex-1 items-start gap-1">
+                    <Input
+                      id={inputId}
+                      ref={(node) => {
+                        if (node) inputRefs.current.set(index, node)
+                        else inputRefs.current.delete(index)
+                      }}
+                      type="url"
+                      inputMode="url"
+                      autoComplete="off"
+                      aria-invalid={error ? true : undefined}
+                      value={link.url}
+                      placeholder={URL_PLACEHOLDER}
+                      onChange={(e) => update(index, { url: e.target.value })}
+                      error={error ? t(`links.error.${error}`) : undefined}
+                    />
+                    {opens ? (
+                      <Button asChild size="icon" variant="neutral-ghost">
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={t('links.open', { name: target })}
+                          className="shrink-0"
+                        >
+                          <ExternalLink aria-hidden="true" />
+                        </a>
+                      </Button>
+                    ) : (
+                      // Keeps the address as wide as in a row that opens
+                      <span className="h-8 w-8 shrink-0" aria-hidden="true" />
+                    )}
+                  </div>
+                </div>
               </div>
             )}
-            {/* Row 2: the address, and Open in a new tab on the right */}
-            <div className="flex items-start gap-1">
-              <Input
-                id={inputId}
-                ref={(node) => {
-                  if (node) inputRefs.current.set(index, node)
-                  else inputRefs.current.delete(index)
-                }}
-                type="url"
-                inputMode="url"
-                autoComplete="off"
-                readOnly={readOnly}
-                aria-label={t('links.address', { n })}
-                aria-invalid={error ? true : undefined}
-                value={link.url}
-                placeholder={readOnly ? undefined : 'https://'}
-                onChange={(e) => update(index, { url: e.target.value })}
-                error={error ? t(`links.error.${error}`) : undefined}
-              />
-              {opens ? (
-                <Button asChild size="icon" variant="neutral-ghost">
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={t('links.open', { name: target })}
-                    className="shrink-0"
-                  >
-                    <ExternalLink aria-hidden="true" />
-                  </a>
-                </Button>
-              ) : (
-                // Keeps the address as wide as in a row that opens
-                <span className="h-8 w-8 shrink-0" aria-hidden="true" />
-              )}
-            </div>
-          </div>
+          </Fragment>
         )
       })}
 
@@ -376,19 +413,22 @@ export function LinksField({
             {t('links.otherHint')}
           </p>
           <ul aria-labelledby={`${baseId}-other`} className="space-y-1">
-            {others.map(({ link, index }) => {
+            {others.map(({ link, index }, position) => {
               const label = link.title ?? linkLabel(link)
-              // Only an https:// address opens: a stored row could hold
-              // anything (hand-edited data)
-              const opens = isLinkUrl(link.url.trim())
+              const nameId = `${baseId}-other-${position}`
               return (
                 <li key={index} className="space-y-1" data-link-row>
+                  {position > 0 && <LinkSeparator />}
                   {/* Row 1: the title, else the kind as stored, and Delete */}
-                  <div className="flex min-h-8 items-center gap-1">
+                  <div
+                    className="flex min-h-8 items-center gap-1"
+                    data-link-line="title"
+                  >
                     {link.title ? (
-                      <LinkTitleText title={link.title} />
+                      <LinkTitleText id={nameId} title={link.title} />
                     ) : (
                       <span
+                        id={nameId}
                         className="min-w-0 truncate text-sm text-foreground-muted"
                         data-link-kind
                       >
@@ -408,24 +448,9 @@ export function LinksField({
                       </Button>
                     )}
                   </div>
-                  {/* Row 2: the address (not editable), and Open on the right */}
-                  <div className="flex items-center gap-1">
-                    <span className="min-w-0 flex-1 truncate text-sm">
-                      {link.url}
-                    </span>
-                    {opens && (
-                      <Button asChild size="icon" variant="neutral-ghost">
-                        <a
-                          href={link.url.trim()}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={t('links.open', { name: label })}
-                          className="shrink-0"
-                        >
-                          <ExternalLink aria-hidden="true" />
-                        </a>
-                      </Button>
-                    )}
+                  {/* Row 2: the address (not editable), as a link */}
+                  <div data-link-line="url">
+                    <LinkAddress url={link.url} describedBy={nameId} />
                   </div>
                 </li>
               )
@@ -463,13 +488,99 @@ export function LinksField({
  * stored line break shows as a line break; the text is escaped by React. No
  * `capitalize`: a person wrote it.
  */
-function LinkTitleText({ title }: { title: string }) {
+function LinkTitleText({ id, title }: { id?: string; title: string }) {
   return (
     <p
+      id={id}
       className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm font-medium"
       data-link-title
     >
       {title}
     </p>
+  )
+}
+
+/**
+ * The visible label of a row ("Title", "URL"), a real `<label>` for its
+ * control. The visible word is hidden from screen readers and a fuller name
+ * is read instead ("Title of link 1"), so the controls of two links can be
+ * told apart. The visible word is part of that name (WCAG 2.5.3).
+ */
+function RowLabel({
+  htmlFor,
+  text,
+  input = false,
+  children,
+}: {
+  htmlFor: string
+  text: string
+  /** The row's control is a text box: line the word up with its text. */
+  input?: boolean
+  children: string
+}) {
+  return (
+    <label
+      htmlFor={htmlFor}
+      className={cn(
+        ROW_LABEL_WIDTH,
+        'shrink-0 text-xs font-medium text-foreground-muted',
+        input && 'pt-2',
+      )}
+    >
+      <span aria-hidden="true">{text}</span>
+      <span className="sr-only">{children}</span>
+    </label>
+  )
+}
+
+/** A thin line between two links (a design token colour). */
+function LinkSeparator() {
+  return (
+    <div
+      className="h-px bg-accessory-default"
+      aria-hidden="true"
+      data-link-separator
+    />
+  )
+}
+
+/**
+ * The address of a read-only link, or of an "Other link". An `https://`
+ * address is a real link that opens in a new tab; the ExternalLink icon and
+ * a screen-reader-only "(opens in a new tab)" say so. Anything else (a
+ * hand-edited row) is plain text. A long address wraps (`break-all`), so a
+ * phone never scrolls sideways. No `capitalize`.
+ */
+function LinkAddress({
+  url,
+  describedBy,
+}: {
+  url: string
+  /** The id of row 1's text (the title or the kind): read after the address. */
+  describedBy?: string
+}) {
+  const { t } = useTranslation()
+  const href = url.trim()
+  if (!isLinkUrl(href)) {
+    return <span className="text-sm break-all">{url}</span>
+  }
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-describedby={describedBy}
+      className="text-sm text-foreground-default underline underline-offset-2 break-all"
+      data-link-address
+    >
+      {href}
+      <ExternalLink
+        aria-hidden="true"
+        className="ml-1 inline size-3.5 align-[-0.125em]"
+      />
+      {/* A text node, not a space inside the span: a screen reader and the
+          accessible name keep it, so the name reads "… (opens in a new tab)" */}{' '}
+      <span className="sr-only">{t('links.opensNewTab')}</span>
+    </a>
   )
 }
