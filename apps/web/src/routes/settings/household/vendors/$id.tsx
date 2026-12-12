@@ -93,7 +93,8 @@ function VendorDetailLayoutInner() {
             />
             {/* The vendor's note at every location (notes descriptions
                 plan PR A). A note saves on its own, so this tab has no
-                top-bar Save and no unsaved-changes guard of its own. */}
+                top-bar Save. An unsaved note draft is guarded by the tab
+                itself (`NoteDraftGuard`), not by this layout's guard. */}
             <DetailTab
               to="/settings/household/vendors/$id/notes"
               params={{ id }}

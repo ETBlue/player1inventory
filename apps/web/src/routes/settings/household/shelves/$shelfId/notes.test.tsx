@@ -158,4 +158,24 @@ describe('shelf Notes tab', APP_TEST_TIMEOUT, () => {
       ),
     )
   })
+
+  it('user is asked before leaving the shelf Notes tab with an unsaved note', async () => {
+    // Given a note being written for a shelf at My Home
+    const { top } = await seedShelves()
+    renderAt(`/settings/household/shelves/${top.id}/notes`)
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: 'Add a note' }, APP_LOAD_WAIT),
+    )
+    await user.type(screen.getByLabelText('Add a note'), 'Top row only')
+
+    // When the user clicks the Info tab
+    await user.click(within(await tabRow()).getByRole('link', { name: 'Info' }))
+
+    // Then the unsaved note dialog names the location
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Unsaved note',
+    })
+    expect(dialog).toHaveTextContent('Your note at My Home is not saved.')
+  })
 })

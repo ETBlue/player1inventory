@@ -183,4 +183,35 @@ describe('NoteEditor', () => {
     expect(onSave).toHaveBeenCalledWith('New draft')
     expect(field).toHaveValue('New draft')
   })
+
+  it('reports when the draft differs from the saved text, and false when it closes', async () => {
+    // Given an editor of the saved text "Milk"
+    const onDirtyChange = vi.fn()
+    const { unmount } = render(
+      <NoteEditor
+        label="Edit note"
+        initialText="Milk"
+        onSave={vi.fn(async () => {})}
+        onCancel={vi.fn()}
+        onDirtyChange={onDirtyChange}
+      />,
+    )
+    // Then it starts clean
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+
+    // When a letter is typed, the draft is dirty
+    const field = screen.getByLabelText('Edit note')
+    await userEvent.type(field, '!')
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+
+    // When it is removed again, the draft equals the saved text
+    await userEvent.type(field, '{Backspace}')
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+
+    // When the editor closes with a change, it reports false
+    await userEvent.type(field, '?')
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+    unmount()
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  })
 })

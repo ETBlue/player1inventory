@@ -5,6 +5,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, ensureDefaultLocationRow } from '@/db'
 import { createRecipe, setLocationNote } from '@/db/operations'
@@ -99,5 +100,26 @@ describe('recipe Notes tab', APP_TEST_TIMEOUT, () => {
       within(card).getByText('Use the mild curry powder.'),
     ).toBeInTheDocument()
     expect(screen.queryByText('A vendor note')).toBeNull()
+  })
+
+  it('user is asked before leaving the recipe Notes tab with an unsaved note', async () => {
+    // Given a note being written for this recipe at My Home
+    const recipe = await createRecipe({ name: 'Curry' })
+    renderAt(`/settings/household/recipes/${recipe.id}/notes`)
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: 'Add a note' }, APP_LOAD_WAIT),
+    )
+    await user.type(screen.getByLabelText('Add a note'), 'Use less salt')
+
+    // When the user clicks the Items tab
+    const row = screen.getByRole('navigation', { name: 'Recipe sections' })
+    await user.click(within(row).getByRole('link', { name: 'Items' }))
+
+    // Then the unsaved note dialog names the location
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Unsaved note',
+    })
+    expect(dialog).toHaveTextContent('Your note at My Home is not saved.')
   })
 })

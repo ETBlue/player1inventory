@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,6 +24,13 @@ export interface NoteEditorProps {
   onCancel: () => void
   /** A message under the field (the note changed, too long, …). */
   error?: ReactNode
+  /**
+   * Called when the draft starts or stops being different from
+   * `initialText` (the saved note, or `''` for none), and with `false` when
+   * the editor closes. The Notes tab and the notes panel use it to ask
+   * before a draft is lost (`NoteDraftGuard`, gap G4).
+   */
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 /**
@@ -42,6 +49,7 @@ export function NoteEditor({
   onSave,
   onCancel,
   error,
+  onDirtyChange,
 }: NoteEditorProps) {
   const { t } = useTranslation()
   const fieldId = useId()
@@ -50,6 +58,18 @@ export function NoteEditor({
   const [draft, setDraft] = useState(initialText)
   const [saving, setSaving] = useState(false)
   const count = textLength(draft)
+  // Compared with the CURRENT `initialText`: after a refused save the card
+  // passes the newer saved note, and the draft is compared with that.
+  const dirty = draft !== initialText
+  const onDirtyChangeRef = useRef(onDirtyChange)
+  onDirtyChangeRef.current = onDirtyChange
+
+  useEffect(() => {
+    onDirtyChangeRef.current?.(dirty)
+  }, [dirty])
+
+  // The editor closes (Cancel, a save, the panel closes): nothing to lose
+  useEffect(() => () => onDirtyChangeRef.current?.(false), [])
 
   const save = async () => {
     if (saving) return
