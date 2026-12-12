@@ -186,6 +186,7 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   'hooks/useCloudLocationId.ts': { name: 1, reason: 'error name' },
   'lib/recipeConsumables.ts': { name: 1, reason: 'error name' },
   'lib/bulkUpdateErrors.ts': { name: 3, reason: 'error names' },
+  'lib/referenceWrites.ts': { name: 1, reason: 'error name' },
   // Writers: they pass on the mirror the caller gave, or fill the maps.
   'db/index.ts': { name: 2, reason: 'the v23 upgrade fills `names`' },
   'db/operations.ts': { name: 6, reason: 'local writers write the mirror' },
