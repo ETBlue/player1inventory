@@ -222,6 +222,7 @@ describe('useUpdateVendor (cloud mode)', () => {
               __typename: 'Link',
               url: 'https://www.costco.com.tw/',
               kind: 'website',
+              title: 'Taiwan site',
             },
           ],
         },
@@ -240,20 +241,36 @@ describe('useUpdateVendor (cloud mode)', () => {
     const updated = await result.current.mutateAsync({
       id: 'v-1',
       updates: {
-        links: [{ url: 'https://www.costco.com.tw/', kind: 'website' }],
+        links: [
+          {
+            url: 'https://www.costco.com.tw/',
+            kind: 'website',
+            title: 'Taiwan site',
+          },
+        ],
       },
     })
 
-    // Then the links go with the update
+    // Then the links go with the update, the title too (plan PR L2c)
     expect(mockCloudUpdateVendor).toHaveBeenCalledWith({
       variables: {
         id: 'v-1',
-        links: [{ url: 'https://www.costco.com.tw/', kind: 'website' }],
+        links: [
+          {
+            url: 'https://www.costco.com.tw/',
+            kind: 'website',
+            title: 'Taiwan site',
+          },
+        ],
       },
     })
-    // And the answer reads them back without `__typename`
+    // And the answer reads them back without `__typename`, title kept
     expect(updated?.links).toEqual([
-      { url: 'https://www.costco.com.tw/', kind: 'website' },
+      {
+        url: 'https://www.costco.com.tw/',
+        kind: 'website',
+        title: 'Taiwan site',
+      },
     ])
   })
 

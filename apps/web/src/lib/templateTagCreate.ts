@@ -30,12 +30,10 @@
 // map of the failed run back in. A planned row whose key is in `made` is not
 // created again; its id is used, also as a parent or a type. The result's
 // `made` holds the given map plus what this run made.
-import {
-  type TemplateTag,
-  type TemplateTagType,
-  templateTags,
-  templateTagTypes,
-} from '@/data/template'
+// The tags only, never `@/data/template`: the rest of the template loads on
+// demand (`lib/templateLoader.ts`)
+import { templateTags, templateTagTypes } from '@/data/template/tags'
+import type { TemplateTag, TemplateTagType } from '@/data/template/types'
 import {
   type LocalizedNames,
   mirrorName,

@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest'
 import 'fake-indexeddb/auto'
-import { beforeEach, vi } from 'vitest'
+import { beforeAll, beforeEach, vi } from 'vitest'
 import '../i18n'
+import { loadTemplate } from '@/lib/templateLoader'
 
 // The service worker registration module is a virtual module supplied by
 // vite-plugin-pwa at build time. It does not exist under Vitest, so every
@@ -27,6 +28,15 @@ beforeEach(() => {
   // test's pages would be another test's history. A test that needs a
   // history seeds it after this runs (its own `beforeEach` or its body).
   sessionStorage.removeItem('app-navigation-history')
+})
+
+// The template loads on demand in the app (`lib/templateLoader.ts`). Tests
+// load it once before they run, so a name field shows its template rows and
+// the onboarding lists show their rows on the first render, as they did when
+// the template was a static import. `lib/templateLoader.test.tsx` tests the
+// moment before the load, with a fresh copy of the module.
+beforeAll(async () => {
+  await loadTemplate()
 })
 
 // Mock useApolloClient so tests don't require an ApolloProvider.

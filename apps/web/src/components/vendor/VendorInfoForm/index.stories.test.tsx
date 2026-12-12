@@ -18,7 +18,7 @@ describe('VendorInfoForm stories smoke tests', () => {
   it('WithLinks shows three kinds and an Other link', () => {
     render(<WithLinks />)
     expect(
-      screen.getAllByRole('combobox', { name: /kind of link/i }),
+      screen.getAllByRole('combobox', { name: /title of link/i }),
     ).toHaveLength(3)
     expect(
       screen.getByRole('list', { name: 'Other links' }),

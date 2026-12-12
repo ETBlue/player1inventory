@@ -10,6 +10,7 @@ query GetVendors {
     links {
       url
       kind
+      title
     }
   }
 }
@@ -25,6 +26,7 @@ mutation CreateVendor($name: String!, $names: [LocalizedNameInput!], $locationId
     links {
       url
       kind
+      title
     }
   }
 }
@@ -41,6 +43,7 @@ mutation UpdateVendor($id: ID!, $name: String, $names: [LocalizedNameInput!], $d
     links {
       url
       kind
+      title
     }
   }
 }

@@ -4,8 +4,8 @@ import { OnboardingWelcome } from '@/components/onboarding/OnboardingWelcome'
 import { TemplateItemsBrowser } from '@/components/onboarding/TemplateItemsBrowser'
 import { TemplateOverview } from '@/components/onboarding/TemplateOverview'
 import { TemplateVendorsBrowser } from '@/components/onboarding/TemplateVendorsBrowser'
-import { templateItems, templateVendors } from '@/data/template'
 import { useOnboardingSetup } from '@/hooks'
+import { useTemplate } from '@/lib/templateLoader'
 
 // Step state machine for the onboarding flow
 type OnboardingStep =
@@ -30,6 +30,9 @@ function OnboardingPage() {
     new Set(),
   )
   const setupMutation = useOnboardingSetup()
+  // The template loads on demand (`lib/templateLoader.ts`). The load starts
+  // here, on the welcome step, so it is in before the overview needs it.
+  const template = useTemplate()
 
   const handleNavigate = (step: OnboardingStep) => {
     setCurrentStep(step)
@@ -61,8 +64,8 @@ function OnboardingPage() {
         <TemplateOverview
           selectedItemCount={selectedItemKeys.size}
           selectedVendorCount={selectedVendorKeys.size}
-          totalItemCount={templateItems.length}
-          totalVendorCount={templateVendors.length}
+          totalItemCount={template?.templateItems.length ?? 0}
+          totalVendorCount={template?.templateVendors.length ?? 0}
           onEditItems={() => handleNavigate({ type: 'items-browser' })}
           onEditVendors={() => handleNavigate({ type: 'vendors-browser' })}
           onBack={() => handleNavigate({ type: 'welcome' })}

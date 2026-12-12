@@ -65,10 +65,14 @@ Tests: `routes/items/$id.tabs.test.tsx`.
 
 - **Links** (since catalog templates plan PR L2): `LinksField` (`components/shared/LinksField`)
   in place of the one "Wikidata URL" field, under the description. The links in order,
-  each in two rows (since plan PR L2b): the source name ("Wikidata", "FoodData Central",
-  else the host; "New link" until the address is valid) and Remove (trash icon), then the
-  address and an "Open … in a new tab" icon link. The source name is read from the address
-  (`linkLabel`), so nobody types a kind. A link of a kind
+  each in two rows (since plan PR L2b): a kind dropdown (since plan PR L2d; text before)
+  and Remove (trash icon), then the address and an "Open … in a new tab" icon link. The
+  dropdown shows the source read from the address ("Wikidata", "FoodData Central", …,
+  "Other site"; "New link" until the address is valid), so nobody has to pick a kind; a
+  pick of another source is stored. Row 1 is labelled "Title" and row 2 "URL" (owner review
+  of #620), and a thin line separates two links. **Custom** (plan PR L2d) shows a title input in row 1;
+  see `components/CLAUDE.md`, `LinksField`. A title edit alone turns Save on
+  (`sameLinks`); a blank Custom title or one over 100 characters turns Save off. A link of a kind
   this app does not know is listed under **Other links** and kept. An `http://` address or
   the same address twice shows an error and turns Save off (`linksHaveError`). Save sends
   `links` ONLY when the list changed (`buildInfoUpdates` compares with the saved list),

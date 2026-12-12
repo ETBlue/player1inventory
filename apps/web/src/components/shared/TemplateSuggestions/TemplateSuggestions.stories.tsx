@@ -75,11 +75,11 @@ export const TaiwaneseTag: Story = {
   },
 }
 
-// A vendor whose two names are the same shows one name: "IKEA"
+// A vendor whose two names are the same shows one name: "LOPIA"
 export const VendorSameName: Story = {
   args: { kind: 'vendor' },
   play: async () => {
-    await typeInField('ikea')
+    await typeInField('lopia')
   },
 }
 

@@ -2647,7 +2647,10 @@ test.describe('links field a11y', () => {
           targetUnit: 'package',
           consumeAmount: 1,
           links: [
-            { url: 'https://fdc.nal.usda.gov/food-details/746782/nutrients' },
+            {
+              url: 'https://fdc.nal.usda.gov/food-details/746782/nutrients',
+              title: 'Whole milk, per 100 g',
+            },
             { url: 'https://www.wikidata.org/wiki/Q8495' },
           ],
           createdAt: new Date(),
@@ -2658,7 +2661,11 @@ test.describe('links field a11y', () => {
           name: 'Costco',
           names: { en: 'Costco' },
           links: [
-            { url: 'https://www.costco.com.tw/', kind: 'website' },
+            {
+              url: 'https://www.costco.com.tw/',
+              kind: 'website',
+              title: 'Taiwan site',
+            },
             {
               url: 'https://www.costco.com.tw/c/hot-buys',
               kind: 'online-shop',
@@ -2667,7 +2674,11 @@ test.describe('links field a11y', () => {
               url: 'https://www.costco.com.tw/store-finder',
               kind: 'store-list',
             },
-            { url: 'https://example.com/costco-coupons', kind: 'coupon-page' },
+            {
+              url: 'https://example.com/costco-coupons',
+              kind: 'coupon-page',
+              title: 'Coupons',
+            },
           ],
           createdAt: new Date(),
         })
@@ -2687,22 +2698,52 @@ test.describe('links field a11y', () => {
       }, theme)
       await seedLinks(page)
 
-      // Given the item Info tab with two links, and a third row with an error
+      // Given the item Info tab with two links (the first with a title, plan
+      // PR L2c), and a third row with an error
       await page.goto('/items/a11y-links-item')
       await expect(
         page.getByRole('link', { name: 'Open Wikidata' }),
       ).toBeVisible()
+      await expect(
+        page.getByRole('textbox', {
+          name: 'Custom title of link 1',
+          exact: true,
+        }),
+      ).toHaveValue('Whole milk, per 100 g')
       await page.getByRole('button', { name: 'Add link' }).click()
       await page
-        .getByRole('textbox', { name: 'Link 3' })
+        .getByRole('textbox', { name: 'URL of link 3', exact: true })
         .fill('http://example.com/')
       await expect(
         page.getByText('Enter a full address that starts with https://'),
+      ).toBeVisible()
+      // And link 2 set to Custom (plan PR L2d) with a title over 100
+      // characters: the counter and the error show
+      await page
+        .getByRole('combobox', { name: 'Title of link 2', exact: true })
+        .click()
+      await page.getByRole('option', { name: 'Custom', exact: true }).click()
+      await page
+        .getByRole('textbox', { name: 'Custom title of link 2', exact: true })
+        .fill('a'.repeat(101))
+      await expect(page.getByText('101 / 100')).toBeVisible()
+      await expect(
+        page.getByText('At most 100 characters. Please shorten it to save.'),
       ).toBeVisible()
 
       // Then there should be no violations
       await injectAxe(page)
       await checkA11y(page, undefined, AXE_OPTIONS)
+
+      // And the open item kind dropdown has none either (plan PR L2d). It is
+      // a portal, so it is scanned on its own
+      await page
+        .getByRole('combobox', { name: 'Title of link 1', exact: true })
+        .click()
+      await expect(
+        page.getByRole('option', { name: 'Custom', exact: true }),
+      ).toBeVisible()
+      await checkA11y(page, '[role="listbox"]', AXE_OPTIONS)
     })
 
     test(`user can view the vendor links field without accessibility violations (${theme})`, async ({
@@ -2713,11 +2754,19 @@ test.describe('links field a11y', () => {
       }, theme)
       await seedLinks(page)
 
-      // Given the vendor Info tab with three kinds and an "Other links" row
+      // Given the vendor Info tab with three kinds and an "Other links" row,
+      // a titled website link and a titled other link (plan PR L2c)
       await page.goto('/settings/household/vendors/a11y-links-vendor/')
       await expect(
         page.getByRole('list', { name: 'Other links' }),
       ).toBeVisible()
+      await expect(
+        page.getByRole('textbox', {
+          name: 'Custom title of link 1',
+          exact: true,
+        }),
+      ).toHaveValue('Taiwan site')
+      await expect(page.getByText('Coupons', { exact: true })).toBeVisible()
 
       // Then there should be no violations
       await injectAxe(page)
@@ -2725,7 +2774,7 @@ test.describe('links field a11y', () => {
 
       // And the open kind dropdown has none either (plan PR L2b). It is a
       // portal, so it is scanned on its own
-      await page.getByRole('combobox', { name: 'Kind of link 1' }).click()
+      await page.getByRole('combobox', { name: 'Title of link 1' }).click()
       await expect(
         page.getByRole('option', { name: 'Store list' }),
       ).toBeVisible()

@@ -6,7 +6,12 @@ import {
   templateFill,
   wasText,
 } from './applyTemplate'
+import { loadTemplate } from './templateLoader'
 import { suggest, type TemplateSuggestion } from './templateSuggestions'
+
+// `entry` runs at module load, before the setup's `beforeAll` has loaded
+// the template (`lib/templateLoader.ts`)
+await loadTemplate()
 
 // The template fill form's rule (plan task F.4; design
 // docs/features/items/2026-12-04-template-fill-form-design.md, section 6,

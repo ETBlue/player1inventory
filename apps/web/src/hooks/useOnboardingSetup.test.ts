@@ -289,7 +289,7 @@ describe('useOnboardingSetup units and amounts', () => {
     })
     await result.current.mutateAsync({
       itemKeys: ['milk'],
-      vendorKeys: ['ikea'],
+      vendorKeys: ['lopia'],
     })
 
     // Then the item holds both names, and its mirror (what an old bundle
@@ -308,8 +308,8 @@ describe('useOnboardingSetup units and amounts', () => {
     // And a vendor with the same name in both languages is stored in both (D9)
     const [vendor] = await db.vendors.toArray()
     expect(defined(vendor, 'the vendor').names).toEqual({
-      en: 'IKEA',
-      tw: 'IKEA',
+      en: 'LOPIA',
+      tw: 'LOPIA',
     })
 
     // And tag types and tags hold both languages, with the TW mirror

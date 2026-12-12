@@ -43,11 +43,12 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | G | N1c-1 writes: overrides, own rows, item links (tasks N1c.1 to N1c.3, the 12 fields of N1c.6) | `feature/templates-n1c-writes` | after N1b | N1b | ~1000 | deployed (#606), release #611 |
 | G | N1c-2 writes: merges, tag conversion, imports (tasks N1c.4, N1c.5, the other 5 fields of N1c.6) | `feature/templates-n1c2-writes` | after N1c-1 MERGED | N1c-1 | ~1000 | deployed (#607), release #611 |
 | G | N1d MCP tools and instructions for nutrients | `feature/templates-n1d-mcp` | after N1c | N1c | ~500 | deployed (#609, release #611) |
-| B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | merged (#610), not deployed |
-| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | merged (#613, `b26023a5`), not deployed |
-| B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | merged (#612), not deployed; ships in release B with L2 |
-| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | 🔲 |
-| C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-format` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | 🔲 |
+| B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | deployed (#610, release #617) |
+| B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | deployed (#613, `b26023a5`, release #617) |
+| B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | deployed (#612, release #617, with L2) |
+| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | merged (#618, `c606fc03`) |
+| B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | open PR (#620) |
+| C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | open (#619), owner review of the content (Q28) |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
@@ -71,7 +72,7 @@ grows past its target is split at a task boundary, and the PR says so.
 |---|---|---|---|
 | 1 | A | L1 (deployed with G and D in release #611, merge `58a15e74`, 2026-12-11) | full gate + `pnpm gate:e2e:all`; after the merge, check that Railway started a deploy of that commit and that it is ACTIVE |
 | 2 | G | N1a to N1d (server early, owner answer Q19; deployed in release #611 with A and D) | as above. Adds models, fields and optional arguments only |
-| 3 | B | L2, L2b, L1b | needs A ACTIVE. A web that sends `links` to a server without the input field fails GraphQL validation for the whole mutation. L1b may ship with L2: L2's web documents do not select or send `title` |
+| 3 | B | L2, L2b, L1b (deployed in release #617, merge `2aa04bde`, 2026-12-11, with the icon rule PRs #614 and #615 and the docs PRs #601 and #616) | needs A ACTIVE. A web that sends `links` to a server without the input field fails GraphQL validation for the whole mutation. L1b may ship with L2: L2's web documents do not select or send `title` |
 | 3b | B2 | L2c | needs L1b ACTIVE: a web that selects or sends `title` fails GraphQL validation on a server without it |
 | 4 | C | T1a, T1b, T2, T3 (and T4 if it is ready) | web only. T1b ships only the batches the owner has reviewed. T4 needs T2 and the T1b emergency batch; it may go in a later web release instead |
 | 5 | D | M1 (deployed in release #611) | adds a model and fields only. MCP changes are live at once |
@@ -265,14 +266,75 @@ What L2 does with a title today, once L1b is merged (`checkLinks`, `storedLinksO
 | a cloud Info tab Save that changes the list | the list is rebuilt from rows read WITHOUT `title`, so stored titles are lost. Nothing in the web writes a title before L2c, so only a title from the API or a backup import can be lost |
 | the dirty check (`linkField.ts` `sameLinks`) | ignores the title |
 
-- [ ] **L2c.1** The web documents select `links { url kind title }` and send `title`. This
-  closes the "cloud Save loses the title" row above.
-- [ ] **L2c.2** `LinksField` gets an optional title input per link (100 characters, the count
+- [x] **L2c.1** The web documents select `links { url kind title }` and send `title`. This
+  closes the "cloud Save loses the title" row above. `apollo/linkSelections.test.ts` reads
+  every generated document: a `MockedProvider` read test passed the mock's `title` through
+  even when the document did not select it (measured), so it could not guard this.
+- [x] **L2c.2** `LinksField` gets an optional title input per link (100 characters, the count
   shown near the limit). The link list shows the title ABOVE the kind label when it exists.
-- [ ] **L2c.3** `linkField.ts` `sameLinks` compares the title, so a title edit turns Save on.
+  The input: a link with no title shows a small **Add title** text button in row 1; it opens
+  a one-line input above row 1 and focuses it; an empty input closes when the focus leaves
+  it. One line (`<input>`): a title is a short label like a name; a stored line break is kept
+  until the person edits it, and the read-only text shows it. The count shows from 80, the
+  error over 100 (the `DescriptionField` pattern, with the count only near the limit, like
+  `NoteEditor`'s live region).
+- [x] **L2c.3** `linkField.ts` `sameLinks` compares the title, so a title edit turns Save on.
   Dexie and backups already keep the title (table above); add tests that pin it, and an
   export test that writes `title`. No new Dexie version: `links` is a JSON field of the row.
-- [ ] **L2c.4** Stories, story tests, an a11y scan with a title, screenshots at 390 px, EN and TW.
+  `sameLinks` compares the CLEANED title (`normalizeText`), so an opened empty field is no
+  change; `linkTitleError` refuses over 100 and `linksHaveError` counts it.
+- [x] **L2c.4** Stories, story tests, an a11y scan with a title, screenshots at 390 px, EN and TW.
+  E2E: `item-management.spec.ts` (a title saved and read back; *a save of another field
+  keeps a stored link title*) and `settings/vendors.spec.ts` (a title, then a rename keeps
+  it), local and cloud; `a11y.spec.ts` *links field a11y* with titles, the counter and the
+  error.
+
+## PR L2d — the kind dropdown with Custom (release B2, owner request 2026-12-12)
+
+Web only. Goes after L2c (#618) and replaces its title UI. No server, schema or Dexie
+change, so it can ship in any release after L2c.
+
+The owner's design: every link is always exactly two rows, for items and vendors. Row 1 is
+a kind dropdown (the entity's kinds plus **Custom**) and the trash button; row 2 is the
+address and the Open icon. Custom shows a title input in row 1. Read only shows the title
+of a Custom link, else the kind. The Open icon is named by the title of a Custom link.
+
+**How Custom is stored (decided in the PR, no server change):** Custom is a link WITH a
+title. No kind "custom" is stored. Rejected: a new `custom` kind in `LINK_KINDS` (a
+server-first release, and an older server refuses the kind on a vendor link, which needs
+one); using the item kind `other` (it already means "a host not in the table", read from
+the address).
+
+| Stored link | The dropdown shows | A save that does not touch it |
+|---|---|---|
+| a known kind and a title (possible since L1b, L2c) | Custom, with the title | keeps the kind and the title |
+| an item link with no kind | the kind read from the host, or "New link" before the address is valid | keeps no kind |
+| a kind this app does not know | not in the dropdown: listed under Other links, row 1 is its title or its kind | kept as it is |
+
+Picking a kind on a Custom link removes the title. A vendor link keeps its stored kind
+under Custom. An item pick equal to the host kind stores no kind.
+
+- [x] **L2d.1** `linkField.ts`: `CUSTOM_LINK_KIND`, `isCustomLink`, `linkKindChoice`,
+  `withLinkKind`; `linkTitleError` gives `'missing'` for a blank Custom title. Tests in
+  `linkField.test.ts`.
+- [x] **L2d.2** `LinksField`: the dropdown for items too, Custom and its title input in row
+  1, the focus moves to the title, read only and Other links show the title in row 1, the
+  Open icon named by the title. The Add title button and the title row are removed, with
+  `links.addTitle` and `links.addTitleTo`. New keys `links.kinds.custom`,
+  `links.kinds.other`, `links.error.titleMissing`; `links.titlePlaceholder` is now "Type a
+  title".
+- [x] **L2d.3** Tests (`LinksField.test.tsx`, `links.test.tsx`), stories (`ItemCustomTitle`,
+  `VendorCustomBlank`), E2E (`item-management`, `settings/vendors`, `a11y` with the open
+  item dropdown), screenshots at 390 px, EN and TW. Mutation checks: 9, all red.
+- [x] **L2d.4** Owner review of #620 (2026-12-12). Edit mode: a visible label on each row,
+  **Title** and **URL** (real `<label>`s; names "Title of link {n}", "Custom title of link
+  {n}", "URL of link {n}"; keys `links.rowTitle`, `rowUrl`, `titleOf`, `customTitleOf`,
+  `urlOf`, which replace `kindOf`, `title` and `address`), and a thin design-token line
+  between links. Read only and Other links: the address is a real link
+  (`target="_blank"`, `rel="noopener noreferrer"`, `break-all`, a `sr-only` "(opens in a new
+  tab)", key `links.opensNewTab`) described by row 1's text; the separate Open icon button
+  is gone there (the address itself opens). Cloud E2E: a household member sees vendor
+  links as real links, with no sideways scroll at 390 px and an axe scan.
 
 ## PR N1a — built-in data and pure functions (release G, early)
 
@@ -618,28 +680,28 @@ comes in a later PR.
 
 Design 6.2 to 6.4.
 
-- [ ] **T1a.1 Measure.** Build once on `develop` and write down the main chunk size (through
+- [x] **T1a.1 Measure.** Build once on `develop` and write down the main chunk size (through
   `pnpm gate:build`). The plan's number is the one you measure, not a doc's.
-- [ ] **T1a.2 Split.** `apps/web/src/data/template/` (`vendors.ts`, `tags.ts`,
-  `items/<area>.ts`, `index.ts`). Today's 85 items keep their keys and names (never change
+- [x] **T1a.2 Split.** `apps/web/src/data/template/` (`vendors.ts`, `tags.ts`,
+  `items/<area>.ts`, `index.ts`). Today's 84 items (the plan said 85) keep their keys and names (never change
   them in place: `catalogNameFillSql()` and Dexie v23 depend on them). New types of design 6.2
   (`StoreKind`, `VendorLinkKind`, `ShoppingKind`, `fixedVendorKeys`, `nutrients` with
   `source`). `apps/web/src/data/template.ts` becomes a re-export until every reader moves.
-- [ ] **T1a.3 Loader.** `lib/templateLoader.ts`: `loadTemplate()` with `import()`. Onboarding
+- [x] **T1a.3 Loader.** `lib/templateLoader.ts`: `loadTemplate()` with `import()`. Onboarding
   and the new pages use it. Decide per reader whether `lib/catalogNameFill.ts` and
   `lib/templateSuggestions.ts` may stay static (measure). Measure again; write both numbers
   in the PR.
-- [ ] **T1a.4 Content tests.** `data/template/template.test.ts`: both names on every row;
+- [x] **T1a.4 Content tests.** `data/template/template.test.ts`: both names on every row;
   unit keys exist in `data/units.ts`; every nutrient entry has an `https` source; every
   vendor link has a kind; no store in the "left out" list of design 6.6.2 (a fixed list in the
   test); the raw brown rice amount is per 100 g as sold (fibre 3.6 g). Mutations: an entry
   without a source → red; add Shopee → red.
-- [ ] **T1a.5 Match rule.** `lib/templateMatch.ts`, `templateMatchKey(text)` (design 6.4).
+- [x] **T1a.5 Match rule.** `lib/templateMatch.ts`, `templateMatchKey(text)` (design 6.4).
   Test: "‼️Omega-6" matches "omega-6"; case and spaces ignored. Mutation: do not strip the
   leading emoji → red.
-- [ ] **T1a.6 First content batch.** The stores of design 6.6.1 with their links (official
+- [x] **T1a.6 First content batch.** The stores of design 6.6.1 with their links (official
   domains only), and one item area (produce). Owner review before merge (Q28).
-- [ ] **T1a.7 Emergency fields** (added 2026-12-10, addendum section 4.7). `TemplateItem`
+- [x] **T1a.7 Emergency fields** (added 2026-12-10, addendum section 4.7). `TemplateItem`
   gains `consumable`, `expirationMode`, `expirationThreshold` and `emergency` (packs,
   per-person amounts, care group, sources), and `emergencySources`. Content tests: every
   `emergency` entry has a source; an amount never rests only on `kuma-news`. Mutations: drop a
@@ -647,6 +709,42 @@ Design 6.2 to 6.4.
   T1b emergency batch.
 - E2E: `e2e/tests/onboarding.spec.ts` (local), `e2e/tests/catalog-names.spec.ts` (local).
 - Gate: as `pnpm gate` picks (web; full if `packages/**` changed).
+
+### As built (PR T1a, 2026-12-11)
+
+| Part | What was built |
+|---|---|
+| Main chunk (T1a.1, T1a.3) | `pnpm gate:build`, `dist/assets/index-*.js`: before 1,880.07 kB (gzip 552.01 kB); after 1,869.37 kB (gzip 551.74 kB), 10.70 kB smaller although the template grew. The template chunk: `index-*.js`, 33.88 kB (gzip 6.76 kB), loaded on demand |
+| Split (T1a.2) | `apps/web/src/data/template/`: `types.ts`, `tags.ts`, `tagIcons.ts`, `vendors.ts`, `emergencySources.ts`, `items/{produce,food,personalCare,household}.ts`, `index.ts`. `data/template.ts` is DELETED, not a re-export: every reader moved in this PR |
+| The one-time name fill | `lib/catalogNameFill.ts` reads a FROZEN copy, `data/catalogNameFillPairs.ts` (132 pairs of 2026-11-29), not the template. `catalogNameFill.test.ts` checks the printed lists against the migration file |
+| Loader (T1a.3) | `lib/templateLoader.ts`: `loadTemplate()` (`import()`), `loadedTemplate()`, `useTemplate()`. Readers: onboarding (route, both browsers, `useOnboardingSetup`), `suggest` (item and store rows only once loaded). Static: `tags.ts` (`applyTemplate`, `templateTagCreate`, the tag suggestions). Guard: `lib/templateLoader.guard.test.ts`. Tests load the template once in `src/test/setup.ts` |
+| Content tests (T1a.4, T1a.7) | `data/template/template.test.ts` |
+| Match rule (T1a.5) | `lib/templateMatch.ts`, `templateMatchKey` |
+| Content (T1a.6) | 47 stores (design 6.6.1; HOLA and 特力屋 are two rows), 40 new produce rows, brown rice with two FDC amounts. 125 items in all. After the owner's review (2026-12-12): the 14 stores kept from v1 use the brand's own names (POYA, NITORI, COSMED, 7-ELEVEN, momo, PChome 24h, LOPIA, I-Mei 義美, IKEA宜家家居, 宜得利家居), and three stores got EN names (Funcom Supermarket, GAKUDEN Bakery, Cheese Duke). Renaming the vendor rows a household already has: a one-off script, below (owner decision 2026-12-12, option B) |
+| Category icons (Q51) | `TemplateTag.icon`, a union of the 39 names in `tagIcons.ts` (lucide kebab-case names); every template tag has one. Data only |
+
+**Renaming one household's store rows** (owner decision 2026-12-12, option B; no migration,
+no Dexie upgrade, no deploy: a person runs it by hand with the owner's consent).
+`apps/server/scripts/rename-template-vendors.ts`, with its rule and map in
+`apps/server/scripts/vendorRename.ts` (unit tests `vendorRename.test.ts`):
+
+| Step | Command (from the repo root) | What it does |
+|---|---|---|
+| Dry run | `VENDOR_RENAME_DATABASE_URL=<url> pnpm --filter server rename:vendors <householdId>` | Prints every row it would rename (id, old and new `names` and `name`) and every row it skips, with the reason (`no-match`, `two-stores`, `already-official`). Writes nothing |
+| Apply | the same, plus `--apply` | Writes all renames in ONE transaction, `names` and the mirror `name` together; prints the undo JSON and saves it as `apps/server/vendor-rename-<household>-<time>.json` |
+| Undo | the same, plus `--undo <file>` | Restores the old values, in one transaction, only on rows that still hold exactly what `--apply` wrote |
+
+The rule: trim and lower-case; a row matches a store when any language or the mirror is one
+of its spellings; a language holding anything else is never changed; an empty language
+gets the official name; a row matching two stores is skipped. The URL comes only from
+`VENDOR_RENAME_DATABASE_URL` (never `.env`); no message prints a URL or host. No activity
+row (`updateVendor` writes none) and no live event (open tabs refetch later). Local Dexie
+data is not covered.
+
+**Later, its own PR (Q51):** SHOWING the category icons (tags, filters, onboarding) and
+letting a person pick an icon for their own tag (the hand-picked set of 80 to 120 lucide
+icons, searchable in EN and TW) need a server field (`Tag.icon`, Dexie, backups, GraphQL).
+Not planned yet.
 
 ## PR T1b — template content, the rest (release C)
 
@@ -908,8 +1006,9 @@ Design 10.11, 10.12.
 - **Not planned yet: sub-locations** (owner decisions 2026-12-11, emergency supplies
   addendum section 8). A location with a parent, for bags inside bags; no members of its
   own. It is a separate feature, with its own design and plan later. T4 does not wait for it.
-  The category icons of Q51 go into the T1a format and the T1b emergency batch when those
-  PRs start.
+  The category icons of Q51 went into the T1a format (`TemplateTag.icon`, data only); the
+  T1b emergency batch gives its tags icons from the same list. Showing icons and a
+  user-picked icon need their own PR with a server field (see *As built (PR T1a)*).
 
 - AI-assisted item creation (`ItemSuggestion`), its own design.
 - The API-key route (`source: api` into `NameSuggestion`), its own design.
@@ -926,7 +1025,7 @@ Design 10.11, 10.12.
 - **JSONB is new to this server.** The fakes cannot show how Prisma writes `Json`; only the
   cloud spec of L1.7 can.
 - **The template must not grow the main bundle.** Measure in T1a before and after.
-- **Never change the names of today's 85 template items** (`catalogNameFillSql()`, Dexie v23).
+- **Never change the names of today's 84 template items** (the plan said 85; 84 is the count the tests pin). Since PR T1a the fill reads a frozen copy, `data/catalogNameFillPairs.ts`, and `template.test.ts` checks the v1 name pairs.
 - **The household pin holds only for queries.** `suggest_names` must not be a GraphQL
   mutation through `runQuery`.
 - **A built-in key is never removed.** Retire it. The frozen key list test catches a removal.

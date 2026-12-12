@@ -280,7 +280,7 @@ describe('ItemForm — info fields (links, description)', () => {
 
     // When user adds a link and types an http:// address
     await user.click(screen.getByRole('button', { name: 'Add link' }))
-    const link = screen.getByRole('textbox', { name: 'Link 1' })
+    const link = screen.getByRole('textbox', { name: 'URL of link 1' })
     await user.type(link, 'http://www.wikidata.org/wiki/Q8495')
 
     // Then the error shows and Save is off (the server would refuse it)
@@ -336,7 +336,7 @@ describe('ItemForm — info fields (links, description)', () => {
     await user.type(screen.getByRole('textbox', { name: /^name$/i }), 'Milk')
     await user.click(screen.getByRole('button', { name: 'Add link' }))
     await user.type(
-      screen.getByRole('textbox', { name: 'Link 1' }),
+      screen.getByRole('textbox', { name: 'URL of link 1' }),
       'https://www.wikidata.org/wiki/Q8495',
     )
 
@@ -1576,7 +1576,6 @@ describe('ItemForm — readOnly (households H5 task F.5)', () => {
     // Then each text field is readOnly, not disabled (it can be copied)
     for (const id of [
       'name',
-      'links-1',
       'description',
       'packageUnit',
       'consumeAmount',
@@ -1595,6 +1594,13 @@ describe('ItemForm — readOnly (households H5 task F.5)', () => {
     expect(screen.getAllByRole('switch')).toHaveLength(2)
     for (const sw of screen.getAllByRole('switch')) expect(sw).toBeDisabled()
     expect(screen.getByRole('combobox')).toBeDisabled()
+    // And the link is a real link, not a text box (plan PR L2d)
+    expect(document.getElementById('links-1')).toBeNull()
+    expect(
+      screen.getByRole('link', {
+        name: 'https://www.wikidata.org/wiki/Q36465 (opens in a new tab)',
+      }),
+    ).toHaveAttribute('href', 'https://www.wikidata.org/wiki/Q36465')
     // And there is no Save button
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull()
   })

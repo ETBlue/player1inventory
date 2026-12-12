@@ -1,11 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import i18next from 'i18next'
-import {
-  templateItems,
-  templateTags,
-  templateTagTypes,
-  templateVendors,
-} from '@/data/template'
 import { templateUnits, type UnitKey } from '@/data/units'
 import {
   createItem,
@@ -14,6 +8,7 @@ import {
   createVendor,
 } from '@/db/operations'
 import { convertDetectedLanguage, type Language } from '@/lib/language'
+import { loadTemplate } from '@/lib/templateLoader'
 import type { LocalizedNames, TagColor } from '@/types'
 
 // The unit table by key, so a template item's unit key gives its names.
@@ -85,6 +80,10 @@ export function useOnboardingSetup() {
       onProgress,
     }: OnboardingSetupInput) => {
       const language = convertDetectedLanguage(i18next.language ?? 'en')
+      // The template loads on demand (`lib/templateLoader.ts`); the
+      // browsers have loaded it already, so this is at once
+      const { templateItems, templateTags, templateTagTypes, templateVendors } =
+        await loadTemplate()
       const selectedItems = templateItems.filter((item) =>
         itemKeys.includes(item.key),
       )

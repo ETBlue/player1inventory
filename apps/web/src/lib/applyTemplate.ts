@@ -18,11 +18,13 @@
 // `applyChoices` and the D26 link between the consume row and the units).
 // The dialog and that rule are deleted.
 
+// The tags only, never `@/data/template`: the rest of the template loads on
+// demand (`lib/templateLoader.ts`)
 import {
   type TemplateTagKey,
   templateTags,
   templateTagTypes,
-} from '@/data/template'
+} from '@/data/template/tags'
 import { templateUnits, type UnitKey } from '@/data/units'
 import {
   type LocalizedNames,

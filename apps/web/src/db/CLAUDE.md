@@ -201,7 +201,15 @@ list or a fill on recipes and shelves would add a TW name), a row with `names: {
 and `name: 'Y'`, units `bottle`, `顆`, `piece`, `''` and none, and a fresh database.
 
 **No import cycle.** `index.ts` imports `lib/catalogNameFill.ts`, which imports
-`data/template.ts`, `data/units.ts` and `@/types` only. None of them imports `db/` or i18n.
+`data/catalogNameFillPairs.ts`, `data/units.ts` and `@/types` only. None of them imports
+`db/` or i18n.
+
+**The fill reads a FROZEN copy** (since catalog templates plan PR T1a, 2026-12-11):
+`data/catalogNameFillPairs.ts` holds the 132 name pairs of the template of 2026-11-29
+(2 tag types, 27 tags, 84 items, 19 stores). Template v2 (`data/template/`) adds rows,
+drops 5 of those stores and loads on demand, so the fill no longer reads it. Never edit the
+copy. `lib/catalogNameFill.test.ts` checks the printed lists against the migration
+`20261130000000_add_catalog_names` byte for byte.
 
 ### v24 — descriptions and location notes
 

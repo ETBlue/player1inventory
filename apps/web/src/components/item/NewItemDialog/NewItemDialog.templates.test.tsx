@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { createItem, createTag, createTagType } from '@/db/operations'
 import { ActiveLocationProvider } from '@/hooks/useActiveLocation'
+import { forgetTemplateForTests, loadTemplate } from '@/lib/templateLoader'
 import {
   asHouseholdManager,
   asHouseholdMember,
@@ -130,6 +131,31 @@ const templateGroup = () =>
   screen.queryByRole('group', { name: 'Suggested names' })
 
 describe('item templates in the pantry Add dialog (P.2)', () => {
+  // The template loads on demand (catalog templates plan PR T1a). The test
+  // setup loads it before every file, which hides a dialog that never asks
+  // for it: this test starts with nothing loaded. (E2E caught it first:
+  // catalog-names.spec.ts, "user can apply a template to a new item".)
+  it('user sees item templates once the template has loaded', async () => {
+    forgetTemplateForTests()
+    try {
+      // Given nothing of the template is loaded yet
+      asHouseholdManager()
+      renderDialog()
+      const user = userEvent.setup()
+      const box = await screen.findByRole('combobox', { name: /^name$/i })
+
+      // When the person types the TW name
+      await user.type(box, '牛奶')
+
+      // Then the template row comes once the dialog has loaded the template
+      expect(
+        await screen.findByRole('option', { name: 'Milk · 牛奶' }),
+      ).toBeInTheDocument()
+    } finally {
+      await loadTemplate()
+    }
+  })
+
   it('household manager sees item templates after the Create row', async () => {
     asHouseholdManager()
     renderDialog()

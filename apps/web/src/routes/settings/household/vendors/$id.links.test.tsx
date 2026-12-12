@@ -55,11 +55,11 @@ describe('Vendor Info tab - links', { timeout: 15_000 }, () => {
     for (const [i, [kind, url]] of kinds.entries()) {
       await user.click(screen.getByRole('button', { name: 'Add link' }))
       await user.click(
-        screen.getByRole('combobox', { name: `Kind of link ${i + 1}` }),
+        screen.getByRole('combobox', { name: `Title of link ${i + 1}` }),
       )
       await user.click(await screen.findByRole('option', { name: kind }))
       await user.type(
-        screen.getByRole('textbox', { name: `Link ${i + 1}` }),
+        screen.getByRole('textbox', { name: `URL of link ${i + 1}` }),
         url,
       )
     }

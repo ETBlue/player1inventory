@@ -12,6 +12,7 @@
     "verify:migration": "tsx scripts/verify-migration.ts",
     "e2e:db:migrate": "tsx scripts/e2eLocalDb.ts migrate",
     "e2e:db:status": "tsx scripts/e2eLocalDb.ts status",
+    "rename:vendors": "tsx scripts/rename-template-vendors.ts",
     "start": "node dist/index.js",
     "test": "vitest run",
     "postinstall": "prisma generate"

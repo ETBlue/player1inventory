@@ -1,0 +1,61 @@
+// Cleaning, kitchen and household supplies (catalog templates plan PR T1a).
+//
+// Template v1 rows: never change their keys or names in place.
+
+import type { TemplateItem } from '../types'
+
+export const householdItems: TemplateItem[] = [
+  {
+    key: 'dish-soap',
+    names: { en: 'Dish Soap', tw: '洗碗精' },
+    tagKeys: ['room-temperature', 'cleaning-and-sanitizing'],
+    shopping: 'household',
+    packageUnit: 'bottle',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+  },
+  {
+    key: 'toilet-paper',
+    names: { en: 'Toilet Paper', tw: '衛生紙' },
+    tagKeys: ['room-temperature', 'kitchen-supplies'],
+    shopping: 'household',
+    packageUnit: 'bag',
+    measurementUnit: 'roll',
+    amountPerPackage: 12,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+  },
+  {
+    key: 'alcohol-75',
+    names: { en: '75% Alcohol', tw: '75%酒精' },
+    tagKeys: ['room-temperature', 'cleaning-and-sanitizing'],
+    shopping: 'household',
+    packageUnit: 'bottle',
+    measurementUnit: 'ml',
+    amountPerPackage: 500,
+    targetUnit: 'package',
+    consumeAmount: 0.25,
+  },
+  {
+    key: 'aaa-batteries',
+    names: { en: 'AAA Batteries', tw: '4號電池' },
+    tagKeys: ['room-temperature', 'household-supplies'],
+    shopping: 'household',
+    packageUnit: 'pack',
+    measurementUnit: 'piece-ke',
+    amountPerPackage: 4,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+  },
+  {
+    key: 'zipper-bags',
+    names: { en: 'Zipper Bags', tw: '夾鏈袋' },
+    tagKeys: ['room-temperature', 'kitchen-supplies'],
+    shopping: 'household',
+    packageUnit: 'box',
+    measurementUnit: 'piece-ge',
+    amountPerPackage: 25,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+  },
+]
