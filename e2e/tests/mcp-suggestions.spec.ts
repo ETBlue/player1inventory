@@ -6,7 +6,7 @@ import {
 } from '@playwright/test'
 import { checkA11y, injectAxe } from 'axe-playwright'
 import { E2E_SECOND_USER_ID, E2E_USER_ID } from '../constants'
-import { AXE_OPTIONS } from '../helpers/axe'
+import { AXE_OPTIONS, checkDialogA11y } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { addHouseholdMember, createCloudUser } from '../helpers/cloudUsers'
 import {
@@ -34,7 +34,8 @@ import { makeGql } from '../utils/cloud'
 //   | 1    | a suggestion sent while the page is open shows with no reload (the live `CATALOG` event refetches `NameSuggestions`); a field the owner had typed in keeps the text, and the AI line is marked New and describes the field; every proposal is a line with its source, and Use fills the field; Reject (`rejectNameSuggestions`), the Rejected list with the sender, Restore (`restoreNameSuggestions`); Approve of an AI text and "Approve all shown" with a template proposal, both through `applyNames` |
 //   | 2    | plan PR M2c: on Milk's Info tab, the empty TW field (in the Other languages fold) lists the template proposal; a suggestion sent while the owner typed there arrives live, the field keeps the text and names the New cue, the AI option is marked New with its source; a pick fills the field and the page's own Save writes it |
 //   | 3, 4 | axe, light and dark, at 390 px: the Info tab with the proposal dropdown open |
-//   | 5, 6 | axe, light and dark, at 390 px: the Waiting view with both proposals as lines, and the Rejected view (`a11y.spec.ts` does not run in cloud) |
+//   | 5, 6 | axe, light and dark, at 390 px: the Waiting view with both proposals as lines, the Rejected view (an AI suggestion and a template proposal, plan PR M2b) and the Delete forever confirm (`a11y.spec.ts` does not run in cloud) |
+//   | 7    | plan PR M2b: a rejected template proposal, made in the browser, makes `suggest_names` skip the same text (`REJECTED_BEFORE`), and stays hidden after a reload; Delete forever (`deleteNameSuggestions`) removes a rejected AI suggestion, so the agent may send the text again |
 //
 // Cloud only: it is in `CLOUD_SPECS` and in the `local` project's
 // `testIgnore`. Local mode has no server, so no stored suggestions.
@@ -55,6 +56,9 @@ const NAMES = `query {
   items { id names { lang value } }
   vendors { id names { lang value } }
   recipes { id names { lang value } }
+}`
+const REJECTED_PROPOSALS = `query {
+  rejectedNameProposals { id targetId lang text }
 }`
 const CREATE_TAG_TYPE = `mutation ($name: String!, $names: [LocalizedNameInput!]) {
   createTagType(name: $name, names: $names, color: "blue") { id }
@@ -410,6 +414,114 @@ for (const dark of [false, true]) {
   })
 }
 
+test('user rejects a template proposal for good, and deletes a rejected AI suggestion forever (plan PR M2b)', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000)
+  // Given the agent sent 鬆餅 for Pancakes, and the owner rejected it before
+  const s = await seed(request)
+  const owner = makeGql(request)
+  await callTool(request, s.token, 'suggest_names', {
+    suggestions: [
+      { kind: 'recipe', targetId: s.pancakes, lang: 'tw', text: '鬆餅' },
+    ],
+  })
+  const [pancakes] = (
+    await owner<{ nameSuggestions: { id: string; targetId: string }[] }>(
+      SUGGESTIONS,
+      { state: 'pending' },
+    )
+  ).nameSuggestions
+  if (!pancakes) throw new Error('the Pancakes suggestion was not stored')
+  await owner(`mutation ($ids: [ID!]!) { rejectNameSuggestions(ids: $ids) }`, {
+    ids: [pancakes.id],
+  })
+
+  // When the owner rejects Costco's template proposal on the page
+  await page.goto('/settings/household/names')
+  const costco = page.getByLabel('TW name of Costco', { exact: true })
+  await expect(costco).toHaveValue('好市多')
+  await page
+    .getByRole('button', {
+      name: 'Reject the proposal for the TW name of Costco',
+    })
+    .click()
+
+  // Then the server stores the rejection (no AI row was involved)
+  const rejections = () =>
+    owner<{
+      rejectedNameProposals: { targetId: string; lang: string; text: string }[]
+    }>(REJECTED_PROPOSALS).then((d) =>
+      d.rejectedNameProposals.map((r) => `${r.targetId}:${r.lang}:${r.text}`),
+    )
+  await expect.poll(rejections).toEqual([`${s.costco}:tw:好市多`])
+
+  // And the agent's same text is skipped as rejected before
+  const again = await callTool<{
+    added: number
+    skipped: { index: number; reason: string }[]
+  }>(request, s.token, 'suggest_names', {
+    suggestions: [
+      { kind: 'vendor', targetId: s.costco, lang: 'tw', text: '好市多' },
+    ],
+  })
+  expect(again.skipped).toEqual([{ index: 0, reason: 'REJECTED_BEFORE' }])
+
+  // And after a reload the proposal is still gone (Milk's still shows)
+  await page.reload()
+  await expect(page.getByLabel('TW name of Milk', { exact: true })).toHaveValue(
+    '牛奶',
+  )
+  await expect(costco).toHaveValue('')
+
+  // When the owner opens Rejected, both kinds are listed
+  await page.getByRole('button', { name: 'Rejected', exact: true }).click()
+  await expect(page.getByText(/From the template · rejected by/)).toBeVisible()
+  await expect(page.getByText('鬆餅', { exact: true })).toBeVisible()
+
+  // When the owner deletes the AI suggestion forever, after the confirm
+  await page
+    .getByRole('button', {
+      name: 'Delete the suggestion for the TW name of Pancakes forever',
+    })
+    .click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(
+    dialog.getByText('Delete this suggestion forever?'),
+  ).toBeVisible()
+  await dialog.getByRole('button', { name: 'Delete forever' }).click()
+
+  // Then the server holds no rejected suggestion, and the line is gone
+  await expect.poll(() => suggestionsIn(owner, 'rejected')).toEqual([])
+  await expect(page.getByText('The suggestion was deleted.')).toBeVisible()
+  await expect(page.getByText('鬆餅', { exact: true })).toHaveCount(0)
+  // And nothing remembers the text: the agent may send it again
+  const resent = await callTool<{ added: number }>(
+    request,
+    s.token,
+    'suggest_names',
+    {
+      suggestions: [
+        { kind: 'recipe', targetId: s.pancakes, lang: 'tw', text: '鬆餅' },
+      ],
+    },
+  )
+  expect(resent.added).toBe(1)
+
+  // When the owner restores the template proposal
+  await page
+    .getByRole('button', {
+      name: 'Restore the template proposal for the TW name of Costco',
+    })
+    .click()
+
+  // Then the server holds no rejection, and Waiting proposes it again
+  await expect.poll(rejections).toEqual([])
+  await page.getByRole('button', { name: 'Waiting', exact: true }).click()
+  await expect(costco).toHaveValue('好市多')
+})
+
 for (const dark of [false, true]) {
   test(`the review page has no accessibility violations (${dark ? 'dark' : 'light'})`, async ({
     page,
@@ -440,6 +552,21 @@ for (const dark of [false, true]) {
         ids: [pancakes.id],
       },
     )
+    // And a rejected template proposal (plan PR M2b)
+    await owner(
+      `mutation ($p: [NameProposalInput!]!) { rejectNameProposals(proposals: $p) }`,
+      {
+        p: [
+          {
+            kind: 'vendor',
+            targetId: s.costco,
+            field: 'names',
+            lang: 'tw',
+            text: '好市多',
+          },
+        ],
+      },
+    )
     if (dark) {
       await page.addInitScript(() =>
         localStorage.setItem('theme-preference', 'dark'),
@@ -467,7 +594,21 @@ for (const dark of [false, true]) {
         name: 'Restore the suggestion for the TW name of Pancakes',
       }),
     ).toBeVisible()
+    await expect(
+      page.getByRole('button', {
+        name: 'Restore the template proposal for the TW name of Costco',
+      }),
+    ).toBeVisible()
     await checkA11y(page, undefined, AXE_OPTIONS)
+
+    // And so does the Delete forever confirm
+    await page
+      .getByRole('button', {
+        name: 'Delete the suggestion for the TW name of Pancakes forever',
+      })
+      .click()
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await checkDialogA11y(page, '[role="alertdialog"]')
   })
 }
 
