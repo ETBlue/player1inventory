@@ -36,7 +36,7 @@ had no opener at all, and its Back went to the fallback.
 ## Fix applied
 
 `goBack` now pushes first and saves the cut history only when that push LANDS
-(commit `3c0a2ca1`):
+(commit `822cc6ea`):
 
 - It adds a one-time `router.history.subscribe` listener, then calls
   `router.history.push(result.to)`.
@@ -70,4 +70,4 @@ Mutation checks, each restored and green again:
 
 ## PR / commit
 
-Fix: `3c0a2ca1` on `fix/notes-draft-cancel-goback`. PR: #634.
+Fix: `822cc6ea` on `fix/notes-draft-cancel-goback`. PR: #634.
