@@ -54,7 +54,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | deployed (#626, release #632) |
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
-| E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
+| E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | open (PR M2; see *As built (PR M2)*) |
 | D2 server | M1b keep rejected suggestions (option A: one pending row per slot), delete forever, remember rejected template proposals (owner decisions 2026-12-13) | `feature/templates-m1b-suggestions-keep` | `origin/develop` | M1 deployed | ~500 | 🚧 PR open (#637) |
 | E2 web | M2b "Delete forever", stored template rejections in cloud, a local Dexie store for template rejections with backups | `feature/templates-m2b-suggestions-keep-web` | after M1b is ACTIVE on Railway and M2 merged | M1b deployed, M2 | ~600 | 🔲 not started |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
@@ -958,13 +958,13 @@ Notes for PR M2:
 
 Design 9.6.
 
-- [ ] **M2.1** The page shows stored suggestions next to template proposals; Approve and
+- [x] **M2.1** The page shows stored suggestions next to template proposals; Approve and
   "Approve all shown" call `applyNames`; Reject calls `rejectNameSuggestions`; "Waiting" and
   "Rejected" filters, Restore, "Rejected suggestions are deleted after 30 days."; the
   skipped count ("3 names were filled by someone else in the meantime"). `NameSuggestions` in
   `QUERIES_BY_KIND.CATALOG` and its comment table. Tests on the page and the hook.
   Mutation: Approve skips `applyNames` for a template proposal → red.
-- [ ] **M2.2** The Access tokens card text and `apps/design/src/content/docs/guides/mcp.mdx`:
+- [x] **M2.2** The Access tokens card text and `apps/design/src/content/docs/guides/mcp.mdx`:
   a token can send name suggestions.
 - E2E: new `e2e/tests/mcp-suggestions.spec.ts` (cloud: `suggest_names` through `/mcp`, reject,
   Rejected, Restore, approve, live update in a second tab), `e2e/tests/missing-names.spec.ts`,
@@ -1049,6 +1049,20 @@ Design 9.6. Not started. Needs M1b ACTIVE and M2 merged.
   a bulk mutation or `rejectNameProposals`).
 - [ ] **M2b.4** Tests on the page and the hooks; E2E `missing-names.spec.ts` (local and
   cloud) and `a11y.spec.ts`.
+
+**As built (PR M2, 2026-12-13).** Where the code differs from the tasks and the design:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| design 9.6 "the person picks one" (AI text or template text) | the field starts with the AI text; each of the two proposals has a **Use** button (`aria-pressed` says which one is in the field). When both texts are the same (case and outer spaces ignored), ONE proposal names both sources ("AI: Bea · Template") and there is no Use button |
+| design 8 "at most 50 per click" (phase 1) | `CLOUD_BULK_LIMIT` is 500, the limit of one `applyNames` call (`NAME_WRITE_LIMIT`). The hooks split a longer list into calls of 500 |
+| M2.1 "Approve calls `applyNames`" | `useApproveMissingNames` (`hooks/useMissingNames.ts`): cloud sends ONE `applyNames` for every line, template proposals too, with `suggestionId` only for a line that holds a stored suggestion; local keeps the update hooks. It never rejects: a failure is in `error`, so the page keeps the local "saved before the failure" count |
+| M2.1 Reject | Reject on a line hides the template proposal for this visit (not stored, as in T3) AND rejects the stored suggestion (`rejectNameSuggestions`). "Reject all shown" sends the ids in one call |
+| design 9.6 the Rejected list | only a rejected suggestion whose language is still empty is listed (`rejectedSuggestions`): one filled in the meantime would be deleted by a restore anyway (design 9.3). Each line: the text, "Sent by {name}" (or "Sent by a deleted account" for `suggestedBy: null`), "rejected on {date}", and Restore for an owner or manager |
+| not in the plan | a suggestion for an own nutrient or effect is not shown: the page has no nutrient lines yet (plan PR N3). It stays on the server until a write deletes it |
+| not in the plan | the Waiting / Rejected filter is cloud only: local mode has no stored suggestions |
+| not in the plan | a failed read of the suggestions shows "Could not load the AI suggestions. The template proposals still show." The page itself still works |
+| E2E `mcp-suggestions.spec.ts` "live update in a second tab" | the page is the second tab: the member's agent sends through `/mcp` while the owner's page is open, and the page shows the suggestion with no reload (warm-up first, `stillSameDocument` after) |
 
 ## PR L3 — drop `Item.wikidataUrl` from GraphQL (release F)
 

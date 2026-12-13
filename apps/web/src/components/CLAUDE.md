@@ -11,7 +11,7 @@ src/components/
   tag/            — tag-specific: ColorSelect, EditTagTypeDialog, TagBadge, TagInfoForm, TagTreeLines, TagTypeDropdown, TagTypeInfoForm, TagTypeMenu, TagTypeSection
   vendor/         — vendor-specific: NewVendorDialog, VendorCard, VendorInfoForm
   recipe/         — recipe-specific: CookingControlBar, NewRecipeDialog, RecipeCard, RecipeInfoForm
-  settings/       — settings-specific: AccessTokensCard, AddFromTemplateCard, ConflictDialog, DataModeCard, ExportCard, HouseholdDangerZone, HouseholdLabel, HouseholdNameCard, HouseholdPageTitle, ImportCard, ImportLocationDialog, LanguageCard, AccountPanel, MissingNameLine, MissingNamesCount, PreferencesPanel, SettingsNavCard, ThemeCard
+  settings/       — settings-specific: AccessTokensCard, AddFromTemplateCard, ConflictDialog, DataModeCard, ExportCard, HouseholdDangerZone, HouseholdLabel, HouseholdNameCard, HouseholdPageTitle, ImportCard, ImportLocationDialog, LanguageCard, AccountPanel, MissingNameLine, MissingNamesCount, PreferencesPanel, RejectedSuggestionLine, SettingsNavCard, ThemeCard
   shelf/          — shelf-specific: ShelfList, AddShelfDialog, ClearRecipeFiltersDialog
   shopping/       — shopping-specific: VendorCartCard, CartAmountDialog
   template/       — "Add from template" (catalog templates plan PR T2): TemplateStockBox, TemplatePreview, TemplateProgress. The item and store pickers are the onboarding browsers in onboarding/
