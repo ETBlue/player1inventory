@@ -23,7 +23,8 @@ fragment NameSuggestionFields on NameSuggestion {
 }
 
 # Household role `member`. `pending` hides a row whose language is filled
-# now; `rejected` gives the rows of the last 30 days.
+# now; `rejected` gives the rejected rows (kept until deleted since plan PR
+# M1b; the 30 days before it).
 query NameSuggestions($state: NameSuggestionState) {
   nameSuggestions(state: $state) {
     ...NameSuggestionFields

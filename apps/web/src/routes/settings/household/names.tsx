@@ -52,8 +52,8 @@ import type { NameLanguage } from '@/types'
 //   in local mode, at most `CLOUD_BULK_LIMIT` (500, one `applyNames`) per
 //   click in cloud. Fills that someone else made first are counted.
 // - Cloud only: "Waiting" (the default: proposals and pending suggestions)
-//   and "Rejected" (stored suggestions rejected in the last 30 days, with
-//   Restore). Local mode has no stored suggestions, so no such filter.
+//   and "Rejected" (stored suggestions a manager rejected, with Restore;
+//   kept until someone deletes them, plan PR M1b). Local mode has no stored suggestions, so no such filter.
 // - A household `member` sees both lists read only
 //   (`settings.catalogReadOnly`).
 export const Route = createFileRoute('/settings/household/names')({
@@ -85,6 +85,13 @@ export function MissingNamesPage() {
   // What the person typed, by line key. A line with no draft shows its AI
   // suggestion, else its template proposal (or nothing after Reject).
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  // The AI suggestion each line held (`id:text`, or `null`) when the person
+  // first typed in it, or last picked from its list. A suggestion that is
+  // not this one arrived live after the typing: it is "New" (owner review
+  // of #636).
+  const [seenAtTyping, setSeenAtTyping] = useState<
+    Record<string, string | null>
+  >({})
   // Lines whose template proposal was rejected in this visit (not stored)
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   // Pending suggestions rejected or approved here: hidden from Waiting at
@@ -205,6 +212,11 @@ export function MissingNamesPage() {
       for (const key of keys) delete next[key]
       return next
     })
+    setSeenAtTyping((before) => {
+      const next = { ...before }
+      for (const key of keys) delete next[key]
+      return next
+    })
     if (ids.length === 0 || !isCloud) return
     setStatus('')
     setGone((before) => new Set([...before, ...ids]))
@@ -245,6 +257,29 @@ export function MissingNamesPage() {
       setBusy(false)
     }
   }
+
+  const suggestionIdentity = (line: MissingName) =>
+    line.suggestion ? `${line.suggestion.id}:${line.suggestion.text}` : null
+
+  /** The field changed: typed, or a proposal picked from its list. */
+  const handleChange = (line: MissingName, value: string) => {
+    const identity = suggestionIdentity(line)
+    const picked =
+      line.suggestion !== undefined && value === line.suggestion.text
+    setSeenAtTyping((before) =>
+      // The first key, or a pick of the AI text: the suggestion is seen
+      line.key in before && !picked
+        ? before
+        : { ...before, [line.key]: identity },
+    )
+    setDrafts((before) => ({ ...before, [line.key]: value }))
+  }
+
+  const isNewSuggestion = (line: MissingName) =>
+    line.suggestion !== undefined &&
+    drafts[line.key] !== undefined &&
+    line.key in seenAtTyping &&
+    seenAtTyping[line.key] !== suggestionIdentity(line)
 
   const ownerNameOf = (line: MissingName) =>
     line.ownerNames ? displayName({ names: line.ownerNames }) : undefined
@@ -289,14 +324,7 @@ export function MissingNamesPage() {
         )
       })
     }
-    body = (
-      <>
-        <p className="px-4 text-sm text-foreground-muted">
-          {t('missingNames.rejectedKeptFor')}
-        </p>
-        {list}
-      </>
-    )
+    body = list
   } else if (!data && isError) {
     body = <p className="px-4 text-sm">{t('missingNames.loadError')}</p>
   } else if (isLoading || !data) {
@@ -332,9 +360,8 @@ export function MissingNamesPage() {
                 line={line}
                 ownerName={ownerNameOf(line)}
                 value={textOf(line)}
-                onChange={(value) =>
-                  setDrafts((before) => ({ ...before, [line.key]: value }))
-                }
+                onChange={(value) => handleChange(line, value)}
+                newSuggestion={isNewSuggestion(line)}
                 onApprove={async () => {
                   const result = await approveLines([line])
                   sayDone(result.saved, 0, result.skipped)

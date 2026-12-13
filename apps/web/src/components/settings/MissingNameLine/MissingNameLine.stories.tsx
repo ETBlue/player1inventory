@@ -102,12 +102,23 @@ export const ReadOnly: Story = { args: { readOnly: true } }
 // After Reject: the proposal is gone and the field is empty.
 export const Rejected: Story = { args: { rejected: true, value: '' } }
 
-// Phase 2 (plan PR M2): an AI suggestion AND a template proposal. Each has
-// a Use button; the field holds the AI text at first.
+// Phase 2 (plan PR M2): an AI suggestion AND a template proposal. They are
+// a list under the field (focus the field to open it); the field holds the
+// AI text, and the line under it names its source.
 export const AiAndTemplate: Story = {
   args: {
     line: { ...milk, suggestion: { id: 'sug-milk', text: '鮮奶', by: 'Bea' } },
     value: '鮮奶',
+  },
+}
+
+// The person typed their own text, then a new AI suggestion arrived: the
+// field keeps the typed text, the option is marked New, and a cue shows
+export const NewSuggestionWhileTyping: Story = {
+  args: {
+    line: { ...milk, suggestion: { id: 'sug-milk', text: '鮮奶', by: 'Bea' } },
+    value: '牛乳',
+    newSuggestion: true,
   },
 }
 

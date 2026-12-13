@@ -59,6 +59,11 @@
 // |                     | with a visible heading (the tag types)                |
 // | `listClassName`     | classes merged onto the listbox (no border in a       |
 // |                     | popover, a taller list)                               |
+//
+// A fourth user since 2026-12-13: each line of the "Missing names" page
+// (`MissingNameLine`, catalog templates plan PR M2). Its rows are the one or
+// two proposals of the line (an AI suggestion, the template), listed whole;
+// it calls `open()` on focus and on every change, and uses no optional option.
 import {
   type ComponentProps,
   type KeyboardEvent,

@@ -26,14 +26,14 @@ describe('Missing names page stories smoke tests', APP_TEST_TIMEOUT, () => {
   it('WithMissingNames lists names in both directions with proposals', async () => {
     render(<WithMissingNames />)
     expect(
-      await screen.findByRole(
-        'textbox',
-        { name: 'TW name of Milk' },
+      await screen.findByLabelText(
+        'TW name of Milk',
+        { selector: 'input' },
         APP_LOAD_WAIT,
       ),
     ).toHaveValue('牛奶')
     expect(
-      screen.getByRole('textbox', { name: 'EN name of 豆漿' }),
+      screen.getByLabelText('EN name of 豆漿', { selector: 'input' }),
     ).toHaveValue('Soy Milk')
   })
 
@@ -69,9 +69,9 @@ describe('Missing names page stories smoke tests', APP_TEST_TIMEOUT, () => {
     localStorage.setItem('migration-prompted', 'true')
     onTestFinished(() => localStorage.removeItem('migration-prompted'))
     render(<WithSuggestions />)
-    const field = await screen.findByRole(
-      'textbox',
-      { name: 'TW name of Milk' },
+    const field = await screen.findByLabelText(
+      'TW name of Milk',
+      { selector: 'input' },
       APP_LOAD_WAIT,
     )
     expect(await screen.findByText('AI: Bea Member')).toBeInTheDocument()

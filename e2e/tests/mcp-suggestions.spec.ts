@@ -31,8 +31,8 @@ import { makeGql } from '../utils/cloud'
 //
 //   | Test | What it proves |
 //   |------|----------------|
-//   | 1    | a suggestion sent while the page is open shows with no reload (the live `CATALOG` event refetches `NameSuggestions`); Reject (`rejectNameSuggestions`), the Rejected list with the sender, Restore (`restoreNameSuggestions`); Approve of an AI text and "Approve all shown" with a template proposal, both through `applyNames` |
-//   | 2, 3 | axe, light and dark, at 390 px: the Waiting view with an AI suggestion next to a template proposal, and the Rejected view (`a11y.spec.ts` does not run in cloud) |
+//   | 1    | a suggestion sent while the page is open shows with no reload (the live `CATALOG` event refetches `NameSuggestions`); a field the owner had typed in keeps the text and shows a New cue; the list under the field names each source, and a pick fills the field; Reject (`rejectNameSuggestions`), the Rejected list with the sender, Restore (`restoreNameSuggestions`); Approve of an AI text and "Approve all shown" with a template proposal, both through `applyNames` |
+//   | 2, 3 | axe, light and dark, at 390 px: the Waiting view (with the list of proposals closed and open) and the Rejected view (`a11y.spec.ts` does not run in cloud) |
 //
 // Cloud only: it is in `CLOUD_SPECS` and in the `local` project's
 // `testIgnore`. Local mode has no server, so no stored suggestions.
@@ -147,9 +147,9 @@ test('user can review AI name suggestions: a live one, reject, restore and appro
   const owner = makeGql(request)
   const socket = await routeLiveSocket(page)
   await page.goto('/settings/household/names')
-  await expect(
-    page.getByRole('textbox', { name: 'TW name of Milk' }),
-  ).toHaveValue('牛奶')
+  await expect(page.getByLabel('TW name of Milk', { exact: true })).toHaveValue(
+    '牛奶',
+  )
   await expect.poll(() => connects(page), { timeout: 15_000 }).toBe(1)
   await warmUpLiveSocket(socket, {
     key: HOUSEHOLD_EVENT_KEY,
@@ -169,6 +169,11 @@ test('user can review AI name suggestions: a live one, reject, restore and appro
   })
   await markDocument(page)
 
+  // And the owner has typed their own TW name for Pancakes (no proposal yet)
+  const pancakesField = page.getByLabel('TW name of Pancakes', { exact: true })
+  await expect(pancakesField).toHaveValue('')
+  await pancakesField.fill('薄煎餅')
+
   // When the member's agent sends two suggestions through /mcp
   const sent = await callTool<{ added: number }>(
     request,
@@ -183,19 +188,38 @@ test('user can review AI name suggestions: a live one, reject, restore and appro
   )
   expect(sent.added).toBe(2)
 
-  // Then the open page shows them with no reload, next to the template text
-  const milkField = page.getByRole('textbox', { name: 'TW name of Milk' })
+  // Then the open page shows them with no reload; the line under the field
+  // names the source of its text
+  const milkField = page.getByLabel('TW name of Milk', { exact: true })
   await expect(milkField).toHaveValue('鮮奶')
-  await expect(page.getByText(`AI: ${MEMBER_NAME}`).first()).toBeVisible()
-  await expect(
-    page.getByRole('button', {
-      name: 'Use the template proposal for the TW name of Milk',
-    }),
-  ).toBeVisible()
-  await expect(
-    page.getByRole('textbox', { name: 'TW name of Pancakes' }),
-  ).toHaveValue('鬆餅')
+  await expect(milkField).toHaveAccessibleDescription(`AI: ${MEMBER_NAME}`)
+  // And the Pancakes field keeps the typed text, with a New cue
+  await expect(pancakesField).toHaveAccessibleDescription(
+    'New A new AI suggestion arrived. Open the list to see it.',
+  )
+  await expect(pancakesField).toHaveValue('薄煎餅')
   await stillSameDocument(page)
+
+  // When the owner opens Milk's list, both proposals show with their source
+  await milkField.click()
+  const milkList = page.getByRole('listbox', {
+    name: 'Proposals for the TW name of Milk',
+  })
+  await expect(milkList.getByRole('option')).toHaveText([
+    `鮮奶 AI: ${MEMBER_NAME}`,
+    '牛奶 Template',
+  ])
+
+  // When the owner opens Pancakes' list, the AI option is marked New, and a
+  // pick puts it in the field
+  await pancakesField.click()
+  const aiOption = page
+    .getByRole('listbox', { name: 'Proposals for the TW name of Pancakes' })
+    .getByRole('option', { name: /鬆餅/ })
+  await expect(aiOption).toHaveText(`鬆餅 AI: ${MEMBER_NAME} New`)
+  await aiOption.click()
+  await expect(pancakesField).toHaveValue('鬆餅')
+  await expect(pancakesField).toHaveAccessibleDescription(`AI: ${MEMBER_NAME}`)
 
   // When the owner rejects the Pancakes suggestion
   await page
@@ -212,10 +236,7 @@ test('user can review AI name suggestions: a live one, reject, restore and appro
   // When the owner opens the Rejected list
   await page.getByRole('button', { name: 'Rejected', exact: true }).click()
 
-  // Then it shows the text, who sent it, and the 30-day rule
-  await expect(
-    page.getByText('Rejected suggestions are deleted after 30 days.'),
-  ).toBeVisible()
+  // Then it shows the text and who sent it (no expiry: plan PR M1b keeps it)
   await expect(page.getByText('鬆餅', { exact: true })).toBeVisible()
   await expect(
     page.getByText(new RegExp(`Sent by ${MEMBER_NAME} · rejected on`)),
@@ -234,7 +255,7 @@ test('user can review AI name suggestions: a live one, reject, restore and appro
     .toEqual([`${s.milk}:tw:鮮奶`, `${s.pancakes}:tw:鬆餅`].sort())
   await page.getByRole('button', { name: 'Waiting', exact: true }).click()
   await expect(
-    page.getByRole('textbox', { name: 'TW name of Pancakes' }),
+    page.getByLabel('TW name of Pancakes', { exact: true }),
   ).toHaveValue('鬆餅')
 
   // When the owner approves the AI text for Milk
@@ -253,7 +274,7 @@ test('user can review AI name suggestions: a live one, reject, restore and appro
   // When the owner approves all shown: the AI text for Pancakes and the
   // template proposal for Costco
   await expect(
-    page.getByRole('textbox', { name: 'TW name of Costco' }),
+    page.getByLabel('TW name of Costco', { exact: true }),
   ).toHaveValue('好市多')
   await page.getByRole('button', { name: 'Approve all shown' }).click()
 
@@ -309,13 +330,15 @@ for (const dark of [false, true]) {
     await page.goto('/settings/household/names')
     await expectTheme(page, dark)
 
-    // Then the Waiting view with both proposals passes
-    await expect(
-      page.getByRole('button', {
-        name: 'Use the AI suggestion for the TW name of Milk',
-      }),
-    ).toBeVisible()
+    // Then the Waiting view passes, also with Milk's list of proposals open
+    const milkField = page.getByLabel('TW name of Milk', { exact: true })
+    await expect(milkField).toHaveValue('鮮奶')
     await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+    await milkField.click()
+    await expect(
+      page.getByRole('listbox', { name: 'Proposals for the TW name of Milk' }),
+    ).toBeVisible()
     await checkA11y(page, undefined, AXE_OPTIONS)
 
     // And so does the Rejected view

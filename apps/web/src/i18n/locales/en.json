@@ -1381,11 +1381,7 @@
     "moreLeft_other": "{{count}} more names wait. Press Approve all shown again.",
     "count_one": "{{count}} missing name",
     "count_other": "{{count}} missing names",
-    "use": "Use",
-    "useAiLabel": "Use the AI suggestion for the {{language}} name of {{name}}",
-    "useTemplateLabel": "Use the template proposal for the {{language}} name of {{name}}",
     "suggestionsLoadError": "Could not load the AI suggestions. The template proposals still show.",
-    "rejectedKeptFor": "Rejected suggestions are deleted after 30 days.",
     "rejectedText": "Rejected: ",
     "sentBy": "Sent by {{name}}",
     "sentByGone": "Sent by a deleted account",
@@ -1395,10 +1391,13 @@
     "restored": "The suggestion is back in Waiting.",
     "rejectedEmpty": {
       "title": "No rejected suggestions",
-      "description": "A rejected AI suggestion is kept for 30 days. You can restore it in that time."
+      "description": "When you reject an AI suggestion, it is listed in this view. You can restore it."
     },
     "filledMeanwhile_one": "{{count}} name was filled by someone else in the meantime.",
-    "filledMeanwhile_other": "{{count}} names were filled by someone else in the meantime."
+    "filledMeanwhile_other": "{{count}} names were filled by someone else in the meantime.",
+    "proposalsLabel": "Proposals for the {{language}} name of {{name}}",
+    "newMark": "New",
+    "newSuggestionCue": "A new AI suggestion arrived. Open the list to see it."
   },
   "onboarding": {
     "welcome": {

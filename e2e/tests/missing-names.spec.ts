@@ -130,9 +130,9 @@ test('user can approve a missing TW name from the template', async ({
 
   // When the user opens Missing names and approves the TW proposal
   await page.goto('/settings/household/names')
-  const field = page.getByRole('textbox', { name: 'TW name of Milk' })
+  const field = page.getByLabel('TW name of Milk', { exact: true })
   await expect(field).toHaveValue('牛奶')
-  await expect(page.getByRole('textbox', { name: /Eggs/ })).toHaveCount(0)
+  await expect(page.getByLabel(/Eggs/, { exact: true })).toHaveCount(0)
   await page
     .getByRole('button', { name: 'Approve the TW name of Milk' })
     .click()
@@ -156,12 +156,12 @@ test('user can approve a missing EN name from the template', async ({
   // When the user narrows to "Missing EN" and approves
   await page.goto('/settings/household/names')
   await page.getByRole('button', { name: 'Missing EN' }).click()
-  await expect(
-    page.getByRole('textbox', { name: 'EN name of 豆漿' }),
-  ).toHaveValue('Soy Milk')
-  await expect(
-    page.getByRole('textbox', { name: 'TW name of Milk' }),
-  ).toHaveCount(0)
+  await expect(page.getByLabel('EN name of 豆漿', { exact: true })).toHaveValue(
+    'Soy Milk',
+  )
+  await expect(page.getByLabel('TW name of Milk', { exact: true })).toHaveCount(
+    0,
+  )
   await page
     .getByRole('button', { name: 'Approve the EN name of 豆漿' })
     .click()
