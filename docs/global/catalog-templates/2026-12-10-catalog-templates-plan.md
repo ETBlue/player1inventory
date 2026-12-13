@@ -1085,6 +1085,7 @@ brief:
 | M2b.3 "a backup key … cloud restore through a bulk mutation or `rejectNameProposals`" | `nameProposalRejections` (`lib/nameProposalRejectionBackup.ts`): rows `{ kind, targetId, field, lang, text, rejectedAt }`, no id, no person. Local import: skip keeps a stored row, replace and clear write the file's time; a row whose catalog row is missing is skipped. Cloud restore: `rejectNameProposals`, at most 500 per call, after every bulk pass, ONLY for rows whose catalog row is in the file (an id of another household would refuse the whole call with `FORBIDDEN`). No bulk import exists for this model and no server change was made |
 | not in the plan (a gap of #639) | the M2c dropdown on the Info tabs hides a rejected template proposal too: `useNameProposals` reads `useNameProposalRejections` and passes them to `rowNameProposals` |
 | plan notes for M2b | `RejectedNameProposals` is in `QUERIES_BY_KIND.CATALOG` and its comment table |
+| not in the plan: how the local read works | a Dexie `liveQuery`, not TanStack Query. The read runs inside `useNameProposals`, which the Info forms call, and some forms render with no `QueryClientProvider`: the first full gate failed 102 web tests with "No QueryClient set" (the tag type form stories, the tags page tests). The live query also follows the delete cascades with no key to invalidate |
 
 Known gaps (PR M2b):
 
@@ -1108,7 +1109,7 @@ Delete forever confirm), `settings/import-export-local.spec.ts` (+1),
 local dedupe, trim and gone-row skip; Reject not storing the template text; the page and
 the Info tab not hiding a rejected text; the match without the trim; Delete forever and a
 template Restore sending nothing; the Restore-0 message; the Rejected filter cloud only
-again; the local hook not reading again (reject, restore); the backup without the clear
+again; the local live read keeping only its first answer (2 red); the backup without the clear
 write, the export key, the skip rule, the in-file rule, the cloud call, the unit-field rule;
 `RejectedNameProposals` out of `QUERIES_BY_KIND`. One stayed green on purpose: the hook's
 `text.trim()` in the cloud reject (the page only sends template texts, which have no outer
