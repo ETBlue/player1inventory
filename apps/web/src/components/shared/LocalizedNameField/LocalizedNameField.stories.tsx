@@ -86,3 +86,48 @@ export const Mixed: Story = {
     mixed: true,
   },
 }
+
+// Catalog templates plan PR M2c: a row with only an EN name, so its TW name
+// is empty. The empty TW input lists its proposals (an AI suggestion from
+// Bea, and the template proposal) in a dropdown when it gets the focus. A
+// click or Enter puts the text in the field; nothing is saved.
+export const TwEmptyWithProposals: Story = {
+  globals: { locale: 'tw' },
+  args: {
+    label: '名稱',
+    value: { en: 'Milk' },
+    proposals: {
+      tw: [
+        { source: 'ai', text: '鮮奶', by: 'Bea', suggestionKey: 's1:鮮奶' },
+        { source: 'template', text: '牛奶' },
+      ],
+    },
+  },
+}
+
+// EN app, the same row: the TW name is in the fold, so the fold input
+// holds the dropdown. One proposal names both sources when the AI text and
+// the template text are the same
+export const FoldInputWithProposal: Story = {
+  globals: { locale: 'en' },
+  args: {
+    value: { en: 'Milk' },
+    foldOpen: true,
+    proposals: {
+      tw: [
+        { source: 'both', text: '牛奶', by: 'Bea', suggestionKey: 's1:牛奶' },
+      ],
+    },
+  },
+}
+
+// A household member: the field is read only, so no dropdown shows
+export const ReadOnlyWithProposals: Story = {
+  globals: { locale: 'tw' },
+  args: {
+    label: '名稱',
+    value: { en: 'Milk' },
+    readOnly: true,
+    proposals: { tw: [{ source: 'template', text: '牛奶' }] },
+  },
+}

@@ -55,14 +55,19 @@ function toView(row: NameSuggestionFieldsFragment): NameSuggestionView {
 /**
  * The household's stored suggestions in one state. `cache-and-network` with
  * the usual pair of rules (`hooks/CLAUDE.md`). Local mode: always `[]`.
+ * `skip` (plan PR M2c): no request, and `[]` (a read-only name field on an
+ * Info tab shows no proposals, so it does not ask).
  */
-export function useNameSuggestions(state: NameSuggestionState): {
+export function useNameSuggestions(
+  state: NameSuggestionState,
+  options: { skip?: boolean } = {},
+): {
   data: NameSuggestionView[] | undefined
   isLoading: boolean
   isError: boolean
 } {
   const { mode } = useDataMode()
-  const skip = mode !== 'cloud'
+  const skip = mode !== 'cloud' || options.skip === true
   const cloud = useNameSuggestionsQuery({
     variables: { state },
     skip,

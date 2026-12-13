@@ -468,6 +468,22 @@ line `DescriptionLine` (`components/CLAUDE.md`).
   `HouseholdNameCard.test.tsx`, `TagTypeInfoForm.test.tsx`. E2E: `e2e/tests/descriptions.spec.ts`
   (local and cloud, with axe scans light and dark at 390×844).
 
+### Name proposals on the Info tabs (catalog templates plan PR M2c)
+
+An EMPTY language of a stored name gets a dropdown of its proposals under the input: the
+pending AI suggestion (cloud) and the template proposal, each with its source. Where: the
+item Info tab (name, package unit, measurement unit), the tag, vendor, recipe and shelf
+Info tabs, and the tag type edit dialog. Each page calls `useNameProposals` with its row and
+its SAVED map (`hooks/CLAUDE.md`, *Name suggestions*) and passes the result to the field or
+to its template or unit hook. A click or Enter fills the input; the page's own Save saves.
+A picked AI suggestion is saved like Approve on the Missing names page (owner decision
+2026-12-13): the page's write leaves that language out, then `applyNames` fills it with the
+suggestion id (`useNameProposalFills`), so the pending suggestion is deleted and
+`NAMES_FILLED` is recorded.
+Not in the create dialogs (no stored name), the quick edit or bulk edit dialogs, or for a
+household member. The plain list of the Missing names page is unchanged. Plan: *As built
+(PR M2c)*. Tests: `household/nameProposals.cloud.test.tsx`.
+
 ### The Missing names page (catalog templates plan PR T3)
 
 Design `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, section 8;

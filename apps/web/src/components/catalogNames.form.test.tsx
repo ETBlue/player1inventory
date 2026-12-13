@@ -122,7 +122,9 @@ describe('the one name field in a TW app (D.5)', () => {
         onSave={vi.fn()}
       />,
     )
-    const field = screen.getByRole('textbox', { name: '名稱' })
+    // A combobox since plan PR M2c: the empty TW name has a template
+    // proposal (好市多), in a dropdown that opens on a click
+    const field = screen.getByRole('combobox', { name: '名稱' })
     expect(field).toHaveValue('')
     expect(field).toHaveAttribute('placeholder', 'Costco')
     // The empty field is no error (the vendor has a name) and no change

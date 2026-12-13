@@ -523,7 +523,10 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
   (`requireCatalogIds`) itself and publishes `CATALOG` after the commit. A manager reviews
   with `applyNames`, `rejectNameSuggestions`, `restoreNameSuggestions`
   (`resolvers/nameSuggestion.resolver.ts`), on the web's Missing names page (Waiting and
-  Rejected, since plan PR M2; `hooks/useNameSuggestions.ts`); `applyNames` fills EMPTY languages only, through
+  Rejected, since plan PR M2; `hooks/useNameSuggestions.ts`), and since plan PR M2c in a
+  dropdown on each empty name field of the Info tabs (`useNameProposals`; a picked AI
+  suggestion is saved through `applyNames` with its id, like Approve, by
+  `useNameProposalFills`); `applyNames` fills EMPTY languages only, through
   `namesForWrite` / `unitNamesForWrite`. `NameSuggestion` (migration
   `20261217000000_add_name_suggestions`) is left out of `emptyHouseholdWhere` on purpose.
   **Since plan PR M1b (owner decisions 2026-12-13, design 9.6)** a rejected suggestion stays

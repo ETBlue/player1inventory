@@ -55,6 +55,11 @@
     "refillWhenBelow": "低於 {{value}} 時補貨",
     "notConsumable": "其中有品項已不是消耗品，不能放進食譜或用於烹飪。沒有儲存任何變更。",
     "templateSuggestions": "建議名稱",
+    "nameProposals": {
+      "label": "{{language}}名稱的建議",
+      "newMark": "新",
+      "newCue": "有新的 AI 建議。打開清單就能看到。"
+    },
     "otherLanguages": "其他語言",
     "nameLanguages": {
       "en": "英文",

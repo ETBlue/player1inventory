@@ -7,8 +7,9 @@ import { UnitInline } from '@/components/shared/UnitInline'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { CONSUME_AMOUNT_MIN, stepConsumeAmount } from '@/lib/itemSettingsChange'
+import type { NameFieldProposals, NameProposal } from '@/lib/nameProposals'
 import { cn } from '@/lib/utils'
-import type { LocalizedNames } from '@/types'
+import type { LocalizedNames, NameLanguage } from '@/types'
 
 // The three stock settings an item shares across every location: Consumable,
 // Package Unit and Amount per Consume. Used by `ItemForm`'s Info section, and
@@ -34,6 +35,14 @@ export interface StockSettingsFieldsProps {
   // Gets the whole map, with only the edited language changed, or the
   // picked row's names.
   onPackageUnitNamesChange: (next: LocalizedNames) => void
+  // The AI and template proposals of the item's empty package unit
+  // languages (catalog templates plan PR M2c, `useNameProposals`). Only the
+  // item Info tab passes them.
+  packageUnitProposals?: NameFieldProposals | undefined
+  // A proposal was picked in the package unit field (plan PR M2c)
+  packageUnitProposalPick?:
+    | ((lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
   // The consume amount as a NUMBER: the value the buttons step from. The
   // input's text (`consumeAmountInputProps.value`) can be a draft such as
   // '', '1.' or '-', so the buttons never read it.
@@ -108,6 +117,8 @@ export function StockSettingsFields({
   onConsumableChange,
   packageUnitNames,
   onPackageUnitNamesChange,
+  packageUnitProposals,
+  packageUnitProposalPick,
   consumeAmount,
   consumeAmountStep,
   onConsumeAmountStep,
@@ -161,6 +172,8 @@ export function StockSettingsFields({
     value: packageUnitNames,
     onChange: onPackageUnitNamesChange,
     enabled: !readOnly,
+    proposals: packageUnitProposals,
+    onProposalPick: packageUnitProposalPick,
   })
 
   return (

@@ -35,7 +35,9 @@ import {
 } from '@/lib/applyTemplate'
 import { consumeAmountStep, unitToggleScale } from '@/lib/itemSettingsChange'
 import { linksHaveError, sameLinks } from '@/lib/linkField'
+import type { MissingNameField } from '@/lib/missingNames'
 import { hasAnyName, sameNames } from '@/lib/nameField'
+import type { NameProposal, RowNameProposals } from '@/lib/nameProposals'
 import {
   computeFillToFull,
   computePack,
@@ -44,7 +46,12 @@ import {
   roundToStep,
 } from '@/lib/quantityUtils'
 import type { TemplateSuggestion } from '@/lib/templateSuggestions'
-import type { ExpirationMode, Link, LocalizedNames } from '@/types'
+import type {
+  ExpirationMode,
+  Link,
+  LocalizedNames,
+  NameLanguage,
+} from '@/types'
 import { NAME_LANGUAGES, normaliseNames } from '@/types'
 
 // The form always holds every value — both sections read from them (the
@@ -195,6 +202,24 @@ interface ItemFormProps {
    * fill form task F.8).
    */
   templateSuggestions?: boolean
+  /**
+   * The AI and template proposals of the item's EMPTY name and unit
+   * languages (catalog templates plan PR M2c). The item Info tab passes
+   * `useNameProposals({ kind: 'item', row: item, enabled: canEditCatalog })`.
+   * Each empty language field gets a dropdown of them; a pick fills the
+   * field as an unsaved change. Left out: no proposals.
+   */
+  nameProposals?: RowNameProposals | undefined
+  /**
+   * A proposal was picked in a name or unit field (plan PR M2c). The Info
+   * tab passes `useNameProposalFills().onPick`, so Save can send a picked AI
+   * suggestion through `applyNames`.
+   */
+  onNameProposalPick?:
+    | ((
+        field: MissingNameField,
+      ) => (lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
 }
 
 export function ItemForm({
@@ -211,6 +236,8 @@ export function ItemForm({
   submitSlot,
   onSaveControlChange,
   templateSuggestions = false,
+  nameProposals,
+  onNameProposalPick,
 }: ItemFormProps) {
   const { t } = useTranslation()
   const stockLocation = stockLocationName || t('common.currentLocation')
@@ -243,6 +270,9 @@ export function ItemForm({
     // `fillFromTemplate` is a function declaration below, so it is ready
     onPick: templateSuggestions ? (e) => fillFromTemplate(e) : undefined,
     enabled: !readOnly,
+    proposals: nameProposals?.names,
+    textClassName: 'capitalize',
+    onProposalPick: onNameProposalPick?.('names'),
   })
   const [links, setLinks] = useState<Link[]>(merged.links)
   const [description, setDescription] = useState(merged.description)
@@ -800,6 +830,8 @@ export function ItemForm({
             // unit suggestions (catalog names, plan task F.3)
             packageUnitNames={packageUnitNames}
             onPackageUnitNamesChange={setPackageUnitNames}
+            packageUnitProposals={nameProposals?.packageUnitNames}
+            packageUnitProposalPick={onNameProposalPick?.('packageUnitNames')}
             consumeAmount={consumeAmount}
             // From the LIVE form state, so the step follows "Track in
             // measurement" and "Amount per Package" before Save (owner
@@ -854,6 +886,10 @@ export function ItemForm({
                 onTargetUnitChange={handleTargetUnitChange}
                 measurementUnitNames={measurementUnitNames}
                 onMeasurementUnitNamesChange={setMeasurementUnitNames}
+                measurementUnitProposals={nameProposals?.measurementUnitNames}
+                measurementUnitProposalPick={onNameProposalPick?.(
+                  'measurementUnitNames',
+                )}
                 amountPerPackage={amountPerPackage}
                 onAmountPerPackageChange={setAmountPerPackage}
                 measurementUnitError={measurementUnitError}

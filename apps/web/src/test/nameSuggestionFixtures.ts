@@ -1,9 +1,11 @@
 import {
+  GetItemDocument,
   GetRecipesDocument,
   GetShelvesDocument,
   GetTagsDocument,
   GetTagTypesDocument,
   GetVendorsDocument,
+  ItemStocksForItemDocument,
   NameSuggestionsDocument,
   PantryDataDocument,
 } from '@/generated/graphql'
@@ -165,6 +167,29 @@ export function suggestionPageMocks(
         variables: { state: 'rejected' },
       },
       result: () => ({ data: { nameSuggestions: rejected() } }),
+    },
+  ]
+}
+
+/**
+ * The two reads of the item page for Milk (plan PR M2c: the name proposals
+ * on its Info tab). Add them to `suggestionPageMocks()`.
+ */
+export function milkItemPageMocks() {
+  const always = { maxUsageCount: Number.POSITIVE_INFINITY }
+  return [
+    {
+      ...always,
+      request: { query: GetItemDocument, variables: { id: 'item-names-milk' } },
+      result: { data: { item: cloudItem('item-names-milk', 'Milk') } },
+    },
+    {
+      ...always,
+      request: {
+        query: ItemStocksForItemDocument,
+        variables: { itemId: 'item-names-milk' },
+      },
+      result: { data: { itemStocksForItem: [] } },
     },
   ]
 }

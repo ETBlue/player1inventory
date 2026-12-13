@@ -2055,7 +2055,13 @@ BOTH names, so the warm-up adds no line; `stillSameDocument`), the New mark on t
 field the owner had typed in (read through the field's accessible description) and **Use**, Reject, the Rejected list
 with the sender, Restore, Approve of an AI text and "Approve all shown" with a template
 proposal, each read back from the server (`nameSuggestions`, the catalog names); then axe
-of the Waiting and Rejected views, light and dark, at 390 px. Its first run found a real bug
+of the Waiting and Rejected views, light and dark, at 390 px. Since catalog templates plan PR
+M2c, 3 more tests (6 in all): on Milk's Info tab the empty TW field (in the Other languages
+fold) lists the proposals in a dropdown; a suggestion that arrives live while the owner types
+there marks its option New and names the cue in the field's description; a pick and the
+page's own Save write the name through `applyNames` (read back on the server: both names, one
+`NAMES_FILLED` row, and no pending suggestion even after the TW name is cleared again); axe of the Info tab with the
+dropdown open, light and dark, at 390 px. Its first run found a real bug
 (a rejected suggestion was hidden from the Rejected list too); the unit test that pins it
 is in `names.cloud.test.tsx`.
 
