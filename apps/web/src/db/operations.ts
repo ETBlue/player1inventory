@@ -73,6 +73,7 @@ import {
   TagColor,
 } from '@/types'
 import { db } from './index'
+import { deleteNameProposalRejectionsOf } from './nameProposalRejections'
 
 // ── Only consumable items can be in a recipe (owner decision 2026-11-26) ──
 //
@@ -1438,6 +1439,11 @@ export async function deleteItem(id: string): Promise<void> {
   // `ItemNutrient` goes by ON DELETE CASCADE
   await db.itemNutrients.where('itemId').equals(id).delete()
 
+  // Its rejected template name proposals (Dexie v27, catalog templates plan
+  // PR M2b), the names and the two unit fields: the cloud
+  // `NameProposalRejection` goes by ON DELETE CASCADE
+  await deleteNameProposalRejectionsOf('item', id)
+
   // Cascade: remove item from all recipes
   const recipes = await db.recipes
     .filter((recipe) => recipe.items.some((ri) => ri.itemId === id))
@@ -1600,6 +1606,8 @@ export async function deleteTagType(id: string): Promise<void> {
   for (const tag of tags) {
     await deleteTag(tag.id)
   }
+  // Its rejected template name proposals (Dexie v27, plan PR M2b)
+  await deleteNameProposalRejectionsOf('tagType', id)
   await db.tagTypes.delete(id)
 }
 
@@ -1666,6 +1674,8 @@ export async function deleteTag(id: string): Promise<void> {
       updatedAt: now,
     })
   }
+  // Its rejected template name proposals (Dexie v27, plan PR M2b)
+  await deleteNameProposalRejectionsOf('tag', id)
   await db.tags.delete(id)
 }
 
@@ -2031,7 +2041,14 @@ export async function deleteVendor(id: string): Promise<void> {
   // together, or neither goes.
   await db.transaction(
     'rw',
-    [db.items, db.shoppingCarts, db.cartItems, db.locationNotes, db.vendors],
+    [
+      db.items,
+      db.shoppingCarts,
+      db.cartItems,
+      db.locationNotes,
+      db.nameProposalRejections,
+      db.vendors,
+    ],
     async () => {
       const items = await db.items
         .filter((item) => item.vendorIds?.includes(id) ?? false)
@@ -2054,6 +2071,8 @@ export async function deleteVendor(id: string): Promise<void> {
         await db.shoppingCarts.delete(cart.id)
       }
       await deleteNotesOfTarget({ kind: 'vendor', id })
+      // Its rejected template name proposals (Dexie v27, plan PR M2b)
+      await deleteNameProposalRejectionsOf('vendor', id)
       await db.vendors.delete(id)
     },
   )
@@ -2118,10 +2137,16 @@ export async function updateRecipeLastCookedAt(id: string): Promise<void> {
 export async function deleteRecipe(id: string): Promise<void> {
   // One `rw` transaction (notes plan T9): the notes and the row go
   // together, or neither goes.
-  await db.transaction('rw', [db.locationNotes, db.recipes], async () => {
-    await deleteNotesOfTarget({ kind: 'recipe', id })
-    await db.recipes.delete(id)
-  })
+  await db.transaction(
+    'rw',
+    [db.locationNotes, db.nameProposalRejections, db.recipes],
+    async () => {
+      await deleteNotesOfTarget({ kind: 'recipe', id })
+      // Its rejected name proposals (Dexie v27, plan PR M2b)
+      await deleteNameProposalRejectionsOf('recipe', id)
+      await db.recipes.delete(id)
+    },
+  )
 }
 
 type ConsumeRecipesBatchInput = {
@@ -2248,10 +2273,16 @@ export async function updateShelf(
 export async function deleteShelf(id: string): Promise<void> {
   // One `rw` transaction (notes plan T9): the notes and the row go
   // together, or neither goes.
-  await db.transaction('rw', [db.locationNotes, db.shelves], async () => {
-    await deleteNotesOfTarget({ kind: 'shelf', id })
-    await db.shelves.delete(id)
-  })
+  await db.transaction(
+    'rw',
+    [db.locationNotes, db.nameProposalRejections, db.shelves],
+    async () => {
+      await deleteNotesOfTarget({ kind: 'shelf', id })
+      // Its rejected name proposals (Dexie v27, plan PR M2b)
+      await deleteNameProposalRejectionsOf('shelf', id)
+      await db.shelves.delete(id)
+    },
+  )
 }
 
 export async function reorderShelves(orderedIds: string[]): Promise<void> {

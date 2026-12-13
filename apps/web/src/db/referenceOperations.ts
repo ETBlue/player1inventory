@@ -55,6 +55,7 @@ import {
   refOf,
 } from '@/types'
 import { db } from './index'
+import { deleteNameProposalRejectionsOf } from './nameProposalRejections'
 import {
   AMOUNT_BASES,
   AMOUNT_UNITS,
@@ -640,7 +641,14 @@ export async function convertTagsToNutrients(
 
   return db.transaction(
     'rw',
-    [db.tags, db.items, db.nutrients, db.referenceOverrides, db.itemNutrients],
+    [
+      db.tags,
+      db.items,
+      db.nutrients,
+      db.referenceOverrides,
+      db.itemNutrients,
+      db.nameProposalRejections,
+    ],
     async () => {
       // 2. An own nutrient must resolve (another check that reads).
       for (const plan of work) {
@@ -728,8 +736,13 @@ export async function convertTagsToNutrients(
   )
 }
 
-/** Delete a tag row; its children become top-level (the server's ON DELETE SET NULL). */
+/**
+ * Delete a tag row; its children become top-level (the server's ON DELETE
+ * SET NULL), and its rejected name proposals go (Dexie v27, plan PR M2b;
+ * the server's ON DELETE CASCADE).
+ */
 async function deleteTagRow(tagId: string): Promise<void> {
+  await deleteNameProposalRejectionsOf('tag', tagId)
   await db.tags
     .where('parentId')
     .equals(tagId)

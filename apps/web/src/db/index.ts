@@ -23,6 +23,22 @@ import type {
   ReferenceOverrideRow,
 } from './referenceRows'
 
+/**
+ * One rejected TEMPLATE name proposal (Dexie v27, catalog templates plan PR
+ * M2b): the local twin of the cloud `NameProposalRejection`. `kind` is the
+ * server's `CatalogKind` (a unit is a `field` of its item). `text` is
+ * trimmed. Local mode has one person, so no "rejected by".
+ */
+export interface NameProposalRejectionRow {
+  id: string
+  kind: 'item' | 'tag' | 'tagType' | 'vendor' | 'recipe' | 'shelf'
+  targetId: string
+  field: 'names' | 'packageUnitNames' | 'measurementUnitNames'
+  lang: string
+  text: string
+  rejectedAt: Date
+}
+
 const db = new Dexie('Player1Inventory') as Dexie & {
   items: EntityTable<Item, 'id'>
   itemStocks: EntityTable<ItemStock, 'id'>
@@ -42,6 +58,8 @@ const db = new Dexie('Player1Inventory') as Dexie & {
   effects: EntityTable<OwnEffectRow, 'id'>
   nutrientEffects: EntityTable<OwnNutrientEffectRow, 'id'>
   itemNutrients: EntityTable<ItemNutrientRow, 'id'>
+  // Rejected template name proposals (v27, catalog templates plan PR M2b)
+  nameProposalRejections: EntityTable<NameProposalRejectionRow, 'id'>
 }
 
 // Stock/unit/expiration fields that moved from Item onto ItemStock in v15.
@@ -1041,6 +1059,38 @@ db.version(26).stores({
   effects: 'id',
   nutrientEffects: 'id, nutrientRef, effectRef, &[nutrientRef+effectRef]',
   itemNutrients: 'id, itemId, nutrientRef, &[itemId+nutrientRef]',
+})
+
+// Version 27: rejected TEMPLATE name proposals (catalog templates plan PR
+// M2b, design 9.6, owner decision 3 of 2026-12-13). The local twin of the
+// cloud `NameProposalRejection`: one row per catalog row, field, language and
+// trimmed text (`db/nameProposalRejections.ts`).
+//
+// - `targetId` is indexed for the delete cascade of the catalog row.
+// - The unique `[kind+targetId+field+lang+text]` is the cloud's unique key:
+//   the same text is rejected once.
+//
+// No upgrade function: the store is new and empty. `on('populate')` needs
+// no change: it seeds nothing here.
+db.version(27).stores({
+  items: 'id, name, createdAt, updatedAt',
+  itemStocks: 'id, itemId, locationId, [itemId+locationId], updatedAt',
+  tags: 'id, typeId, parentId, createdAt',
+  tagTypes: 'id, name',
+  inventoryLogs: 'id, itemId, locationId, occurredAt, createdAt',
+  shoppingCarts: 'id',
+  cartItems: 'id, cartId, itemId, &[cartId+itemId]',
+  vendors: 'id, name',
+  recipes: 'id, name, lastCookedAt',
+  shelves: 'id, name, type, order',
+  locations: 'id, order, name',
+  locationNotes: 'id, locationId, &[locationId+targetKey]',
+  referenceOverrides: 'id, &[kind+key]',
+  nutrients: 'id, parentId, parentKey',
+  effects: 'id',
+  nutrientEffects: 'id, nutrientRef, effectRef, &[nutrientRef+effectRef]',
+  itemNutrients: 'id, itemId, nutrientRef, &[itemId+nutrientRef]',
+  nameProposalRejections: 'id, targetId, &[kind+targetId+field+lang+text]',
 })
 
 // Fresh-DB seed: `on('populate')` fires exactly once, when the database is
