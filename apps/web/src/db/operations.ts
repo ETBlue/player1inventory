@@ -1434,6 +1434,10 @@ export async function deleteItem(id: string): Promise<void> {
   // Delete related cart items
   await db.cartItems.where('itemId').equals(id).delete()
 
+  // Its nutrients (Dexie v26, catalog templates plan task N2.1): the cloud
+  // `ItemNutrient` goes by ON DELETE CASCADE
+  await db.itemNutrients.where('itemId').equals(id).delete()
+
   // Cascade: remove item from all recipes
   const recipes = await db.recipes
     .filter((recipe) => recipe.items.some((ri) => ri.itemId === id))

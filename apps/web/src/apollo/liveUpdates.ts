@@ -76,6 +76,9 @@ export const LIVE_BATCH_MS = 300
  * | `MyAccessTokens`       | the caller's own access tokens, each with its household `name` and `hasAccess` (MCP plan PR 3b) | LOCATION, CATALOG |
  * | `LocationNotes`        | every note of one location (notes plan PR 5) | NOTE           |
  * | `NotesDeletedWith`     | how many notes a delete removes (gap G7; active only while a delete confirm is open) | NOTE |
+ * | `Nutrients`, `Effects` | every nutrient and effect: built-in rows, household versions and own rows, merged (catalog templates plan PR N2) | CATALOG |
+ * | `ItemNutrients`        | one item's nutrients (`item(id) { nutrients }`, plan PR N2) | CATALOG |
+ * | `ItemsByEffect`        | the effect filter's groups (plan PR N2) | CATALOG |
  *
  * Descriptions add no row: each is read by the query of its row
  * (`GetVendors`, `GetLocations`, `GetHousehold`, …), and is changed by the
@@ -94,8 +97,9 @@ export const LIVE_BATCH_MS = 300
  *
  * Left out on purpose, because they are never ACTIVE (no mounted component
  * watches them; `lib/exportData.ts` and `lib/importData.ts` run them once
- * with `client.query`): `InventoryLogs` and `ShoppingCarts`
- * (`export.graphql`). `AllItemStocks` is in `export.graphql` too, but since
+ * with `client.query`): `InventoryLogs`, `ShoppingCarts` and, since catalog
+ * templates plan PR N2, `AllItemNutrients` (`export.graphql`).
+ * `AllItemStocks` is in `export.graphql` too, but since
  * bulk edit items task B.5 `useBulkItemEdit` watches it while the dialog is
  * open, so it is in `STOCK`. `AllCartItems` is in `export.graphql` too, but
  * `useShoppingCart` also watches it, so it is in `CART`.
@@ -195,6 +199,12 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     'MyOwnershipOffers',
     'MyHouseholds',
     'MyAccessTokens',
+    // Nutrients and effects (catalog templates plan PR N2). Every nutrient
+    // write publishes household-level `CATALOG` (plan PR N1c-1).
+    'Nutrients',
+    'Effects',
+    'ItemNutrients',
+    'ItemsByEffect',
   ],
   // The location notes (notes plan PR 2 added the kind, PR 5 the query).
   // Only the notes queries: a note does not touch carts, stock or the

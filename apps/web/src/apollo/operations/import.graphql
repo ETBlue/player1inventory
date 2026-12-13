@@ -304,3 +304,32 @@ query ImportCheck($ids: ImportCheckInput!, $forClear: Boolean) {
     }
   }
 }
+
+# The nutrient imports (catalog templates plan PR N2, task N2.4; server plan
+# PR N1c-2). One call carries the five lists; `importCloudNutrientData` in
+# lib/importData.ts sends the four row lists in one call and the item
+# nutrients in batches after it. `skip` uses the create, `replace` the upsert.
+# `unknownKeys` counts the rows with a built-in key the server does not know.
+mutation BulkCreateNutrientData($input: NutrientDataInput!) {
+  bulkCreateNutrientData(input: $input) {
+    referenceOverrides
+    effects
+    nutrients
+    nutrientEffects
+    itemNutrients
+    skipped
+    unknownKeys
+  }
+}
+
+mutation BulkUpsertNutrientData($input: NutrientDataInput!) {
+  bulkUpsertNutrientData(input: $input) {
+    referenceOverrides
+    effects
+    nutrients
+    nutrientEffects
+    itemNutrients
+    skipped
+    unknownKeys
+  }
+}
