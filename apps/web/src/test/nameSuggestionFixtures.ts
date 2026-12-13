@@ -28,7 +28,26 @@ const BEA = {
   isMe: false,
 }
 
-export function suggestion(over: Record<string, unknown>) {
+/** One `NameSuggestion` as the `NameSuggestions` query answers it. */
+export interface NameSuggestionMock {
+  __typename: 'NameSuggestion'
+  id: string
+  kind: string
+  targetId: string
+  field: string
+  lang: string
+  text: string
+  source: string
+  state: string
+  suggestedBy: typeof BEA | null
+  createdAt: string
+  rejectedAt: string | null
+}
+
+export function suggestion(
+  over: Pick<NameSuggestionMock, 'id' | 'kind' | 'targetId' | 'lang' | 'text'> &
+    Partial<NameSuggestionMock>,
+): NameSuggestionMock {
   return {
     __typename: 'NameSuggestion' as const,
     field: 'names',
@@ -71,15 +90,16 @@ export const REJECTED_SUGGESTIONS = [
   }),
 ]
 
-type Row = ReturnType<typeof suggestion>
-
 /**
  * Every read of the page: the six catalog lists and both suggestion lists.
  * `pending` and `rejected` (called on every read) let a test change what
  * the server answers after a write.
  */
 export function suggestionPageMocks(
-  lists: { pending?: () => Row[]; rejected?: () => Row[] } = {},
+  lists: {
+    pending?: () => NameSuggestionMock[]
+    rejected?: () => NameSuggestionMock[]
+  } = {},
 ) {
   const pending = lists.pending ?? (() => PENDING_SUGGESTIONS)
   const rejected = lists.rejected ?? (() => REJECTED_SUGGESTIONS)
