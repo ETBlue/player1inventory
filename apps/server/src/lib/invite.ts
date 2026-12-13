@@ -177,7 +177,10 @@ export function alreadyMember(): GraphQLError {
  * plan PR M1, design 9.2). A suggestion always belongs to a catalog row (its
  * CHECK says exactly one target), and that row already makes the household
  * non-empty through the keys below. `invite-join.resolver.test.ts` pins it
- * ("a name suggestion is left out").
+ * ("a name suggestion is left out"). The same holds for a rejected template
+ * proposal (`NameProposalRejection`, plan PR M1b): it has the same eight
+ * target columns and the same CHECK, so it never exists without a catalog
+ * row. Pinned there too ("a rejected template proposal is left out").
  */
 export function emptyHouseholdWhere(
   userId: string,

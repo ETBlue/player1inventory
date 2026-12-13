@@ -397,6 +397,9 @@ export async function deleteHouseholdData(
   // explicit line lets `purge-coverage.test.ts` see the model. Before every
   // catalog delete.
   await tx.nameSuggestion.deleteMany({ where: { householdId } })
+  // The rejected template proposals (catalog templates plan PR M1b). The
+  // same reasons as the name suggestions above.
+  await tx.nameProposalRejection.deleteMany({ where: { householdId } })
   await tx.recipeItem.deleteMany({ where: { recipe: { householdId } } })
   await tx.recipe.deleteMany({ where: { householdId } })
   await tx.itemTag.deleteMany({ where: { item: { householdId } } })
