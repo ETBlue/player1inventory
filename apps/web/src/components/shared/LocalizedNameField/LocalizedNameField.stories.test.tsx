@@ -88,11 +88,11 @@ describe('LocalizedNameField proposal stories (plan PR M2c)', () => {
     const user = userEvent.setup()
     render(<TwEmptyWithProposals />)
     await user.click(screen.getByRole('combobox', { name: '名稱' }))
-    const list = screen.getByRole('listbox', { name: '繁體中文名稱的建議' })
+    const list = screen.getByRole('listbox', { name: '繁體中文名稱的候選詞' })
     const options = within(list).getAllByRole('option')
     expect(options.map((option) => option.textContent)).toEqual([
       '鮮奶 AI：Bea',
-      '牛奶 範例',
+      '牛奶 模版提供',
     ])
   })
 

@@ -216,8 +216,8 @@ test('user gets units and amounts from a template item', async ({
   // t('onboarding.welcome.chooseTemplate') = "從模版匯入常見品項..."
   await page.getByRole('button', { name: '從模版匯入常見品項...' }).click()
   // The overview button shows the item count and t('onboarding.templateOverview.items')
-  // = "個範例品項" (src/components/onboarding/TemplateOverview/TemplateOverview.tsx)
-  await page.getByRole('button', { name: /個範例品項/ }).click()
+  // = "個模版品項" (src/components/onboarding/TemplateOverview/TemplateOverview.tsx)
+  await page.getByRole('button', { name: /個模版品項/ }).click()
 
   // And selects 牛奶 (the template row "milk": bottle, ml, 936 ml per bottle)
   // TemplateItemRow checkboxes use aria-label "Add <item name>"

@@ -94,7 +94,7 @@ describe('LocalizedNameField proposals', () => {
     const list = screen.getByRole('listbox')
     const [ai, template] = within(list).getAllByRole('option')
     expect(ai).toHaveTextContent('AI：Bea')
-    expect(template).toHaveTextContent('範例')
+    expect(template).toHaveTextContent('模版提供')
     expect(template).not.toHaveTextContent('AI')
   })
 
@@ -149,7 +149,7 @@ describe('LocalizedNameField proposals', () => {
     // Then a cue under the field says so, the field names it, and the typed
     // text stays
     const cue = screen.getByText(
-      '有新的 AI 建議。打開清單就能看到。',
+      '有新的 AI 建議用詞。打開清單就能看到。',
     ).parentElement
     expect(cue).toHaveAttribute('data-new-suggestion')
     expect(field.getAttribute('aria-describedby')).toContain(cue?.id)
@@ -164,7 +164,9 @@ describe('LocalizedNameField proposals', () => {
     // A pick of the AI option clears the mark
     await user.click(screen.getByRole('option', { name: /鮮奶/ }))
     expect(field).toHaveValue('鮮奶')
-    expect(screen.queryByText('有新的 AI 建議。打開清單就能看到。')).toBeNull()
+    expect(
+      screen.queryByText('有新的 AI 建議用詞。打開清單就能看到。'),
+    ).toBeNull()
   })
 
   it('an AI suggestion that was there before the person typed is not new', async () => {
@@ -172,7 +174,9 @@ describe('LocalizedNameField proposals', () => {
     render(<Field proposals={AI_AND_TEMPLATE} />)
     await user.type(screen.getByRole('combobox', { name: 'Name' }), '奶')
     expect(screen.getAllByRole('option')[0]).not.toHaveTextContent('新')
-    expect(screen.queryByText('有新的 AI 建議。打開清單就能看到。')).toBeNull()
+    expect(
+      screen.queryByText('有新的 AI 建議用詞。打開清單就能看到。'),
+    ).toBeNull()
   })
 
   it('the fold input of the empty language holds the dropdown in an EN app', async () => {

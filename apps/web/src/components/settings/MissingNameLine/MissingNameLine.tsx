@@ -147,7 +147,7 @@ export function MissingNameLine({
                 data-proposal-line={proposal.source}
               >
                 <span className="text-foreground-muted">
-                  {/* The label holds its own colon: "Proposal:" / 「建議：」 */}
+                  {/* The label holds its own colon: "Proposal:" / 「候選詞：」 */}
                   {proposalLabel}
                 </span>
                 {/* Text nodes, not CSS, keep the words apart for a screen

@@ -73,6 +73,23 @@ describe('locale files', () => {
     expect(withOldWord, 'TW texts that say 廠商 or 商家').toEqual([])
   })
 
+  it('tw.json says template as 模版 only, never 範本 or 範例', () => {
+    // Given the TW locale file
+    // When looking for the two old words for "template"
+    // (owner decision 2026-12-14, review of PR #641: template is 模版)
+    const oldWords = ['範本', '範例']
+    const withOldWord = collectEntries(tw as Record<string, unknown>)
+      .filter(
+        ([, value]) =>
+          typeof value === 'string' &&
+          oldWords.some((word) => value.includes(word)),
+      )
+      .map(([key, value]) => `${key}: ${String(value)}`)
+
+    // Then no text uses them
+    expect(withOldWord, 'TW texts that say 範本 or 範例').toEqual([])
+  })
+
   it('no text says "here" or "this location": it names the location', () => {
     // Given both locale files
     // When looking for "here" and "this location" (EN) and their TW words
