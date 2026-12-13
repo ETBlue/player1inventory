@@ -101,3 +101,38 @@ export const ReadOnly: Story = { args: { readOnly: true } }
 
 // After Reject: the proposal is gone and the field is empty.
 export const Rejected: Story = { args: { rejected: true, value: '' } }
+
+// Phase 2 (plan PR M2): an AI suggestion AND a template proposal. Each has
+// a Use button; the field holds the AI text at first.
+export const AiAndTemplate: Story = {
+  args: {
+    line: { ...milk, suggestion: { id: 'sug-milk', text: '鮮奶', by: 'Bea' } },
+    value: '鮮奶',
+  },
+}
+
+// An AI suggestion with the same text as the template: one proposal, both
+// sources
+export const AiSameAsTemplate: Story = {
+  args: {
+    line: { ...milk, suggestion: { id: 'sug-milk', text: '牛奶', by: 'Bea' } },
+    value: '牛奶',
+  },
+}
+
+// An AI suggestion only, from an account that is gone
+export const AiOnlyGoneAccount: Story = {
+  args: {
+    line: {
+      key: 'recipe:curry:names',
+      kind: 'recipe',
+      rowId: 'curry',
+      field: 'names',
+      names: { tw: '咖哩飯' },
+      existing: '咖哩飯',
+      missing: 'en',
+      suggestion: { id: 'sug-curry', text: 'Curry rice', by: null },
+    },
+    value: 'Curry rice',
+  },
+}

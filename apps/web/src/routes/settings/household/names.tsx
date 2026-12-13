@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { MissingNameLine } from '@/components/settings/MissingNameLine'
+import { RejectedSuggestionLine } from '@/components/settings/RejectedSuggestionLine'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
@@ -15,14 +16,21 @@ import { useDataMode } from '@/hooks/useDataMode'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import {
   approveBatch,
-  useApproveMissingName,
+  useApproveMissingNames,
   useMissingNames,
 } from '@/hooks/useMissingNames'
+import {
+  useNameSuggestions,
+  useNameSuggestionWrites,
+} from '@/hooks/useNameSuggestions'
 import { usePermissions } from '@/hooks/usePermissions'
 import {
   MISSING_NAME_KINDS,
   type MissingName,
   type MissingNameKind,
+  type RejectedSuggestion,
+  rejectedSuggestions,
+  withSuggestions,
 } from '@/lib/missingNames'
 import { compareNames } from '@/lib/nameCollator'
 import { showSaveError } from '@/lib/saveError'
@@ -33,43 +41,80 @@ import type { NameLanguage } from '@/types'
 // T3.2). Both modes. It lists every catalog row with a name in one language
 // only, in both directions, with the template's proposal for the empty one.
 //
-// - Approve writes the typed text (the proposal at first) into the EMPTY
-//   language only, through the existing update hooks (`useMissingNames.ts`).
-// - Reject hides the proposal for this visit. Nothing is stored (phase 1);
-//   the stored "Rejected" list comes with phase 2 (design 9.6).
-// - "Approve all shown" saves the shown lines that have a text, one write
-//   per row, at most `CLOUD_BULK_LIMIT` (50) per click in cloud.
-// - A household `member` sees the list read only (`settings.catalogReadOnly`).
+// - Approve writes the typed text (the AI suggestion or the proposal at
+//   first) into the EMPTY language only (`useApproveMissingNames`): local
+//   through the existing update hooks, cloud through ONE `applyNames` call
+//   (design 9.4, 9.6; plan PR M2), template proposals included.
+// - Reject hides the template proposal for this visit (it is not stored)
+//   and, in cloud, rejects the stored AI suggestion
+//   (`rejectNameSuggestions`).
+// - "Approve all shown" saves the shown lines that have a text: every line
+//   in local mode, at most `CLOUD_BULK_LIMIT` (500, one `applyNames`) per
+//   click in cloud. Fills that someone else made first are counted.
+// - Cloud only: "Waiting" (the default: proposals and pending suggestions)
+//   and "Rejected" (stored suggestions rejected in the last 30 days, with
+//   Restore). Local mode has no stored suggestions, so no such filter.
+// - A household `member` sees both lists read only
+//   (`settings.catalogReadOnly`).
 export const Route = createFileRoute('/settings/household/names')({
   component: MissingNamesPage,
 })
 
 type KindFilter = 'all' | MissingNameKind
 type LanguageFilter = 'all' | NameLanguage
+type StateFilter = 'waiting' | 'rejected'
 
 export function MissingNamesPage() {
   const { t } = useTranslation()
   const { goBack } = useAppNavigation('/settings')
   const { mode } = useDataMode()
+  const isCloud = mode === 'cloud'
   const appLanguage = useAppLanguage()
   const displayName = useDisplayName()
   const template = useTemplate()
-  const { data, isLoading, isError } = useMissingNames(template)
+  const { data: catalogLines, isLoading, isError } = useMissingNames(template)
+  const pending = useNameSuggestions('pending')
+  const rejectedList = useNameSuggestions('rejected')
   const { canEditCatalog, roleKnown } = usePermissions()
-  const approve = useApproveMissingName()
+  const approveMany = useApproveMissingNames()
+  const { reject, restore } = useNameSuggestionWrites()
 
+  const [view, setView] = useState<StateFilter>('waiting')
   const [kind, setKind] = useState<KindFilter>('all')
   const [language, setLanguage] = useState<LanguageFilter>('all')
-  // What the person typed, by line key. A line with no draft shows its
-  // proposal (or nothing after Reject).
+  // What the person typed, by line key. A line with no draft shows its AI
+  // suggestion, else its template proposal (or nothing after Reject).
   const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [rejected, setRejected] = useState<ReadonlySet<string>>(new Set())
+  // Lines whose template proposal was rejected in this visit (not stored)
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
+  // Stored suggestions rejected, approved or restored here: hidden from the
+  // list they left until it is read again
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
 
   const readOnly = !canEditCatalog
+  const showRejected = isCloud && view === 'rejected'
+
+  const data = useMemo(() => {
+    if (!catalogLines) return undefined
+    const live = (pending.data ?? []).filter((s) => !gone.has(s.id))
+    return withSuggestions(catalogLines, live)
+  }, [catalogLines, pending.data, gone])
+
+  const rejectedRows = useMemo(
+    () =>
+      catalogLines && rejectedList.data
+        ? rejectedSuggestions(catalogLines, rejectedList.data).filter(
+            (row) => !gone.has(row.suggestion.id),
+          )
+        : undefined,
+    [catalogLines, rejectedList.data, gone],
+  )
+
   const textOf = (line: MissingName) =>
-    drafts[line.key] ?? (rejected.has(line.key) ? '' : (line.proposal ?? ''))
+    drafts[line.key] ??
+    (hidden.has(line.key) ? '' : (line.suggestion?.text ?? line.proposal ?? ''))
 
   const shown = useMemo(
     () =>
@@ -83,60 +128,172 @@ export function MissingNamesPage() {
     [data, kind, language, appLanguage],
   )
 
-  /** Saves the lines one by one. Stops at the first failure. */
-  const approveLines = async (lines: MissingName[]): Promise<number> => {
-    setBusy(true)
-    setStatus('')
-    let saved = 0
-    try {
-      for (const line of lines) {
-        await approve(line, textOf(line))
-        saved += 1
-      }
-    } catch (err) {
-      showSaveError(err, { catalog: true })
-    } finally {
-      setBusy(false)
+  const shownRejected = useMemo(
+    () =>
+      (rejectedRows ?? [])
+        .filter(
+          ({ line }) =>
+            (kind === 'all' || line.kind === kind) &&
+            (language === 'all' || line.missing === language),
+        )
+        .sort((a, b) =>
+          compareNames(a.line.existing, b.line.existing, appLanguage),
+        ),
+    [rejectedRows, kind, language, appLanguage],
+  )
+
+  const sayDone = (saved: number, left: number, skipped: number) => {
+    const parts: string[] = []
+    if (saved > 0) parts.push(t('missingNames.saved', { count: saved }))
+    if (skipped > 0) {
+      parts.push(t('missingNames.filledMeanwhile', { count: skipped }))
     }
-    return saved
+    if (left > 0) parts.push(t('missingNames.moreLeft', { count: left }))
+    if (parts.length > 0) setStatus(parts.join(' '))
   }
 
-  const sayDone = (saved: number, left: number) => {
-    if (saved === 0) return
-    const parts = [t('missingNames.saved', { count: saved })]
-    if (left > 0) parts.push(t('missingNames.moreLeft', { count: left }))
-    setStatus(parts.join(' '))
+  /** Saves the lines (`useApproveMissingNames`). Never rejects. */
+  const approveLines = async (lines: MissingName[]) => {
+    setBusy(true)
+    setStatus('')
+    const result = await approveMany(
+      lines.map((line) => ({ line, text: textOf(line) })),
+    )
+    setBusy(false)
+    if (result.error !== undefined) {
+      showSaveError(result.error, { catalog: true })
+    } else {
+      // The server deleted the stored suggestions of these lines
+      const ids = lines.flatMap((line) =>
+        line.suggestion ? [line.suggestion.id] : [],
+      )
+      if (ids.length > 0) setGone((before) => new Set([...before, ...ids]))
+    }
+    return result
   }
 
   const ready = shown.filter((line) => textOf(line).trim() !== '')
   const withProposal = shown.filter(
-    (line) => line.proposal !== undefined && !rejected.has(line.key),
+    (line) =>
+      line.suggestion !== undefined ||
+      (line.proposal !== undefined && !hidden.has(line.key)),
   )
 
   const handleApproveAll = async () => {
     const batch = approveBatch(ready, mode)
-    const saved = await approveLines(batch)
+    const result = await approveLines(batch)
+    const done = result.saved + result.skipped
     // Only a full batch leaves more for the next click; a failure says why
-    sayDone(saved, saved === batch.length ? ready.length - batch.length : 0)
+    sayDone(
+      result.saved,
+      done === batch.length ? ready.length - batch.length : 0,
+      result.skipped,
+    )
   }
 
-  const handleRejectAll = () => {
-    const keys = withProposal.map((line) => line.key)
-    setRejected((before) => new Set([...before, ...keys]))
+  /**
+   * Reject: hides the template proposals of these lines for this visit and,
+   * in cloud, rejects their stored suggestions in one call.
+   */
+  const rejectLines = async (lines: MissingName[]) => {
+    const keys = lines.map((line) => line.key)
+    const ids = lines.flatMap((line) =>
+      line.suggestion ? [line.suggestion.id] : [],
+    )
+    setHidden((before) => new Set([...before, ...keys]))
     setDrafts((before) => {
       const next = { ...before }
       for (const key of keys) delete next[key]
       return next
     })
+    if (ids.length === 0 || !isCloud) return
+    setStatus('')
+    setGone((before) => new Set([...before, ...ids]))
+    setBusy(true)
+    try {
+      await reject(ids)
+    } catch (err) {
+      // Not rejected: show the suggestions again
+      setGone(
+        (before) => new Set([...before].filter((id) => !ids.includes(id))),
+      )
+      showSaveError(err, { catalog: true })
+    } finally {
+      setBusy(false)
+    }
   }
 
-  const handleReject = (line: MissingName) => {
-    setRejected((before) => new Set([...before, line.key]))
-    setDrafts(({ [line.key]: _dropped, ...rest }) => rest)
+  const handleRestore = async (row: RejectedSuggestion) => {
+    setStatus('')
+    setBusy(true)
+    try {
+      await restore([row.suggestion.id])
+      // Back in Waiting: show it there, even after a Reject in this visit
+      setHidden((before) => {
+        const next = new Set(before)
+        next.delete(row.line.key)
+        return next
+      })
+      setStatus(t('missingNames.restored'))
+    } catch (err) {
+      showSaveError(err, { catalog: true })
+    } finally {
+      setBusy(false)
+    }
   }
+
+  const ownerNameOf = (line: MissingName) =>
+    line.ownerNames ? displayName({ names: line.ownerNames }) : undefined
 
   let body: React.ReactNode
-  if (!data && isError) {
+  if (showRejected) {
+    let list: React.ReactNode
+    if (!rejectedRows && rejectedList.isError) {
+      list = <p className="px-4 text-sm">{t('missingNames.loadError')}</p>
+    } else if (!rejectedRows) {
+      list = <LoadingSpinner />
+    } else if (shownRejected.length === 0) {
+      list = (
+        <EmptyState
+          title={t('missingNames.rejectedEmpty.title')}
+          description={t('missingNames.rejectedEmpty.description')}
+        />
+      )
+    } else {
+      list = MISSING_NAME_KINDS.map((k) => {
+        const rows = shownRejected.filter((row) => row.line.kind === k)
+        if (rows.length === 0) return null
+        const headingId = `rejected-names-${k}`
+        return (
+          <section key={k} aria-labelledby={headingId}>
+            <SectionHeading as="h2" id={headingId} className="mx-4 mb-1">
+              {t(`missingNames.kinds.${k}`)} ({rows.length})
+            </SectionHeading>
+            <ul className="divide-y divide-accessory-default">
+              {rows.map((row) => (
+                <RejectedSuggestionLine
+                  key={row.suggestion.id}
+                  row={row}
+                  ownerName={ownerNameOf(row.line)}
+                  onRestore={() => handleRestore(row)}
+                  readOnly={readOnly}
+                  busy={busy}
+                />
+              ))}
+            </ul>
+          </section>
+        )
+      })
+    }
+    body = (
+      <>
+        <p className="px-4 text-sm text-foreground-muted">
+          {t('missingNames.rejectedKeptFor')}
+        </p>
+        {list}
+      </>
+    )
+  } else if (!data && isError) {
     body = <p className="px-4 text-sm">{t('missingNames.loadError')}</p>
   } else if (isLoading || !data) {
     body = <LoadingSpinner />
@@ -169,18 +326,17 @@ export function MissingNamesPage() {
               <MissingNameLine
                 key={line.key}
                 line={line}
-                ownerName={
-                  line.ownerNames
-                    ? displayName({ names: line.ownerNames })
-                    : undefined
-                }
+                ownerName={ownerNameOf(line)}
                 value={textOf(line)}
                 onChange={(value) =>
                   setDrafts((before) => ({ ...before, [line.key]: value }))
                 }
-                onApprove={async () => sayDone(await approveLines([line]), 0)}
-                onReject={() => handleReject(line)}
-                rejected={rejected.has(line.key)}
+                onApprove={async () => {
+                  const result = await approveLines([line])
+                  sayDone(result.saved, 0, result.skipped)
+                }}
+                onReject={() => rejectLines([line])}
+                rejected={hidden.has(line.key)}
                 readOnly={readOnly}
                 busy={busy}
               />
@@ -191,6 +347,7 @@ export function MissingNamesPage() {
     })
   }
 
+  const stateOptions: StateFilter[] = ['waiting', 'rejected']
   const kindOptions: KindFilter[] = ['all', ...MISSING_NAME_KINDS]
   const languageOptions: LanguageFilter[] = ['all', 'tw', 'en']
   const languageLabel = (value: LanguageFilter) =>
@@ -223,6 +380,18 @@ export function MissingNamesPage() {
       <div className="overflow-y-auto [container-type:size] space-y-3 pb-4">
         {roleKnown && readOnly && <ReadOnlyNote />}
         <div className="space-y-2 px-4 pt-3">
+          {isCloud && (
+            <FilterGroup
+              label={t('missingNames.filter.state')}
+              options={stateOptions}
+              value={view}
+              onChange={(value) => {
+                setView(value)
+                setStatus('')
+              }}
+              labelOf={(value) => t(`missingNames.filter.${value}`)}
+            />
+          )}
           <FilterGroup
             label={t('missingNames.filter.kind')}
             options={kindOptions}
@@ -242,7 +411,12 @@ export function MissingNamesPage() {
             labelOf={languageLabel}
           />
         </div>
-        {!readOnly && shown.length > 0 && (
+        {!showRejected && isCloud && pending.isError && (
+          <p className="px-4 text-sm">
+            {t('missingNames.suggestionsLoadError')}
+          </p>
+        )}
+        {!readOnly && !showRejected && shown.length > 0 && (
           <div className="flex flex-wrap gap-2 px-4">
             <Button
               size="sm"
@@ -255,7 +429,7 @@ export function MissingNamesPage() {
               size="sm"
               variant="neutral-outline"
               disabled={busy || withProposal.length === 0}
-              onClick={handleRejectAll}
+              onClick={() => rejectLines(withProposal)}
             >
               {t('missingNames.rejectAll')}
             </Button>

@@ -14,8 +14,13 @@ vi.mock(
   async (importOriginal) => await importOriginal(),
 )
 
-const { WithMissingNames, NothingMissing, MemberReadOnly } =
-  composeStories(stories)
+const {
+  WithMissingNames,
+  NothingMissing,
+  MemberReadOnly,
+  WithSuggestions,
+  MemberWithSuggestions,
+} = composeStories(stories)
 
 describe('Missing names page stories smoke tests', APP_TEST_TIMEOUT, () => {
   it('WithMissingNames lists names in both directions with proposals', async () => {
@@ -55,5 +60,31 @@ describe('Missing names page stories smoke tests', APP_TEST_TIMEOUT, () => {
     ).toBeInTheDocument()
     expect(within(main).queryByRole('textbox')).toBeNull()
     expect(within(main).queryByRole('button', { name: /^Approve/ })).toBeNull()
+  })
+
+  it('WithSuggestions shows the AI suggestion next to the template proposal', async () => {
+    onTestFinished(cloudRoleStorySetup())
+    // The local stories above left items in Dexie: without this the "Copy
+    // your offline data" dialog opens over the page
+    localStorage.setItem('migration-prompted', 'true')
+    onTestFinished(() => localStorage.removeItem('migration-prompted'))
+    render(<WithSuggestions />)
+    const field = await screen.findByRole(
+      'textbox',
+      { name: 'TW name of Milk' },
+      APP_LOAD_WAIT,
+    )
+    expect(await screen.findByText('AI: Bea Member')).toBeInTheDocument()
+    expect(field).toHaveValue('鮮奶')
+  })
+
+  it('MemberWithSuggestions shows the AI text read only', async () => {
+    onTestFinished(cloudRoleStorySetup())
+    render(<MemberWithSuggestions />)
+    const main = await screen.findByRole('main', {}, APP_LOAD_WAIT)
+    expect(
+      await within(main).findByText('鮮奶', {}, APP_LOAD_WAIT),
+    ).toBeInTheDocument()
+    expect(within(main).queryByRole('textbox')).toBeNull()
   })
 })

@@ -1,0 +1,47 @@
+# Name suggestions (catalog templates design 9.6; plan PR M2). Cloud only.
+# An AI agent sends them with the MCP tool `suggest_names` (plan PR M1); the
+# "Missing names" page lists them and a household owner or manager reviews
+# them. Server: `apps/server/src/schema/nameSuggestion.graphql`.
+
+fragment NameSuggestionFields on NameSuggestion {
+  id
+  kind
+  targetId
+  field
+  lang
+  text
+  source
+  state
+  suggestedBy {
+    userId
+    displayName
+    deleted
+    isMe
+  }
+  createdAt
+  rejectedAt
+}
+
+# Household role `member`. `pending` hides a row whose language is filled
+# now; `rejected` gives the rows of the last 30 days.
+query NameSuggestions($state: NameSuggestionState) {
+  nameSuggestions(state: $state) {
+    ...NameSuggestionFields
+  }
+}
+
+# Household role `manager`. Fills EMPTY languages only, at most 500 fills.
+mutation ApplyNames($fills: [NameFillInput!]!) {
+  applyNames(fills: $fills) {
+    filled
+    skipped
+  }
+}
+
+mutation RejectNameSuggestions($ids: [ID!]!) {
+  rejectNameSuggestions(ids: $ids)
+}
+
+mutation RestoreNameSuggestions($ids: [ID!]!) {
+  restoreNameSuggestions(ids: $ids)
+}

@@ -535,6 +535,14 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       loading: false,
       error: undefined,
     }),
+    // The stored name suggestions of the Missing names page (catalog
+    // templates plan PR M2). It is called in local mode too (skipped). No
+    // answer: no suggestion shows. The page's cloud tests use real Apollo.
+    useNameSuggestionsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     // The Members page's e-mail read (2026-12-09). No answer: no e-mail shows
     useHouseholdMemberEmailsQuery: () => ({
       data: undefined,

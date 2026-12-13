@@ -1336,7 +1336,9 @@
     },
     "proposal": "建議：",
     "source": {
-      "template": "範例"
+      "template": "範例",
+      "ai": "AI：{{name}}",
+      "aiNoName": "AI"
     },
     "loadError": "無法載入名稱，請稍後再試。",
     "noProposal": "沒有建議，請輸入名稱。",
@@ -1351,7 +1353,10 @@
       "language": "語言",
       "all": "全部",
       "missingEn": "缺少英文",
-      "missingTw": "缺少中文"
+      "missingTw": "缺少中文",
+      "state": "顯示",
+      "waiting": "等待中",
+      "rejected": "已拒絕"
     },
     "kinds": {
       "item": "品項",
@@ -1375,7 +1380,25 @@
     "moreLeft_one": "還有 {{count}} 個名稱，請再按一次「核准所有顯示的」。",
     "moreLeft_other": "還有 {{count}} 個名稱，請再按一次「核准所有顯示的」。",
     "count_one": "缺少 {{count}} 個名稱",
-    "count_other": "缺少 {{count}} 個名稱"
+    "count_other": "缺少 {{count}} 個名稱",
+    "use": "使用",
+    "useAiLabel": "使用 AI 對{{name}}的{{language}}名稱建議",
+    "useTemplateLabel": "使用範例對{{name}}的{{language}}名稱建議",
+    "suggestionsLoadError": "無法載入 AI 建議。範例的建議仍會顯示。",
+    "rejectedKeptFor": "拒絕的建議會在 30 天後刪除。",
+    "rejectedText": "已拒絕：",
+    "sentBy": "由 {{name}} 送出",
+    "sentByGone": "由已刪除的帳號送出",
+    "rejectedOn": "{{date}} 拒絕",
+    "restore": "還原",
+    "restoreLabel": "還原{{name}}的{{language}}名稱建議",
+    "restored": "這個建議已回到「等待中」。",
+    "rejectedEmpty": {
+      "title": "沒有拒絕的建議",
+      "description": "拒絕的 AI 建議會在這裡保留 30 天，你可以還原它。"
+    },
+    "filledMeanwhile_one": "有 {{count}} 個名稱已經由其他人先補上了。",
+    "filledMeanwhile_other": "有 {{count}} 個名稱已經由其他人先補上了。"
   },
   "onboarding": {
     "welcome": {

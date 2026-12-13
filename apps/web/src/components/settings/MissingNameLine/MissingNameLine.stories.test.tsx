@@ -5,8 +5,17 @@ import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import * as stories from './MissingNameLine.stories'
 
-const { WithProposal, NoProposal, Unit, VendorSameName, ReadOnly, Rejected } =
-  composeStories(stories)
+const {
+  WithProposal,
+  NoProposal,
+  Unit,
+  VendorSameName,
+  ReadOnly,
+  Rejected,
+  AiAndTemplate,
+  AiSameAsTemplate,
+  AiOnlyGoneAccount,
+} = composeStories(stories)
 
 afterEach(async () => {
   await i18n.changeLanguage('en')
@@ -78,5 +87,38 @@ describe('MissingNameLine stories smoke tests', () => {
     expect(
       screen.getByRole('textbox', { name: 'TW name of Milk' }),
     ).toHaveValue('')
+  })
+
+  it('AiAndTemplate shows both proposals, and Use puts the template text in the field', async () => {
+    render(<AiAndTemplate />)
+    expect(screen.getByText('AI: Bea')).toBeInTheDocument()
+    expect(screen.getByText('Template')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Use the AI suggestion for the TW name of Milk',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Use the template proposal for the TW name of Milk',
+      }),
+    )
+    expect(AiAndTemplate.args.onChange).toHaveBeenCalledWith('牛奶')
+  })
+
+  it('AiSameAsTemplate shows one proposal with both sources, and no Use button', () => {
+    render(<AiSameAsTemplate />)
+    expect(screen.getByText('AI: Bea · Template')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Use the/ })).toBeNull()
+  })
+
+  it('AiOnlyGoneAccount says AI with no name, and offers Reject', () => {
+    render(<AiOnlyGoneAccount />)
+    expect(screen.getByText('AI')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Reject the proposal for the EN name of 咖哩飯',
+      }),
+    ).toBeInTheDocument()
   })
 })
