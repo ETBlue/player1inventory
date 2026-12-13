@@ -58,7 +58,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | D2 server | M1b keep rejected suggestions (option A: one pending row per slot), delete forever, remember rejected template proposals (owner decisions 2026-12-13) | `feature/templates-m1b-suggestions-keep` | `origin/develop` | M1 deployed | ~500 | deployed (#637, release #638 (merge `7f9224e7`, 2026-12-13)) |
 | E2 web | M2b "Delete forever", stored template rejections in cloud, a local Dexie store for template rejections with backups | `feature/templates-m2b-suggestions-keep-web` | after M1b is ACTIVE on Railway and M2 merged | M1b deployed, M2 | ~600 | 🔲 not started |
 
-| E or later web | M2c AI and template name suggestions in a dropdown on each entity's name fields (Info tabs, tag type dialog, unit fields), with source and the New mark; reuses `SuggestionList` (owner clarification of #636, 2026-12-13; the v2 dropdown of the Missing names page, commit `af273e84`, is a start) | `feature/templates-m2c-name-field-suggestions` | after #636 is merged (one feature PR at a time) | M2 merged, M1b | ~500 | 🔲 |
+| E or later web | M2c AI and template name suggestions in a dropdown on each entity's name fields (Info tabs, tag type dialog, unit fields), with source and the New mark; reuses `SuggestionList` (owner clarification of #636, 2026-12-13; the v2 dropdown of the Missing names page, commit `af273e84`, is a start) | `feature/templates-m2c-name-dropdown` | after #636 is merged (one feature PR at a time) | M2 merged, M1b | ~500 | open (see *As built (PR M2c)*) |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | deployed (#627, Dexie v26, release #632) |
 | H | N3 Settings › Nutrients and Effects, the item Nutrients tab, suggestions in "Add from template" | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 | 🔲 |
@@ -1068,6 +1068,44 @@ Design 9.6. Not started. Needs M1b ACTIVE and M2 merged.
 | not in the plan | the Waiting / Rejected filter is cloud only: local mode has no stored suggestions |
 | not in the plan | a failed read of the suggestions shows "Could not load the AI suggestions. The template proposals still show." The page itself still works |
 | E2E `mcp-suggestions.spec.ts` "live update in a second tab" | the page is the second tab: the member's agent sends through `/mcp` while the owner's page is open, and the page shows the suggestion with no reload (warm-up first, `stillSameDocument` after) |
+
+## PR M2c — name proposals in a dropdown on each name field, web
+
+Owner clarification of #636 (2026-12-13): "for the form inputs not in the settings > missing
+names page (e.g. in each entry's info tab), render suggestions in dropdown so that the
+suggestions won't take too much space." Web only; no server or schema change.
+
+**As built (PR M2c, 2026-12-13).**
+
+| The plan, design or brief said | What was built, and why |
+|---|---|
+| "each entity's name fields (Info tabs, tag type dialog, unit fields)" | ONE shared field holds every name: `LocalizedNameField`. It takes `proposals` (by language). An input whose language has proposals gets a dropdown under it: the app-language input, or the input in the **Other languages** fold. Covered: the item Info tab (name, package unit, measurement unit), the tag, vendor, recipe and shelf Info tabs, and the tag type edit dialog |
+| the app-language input already has a list (template names, the unit table) | the two hooks (`useTemplateSuggestions`, `useUnitSuggestions`) take `proposals` too and MERGE the app-language ones into their own list: the proposals are the first group, the search rows the second (each with a heading only when both show). The hooks hand the fold languages back as `proposals`, so the spread passes them on to the field. One combobox per input; two lists on one input would fight over the ARIA attributes and the keys |
+| the data | `lib/nameProposals.ts`: `rowNameProposals` runs `missingNames` on a catalog of ONE row (the same match, copy and unit rules as the Missing names page) and `withSuggestions` (PENDING AI suggestions only). AI first, then the template; one option names both when the texts are the same (case and outer spaces ignored). `hooks/useNameProposals.ts` reads `useNameSuggestions('pending', { skip })` and `useTemplate({ load })`; a recipe or shelf never loads the template |
+| "an EMPTY language field" | empty in the STORED row (the form's saved map: `committedNames` on tag and recipe, `saved` on vendor, `savedNames` on shelf), not the text in the input. So the list stays while the person types (the New mark needs that), and goes after a Save that filled the language |
+| "Click or Enter puts it in the field" | `useProposalCombobox` (`components/shared/NameProposals`) on the shared `useSuggestionCombobox`. The list opens on focus and on a click (an Info tab's `autoFocus` input gives no focus event on the first click), on ArrowDown, and while typing; NOT on the `autoFocus` of mount, which would push the page down before the person did anything. A pick fills ONE language (a unit proposal too, unlike a row of the unit table); the page's own Save saves it |
+| the source of each option | `NameProposalOption`: "AI: {name}" ("AI" for a gone account), "Template", or "AI: {name} · Template" (the `missingNames.source.*` texts of the Missing names page) |
+| the New mark | the same rule as the v2 dropdown (`af273e84`): the first key in the input remembers the AI suggestion there was (`id:text`); a different one later is new. Its option gets "New" (`common.nameProposals.newMark`) and a cue under the input (`common.nameProposals.newCue`) that the input names in `aria-describedby`. A pick of the AI option clears it. The typed text stays |
+| members see no dropdown | twice: `useNameProposals({ enabled: canEditCatalog })` (or `!readOnly`) sends no request and gives none, and `LocalizedNameField` ignores `proposals` on a read-only or disabled field |
+| local mode | template proposals only (`useNameSuggestions` gives `[]`) |
+| `applyNames` with `suggestionId`, or the normal Save | the normal Save (owner preference in the brief). One write path; the form saves the whole map, the description and the rest in one mutation. **Gap:** the stored PENDING suggestion is not deleted. The server's `nameSuggestions` hides a pending row whose language is filled, so nobody sees it again, but it stays in the table, counts toward the 2000 pending cap, and shows again if the name is cleared later. Only `applyNames` deletes a slot's pending row. A follow-up could make the catalog writers delete the pending rows of a slot they fill (server) |
+| a rejected template proposal | still shows: rejections are stored only from plan PR M2b |
+| the branch name `feature/templates-m2c-name-field-suggestions` | `feature/templates-m2c-name-dropdown` (the brief's name) |
+
+Left out, on purpose:
+
+| Place | Why |
+|---|---|
+| the create dialogs (Add Item, New Vendor, New Recipe, Add Shelf, Add Tag, New Tag Type, `AddNameDialog`) | a new row has no stored name, so no language is "missing" |
+| the quick edit and bulk edit dialogs (package unit) | not an entity's Info tab; the brief names the Info tabs, the tag type dialog and the item's unit fields there |
+| the Missing names page | keeps its plain list (owner clarification of #636) |
+| nutrient and effect names | no web field yet (plan PR N3) |
+
+Tests: `lib/nameProposals.test.ts` (9), `LocalizedNameField.proposals.test.tsx` (10),
+`LocalizedNameField.stories.test.tsx` (+3), `NameProposals.stories.test.tsx` (5),
+`routes/settings/household/nameProposals.cloud.test.tsx` (4: recipe, vendor, item, member;
+real Apollo). Mutations, each red: the pick, the source label, the New mark, the read-only
+rule, and the "filled language" rule of `missingNames`.
 
 ## PR L3 — drop `Item.wikidataUrl` from GraphQL (release F)
 
