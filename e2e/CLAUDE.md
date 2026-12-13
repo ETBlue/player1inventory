@@ -2051,7 +2051,8 @@ a time, and the live part warms the socket up first). A household member (`creat
 for a known name, then `addHouseholdMember` BEFORE their first request) makes a token; their
 agent sends `suggest_names` through `/mcp` while the owner's Missing names page is open.
 3 tests: the suggestion shows with no reload (`warmUpLiveSocket` with a tag type that has
-BOTH names, so the warm-up adds no line; `stillSameDocument`), Reject, the Rejected list
+BOTH names, so the warm-up adds no line; `stillSameDocument`), the New mark on the line of a
+field the owner had typed in (read through the field's accessible description) and **Use**, Reject, the Rejected list
 with the sender, Restore, Approve of an AI text and "Approve all shown" with a template
 proposal, each read back from the server (`nameSuggestions`, the catalog names); then axe
 of the Waiting and Rejected views, light and dark, at 390 px. Its first run found a real bug
