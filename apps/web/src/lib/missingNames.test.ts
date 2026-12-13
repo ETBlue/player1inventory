@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import * as template from '@/data/template'
 import {
+  catalogKindOfLine,
   type MissingNameCatalog,
   missingNameKey,
   missingNames,
+  type NameSuggestionView,
+  rejectedSuggestions,
+  withSuggestions,
 } from './missingNames'
 
 // The "Missing names" list (catalog templates design 8; plan PR T3, task
@@ -223,5 +227,102 @@ describe('missingNames', () => {
   it('lists nothing for a row with no name at all', () => {
     const rows = catalog({ items: [{ id: 'a', names: {}, name: '' }] })
     expect(missingNames(rows)).toEqual([])
+  })
+})
+
+// Phase 2 (design 9.6, plan PR M2): stored AI suggestions on the lines.
+function suggestion(over: Partial<NameSuggestionView>): NameSuggestionView {
+  return {
+    id: 's1',
+    kind: 'item',
+    targetId: 'milk',
+    field: 'names',
+    lang: 'tw',
+    text: '鮮奶',
+    by: 'Bea',
+    createdAt: '2026-12-12T00:00:00.000Z',
+    rejectedAt: null,
+    ...over,
+  }
+}
+
+describe('withSuggestions', () => {
+  // Milk misses TW (its name); Juice misses TW in its package unit only
+  const rows = catalog({
+    items: [
+      { id: 'milk', names: { en: 'Milk' } },
+      {
+        id: 'juice',
+        names: { en: 'Juice', tw: '果汁' },
+        packageUnitNames: { en: 'bottle' },
+      },
+    ],
+  })
+
+  it('puts a pending suggestion on the line of its row, field and language', () => {
+    // Given a template proposal for Milk and an AI suggestion for it
+    const lines = missingNames(rows, template)
+    const list = withSuggestions(lines, [suggestion({})])
+
+    // Then Milk's line holds both, and Juice's unit line holds neither
+    const milk = list.find((line) => line.rowId === 'milk')
+    expect(milk?.suggestion).toEqual({ id: 's1', text: '鮮奶', by: 'Bea' })
+    expect(milk?.proposal).toBe('牛奶')
+    const unit = list.find((line) => line.kind === 'unit')
+    expect(unit?.suggestion).toBeUndefined()
+  })
+
+  it('puts an item unit suggestion on the unit line, never on the item line', () => {
+    const list = withSuggestions(missingNames(rows), [
+      suggestion({
+        id: 's2',
+        targetId: 'juice',
+        field: 'packageUnitNames',
+        text: '瓶',
+      }),
+    ])
+
+    const unit = list.find((line) => line.kind === 'unit')
+    expect(unit?.suggestion?.id).toBe('s2')
+    expect(list.filter((line) => line.suggestion !== undefined)).toHaveLength(1)
+  })
+
+  it('leaves out a suggestion for the other language, or for a nutrient', () => {
+    const list = withSuggestions(missingNames(rows), [
+      // Milk's EN is filled: no line misses it
+      suggestion({ id: 'en', lang: 'en', text: 'Whole milk' }),
+      suggestion({ id: 'n', kind: 'nutrient', targetId: 'milk' }),
+    ])
+    expect(list.some((line) => line.suggestion !== undefined)).toBe(false)
+  })
+})
+
+describe('rejectedSuggestions', () => {
+  it('pairs a rejected suggestion with its line, and drops one whose language is filled', () => {
+    // Given Milk misses TW, Eggs has both names
+    const lines = missingNames(
+      catalog({
+        items: [
+          { id: 'milk', names: { en: 'Milk' } },
+          { id: 'eggs', names: { en: 'Eggs', tw: '雞蛋' } },
+        ],
+      }),
+    )
+    const rejected = [
+      suggestion({ id: 'r1', rejectedAt: '2026-12-12T10:00:00.000Z' }),
+      suggestion({ id: 'r2', targetId: 'eggs' }),
+    ]
+
+    // Then only Milk's suggestion is listed, with Milk's line
+    const list = rejectedSuggestions(lines, rejected)
+    expect(list.map((row) => row.suggestion.id)).toEqual(['r1'])
+    expect(list[0]?.line.existing).toBe('Milk')
+  })
+})
+
+describe('catalogKindOfLine', () => {
+  it('sends a unit as a field of its item', () => {
+    expect(catalogKindOfLine({ kind: 'unit' })).toBe('item')
+    expect(catalogKindOfLine({ kind: 'vendor' })).toBe('vendor')
   })
 })

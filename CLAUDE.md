@@ -209,7 +209,8 @@ person wrote counts as data too: since notes plan PR 1 the `where` asks
 `where` also asks `referenceOverrides`, `nutrients`, `effects` and `nutrientEffects` to be
 `{ none: {} }` (`ItemNutrient` hangs off items), and both purges delete those four and
 `ItemNutrient` (29 cleanup deletes; 30 since catalog templates plan PR M1 added
-`NameSuggestion`, which is NOT in the `where`: it always hangs off a catalog row).
+`NameSuggestion`, which is NOT in the `where`: it always hangs off a catalog row; 31 since
+PR M1b added `NameProposalRejection`, NOT in the `where` for the same reason).
 
 **The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
 It takes the transaction client, never the global `prisma`, and runs as the LAST step of
@@ -459,7 +460,8 @@ that row's note at every location the person has a role at, editable where they 
 participant or organizer (`apps/web/src/routes/settings/CLAUDE.md`, *The Notes tab*).
 **An unsaved note draft asks before it is lost** (gap G4, since 2026-12-12): on a Notes tab
 and in the panel, `NoteDraftGuard` (`components/notes/`) blocks route changes and the page
-close, and closing the panel asks too. Gap G1 (one `LocationNotes` request per location on
+close, and closing the panel asks too. Since 2026-12-13 a switch of the active location asks
+too (`useLocationSwitchBlocker`, checked in `ActiveLocationProvider`). Gap G1 (one `LocationNotes` request per location on
 a Notes tab) is issue #629.
 **Never customise a colour: use design
 tokens** (`apps/web/src/design-tokens/CLAUDE.md`; guarded in
@@ -520,9 +522,20 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
   (`suggestNames.writeOnly.test.ts`). It checks the role (`member`, through `tx`) and the ids
   (`requireCatalogIds`) itself and publishes `CATALOG` after the commit. A manager reviews
   with `applyNames`, `rejectNameSuggestions`, `restoreNameSuggestions`
-  (`resolvers/nameSuggestion.resolver.ts`); `applyNames` fills EMPTY languages only, through
+  (`resolvers/nameSuggestion.resolver.ts`), on the web's Missing names page (Waiting and
+  Rejected, since plan PR M2; `hooks/useNameSuggestions.ts`); `applyNames` fills EMPTY languages only, through
   `namesForWrite` / `unitNamesForWrite`. `NameSuggestion` (migration
   `20261217000000_add_name_suggestions`) is left out of `emptyHouseholdWhere` on purpose.
+  **Since plan PR M1b (owner decisions 2026-12-13, design 9.6)** a rejected suggestion stays
+  until a manager deletes it (`deleteNameSuggestions`, rejected rows only; no 30-day delete).
+  A slot (target, field, language) holds any number of rejected rows and at most ONE pending
+  row (option A; the generated column `pendingSlot`, migration
+  `20261219000000_name_suggestion_keep_rejected`; never write it). A new AI text replaces only
+  the pending row.
+  A rejected TEMPLATE proposal is a `NameProposalRejection` row (migration
+  `20261218000000_add_name_proposal_rejections`, also out of `emptyHouseholdWhere`):
+  `rejectedNameProposals` (member), `rejectNameProposals`, `restoreNameProposals` (manager).
+  `suggest_names` reads it and skips the same text (`REJECTED_BEFORE`), and never writes it.
 - **Nutrients and effects** (catalog templates plan PR N1d): `list_nutrients`, `list_effects`,
   `get_items_by_effect`, and an optional `effects` argument of `get_shopping_needs`. The
   groups (`main`, `bothWays`, hidden) come ONLY from the server's `itemsByEffect`
@@ -1006,6 +1019,17 @@ brainstorming log, the plan and the code all happen there. Branch name: a prefix
 (`feature/`, `fix/`, `refactor/`, `docs/`, `chore/`, …) plus a short kebab-case topic, for
 example `feature/cooking-expand`. GUI tool users (GitHub Desktop, VS Code) may use regular
 branches instead.
+
+**One feature PR at a time** (owner rule, 2026-12-13). Rebasing PRs that were open at the
+same time took a lot of time: nearly every feature PR edits the same status docs
+(`docs/INDEX.md`, the plan's status table, the design's gap list), and each rebase means
+the gate and E2E run again.
+
+- Start the next feature PR only after the previous one is merged, from the new `develop`.
+- A PR whose files cannot overlap may run beside another one, for example a docs-only PR,
+  or a server-only PR next to a web-only PR. Say so when you do it.
+- A PR that waits for the owner's review (screenshots) still counts as open. While it
+  waits, start only work that cannot conflict with it, or nothing.
 
 **`develop` and `main`.**
 

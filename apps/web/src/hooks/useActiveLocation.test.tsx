@@ -18,7 +18,9 @@ import {
   ACTIVE_LOCATION_STORAGE_KEY,
   ActiveLocationProvider,
   activeLocationStorageKey,
+  type LocationSwitchBlocker,
   useActiveLocation,
+  useLocationSwitchBlocker,
 } from './useActiveLocation'
 import * as dataModeHooks from './useDataMode'
 
@@ -671,5 +673,94 @@ describe('ActiveLocationProvider — the stored id is per data mode', () => {
         'loc-garage',
       ),
     )
+  })
+})
+
+// The person's own switch asks the registered blockers first (gap G4
+// follow-up, owner request 2026-12-13); the app's own fallback never does
+describe('ActiveLocationProvider — location switch blockers', () => {
+  beforeEach(async () => {
+    clearStoredActiveLocationIds()
+    await seedLocalLocations()
+    mockMode('local')
+  })
+
+  afterEach(() => {
+    clearStoredActiveLocationIds()
+  })
+
+  function renderWithBlocker(blocker: LocationSwitchBlocker) {
+    function Blocker() {
+      useLocationSwitchBlocker(blocker)
+      return null
+    }
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    return render(
+      <MockedProvider mocks={[]}>
+        <QueryClientProvider client={queryClient}>
+          <ActiveLocationProvider>
+            <Blocker />
+            <Consumer switchTo="loc-garage" />
+          </ActiveLocationProvider>
+        </QueryClientProvider>
+      </MockedProvider>,
+    )
+  }
+
+  it('user switching the location is held by a blocker until it lets the switch go', async () => {
+    // Given a blocker that takes every switch over
+    let proceed: (() => void) | undefined
+    const blocker = vi.fn((p: () => void) => {
+      proceed = p
+      return true
+    })
+    renderWithBlocker(blocker)
+    await waitFor(() =>
+      expect(screen.getByTestId('active-location-name')).toHaveTextContent(
+        'My Home',
+      ),
+    )
+
+    // When the user switches to the Garage
+    await userEvent.click(screen.getByRole('button', { name: 'switch' }))
+
+    // Then the blocker was asked, and My Home stays active
+    expect(blocker).toHaveBeenCalledTimes(1)
+    expect(activeId()).toBe(DEFAULT_LOCATION_ID)
+
+    // When the blocker lets it go (Discard), the Garage is active
+    act(() => proceed?.())
+    await waitFor(() => expect(activeId()).toBe('loc-garage'))
+  })
+
+  it('user switching the location goes at once when the blocker lets it pass', async () => {
+    // Given a blocker that takes nothing over
+    const blocker = vi.fn(() => false)
+    renderWithBlocker(blocker)
+    await waitFor(() =>
+      expect(screen.getByTestId('active-location-name')).toHaveTextContent(
+        'My Home',
+      ),
+    )
+
+    // When the user switches, it is asked and the switch happens
+    await userEvent.click(screen.getByRole('button', { name: 'switch' }))
+    expect(blocker).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(activeId()).toBe('loc-garage'))
+  })
+
+  it('user whose stored location was deleted is moved to the default without asking the blocker', async () => {
+    // Given a stored id that names no location, and a blocker that holds
+    localStorage.setItem(activeLocationStorageKey('local'), 'deleted-loc')
+    const blocker = vi.fn(() => true)
+
+    // When the provider mounts and the list loads
+    renderWithBlocker(blocker)
+
+    // Then the app moves to the default, and no blocker was asked
+    await waitFor(() => expect(activeId()).toBe(DEFAULT_LOCATION_ID))
+    expect(blocker).not.toHaveBeenCalled()
   })
 })

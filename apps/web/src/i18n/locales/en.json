@@ -841,7 +841,7 @@
       },
       "tokens": {
         "title": "Access tokens",
-        "description": "Let an AI agent read your carts and stock. It cannot change anything.",
+        "description": "Let an AI agent read your carts and stock, and suggest missing names. It cannot change anything else. A household owner or manager reviews each suggestion on the Missing names page.",
         "howToConnect": "How to connect",
         "empty": "No tokens yet.",
         "loadError": "Could not load your tokens.",
@@ -1336,7 +1336,9 @@
     },
     "proposal": "Proposal: ",
     "source": {
-      "template": "Template"
+      "template": "Template",
+      "ai": "AI: {{name}}",
+      "aiNoName": "AI"
     },
     "loadError": "Could not load the names. Try again later.",
     "noProposal": "No proposal. Type the name.",
@@ -1351,7 +1353,10 @@
       "language": "Language",
       "all": "All",
       "missingEn": "Missing EN",
-      "missingTw": "Missing TW"
+      "missingTw": "Missing TW",
+      "state": "Show",
+      "waiting": "Waiting",
+      "rejected": "Rejected"
     },
     "kinds": {
       "item": "Items",
@@ -1375,7 +1380,25 @@
     "moreLeft_one": "{{count}} more name waits. Press Approve all shown again.",
     "moreLeft_other": "{{count}} more names wait. Press Approve all shown again.",
     "count_one": "{{count}} missing name",
-    "count_other": "{{count}} missing names"
+    "count_other": "{{count}} missing names",
+    "suggestionsLoadError": "Could not load the AI suggestions. The template proposals still show.",
+    "rejectedText": "Rejected: ",
+    "sentBy": "Sent by {{name}}",
+    "sentByGone": "Sent by a deleted account",
+    "rejectedOn": "rejected on {{date}}",
+    "restore": "Restore",
+    "restoreLabel": "Restore the suggestion for the {{language}} name of {{name}}",
+    "restored": "The suggestion is back in Waiting.",
+    "rejectedEmpty": {
+      "title": "No rejected suggestions",
+      "description": "When you reject an AI suggestion, it is listed in this view. You can restore it."
+    },
+    "filledMeanwhile_one": "{{count}} name was filled by someone else in the meantime.",
+    "filledMeanwhile_other": "{{count}} names were filled by someone else in the meantime.",
+    "newMark": "New",
+    "use": "Use",
+    "useAiLabel": "Use the AI suggestion for the {{language}} name of {{name}}",
+    "useTemplateLabel": "Use the template proposal for the {{language}} name of {{name}}"
   },
   "onboarding": {
     "welcome": {

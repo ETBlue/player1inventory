@@ -111,8 +111,9 @@ main area (a list item) pushes the content down.**
   lost.", with **Cancel** and **Discard**. A link, Back, or closing or reloading the page
   asks too (the browser's own prompt for a close or reload). A draft that equals the
   saved note, or an empty one with no saved note, is not unsaved: nothing asks.
-- Switching the location closes the panel, and a draft is dropped without asking: a
-  note typed for one location is never saved at another.
+- Switching the location with an unsaved draft asks first, with the same dialog.
+  **Cancel** keeps the location and the draft; **Discard** switches, closes the panel and
+  drops the draft: a note typed for one location is never saved at another.
 - A viewer reads only, and the panel says "You can read this note, but not change it."
   The line does not show while the roles load, and not when the panel shows only
   descriptions (a description is not a note). A viewer sees a card when its place has a

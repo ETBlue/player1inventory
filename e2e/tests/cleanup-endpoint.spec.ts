@@ -25,7 +25,8 @@ import { makeGql } from '../utils/cloud'
 // `locationPreferences`, 23 since MCP plan PR 2a added `accessTokens`, 24 since
 // notes plan PR 2 added `locationNotes`, 29 since catalog templates plan PR
 // N1b added `itemNutrients`, `nutrientEffects`, `referenceOverrides`,
-// `nutrients` and `effects`, 30 since PR M1 added `nameSuggestions`). The seed
+// `nutrients` and `effects`, 30 since PR M1 added `nameSuggestions`, 31 since
+// PR M1b added `nameProposalRejections`). The seed
 // below makes the user's household on the first request (first sign-in), so
 // the three new counts — `locationMembers`, `householdMembers` and
 // `households` — are at least 1 too. The rule "never delete a household the
@@ -465,6 +466,25 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     )
     expect(suggested.added).toBe(1)
 
+    // NameProposalRejection — a rejected template name for Milk, written by
+    // the real `rejectNameProposals` (catalog templates plan PR M1b). Its
+    // delete runs before the "Item" delete, which would take it by cascade.
+    const { rejectNameProposals } = await gql<{ rejectNameProposals: number }>(
+      `mutation ($p: [NameProposalInput!]!) { rejectNameProposals(proposals: $p) }`,
+      {
+        p: [
+          {
+            kind: 'item',
+            targetId: itemId,
+            field: 'names',
+            lang: 'tw',
+            text: '鮮奶',
+          },
+        ],
+      },
+    )
+    expect(rejectNameProposals).toBe(1)
+
     // ── The seed really wrote rows ───────────────────────────────────────────
     //
     // A seed that quietly wrote nothing would leave every readback empty, so the
@@ -530,6 +550,8 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     expect(deleted.locationNotes).toBeGreaterThanOrEqual(1)
     // And for the model catalog templates plan PR M1 added (the suggestion).
     expect(deleted.nameSuggestions).toBeGreaterThanOrEqual(1)
+    // And for the model PR M1b added (the rejected template name).
+    expect(deleted.nameProposalRejections).toBeGreaterThanOrEqual(1)
 
     // ── And nothing of the user's is left ────────────────────────────────────
     const after = await gql<ReadBack>(READ_BACK, { itemId })

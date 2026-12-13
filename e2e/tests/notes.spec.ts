@@ -30,8 +30,9 @@ import { makeGql } from '../utils/cloud'
 // | Test | What it proves |
 // |---|---|
 // | 1 | a location note written on the Pantry list shows on Shopping and Cooking |
-// | 1b | a location switch closes the panel and drops the draft (review fix) |
+// | 1b | a location switch with an unsaved draft asks first: Cancel keeps the location and the draft; Discard switches, closes the panel and writes nothing (gap G4 follow-up, 2026-12-13) |
 // | 1d | closing the panel or following a link with an unsaved draft asks first; Cancel keeps it, Discard drops it (gap G4) |
+// | 1e | after Cancel on the cart page's Go back, an item opened from the cart still goes Back to the cart (gap G4 follow-up, docs/global/bugs/2026-12-13-bug-goback-after-cancel.md) |
 // | 1c | the top bar panel lies over the list (it does not move; it is inert), a long one scrolls inside the screen; the button, Escape and a click on the dimmed page close it (follow-ups after #570) |
 // | 2 | the cart note written on the cart page shows in the Pantry vendor view (L2) |
 // | 3 | the checkout keeps the cart note by default, and clears it when ticked (L11) |
@@ -319,13 +320,17 @@ test('user can save a note with Ctrl+Enter, and Enter alone adds a new line', as
     .toEqual([{ targetKey: 'location', text: 'Freezer door\nsticks' }])
 })
 
-test('user switching the location loses an unsaved draft, and nothing is written at the new location', async ({
+test('user is asked before a location switch drops an unsaved draft, and nothing is written at either location', async ({
   page,
   request,
   baseURL,
 }) => {
   const ids = await seed(page, request, baseURL)
   const notes = new NotesPanel(page)
+  const switcher = (name: string) =>
+    page.getByRole('button', {
+      name: new RegExp(`^Switch location \\(current: ${name}`),
+    })
 
   // Given a draft typed for My Home (desktop: the sidebar switcher)
   await page.goto('/')
@@ -336,15 +341,24 @@ test('user switching the location loses an unsaved draft, and nothing is written
   await card.getByRole('textbox').fill('Typed at home')
 
   // When the user switches to Cabin
-  await page
-    .getByRole('button', { name: /^Switch location \(current: My Home/ })
-    .click()
+  await switcher('My Home').click()
   await page.getByRole('menuitem', { name: /Cabin/ }).click()
-  await expect(
-    page.getByRole('button', { name: /^Switch location \(current: Cabin/ }),
-  ).toBeVisible()
 
-  // Then the panel is closed, and no note was written anywhere
+  // Then the dialog names My Home; Cancel keeps the location and the draft
+  const dialog = page.getByRole('alertdialog', { name: 'Unsaved note' })
+  await expect(dialog).toContainText('Your note at My Home is not saved.')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(switcher('My Home')).toBeVisible()
+  await expect(card.getByRole('textbox')).toHaveValue('Typed at home')
+
+  // When the user switches again and presses Discard
+  await switcher('My Home').click()
+  await page.getByRole('menuitem', { name: /Cabin/ }).click()
+  await dialog.getByRole('button', { name: 'Discard' }).click()
+
+  // Then Cabin is active, the panel is closed, and no note was written
+  await expect(switcher('Cabin')).toBeVisible()
   await expect(panel).toBeHidden()
   expect(await readNotes(page, request, baseURL, ids.CABIN)).toEqual([])
   expect(await readNotes(page, request, baseURL, ids.HOME)).toEqual([])
@@ -387,6 +401,56 @@ test('user is asked before the notes panel or a link drops an unsaved note', asy
   // (Shopping adds its sort to the URL)
   await expect(page).toHaveURL(/\/shopping(\?|$)/)
   expect(await readNotes(page, request, baseURL, ids.HOME)).toEqual([])
+})
+
+test("user who cancels the cart page's Go back on an unsaved note still gets back to the cart from an item", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+
+  // Given the Costco cart, opened in the app from the Shopping list, with a
+  // draft of the cart note
+  await page.goto('/shopping')
+  // (A cart card is a button: src/routes/shopping/index.tsx)
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /Costco/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(new RegExp(`/shopping/${COSTCO}$`))
+  const panel = await notes.open()
+  const card = notes.card(panel, 'Note for Costco at My Home')
+  await card.getByRole('button', { name: 'Add a note' }).click()
+  await card.getByRole('textbox').fill('Typed, not saved')
+
+  // When the user presses Go back, then Cancel in the dialog
+  await page.getByRole('button', { name: 'Go back' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Unsaved note' })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(new RegExp(`/shopping/${COSTCO}$`))
+
+  // And drops the draft, closes the notes, and opens Milk from the cart
+  await card.getByRole('button', { name: 'Cancel' }).click()
+  await expect(card.getByRole('textbox')).toBeHidden()
+  await notes.button().click()
+  await expect(panel).toBeHidden()
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /Notes Milk/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(new RegExp(`/items/${MILK}`))
+
+  // When the user presses Go back on the item
+  await page.getByRole('button', { name: 'Go back' }).click()
+
+  // Then the cart shows again (the page the item was opened from), not the
+  // Shopping list
+  await expect(page).toHaveURL(new RegExp(`/shopping/${COSTCO}$`))
 })
 
 test('user sees the top bar notes panel lie over the list, and closes it with the same button', async ({

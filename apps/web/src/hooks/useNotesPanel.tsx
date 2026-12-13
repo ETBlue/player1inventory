@@ -84,7 +84,8 @@ export interface NotesPanelParts {
  *   note seen.
  * - Every page visit starts closed.
  * - An unsaved draft asks before it is lost (`NoteDraftGuard`, gap G4):
- *   closing the panel, a route change, or closing the page.
+ *   closing the panel, a route change, closing the page, or a switch of the
+ *   active location.
  */
 export function useNotesPanel(
   places: NotesPlace[],
@@ -102,9 +103,10 @@ export function useNotesPanel(
   // The location the panel was opened at, or `null` while it is closed. A
   // change of the active location closes the panel and drops every draft in
   // it (review of PR 7): a draft typed for Home must never be saved at Cabin.
+  // The person's own switch asks first while a draft is unsaved
+  // (`NoteDraftGuard`'s `blockLocationSwitch`), so this close comes only
+  // after Discard, or after the app moved off a lost location.
   const [openAt, setOpenAt] = useState<string | null>(null)
-  // Known gap: this close does not ask, because a location change is not
-  // a route change the guard can block.
   if (openAt !== null && openAt !== activeLocationId) setOpenAt(null)
   const open = openAt !== null && openAt === activeLocationId
   // `noteSeen` lives in localStorage, which React does not watch: bump this
@@ -201,12 +203,14 @@ export function useNotesPanel(
           }))}
         />
         {/* Asks before a draft is lost: on a route change or a page close,
-          and when the panel is closed (the button, Escape, the backdrop) */}
+          when the panel is closed (the button, Escape, the backdrop), and
+          when the person switches the active location */}
         <NoteDraftGuard
           locations={
             drafts.keys.length > 0 ? [activeLocation?.name ?? openAt] : []
           }
           leaveRequested={closing}
+          blockLocationSwitch
           onStay={() => setClosing(false)}
           onLeave={() => {
             setClosing(false)

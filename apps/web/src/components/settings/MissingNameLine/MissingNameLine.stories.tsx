@@ -101,3 +101,50 @@ export const ReadOnly: Story = { args: { readOnly: true } }
 
 // After Reject: the proposal is gone and the field is empty.
 export const Rejected: Story = { args: { rejected: true, value: '' } }
+
+// Phase 2 (plan PR M2): an AI suggestion AND a template proposal, both as
+// visible lines with their source. The field holds the AI text, so only the
+// template line has a Use button.
+export const AiAndTemplate: Story = {
+  args: {
+    line: { ...milk, suggestion: { id: 'sug-milk', text: '鮮奶', by: 'Bea' } },
+    value: '鮮奶',
+  },
+}
+
+// The person typed their own text, then a new AI suggestion arrived: the
+// field keeps the typed text, the AI line is marked New, and both lines
+// have a Use button (neither text is in the field)
+export const NewSuggestionWhileTyping: Story = {
+  args: {
+    line: { ...milk, suggestion: { id: 'sug-milk', text: '鮮奶', by: 'Bea' } },
+    value: '牛乳',
+    newSuggestion: true,
+  },
+}
+
+// An AI suggestion with the same text as the template: one proposal, both
+// sources
+export const AiSameAsTemplate: Story = {
+  args: {
+    line: { ...milk, suggestion: { id: 'sug-milk', text: '牛奶', by: 'Bea' } },
+    value: '牛奶',
+  },
+}
+
+// An AI suggestion only, from an account that is gone
+export const AiOnlyGoneAccount: Story = {
+  args: {
+    line: {
+      key: 'recipe:curry:names',
+      kind: 'recipe',
+      rowId: 'curry',
+      field: 'names',
+      names: { tw: '咖哩飯' },
+      existing: '咖哩飯',
+      missing: 'en',
+      suggestion: { id: 'sug-curry', text: 'Curry rice', by: null },
+    },
+    value: 'Curry rice',
+  },
+}

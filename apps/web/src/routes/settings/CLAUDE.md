@@ -189,7 +189,7 @@ of the notes design is narrowed: these three Settings pages show notes too.
 | Rights | ✎ or **Add a note** for `canEditLocation(id)`; `notes.readOnly` under the card for `roleAt(id) === 'viewer'`; a location with no note and no edit right is not listed |
 | Empty | `settings.notes.none` when no row shows; `settings.notes.noLocations` when the person has no location role |
 | Save | bound to the row's location; marks the saved note seen (`markNotesSeen`); the `notes.saved` / `notes.cleared` toast. No top-bar Save. Viewing does not mark notes seen (V8) |
-| Unsaved draft (gap G4, since 2026-12-12) | `TargetNotesList`'s `onUnsavedChange` gives the route the names of the locations with a draft that differs from the saved note; the route renders `NoteDraftGuard` (`components/notes/`) with them. It blocks EVERY route change (`useBlocker`: a tab, Back, a link, the entity switcher, the browser's Back) and the page close or reload (`beforeunload`), and shows `UnsavedChangesDialog` with `notes.unsavedTitle` and `notes.unsavedOne` / `unsavedMany`, Cancel and Discard, no Save. It is NOT the layout's `useDetailLeaveGuard`: that guard covers only the tabs, Back and the switcher, and runs `goBack` (which saves the cut history) before it asks |
+| Unsaved draft (gap G4, since 2026-12-12) | `TargetNotesList`'s `onUnsavedChange` gives the route the names of the locations with a draft that differs from the saved note; the route renders `NoteDraftGuard` (`components/notes/`) with them. It blocks EVERY route change (`useBlocker`: a tab, Back, a link, the entity switcher, the browser's Back) and the page close or reload (`beforeunload`), and shows `UnsavedChangesDialog` with `notes.unsavedTitle` and `notes.unsavedOne` / `unsavedMany`, Cancel and Discard, no Save. It is NOT the layout's `useDetailLeaveGuard`: that guard covers only the tabs, Back and the switcher. Since 2026-12-13 a held Back saves no cut history until its push lands, so after Cancel a later Back works as before (`docs/global/bugs/2026-12-13-bug-goback-after-cancel.md`) |
 | Switcher | the shelf `switchTo` keeps `/notes` for every next shelf (`keepsTab`) |
 
 Tests: `components/notes/TargetNotesList/TargetNotesList.test.tsx` (local Dexie, roles through
@@ -477,14 +477,22 @@ plan PR T3 and its *As built (PR T3)*. Both modes.
 |---|---|
 | The list | `missingNames` (`lib/missingNames.ts`): items, each item's two units, tags, tag types, vendors, recipes, shelves (not the system shelf). Both directions, whatever the app language |
 | Proposals | from the template only (`useTemplate()`), matched by `templateMatchKey`; units by the one-time fill rule ("piece" and "bunch" get none). A proposal equal to the existing name is dropped, except for vendors. Nothing is stored |
-| Approve | fills ONLY the empty language, through the row's existing update hook with `newNames` (`useApproveMissingName`). "Approve all shown" saves the shown lines that have a text; at most 50 per click in cloud (`approveBatch`) |
-| Reject | hides the proposal for this visit and empties the field. The line stays |
+| AI suggestions (cloud, plan PR M2) | the stored suggestions (`useNameSuggestions('pending')`) join the lines (`withSuggestions`). The field starts with the AI text, else the template text. Every proposal is a visible line with its source ("Proposal: 鮮奶 · AI: {name}", "AI" for a gone account, "Template"; one line for the same text), so the page reads at a glance (owner clarification of #636). A proposal whose text is not in the field has a **Use** button (`missingNames.useAiLabel` / `useTemplateLabel`), also when it is the only one and the person typed something else. A suggestion that arrives live after the person typed in that field (`newSuggestion`, kept by `id:text` per line) gets a **New** badge on its line, and the field names that line in its `aria-describedby`; the field keeps the typed text. No dropdown on this page: that is for the single name fields (plan PR M2c). A member gets no field and no button: the proposals show as text lines |
+| Approve | fills ONLY the empty language (`useApproveMissingNames`). Local: the row's existing update hook with `newNames`. Cloud: ONE `applyNames` for every line, template proposals included, with `suggestionId` for a line that holds a suggestion. "Approve all shown" saves the shown lines that have a text; at most 500 per click in cloud (`approveBatch`, one call). Fills that someone else made first: "N names were filled by someone else in the meantime." |
+| Reject | hides the template proposal for this visit and empties the field; in cloud it also rejects the stored suggestion (`rejectNameSuggestions`). The line stays |
+| Waiting / Rejected (cloud) | a filter above Kind. Rejected lists the stored rejected suggestions whose language is still empty (`rejectedSuggestions`): the text, who sent it, when, and **Restore** (`restoreNameSuggestions`) for an owner or manager (`RejectedSuggestionLine`). No expiry text: since plan PR M1b a rejected suggestion is kept until someone deletes it ("Delete forever" comes with plan PR M2b) |
 | Filters | kind and language (Missing TW / Missing EN), toggle buttons with `aria-pressed`; page state, not URL state |
-| Who | a household `member` sees the list and the proposals read only, with `settings.catalogReadOnly` (only when the role is known) |
+| Who | a household `member` sees both lists and the proposals read only, with `settings.catalogReadOnly` (only when the role is known): no field, no list, no Approve, no Restore |
 | Sidebar | after Tags, with the count (`MissingNamesCount`, hidden at 0). The count reads the catalog only, never the template |
 
 Tests: `lib/missingNames.test.ts`, `hooks/useMissingNames.test.tsx`,
 `routes/settings/household/names.test.tsx` (local, real Dexie, read back; the member and the
-manager), `names.stories.test.tsx` (the cloud member through `MockedProvider`),
-`components/settings/MissingNameLine/MissingNameLine.stories.test.tsx`. E2E
-`e2e/tests/missing-names.spec.ts` (local and cloud) and two scans in `a11y.spec.ts`.
+manager), `names.cloud.test.tsx` (plan PR M2: real Apollo through `MockedProvider`; the AI
+and template proposals as lines, Use, the source label, the New mark, Approve and Approve all through `applyNames`, Reject, the
+Rejected list and Restore, the member), `names.stories.test.tsx` (the cloud member, and the
+`WithSuggestions` stories), `components/settings/MissingNameLine/MissingNameLine.stories.test.tsx`,
+`components/settings/RejectedSuggestionLine/RejectedSuggestionLine.stories.test.tsx`. Fixtures
+`src/test/nameSuggestionFixtures.ts`. E2E `e2e/tests/missing-names.spec.ts` (local and cloud),
+`e2e/tests/mcp-suggestions.spec.ts` (cloud: a suggestion sent through `/mcp` shows live,
+with a New mark on its line when the person had typed; Use; Reject, Rejected, Restore,
+Approve; axe light and dark) and two scans in `a11y.spec.ts`.

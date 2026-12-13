@@ -92,6 +92,7 @@ vi.mock('../lib/prisma.js', async () => {
     // The reference models (catalog templates plan PR N1b)
     itemNutrient: recorder('itemNutrient'),
     nameSuggestion: recorder('nameSuggestion'),
+    nameProposalRejection: recorder('nameProposalRejection'),
     nutrientEffect: recorder('nutrientEffect'),
     referenceOverride: recorder('referenceOverride'),
     nutrient: recorder('nutrient'),

@@ -79,6 +79,7 @@ export const LIVE_BATCH_MS = 300
  * | `Nutrients`, `Effects` | every nutrient and effect: built-in rows, household versions and own rows, merged (catalog templates plan PR N2) | CATALOG |
  * | `ItemNutrients`        | one item's nutrients (`item(id) { nutrients }`, plan PR N2) | CATALOG |
  * | `ItemsByEffect`        | the effect filter's groups (plan PR N2) | CATALOG |
+ * | `NameSuggestions`      | the stored name suggestions, pending and rejected (the Missing names page, plan PR M2) | CATALOG |
  *
  * Descriptions add no row: each is read by the query of its row
  * (`GetVendors`, `GetLocations`, `GetHousehold`, …), and is changed by the
@@ -205,6 +206,10 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     'Effects',
     'ItemNutrients',
     'ItemsByEffect',
+    // Name suggestions (catalog templates plan PR M2). `suggest_names`,
+    // `applyNames`, `rejectNameSuggestions` and `restoreNameSuggestions`
+    // publish household-level `CATALOG` (plan PR M1).
+    'NameSuggestions',
   ],
   // The location notes (notes plan PR 2 added the kind, PR 5 the query).
   // Only the notes queries: a note does not touch carts, stock or the

@@ -718,8 +718,8 @@ or on a generated `targetKey` column. Open question for the plan, not for the ow
 |---|---|
 | Six foreign keys, not a kind and an id | a row delete removes its suggestions by cascade; no stale rows, no cleanup job |
 | Approved rows are deleted | the name itself is the record; the activity log keeps who approved |
-| Rejected rows stay (state `rejected`) for 30 days, and are listed | `suggest_names` does not add the same text again for that target. The person sees them under the "Rejected" filter of the page and can Restore one (owner answer Q6: "where will the user see them?"). No scheduled job: every write of a household's suggestions (`suggest_names`, `rejectNameSuggestions`, `restoreNameSuggestions`, `applyNames`) first deletes that household's rejected rows older than 30 days (`rejectedAt`), in the same transaction, and the query hides them too |
-| One live row per target | a simpler page; the newest suggestion wins |
+| Rejected rows stay (state `rejected`) for 30 days, and are listed (**since 2026-12-13: until a person deletes them forever**, section 9.6) | `suggest_names` does not add the same text again for that target. The person sees them under the "Rejected" filter of the page and can Restore one (owner answer Q6: "where will the user see them?"). No scheduled job: every write of a household's suggestions (`suggest_names`, `rejectNameSuggestions`, `restoreNameSuggestions`, `applyNames`) first deletes that household's rejected rows older than 30 days (`rejectedAt`), in the same transaction, and the query hides them too |
+| One live row per target | a simpler page; the newest suggestion wins. **Since 2026-12-13 (option A, section 9.6, decision 6): one PENDING row per target, field and language, beside any number of rejected rows** |
 | Template proposals are not stored | they are computed from code; storing them would copy the template into every household |
 
 **Stale suggestions.** When someone fills the language by hand, the suggestion is not
@@ -869,11 +869,45 @@ line with both shows the AI text and the template text, and the person picks one
 and "Approve all shown" call `applyNames`. Reject calls `rejectNameSuggestions`.
 
 **Waiting and Rejected.** A filter at the top of the page: "Waiting" (the default: template
-proposals and pending suggestions) and "Rejected" (stored suggestions a manager rejected in
-the last 30 days). Each rejected line shows the text, who sent it, when it was rejected, and
-"Restore" (`restoreNameSuggestions`), which moves it back to Waiting. A line says "Rejected
-suggestions are deleted after 30 days." A template proposal is never in "Rejected": it is not
-stored. A member sees both lists, read only. The Account › Access tokens card and the public guide
+proposals and pending suggestions) and "Rejected". Each rejected line shows the text, who sent
+it (or "Template"), when it was rejected, "Restore", and for an AI suggestion "Delete
+forever". A member sees both lists, read only.
+
+**Owner decisions of 2026-12-13** (review of PR #636; they replace the 30-day rule above,
+which was the answer to Q6). Server part: plan PR M1b. Web part: plan PR M2b.
+
+| # | Decision | How it is built |
+|---|---|---|
+| 1 | A rejected AI suggestion stays under "Rejected" until a person deletes it forever. No 30-day delete. Restore stays | the 30-day delete inside every write and the 30-day filter of the `nameSuggestions` query are gone (`REJECTED_KEEP_DAYS`, `deleteOldRejected`, `rejectedStillKept` removed). The page drops the line "Rejected suggestions are deleted after 30 days." |
+| 2 | "Delete forever" for a rejected suggestion | `deleteNameSuggestions(ids: [ID!]!): Int!`, catalog `manager`. Deletes only rows in state `rejected`; a pending row, a gone id and another household's id are SKIPPED (the same rule as `rejectNameSuggestions`): the list a manager sees can be old, and a skip keeps that row instead of failing the call. At most 500 ids (`TOO_MANY_IDS`). Publishes `CATALOG` only when something was deleted. After the delete nothing remembers the text, so an agent may send it again |
+| 3 | A rejected TEMPLATE proposal is remembered: it is not proposed again until the person restores it | a new model, `NameProposalRejection` (household, one of the eight target columns with the CHECK `"NameProposalRejection_one_target"`, `field`, `lang`, `text`, `rejectedById`, `rejectedAt`; one unique key per target column on `(target, field, lang, text)`; migration `20261218000000_add_name_proposal_rejections`). Not a `NameSuggestion` row: that model keeps one row per target, field and language, so an AI suggestion would replace a stored template rejection, and the other way round. GraphQL: `rejectedNameProposals` (member), `rejectNameProposals(proposals: [NameProposalInput!]!): Int!` (manager; ids through `requireCatalogIds`, `missing: 'allow'`; text through `cleanNameText`, 1 to 100 code points, one line; answers how many were new), `restoreNameProposals(ids: [ID!]!): Int!` (manager; deletes the rows). Each publishes `CATALOG` when it changed something |
+| 4 | `suggest_names` skips a text equal to a rejected template proposal for the same target, field and language | reason `REJECTED_BEFORE`, the same as a rejected AI suggestion (case and outer spaces ignored): for the agent both mean "a person said no to this text" |
+| 5 | The 30-day wording goes everywhere | `SERVER_INSTRUCTIONS` gains one line (a rejected text is kept until a person deletes or restores it); the `suggest_names` description names both kinds of rejection; `server.test.ts` checks both |
+| 6 | **Option A** (the owner's answer to the gap found in PR #637): keep every rejected AI suggestion, plus at most ONE pending suggestion per target, field and language. A new AI text replaces only the pending row; it never replaces or removes a rejected row | migration `20261219000000_name_suggestion_keep_rejected`: the eight `(target, field, lang)` keys of M1 are dropped; a GENERATED column `pendingSlot` is TRUE while `state` is pending and NULL when rejected; two keys per target column, `(target, field, lang, pendingSlot)` (one pending row; NULLs are distinct, so rejected rows never clash) and `(target, field, lang, text)` (one row per text). `suggest_names` upserts by the pending key, so it never touches a rejected row |
+
+**The rules of option A in detail** (decision 6):
+
+| Case | Rule | Why |
+|---|---|---|
+| `suggest_names`, a text equal to ANY rejected row of the slot (AI or template) | skipped, `REJECTED_BEFORE` | each rejected row is a "no" a person gave |
+| `suggest_names`, the text of the pending row | skipped, `ALREADY_PENDING`, nothing changes | – |
+| `suggest_names`, another text | replaces the pending row, or adds one when the slot has none (`replaced` / `added`) | one pending row per slot |
+| Restore of a rejected row while the slot already has a pending row | skipped (it stays rejected, not counted); in one call only the first row of a slot is restored | restoring would drop or hide a suggestion nobody has reviewed yet. The manager rejects or approves the waiting one first, then restores. A refusal would fail the whole batch |
+| Restore of a rejected row whose language is filled now | skipped, it stays rejected | until M1b it was deleted; now only a person deletes a rejected row ("Delete forever") |
+| `applyNames` | deletes the slot's PENDING row and the row its `suggestionId` names (also a rejected row approved from the Rejected list); the slot's other rejected rows stay | the owner wants them kept until a person deletes them. They stay listed under "Rejected" with "Delete forever" |
+| The ON DELETE CASCADE of the catalog row | still takes every row of the slot | – |
+
+Why a generated column and not a partial unique index (`… WHERE state = 'pending'`): Prisma 6 has
+no syntax for a partial index, so an upsert could not name the key and `schema.prisma` would not
+say what the database does. A column the code sets could drift from `state`. A generated column
+follows `state` by itself, also for an older server in the deploy window.
+
+The household rules for `NameProposalRejection` are those of `NameSuggestion` (9.2):
+deleted by `deleteHouseholdData` and the `/e2e/cleanup` SQL (31 deletes), and left OUT of
+`emptyHouseholdWhere` on purpose, because its CHECK means it never exists without a catalog
+row, and that row already keeps the household (pinned in `invite-join.resolver.test.ts`).
+
+In local mode the web keeps template rejections in Dexie, with backups (plan PR M2b). The Account › Access tokens card and the public guide
 (`apps/design/src/content/docs/guides/mcp.mdx`) say that a token can now send name
 suggestions.
 
@@ -2180,7 +2214,7 @@ the owner*). Both were answered yes on 2026-12-10.
 | Q3 | The list of 34 | **Answered:** "the tag list looks good". It is the initial nutrient list |
 | Q4 | The store list | **Answered:** add each store's online shop and store list; add more bakeries; leave out stores with PRC funding (Shopee). See Q17 |
 | Q5 | "Add from template": stock the new items? | **Answered:** a checkbox, off by default; 0 stock with the template's target and refill level (section 7.2) |
-| Q6 | Rejected suggestions kept 30 days | **Answered:** "ok. but where will the user see them?" → a "Rejected" filter with Restore, deleted after 30 days (section 9.6). The owner then said "ok" to that |
+| Q6 | Rejected suggestions kept 30 days | **Answered:** "ok. but where will the user see them?" → a "Rejected" filter with Restore, deleted after 30 days (section 9.6). The owner then said "ok" to that. **Changed 2026-12-13** (review of PR #636): no 30 days. A rejected suggestion stays until a person deletes it forever, and a rejected template proposal is remembered too (section 9.6, decisions 1 to 5; plan PRs M1b and M2b) |
 | Q7 | A backup with an `http://` link | **Answered:** drop the link |
 | Q8 | Source links on tags | **Answered:** nutrients and effects become their own entities, with links (section 10) |
 | Q9 | One activity row per approve click | **Answered:** "ok" |
@@ -2202,6 +2236,8 @@ the owner*). Both were answered yes on 2026-12-10.
 | Q25 | 楓康's Shopee link | **Answered:** as recommended. The online-shop link stays empty; the store stays (section 6.6.0) |
 | Q26 | Links on recipes | **Answered:** as recommended. Later, in a small design of its own, kinds `source` and `video` (section 5.1) |
 | Q27 | Names in a household version | **Answered:** as recommended. Names may be replaced as display names; the built-in names stay, and the MCP gives both (section 10.2.2) |
+| Q67 | (2026-12-13, review of PR #636) How long is a rejected name kept, and is a rejected template proposal remembered? | **Answered by the owner:** a rejected AI suggestion stays until a person deletes it forever (no 30 days, Restore stays); add "Delete forever"; a rejected template proposal is stored per household, row, field, language and text and is not proposed again until restored; `suggest_names` skips such a text; remove the 30-day wording (section 9.6) |
+| Q68 | (2026-12-13, review of PR #637) A new AI text for a slot that holds a rejected row replaced that row, so the "no" was lost. Option A (keep every rejected row plus one pending row) or option B (skip every new text for a slot with a rejected row)? | **Answered by the owner: option A** (section 9.6, decision 6) |
 
 ## 16. Known gaps
 

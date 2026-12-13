@@ -7,7 +7,9 @@ import type { NameSuggestionWorld } from '../test/nameSuggestionWorld.js'
 
 // The review of name suggestions (catalog templates plan PR M1, task M1.3;
 // design 9.3 and 9.4): `nameSuggestions`, `applyNames`,
-// `rejectNameSuggestions`, `restoreNameSuggestions`.
+// `rejectNameSuggestions`, `restoreNameSuggestions`; and since plan PR M1b
+// `deleteNameSuggestions`, `rejectedNameProposals`, `rejectNameProposals`,
+// `restoreNameProposals`.
 //
 // ── THE FIXTURE ──
 //
@@ -30,7 +32,7 @@ import { prisma } from '../lib/prisma.js'
 import { householdMemberRow, householdRow } from '../test/householdRows.js'
 
 const n = (prisma as unknown as { $n: NameSuggestionWorld }).$n
-const { world, suggestions } = n
+const { world, suggestions, rejections } = n
 
 const MGR = 'user_mgr'
 const MEM = 'user_mem'
@@ -86,6 +88,16 @@ const LIST = `query L($state: NameSuggestionState) {
 }`
 const REJECT = `mutation R($ids: [ID!]!) { rejectNameSuggestions(ids: $ids) }`
 const RESTORE = `mutation S($ids: [ID!]!) { restoreNameSuggestions(ids: $ids) }`
+const DELETE = `mutation D($ids: [ID!]!) { deleteNameSuggestions(ids: $ids) }`
+const PROPOSALS = `query P { rejectedNameProposals { id kind targetId field lang text rejectedAt rejectedBy { userId isMe } } }`
+const REJECT_PROPOSALS = `mutation RP($proposals: [NameProposalInput!]!) { rejectNameProposals(proposals: $proposals) }`
+const RESTORE_PROPOSALS = `mutation SP($ids: [ID!]!) { restoreNameProposals(ids: $ids) }`
+
+async function rejectProposal(row: Record<string, unknown>) {
+  return rejections.client.create({
+    data: { householdId: 'hh_1', field: 'names', lang: 'tw', rejectedById: MGR, ...row },
+  })
+}
 
 const activity = () => world.households.state.householdActivities
 
@@ -147,6 +159,35 @@ describe('applyNames', () => {
     expect(activity()).toEqual([])
   })
 
+  it('filling a slot deletes its pending row and keeps its rejected rows (option A)', async () => {
+    // Given Milk TW: two rejected rows and a pending one; Costco TW: one pending
+    const no1 = await suggest({ itemId: 'milk', text: '奶', state: 'rejected', rejectedAt: new Date() })
+    const no2 = await suggest({ itemId: 'milk', text: '乳', state: 'rejected', rejectedAt: new Date() })
+    const yes = await suggest({ itemId: 'milk', text: '牛奶' })
+    await suggest({ vendorId: 'costco', text: '好市多' })
+    // When the manager approves the pending one, and fills Costco by hand
+    // text (no suggestionId)
+    const res = await run(APPLY, {
+      fills: [
+        { kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: '牛奶', suggestionId: yes.id },
+        { kind: 'vendor', targetId: 'costco', field: 'names', lang: 'tw', text: 'Costco 好市多' },
+      ],
+    })
+    // Then both are filled, both pending rows are gone, and the two "no"s stay
+    expect(res.data?.applyNames).toEqual({ filled: 2, skipped: [] })
+    expect(suggestions.state.rows.map((r) => r.id).sort()).toEqual([no1.id, no2.id].sort())
+  })
+
+  it('approving a REJECTED row from the Rejected list deletes that row and keeps the other rejected ones', async () => {
+    const no1 = await suggest({ itemId: 'milk', text: '奶', state: 'rejected', rejectedAt: new Date() })
+    const no2 = await suggest({ itemId: 'milk', text: '牛奶', state: 'rejected', rejectedAt: new Date() })
+    const res = await run(APPLY, {
+      fills: [{ kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: '牛奶', suggestionId: no2.id }],
+    })
+    expect(res.data?.applyNames).toEqual({ filled: 1, skipped: [] })
+    expect(suggestions.state.rows.map((r) => r.id)).toEqual([no1.id])
+  })
+
   it('skips a deleted row, and refuses an id of another household', async () => {
     const gone = await run(APPLY, { fills: [{ kind: 'item', targetId: 'nope', field: 'names', lang: 'tw', text: 'x' }] })
     expect(gone.errors).toBeUndefined()
@@ -205,13 +246,18 @@ describe('nameSuggestions', () => {
     ])
   })
 
-  it('shows rejected rows of the last 30 days only, and never another household', async () => {
+  it('shows every rejected row, also one rejected long ago, and never another household', async () => {
+    // A rejected row stays until a manager deletes it (owner decision
+    // 2026-12-13). Until plan PR M1b a row of 31 days was hidden.
     const now = Date.now()
     await suggest({ itemId: 'milk', text: '牛奶', state: 'rejected', rejectedAt: new Date(now - 29 * DAY) })
-    await suggest({ tagId: 'dairy', text: '乳製品', state: 'rejected', rejectedAt: new Date(now - 31 * DAY) })
-    await suggest({ householdId: 'hh_2', itemId: 'bread', text: '麵包' })
+    await suggest({ tagId: 'dairy', text: '乳製品', state: 'rejected', rejectedAt: new Date(now - 400 * DAY) })
+    await suggest({ householdId: 'hh_2', itemId: 'bread', text: '麵包', state: 'rejected', rejectedAt: new Date() })
     const rejected = await run(LIST, { state: 'rejected' })
-    expect((rejected.data?.nameSuggestions as { targetId: string }[]).map((r) => r.targetId)).toEqual(['milk'])
+    expect((rejected.data?.nameSuggestions as { targetId: string }[]).map((r) => r.targetId).sort()).toEqual([
+      'dairy',
+      'milk',
+    ])
     const pending = await run(LIST, {})
     expect(pending.data?.nameSuggestions).toEqual([])
   })
@@ -228,22 +274,46 @@ describe('rejectNameSuggestions and restoreNameSuggestions', () => {
     expect(suggestions.state.rows[0]).toMatchObject({ state: 'pending', rejectedAt: null })
   })
 
-  it('restore deletes a row whose language was filled in the meantime', async () => {
+  it('restore skips a row whose language was filled in the meantime, and keeps it rejected', async () => {
     const s = await suggest({ itemId: 'milk', text: '牛奶', state: 'rejected', rejectedAt: new Date() })
     const milk = n.rowOf('item', 'milk')
     if (milk) milk.names = { en: 'Milk', tw: '鮮奶' }
     const res = await run(RESTORE, { ids: [s.id] })
     expect(res.data?.restoreNameSuggestions).toBe(0)
-    expect(suggestions.state.rows).toEqual([])
+    // Only a person deletes a rejected row (owner decision 2026-12-13).
+    expect(suggestions.state.rows.map((r) => [r.id, r.state])).toEqual([[s.id, 'rejected']])
   })
 
-  it('every write deletes rejected rows older than 30 days, and keeps a 29-day one', async () => {
+  it('restore skips a row whose slot already has a pending suggestion; one per slot in one call', async () => {
+    // Given Milk TW: two rejected rows and a pending one; the tag: two rejected rows
+    const old1 = await suggest({ itemId: 'milk', text: '奶', state: 'rejected', rejectedAt: new Date() })
+    const waiting = await suggest({ itemId: 'milk', text: '牛奶' })
+    const tag1 = await suggest({ tagId: 'dairy', text: '乳製品', state: 'rejected', rejectedAt: new Date() })
+    const tag2 = await suggest({ tagId: 'dairy', text: '奶類', state: 'rejected', rejectedAt: new Date() })
+    // When the manager restores all three rejected rows
+    const res = await run(RESTORE, { ids: [old1.id, tag1.id, tag2.id] })
+    // Then Milk's stays rejected (a suggestion already waits), and only the
+    // first of the tag's two is restored
+    expect(res.errors).toBeUndefined()
+    expect(res.data?.restoreNameSuggestions).toBe(1)
+    const stateOf = (id: string) => suggestions.state.rows.find((r) => r.id === id)?.state
+    expect([stateOf(old1.id), stateOf(waiting.id), stateOf(tag1.id), stateOf(tag2.id)]).toEqual([
+      'rejected',
+      'pending',
+      'pending',
+      'rejected',
+    ])
+  })
+
+  it('no write deletes an old rejected row any more (the 30-day delete is gone)', async () => {
     const now = Date.now()
     await suggest({ itemId: 'milk', text: '牛奶', state: 'rejected', rejectedAt: new Date(now - 29 * DAY) })
     await suggest({ tagId: 'dairy', text: '乳製品', state: 'rejected', rejectedAt: new Date(now - 31 * DAY) })
-    // A reject of an id that is not there still runs the delete.
+    // Every write of M1 ran the delete first: a reject, a restore, an apply.
     await run(REJECT, { ids: ['nope'] })
-    expect(suggestions.state.rows.map((r) => r.itemId ?? r.tagId)).toEqual(['milk'])
+    await run(RESTORE, { ids: ['nope'] })
+    await run(APPLY, { fills: [{ kind: 'vendor', targetId: 'costco', field: 'names', lang: 'tw', text: '好市多' }] })
+    expect(suggestions.state.rows.map((r) => r.itemId ?? r.tagId).sort()).toEqual(['dairy', 'milk'])
   })
 
   it('household member cannot reject or restore; another household id is untouched', async () => {
@@ -260,5 +330,141 @@ describe('rejectNameSuggestions and restoreNameSuggestions', () => {
     await suggest({ itemId: 'milk', text: '牛奶' })
     n.deleteTarget('item', ['milk'])
     expect(suggestions.state.rows).toEqual([])
+  })
+})
+
+describe('deleteNameSuggestions', () => {
+  it('user can delete a rejected suggestion forever; a pending one is skipped', async () => {
+    // Given one rejected and one pending suggestion
+    const rejected = await suggest({ itemId: 'milk', text: '牛奶', state: 'rejected', rejectedAt: new Date() })
+    const pending = await suggest({ tagId: 'dairy', text: '乳製品' })
+    // When the manager deletes both ids
+    const res = await run(DELETE, { ids: [rejected.id, pending.id, 'nope'] })
+    // Then only the rejected one is gone, and the answer says one
+    expect(res.errors).toBeUndefined()
+    expect(res.data?.deleteNameSuggestions).toBe(1)
+    expect(suggestions.state.rows.map((r) => r.id)).toEqual([pending.id])
+    // And the text may be suggested again later (nothing remembers it)
+    const list = await run(LIST, { state: 'rejected' })
+    expect(list.data?.nameSuggestions).toEqual([])
+  })
+
+  it('household member cannot delete; another household id is skipped', async () => {
+    const mine = await suggest({ itemId: 'milk', text: '牛奶', state: 'rejected', rejectedAt: new Date() })
+    const other = await suggest({ householdId: 'hh_2', itemId: 'bread', text: '麵包', state: 'rejected', rejectedAt: new Date() })
+    const asMember = await run(DELETE, { ids: [mine.id] }, MEM)
+    expect(asMember.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+    const res = await run(DELETE, { ids: [other.id] })
+    expect(res.data?.deleteNameSuggestions).toBe(0)
+    expect(suggestions.state.rows).toHaveLength(2)
+  })
+
+  it('refuses more than 500 ids', async () => {
+    const res = await run(DELETE, { ids: Array.from({ length: 501 }, (_, i) => `id_${i}`) })
+    expect(res.errors?.[0]?.extensions).toMatchObject({ code: 'BAD_USER_INPUT', reason: 'TOO_MANY_IDS' })
+  })
+})
+
+describe('rejected template proposals', () => {
+  it('user can reject a template proposal, see it in the list, and restore it', async () => {
+    // When the manager rejects the template's TW name for Milk
+    const res = await run(REJECT_PROPOSALS, {
+      proposals: [{ kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: ' 牛奶 ' }],
+    })
+    // Then one row is stored, with the trimmed text and the manager
+    expect(res.errors).toBeUndefined()
+    expect(res.data?.rejectNameProposals).toBe(1)
+    expect(rejections.state.rows).toEqual([
+      expect.objectContaining({ householdId: 'hh_1', itemId: 'milk', field: 'names', lang: 'tw', text: '牛奶', rejectedById: MGR }),
+    ])
+    // And a member sees it in the list
+    const list = await run(PROPOSALS, {}, MEM)
+    expect(list.errors).toBeUndefined()
+    expect(list.data?.rejectedNameProposals).toEqual([
+      expect.objectContaining({ kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: '牛奶' }),
+    ])
+    // And it names the manager who rejected it (the type resolver is wired)
+    expect((list.data?.rejectedNameProposals as { rejectedBy: unknown }[])[0]?.rejectedBy).toMatchObject({
+      userId: MGR,
+      isMe: false,
+    })
+    // When the manager restores it, the memory is gone
+    const id = (list.data?.rejectedNameProposals as { id: string }[])[0]?.id
+    const restored = await run(RESTORE_PROPOSALS, { ids: [id] })
+    expect(restored.data?.restoreNameProposals).toBe(1)
+    expect(rejections.state.rows).toEqual([])
+  })
+
+  it('a second reject of the same text stores nothing new; another text is its own row', async () => {
+    await rejectProposal({ itemId: 'milk', text: '牛奶' })
+    const res = await run(REJECT_PROPOSALS, {
+      proposals: [
+        { kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: '牛奶' },
+        { kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: '鮮奶' },
+        { kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: '鮮奶' },
+        { kind: 'item', targetId: 'milk', field: 'packageUnitNames', lang: 'tw', text: '瓶' },
+      ],
+    })
+    expect(res.data?.rejectNameProposals).toBe(2)
+    expect(rejections.state.rows.map((r) => `${r.field}:${r.text}`).sort()).toEqual([
+      'names:牛奶',
+      'names:鮮奶',
+      'packageUnitNames:瓶',
+    ])
+  })
+
+  it('skips a row that is gone, and refuses an id of another household', async () => {
+    const gone = await run(REJECT_PROPOSALS, {
+      proposals: [{ kind: 'item', targetId: 'gone', field: 'names', lang: 'tw', text: '牛奶' }],
+    })
+    expect(gone.errors).toBeUndefined()
+    expect(gone.data?.rejectNameProposals).toBe(0)
+    const other = await run(REJECT_PROPOSALS, {
+      proposals: [{ kind: 'item', targetId: 'bread', field: 'names', lang: 'tw', text: '麵包' }],
+    })
+    expect(other.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+    expect(rejections.state.rows).toEqual([])
+  })
+
+  it('refuses a bad text, a unit field on a tag, an unknown language and more than 500', async () => {
+    const bad = async (proposal: Record<string, unknown>) =>
+      (await run(REJECT_PROPOSALS, { proposals: [{ kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: '牛奶', ...proposal }] }))
+        .errors?.[0]?.extensions?.reason
+    expect(await bad({ text: '   ' })).toBe('NAME_TEXT_INVALID')
+    expect(await bad({ text: 'a'.repeat(101) })).toBe('NAME_TEXT_INVALID')
+    expect(await bad({ text: 'two\nlines' })).toBe('NAME_TEXT_INVALID')
+    expect(await bad({ kind: 'tag', targetId: 'dairy', field: 'packageUnitNames' })).toBe('FIELD_NOT_ON_KIND')
+    expect(await bad({ lang: 'fr' })).toBe('UNKNOWN_NAME_LANGUAGE')
+    const many = await run(REJECT_PROPOSALS, {
+      proposals: Array.from({ length: 501 }, () => ({ kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: 'x' })),
+    })
+    expect(many.errors?.[0]?.extensions?.reason).toBe('TOO_MANY_PROPOSALS')
+    expect(rejections.state.rows).toEqual([])
+  })
+
+  it('household member cannot reject or restore a proposal; the list never shows another household', async () => {
+    const mine = await rejectProposal({ itemId: 'milk', text: '牛奶' })
+    await rejectProposal({ householdId: 'hh_2', itemId: 'bread', text: '麵包', rejectedById: OTTO })
+    const asMember = await run(
+      REJECT_PROPOSALS,
+      { proposals: [{ kind: 'item', targetId: 'soy', field: 'names', lang: 'en', text: 'Soy milk' }] },
+      MEM,
+    )
+    expect(asMember.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+    const restoreAsMember = await run(RESTORE_PROPOSALS, { ids: [mine.id] }, MEM)
+    expect(restoreAsMember.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+    const list = await run(PROPOSALS)
+    expect((list.data?.rejectedNameProposals as { targetId: string }[]).map((r) => r.targetId)).toEqual(['milk'])
+    // A restore by a manager of hh_1 never touches hh_2's row.
+    const otherId = rejections.state.rows.find((r) => r.householdId === 'hh_2')?.id
+    const res = await run(RESTORE_PROPOSALS, { ids: [otherId] })
+    expect(res.data?.restoreNameProposals).toBe(0)
+    expect(rejections.state.rows).toHaveLength(2)
+  })
+
+  it('a catalog row delete takes its rejected proposals (the cascade)', async () => {
+    await rejectProposal({ itemId: 'milk', text: '牛奶' })
+    n.deleteTarget('item', ['milk'])
+    expect(rejections.state.rows).toEqual([])
   })
 })
