@@ -34,34 +34,51 @@ export interface OfficialStore {
 }
 
 // The map the owner reviewed in PR #619 (2026-12-12), plus 統一超商 and 小七
-// for 7-ELEVEN (owner answer). Stores v2 dropped (家樂福, 大潤發, Watsons,
-// city'super, Jasons) are not here: 家樂福 became two stores, so there is no
-// one official name to rename to.
+// for 7-ELEVEN (owner answer), plus the combined "EN TW" spellings the
+// owner's first production run skipped as no-match (2026-12-12): one field
+// holds both names, for example "Poya 寶雅". That added three stores (MUJI,
+// DAISO, Uni-PROSPERiTY) that only have a combined spelling here. Stores
+// v2 dropped (家樂福, 大潤發, Watsons, city'super, Jasons) are not here:
+// 家樂福 became two stores, so there is no one official name to rename to.
+// A combined name with a branch note, such as "Family Mart 全家（天和鮮物）",
+// is not here either (the owner renamed that row by hand).
 export const VENDOR_RENAME_MAP: readonly OfficialStore[] = [
   {
     key: 'px-mart',
     names: { en: 'PX Mart', tw: '全聯福利中心' },
-    spellings: ['px mart', 'pxmart', '全聯', '全聯福利中心'],
+    spellings: ['px mart', 'pxmart', '全聯', '全聯福利中心', 'px mart 全聯'],
   },
   {
     key: 'costco',
     names: { en: 'Costco', tw: '好市多' },
-    spellings: ['costco', '好市多'],
+    spellings: ['costco', '好市多', 'costco 好市多'],
   },
   {
     key: 'simple-mart',
     names: { en: 'Simple Mart', tw: '美廉社' },
-    spellings: ['simple mart', 'simplemart', '美廉社'],
+    spellings: ['simple mart', 'simplemart', '美廉社', 'simple mart 美廉社'],
   },
   {
     key: 'i-mei',
     names: { en: 'I-Mei', tw: '義美' },
-    spellings: ['i-mei', 'i-mei food', 'imei', '義美', '義美食品'],
+    spellings: [
+      'i-mei',
+      'i-mei food',
+      'imei',
+      '義美',
+      '義美食品',
+      'i-mei food 義美食品',
+    ],
   },
   {
     key: 'lopia',
     names: { en: 'LOPIA', tw: 'LOPIA' },
     spellings: ['lopia'],
+  },
+  {
+    key: 'uni-prosperity',
+    names: { en: 'Uni-PROSPERiTY', tw: '樂家康' },
+    spellings: ['uni-prosperity 樂家康'],
   },
   {
     key: 'mia-cbon',
@@ -71,12 +88,12 @@ export const VENDOR_RENAME_MAP: readonly OfficialStore[] = [
   {
     key: 'poya',
     names: { en: 'POYA', tw: '寶雅' },
-    spellings: ['poya', '寶雅'],
+    spellings: ['poya', '寶雅', 'poya 寶雅'],
   },
   {
     key: 'nitori',
     names: { en: 'NITORI', tw: '宜得利家居' },
-    spellings: ['nitori', '宜得利', '宜得利家居'],
+    spellings: ['nitori', '宜得利', '宜得利家居', 'nitori 宜得利家居'],
   },
   {
     key: 'ikea',
@@ -84,9 +101,25 @@ export const VENDOR_RENAME_MAP: readonly OfficialStore[] = [
     spellings: ['ikea', '宜家', '宜家家居', 'ikea宜家家居', 'ikea 宜家家居'],
   },
   {
+    key: 'muji',
+    names: { en: 'MUJI', tw: '無印良品' },
+    spellings: ['muji 無印良品'],
+  },
+  {
+    key: 'daiso',
+    names: { en: 'DAISO', tw: '大創百貨' },
+    spellings: ['daiso 大創'],
+  },
+  {
+    // Owner answer on #623: the production row holds it in names.en
+    key: 'mr-mark',
+    names: { en: 'Mr. Mark', tw: '馬可先生' },
+    spellings: ['馬可先生烘焙坊'],
+  },
+  {
     key: 'cosmed',
     names: { en: 'COSMED', tw: '康是美' },
-    spellings: ['cosmed', '康是美'],
+    spellings: ['cosmed', '康是美', 'cosmed 康是美'],
   },
   {
     key: 'family-mart',

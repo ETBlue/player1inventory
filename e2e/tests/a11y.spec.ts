@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 import { checkA11y, getViolations, injectAxe } from 'axe-playwright'
 import { CLOUD_WEB_URL, PWA_WEB_URL } from '../constants'
 import {
@@ -330,6 +330,63 @@ test('user can view household config page without accessibility violations', asy
   await checkA11y(page, undefined, AXE_OPTIONS)
 })
 
+// "Add from template" (/settings/household/template, catalog templates plan
+// PR T2): the overview with the stock box, the item picker, the preview and
+// the summary, each scanned. Shared by the light and dark tests.
+async function scanAddFromTemplate(page: Page) {
+  await page.goto('/settings/household/template')
+  await expect(
+    page.getByRole('checkbox', { name: /Also stock them at/ }),
+  ).toBeVisible()
+  await injectAxe(page)
+  await checkA11y(page, undefined, AXE_OPTIONS)
+
+  await page.getByRole('button', { name: /sample items/i }).click()
+  await page.getByRole('checkbox', { name: 'Add Rice', exact: true }).click()
+  // The item rows show template tags as tag badges. In light mode they hit
+  // the known tag palette contrast defect (`KNOWN_TAG_BADGE_DEFECTS` in
+  // helpers/axe.ts; the onboarding picker has the same rows). So every rule
+  // runs on the whole page, and color-contrast runs without the tag badges.
+  const other = await getViolations(page, undefined, {
+    ...AXE_RUN_OPTIONS,
+    rules: { 'color-contrast': { enabled: false } },
+  })
+  expect(
+    other.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`)),
+  ).toEqual([])
+  const contrast = await getViolations(
+    page,
+    { include: [['body']], exclude: [['[class*="bg-tag-"]']] },
+    { runOnly: { type: 'rule', values: ['color-contrast'] } },
+  )
+  expect(
+    contrast.flatMap((v) =>
+      v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`),
+    ),
+  ).toEqual([])
+  await page
+    .locator('#main-content')
+    .getByRole('button', { name: 'Back', exact: true })
+    .click()
+
+  await page.getByRole('checkbox', { name: /Also stock them at/ }).click()
+  await page.getByRole('button', { name: 'Preview' }).click()
+  await expect(page.getByText('1 new item', { exact: true })).toBeVisible()
+  await checkA11y(page, undefined, AXE_OPTIONS)
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Added from the template' }),
+  ).toBeVisible()
+  await checkA11y(page, undefined, AXE_OPTIONS)
+}
+
+test('user can add from the template without accessibility violations', async ({
+  page,
+}) => {
+  await scanAddFromTemplate(page)
+})
+
 // The 👤 Account view of the desktop sidebar (UserSidebar.tsx). It has no
 // route, so it is opened by pressing the button.
 test('user can view the open account sidebar without accessibility violations', async ({
@@ -440,6 +497,44 @@ test('user can view settings vendors list without accessibility violations', asy
   // Then there should be no violations
   await checkA11y(page, undefined, AXE_OPTIONS)
 })
+
+// Settings > Missing names (/settings/household/names, catalog templates
+// plan PR T3), at phone width, light and dark. Milk has an EN name only, so
+// the page shows a line with a field, the template proposal 牛奶 and the
+// Approve and Reject buttons.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can view the missing names page without accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') {
+      await page.addInitScript(() =>
+        localStorage.setItem('theme-preference', 'dark'),
+      )
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await seedLocalFixture(page, {
+      locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+      vendors: [],
+      items: [
+        {
+          id: 'aaaaaaaa-a11e-0000-0000-000000000001',
+          name: 'Milk',
+          names: { en: 'Milk' },
+        },
+      ],
+      stocks: [],
+      shelves: [],
+      recipes: [],
+    })
+    await page.goto('/settings/household/names')
+    await expect(
+      page.getByRole('textbox', { name: 'TW name of Milk' }),
+    ).toHaveValue('牛奶')
+
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+}
 
 // Settings > Recipes list (/settings/household/recipes)
 test('user can view settings recipes list without accessibility violations', async ({
@@ -1598,6 +1693,14 @@ test.describe('dark mode a11y', () => {
 
     // Then there should be no violations
     await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  // "Add from template" in dark mode, at phone width
+  test('user can add from the template without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await scanAddFromTemplate(page)
   })
 
   // The 👤 Account view of the desktop sidebar in dark mode

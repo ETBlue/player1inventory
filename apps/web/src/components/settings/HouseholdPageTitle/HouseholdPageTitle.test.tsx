@@ -67,6 +67,7 @@ describe('HouseholdPageTitle', () => {
       'Vendors',
       'Recipes',
       'Tags',
+      'Missing names',
       'Activity',
     ])
     expect(screen.getByRole('option', { name: /Tags/ })).toHaveTextContent(

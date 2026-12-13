@@ -702,6 +702,12 @@
   "settings": {
     "catalogReadOnly": "Only a household owner or manager can add or change these.",
     "catalogReadOnlyItem": "Only a household owner or manager can change this.",
+    "notes": {
+      "heading": "Notes for {{name}}",
+      "none": "No location has a note for <name>{{name}}</name> yet.",
+      "noLocations": "Notes belong to locations. You can read the notes of the locations where you have a role.",
+      "loadError": "Could not load the note of {{location}}."
+    },
     "title": "Settings",
     "household": {
       "title": "My data",
@@ -982,7 +988,8 @@
       "tabsLabel": "Vendor sections",
       "tabs": {
         "info": "Info",
-        "items": "Items"
+        "items": "Items",
+        "notes": "Notes"
       }
     },
     "locations": {
@@ -1096,7 +1103,8 @@
       "tabs": {
         "info": "Info",
         "filters": "Filters",
-        "items": "Items"
+        "items": "Items",
+        "notes": "Notes"
       },
       "notApplicable": "Not applicable",
       "items": {
@@ -1135,7 +1143,8 @@
       "tabsLabel": "Recipe sections",
       "tabs": {
         "info": "Info",
-        "items": "Items"
+        "items": "Items",
+        "notes": "Notes"
       }
     },
     "language": {
@@ -1253,6 +1262,10 @@
       "skippedRows_other": "{{count}} rows were skipped, because they point at locations or items you cannot use.",
       "droppedLinks_one": "{{count}} link was not imported, because it is not an https:// link or has no kind.",
       "droppedLinks_other": "{{count}} links were not imported, because they are not https:// links or have no kind.",
+      "nutrientData": {
+        "unknownKeys_one": "{{count}} nutrient row was not imported, because this version of the app does not know its built-in nutrient or effect. Update the app and import the file again.",
+        "unknownKeys_other": "{{count}} nutrient rows were not imported, because this version of the app does not know their built-in nutrients or effects. Update the app and import the file again."
+      },
       "locationDialog": {
         "title": "Import into which location?",
         "description": "The rows of the file's default location go into the location you pick.",
@@ -1303,6 +1316,67 @@
       }
     }
   },
+  "missingNames": {
+    "title": "Missing names",
+    "description": "Names written in one language only",
+    "language": {
+      "en": "EN",
+      "tw": "TW"
+    },
+    "missing": "Missing {{language}}",
+    "fieldLabel": "{{language}} name of {{name}}",
+    "unitName": "{{unit}}, the {{field}} of {{item}}",
+    "unitField": {
+      "packageUnitNames": "package unit",
+      "measurementUnitNames": "measurement unit"
+    },
+    "unitOf": {
+      "packageUnitNames": "Package unit of {{item}}",
+      "measurementUnitNames": "Measurement unit of {{item}}"
+    },
+    "proposal": "Proposal: ",
+    "source": {
+      "template": "Template"
+    },
+    "loadError": "Could not load the names. Try again later.",
+    "noProposal": "No proposal. Type the name.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approveLabel": "Approve the {{language}} name of {{name}}",
+    "rejectLabel": "Reject the proposal for the {{language}} name of {{name}}",
+    "approveAll": "Approve all shown",
+    "rejectAll": "Reject all shown",
+    "filter": {
+      "kind": "Kind",
+      "language": "Language",
+      "all": "All",
+      "missingEn": "Missing EN",
+      "missingTw": "Missing TW"
+    },
+    "kinds": {
+      "item": "Items",
+      "unit": "Units",
+      "tag": "Tags",
+      "tagType": "Tag types",
+      "vendor": "Vendors",
+      "recipe": "Recipes",
+      "shelf": "Shelves"
+    },
+    "empty": {
+      "title": "No missing names",
+      "description": "Every name is written in both languages."
+    },
+    "emptyFiltered": {
+      "title": "No missing names in this filter",
+      "description": "Pick another kind or language."
+    },
+    "saved_one": "Saved {{count}} name.",
+    "saved_other": "Saved {{count}} names.",
+    "moreLeft_one": "{{count}} more name waits. Press Approve all shown again.",
+    "moreLeft_other": "{{count}} more names wait. Press Approve all shown again.",
+    "count_one": "{{count}} missing name",
+    "count_other": "{{count}} missing names"
+  },
   "onboarding": {
     "welcome": {
       "subtitle": "～Ultimate real-life asset management～",
@@ -1340,6 +1414,61 @@
       "clearFilter": "Clear filter",
       "selected_one": "{{count}} vendor selected",
       "selected_other": "{{count}} vendors selected"
+    },
+    "templateManagersOnly": "Only a household owner or manager can add items from the template.",
+    "continue": "Continue"
+  },
+  "addFromTemplate": {
+    "cardTitle": "Add from template",
+    "cardDescription": "Add common items and stores from the built-in template. Nothing you have is changed.",
+    "cardButton": "Add from template",
+    "title": "Add from template",
+    "stockBox": "Also stock them at {{location}}",
+    "stockWaiting": "Loading your locations…",
+    "stockNone": "The new items go into the catalog only. They are not stocked at any location.",
+    "preview": "Preview",
+    "previewTitle": "Preview",
+    "previewNothing": "Nothing to add. The household already has every item and store you picked.",
+    "itemsNew_one": "{{count}} new item",
+    "itemsNew_other": "{{count}} new items",
+    "itemsSkipped_one": "{{count}} picked item is already in the household and is not added again.",
+    "itemsSkipped_other": "{{count}} picked items are already in the household and are not added again.",
+    "tagsNew": "New tags",
+    "tagsMatched": "Tags the household already has",
+    "tagOfType": "{{tag}} ({{type}})",
+    "vendorsNew": "New stores",
+    "vendorsMatched": "Stores the household already has",
+    "vendorLinks": "Stores that get the template links",
+    "storesByKind": "Stores linked to each kind of item",
+    "noStore": "No store",
+    "severalMatches": "{{name}} matches more than one row in the household. The oldest one is used.",
+    "stockLine_one": "{{count}} item will be stocked at {{location}}, with nothing on hand.",
+    "stockLine_other": "{{count}} items will be stocked at {{location}}, with nothing on hand.",
+    "catalogOnly": "No item will be stocked. The new items go into the catalog only.",
+    "add": "Add",
+    "progressLabel": "Adding from the template",
+    "progress": "{{done}} of {{total}} steps done",
+    "doneTitle": "Added from the template",
+    "doneItems_one": "{{count}} item added",
+    "doneItems_other": "{{count}} items added",
+    "doneVendors_one": "{{count}} store added",
+    "doneVendors_other": "{{count}} stores added",
+    "doneLinks_one": "{{count}} store got the template links",
+    "doneLinks_other": "{{count}} stores got the template links",
+    "goToPantry": "Go to Pantry",
+    "goToStores": "Open stores",
+    "error": "Something went wrong. The rows added so far stay. Press Add again to add the rest.",
+    "managersOnly": "Only a household owner or manager can add items from the template.",
+    "alreadyAdded": "Already added",
+    "inHousehold": "In the household",
+    "links_one": "{{count}} link",
+    "links_other": "{{count}} links",
+    "shopping": {
+      "food": "Food",
+      "personal-care": "Personal care",
+      "household": "Household",
+      "ready-meal": "Ready meals",
+      "bread": "Bread"
     }
   },
   "locationSwitcher": {
@@ -1520,7 +1649,17 @@
     "hasNote": "Has a note",
     "deletedToo": "Its notes are deleted too.",
     "count": "{{count}} / 1000",
-    "tooLong": "At most 1000 characters. Please shorten it to save."
+    "tooLong": "At most 1000 characters. Please shorten it to save.",
+    "about": {
+      "heading": "About <name>{{name}}</name>",
+      "showMore": "Show more",
+      "showLess": "Show less",
+      "linksOf": "Links of {{name}}"
+    },
+    "unsavedTitle": "Unsaved note",
+    "unsavedOne": "Your note at {{location}} is not saved. If you leave, it is lost.",
+    "unsavedMany": "Your notes at {{locations}} are not saved. If you leave, they are lost.",
+    "unsavedJoin": ", "
   },
   "links": {
     "label": "Links",

@@ -175,4 +175,185 @@ describe('NotesPanel', () => {
       expect(el?.className).not.toMatch(/bg-overlay\/\d+/)
     }
   })
+
+  // The owner's order (2026-12-12): every note first, then ONE separator,
+  // then every description.
+  const HOME_ABOUT = {
+    placeName: 'My Home',
+    description: 'The kitchen and the hall.',
+  }
+  const COSTCO_ABOUT = {
+    placeName: 'Costco',
+    description: 'Bring the membership card.',
+    links: [{ url: 'https://www.costco.com.tw/', kind: 'website' }],
+  }
+
+  /** Every heading and the separator, in the order they show. */
+  function panelOrder(): string[] {
+    const region = screen.getByRole('region', { name: 'Notes' })
+    return Array.from(
+      region.querySelectorAll('h3, [data-notes-separator]'),
+    ).map((el) => (el.tagName === 'H3' ? (el.textContent ?? '') : '---'))
+  }
+
+  it('user sees both notes first, then one separator, then the location and the vendor descriptions', () => {
+    // Given a participant, two places with a note and a description each
+    render(
+      <NotesPanel
+        id="p"
+        canEdit
+        onClose={vi.fn()}
+        placement="inline"
+        entries={[
+          {
+            key: 'location',
+            kind: 'location',
+            heading: 'Note for My Home',
+            note: locationNote,
+            about: HOME_ABOUT,
+            onSave: vi.fn(async () => {}),
+          },
+          {
+            key: 'vendor:v1',
+            kind: 'vendor',
+            heading: 'Note for Costco at My Home',
+            about: COSTCO_ABOUT,
+            onSave: vi.fn(async () => {}),
+          },
+        ]}
+      />,
+    )
+
+    // Then the order is: the two notes, the separator, the two descriptions
+    expect(panelOrder()).toEqual([
+      'Note for My Home',
+      'Note for Costco at My Home',
+      '---',
+      'About My Home',
+      'About Costco',
+    ])
+    // And no description sits inside a note card
+    expect(
+      screen.getByRole('article', { name: 'Note for My Home' }),
+    ).not.toHaveTextContent('The kitchen and the hall.')
+    // And the vendor's links come with its description
+    expect(
+      screen.getByRole('region', { name: 'About Costco' }),
+    ).toContainElement(screen.getByRole('list', { name: 'Links of Costco' }))
+  })
+
+  it('user sees no separator when no place has a description', () => {
+    render(
+      <NotesPanel
+        id="p"
+        canEdit
+        onClose={vi.fn()}
+        placement="inline"
+        entries={[
+          {
+            key: 'location',
+            kind: 'location',
+            heading: 'Note for My Home',
+            note: locationNote,
+            onSave: vi.fn(async () => {}),
+          },
+        ]}
+      />,
+    )
+    // Something present first, then the absence
+    expect(
+      screen.getByRole('article', { name: 'Note for My Home' }),
+    ).toBeInTheDocument()
+    expect(document.querySelector('[data-notes-separator]')).toBeNull()
+  })
+
+  it('location viewer with no note sees only the descriptions, with no separator and no read-only line', () => {
+    // Given a viewer: no note anywhere, a description on the location and
+    // the vendor
+    render(
+      <NotesPanel
+        id="p"
+        canEdit={false}
+        showReadOnlyNote
+        onClose={vi.fn()}
+        placement="inline"
+        entries={[
+          {
+            key: 'location',
+            kind: 'location',
+            heading: 'Note for My Home',
+            about: HOME_ABOUT,
+          },
+          {
+            key: 'vendor:v1',
+            kind: 'vendor',
+            heading: 'Note for Costco at My Home',
+            about: COSTCO_ABOUT,
+          },
+        ]}
+      />,
+    )
+
+    // Then only the descriptions show, the location's first
+    expect(panelOrder()).toEqual(['About My Home', 'About Costco'])
+    // And there is no note card and no "you cannot change this note" line
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(
+      screen.queryByText('You can read this note, but not change it.'),
+    ).toBeNull()
+  })
+
+  it('location viewer sees the note, the read-only line, then the separator and the description', () => {
+    render(
+      <NotesPanel
+        id="p"
+        canEdit={false}
+        showReadOnlyNote
+        onClose={vi.fn()}
+        placement="inline"
+        entries={[
+          {
+            key: 'location',
+            kind: 'location',
+            heading: 'Note for My Home',
+            note: locationNote,
+            about: HOME_ABOUT,
+          },
+          { key: 'vendor:v1', kind: 'vendor', heading: 'Note for Costco' },
+        ]}
+      />,
+    )
+    expect(panelOrder()).toEqual(['Note for My Home', '---', 'About My Home'])
+    // The read-only line belongs to the notes: it comes before the separator
+    const line = screen.getByText('You can read this note, but not change it.')
+    const separator = document.querySelector('[data-notes-separator]')
+    if (!separator) throw new Error('no separator')
+    expect(
+      line.compareDocumentPosition(separator) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('the separator is full width and uses a design token colour', () => {
+    render(
+      <NotesPanel
+        id="p"
+        canEdit
+        onClose={vi.fn()}
+        placement="inline"
+        entries={[
+          {
+            key: 'location',
+            kind: 'location',
+            heading: 'Note for My Home',
+            about: HOME_ABOUT,
+            onSave: vi.fn(async () => {}),
+          },
+        ]}
+      />,
+    )
+    const separator = document.querySelector('[data-notes-separator]')
+    expect(separator).toHaveClass('-mx-4', 'h-px', 'bg-accessory-default')
+    expect(separator).toHaveAttribute('aria-hidden', 'true')
+  })
 })

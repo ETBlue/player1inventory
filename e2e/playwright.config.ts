@@ -211,6 +211,7 @@ const CLOUD_SPECS = [
   // Catalog names in two languages, PR 4 task D.6 (2026-11-30). Runs in local
   // too; its Dexie upgrade test is local only.
   '**/catalog-names.spec.ts',
+  '**/missing-names.spec.ts',
   // The shelf Consumable rule from the web, shelf PR B task B.7 (2026-12-03).
   // Runs in local too; its view-only location test is cloud only.
   '**/shelf-filter-consumable.spec.ts',
@@ -242,10 +243,20 @@ const CLOUD_SPECS = [
   // Location notes on Pantry, Shopping and Cooking, notes plan PR 7
   // (2026-12-09). Runs in local too; its dot and viewer tests are cloud only.
   '**/notes.spec.ts',
+  // The Notes tab of the vendor, recipe and shelf Settings pages, notes
+  // descriptions plan PR A (2026-12-12). Runs in local too; its role and
+  // live tests are cloud only.
+  '**/settings/notes-tabs.spec.ts',
   // The client version check (2026-12-10): the server refuses a level below
   // E2E_MIN_CLIENT_API_LEVEL, and the page shows the new-version screen.
   // Cloud only: local mode sends no GraphQL request.
   '**/client-too-old.spec.ts',
+  // "Add from template", catalog templates plan PR T2 (2026-12-12). Runs in
+  // local too. In cloud it sends the bulk imports with client-made ids.
+  '**/catalog-templates.spec.ts',
+  // Onboarding, since catalog templates plan PR T2 task T2.4 (issue #347):
+  // it writes through the bulk imports in cloud, with a backend read-back.
+  '**/onboarding.spec.ts',
 ]
 
 // A `NEON_SPECS` entry that is not in the list above throws here, at load, so

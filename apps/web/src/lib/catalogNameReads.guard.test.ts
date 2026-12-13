@@ -57,6 +57,8 @@ const HELPER_FILES: Record<string, string> = {
   'lib/catalogNameBackup.ts': 'the names fields of a backup row',
   'lib/deserialization.ts': 'reads `name` and `names` from the wire',
   'lib/catalogNameRows.ts': 'search, exact match and sort by every name',
+  'lib/missingNames.ts':
+    'finds the empty language; reads the old `name` and units only as the fallback of a row with no map',
 }
 
 /** Reads that are not a catalog row's name for display. */
@@ -103,6 +105,12 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   'components/notes/NoteCard/NoteCard.tsx': {
     name: 1,
     reason: 'the name of the person who wrote the note',
+  },
+  // Notes descriptions plan PR A: each Notes tab row names its location
+  'components/notes/TargetNotesList/TargetNotesList.tsx': {
+    name: 3,
+    reason:
+      'location.name, three times (the card heading, the load error, and the unsaved note dialog, gap G4): a location name, shown as stored (no names map)',
   },
   // Follow-ups after #570: a note heading names its location
   'components/notes/NoteHeading/NoteHeading.tsx': {
@@ -161,7 +169,18 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'the active location name, for texts that name the location',
   },
   'hooks/useItemSearchTailWiring.tsx': { name: 2, reason: 'location names' },
+  'hooks/useNotesPanel.tsx': {
+    name: 2,
+    reason:
+      'the active location name, as stored: the location card about block, and the unsaved note dialog (gap G4)',
+  },
   'hooks/useLocations.ts': { name: 2, reason: 'location name write' },
+  'lib/addFromTemplate.ts': {
+    name: 3,
+    unit: 2,
+    reason:
+      'template item units, and the plan rows passed on to the local writers',
+  },
   'lib/itemSettingsChange.ts': {
     name: 1,
     reason: 'the location name of a stock conversion row',
@@ -186,6 +205,7 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   'hooks/useCloudLocationId.ts': { name: 1, reason: 'error name' },
   'lib/recipeConsumables.ts': { name: 1, reason: 'error name' },
   'lib/bulkUpdateErrors.ts': { name: 3, reason: 'error names' },
+  'lib/referenceWrites.ts': { name: 1, reason: 'error name' },
   // Writers: they pass on the mirror the caller gave, or fill the maps.
   'db/index.ts': { name: 2, reason: 'the v23 upgrade fills `names`' },
   'db/operations.ts': { name: 6, reason: 'local writers write the mirror' },
@@ -194,9 +214,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     unit: 4,
     reason: 'the write hook passes on its input',
   },
-  'hooks/useOnboardingSetup.ts': {
-    unit: 2,
-    reason: 'template item units, not a stored row',
+  'hooks/useAddFromTemplate.ts': {
+    name: 1,
+    reason: 'a location name, for the stock box text',
   },
   'hooks/useRecipes.ts': {
     name: 4,

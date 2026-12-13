@@ -296,22 +296,48 @@ the panel.
   it. The notes button toggles; the panel has no close button and no heading row. The
   Cooking recipe card's panel is `inline`.
 - **Headings name the location** ("Note for Costco at My Home"), never "here".
+- **The vendor, shelf and recipe Settings pages show the same notes** in a **Notes** tab,
+  at every location the person has a role at (since 2026-12-12; L4 narrowed). See
+  `settings/CLAUDE.md`, *The Notes tab*.
 - **The Pantry "No vendor" view and the No vendor cart share `vendor:none`** (L2, L3, T13):
   both group ids go through `noteTargetOfGroup` (`@p1i/types`). Cooking has no
   "Not added to recipe" card, so `recipe:none` shows on the Pantry view only.
 - **Card marks**: the group cards (`GroupCard` `mark`, `ShelfList` `getMark`) and the cart
   cards (`VendorCartCard` `mark`) show `NoteMark` when the place has a note at THIS location
   (`useNotedTargets`). A note of another location never marks a card here (T17).
+- **Descriptions and links in the panel** (notes descriptions PR B, design
+  `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, P1 to P12; this
+  reverses notes decision D9). Each `NotesPlace` takes an optional `about` (`aboutOf(row,
+  name)`, `lib/noteAbout.ts`). **The order** (owner, 2026-12-12, design 4.4): every note
+  card first (the location note, then the vendor, shelf or recipe note; the cart note is
+  the vendor note), then ONE full-width separator (only when notes and descriptions both
+  show), then one `NoteAbout` block per place in the same order: a heading "About {name}",
+  the text folded at 3 lines with Show more, and a vendor's links as real links
+  (`LinkList`). A viewer with no note sees only the descriptions, with no separator. Every top bar panel gets its location place from
+  `useLocationNotesPlace()`, which carries the ACTIVE location's description. The cart page
+  and the Pantry vendor view pass the vendor (description and links), the shelf and recipe
+  views their row, the Cooking card its recipe. The "none" groups (`vendor:none`,
+  `shelf:none`, `recipe:none`) pass nothing (P4). Pantry, Shopping and Cooking still show
+  no description OUTSIDE the panel (list, group and cart cards are unchanged), and the
+  checkout confirm shows the cart note only (P12).
 - **Who**: `useActiveLocationRights().canEditHere` writes; a viewer reads and sees the
-  button only with a note. The panel says `notes.readOnly` only for a KNOWN viewer
-  (`isViewerHere`), never while the roles load or for a person with no role.
-- **A location switch closes the panel** and drops every draft (review of PR 7). The panel
+  button when a note OR a description or link shows (`hasAbout`, P7). The panel says
+  `notes.readOnly` only for a KNOWN viewer (`isViewerHere`) and only when a note shows
+  (a description is not a note), never while the roles load or for a person with no role.
+- **A location switch closes the panel** and drops every draft (review of PR 7), without
+  asking (a location change is not a route change). The panel
   remembers the location it was opened at (`openAt`), is keyed by it, and every save is
   bound to it, so a draft typed at Home is never saved at Cabin.
+- **An unsaved draft asks first** (gap G4, since 2026-12-12). `useNotesPanel` keeps the
+  cards whose draft differs from the saved note (`NotesPanel`'s `onDirtyChange`). Closing
+  the panel (the button, Escape, the backdrop) then opens `NoteDraftGuard`'s dialog
+  instead; a route change or a page close is blocked while the panel holds a draft. The
+  dialog names the active location.
 - **Empty and filled** (owner request 2026-12-10): `NotesButton` shows an outline
   `StickyNote` and adds "empty" to its name (`notes.buttonEmpty`, `notes.buttonForEmpty`)
   when `hasNote` is false, and a filled one (`fill-current`) when a note shows in its
-  panel. `data-note-state` is `empty` or `filled`. `NoteMark` is always the filled icon;
+  panel. `data-note-state` is `empty` or `filled`. A description or a link alone keeps the
+  icon empty and adds no dot (owner, Q4 of 2026-12-12). `NoteMark` is always the filled icon;
   a card with no note has no mark. The "new" dot is a separate mark on the corner. Design
   guide *Patterns › Notes*.
 - **The dot**: `lib/noteSeen.ts` (`notes-seen` in `localStorage`, per device). A note is
@@ -821,7 +847,7 @@ A story that mounts a cloud page must store its household as the last one
 
 Full-screen onboarding flow at `/onboarding` shown automatically to new users (empty DB).
 
-**Empty-data redirect (in `__root.tsx`):** After all three data queries resolve (`useItems`, `useTags`, `useVendors`), if all are empty and the current path is not `/onboarding`, `__root.tsx` navigates to `/onboarding`. Guard: only fires after all queries have loaded (`data !== undefined`). E2E tests that pre-populate data set `localStorage.setItem('e2e-skip-onboarding', 'true')` via `addInitScript` to bypass this redirect.
+**Empty-data redirect (in `__root.tsx`):** After all three data queries resolve (`useItems`, `useTags`, `useVendors`), if all are empty and the current path is not `/onboarding`, `__root.tsx` navigates to `/onboarding`. Guard: only fires after all queries have loaded (`data !== undefined`). E2E tests that pre-populate data set `localStorage.setItem('e2e-skip-onboarding', 'true')` via `addInitScript` to bypass this redirect. **Since catalog templates plan PR T2 it works in cloud too**: the redirect is its own component, `OnboardingRedirect`, rendered INSIDE `ActiveLocationProvider`. Until then it sat in `RootComponent`, above the provider, so `useItems()` got the `'local'` sentinel, `PantryData` stayed skipped in cloud, and a new cloud account was never redirected (`docs/global/catalog-templates/2026-12-12-bug-cloud-onboarding-redirect.md`). It is not mounted on `/settings` or below, and `shouldRedirectToOnboarding` returns `false` there: a "Clear & import" restore or a purge empties the catalog for a moment and must finish on its page.
 
 **Fullscreen page:** `isFullscreenPage` in `src/lib/layoutRules.ts` returns true for `/onboarding` on every screen size. `Layout`, `Navigation` and `Sidebar` all call it, so the bottom nav and the sidebar are hidden on this route.
 
@@ -840,11 +866,13 @@ type OnboardingStep =
 - `TemplateItemsBrowser` — tag filters, togglable search, select-all, `TemplateItemRow` list
 - `TemplateVendorsBrowser` — always-visible search, select-all, `TemplateVendorRow` list
 
-**Template data** (`src/data/template/`, template v2 since catalog templates plan PR T1a, 2026-12-11): 2 tag types, 27 tags, 125 TW pantry items (the 84 of v1, 40 new produce rows and brown rice), 47 stores with a kind and official links (design `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 6.6.1). Split by area: `tags.ts`, `vendors.ts`, `items/{produce,food,personalCare,household}.ts`, `emergencySources.ts`, `types.ts`, `tagIcons.ts`, `index.ts`. **The template loads on demand** (`lib/templateLoader.ts`: `loadTemplate()`, `useTemplate()`, `loadedTemplate()`), so it is not in the main bundle; only `tags.ts` is static. App code never imports `@/data/template` statically (`lib/templateLoader.guard.test.ts`). The onboarding browsers render no rows for the moment the chunk loads; `useOnboardingSetup` awaits `loadTemplate()`. (v1, 2026-11-29: 84 items and 19 vendors; 4 tags and 64 items added then, decisions D19 and D22.) Each row holds its own `names` map with both languages (`{ en, tw }`); the locale files hold no `template.*` keys since 2026-11-29. Every item also holds `packageUnit` and `measurementUnit` (keys of the unit table `src/data/units.ts`, typed `UnitKey`), `amountPerPackage`, `targetUnit` and `consumeAmount`. `tagKeys` is typed `TemplateTagKey`, so a typo fails `tsc`. `src/data/template/template.test.ts` checks the counts, unique keys and names, every reference, the v1 name pairs, the links, the "left out" stores, the nutrient sources and the emergency rules (plan T1a.4, T1a.7). Onboarding writes the package and measurement unit names in the onboarding language, plus `amountPerPackage`, `targetUnit`, `consumeAmount` and a target of one package (decision D25: `amountPerPackage` for a measurement item, else 1). Onboarding writes `names[language]`, and both browsers search both languages with `namesInclude`. Deferred: "Import backup" option on welcome screen. Onboarding writes store names only, not the store links: plan PR T2 replaces it with "Add from template".
+**Template data** (`src/data/template/`, template v2 since catalog templates plan PR T1a, 2026-12-11): 2 tag types, 27 tags, 125 TW pantry items (the 84 of v1, 40 new produce rows and brown rice), 47 stores with a kind and official links (design `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 6.6.1). Split by area: `tags.ts`, `vendors.ts`, `items/{produce,food,personalCare,household}.ts`, `emergencySources.ts`, `types.ts`, `tagIcons.ts`, `index.ts`. **The template loads on demand** (`lib/templateLoader.ts`: `loadTemplate()`, `useTemplate()`, `loadedTemplate()`), so it is not in the main bundle; only `tags.ts` is static. App code never imports `@/data/template` statically (`lib/templateLoader.guard.test.ts`). The onboarding browsers render no rows for the moment the chunk loads; `useOnboardingSetup` awaits `loadTemplate()`. (v1, 2026-11-29: 84 items and 19 vendors; 4 tags and 64 items added then, decisions D19 and D22.) Each row holds its own `names` map with both languages (`{ en, tw }`); the locale files hold no `template.*` keys since 2026-11-29. Every item also holds `packageUnit` and `measurementUnit` (keys of the unit table `src/data/units.ts`, typed `UnitKey`), `amountPerPackage`, `targetUnit` and `consumeAmount`. `tagKeys` is typed `TemplateTagKey`, so a typo fails `tsc`. `src/data/template/template.test.ts` checks the counts, unique keys and names, every reference, the v1 name pairs, the links, the "left out" stores, the nutrient sources and the emergency rules (plan T1a.4, T1a.7). Onboarding writes the package and measurement unit names in the onboarding language, plus `amountPerPackage`, `targetUnit`, `consumeAmount` and a target of one package (decision D25: `amountPerPackage` for a measurement item, else 1). Onboarding writes `names[language]`, and both browsers search both languages with `namesInclude`. Deferred: "Import backup" option on welcome screen.
+
+**Since catalog templates plan PR T2 onboarding runs "Add from template"** (`lib/addFromTemplate.ts`, the same plan and writer as Settings › General › Add from template), in both modes: in cloud it writes through the bulk imports (issue #347). It makes only the tags the picked items use, links each item to the picked stores of its kind, and writes the store links. The overview shows the stock box (`TemplateStockBox`), on by default, naming the active location; Confirm waits while the cloud location list loads, and the box is gone when the person has no location or may not write stock there (`useTemplateStockTarget`). A cloud household `member` sees `onboarding.templateManagersOnly` and Continue instead of the template buttons (design 7.3.1, Q23). Tests: `routes/onboarding.test.tsx`, `hooks/useOnboardingSetup.test.ts`, `hooks/useAddFromTemplate.test.tsx`.
 
 **Files:**
 - `src/routes/onboarding.tsx` — route + state machine
 - `src/routes/onboarding.stories.tsx` — Storybook stories
 - `src/data/template/` — template data (v2), loaded with `lib/templateLoader.ts`
-- `src/hooks/useOnboardingSetup.ts` — bulk-create hook (local Dexie only)
+- `src/hooks/useOnboardingSetup.ts` — the onboarding write: `planTemplateAdd` + `useRunTemplatePlan` (both modes since plan PR T2)
 - `e2e/tests/onboarding.spec.ts` — E2E tests

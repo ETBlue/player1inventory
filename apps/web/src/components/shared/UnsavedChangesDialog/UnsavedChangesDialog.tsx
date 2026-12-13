@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -27,6 +27,15 @@ interface UnsavedChangesDialogProps {
    * registered one) shows no Save button, only Cancel and Discard.
    */
   saveControl: SaveControl | null
+  /** The heading. Default "Unsaved changes" (`common.unsavedTitle`). */
+  title?: string
+  /**
+   * The text under the heading. Default `common.unsavedDescription`, which
+   * offers Save. A caller with no Save (`saveControl` null) can pass a text
+   * that does not mention it, for example the unsaved note dialog
+   * (`NoteDraftGuard`).
+   */
+  description?: ReactNode
 }
 
 /**
@@ -42,14 +51,17 @@ interface UnsavedChangesDialogProps {
  *   save. A failed save leaves the dialog open; the page has already shown
  *   its error toast.
  *
- * Used by the item page (tabs, Back, Stock location pager) and the tag,
- * vendor, recipe and shelf detail pages.
+ * Used by the item page (tabs, Back, Stock location pager), the tag,
+ * vendor, recipe and shelf detail pages, and `NoteDraftGuard` (an unsaved
+ * note on a Notes tab or in the notes panel; no Save there).
  */
 export function UnsavedChangesDialog({
   open,
   onCancel,
   onLeave,
   saveControl,
+  title,
+  description,
 }: UnsavedChangesDialogProps) {
   const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
@@ -82,10 +94,12 @@ export function UnsavedChangesDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('common.unsavedTitle')}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {title ?? t('common.unsavedTitle')}
+          </AlertDialogTitle>
         </AlertDialogHeader>
         <AlertDialogDescription>
-          {t('common.unsavedDescription')}
+          {description ?? t('common.unsavedDescription')}
         </AlertDialogDescription>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={saving}>

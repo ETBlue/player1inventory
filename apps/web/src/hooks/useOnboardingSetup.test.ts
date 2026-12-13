@@ -5,6 +5,7 @@ import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import {
+  createLocation,
   getAllItems,
   getAllTags,
   getAllTagTypes,
@@ -12,6 +13,7 @@ import {
 } from '@/db/operations'
 import i18n from '@/i18n'
 import { defined } from '@/test/narrow'
+import { DEFAULT_LOCATION_ID } from '@/types'
 import { useUpdateItem } from './useItems'
 import { useOnboardingSetup } from './useOnboardingSetup'
 
@@ -212,6 +214,64 @@ async function createdItem(name: string) {
   return { item, stock }
 }
 
+describe('useOnboardingSetup only adds what the person picked', () => {
+  it('user gets only the tags and tag types the picked items use', async () => {
+    // Given the person picks Milk only (tags Refrigerated and Drinks; Drinks
+    // sits under Food & Dining)
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({ itemKeys: ['milk'], vendorKeys: [] })
+
+    // Then the household has those three tags and their two types, and no
+    // other template tag (no Frozen, no Health & Beauty)
+    const tagNames = (await getAllTags()).map((tag) => tag.names?.en).sort()
+    expect(tagNames).toEqual(['Drinks', 'Food & Dining', 'Refrigerated'])
+    const typeNames = (await getAllTagTypes()).map((t) => t.names?.en).sort()
+    expect(typeNames).toEqual(['Category', 'Preservation'])
+  })
+
+  it('user who picks only stores gets no tag and no tag type', async () => {
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({ itemKeys: [], vendorKeys: ['costco'] })
+    expect(await getVendors()).toHaveLength(1)
+    expect(await getAllTags()).toHaveLength(0)
+    expect(await getAllTagTypes()).toHaveLength(0)
+  })
+})
+
+describe('useOnboardingSetup stock box', () => {
+  it('user gets the items stocked at the location the box names, not at the default one', async () => {
+    // Given a second location, "Garage"
+    const garage = await createLocation('Garage')
+
+    // When onboarding runs with the box on for the Garage
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({
+      itemKeys: ['milk'],
+      vendorKeys: [],
+      stockAt: garage.id,
+    })
+
+    // Then the one stock row is at the Garage
+    const rows = await db.itemStocks.toArray()
+    expect(rows.map((row) => row.locationId)).toEqual([garage.id])
+  })
+
+  it('user gets the items in the catalog only when the box is off', async () => {
+    const { result } = renderHook(() => useOnboardingSetup(), {
+      wrapper: createWrapper(),
+    })
+    await result.current.mutateAsync({ itemKeys: ['milk'], vendorKeys: [] })
+    expect(await getAllItems()).toHaveLength(1)
+    expect(await db.itemStocks.count()).toBe(0)
+  })
+})
+
 describe('useOnboardingSetup units and amounts', () => {
   it('user gets the units, amounts and a one-package target in a TW onboarding', async () => {
     // Given the onboarding language is TW
@@ -225,6 +285,7 @@ describe('useOnboardingSetup units and amounts', () => {
     await result.current.mutateAsync({
       itemKeys: ['milk', 'tofu', 'alcohol-75'],
       vendorKeys: [],
+      stockAt: DEFAULT_LOCATION_ID,
     })
 
     // Then milk has the TW unit names, its amounts, and a target of one
@@ -272,7 +333,11 @@ describe('useOnboardingSetup units and amounts', () => {
     const { result } = renderHook(() => useOnboardingSetup(), {
       wrapper: createWrapper(),
     })
-    await result.current.mutateAsync({ itemKeys: ['milk'], vendorKeys: [] })
+    await result.current.mutateAsync({
+      itemKeys: ['milk'],
+      vendorKeys: [],
+      stockAt: DEFAULT_LOCATION_ID,
+    })
 
     // Then its unit names are the EN ones
     const milk = await createdItem('Milk')

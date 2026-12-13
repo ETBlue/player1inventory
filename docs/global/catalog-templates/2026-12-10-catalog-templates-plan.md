@@ -46,17 +46,17 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | B web | L2 links, web | `feature/templates-l2-links-web` | after release A is ACTIVE on Railway | A deployed | ~800 | deployed (#610, release #617) |
 | B web | L2b links UI follow-up: two-row link layout, delete icon, vendor kind dropdown, the item test gap of L2 | `feature/templates-l2b-links-ui` | after L2 merged | L2 | ~400 | deployed (#613, `b26023a5`, release #617) |
 | B server | L1b link title, server and `@p1i/types` (owner request 2026-12-11) | `feature/templates-l1b-link-title` | `origin/develop` | L1 deployed | ~150 | deployed (#612, release #617, with L2) |
-| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | merged (#618, `c606fc03`) |
-| B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | open PR (#620) |
-| C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | open (#619), owner review of the content (Q28) |
+| B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | deployed (#618, `c606fc03`, release #621) |
+| B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | deployed (#620, release #621) |
+| C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | deployed (#619, release #621); the store rename was run on production 2026-12-12 |
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🔲 |
-| C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | 🔲 |
-| C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | 🔲 |
+| C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | open (see *As built (PR T2)*) |
+| C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | open (#626) |
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
-| H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | 🔲 |
+| H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | open (#627, Dexie v26) |
 | H | N3 Settings › Nutrients and Effects, the item Nutrients tab, suggestions in "Add from template" | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 | 🔲 |
 | H | N4 the tag conversion step | `feature/templates-n4-conversion` | after N2 | N2 | ~700 | 🔲 |
 | H | N5 the effect filter, "Both ways", evidence counts | `feature/templates-n5-effect-filter` | after N2 | N2 | ~900 | 🔲 |
@@ -741,6 +741,19 @@ gets the official name; a row matching two stores is skipped. The URL comes only
 row (`updateVendor` writes none) and no live event (open tabs refetch later). Local Dexie
 data is not covered.
 
+**Run on production, 2026-12-12.** The owner ran it on their household: 4 stores were
+renamed. Many rows were skipped as `no-match`, because the owner writes both names in ONE
+field (all in `names.tw`, the mirror `name` the same), for example `Poya 寶雅`. PR #623
+(`chore/vendor-rename-combined-names`) adds those combined spellings to the map for 10
+template stores (`PX Mart 全聯`, `I-Mei Food 義美食品`, `Nitori 宜得利家居`, `Poya 寶雅`,
+`Costco 好市多`, `Cosmed 康是美`, `Simple Mart 美廉社`, `Muji 無印良品`,
+`Uni-Prosperity 樂家康`, `Daiso 大創`), plus `馬可先生烘焙坊` for Mr. Mark (owner answer on
+#623; that row holds it in `names.en`). MUJI, DAISO, Uni-PROSPERiTY and Mr. Mark are new to
+the map. The rule did not change: a match on one language sets it to the official name, and
+the empty language is filled. A second run reports the renamed rows as `already-official`.
+Left out: names that are not template stores, and `Family Mart 全家（天和鮮物）`, which the
+owner renamed by hand on production.
+
 **Later, its own PR (Q51):** SHOWING the category icons (tags, filters, onboarding) and
 letting a person pick an icon for their own tag (the hand-picked set of 80 to 120 lucide
 icons, searchable in EN and TW) need a server field (`Tag.icon`, Dexie, backups, GraphQL).
@@ -771,7 +784,7 @@ Gate: full (i18n changes). E2E: `e2e/tests/catalog-templates.spec.ts` (local, cl
 
 Design 7, 7.3.1.
 
-- [ ] **T2.1 The function.** `lib/addFromTemplate.ts`: one input (picked items, picked
+- [x] **T2.1 The function.** `lib/addFromTemplate.ts`: one input (picked items, picked
   stores, `stockAt?: locationId`), a local path (`db/operations.ts`) and a cloud path (the
   bulk imports in the order of design 7.3, ids made on the client). Matching by
   `templateMatchKey`; tag types by the rule of 6.4; vendors with no links get the template
@@ -780,37 +793,68 @@ Design 7, 7.3.1.
   match → the "run twice, no second row" test is red; write stock when `stockAt` is absent →
   red; write a quantity other than 0 → red; stock at `DEFAULT_LOCATION_ID` instead of
   `stockAt` → red.
-- [ ] **T2.2 The page.** `routes/settings/household/template.tsx` and the card on
+- [x] **T2.2 The page.** `routes/settings/household/template.tsx` and the card on
   `/settings/household`; components in `components/template/` (pick items, pick stores, the
   stock box, the preview, the progress). Cloud: `owner` or `manager` only; the stock box only
   for `participant` or above at the active location; the box text names the location.
   Stories and story tests for each component.
-- [ ] **T2.3 Onboarding.** `hooks/useOnboardingSetup.ts` calls `addFromTemplate`. The box is
+- [x] **T2.3 Onboarding.** `hooks/useOnboardingSetup.ts` calls `addFromTemplate`. The box is
   on by default when an active location exists and the person may write stock there; the
   step waits for the cloud location list; a cloud `member` skips the template steps and sees
   `onboarding.templateManagersOnly` and "Continue" (design 7.3.1, Q23). Tests in
   `routes/onboarding.test.tsx` and `useOnboardingSetup.test.ts`. Mutation: write at the
   `'local'` sentinel in cloud → red.
-- [ ] **T2.4 Cloud E2E for onboarding (#347).** Add `e2e/tests/onboarding.spec.ts` to
+- [x] **T2.4 Cloud E2E for onboarding (#347).** Add `e2e/tests/onboarding.spec.ts` to
   `CLOUD_SPECS`, with a backend read-back. Update the root `CLAUDE.md` line "Do not add
   `onboarding.spec.ts`" (the reason is gone), and close issue #347 in the PR.
-- [ ] **T2.5 Docs.** `routes/settings/CLAUDE.md`, `i18n/CLAUDE.md` (onboarding), the design
+- [x] **T2.5 Docs.** `routes/settings/CLAUDE.md`, `i18n/CLAUDE.md` (onboarding), the design
   guide if a new pattern appears.
 - E2E: new `e2e/tests/catalog-templates.spec.ts` (local, cloud; a household with "‼️Omega-6"
   and one vendor; preview; no duplicates; box off and on; read back),
   `e2e/tests/onboarding.spec.ts` (local, cloud), `e2e/tests/a11y.spec.ts` (local).
 - Gate: full.
 
+### As built (PR T2, 2026-12-12)
+
+| Part | What was built |
+|---|---|
+| The plan (T2.1) | `lib/addFromTemplate.ts`: `planTemplateAdd(template, household, input)` is pure and gives the rows to write, with ids made on the client. The preview reads the same plan, so the preview and the write cannot differ. `templateKeysInHousehold` gives the picked items that are "Already added" and the stores that start ticked |
+| Local writer | `runTemplatePlanLocal(plan, cartLocationId)`: `createTagType`, `createTag`, `createVendor` (with links), `updateVendor` (links of a store that had none), `createItem` (stock only with `stockAt`) |
+| Cloud writer | `runTemplatePlanCloud(client, plan)`: `bulkCreateTagTypes`, `bulkCreateTags`, `bulkCreateVendors`, one `updateVendor` per store that gets links, `bulkCreateItems`, then `bulkCreateItemStocks` only with `stockAt`; at most 50 rows a call. No server change. A failed call stops the run; the rows already sent stay, and a second run matches them |
+| Existing stores get links (owner request 2026-12-12) | a picked template store that matches a household store with NO links gets the template links (`vendorLinks` in the plan; `updateVendor` in cloud, `updateVendor` in Dexie). A store with links keeps them. The household's matching stores start ticked, so they are picked unless the person unticks them |
+| The match | `templateMatchKey` on every name of both sides. A tag type with no match goes under the household type that holds the matched tags of that template type, when they are all under one type. A new tag with a parent takes the parent's type. The first match by creation date wins; the preview names a template row that matched more than one household row |
+| Hooks | `hooks/useAddFromTemplate.ts`: `useTemplateHousehold` (the four lists; `read()` reads Dexie again in local), `useTemplateStockTarget` (`waiting`, `none`, or `ready` with the location; never the `'local'` sentinel in cloud), `useRunTemplatePlan` (the writer of the mode, then the reads again) |
+| The page (T2.2) | `routes/settings/household/template.tsx`, a card on General (`AddFromTemplateCard`, owner or manager only). Steps: overview with the stock box (off), the item and store pickers (the onboarding browsers, with "Already added", "In the household" and the link count), the preview, the progress and a summary. A household `member` sees a read-only note. Components in `components/template/`: `TemplateStockBox`, `TemplatePreview`, `TemplateProgress` |
+| Onboarding (T2.3) | `useOnboardingSetup` runs the same plan and writer in both modes. The stock box is on by default and names the location; Confirm waits while the cloud location list loads. A cloud `member` sees `onboarding.templateManagersOnly` and Continue. Onboarding now makes only the tags the picked items use, links the items to the picked stores of their kind, and writes the store links |
+| Bug found (T2.4) | a new cloud account was never sent to onboarding: the redirect read `useItems()` above `ActiveLocationProvider` and got the `'local'` sentinel. Fixed (`OnboardingRedirect`, not on Settings pages). Bug doc: `2026-12-12-bug-cloud-onboarding-redirect.md` |
+| Cloud E2E (T2.4) | `onboarding.spec.ts` is in `CLOUD_SPECS` with a backend read-back (closes #347). New `catalog-templates.spec.ts` (local, cloud): an existing store with no links gets the template links, the "‼️Grains" tag is used and not copied, no duplicate after a second visit, the box off and on |
+
+**The stock target is one package, not 0.** Design 7.2 says "the template's
+`targetQuantity` and `refillThreshold` (0 when the template has none)", but the template has
+no target field. Onboarding has given one package since decision D25 of the catalog names
+design (`amountPerPackage` for a measurement item, else 1). T2 keeps D25
+(`oneTemplatePackage`) and refill 0, so onboarding does not change its stock numbers.
+
+**The pickers stayed in `components/onboarding/`.** The plan put "pick items, pick stores"
+in `components/template/`; the two onboarding browsers already did it, so they gained
+optional props instead of moving.
+
+**Five imports for one Add.** `catalog-templates.spec.ts` (cloud) counts the IMPORT activity
+rows of one Add and prints them; it fails above 5. Measured: **0**. The bulk imports record
+no activity row themselves (the backup import calls `recordImport` for that), and
+`updateVendor` records none. Design 7.3 expected one IMPORT row per import. The live events
+are still one per import call (each publishes `CATALOG` or `STOCK` in `finally`).
+
 ## PR T3 — "Missing names" page (release C)
 
 Design 8.
 
-- [ ] **T3.1 The list.** `lib/missingNames.ts`: every row with an empty language, both
+- [x] **T3.1 The list.** `lib/missingNames.ts`: every row with an empty language, both
   directions, units included; template proposals by `templateMatchKey`; the unit rule of
   `lib/catalogNameFill.ts`; a copy is dropped except for vendors. Test `missingNames.test.ts`.
   Mutations: propose for a filled language → red; keep a TW copy of the EN name on an item →
   red.
-- [ ] **T3.2 The page.** `routes/settings/household/names.tsx`, the sidebar entry with a
+- [x] **T3.2 The page.** `routes/settings/household/names.tsx`, the sidebar entry with a
   count, filters by kind and language, Approve / Reject, the bulk actions (at most 50 per
   click in cloud through the update mutations). A `member` sees it read only
   (`settings.catalogReadOnly`). Labels name the row and the language ("TW name of Milk").
@@ -819,6 +863,28 @@ Design 8.
   only in cloud), `e2e/tests/catalog-names.spec.ts` (local, cloud), `e2e/tests/a11y.spec.ts`
   (local).
 - Gate: full (i18n).
+
+### As built (PR T3, 2026-12-12)
+
+| Part | What was built |
+|---|---|
+| The list (T3.1) | `lib/missingNames.ts`: `missingNames(catalog, template?)`, one line per row and empty language (`key`, `kind`, `rowId`, `field`, `names`, `existing`, `missing`, `ownerNames` for a unit, `proposal`, `source`). Kinds in page order: item, unit, tag, tag type, vendor, recipe, shelf. The system shelf is left out (its name is a translated text). A unit with an EMPTY map is "no unit" and is not listed. A row with no name at all is not listed. Two template rows that match with different names give no proposal. Units use `catalogNameFill()`'s two lists (`unitsEnToTw`, `unitsTwToEn`). Without the template, no line has a proposal (units too), so the sidebar count never loads the template chunk. Test `missingNames.test.ts`, 10 tests |
+| Data and writes | `hooks/useMissingNames.ts`: `useMissingNames(template?)` reads the six catalog hooks; `useApproveMissingName()` sends the stored map plus the one new language through `newNames` of the existing update hook of the row (`useUpdateItem` for items and units, then tag, tag type, vendor, recipe, shelf); `approveBatch(lines, mode)` caps cloud at 50 (`CLOUD_BULK_LIMIT`). Test `useMissingNames.test.tsx` |
+| The page (T3.2) | `routes/settings/household/names.tsx`: filters (kind, language) as toggle button groups, one `h2` section per kind with a count, "Approve all shown" and "Reject all shown", a status line ("Saved 3 names."; in cloud, "N more names wait…"). One line is `components/settings/MissingNameLine`. A member gets `ReadOnlyNote` (`settings.catalogReadOnly`) and lines with the proposal as text. Labels name the row and the language ("TW name of Milk"; a unit: "TW name of bottle, the package unit of Juice") |
+| The sidebar entry | `HOUSEHOLD_SETTINGS_PAGES` gains `/settings/household/names` after Tags, in both modes, with `countsMissingNames: true`. `MissingNamesCount` (`components/settings/`) shows the count after the link in `HouseholdSidebar` and on the mobile `/settings` card (`SettingsNavCard`'s new `badge` prop). It is hidden at 0 and while loading |
+| i18n | one new top-level block, `missingNames.*` (EN and TW drafts) |
+
+**Differs from the plan or the design:**
+
+- The read-only text is the existing `settings.catalogReadOnly`, "Only a household owner or
+  manager can add or change these." The design quotes "…can change these.", which is no
+  existing key. The plan names the key, so the key won.
+- "Approve all shown" saves only the shown lines that have a text (the proposal, or what the
+  person typed). A line with an empty field stays.
+- Reject hides the proposal and empties the field; the line stays, because the name is still
+  missing. Reject shows only on a line with a proposal.
+- Local mode has no cap: all shown lines are saved in one click, one write each.
+- Nutrients and effects are not listed yet: the web has no nutrient data until plan PR N2.
 
 ## PR M1 — name suggestions, server (release D)
 
@@ -921,21 +987,78 @@ Design 5.3 S3.
 
 Design 10.13, 10.14 (backups).
 
-- [ ] **N2.1 Dexie.** The next free version: the five tables of design 10.13; no upgrade
+- [x] **N2.1 Dexie.** The next free version: the five tables of design 10.13; no upgrade
   function; `on('populate')` unchanged; cascades in `db/operations.ts`. Tests in
   `operations.test.ts`. Mutation: deleting an item keeps its `itemNutrients` → red.
-- [ ] **N2.2 Local writers.** The local twins of N1c (overrides, own rows, item links,
+- [x] **N2.2 Local writers.** The local twins of N1c (overrides, own rows, item links,
   conversion in one `rw` transaction), using `effectiveReference` from `packages/types`.
   Tests mirror the server tests by name.
-- [ ] **N2.3 Hooks.** `useNutrients`, `useEffects`, `useItemNutrients`,
+- [x] **N2.3 Hooks.** `useNutrients`, `useEffects`, `useItemNutrients`,
   `useReferenceOverride`, `useConvertTags`, `useItemsByEffect`, both modes (like
   `useLocationNotes`). Documents in `apollo/operations/nutrients.graphql`. `QUERIES_BY_KIND`:
   `Nutrients`, `Effects`, `ItemsByEffect` under `CATALOG`.
-- [ ] **N2.4 Backups.** Five keys; built-in rows never written; an unknown built-in key
+- [x] **N2.4 Backups.** Five keys; built-in rows never written; an unknown built-in key
   skipped and counted. Tests in `exportData.test.ts`, `importData.test.ts`.
 - E2E: `e2e/tests/settings/import-export-local.spec.ts` (local),
   `e2e/tests/settings/import-export-cloud.spec.ts` (cloud).
 - Gate: full.
+
+**As built (PR N2, 2026-12-12).** Where the code differs from the tasks and the design:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| N2.1 "the next free version" | **Dexie v26.** No open PR added a version (checked #624, #625 and the T3 branch on 2026-12-12) |
+| design 10.13 `nutrientEffects`: `id, nutrientRef, effectRef` | also a unique `&[nutrientRef+effectRef]`: the cloud rule "one link per nutrient and effect", and `setNutrientEffect` reads by it |
+| design 10.5 (Prisma): a key column and an id column per end | Dexie stores a REF (`b:<key>` or `h:<id>`) per end of a link and an item nutrient: no CHECK constraint in Dexie, and a ref cannot hold both. `getLocalReference` turns refs into the pairs `effectiveReference` reads. The own nutrient keeps `parentKey` / `parentId`, as the design table says |
+| N2.1 "cascades in `db/operations.ts`" | the item cascade is in `deleteItem` (`operations.ts`); the nutrient and effect cascades live with their writers in `db/referenceOperations.ts`. Tests: `db/operations.reference.test.ts` (26), not `operations.test.ts` |
+| N2.2 "the local twins of N1c" | the twins of N1c-1 and of `convertTagsToNutrients`. **`mergeNutrients` and `mergeTags` have no local twin and no hook**: no N2 task names them; N4 can add them when its conversion step needs them. The rules are in `lib/referenceWrites.ts` (`referenceOverrideForLocalWrite`, `ReferenceWriteError` with the server's reasons) |
+| N2.3 hooks list | the eight hooks of the plan, plus `useOwnReferenceWrites()` (own rows and links) and `useSetItemNutrients()`. The cloud writes go through `useApolloClient().mutate`; one answer shape in both modes (`lib/referenceView.ts`). `ItemNutrients` is a new query (`item(id) { nutrients }`); it is in `QUERIES_BY_KIND.CATALOG` with the three the plan names |
+| N2.3 `useItemsByEffect` | selects only the item ids and the counted links: no `locationId` and no stock. N5 joins the ids to the lists it already reads, and may add the location |
+| N2.4 "an unknown built-in key skipped and counted" | counted on the import card too, like the dropped links: `settings.import.nutrientData.unknownKeys` (EN and TW). The count is read from the file (`countUnknownReferenceKeys`), the same in both modes |
+| N2.4 (not in the plan) | a cloud backup is rebuilt from the merged reads (`Nutrients`, `Effects`, a new `AllItemNutrients`): the server sends no version id and no `baseRev`. A household version gets a NEW id on each export (an id is global on the server, so a fixed one would make another household's import `FORBIDDEN`), and `baseRev` is the built-in rev, or one less when `builtInChangedSince`, so the mark comes back after a restore |
+| N2.4 (not in the plan) | a cloud restore sends the four row lists in ONE `bulk…NutrientData` call and the item nutrients in batches of 50, after every other bulk pass; they are not in `ENTITY_SPECS`, because `ImportCountsInput` has no nutrient key (no server change in this PR). So the import's activity row does not count nutrient rows |
+| N1d notes "N2 may select `Item.nutrients` on a list" | not done: no screen needs it yet. `useItemsByEffect` asks the server, and the export reads `AllItemNutrients` once |
+| plan *What the design may have got wrong*: "measure the reference chunk in N2"; "load it lazily, as the template" | measured 2026-12-12: the reference sources are 64,350 bytes (18,808 gzipped; an upper bound, comments included), over the design's "under 30 KB". They are now in the MAIN chunk (`index-*.js`, 1,912 kB, 563 kB gzipped): the backup import (`KNOWN_KEYS`), `lib/referenceWrites.ts` and the hooks import them statically through `@/types`. **Not loaded lazily yet** (a known gap): a lazy load needs every local reader to await the data, which is best done with N3, the first screen that reads it |
+
+**The owner's review of #627 (2026-12-12).** The owner's words: "I want the built-in
+template of items, tags, nutrient, effects separated from user's own data. The built-in ones
+should not be added to user's data until user adds them to user's household. For a nutrient
+not linked to any item in user's household, it should be excluded from user's backup,
+because the backup and restore feature is for user's inventory data, not for system built-in
+data."
+
+| Rule | What was true, or what changed |
+|---|---|
+| built-in nutrients, effects and links never enter the household's data until a person adds them | already true in both modes: they are code (`@p1i/types`), and no Dexie upgrade, `on('populate')`, read or import writes one; the server has no table for them. Now pinned by `db/upgradeV26.test.ts` (a fresh database, a read) |
+| built-in template ITEMS enter only through onboarding and Add Item (a person picks them) | true. Onboarding (`useOnboardingSetup`) creates only the items and stores the person picked; Add Item creates one item per Create |
+| built-in template TAGS | **not true today, and not changed in this PR**: onboarding's template setup creates EVERY template tag type and tag (2 + all `templateTags`), even those no picked item uses. This is the onboarding of before plan PR T2; T2 replaces it with "Add from template" and should create only the tags the picked items use (and their parents and types). Add Item's template pick already creates only the tags the person keeps on |
+| the backup writes a nutrient-side row only when an item uses it | **reversed the next day** (below) |
+
+**The owner's corrected backup rule (2026-12-13).** The owner's words: "an own nutrient I
+created, or a built-in one I edited, should be included in the backup. sorry for the wrong
+direction earlier". So the backup holds **everything the household made, and nothing that
+is only built in**: every own nutrient, own effect and own link, every household version of
+a built-in nutrient, effect or link, and every item nutrient, whether or not an item uses
+it. A built-in row the household never edited is never written. A restore brings all of
+these back. The `onlyUsedByItems` filter of 2026-12-12 was removed from both exports; the
+tests that prove built-in data is never copied into the household's data
+(`db/upgradeV26.test.ts`) stay.
+
+**The built-in data in the main chunk: not moved behind a lazy load in this PR.** It is
+reached through `@/types`, which re-exports all of `@p1i/types` (`export * from
+'./reference'`). Rollup cannot put a module that is in the static import graph into its own
+chunk, even when only a dynamic `import()` uses its values, so a lazy load needs either a
+separate entry of `@p1i/types` for the data (the server imports it from the same barrel) or
+every web reader of `BUILT_IN_REFERENCE` behind an `await` (the local writers' key checks,
+`KNOWN_KEYS` of the backup, `countUnknownReferenceKeys` on the import card). Left for N3,
+the first screen that reads the data.
+
+Notes for PRs N3 to N5:
+
+- The hooks are not used by any screen yet. `src/test/setup.ts` stubs the four query hooks.
+- `getItemNutrients` sorts by `nutrientRef`; neither mode keeps the order a list was saved in.
+- `importCheck` does not know the nutrient models: another household's own nutrient id in a
+  file refuses the nutrient call (`FORBIDDEN`) AFTER the other rows were written.
 
 ## PR N3 — Settings pages, item tab, suggestions (release H)
 

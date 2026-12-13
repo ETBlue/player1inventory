@@ -161,6 +161,13 @@ sends a map that came in with the update").
 **`useCreateVendor` with a map mirrors the EN name first.** No caller passes a map yet. Since
 PR 4 no screen shows the mirror, so this only matters to an old bundle.
 
+**The Missing names page** (catalog templates plan PR T3): `useMissingNames(template?)`
+(`hooks/useMissingNames.ts`) reads the six catalog hooks and runs `missingNames`; pass the
+template only for proposals (the sidebar count passes none). `useApproveMissingName()`
+sends the STORED map plus the one new language in `newNames`, the one case where a stored
+map is sent on purpose: the person approves exactly that map. `approveBatch` caps a cloud
+"Approve all shown" at 50.
+
 **Showing, searching and sorting names** (catalog names PR 4, tasks D.1 to D.5). Never read
 `row.name`, `item.packageUnit` or `item.measurementUnit` for a screen. The guard
 `lib/catalogNameReads.guard.test.ts` (decision D11) counts every such read in app code and
@@ -268,9 +275,18 @@ builders in `src/test/cloudFixtures.ts` carry `links: []`).
   note seen, and a toast says `notes.saved` / `notes.cleared`. The panel keeps the location
   it was opened at (`openAt`): a change of the active location closes it and drops the
   drafts, and every save goes to `openAt`, never to a later active location. The button
-  toggles: a second press closes the panel. `options.placement` (`overlay`, the default, for a
+  toggles: a second press closes the panel. With an unsaved draft (gap G4, since
+  2026-12-12) a close asks first: the panel holds a `NoteDraftGuard`, which also blocks a
+  route change and the page close. `options.placement` (`overlay`, the default, for a
   top bar; `inline` for a list item) is passed to `NotesPanel` (since 2026-12-09, follow-ups
-  after #570). `NotesPlaces` is the same as
+  after #570). **A place may carry `about`** (notes descriptions PR B, design
+  `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, P1 to P9): the
+  place's description and a vendor's links, built by the page with `aboutOf(row, name)`
+  (`lib/noteAbout.ts`) from the row it already reads; the hook reads no catalog row itself.
+  A viewer gets the button when a note OR an `about` with content shows (`hasAbout`); the
+  filled icon and the dot still follow notes only (P8). **`useLocationNotesPlace()`** (same
+  file) is the location place of every top bar panel: the heading and the ACTIVE
+  location's description (`useActiveLocation().activeLocation`). `NotesPlaces` is the same as
   a render-prop component, for a list (the Cooking recipe cards). `useNotedTargets()` gives
   `(target) => boolean` for the card marks, from the active location only.
 - `useNotesDeletedWith(target)` (`useNotesDeletedWith.ts`, gap G7 closed 2026-12-09) - does
@@ -296,6 +312,56 @@ builders in `src/test/cloudFixtures.ts` carry `links: []`).
   Pantry, Shopping or Cooking page must stub `useLocationNotesQuery` and
   `useSetLocationNoteMutation` (`routes/shopping/index.cloud.test.tsx`,
   `routes/cooking.cloud.test.tsx`).
+
+**Add from template** (catalog templates plan PR T2; `useAddFromTemplate.ts`). The rules are
+in `lib/addFromTemplate.ts` (`planTemplateAdd`, `runTemplatePlanLocal`,
+`runTemplatePlanCloud`). `useTemplateHousehold()` gives the four lists to match against
+(`catalog`, `undefined` while one loads) and `read()` (local: Dexie read again; cloud: the
+loaded lists). `useTemplateStockTarget()` gives `waiting` (the cloud list loads, or the
+active id is still the `'local'` sentinel), `none` (no location, or not `participant` or
+above there) or `ready` with the location id and name. `useRunTemplatePlan()` runs the
+writer of the mode, then reads again: every active Apollo query in cloud (also after a
+failure, so a second run matches the rows already sent), every TanStack query in local.
+Used by the Settings page and `useOnboardingSetup`. Tests `useAddFromTemplate.test.tsx`,
+`lib/addFromTemplate.test.ts`, `lib/addFromTemplate.cloud.test.ts`.
+
+**Nutrients and effects** (catalog templates plan PR N2, task N2.3; design
+`docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 10.2, 10.7, 10.11,
+10.13). `useNutrients.ts`. Built like `useLocationNotes`: ONE answer shape in both modes
+(`lib/referenceView.ts`: `NutrientView`, `EffectView`, `NutrientEffectView`,
+`ItemNutrientView`, `ItemsByEffectView`) and one error class per refusal.
+
+| Hook | Cloud | Local (TanStack key) |
+|---|---|---|
+| `useNutrients()` | `Nutrients` | `['reference']`: `getLocalReference()` (`effectiveReference` over the v26 stores) |
+| `useEffects()` | `Effects` | `['reference']` (the same read) |
+| `useItemNutrients(itemId)` | `ItemNutrients` (`item(id) { nutrients }`); an item the answer does not hold reads as `[]` | `['itemNutrients', itemId]`, sorted by `nutrientRef` |
+| `useItemsByEffect(picks)` | `ItemsByEffect` (only item ids; no `locationId` or stock yet) | `['itemsByEffect', picks]`: `effectGroupsOf` over every item, the server's pure function |
+| `useReferenceOverride()` → `setOverride(kind, key, fields)`, `keep`, `restore` | the three mutations | `setReferenceOverride`, `keepReferenceOverride`, `restoreReference` |
+| `useOwnReferenceWrites()` → create, update, delete of own nutrients and effects, `setNutrientEffect`, `removeNutrientEffect` | the eight mutations | the eight local writers |
+| `useSetItemNutrients()` → `setItemNutrients(itemId, list)` | `SetItemNutrients` | `setItemNutrients` |
+| `useConvertTags()` → `convert(rows)` | `ConvertTagsToNutrients` | `convertTagsToNutrients` (one `rw` transaction) |
+
+- Reads: `cache-and-network` and the usual `isLoading` / `isError` pair. All four queries are
+  in `QUERIES_BY_KIND.CATALOG`: every nutrient write publishes `CATALOG`.
+- Names in a write are a map; the hooks send pairs (`toNamePairs`). A field left out of an
+  update keeps the stored value (`definedKeys`); the update and delete calls take the own
+  ref `h:<id>` or the plain id.
+- After a cloud write the hook reads the four queries again by name (`refetchAfterWrite`; a
+  failed read does not reject); `useConvertTags` reads every ACTIVE query (it changes tags
+  and items too). After a local write it invalidates `['reference']`, `['itemNutrients']`,
+  `['itemsByEffect']`; the conversion invalidates every key. `isPending` covers the read.
+- **One error class per refusal** (`referenceWriteError`, `lib/referenceWrites.ts`): a
+  `BAD_USER_INPUT` whose `extensions.reason` is one of `REFERENCE_WRITE_REASONS`
+  (`NAME_REQUIRED`, `REFERENCE_KEY_UNKNOWN`, `BUILT_IN_LINK_EXISTS`, `PARENT_CYCLE`, …)
+  rejects as `ReferenceWriteError` with that `reason`, the class the local writers throw.
+  `FORBIDDEN` and a network error pass as they are. Local also throws `TextTooLongError`
+  and `LinksInvalidError` (the forms check first).
+- The writes go through `useApolloClient().mutate`, not generated mutation hooks, so only the
+  four query hooks are stubbed in `src/test/setup.ts`.
+- Tests: `useNutrients.test.tsx` (local), `useNutrients.cloud.test.tsx` (`MockedProvider`).
+- No screen uses them yet: plan PRs N3 (Settings pages, item tab), N4 (the conversion step)
+  and N5 (the effect filter) do.
 
 **Unsaved-changes Save:**
 - `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout` (the settings detail layouts) - `isDirty` / `registerDirtyState`, `saveControl` / `registerSaveControl`, and since 2026-12-07 (issue #540) `saveSlot` / `setSaveSlot`: the top bar element the Info tab portals its Save into, the same pair as `useItemLayout`. See `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*.

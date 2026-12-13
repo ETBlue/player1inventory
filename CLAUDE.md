@@ -82,7 +82,7 @@ Components never access the database directly — they use Query hooks from `src
 
 ## Local Database & Dexie Schema
 
-> See `apps/web/src/db/CLAUDE.md` — schema versioning rules (forward-only, add a version rather than editing one, fresh DBs never run upgrade functions so `on('populate')` must seed too), the v14 `locations` / v15 `Item`+`ItemStock` / v16 global-stock-settings / v18 `Location.isDefault` / v24 `locationNotes` and item `description` migrations, the Item/ItemStock join (configuration on `Item`, per-location state on `ItemStock`), and the cascades (the note cascades since v24).
+> See `apps/web/src/db/CLAUDE.md` — schema versioning rules (forward-only, add a version rather than editing one, fresh DBs never run upgrade functions so `on('populate')` must seed too), the v14 `locations` / v15 `Item`+`ItemStock` / v16 global-stock-settings / v18 `Location.isDefault` / v24 `locationNotes` and item `description` migrations, the v26 nutrient and effect stores, the Item/ItemStock join (configuration on `Item`, per-location state on `ItemStock`), and the cascades (the note cascades since v24).
 
 ## Living Spec Site
 
@@ -376,6 +376,21 @@ All six PRs are deployed (the last ones in release #476).
   dropped, another household's id refuses the call (`requireOwnRowOrUnclaimed`). They write
   no activity row (`recordImport` does). Tests use `referenceWorld`, which since N1c-2 also
   holds `Tag` and `ItemTag` (`referenceFake`).
+- **Nutrients and effects on the web** (plan PR N2; no screen uses them yet, PRs N3 to N5
+  do). Dexie v26 adds the five stores, the local writers are the twins of N1c
+  (`db/referenceOperations.ts`, `apps/web/src/db/CLAUDE.md`, *v26*), and every local read
+  merges through the same `effectiveReference`. The hooks (`hooks/useNutrients.ts`,
+  `apps/web/src/hooks/CLAUDE.md`, *Nutrients and effects*) give one shape in both modes and
+  reject a refusal as `ReferenceWriteError` in both. `Nutrients`, `Effects`, `ItemNutrients`
+  and `ItemsByEffect` are in `QUERIES_BY_KIND.CATALOG`. Backups carry five keys
+  (`lib/nutrientBackup.ts`): **everything the household made** (every own nutrient,
+  effect and link, every household version, every item nutrient, also those no item uses)
+  and **never a built-in row** it did not edit (owner rule, 2026-12-13; the rule of
+  2026-12-12, "only what the items use", was reversed). A built-in key this app does not know is skipped and counted on the import
+  card, a cloud restore sends the rows to
+  `bulkCreateNutrientData` / `bulkUpsertNutrientData` after the other rows. A cloud backup
+  is rebuilt from the merged reads: a household version gets a new id on each export, and
+  `baseRev` is the built-in rev (one less when `builtInChangedSince`).
 
 ## Notes (cloud)
 
@@ -424,7 +439,9 @@ descriptions) keeps the stored one on `replace`. Notes go through the location r
 Info tabs of item, vendor, recipe, shelf and tag, the tag type edit dialog. The page's own
 Save sends it in the same mutation, only when it changed; over 1000 characters Save is off.
 The Settings lists show it as a muted line (`DescriptionLine`). Pantry, Shopping and Cooking
-show no description (D9). The item form field is `description` (it was `note`). Details:
+show descriptions only inside the notes panel (D9 reversed 2026-12-12, notes descriptions
+PR B: after the notes, one separator, then each place's description, a vendor's links
+too; a description alone does not fill the notes icon). The item form field is `description` (it was `note`). Details:
 `apps/web/src/routes/settings/CLAUDE.md`, *Descriptions*.
 
 **Web (notes PR 7).** The notes panel on Pantry, Shopping and Cooking (`components/notes/`,
@@ -436,7 +453,15 @@ opened from the top bar lies OVER the page (the page behind is dimmed and inert)
 opened from a list item (a Cooking recipe card) pushes the content down; the notes button
 toggles; note headings name the location. **Never write "here" or "this location" in a text:
 name the location** (design guide *Voice & Tone › Copy Guidelines*; guarded in
-`apps/web/src/i18n/locales/locales.test.ts`). **Never customise a colour: use design
+`apps/web/src/i18n/locales/locales.test.ts`). **Since 2026-12-12 the vendor, recipe and
+shelf Settings pages have a Notes tab** (`TargetNotesList`, notes descriptions plan PR A):
+that row's note at every location the person has a role at, editable where they are a
+participant or organizer (`apps/web/src/routes/settings/CLAUDE.md`, *The Notes tab*).
+**An unsaved note draft asks before it is lost** (gap G4, since 2026-12-12): on a Notes tab
+and in the panel, `NoteDraftGuard` (`components/notes/`) blocks route changes and the page
+close, and closing the panel asks too. Gap G1 (one `LocationNotes` request per location on
+a Notes tab) is issue #629.
+**Never customise a colour: use design
 tokens** (`apps/web/src/design-tokens/CLAUDE.md`; guarded in
 `apps/web/src/lib/colorTokens.guard.test.ts`).
 
@@ -1203,10 +1228,10 @@ awk '/^const CLOUD_SPECS = \[/,/^\]/' e2e/playwright.config.ts \
 find e2e/tests -name '*.spec.ts' | wc -l              # every spec file
 ```
 
-- The 4 files outside the cloud list are `a11y.spec.ts`, `pwa-offline.spec.ts`,
-  `settings/import-export-local.spec.ts` and `onboarding.spec.ts`. **Do not add
-  `onboarding.spec.ts`** (issue #347: it writes to Dexie in both modes, so it would pass in
-  cloud while reaching no resolver).
+- The 3 files outside the cloud list are `a11y.spec.ts`, `pwa-offline.spec.ts` and
+  `settings/import-export-local.spec.ts`. `onboarding.spec.ts` joined the list in catalog
+  templates plan PR T2 (issue #347): onboarding now runs "Add from template", which writes
+  through the bulk imports in cloud, and the spec reads every write back from the backend.
 - Two people in one cloud household: `addHouseholdMember` (`e2e/helpers/cloudUsers.ts`),
   called BEFORE the member sends any request (else 409). Two browsers:
   `newUserContext(browser, userId)` (`e2e/helpers/userContext.ts`). GraphQL as another user:

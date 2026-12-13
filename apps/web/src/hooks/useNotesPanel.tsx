@@ -8,8 +8,18 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import {
+  NoteDraftGuard,
+  useUnsavedDrafts,
+} from '@/components/notes/NoteDraftGuard'
+import { NoteHeading } from '@/components/notes/NoteHeading'
 import { NotesButton } from '@/components/notes/NotesButton'
 import { NotesPanel } from '@/components/notes/NotesPanel'
+import {
+  aboutOf,
+  hasAboutContent,
+  type NoteAboutContent,
+} from '@/lib/noteAbout'
 import { isNoteUnseen, markNotesSeen } from '@/lib/noteSeen'
 import { type NoteTarget, noteTargetKey } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
@@ -25,6 +35,12 @@ export interface NotesPlace {
   target: NoteTarget
   /** The card heading (`NoteHeading`). */
   heading: ReactNode
+  /**
+   * The place's description and, for a vendor, its links (notes
+   * descriptions design P1 to P4, P9). The page fills it from the row it
+   * already reads (`aboutOf(row, name)`); none for a "none" group.
+   */
+  about?: NoteAboutContent | undefined
 }
 
 export interface NotesPanelOptions {
@@ -44,7 +60,7 @@ export interface NotesPanelOptions {
 }
 
 export interface NotesPanelParts {
-  /** The notes button, or `null` (a viewer with no note here). */
+  /** The notes button, or `null` (a viewer with nothing to read). */
   button: ReactNode
   /** The open panel, or `null` while it is closed. */
   panel: ReactNode
@@ -58,26 +74,37 @@ export interface NotesPanelParts {
  * - The places are listed in order: the location note first.
  * - Who: `useActiveLocationRights().canEditHere` (participant or organizer;
  *   local mode: always) writes; a viewer reads, and sees the button only when
- *   one of these places has a note.
+ *   one of these places has a note, a description or a link (`hasAbout`,
+ *   notes descriptions design P7).
+ * - The filled icon and the dot are about NOTES only (P8, owner Q4): a
+ *   description has no author and no time.
  * - The dot: a shown note this device has not shown since it changed
  *   (`lib/noteSeen.ts`). Opening the panel marks the shown notes seen, also
  *   when one changes while it is open (a live update); a save marks the saved
  *   note seen.
  * - Every page visit starts closed.
+ * - An unsaved draft asks before it is lost (`NoteDraftGuard`, gap G4):
+ *   closing the panel, a route change, or closing the page.
  */
 export function useNotesPanel(
   places: NotesPlace[],
   options: NotesPanelOptions = {},
 ): NotesPanelParts {
   const { t } = useTranslation()
-  const { activeLocationId } = useActiveLocation()
+  const { activeLocationId, activeLocation } = useActiveLocation()
   const { canEditHere, isViewerHere } = useActiveLocationRights()
   const { data: notes } = useLocationNotes(activeLocationId || undefined)
   const { setNote } = useSetLocationNote()
+  // The cards with an unsaved draft (by target key), and whether the person
+  // asked to close the panel while one was open (gap G4)
+  const drafts = useUnsavedDrafts()
+  const [closing, setClosing] = useState(false)
   // The location the panel was opened at, or `null` while it is closed. A
   // change of the active location closes the panel and drops every draft in
   // it (review of PR 7): a draft typed for Home must never be saved at Cabin.
   const [openAt, setOpenAt] = useState<string | null>(null)
+  // Known gap: this close does not ask, because a location change is not
+  // a route change the guard can block.
   if (openAt !== null && openAt !== activeLocationId) setOpenAt(null)
   const open = openAt !== null && openAt === activeLocationId
   // `noteSeen` lives in localStorage, which React does not watch: bump this
@@ -94,6 +121,7 @@ export function useNotesPanel(
     .map((e) => e.note)
     .filter((n): n is PlaceNote => n !== undefined)
   const isNew = shown.some((n) => isNoteUnseen(activeLocationId, n))
+  const hasAbout = places.some((place) => hasAboutContent(place.about))
   // One string for "which note versions are shown", for the effect below
   const shownSignature = entries
     .map((e) => (e.note ? `${e.key}@${e.note.updatedAt.toISOString()}` : ''))
@@ -108,6 +136,12 @@ export function useNotesPanel(
 
   // `locationId` is the location the panel was opened at, fixed when the
   // card renders, never the active location at the time of the click
+  // Closing drops every open draft: with an unsaved one, ask first
+  const requestClose = () => {
+    if (drafts.keys.length > 0) setClosing(true)
+    else setOpenAt(null)
+  }
+
   const saveFor =
     (locationId: string, target: NoteTarget) =>
     async (text: string, baseUpdatedAt: Date | null) => {
@@ -129,10 +163,11 @@ export function useNotesPanel(
       ref={buttonRef}
       canEdit={canEditHere}
       hasNote={shown.length > 0}
+      hasAbout={hasAbout}
       isNew={isNew && !open}
       expanded={open}
       controlsId={panelId}
-      onClick={() => setOpenAt(open ? null : activeLocationId)}
+      onClick={() => (open ? requestClose() : setOpenAt(activeLocationId))}
       {...(options.size ? { size: options.size } : {})}
       {...(options.placeName !== undefined
         ? { placeName: options.placeName }
@@ -142,28 +177,60 @@ export function useNotesPanel(
 
   const panel =
     open && openAt !== null ? (
-      <NotesPanel
-        // A new location is a new panel: no card keeps an old draft
-        key={openAt}
-        id={panelId}
-        canEdit={canEditHere}
-        // The read-only line only for a KNOWN viewer, never while the roles
-        // load or for a person with no role here
-        showReadOnlyNote={isViewerHere}
-        returnFocusRef={buttonRef}
-        onClose={() => setOpenAt(null)}
-        {...(options.title !== undefined ? { title: options.title } : {})}
-        {...(options.placement ? { placement: options.placement } : {})}
-        entries={entries.map((e) => ({
-          key: e.key,
-          heading: e.place.heading,
-          note: e.note,
-          onSave: saveFor(openAt, e.place.target),
-        }))}
-      />
+      <>
+        <NotesPanel
+          // A new location is a new panel: no card keeps an old draft
+          key={openAt}
+          id={panelId}
+          canEdit={canEditHere}
+          // The read-only line only for a KNOWN viewer, never while the roles
+          // load or for a person with no role here
+          showReadOnlyNote={isViewerHere}
+          returnFocusRef={buttonRef}
+          onClose={requestClose}
+          onDirtyChange={drafts.report}
+          {...(options.title !== undefined ? { title: options.title } : {})}
+          {...(options.placement ? { placement: options.placement } : {})}
+          entries={entries.map((e) => ({
+            key: e.key,
+            heading: e.place.heading,
+            note: e.note,
+            kind: e.place.target.kind,
+            about: e.place.about,
+            onSave: saveFor(openAt, e.place.target),
+          }))}
+        />
+        {/* Asks before a draft is lost: on a route change or a page close,
+          and when the panel is closed (the button, Escape, the backdrop) */}
+        <NoteDraftGuard
+          locations={
+            drafts.keys.length > 0 ? [activeLocation?.name ?? openAt] : []
+          }
+          leaveRequested={closing}
+          onStay={() => setClosing(false)}
+          onLeave={() => {
+            setClosing(false)
+            setOpenAt(null)
+          }}
+        />
+      </>
     ) : null
 
   return { button, panel, open }
+}
+
+/**
+ * The location place every top bar panel lists first: the heading "Note for
+ * {location}" and the ACTIVE location's description (notes descriptions
+ * design P2, owner Q3). The location name is shown as stored.
+ */
+export function useLocationNotesPlace(): NotesPlace {
+  const { activeLocation } = useActiveLocation()
+  return {
+    target: { kind: 'location' },
+    heading: <NoteHeading target={{ kind: 'location' }} />,
+    about: aboutOf(activeLocation, activeLocation?.name ?? ''),
+  }
 }
 
 /**

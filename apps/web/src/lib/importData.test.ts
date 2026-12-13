@@ -2718,6 +2718,43 @@ describe('importCloudData — locations and stock upload in dependency order', (
     })
   }
 
+  // Bug 2026-12-13 (`docs/global/bugs/2026-12-13-bug-clear-import-refetch-forbidden.md`):
+  // after a `clear`, the refresh refetches the root layout's `PantryData` for
+  // the fresh "Home" that `deleteHomeIfUnused` has just deleted. The server
+  // answers that QUERY with FORBIDDEN, and the import card said the FILE was
+  // refused, though every row was written.
+  for (const strategy of ['clear', 'skip', 'replace'] as const) {
+    it(`user importing to cloud with ${strategy} is not told the file was refused when a refetched screen query is FORBIDDEN`, async () => {
+      // Given a client whose cache refresh rejects with the server's
+      // FORBIDDEN answer to a refetched query
+      const client = makeRecordingClient()
+      client.resetStore = vi.fn().mockRejectedValue(
+        new CombinedGraphQLErrors({
+          errors: [
+            {
+              message: 'Forbidden',
+              path: ['itemStocks'],
+              extensions: { code: 'FORBIDDEN' },
+            },
+          ],
+        }),
+      )
+
+      // When the whole payload is uploaded
+      const result = importCloudData(fullPayload(), strategy, client as never, {
+        target: { locationId: CLOUD_DEFAULT_ID },
+      })
+
+      // Then the import resolves, with nothing skipped
+      await expect(result).resolves.toEqual({
+        skipped: { locationNames: [], rowCount: 0 },
+      })
+      // And the refresh was really attempted, after the rows were sent
+      expect(client.resetStore).toHaveBeenCalledTimes(1)
+      expect(mutationOrder(client)).toContain('BulkCreateItems')
+    })
+  }
+
   it('user copying to cloud is still told it failed when the cache refresh fails for another reason', async () => {
     // Given a client whose cache refresh rejects with a network error
     const client = makeRecordingClient()

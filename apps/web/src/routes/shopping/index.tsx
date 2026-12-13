@@ -3,7 +3,6 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
-import { NoteHeading } from '@/components/notes/NoteHeading'
 import { NoteMark } from '@/components/notes/NoteMark'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
@@ -23,7 +22,11 @@ import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useDisplayName } from '@/hooks/useDisplayName'
-import { useNotedTargets, useNotesPanel } from '@/hooks/useNotesPanel'
+import {
+  useLocationNotesPlace,
+  useNotedTargets,
+  useNotesPanel,
+} from '@/hooks/useNotesPanel'
 import { useListScrollRestoration } from '@/hooks/useScrollRestoration'
 import { useShoppingCartList } from '@/hooks/useShoppingCartList'
 import { useVendors } from '@/hooks/useVendors'
@@ -60,12 +63,8 @@ function ShoppingIndex() {
   // The location note (notes design 10.3): the button in the toolbar, the
   // panel under it. A cart card shows the note mark when its cart note (the
   // location x vendor note, L2) exists at THIS location (T17).
-  const notes = useNotesPanel([
-    {
-      target: { kind: 'location' },
-      heading: <NoteHeading target={{ kind: 'location' }} />,
-    },
-  ])
+  const locationPlace = useLocationNotesPlace()
+  const notes = useNotesPanel([locationPlace])
   const hasNote = useNotedTargets()
   const markFor = (vendorId: string | null) =>
     hasNote(noteTargetOfGroup('vendor', vendorId)) ? <NoteMark /> : undefined

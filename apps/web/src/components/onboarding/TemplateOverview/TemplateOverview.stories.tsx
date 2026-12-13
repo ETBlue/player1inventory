@@ -49,3 +49,14 @@ export const WithError: Story = {
     error: new Error('Import failed'),
   },
 }
+
+/** "Add from template" in Settings: its own title, Preview, a slot */
+export const AsAddFromTemplate: Story = {
+  args: {
+    selectedItemCount: 3,
+    selectedVendorCount: 2,
+    title: 'Add from template',
+    confirmLabel: 'Preview',
+    children: <p>The stock box goes here</p>,
+  },
+}
