@@ -1396,14 +1396,27 @@
     "restored": "這個建議已回到「等待中」。",
     "rejectedEmpty": {
       "title": "沒有拒絕的建議",
-      "description": "你拒絕的 AI 建議會列在這個清單，你可以還原它。"
+      "description": "你拒絕的 AI 建議或範例建議會列在這個清單，你可以還原它。"
     },
     "filledMeanwhile_one": "有 {{count}} 個名稱已經由其他人先補上了。",
     "filledMeanwhile_other": "有 {{count}} 個名稱已經由其他人先補上了。",
     "newMark": "新",
     "use": "使用",
     "useAiLabel": "使用 AI 對{{name}}的{{language}}名稱建議",
-    "useTemplateLabel": "使用範例對{{name}}的{{language}}名稱建議"
+    "useTemplateLabel": "使用範例對{{name}}的{{language}}名稱建議",
+    "fromTemplate": "來自範例",
+    "rejectedByOn": "{{name}} 於 {{date}} 拒絕",
+    "restoreProposalLabel": "還原{{name}}的{{language}}名稱範例建議",
+    "proposalRestored": "這個範例建議已回到「等待中」。",
+    "proposalRestoreGone": "不需要還原：已有人還原了它。",
+    "restoreSkipped": "沒有還原：這個名稱已有另一個等待中的建議，或名稱已被填入。請先核准或拒絕等待中的建議。",
+    "deleteForever": "永久刪除",
+    "deleteForeverLabel": "永久刪除{{name}}的{{language}}名稱建議",
+    "deleteForeverTitle": "要永久刪除這個建議嗎？",
+    "deleteForeverDescription": "「{{text}}」會被刪除，無法還原，AI 之後可能會再次建議它。",
+    "deleted": "已刪除這個建議。",
+    "deleteSkipped": "沒有刪除：這個建議已被刪除，或已回到等待中。",
+    "rejectFailed": "無法儲存拒絕，這個建議會再次顯示。"
   },
   "onboarding": {
     "welcome": {

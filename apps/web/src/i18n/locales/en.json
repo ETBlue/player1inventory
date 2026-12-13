@@ -1396,14 +1396,27 @@
     "restored": "The suggestion is back in Waiting.",
     "rejectedEmpty": {
       "title": "No rejected suggestions",
-      "description": "When you reject an AI suggestion, it is listed in this view. You can restore it."
+      "description": "When you reject an AI suggestion or a template proposal, it is listed in this view. You can restore it."
     },
     "filledMeanwhile_one": "{{count}} name was filled by someone else in the meantime.",
     "filledMeanwhile_other": "{{count}} names were filled by someone else in the meantime.",
     "newMark": "New",
     "use": "Use",
     "useAiLabel": "Use the AI suggestion for the {{language}} name of {{name}}",
-    "useTemplateLabel": "Use the template proposal for the {{language}} name of {{name}}"
+    "useTemplateLabel": "Use the template proposal for the {{language}} name of {{name}}",
+    "fromTemplate": "From the template",
+    "rejectedByOn": "rejected by {{name}} on {{date}}",
+    "restoreProposalLabel": "Restore the template proposal for the {{language}} name of {{name}}",
+    "proposalRestored": "The template proposal is back in Waiting.",
+    "proposalRestoreGone": "Nothing to restore: someone restored it already.",
+    "restoreSkipped": "Not restored: another suggestion for this name is waiting, or the name was filled in the meantime. Approve or reject the waiting one first.",
+    "deleteForever": "Delete forever",
+    "deleteForeverLabel": "Delete the suggestion for the {{language}} name of {{name}} forever",
+    "deleteForeverTitle": "Delete this suggestion forever?",
+    "deleteForeverDescription": "“{{text}}” will be deleted. You cannot restore it, and an AI agent may suggest it again.",
+    "deleted": "The suggestion was deleted.",
+    "deleteSkipped": "Nothing was deleted: the suggestion was already deleted or is waiting again.",
+    "rejectFailed": "Could not save the rejection. The proposal shows again."
   },
   "onboarding": {
     "welcome": {

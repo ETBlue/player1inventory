@@ -1,40 +1,63 @@
+import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { DeleteButton } from '@/components/shared/DeleteButton'
 import { Button } from '@/components/ui/button'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { formatDate } from '@/lib/formatDate'
-import type { RejectedSuggestion } from '@/lib/missingNames'
+import type { Language } from '@/lib/language'
+import type { RejectedProposal, RejectedSuggestion } from '@/lib/missingNames'
 import { cn } from '@/lib/utils'
 
 interface RejectedSuggestionLineProps {
-  row: RejectedSuggestion
+  /**
+   * A rejected AI suggestion (`suggestion`), or a rejected TEMPLATE proposal
+   * (`rejection`, plan PR M2b).
+   */
+  row: RejectedSuggestion | RejectedProposal
   /** A unit line: the shown name of its item (`useDisplayName`). */
   ownerName?: string | undefined
   onRestore: () => void
-  /** A household `member`: no Restore button (design 9.6). */
+  /**
+   * An AI suggestion only (plan PR M2b): "Delete forever", with a confirm.
+   * Return the delete's promise: a rejection shows `common.deleteFailed`
+   * (`DeleteButton`). A template proposal has none: Restore deletes its row.
+   */
+  onDelete?: () => Promise<void>
+  /** A household `member`: no Restore and no Delete forever (design 9.6). */
   readOnly: boolean
-  /** A write runs: Restore is off. */
+  /** A write runs: the buttons are off. */
   busy: boolean
+}
+
+function whenOf(iso: string | null, language: Language): string {
+  const date = iso ? new Date(iso) : undefined
+  return date && !Number.isNaN(date.getTime()) ? formatDate(date, language) : ''
 }
 
 /**
  * One line of the "Rejected" list of the "Missing names" page (catalog
- * templates design 9.6; plan PR M2): the name the row has, the empty
- * language, the rejected text, who sent it, when it was rejected, and
- * Restore, which moves it back to Waiting.
+ * templates design 9.6; plan PRs M2 and M2b): the name the row has, the
+ * empty language, the rejected text, where it came from (who sent it, or
+ * the template), when it was rejected, Restore, and for an AI suggestion
+ * "Delete forever".
  *
- * Restore is named after the row AND the language ("Restore the suggestion
- * for the TW name of Milk"), because the list holds many lines.
+ * The buttons are named after the row AND the language ("Restore the
+ * suggestion for the TW name of Milk"), because the list holds many lines.
  */
 export function RejectedSuggestionLine({
   row,
   ownerName,
   onRestore,
+  onDelete,
   readOnly,
   busy,
 }: RejectedSuggestionLineProps) {
   const { t } = useTranslation()
   const appLanguage = useAppLanguage()
-  const { line, suggestion } = row
+  const { line } = row
+  const ai = 'suggestion' in row ? row.suggestion : undefined
+  const template = 'rejection' in row ? row.rejection : undefined
+  const text = ai?.text ?? template?.text ?? ''
   const language = t(`missingNames.language.${line.missing}`)
   const isUnit = line.kind === 'unit'
   const name = isUnit
@@ -45,13 +68,25 @@ export function RejectedSuggestionLine({
       })
     : line.existing
   const nameClass = line.kind === 'vendor' ? 'normal-case' : 'capitalize'
-  const rejectedAt = suggestion.rejectedAt
-    ? new Date(suggestion.rejectedAt)
-    : undefined
-  const when =
-    rejectedAt && !Number.isNaN(rejectedAt.getTime())
-      ? formatDate(rejectedAt, appLanguage)
-      : ''
+  const when = whenOf(
+    ai ? ai.rejectedAt : (template?.rejectedAt ?? null),
+    appLanguage,
+  )
+
+  let origin: string
+  if (ai) {
+    origin = ai.by
+      ? t('missingNames.sentBy', { name: ai.by })
+      : t('missingNames.sentByGone')
+  } else {
+    origin = t('missingNames.fromTemplate')
+  }
+  let rejected = ''
+  if (when !== '') {
+    rejected = template?.by
+      ? t('missingNames.rejectedByOn', { name: template.by, date: when })
+      : t('missingNames.rejectedOn', { date: when })
+  }
 
   return (
     <li className="space-y-1 px-4 py-3">
@@ -72,30 +107,55 @@ export function RejectedSuggestionLine({
         <span className="text-foreground-muted">
           {t('missingNames.rejectedText')}
         </span>
-        <span className={nameClass}>{suggestion.text}</span>
+        <span className={nameClass}>{text}</span>
       </p>
       <p className="text-sm text-foreground-muted">
-        {suggestion.by
-          ? t('missingNames.sentBy', { name: suggestion.by })
-          : t('missingNames.sentByGone')}
-        {when !== '' && (
+        {origin}
+        {rejected !== '' && (
           <>
             {' · '}
-            {t('missingNames.rejectedOn', { date: when })}
+            {rejected}
           </>
         )}
       </p>
       {!readOnly && (
-        <div className="pt-1">
+        <div className="flex flex-wrap gap-2 pt-1">
           <Button
             size="sm"
             variant="neutral-outline"
             disabled={busy}
-            aria-label={t('missingNames.restoreLabel', { language, name })}
+            aria-label={t(
+              ai
+                ? 'missingNames.restoreLabel'
+                : 'missingNames.restoreProposalLabel',
+              { language, name },
+            )}
             onClick={onRestore}
           >
             {t('missingNames.restore')}
           </Button>
+          {ai && onDelete && (
+            <DeleteButton
+              disabled={busy}
+              buttonSize="sm"
+              buttonAriaLabel={t('missingNames.deleteForeverLabel', {
+                language,
+                name,
+              })}
+              trigger={
+                <>
+                  <Trash2 />
+                  {t('missingNames.deleteForever')}
+                </>
+              }
+              dialogTitle={t('missingNames.deleteForeverTitle')}
+              dialogDescription={t('missingNames.deleteForeverDescription', {
+                text,
+              })}
+              confirmLabel={t('missingNames.deleteForever')}
+              onDelete={onDelete}
+            />
+          )}
         </div>
       )}
     </li>

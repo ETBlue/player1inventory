@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import * as stories from './RejectedSuggestionLine.stories'
 
-const { Manager, ReadOnly, UnitFromGoneAccount } = composeStories(stories)
+const { Manager, ReadOnly, TemplateProposal, UnitFromGoneAccount } =
+  composeStories(stories)
 
 describe('RejectedSuggestionLine stories smoke tests', () => {
   it('Manager shows the text, the sender, the date and Restore', async () => {
@@ -25,6 +26,35 @@ describe('RejectedSuggestionLine stories smoke tests', () => {
       }),
     )
     expect(Manager.args.onRestore).toHaveBeenCalledTimes(1)
+
+    // And Delete forever asks first, then calls back
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Delete the suggestion for the TW name of Milk forever',
+      }),
+    )
+    expect(
+      await screen.findByText('Delete this suggestion forever?'),
+    ).toBeInTheDocument()
+    expect(Manager.args.onDelete).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Delete forever' }))
+    expect(Manager.args.onDelete).toHaveBeenCalledTimes(1)
+  })
+
+  it('TemplateProposal says it came from the template, with Restore only', async () => {
+    render(<TemplateProposal />)
+    expect(screen.getByText('好市多')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /From the template · rejected by Olive Owner on Dec 11, 2026/,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Restore the template proposal for the TW name of Costco',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /forever/ })).toBeNull()
   })
 
   it('ReadOnly has no Restore', () => {
