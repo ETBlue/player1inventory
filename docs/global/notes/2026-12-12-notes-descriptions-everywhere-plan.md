@@ -1,6 +1,6 @@
 # Plan: vendor, shelf and recipe notes in Settings, and descriptions in the notes panel
 
-Date: 2026-12-12. Status: 🔲 Pending (no code yet). The owner answered Q1–Q4 on 2026-12-12
+Date: 2026-12-12. Status: ✅ Deployed: PR A (#625), PR B (#624) and gap G4 (#630) in release #632 (merge `6e26e798`, 2026-12-13). The owner answered Q1–Q4 on 2026-12-12
 (design section 8). The answer to Q2 added the shelf and recipe Notes tabs to PR A. Design:
 [`2026-12-12-notes-descriptions-everywhere-design.md`](2026-12-12-notes-descriptions-everywhere-design.md).
 Brainstorming log:
@@ -33,7 +33,7 @@ UI) before and after screenshots in the scratchpad, with full paths.
 
 ## PR A: the Notes tab on the vendor, recipe and shelf pages
 
-**Status: ✅ built 2026-12-12 on `feature/notes-settings-tabs` (#625 into `develop`, open).**
+**Status: ✅ built 2026-12-12 on `feature/notes-settings-tabs` (#625); deployed in release #632 (merge `6e26e798`).**
 What changed from the tasks below: the E2E tests are in a new file,
 `e2e/tests/settings/notes-tabs.spec.ts` (in the cloud list), not in the three Settings spec
 files; and the route stories share one helper, `src/test/notesTabStory.tsx`.
@@ -196,8 +196,8 @@ line; dark mode once.
 
 ## PR B: descriptions and links in the notes panel
 
-**Status (2026-12-12): ✅ built** on `feature/notes-panel-descriptions` (PR #624 into `develop`,
-not merged). **2026-12-12, after the owner's review of #624:** the panel lists every note first, then one separator, then every description (design 4.4); `NoteCard` takes no `about` any more, `NoteAbout` is its own block headed "About {name}". What the build did differently from the tasks below:
+**Status (2026-12-12): ✅ built** on `feature/notes-panel-descriptions` (PR #624; deployed in
+release #632, merge `6e26e798`). **2026-12-12, after the owner's review of #624:** the panel lists every note first, then one separator, then every description (design 4.4); `NoteCard` takes no `about` any more, `NoteAbout` is its own block headed "About {name}". What the build did differently from the tasks below:
 
 - B.3: the location place of every top bar panel comes from one new hook,
   `useLocationNotesPlace()` (`hooks/useNotesPanel.tsx`), instead of each page building it
@@ -342,7 +342,7 @@ recipe description; desktop once.
 | Gap | What | State |
 |---|---|---|
 | G1 (design 7) | One `LocationNotes` request per location on each Notes tab. Fix: a server query such as `notesForTarget(target)` built on `locationIdsWithRole(ctx, 'viewer')`, released first; then `TargetNotesList` reads it, and the query joins `QUERIES_BY_KIND.NOTE` | 🔲 issue [#629](https://github.com/ETBlue/player1inventory/issues/629), milestone 1 |
-| G4 (design 7) | An unsaved note draft was lost without a question on the Notes tab and in the panel | ✅ built 2026-12-12 on `fix/notes-unsaved-draft-guard` (`NoteDraftGuard`) |
+| G4 (design 7) | An unsaved note draft was lost without a question on the Notes tab and in the panel | ✅ built 2026-12-12 on `fix/notes-unsaved-draft-guard` (`NoteDraftGuard`, #630); deployed in release #632 |
 
 ## Done when
 

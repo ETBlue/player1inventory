@@ -1,6 +1,6 @@
 # Design: vendor, shelf and recipe notes in Settings, and descriptions in the notes panel
 
-Date: 2026-12-12. Status: 🔲 Pending (design written; the owner answered Q1–Q4 on 2026-12-12, section 8; no code yet). Since the answer to Q2 the Settings Notes tab covers shelves and recipes too. Owner request:
+Date: 2026-12-12. Status: ✅ Deployed: PR A (#625), PR B (#624) and gap G4 (#630) in release #632 (merge `6e26e798`, 2026-12-13). The owner answered Q1–Q4 on 2026-12-12, section 8. Since the answer to Q2 the Settings Notes tab covers shelves and recipes too. Owner request:
 2026-12-12. Branch: `docs/notes-descriptions-everywhere`, on `develop` at `61d688cc`.
 Brainstorming log:
 [`2026-12-12-brainstorming-notes-descriptions-everywhere.md`](2026-12-12-brainstorming-notes-descriptions-everywhere.md).
@@ -297,7 +297,7 @@ Mutation checks: the plan lists them per task.
 - **G2. An owner or manager with no role at a location** does not see its notes on the
   vendor page (L7 holds).
 - **G4. Leaving the Notes tab with an open editor drops the draft**, like the panel.
-  **Closed 2026-12-12** (branch `fix/notes-unsaved-draft-guard`): `NoteDraftGuard` asks
+  **Closed 2026-12-12** (branch `fix/notes-unsaved-draft-guard`, #630, deployed in release #632): `NoteDraftGuard` asks
   first on the Notes tab and in the notes panel (a tab, Back, a link, the switcher, closing
   the panel, the page close or reload). Still open: a change of the active location closes
   the panel and drops the draft without asking (a location change is not a route change).
