@@ -5,13 +5,46 @@ import { useAppNavigation } from './useAppNavigation'
 
 // The subset of the router `useAppNavigation` actually reads:
 // `router.state.location.pathname` and `.searchStr`, and
-// `router.history.push`. The real `useRouter()` returns the whole
+// `router.history.push` and `.subscribe`. The real `useRouter()` returns the whole
 // `AnyRouter` instance, so a two-field fake is not assignable to it. Declaring
 // the subset lets the fake be TYPED instead of cast — and nothing below calls
 // `vi.mocked(useRouter)`, which is what would pull the full type back in.
+type Listener = (args: {
+  location: { pathname: string; search: string }
+}) => void
+interface HistoryStub {
+  push: (url: string) => void
+  subscribe: (listener: Listener) => () => void
+}
 interface RouterStub {
-  history: { push: (url: string) => void }
+  history: HistoryStub
   state: { location: { pathname: string; searchStr?: string } }
+}
+
+/**
+ * A history whose push calls `mocks.historyPush` and then tells its
+ * listeners, like `@tanstack/history` after a push that landed. With
+ * `blocked`, the push is recorded but never lands (a blocker held it, and
+ * the person pressed Cancel), so no listener is told.
+ */
+function fakeHistory({ blocked = false } = {}): HistoryStub {
+  const listeners = new Set<Listener>()
+  return {
+    push: (url) => {
+      mocks.historyPush(url)
+      if (blocked) return
+      const [pathname = url, query] = url.split('?')
+      for (const listener of [...listeners]) {
+        listener({ location: { pathname, search: query ? `?${query}` : '' } })
+      }
+    },
+    subscribe: (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
 }
 
 // `vi.mock` factories are hoisted above every import, so the mocks they hand
@@ -47,7 +80,7 @@ describe('useAppNavigation', () => {
     vi.clearAllMocks()
 
     mockUseRouter.mockReturnValue({
-      history: { push: mockHistoryPush },
+      history: fakeHistory(),
       state: { location: { pathname: '/current-page' } },
     })
     mockLoadNavigationHistory.mockReturnValue([])
@@ -62,7 +95,7 @@ describe('useAppNavigation', () => {
       ]),
     )
     mockUseRouter.mockReturnValue({
-      history: { push: mockHistoryPush },
+      history: fakeHistory(),
       state: { location: { pathname: '/settings/household/recipes/abc' } },
     })
 
@@ -82,7 +115,7 @@ describe('useAppNavigation', () => {
       entriesFromUrls(['/settings/household/recipes/new']),
     )
     mockUseRouter.mockReturnValue({
-      history: { push: mockHistoryPush },
+      history: fakeHistory(),
       state: { location: { pathname: '/settings/household/recipes/abc' } },
     })
 
@@ -101,7 +134,7 @@ describe('useAppNavigation', () => {
     // Given empty history and a fallback path
     mockLoadNavigationHistory.mockReturnValue([])
     mockUseRouter.mockReturnValue({
-      history: { push: mockHistoryPush },
+      history: fakeHistory(),
       state: { location: { pathname: '/settings/household/recipes/abc' } },
     })
 
@@ -117,7 +150,7 @@ describe('useAppNavigation', () => {
     // Given empty history and no fallback
     mockLoadNavigationHistory.mockReturnValue([])
     mockUseRouter.mockReturnValue({
-      history: { push: mockHistoryPush },
+      history: fakeHistory(),
       state: { location: { pathname: '/settings/household/recipes/abc' } },
     })
 
@@ -135,7 +168,7 @@ describe('useAppNavigation', () => {
       entriesFromUrls(['/?q=milk&f_tag1=abc', '/items/123']),
     )
     mockUseRouter.mockReturnValue({
-      history: { push: mockHistoryPush },
+      history: fakeHistory(),
       state: { location: { pathname: '/items/123' } },
     })
 
@@ -146,7 +179,7 @@ describe('useAppNavigation', () => {
     // Then navigates to full URL preserving search params
     expect(mockHistoryPush).toHaveBeenCalledWith('/?q=milk&f_tag1=abc')
   })
-  it('saves the cut history before it pushes the target', () => {
+  it('saves the cut history when the push lands', () => {
     // Given Pantry, then the item, then the Tags list
     mockLoadNavigationHistory.mockReturnValue(
       entriesFromUrls([
@@ -156,7 +189,7 @@ describe('useAppNavigation', () => {
       ]),
     )
     mockUseRouter.mockReturnValue({
-      history: { push: mockHistoryPush },
+      history: fakeHistory(),
       state: {
         location: { pathname: '/settings/household/tags', searchStr: '' },
       },
@@ -166,26 +199,45 @@ describe('useAppNavigation', () => {
     const { result } = renderHook(() => useAppNavigation('/settings'))
     result.current.goBack()
 
-    // Then the history is cut after the item, and saved BEFORE the push.
-    // On a real router the order does not change the result today (the
-    // tracker runs in an effect after the push); this pins the defensive
-    // order the hook's comment describes
+    // Then the item is pushed, and the history is cut after it
+    expect(mockHistoryPush).toHaveBeenCalledWith('/items/i1/tags')
     expect(mockSaveNavigationHistory).toHaveBeenCalledWith(
       entriesFromUrls(['/?q=milk', '/items/i1/tags']),
     )
-    expect(mockHistoryPush).toHaveBeenCalledWith('/items/i1/tags')
-    const saveOrder = mockSaveNavigationHistory.mock.invocationCallOrder[0]
-    const pushOrder = mockHistoryPush.mock.invocationCallOrder[0]
-    expect(saveOrder).toBeDefined()
-    expect(pushOrder).toBeDefined()
-    expect(saveOrder ?? 0).toBeLessThan(pushOrder ?? 0)
+  })
+
+  it('user who cancels a held Back keeps the stored history', () => {
+    // Given the Tags list, then one tag, and a blocker that holds the push
+    // (an unsaved note: the person presses Cancel in the dialog)
+    mockLoadNavigationHistory.mockReturnValue(
+      entriesFromUrls([
+        '/settings/household/tags',
+        '/settings/household/tags/t1',
+      ]),
+    )
+    mockUseRouter.mockReturnValue({
+      history: fakeHistory({ blocked: true }),
+      state: {
+        location: { pathname: '/settings/household/tags/t1', searchStr: '' },
+      },
+    })
+
+    // When user presses Back
+    const { result } = renderHook(() =>
+      useAppNavigation('/settings/household/tags'),
+    )
+    result.current.goBack()
+
+    // Then the push was tried, and the history was not cut
+    expect(mockHistoryPush).toHaveBeenCalledWith('/settings/household/tags')
+    expect(mockSaveNavigationHistory).not.toHaveBeenCalled()
   })
 
   it('pushes a fallback with its search string', () => {
     // Given an empty history on a cart page
     mockLoadNavigationHistory.mockReturnValue([])
     mockUseRouter.mockReturnValue({
-      history: { push: mockHistoryPush },
+      history: fakeHistory(),
       state: { location: { pathname: '/shopping/v1', searchStr: '' } },
     })
 

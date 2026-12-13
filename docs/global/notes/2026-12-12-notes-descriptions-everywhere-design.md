@@ -301,6 +301,9 @@ Mutation checks: the plan lists them per task.
   first on the Notes tab and in the notes panel (a tab, Back, a link, the switcher, closing
   the panel, the page close or reload). Still open: a change of the active location closes
   the panel and drops the draft without asking (a location change is not a route change).
+  **Closed 2026-12-13** (branch `fix/notes-draft-cancel-goback`): after Cancel on the app's
+  Back, a later Back may go to the fallback page. `goBack` now saves the cut history only when
+  its push lands (`docs/global/bugs/2026-12-13-bug-goback-after-cancel.md`).
 - **G5. The checkout confirm shows no description** (P12).
 
 ## 8. Open questions for the owner (all answered 2026-12-12)

@@ -374,7 +374,13 @@ Used by the Settings page and `useOnboardingSetup`. Tests `useAddFromTemplate.te
   2026-11-30; design `docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`).
   `goBack()` reads `app-navigation-history` (`loadNavigationHistory`), asks
   `backTarget(history, pathname + searchStr, fallback ?? '/')` in `src/lib/backTarget.ts`,
-  saves the CUT history, then `router.history.push(to)`. The fallback is pushed the same way,
+  then `router.history.push(to)`, and saves the CUT history only when that push LANDS (a
+  one-time `router.history.subscribe` listener, called before the tracker records the new
+  page; it saves only when the next navigation shows the page of `to`, `isSamePage`). A
+  blocker (`NoteDraftGuard`) can hold the push; after Cancel nothing is saved, so the
+  current page stays in the history (since 2026-12-13,
+  `docs/global/bugs/2026-12-13-bug-goback-after-cancel.md`; before, the cut was saved first,
+  and after Cancel the next page's Back went to an older page or the fallback). The fallback is pushed the same way,
   as a full URL, so a fallback with a search string keeps it (the cart's
   `/shopping?sort=recent&dir=desc`). The rule: pages have levels (`pageLevel`: 1 Pantry,
   Shopping, Cooking; 2 a cart; 3 an item, all tabs; 4 `/settings`; 5 a settings list or
