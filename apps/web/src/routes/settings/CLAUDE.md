@@ -477,21 +477,22 @@ plan PR T3 and its *As built (PR T3)*. Both modes.
 |---|---|
 | The list | `missingNames` (`lib/missingNames.ts`): items, each item's two units, tags, tag types, vendors, recipes, shelves (not the system shelf). Both directions, whatever the app language |
 | Proposals | from the template only (`useTemplate()`), matched by `templateMatchKey`; units by the one-time fill rule ("piece" and "bunch" get none). A proposal equal to the existing name is dropped, except for vendors. Nothing is stored |
-| AI suggestions (cloud, plan PR M2) | the stored suggestions (`useNameSuggestions('pending')`) join the lines (`withSuggestions`). The field starts with the AI text. A line with an AI text AND a different template text shows both, each with **Use** (`aria-pressed`); the same text shows once with both sources. The source line is "AI: {name}", or "AI" for a gone account |
+| AI suggestions (cloud, plan PR M2) | the stored suggestions (`useNameSuggestions('pending')`) join the lines (`withSuggestions`). The field starts with the AI text, else the template text. The proposals are a list under the field (the shared `useSuggestionCombobox`, owner review of #636): it opens on focus and while typing, lists ALL proposals (one or two, not filtered by the text), and a click or Enter puts the text in the field. Each option names its source ("AI: {name}", "AI" for a gone account, "Template"; one option for the same text). A muted line under the field names the source of the text in it (nothing when typed by hand). A suggestion that arrives live after the person typed in that field (`newSuggestion`, kept by `id:text` per line) gets a **New** mark in the list and a cue under the field, named in the field's `aria-describedby`; the field keeps the typed text. A member gets no field: the proposals show as text lines |
 | Approve | fills ONLY the empty language (`useApproveMissingNames`). Local: the row's existing update hook with `newNames`. Cloud: ONE `applyNames` for every line, template proposals included, with `suggestionId` for a line that holds a suggestion. "Approve all shown" saves the shown lines that have a text; at most 500 per click in cloud (`approveBatch`, one call). Fills that someone else made first: "N names were filled by someone else in the meantime." |
 | Reject | hides the template proposal for this visit and empties the field; in cloud it also rejects the stored suggestion (`rejectNameSuggestions`). The line stays |
-| Waiting / Rejected (cloud) | a filter above Kind. Rejected lists the stored suggestions rejected in the last 30 days whose language is still empty (`rejectedSuggestions`), with "Rejected suggestions are deleted after 30 days.", the text, who sent it, when, and **Restore** (`restoreNameSuggestions`) for an owner or manager (`RejectedSuggestionLine`) |
+| Waiting / Rejected (cloud) | a filter above Kind. Rejected lists the stored rejected suggestions whose language is still empty (`rejectedSuggestions`): the text, who sent it, when, and **Restore** (`restoreNameSuggestions`) for an owner or manager (`RejectedSuggestionLine`). No expiry text: since plan PR M1b a rejected suggestion is kept until someone deletes it ("Delete forever" comes with plan PR M2b) |
 | Filters | kind and language (Missing TW / Missing EN), toggle buttons with `aria-pressed`; page state, not URL state |
-| Who | a household `member` sees both lists and the proposals read only, with `settings.catalogReadOnly` (only when the role is known): no field, no Use, no Approve, no Restore |
+| Who | a household `member` sees both lists and the proposals read only, with `settings.catalogReadOnly` (only when the role is known): no field, no list, no Approve, no Restore |
 | Sidebar | after Tags, with the count (`MissingNamesCount`, hidden at 0). The count reads the catalog only, never the template |
 
 Tests: `lib/missingNames.test.ts`, `hooks/useMissingNames.test.tsx`,
 `routes/settings/household/names.test.tsx` (local, real Dexie, read back; the member and the
 manager), `names.cloud.test.tsx` (plan PR M2: real Apollo through `MockedProvider`; the AI
-and template proposals, Use, Approve and Approve all through `applyNames`, Reject, the
+and template proposals in the list, a pick, the source line, the New mark, Approve and Approve all through `applyNames`, Reject, the
 Rejected list and Restore, the member), `names.stories.test.tsx` (the cloud member, and the
 `WithSuggestions` stories), `components/settings/MissingNameLine/MissingNameLine.stories.test.tsx`,
 `components/settings/RejectedSuggestionLine/RejectedSuggestionLine.stories.test.tsx`. Fixtures
 `src/test/nameSuggestionFixtures.ts`. E2E `e2e/tests/missing-names.spec.ts` (local and cloud),
 `e2e/tests/mcp-suggestions.spec.ts` (cloud: a suggestion sent through `/mcp` shows live,
-Reject, Rejected, Restore, Approve, axe light and dark) and two scans in `a11y.spec.ts`.
+with a New mark when the person had typed; a pick from the list; Reject, Rejected, Restore,
+Approve; axe light and dark with the list open) and two scans in `a11y.spec.ts`.
