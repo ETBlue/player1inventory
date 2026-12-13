@@ -1,17 +1,22 @@
 // A stateful Prisma double for `NameSuggestion` (catalog templates plan PR
-// M1, task M1.2; design 9.1). It models the constraints of migration
-// 20261217000000_add_name_suggestions, because Prisma does not read a CHECK
-// and a unit test meets one only here:
+// M1, task M1.2; design 9.1). It models the constraints of migrations
+// 20261217000000_add_name_suggestions and (plan PR M1b)
+// 20261219000000_name_suggestion_keep_rejected, because Prisma does not read
+// a CHECK or a generated column, and a unit test meets them only here:
 //
 //   - the CHECK "NameSuggestion_one_target": EXACTLY one of the eight target
 //     columns is set. A write that breaks it throws `NameSuggestionCheckError`
 //     (Postgres 23514).
-//   - the eight unique keys (<target>, field, lang), with P2002. With the
-//     CHECK, two rows clash only when they have the same target, field and
-//     language.
+//   - the GENERATED column `pendingSlot`: TRUE while `state` is pending, NULL
+//     when rejected, set again on every write. A write that names it throws,
+//     as Postgres refuses a value for a generated column.
+//   - the sixteen unique keys, with P2002: (<target>, field, lang,
+//     pendingSlot), so at most ONE pending row per slot and any number of
+//     rejected rows (a NULL is distinct); and (<target>, field, lang, text).
 //   - the primary key on `id`, with P2002, and `data.id` honoured.
-//   - `upsert` by ONE compound key by its Prisma name (`itemId_field_lang`,
-//     ...) with every field of it. Any other `where` throws, as Prisma refuses
+//   - `upsert` by ONE compound key by its Prisma name
+//     (`itemId_field_lang_pendingSlot` with `pendingSlot: true`, ...) with
+//     every field of it. Any other `where` throws, as Prisma refuses
 //     a `where` that is not unique. `create` and `update` are kept apart.
 //   - `updatedAt` set on every write (`@updatedAt`); `state` defaults to
 //     `pending`, `createdAt` to now.
@@ -55,6 +60,8 @@ export interface NameSuggestionRow {
   suggestedById: string
   state: 'pending' | 'rejected'
   rejectedAt: Date | null
+  /** Generated: never pass it; seeds get it from `state` too. */
+  pendingSlot?: true | null
   createdAt: Date
   updatedAt: Date
 }
@@ -70,6 +77,7 @@ const COLUMNS: readonly (keyof NameSuggestionRow)[] = [
   'suggestedById',
   'state',
   'rejectedAt',
+  'pendingSlot',
   'createdAt',
   'updatedAt',
 ]
@@ -121,20 +129,46 @@ function matchesValue(value: unknown, filter: unknown): boolean {
   return value === filter
 }
 
-/** The text of the one unique key the row's own target makes. */
-function uniqueKey(row: NameSuggestionRow): string {
+/** The slot of a row: its own target, field and language. */
+function slotOf(row: NameSuggestionRow): string {
   const column = TARGET_COLUMNS.find((c) => row[c] !== null)
   return `${column}=${column ? row[column] : ''}|${row.field}|${row.lang}`
+}
+
+/**
+ * The unique keys the row takes part in. A NULL `pendingSlot` is distinct,
+ * so a rejected row has no pending key.
+ */
+function uniqueKeys(row: NameSuggestionRow): string[] {
+  const keys = [`text:${slotOf(row)}|${row.text}`]
+  if (row.pendingSlot === true) keys.push(`pending:${slotOf(row)}`)
+  return keys
 }
 
 function check(row: NameSuggestionRow): void {
   if (TARGET_COLUMNS.filter((c) => row[c] !== null).length !== 1) throw new NameSuggestionCheckError()
 }
 
+/** GENERATED ALWAYS AS (CASE WHEN "state" = 'pending' THEN TRUE END) STORED. */
+function generate(row: NameSuggestionRow): void {
+  row.pendingSlot = row.state === 'pending' ? true : null
+}
+
+function refuseGenerated(data: Data): void {
+  if ('pendingSlot' in data) {
+    throw new Error('cannot insert a non-DEFAULT value into column "pendingSlot" (a generated column)')
+  }
+}
+
 let nextId = 1
 
 export function createNameSuggestionFake(seed: NameSuggestionRow[] = []) {
-  const state: { rows: NameSuggestionRow[] } = { rows: structuredClone(seed) }
+  const seeded = (rows: NameSuggestionRow[]) =>
+    structuredClone(rows).map((row) => {
+      generate(row)
+      return row
+    })
+  const state: { rows: NameSuggestionRow[] } = { rows: seeded(seed) }
 
   function select(where: Where | undefined): NameSuggestionRow[] {
     checkWhere('nameSuggestionFake', where, WHERE)
@@ -159,11 +193,14 @@ export function createNameSuggestionFake(seed: NameSuggestionRow[] = []) {
     for (const other of state.rows) {
       if (other === self) continue
       if (other.id === row.id) throw new NameSuggestionUniqueError(`id ${row.id}`)
-      if (uniqueKey(other) === uniqueKey(row)) throw new NameSuggestionUniqueError(uniqueKey(row))
+      const mine = uniqueKeys(row)
+      const clash = uniqueKeys(other).find((key) => mine.includes(key))
+      if (clash) throw new NameSuggestionUniqueError(clash)
     }
   }
 
   function insert(data: Data): NameSuggestionRow {
+    refuseGenerated(data)
     for (const key of Object.keys(data)) {
       if (!COLUMNS.includes(key as keyof NameSuggestionRow)) refuse(`the column '${key}' in create`)
     }
@@ -180,6 +217,7 @@ export function createNameSuggestionFake(seed: NameSuggestionRow[] = []) {
       id: (data.id as string | undefined) ?? `ns_${nextId++}`,
       updatedAt: now,
     } as NameSuggestionRow
+    generate(row)
     check(row)
     assertUnique(row)
     state.rows.push(row)
@@ -187,6 +225,7 @@ export function createNameSuggestionFake(seed: NameSuggestionRow[] = []) {
   }
 
   function update(row: NameSuggestionRow, data: Data): void {
+    refuseGenerated(data)
     const next = { ...row }
     for (const [key, value] of Object.entries(data)) {
       if (value === undefined) continue
@@ -194,26 +233,33 @@ export function createNameSuggestionFake(seed: NameSuggestionRow[] = []) {
       ;(next as Record<string, unknown>)[key] = structuredClone(value)
     }
     next.updatedAt = new Date()
+    generate(next)
     check(next)
     assertUnique(next, row)
     Object.assign(row, next)
   }
 
-  /** The `where` of an upsert: ONE compound key `<target>_field_lang`, whole. */
+  /**
+   * The `where` of an upsert: ONE compound key `<target>_field_lang_pendingSlot`,
+   * whole, with `pendingSlot: true` (the only value a stored key can have).
+   * The (<target>, field, lang) key of M1 is gone since PR M1b.
+   */
   function compoundWhere(where: Where): Where {
     const keys = Object.keys(where)
     const name = keys[0] ?? ''
-    const column = name.replace(/_field_lang$/, '') as TargetColumn
+    const column = name.replace(/_field_lang_pendingSlot$/, '') as TargetColumn
     const value = where[name] as Record<string, unknown> | undefined
     const ok =
       keys.length === 1 &&
       TARGET_COLUMNS.includes(column) &&
-      name === `${column}_field_lang` &&
+      name === `${column}_field_lang_pendingSlot` &&
       value !== undefined &&
-      Object.keys(value).length === 3 &&
-      [column, 'field', 'lang'].every((k) => typeof value[k] === 'string')
-    if (!ok) refuse(`an upsert where that is not one whole <target>_field_lang key: ${JSON.stringify(where)}`)
-    return value as Where
+      Object.keys(value).length === 4 &&
+      [column, 'field', 'lang'].every((k) => typeof value[k] === 'string') &&
+      value.pendingSlot === true
+    if (!ok) refuse(`an upsert where that is not one whole <target>_field_lang_pendingSlot key: ${JSON.stringify(where)}`)
+    const { pendingSlot: _slot, ...rest } = value
+    return { ...rest, state: 'pending' } as Where
   }
 
   const client = {
@@ -267,7 +313,7 @@ export function createNameSuggestionFake(seed: NameSuggestionRow[] = []) {
   }
 
   function reset(rows: NameSuggestionRow[] = []) {
-    state.rows = structuredClone(rows)
+    state.rows = seeded(rows)
   }
 
   return { state, client, forget, forgetHouseholds, reset }

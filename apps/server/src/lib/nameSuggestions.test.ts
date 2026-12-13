@@ -142,16 +142,47 @@ describe('createNameSuggestions', () => {
     expect(suggestions.state.rows.filter((r) => r.state === 'pending').map((r) => r.text).sort()).toEqual(['IKEA', '牛奶'])
   })
 
-  it('a new text replaces a pending one; a rejected row with another text becomes pending again', async () => {
+  it('a new text replaces the pending one; beside a rejected row it adds a pending row and keeps the rejected one (option A)', async () => {
+    // Given Milk has a pending TW suggestion, and Tofu a REJECTED one
     await createNameSuggestions(prisma, CALLER, [entry({}), entry({ targetId: 'tofu', text: '豆腐' })])
-    const tofu = suggestions.state.rows.find((r) => r.itemId === 'tofu')
-    if (tofu) Object.assign(tofu, { state: 'rejected', rejectedAt: new Date() })
+    await suggestions.client.updateMany({ where: { itemId: { in: ['tofu'] } }, data: { state: 'rejected', rejectedAt: new Date() } })
+    // When the agent sends a new text for each
     const answer = await createNameSuggestions(prisma, CALLER, [entry({ text: '鮮奶' }), entry({ targetId: 'tofu', text: '板豆腐' })])
-    expect(answer).toEqual({ added: 0, replaced: 2, skipped: [] })
-    expect(suggestions.state.rows.map((r) => [r.text, r.state, r.rejectedAt])).toEqual([
-      ['鮮奶', 'pending', null],
-      ['板豆腐', 'pending', null],
+    // Then Milk's pending row is replaced, and Tofu gets a NEW pending row
+    expect(answer).toEqual({ added: 1, replaced: 1, skipped: [] })
+    expect(suggestions.state.rows.map((r) => [r.itemId, r.text, r.state])).toEqual([
+      ['milk', '鮮奶', 'pending'],
+      ['tofu', '豆腐', 'rejected'],
+      ['tofu', '板豆腐', 'pending'],
     ])
+    // And a third text for Tofu replaces only the pending row; both "no"s
+    // and the old text stay out of reach
+    const again = await createNameSuggestions(prisma, CALLER, [
+      entry({ targetId: 'tofu', text: '嫩豆腐' }),
+      entry({ text: '鮮奶' }),
+    ])
+    expect(again).toEqual({ added: 0, replaced: 1, skipped: [{ index: 1, reason: 'ALREADY_PENDING' }] })
+    expect(suggestions.state.rows.filter((r) => r.itemId === 'tofu').map((r) => [r.text, r.state])).toEqual([
+      ['豆腐', 'rejected'],
+      ['嫩豆腐', 'pending'],
+    ])
+  })
+
+  it('skips a text equal to ANY rejected row of the slot, not only the newest one', async () => {
+    // Given two rejected TW texts for Tofu and a pending third one
+    for (const text of ['豆腐', '板豆腐']) {
+      await suggestions.client.create({
+        data: { householdId: 'hh_1', itemId: 'tofu', field: 'names', lang: 'tw', text, source: 'mcp', suggestedById: 'x', state: 'rejected', rejectedAt: new Date() },
+      })
+    }
+    await createNameSuggestions(prisma, CALLER, [entry({ targetId: 'tofu', text: '嫩豆腐' })])
+    // When the agent sends both rejected texts again
+    const answer = await createNameSuggestions(prisma, CALLER, [entry({ targetId: 'tofu', text: '板豆腐' })])
+    const answer2 = await createNameSuggestions(prisma, CALLER, [entry({ targetId: 'tofu', text: ' 豆腐 ' })])
+    // Then each is skipped, and the pending row is unchanged
+    expect(answer.skipped).toEqual([{ index: 0, reason: 'REJECTED_BEFORE' }])
+    expect(answer2.skipped).toEqual([{ index: 0, reason: 'REJECTED_BEFORE' }])
+    expect(suggestions.state.rows.filter((r) => r.state === 'pending').map((r) => r.text)).toEqual(['嫩豆腐'])
   })
 
   it('refuses a call that would pass the pending limit, and writes nothing', async () => {

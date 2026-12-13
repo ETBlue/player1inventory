@@ -112,16 +112,20 @@ extend type Query {
 
 extend type Mutation {
   # Household role `manager`. Fills EMPTY languages only, at most 500 per call
-  # (BAD_USER_INPUT, reason TOO_MANY_FILLS), in one transaction, and deletes
-  # the suggestion of each target, field and language it fills or skips.
+  # (BAD_USER_INPUT, reason TOO_MANY_FILLS), in one transaction. It deletes
+  # the PENDING suggestion of each target, field and language it fills or
+  # skips, and the suggestion its `suggestionId` names. Rejected suggestions
+  # of the slot stay until a manager deletes them.
   # Records NAMES_FILLED with the count. Publishes CATALOG.
   applyNames(fills: [NameFillInput!]!): ApplyNamesResult!
   # Household role `manager`. Marks pending suggestions rejected; answers how
   # many. Publishes CATALOG.
   rejectNameSuggestions(ids: [ID!]!): Int!
   # Household role `manager`. Makes rejected suggestions pending again; answers
-  # how many. A row whose language was filled in the meantime is deleted
-  # instead. Publishes CATALOG.
+  # how many. A row is skipped (it stays rejected) when its language was
+  # filled in the meantime, or when another suggestion already waits for the
+  # same target, field and language (one pending row per slot). Publishes
+  # CATALOG when it restored something.
   restoreNameSuggestions(ids: [ID!]!): Int!
   # Household role `manager`. Deletes rejected suggestions forever; answers
   # how many. A pending one (or an id that is gone, or of another household)

@@ -5,9 +5,9 @@
 // | Field | Role | Writes | Activity |
 // |---|---|---|---|
 // | `nameSuggestions(state)` | `member` | nothing | none |
-// | `applyNames(fills)` | `manager` | the EMPTY languages of catalog rows; deletes the suggestion of each fill | NAMES_FILLED `{ count }`, last |
+// | `applyNames(fills)` | `manager` | the EMPTY languages of catalog rows; deletes the PENDING row of each slot it fills or skips, and the row its `suggestionId` names | NAMES_FILLED `{ count }`, last |
 // | `rejectNameSuggestions(ids)` | `manager` | state `rejected`, `rejectedAt` now | none |
-// | `restoreNameSuggestions(ids)` | `manager` | state `pending` again, or delete when the language is filled now | none |
+// | `restoreNameSuggestions(ids)` | `manager` | state `pending` again; SKIPS a row whose slot already has a pending row or whose language is filled now (it stays rejected) | none |
 // | `deleteNameSuggestions(ids)` | `manager` | deletes REJECTED rows only (plan PR M1b) | none |
 // | `rejectedNameProposals` | `member` | nothing | none |
 // | `rejectNameProposals(proposals)` | `manager` | one `NameProposalRejection` row per new text | none |
@@ -15,7 +15,10 @@
 //
 // A rejected suggestion stays until a manager deletes it forever or restores
 // it (owner decision 2026-12-13; until plan PR M1b every write deleted
-// rejected rows older than 30 days). Every write that changed something
+// rejected rows older than 30 days). A slot (target, field, language) holds
+// any number of rejected rows and at most ONE pending row (option A, the
+// generated `pendingSlot` key). Only `deleteNameSuggestions` and the ON
+// DELETE CASCADE of the catalog row remove a rejected row. Every write that changed something
 // publishes one household-level `CATALOG` event AFTER the commit.
 import { isNameLanguage, type LocalizedNames } from '@p1i/types'
 import { requireAuth } from '../context.js'
@@ -155,6 +158,7 @@ export const nameSuggestionResolvers: Resolvers = {
       const clean = fills.map((fill) => ({
         ...cleanInput(fill),
         targetId: fill.targetId,
+        suggestionId: fill.suggestionId ?? null,
         skipId: fill.suggestionId ?? fill.targetId,
       }))
       // Another household's id refuses the call; a deleted row is skipped.
@@ -187,11 +191,25 @@ export const nameSuggestionResolvers: Resolvers = {
             written.set(key, next)
             filled += 1
           }
-          // The suggestion of this target, field and language goes either way.
+          // The PENDING row of this slot goes either way: the language is
+          // filled now, so it has nothing left to propose. The REJECTED rows
+          // stay until a person deletes them (owner decision 2026-12-13).
           const gone = await tx.nameSuggestion.deleteMany({
-            where: { householdId, [TARGET_COLUMN[fill.kind]]: fill.targetId, field: fill.field, lang: fill.lang },
+            where: {
+              householdId,
+              [TARGET_COLUMN[fill.kind]]: fill.targetId,
+              field: fill.field,
+              lang: fill.lang,
+              state: 'pending',
+            },
           })
           deleted += gone.count
+          // The row the fill came from goes too, also when it is a rejected
+          // row a manager approved from the Rejected list.
+          if (fill.suggestionId) {
+            const used = await tx.nameSuggestion.deleteMany({ where: { householdId, id: { in: [fill.suggestionId] } } })
+            deleted += used.count
+          }
         }
         if (filled > 0) {
           await recordActivity(tx, { householdId, actorId: userId, action: 'NAMES_FILLED', details: { count: filled } })
@@ -218,30 +236,51 @@ export const nameSuggestionResolvers: Resolvers = {
     restoreNameSuggestions: async (_, { ids }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       tooMany(ids.length, MAX_SUGGESTION_IDS, 'TOO_MANY_IDS')
-      const { restored, changed } = await prisma.$transaction(async (tx) => {
+      const restored = await prisma.$transaction(async (tx) => {
         const rows = (await tx.nameSuggestion.findMany({
           where: { householdId, id: { in: [...ids] }, state: 'rejected' },
         })) as SuggestionRow[]
         const targets = await targetsOf(tx, householdId, rows.map(targetOf))
+        // The slots that already hold a pending row (one pending row per slot).
+        const slotOf = (row: SuggestionRow) => {
+          const { kind, targetId } = targetOf(row)
+          return `${kind}:${targetId}:${row.field}:${row.lang}`
+        }
+        const busy = new Set<string>()
+        const byKind = new Map<CatalogKind, string[]>()
+        for (const row of rows) {
+          const { kind, targetId } = targetOf(row)
+          byKind.set(kind, [...(byKind.get(kind) ?? []), targetId])
+        }
+        for (const [kind, targetIds] of byKind) {
+          const pending = (await tx.nameSuggestion.findMany({
+            where: { householdId, [TARGET_COLUMN[kind]]: { in: [...new Set(targetIds)] }, state: 'pending' },
+          })) as SuggestionRow[]
+          for (const row of pending) busy.add(slotOf(row))
+        }
         const back: string[] = []
-        const stale: string[] = []
         for (const row of rows) {
           const { kind, targetId } = targetOf(row)
           const target = targets.get(kind)?.get(targetId)
-          // Filled in the meantime: the suggestion is of no use any more.
-          if (!target || filledText(target, row.field, row.lang) !== '') stale.push(row.id)
-          else back.push(row.id)
+          // Filled in the meantime: nothing to propose. It stays rejected
+          // (only a person deletes a rejected row).
+          if (!target || filledText(target, row.field, row.lang) !== '') continue
+          // Another suggestion already waits for this slot: restoring would
+          // break "one pending row per slot". It stays rejected; the manager
+          // rejects or approves the waiting one first.
+          if (busy.has(slotOf(row))) continue
+          busy.add(slotOf(row))
+          back.push(row.id)
         }
-        if (stale.length > 0) await tx.nameSuggestion.deleteMany({ where: { householdId, id: { in: stale } } })
         if (back.length > 0) {
           await tx.nameSuggestion.updateMany({
             where: { householdId, id: { in: back } },
             data: { state: 'pending', rejectedAt: null },
           })
         }
-        return { restored: back.length, changed: rows.length > 0 }
+        return back.length
       })
-      if (changed) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
+      if (restored > 0) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return restored
     },
 

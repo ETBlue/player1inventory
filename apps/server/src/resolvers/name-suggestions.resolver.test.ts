@@ -159,6 +159,35 @@ describe('applyNames', () => {
     expect(activity()).toEqual([])
   })
 
+  it('filling a slot deletes its pending row and keeps its rejected rows (option A)', async () => {
+    // Given Milk TW: two rejected rows and a pending one; Costco TW: one pending
+    const no1 = await suggest({ itemId: 'milk', text: '奶', state: 'rejected', rejectedAt: new Date() })
+    const no2 = await suggest({ itemId: 'milk', text: '乳', state: 'rejected', rejectedAt: new Date() })
+    const yes = await suggest({ itemId: 'milk', text: '牛奶' })
+    await suggest({ vendorId: 'costco', text: '好市多' })
+    // When the manager approves the pending one, and fills Costco by hand
+    // text (no suggestionId)
+    const res = await run(APPLY, {
+      fills: [
+        { kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: '牛奶', suggestionId: yes.id },
+        { kind: 'vendor', targetId: 'costco', field: 'names', lang: 'tw', text: 'Costco 好市多' },
+      ],
+    })
+    // Then both are filled, both pending rows are gone, and the two "no"s stay
+    expect(res.data?.applyNames).toEqual({ filled: 2, skipped: [] })
+    expect(suggestions.state.rows.map((r) => r.id).sort()).toEqual([no1.id, no2.id].sort())
+  })
+
+  it('approving a REJECTED row from the Rejected list deletes that row and keeps the other rejected ones', async () => {
+    const no1 = await suggest({ itemId: 'milk', text: '奶', state: 'rejected', rejectedAt: new Date() })
+    const no2 = await suggest({ itemId: 'milk', text: '牛奶', state: 'rejected', rejectedAt: new Date() })
+    const res = await run(APPLY, {
+      fills: [{ kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: '牛奶', suggestionId: no2.id }],
+    })
+    expect(res.data?.applyNames).toEqual({ filled: 1, skipped: [] })
+    expect(suggestions.state.rows.map((r) => r.id)).toEqual([no1.id])
+  })
+
   it('skips a deleted row, and refuses an id of another household', async () => {
     const gone = await run(APPLY, { fills: [{ kind: 'item', targetId: 'nope', field: 'names', lang: 'tw', text: 'x' }] })
     expect(gone.errors).toBeUndefined()
@@ -245,13 +274,35 @@ describe('rejectNameSuggestions and restoreNameSuggestions', () => {
     expect(suggestions.state.rows[0]).toMatchObject({ state: 'pending', rejectedAt: null })
   })
 
-  it('restore deletes a row whose language was filled in the meantime', async () => {
+  it('restore skips a row whose language was filled in the meantime, and keeps it rejected', async () => {
     const s = await suggest({ itemId: 'milk', text: '牛奶', state: 'rejected', rejectedAt: new Date() })
     const milk = n.rowOf('item', 'milk')
     if (milk) milk.names = { en: 'Milk', tw: '鮮奶' }
     const res = await run(RESTORE, { ids: [s.id] })
     expect(res.data?.restoreNameSuggestions).toBe(0)
-    expect(suggestions.state.rows).toEqual([])
+    // Only a person deletes a rejected row (owner decision 2026-12-13).
+    expect(suggestions.state.rows.map((r) => [r.id, r.state])).toEqual([[s.id, 'rejected']])
+  })
+
+  it('restore skips a row whose slot already has a pending suggestion; one per slot in one call', async () => {
+    // Given Milk TW: two rejected rows and a pending one; the tag: two rejected rows
+    const old1 = await suggest({ itemId: 'milk', text: '奶', state: 'rejected', rejectedAt: new Date() })
+    const waiting = await suggest({ itemId: 'milk', text: '牛奶' })
+    const tag1 = await suggest({ tagId: 'dairy', text: '乳製品', state: 'rejected', rejectedAt: new Date() })
+    const tag2 = await suggest({ tagId: 'dairy', text: '奶類', state: 'rejected', rejectedAt: new Date() })
+    // When the manager restores all three rejected rows
+    const res = await run(RESTORE, { ids: [old1.id, tag1.id, tag2.id] })
+    // Then Milk's stays rejected (a suggestion already waits), and only the
+    // first of the tag's two is restored
+    expect(res.errors).toBeUndefined()
+    expect(res.data?.restoreNameSuggestions).toBe(1)
+    const stateOf = (id: string) => suggestions.state.rows.find((r) => r.id === id)?.state
+    expect([stateOf(old1.id), stateOf(waiting.id), stateOf(tag1.id), stateOf(tag2.id)]).toEqual([
+      'rejected',
+      'pending',
+      'pending',
+      'rejected',
+    ])
   })
 
   it('no write deletes an old rejected row any more (the 30-day delete is gone)', async () => {
