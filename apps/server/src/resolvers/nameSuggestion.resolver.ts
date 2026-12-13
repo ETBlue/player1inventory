@@ -8,14 +8,18 @@
 // | `applyNames(fills)` | `manager` | the EMPTY languages of catalog rows; deletes the suggestion of each fill | NAMES_FILLED `{ count }`, last |
 // | `rejectNameSuggestions(ids)` | `manager` | state `rejected`, `rejectedAt` now | none |
 // | `restoreNameSuggestions(ids)` | `manager` | state `pending` again, or delete when the language is filled now | none |
+// | `deleteNameSuggestions(ids)` | `manager` | deletes REJECTED rows only (plan PR M1b) | none |
+// | `rejectedNameProposals` | `member` | nothing | none |
+// | `rejectNameProposals(proposals)` | `manager` | one `NameProposalRejection` row per new text | none |
+// | `restoreNameProposals(ids)` | `manager` | deletes `NameProposalRejection` rows | none |
 //
-// Every write first deletes the household's rejected rows older than 30 days
-// (`deleteOldRejected`), in its own transaction: there is no job. Every write
-// that changed something publishes one household-level `CATALOG` event AFTER
-// the commit.
+// A rejected suggestion stays until a manager deletes it forever or restores
+// it (owner decision 2026-12-13; until plan PR M1b every write deleted
+// rejected rows older than 30 days). Every write that changed something
+// publishes one household-level `CATALOG` event AFTER the commit.
 import { isNameLanguage, type LocalizedNames } from '@p1i/types'
 import { requireAuth } from '../context.js'
-import type { NameSuggestion, Resolvers } from '../generated/graphql.js'
+import type { NameProposalRejection, NameSuggestion, Resolvers } from '../generated/graphql.js'
 import { recordActivity } from '../lib/activity.js'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
 import { accountNameOf } from '../lib/accountNameBatch.js'
@@ -23,12 +27,12 @@ import {
   badInput,
   type CatalogKind,
   cleanNameText,
-  deleteOldRejected,
   fieldAllowed,
   filledText,
   type NameField,
+  type ProposalRejectionRow,
+  proposalUniqueWhere,
   readTargets,
-  rejectedStillKept,
   type SuggestionRow,
   TARGET_COLUMN,
   type TargetNames,
@@ -40,8 +44,44 @@ import { publishHouseholdChange } from '../lib/publishChange.js'
 
 /** At most this many fills per `applyNames` (design 9.4). */
 export const MAX_FILLS = 500
-/** At most this many ids per reject or restore. */
+/** At most this many ids per reject, restore or delete. */
 export const MAX_SUGGESTION_IDS = 500
+/** At most this many template proposals per `rejectNameProposals`. */
+export const MAX_PROPOSALS = 500
+
+/** The input rules of a name text (applyNames, rejectNameProposals). */
+function cleanInput(input: { kind: string; field: string; lang: string; text: string }) {
+  const kind = input.kind as CatalogKind
+  const field = input.field as NameField
+  if (!fieldAllowed(kind, field)) throw badInput(`${field} is not a field of ${kind}.`, 'FIELD_NOT_ON_KIND')
+  if (!isNameLanguage(input.lang)) throw badInput(`Unknown name language: ${input.lang}`, 'UNKNOWN_NAME_LANGUAGE')
+  const text = cleanNameText(input.text)
+  if (text === null) throw badInput('A name is 1 to 100 characters on one line.', 'NAME_TEXT_INVALID')
+  return { kind, field, lang: input.lang, text }
+}
+
+function proposalToGraphQL(row: ProposalRejectionRow): NameProposalRejection {
+  const { kind, targetId } = targetOf(row)
+  return {
+    id: row.id,
+    kind,
+    targetId,
+    field: row.field,
+    lang: row.lang,
+    text: row.text,
+    rejectedAt: row.rejectedAt.toISOString(),
+    // Resolved below, from `rejectedById`.
+    rejectedBy: null,
+    __rejectedById: row.rejectedById,
+  } as NameProposalRejection
+}
+
+/** The account of `userId` as a `PersonRef`, or null when the row is gone. */
+async function personRef(ctx: Parameters<typeof accountNameOf>[0], userId: string) {
+  const account = await accountNameOf(ctx, userId)
+  if (!account) return null
+  return { userId, displayName: account.displayName, deleted: account.deleted, isMe: userId === ctx.userId }
+}
 
 function toGraphQL(row: SuggestionRow): NameSuggestion {
   const { kind, targetId } = targetOf(row)
@@ -83,14 +123,13 @@ export const nameSuggestionResolvers: Resolvers = {
   Query: {
     nameSuggestions: async (_, { state }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'member')
-      const now = new Date()
       const wanted = state ?? 'pending'
       const rows = (await prisma.nameSuggestion.findMany({ where: { householdId, state: wanted } })) as SuggestionRow[]
-      const kept = rows.filter((row) => wanted === 'pending' || rejectedStillKept(row, now))
       // A pending row whose language was filled by hand is hidden (design 9.1,
-      // "Stale suggestions"). A rejected row stays listed until it expires.
-      const targets = await targetsOf(prisma, householdId, kept.map(targetOf))
-      const shown = kept.filter((row) => {
+      // "Stale suggestions"). A rejected row stays listed until a manager
+      // deletes it forever or restores it (plan PR M1b).
+      const targets = await targetsOf(prisma, householdId, rows.map(targetOf))
+      const shown = rows.filter((row) => {
         const { kind, targetId } = targetOf(row)
         const target = targets.get(kind)?.get(targetId)
         if (!target) return false
@@ -99,6 +138,13 @@ export const nameSuggestionResolvers: Resolvers = {
       shown.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
       return shown.map(toGraphQL)
     },
+
+    rejectedNameProposals: async (_, __, ctx) => {
+      const householdId = await requireCatalogRole(ctx, 'member')
+      const rows = (await prisma.nameProposalRejection.findMany({ where: { householdId } })) as ProposalRejectionRow[]
+      rows.sort((a, b) => a.rejectedAt.getTime() - b.rejectedAt.getTime() || (a.id < b.id ? -1 : 1))
+      return rows.map(proposalToGraphQL)
+    },
   },
 
   Mutation: {
@@ -106,15 +152,11 @@ export const nameSuggestionResolvers: Resolvers = {
       const householdId = await requireCatalogRole(ctx, 'manager')
       const userId = requireAuth(ctx)
       tooMany(fills.length, MAX_FILLS, 'TOO_MANY_FILLS')
-      const clean = fills.map((fill) => {
-        const kind = fill.kind as CatalogKind
-        const field = fill.field as NameField
-        if (!fieldAllowed(kind, field)) throw badInput(`${field} is not a field of ${kind}.`, 'FIELD_NOT_ON_KIND')
-        if (!isNameLanguage(fill.lang)) throw badInput(`Unknown name language: ${fill.lang}`, 'UNKNOWN_NAME_LANGUAGE')
-        const text = cleanNameText(fill.text)
-        if (text === null) throw badInput('A name is 1 to 100 characters on one line.', 'NAME_TEXT_INVALID')
-        return { kind, field, lang: fill.lang, text, targetId: fill.targetId, skipId: fill.suggestionId ?? fill.targetId }
-      })
+      const clean = fills.map((fill) => ({
+        ...cleanInput(fill),
+        targetId: fill.targetId,
+        skipId: fill.suggestionId ?? fill.targetId,
+      }))
       // Another household's id refuses the call; a deleted row is skipped.
       const idsByKind = new Map<CatalogKind, string[]>()
       for (const fill of clean) idsByKind.set(fill.kind, [...(idsByKind.get(fill.kind) ?? []), fill.targetId])
@@ -122,9 +164,7 @@ export const nameSuggestionResolvers: Resolvers = {
         await requireCatalogIds(ctx, householdId, kind, [...new Set(ids)], { missing: 'allow' })
       }
 
-      const now = new Date()
       const result = await prisma.$transaction(async (tx) => {
-        await deleteOldRejected(tx, householdId, now)
         const targets = await targetsOf(tx, householdId, clean)
         // The maps this call writes, so two fills of one row build on each other.
         const written = new Map<string, LocalizedNames>()
@@ -166,14 +206,11 @@ export const nameSuggestionResolvers: Resolvers = {
       const householdId = await requireCatalogRole(ctx, 'manager')
       tooMany(ids.length, MAX_SUGGESTION_IDS, 'TOO_MANY_IDS')
       const now = new Date()
-      const count = await prisma.$transaction(async (tx) => {
-        await deleteOldRejected(tx, householdId, now)
-        const done = await tx.nameSuggestion.updateMany({
-          where: { householdId, id: { in: [...ids] }, state: 'pending' },
-          data: { state: 'rejected', rejectedAt: now },
-        })
-        return done.count
+      const done = await prisma.nameSuggestion.updateMany({
+        where: { householdId, id: { in: [...ids] }, state: 'pending' },
+        data: { state: 'rejected', rejectedAt: now },
       })
+      const count = done.count
       if (count > 0) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return count
     },
@@ -181,9 +218,7 @@ export const nameSuggestionResolvers: Resolvers = {
     restoreNameSuggestions: async (_, { ids }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       tooMany(ids.length, MAX_SUGGESTION_IDS, 'TOO_MANY_IDS')
-      const now = new Date()
       const { restored, changed } = await prisma.$transaction(async (tx) => {
-        await deleteOldRejected(tx, householdId, now)
         const rows = (await tx.nameSuggestion.findMany({
           where: { householdId, id: { in: [...ids] }, state: 'rejected' },
         })) as SuggestionRow[]
@@ -209,15 +244,88 @@ export const nameSuggestionResolvers: Resolvers = {
       if (changed) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return restored
     },
+
+    // Delete forever (owner decision 2026-12-13). Only REJECTED rows: a
+    // pending one is skipped, not refused. The list a manager sees can be
+    // old (another manager restored a row a moment ago), and a skip keeps
+    // that row instead of failing the whole call; the answer says how many
+    // went. This is the rule of rejectNameSuggestions too (it skips a row
+    // that is not pending). Another household's id never matches the
+    // `householdId` filter, so it is skipped the same way.
+    deleteNameSuggestions: async (_, { ids }, ctx) => {
+      const householdId = await requireCatalogRole(ctx, 'manager')
+      tooMany(ids.length, MAX_SUGGESTION_IDS, 'TOO_MANY_IDS')
+      const gone = await prisma.nameSuggestion.deleteMany({
+        where: { householdId, id: { in: [...ids] }, state: 'rejected' },
+      })
+      if (gone.count > 0) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
+      return gone.count
+    },
+
+    // Remember rejected TEMPLATE proposals (plan PR M1b). The proposal itself
+    // is computed by the web and never stored; this stores only the "no".
+    rejectNameProposals: async (_, { proposals }, ctx) => {
+      const householdId = await requireCatalogRole(ctx, 'manager')
+      const userId = requireAuth(ctx)
+      tooMany(proposals.length, MAX_PROPOSALS, 'TOO_MANY_PROPOSALS')
+      const clean = proposals.map((p) => ({ ...cleanInput(p), targetId: p.targetId }))
+      // Another household's id refuses the call; a deleted row is skipped.
+      const idsByKind = new Map<CatalogKind, string[]>()
+      for (const p of clean) idsByKind.set(p.kind, [...(idsByKind.get(p.kind) ?? []), p.targetId])
+      for (const [kind, ids] of idsByKind) {
+        await requireCatalogIds(ctx, householdId, kind, [...new Set(ids)], { missing: 'allow' })
+      }
+
+      const added = await prisma.$transaction(async (tx) => {
+        const targets = await targetsOf(tx, householdId, clean)
+        const stored = new Set<string>()
+        for (const [kind, ids] of idsByKind) {
+          const column = TARGET_COLUMN[kind]
+          const rows = (await tx.nameProposalRejection.findMany({
+            where: { householdId, [column]: { in: [...new Set(ids)] } },
+          })) as ProposalRejectionRow[]
+          for (const row of rows) stored.add(`${kind}:${row[column]}:${row.field}:${row.lang}:${row.text}`)
+        }
+        let count = 0
+        for (const p of clean) {
+          if (!targets.get(p.kind)?.get(p.targetId)) continue
+          const key = `${p.kind}:${p.targetId}:${p.field}:${p.lang}:${p.text}`
+          if (stored.has(key)) continue
+          stored.add(key)
+          const column = TARGET_COLUMN[p.kind]
+          // An upsert, not a create: a second manager who rejects the same
+          // text at the same time finds the row and changes nothing.
+          await tx.nameProposalRejection.upsert({
+            where: proposalUniqueWhere(column, p.targetId, p.field, p.lang, p.text),
+            create: { householdId, [column]: p.targetId, field: p.field, lang: p.lang, text: p.text, rejectedById: userId },
+            update: {},
+            select: { id: true },
+          })
+          count += 1
+        }
+        return count
+      })
+      if (added > 0) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
+      return added
+    },
+
+    // Forget rejected template proposals: the page proposes them again.
+    restoreNameProposals: async (_, { ids }, ctx) => {
+      const householdId = await requireCatalogRole(ctx, 'manager')
+      tooMany(ids.length, MAX_SUGGESTION_IDS, 'TOO_MANY_IDS')
+      const gone = await prisma.nameProposalRejection.deleteMany({ where: { householdId, id: { in: [...ids] } } })
+      if (gone.count > 0) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
+      return gone.count
+    },
   },
 
   NameSuggestion: {
     // One `User` read per request for all rows (`accountNameOf`).
-    suggestedBy: async (row, _, ctx) => {
-      const by = (row as unknown as { __suggestedById: string }).__suggestedById
-      const account = await accountNameOf(ctx, by)
-      if (!account) return null
-      return { userId: by, displayName: account.displayName, deleted: account.deleted, isMe: by === ctx.userId }
-    },
+    suggestedBy: async (row, _, ctx) => personRef(ctx, (row as unknown as { __suggestedById: string }).__suggestedById),
+  },
+
+  NameProposalRejection: {
+    // One `User` read per request for all rows (`accountNameOf`).
+    rejectedBy: async (row, _, ctx) => personRef(ctx, (row as unknown as { __rejectedById: string }).__rejectedById),
   },
 }

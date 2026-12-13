@@ -1,7 +1,11 @@
-# Name suggestions (catalog templates design 2026-12-10, section 9; plan PR
-# M1). An AI agent sends them through the MCP tool `suggest_names`
+# Name suggestions (catalog templates design 2026-12-10, section 9; plan PRs
+# M1 and M1b). An AI agent sends them through the MCP tool `suggest_names`
 # (lib/nameSuggestions.ts); a household owner or manager reviews them here.
 # Only an EMPTY language is ever filled; the existing language never changes.
+# A rejected suggestion stays until a person deletes it forever
+# (`deleteNameSuggestions`, owner decision 2026-12-13). The web computes the
+# TEMPLATE proposals from the built-in template; only a rejected one is
+# stored (`NameProposalRejection`).
 
 # The kind of catalog row a name belongs to. `nutrient` and `effect` are the
 # household's OWN rows (a built-in nutrient or effect has both names in code).
@@ -48,6 +52,36 @@ type NameSuggestion {
   rejectedAt: String
 }
 
+# A TEMPLATE name proposal a manager rejected (plan PR M1b). The template
+# proposal itself is never stored: the web computes it. This row only says
+# "do not propose this text for this row, field and language again", until a
+# manager restores it. `suggest_names` skips the same text too.
+type NameProposalRejection {
+  id: ID!
+  kind: CatalogKind!
+  # The id of the item, tag, ... it is for.
+  targetId: ID!
+  field: NameField!
+  # A NAME_LANGUAGES code: en or tw.
+  lang: String!
+  # The rejected text, trimmed.
+  text: String!
+  # The manager who rejected it. Null when the account row is gone.
+  rejectedBy: PersonRef
+  # ISO 8601.
+  rejectedAt: String!
+}
+
+# One template proposal to reject: the row, the field, the language and the
+# proposed text.
+input NameProposalInput {
+  kind: CatalogKind!
+  targetId: ID!
+  field: NameField!
+  lang: String!
+  text: String!
+}
+
 input NameFillInput {
   kind: CatalogKind!
   targetId: ID!
@@ -67,9 +101,13 @@ type ApplyNamesResult {
 }
 
 extend type Query {
-  # Household role `member`. Rejected rows older than 30 days are never
-  # returned. A pending row whose language is filled now is hidden.
+  # Household role `member`. A rejected row is listed until a manager deletes
+  # it forever or restores it. A pending row whose language is filled now is
+  # hidden.
   nameSuggestions(state: NameSuggestionState = pending): [NameSuggestion!]!
+  # Household role `member`. Every rejected template proposal of the
+  # household, oldest first. Listed until a manager restores it.
+  rejectedNameProposals: [NameProposalRejection!]!
 }
 
 extend type Mutation {
@@ -85,4 +123,21 @@ extend type Mutation {
   # how many. A row whose language was filled in the meantime is deleted
   # instead. Publishes CATALOG.
   restoreNameSuggestions(ids: [ID!]!): Int!
+  # Household role `manager`. Deletes rejected suggestions forever; answers
+  # how many. A pending one (or an id that is gone, or of another household)
+  # is skipped, not refused. At most 500 ids (BAD_USER_INPUT, reason
+  # TOO_MANY_IDS). Publishes CATALOG when something was deleted.
+  deleteNameSuggestions(ids: [ID!]!): Int!
+  # Household role `manager`. Remembers template proposals as rejected;
+  # answers how many were new. A proposal already rejected with the same
+  # text, or whose row is gone, is skipped. An id of another household
+  # refuses the call (FORBIDDEN). The input rules of applyNames refuse the
+  # call too (FIELD_NOT_ON_KIND, UNKNOWN_NAME_LANGUAGE, NAME_TEXT_INVALID).
+  # At most 500 (TOO_MANY_PROPOSALS). Publishes CATALOG when something was
+  # stored.
+  rejectNameProposals(proposals: [NameProposalInput!]!): Int!
+  # Household role `manager`. Forgets rejected template proposals, so the
+  # page proposes them again; answers how many. At most 500 ids
+  # (TOO_MANY_IDS). Publishes CATALOG when something was removed.
+  restoreNameProposals(ids: [ID!]!): Int!
 }

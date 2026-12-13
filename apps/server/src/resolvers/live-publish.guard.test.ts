@@ -249,6 +249,10 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   applyNames: { kinds: ['CATALOG'] },
   rejectNameSuggestions: { kinds: ['CATALOG'] },
   restoreNameSuggestions: { kinds: ['CATALOG'] },
+  // Plan PR M1b: delete forever, and the rejected template proposals.
+  deleteNameSuggestions: { kinds: ['CATALOG'] },
+  rejectNameProposals: { kinds: ['CATALOG'] },
+  restoreNameProposals: { kinds: ['CATALOG'] },
 }
 
 /**

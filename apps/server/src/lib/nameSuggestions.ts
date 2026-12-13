@@ -9,13 +9,13 @@ import { ToolError } from './mcp/shared.js'
 import { prisma as globalPrisma } from './prisma.js'
 import { publishHouseholdChange } from './publishChange.js'
 
-// Name suggestions (catalog templates design 2026-12-10, section 9; plan PR
-// M1). The rules both writers share:
+// Name suggestions (catalog templates design 2026-12-10, section 9; plan PRs
+// M1 and M1b). The rules both writers share:
 //
 // | Writer | Where | Role |
 // |---|---|---|
 // | `suggest_names` (MCP) | `createNameSuggestions` below | household `member` |
-// | `applyNames`, `rejectNameSuggestions`, `restoreNameSuggestions` | resolvers/nameSuggestion.resolver.ts | household `manager` |
+// | `applyNames`, `rejectNameSuggestions`, `restoreNameSuggestions`, `deleteNameSuggestions`, `rejectNameProposals`, `restoreNameProposals` | resolvers/nameSuggestion.resolver.ts | household `manager` |
 //
 // `createNameSuggestions` is a SERVER FUNCTION, not a GraphQL mutation run
 // through `runQuery`: the token's household pin holds only for a query
@@ -24,9 +24,11 @@ import { publishHouseholdChange } from './publishChange.js'
 // (`suggestNames.writeOnly.test.ts` proves it with a client whose other
 // write methods throw).
 //
-// No scheduled job: every write of a household's suggestions first deletes
-// its rejected rows older than REJECTED_KEEP_DAYS (`deleteOldRejected`), in
-// the same transaction, and the query hides them too.
+// A rejected suggestion stays until a manager deletes it forever
+// (`deleteNameSuggestions`) or restores it (owner decision 2026-12-13, plan
+// PR M1b). Until then every write deleted rejected rows older than 30 days;
+// that delete is gone. A rejected TEMPLATE proposal is a
+// `NameProposalRejection` row, and `suggest_names` skips its text too.
 
 export const CATALOG_KINDS = ['item', 'tag', 'tagType', 'vendor', 'recipe', 'shelf', 'nutrient', 'effect'] as const
 export type CatalogKind = (typeof CATALOG_KINDS)[number]
@@ -46,8 +48,6 @@ export type TargetColumn = (typeof TARGET_COLUMN)[CatalogKind]
 
 export type NameField = NameSuggestionField
 
-/** A rejected suggestion is kept this long, then deleted by the next write. */
-export const REJECTED_KEEP_DAYS = 30
 /** A suggestion text: 1 to this many code points, one line. */
 export const MAX_SUGGESTION_TEXT = 100
 /** Entries per `suggest_names` call. */
@@ -88,7 +88,7 @@ export interface SuggestionRow {
 }
 
 /** The kind and target id of a stored row (the CHECK says exactly one is set). */
-export function targetOf(row: SuggestionRow): { kind: CatalogKind; targetId: string } {
+export function targetOf(row: Record<TargetColumn, string | null>): { kind: CatalogKind; targetId: string } {
   for (const kind of CATALOG_KINDS) {
     const id = row[TARGET_COLUMN[kind]]
     if (id !== null) return { kind, targetId: id }
@@ -129,16 +129,23 @@ export function badInput(message: string, reason: string): GraphQLError {
 
 type Db = Prisma.TransactionClient
 
-/** The rejected rows older than REJECTED_KEEP_DAYS go, in the caller's transaction. */
-export async function deleteOldRejected(tx: Db, householdId: string, now: Date): Promise<void> {
-  const cutoff = new Date(now.getTime() - REJECTED_KEEP_DAYS * 24 * 60 * 60 * 1000)
-  await tx.nameSuggestion.deleteMany({ where: { householdId, state: 'rejected', rejectedAt: { lt: cutoff } } })
-}
-
-/** True for a rejected row still inside the REJECTED_KEEP_DAYS window. */
-export function rejectedStillKept(row: { rejectedAt: Date | null }, now: Date): boolean {
-  if (row.rejectedAt === null) return true
-  return now.getTime() - row.rejectedAt.getTime() < REJECTED_KEEP_DAYS * 24 * 60 * 60 * 1000
+/** A stored rejected template proposal (`NameProposalRejection`). */
+export interface ProposalRejectionRow {
+  id: string
+  householdId: string
+  itemId: string | null
+  tagId: string | null
+  tagTypeId: string | null
+  vendorId: string | null
+  recipeId: string | null
+  shelfId: string | null
+  nutrientId: string | null
+  effectId: string | null
+  field: NameField
+  lang: string
+  text: string
+  rejectedById: string
+  rejectedAt: Date
 }
 
 const NAMES_ONLY = { id: true, names: true } as const
@@ -279,7 +286,6 @@ export interface CreateSuggestionsAnswer {
 }
 
 export interface CreateSuggestionsDeps {
-  now?: () => Date
   /** For tests: the publish call. Default `publishHouseholdChange`. */
   publish?: (ctx: Context, householdId: string) => Promise<void>
 }
@@ -291,10 +297,11 @@ export interface CreateSuggestionsDeps {
  * 1. `requireCatalogIds(…, { missing: 'allow' })` per kind: another
  *    household's id refuses the WHOLE call (`FORBIDDEN`); a missing id is
  *    skipped.
- * 2. In one transaction: `requireHouseholdRole(…, 'member', tx)`; the 30-day
- *    delete; the skip rules per entry; the pending cap; one upsert per entry
- *    by its unique key (a new text replaces the stored one, and a rejected
- *    row with another text becomes pending again).
+ * 2. In one transaction: `requireHouseholdRole(…, 'member', tx)`; the skip
+ *    rules per entry (a text rejected before, as an AI suggestion OR as a
+ *    template proposal, is `REJECTED_BEFORE`); the pending cap; one upsert
+ *    per entry by its unique key (a new text replaces the stored one, and a
+ *    rejected row with another text becomes pending again).
  * 3. After the commit: one household-level `CATALOG` event, if anything was
  *    written.
  */
@@ -304,7 +311,6 @@ export async function createNameSuggestions(
   entries: readonly SuggestionEntry[],
   deps: CreateSuggestionsDeps = {},
 ): Promise<CreateSuggestionsAnswer> {
-  const now = (deps.now ?? (() => new Date()))()
   const ctx = mcpContext(caller)
   const { householdId, userId } = caller
   if (entries.length > MAX_SUGGESTIONS_PER_CALL) {
@@ -320,16 +326,24 @@ export async function createNameSuggestions(
   const answer: CreateSuggestionsAnswer = { added: 0, replaced: 0, skipped: [] }
   await prisma.$transaction(async (tx) => {
     await requireHouseholdRole(ctx, householdId, 'member', tx)
-    await deleteOldRejected(tx, householdId, now)
 
     const targets = new Map<CatalogKind, Map<string, TargetNames>>()
     const stored = new Map<string, SuggestionRow>()
+    // The texts of rejected TEMPLATE proposals, per target, field and language.
+    const rejectedProposals = new Map<string, string[]>()
     for (const [kind, ids] of idsByKind) {
       targets.set(kind, await readTargets(tx, householdId, kind, ids))
-      const rows = (await tx.nameSuggestion.findMany({
-        where: { householdId, [TARGET_COLUMN[kind]]: { in: ids } },
-      })) as SuggestionRow[]
+      const where = { householdId, [TARGET_COLUMN[kind]]: { in: ids } }
+      const rows = (await tx.nameSuggestion.findMany({ where })) as SuggestionRow[]
       for (const row of rows) stored.set(keyOf(kind, row[TARGET_COLUMN[kind]] ?? '', row.field, row.lang), row)
+      const rejections = await tx.nameProposalRejection.findMany({
+        where,
+        select: { [TARGET_COLUMN[kind]]: true, field: true, lang: true, text: true },
+      })
+      for (const row of rejections as unknown as ProposalRejectionRow[]) {
+        const key = keyOf(kind, row[TARGET_COLUMN[kind]] ?? '', row.field, row.lang)
+        rejectedProposals.set(key, [...(rejectedProposals.get(key) ?? []), row.text])
+      }
     }
 
     const writes: { entry: SuggestionEntry; text: string; existing: SuggestionRow | undefined }[] = []
@@ -347,6 +361,8 @@ export async function createNameSuggestions(
       if (seen.has(key)) return skip('DUPLICATE_IN_CALL')
       const existing = stored.get(key)
       if (existing && existing.state === 'rejected' && sameText(existing.text, text)) return skip('REJECTED_BEFORE')
+      // A template proposal a manager rejected (plan PR M1b): the same "no".
+      if ((rejectedProposals.get(key) ?? []).some((t) => sameText(t, text))) return skip('REJECTED_BEFORE')
       if (existing && existing.state === 'pending' && existing.text === text) return skip('ALREADY_PENDING')
       // A copy is not a translation, except for a store name (owner answer Q10).
       const others = Object.entries(target[entry.field]).filter(([lang]) => lang !== entry.lang)
@@ -393,6 +409,18 @@ function keyOf(kind: CatalogKind, id: string, field: string, lang: string): stri
 }
 
 /** The upsert `where` of one target's compound unique key. */
+/** The upsert `where` of one rejected template proposal's compound unique key. */
+export function proposalUniqueWhere(
+  column: TargetColumn,
+  targetId: string,
+  field: NameField,
+  lang: string,
+  text: string,
+): Prisma.NameProposalRejectionWhereUniqueInput {
+  const key = { [`${column}_field_lang_text`]: { [column]: targetId, field, lang, text } }
+  return key as unknown as Prisma.NameProposalRejectionWhereUniqueInput
+}
+
 export function uniqueWhere(
   column: TargetColumn,
   targetId: string,
