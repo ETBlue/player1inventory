@@ -70,4 +70,4 @@ Mutation checks, each restored and green again:
 
 ## PR / commit
 
-Fix: `3c0a2ca1` on `fix/notes-draft-cancel-goback`. PR: see the branch's PR into `develop`.
+Fix: `3c0a2ca1` on `fix/notes-draft-cancel-goback`. PR: #634.
