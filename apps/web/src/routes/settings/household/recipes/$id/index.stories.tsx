@@ -11,6 +11,8 @@ import { db } from '@/db'
 import { createRecipe } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
+import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
+import { suggestionPageMocks } from '@/test/nameSuggestionFixtures'
 
 const meta = {
   title: 'Pages/Settings/Recipe/Detail',
@@ -65,4 +67,18 @@ function DefaultStory() {
 
 export const Default: Story = {
   render: () => <DefaultStory />,
+}
+
+// Cloud, a manager, 咖哩飯 with no EN name (catalog templates plan PR M2c):
+// the empty EN input lists the waiting AI suggestion "Curry rice" (from a
+// deleted account, so "AI" alone) when it is clicked
+export const CloudNameProposals: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <CloudRolePage
+      path="/settings/household/recipes/recipe-names-curry"
+      householdRole="manager"
+      mocks={suggestionPageMocks()}
+    />
+  ),
 }

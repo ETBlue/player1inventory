@@ -8,11 +8,12 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { GetItemDocument, ItemStocksForItemDocument } from '@/generated/graphql'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
-import { cloudItem } from '@/test/cloudFixtures'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
-import { suggestionPageMocks } from '@/test/nameSuggestionFixtures'
+import {
+  milkItemPageMocks,
+  suggestionPageMocks,
+} from '@/test/nameSuggestionFixtures'
 
 // The real generated hooks and Apollo React hooks, so `MockedProvider`
 // takes effect. `setup.ts` stubs both for every other test.
@@ -28,26 +29,7 @@ function renderPage(path: string, role: 'manager' | 'member' = 'manager') {
     <CloudRolePage
       path={path}
       householdRole={role}
-      mocks={[
-        ...suggestionPageMocks(),
-        // The item page reads its item and its stock rows on their own
-        {
-          request: {
-            query: GetItemDocument,
-            variables: { id: 'item-names-milk' },
-          },
-          maxUsageCount: Number.POSITIVE_INFINITY,
-          result: { data: { item: cloudItem('item-names-milk', 'Milk') } },
-        },
-        {
-          request: {
-            query: ItemStocksForItemDocument,
-            variables: { itemId: 'item-names-milk' },
-          },
-          maxUsageCount: Number.POSITIVE_INFINITY,
-          result: { data: { itemStocksForItem: [] } },
-        },
-      ]}
+      mocks={[...suggestionPageMocks(), ...milkItemPageMocks()]}
     />,
   )
 }
