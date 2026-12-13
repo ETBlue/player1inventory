@@ -645,6 +645,44 @@ test('user can delete a rejected suggestion forever, and reject and restore a te
   )
   expect(resent.added).toBe(1)
 
+  // ── Option A: rejected rows stay beside ONE pending row per slot ──
+  // Given the re-sent text is rejected again
+  const vendorAgain = (
+    await owner<{ nameSuggestions: Suggestion[] }>(SUGGESTIONS)
+  ).nameSuggestions.find((r) => r.kind === 'vendor')
+  if (!vendorAgain) throw new Error('vendor suggestion not stored')
+  await owner(REJECT, { ids: [vendorAgain.id] })
+  // When the agent sends another text for the same slot
+  const another = await callTool<{ added: number; replaced: number }>(
+    request,
+    memberToken,
+    'suggest_names',
+    {
+      suggestions: [
+        { kind: 'vendor', targetId: s.vendor, lang: 'tw', text: '宜家家居' },
+      ],
+    },
+  )
+  // Then it is a new pending row, and the rejected one stays (real SQL keys)
+  expect(another).toMatchObject({ added: 1, replaced: 0 })
+  const vendorRows = async (state: string) =>
+    (
+      await owner<{ nameSuggestions: Suggestion[] }>(SUGGESTIONS, { state })
+    ).nameSuggestions
+      .filter((r) => r.kind === 'vendor')
+      .map((r) => r.text)
+  expect(await vendorRows('rejected')).toEqual(['宜家'])
+  expect(await vendorRows('pending')).toEqual(['宜家家居'])
+  // And Restore of the rejected one is skipped: a suggestion already waits
+  expect(
+    (
+      await owner<{ restoreNameSuggestions: number }>(RESTORE, {
+        ids: [vendorAgain.id],
+      })
+    ).restoreNameSuggestions,
+  ).toBe(0)
+  expect(await vendorRows('rejected')).toEqual(['宜家'])
+
   // ── Rejected template proposals ──
   // When the owner rejects two template names for Milk (a name and a unit)
   expect(
