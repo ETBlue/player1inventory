@@ -6,8 +6,9 @@ import { resolvers } from '../resolvers/index.js'
 import { typeDefs } from '../schema/index.js'
 import type { NameSuggestionWorld } from '../test/nameSuggestionWorld.js'
 
-// The live events of the three name suggestion writes (catalog templates plan
-// PR M1, task M1.4). `live-publish.guard.test.ts` lists them in `publishes`;
+// The live events of the six name suggestion writes (catalog templates plan
+// PR M1, task M1.4; plan PR M1b added `deleteNameSuggestions`,
+// `rejectNameProposals` and `restoreNameProposals`). `live-publish.guard.test.ts` lists them in `publishes`;
 // this file checks each one really publishes:
 //
 // | Check | Why |
@@ -58,6 +59,9 @@ async function seed() {
   await n.suggestions.client.create({
     data: { ...base, id: 'ns_rejected', vendorId: 'costco', text: '好市多', state: 'rejected', rejectedAt: new Date() },
   })
+  await n.rejections.client.create({
+    data: { id: 'npr_seed', householdId: 'hh_1', tagId: 'dairy', field: 'names', lang: 'tw', text: '奶類', rejectedById: MGR },
+  })
 }
 
 const server = new ApolloServer<Context>({ typeDefs, resolvers })
@@ -100,6 +104,26 @@ const CASES: { field: string; query: string; vars: Record<string, unknown>; noCh
     field: 'restoreNameSuggestions',
     query: `mutation S($ids: [ID!]!) { restoreNameSuggestions(ids: $ids) }`,
     vars: { ids: ['ns_rejected'] },
+    noChange: { ids: ['nope'] },
+  },
+  {
+    field: 'deleteNameSuggestions',
+    query: `mutation D($ids: [ID!]!) { deleteNameSuggestions(ids: $ids) }`,
+    vars: { ids: ['ns_rejected'] },
+    // A pending row is skipped: nothing deleted, nothing published.
+    noChange: { ids: ['ns_pending'] },
+  },
+  {
+    field: 'rejectNameProposals',
+    query: `mutation RP($p: [NameProposalInput!]!) { rejectNameProposals(proposals: $p) }`,
+    vars: { p: [{ kind: 'vendor', targetId: 'costco', field: 'names', lang: 'tw', text: '好市多' }] },
+    // Already rejected with the same text: nothing new is stored.
+    noChange: { p: [{ kind: 'tag', targetId: 'dairy', field: 'names', lang: 'tw', text: '奶類' }] },
+  },
+  {
+    field: 'restoreNameProposals',
+    query: `mutation SP($ids: [ID!]!) { restoreNameProposals(ids: $ids) }`,
+    vars: { ids: ['npr_seed'] },
     noChange: { ids: ['nope'] },
   },
 ]

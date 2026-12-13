@@ -65,7 +65,8 @@
 // "AccessToken" delete (MCP plan PR 2a): 23 since then, and the
 // "LocationNote" delete (notes plan PR 2): 24 since then, and the five
 // reference deletes (catalog templates plan PR N1b): 29 since then, and the
-// "NameSuggestion" delete (PR M1): 30 since then. See the
+// "NameSuggestion" delete (PR M1): 30 since then, and the
+// "NameProposalRejection" delete (PR M1b): 31 since then. See the
 // header of lib/e2eCleanup.ts for what each one is for. In PL/pgSQL each
 // statement is its own query, so the foreign key checks, the cascades and the
 // `SET NULL` actions of one statement run before the next statement starts,
@@ -81,17 +82,17 @@
 //
 // | Function           | Who calls it                               | Chooses                              |
 // |--------------------|--------------------------------------------|--------------------------------------|
-// | `e2e_cleanup_rows` | the two below                              | nothing: it runs the 30 deletes      |
+// | `e2e_cleanup_rows` | the two below                              | nothing: it runs the 31 deletes      |
 // | `e2e_cleanup`      | the route, `x-e2e-user-id` or `userIds`    | owned by a listed user, or all       |
 // |                    |                                            | members listed (decision D6)         |
 // | `e2e_cleanup_all`  | the route, `{ "allE2eUsers": true }`       | every E2E user and household         |
 //
-// The 30 deletes are written once, in `e2e_cleanup_rows`, so the two entry
+// The 31 deletes are written once, in `e2e_cleanup_rows`, so the two entry
 // points cannot drift apart. A function that calls another is still ONE
 // statement of the caller, so still one transaction and one round trip.
 
 /**
- * `e2e_cleanup_rows(user_ids, owned)`: the 30 deletes. It deletes the
+ * `e2e_cleanup_rows(user_ids, owned)`: the 31 deletes. It deletes the
  * households in `owned` with everything in them, and the listed users' own
  * rows elsewhere, then the users. It decides nothing: the two functions below
  * choose `user_ids` and `owned` and call it.
@@ -160,6 +161,15 @@ BEGIN
     RETURNING 1
   )
   SELECT result || jsonb_build_object('nameSuggestions', count(*)) INTO result FROM d;
+
+  -- The rejected template proposals (catalog templates plan PR M1b). BEFORE
+  -- every catalog delete, for the count, like the name suggestions above.
+  WITH d AS (
+    DELETE FROM "NameProposalRejection"
+    WHERE "householdId" = ANY(owned)
+    RETURNING 1
+  )
+  SELECT result || jsonb_build_object('nameProposalRejections', count(*)) INTO result FROM d;
 
   WITH d AS (
     DELETE FROM "ItemTag"
@@ -447,7 +457,7 @@ $e2e_cleanup$;
 /**
  * `e2e_cleanup_all()`: every E2E user and every E2E household, for
  * `e2e/global-setup.ts` (E2E speed plan, task S.3, decision D8). It answers
- * `{ "deleted": <the 30 counts>, "userIds": [<the ids it deleted>] }`, so the
+ * `{ "deleted": <the 31 counts>, "userIds": [<the ids it deleted>] }`, so the
  * route can call `forgetSeenToday` for each one.
  *
  * - The users: every "User" row whose id starts with `e2e-`. Every E2E user

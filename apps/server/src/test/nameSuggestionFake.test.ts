@@ -17,7 +17,7 @@ describe('nameSuggestionFake', () => {
     expect(fake.state.rows).toEqual([])
   })
 
-  it('refuses a second row for the same target, field and language (P2002), and allows another language', async () => {
+  it('refuses a second PENDING row for the same target, field and language (P2002), and allows another language', async () => {
     const fake = createNameSuggestionFake()
     await fake.client.create({ data: { ...BASE, itemId: 'i1' } })
     await expect(fake.client.create({ data: { ...BASE, itemId: 'i1', text: '鮮奶' } })).rejects.toMatchObject({
@@ -31,13 +31,56 @@ describe('nameSuggestionFake', () => {
 
   it('upserts by one whole compound key, keeping create and update apart', async () => {
     const fake = createNameSuggestionFake()
-    const where = { itemId_field_lang: { itemId: 'i1', field: 'names', lang: 'tw' } }
+    const where = { itemId_field_lang_pendingSlot: { itemId: 'i1', field: 'names', lang: 'tw', pendingSlot: true } }
     await fake.client.upsert({ where, create: { ...BASE, itemId: 'i1' }, update: { text: 'never' } })
     await fake.client.upsert({ where, create: { ...BASE, itemId: 'i1', text: 'never' }, update: { text: '鮮奶' } })
     expect(fake.state.rows.map((r) => r.text)).toEqual(['鮮奶'])
     await expect(
       fake.client.upsert({ where: { itemId: 'i1' }, create: { ...BASE, itemId: 'i1' }, update: {} }),
     ).rejects.toThrow(/does not model/)
+    // The (<target>, field, lang) key of M1 is gone since plan PR M1b.
+    await expect(
+      fake.client.upsert({
+        where: { itemId_field_lang: { itemId: 'i1', field: 'names', lang: 'tw' } },
+        create: { ...BASE, itemId: 'i1' },
+        update: {},
+      }),
+    ).rejects.toThrow(/does not model/)
+  })
+
+  it('keeps any number of rejected rows beside one pending row; the pending key finds only the pending row', async () => {
+    const fake = createNameSuggestionFake()
+    await fake.client.create({ data: { ...BASE, itemId: 'i1', text: '奶', state: 'rejected', rejectedAt: new Date() } })
+    await fake.client.create({ data: { ...BASE, itemId: 'i1', text: '乳', state: 'rejected', rejectedAt: new Date() } })
+    await fake.client.create({ data: { ...BASE, itemId: 'i1', text: '牛奶' } })
+    // The generated column follows the state.
+    expect(fake.state.rows.map((r) => [r.text, r.pendingSlot])).toEqual([
+      ['奶', null],
+      ['乳', null],
+      ['牛奶', true],
+    ])
+    // An upsert by the pending key changes the pending row only.
+    const where = { itemId_field_lang_pendingSlot: { itemId: 'i1', field: 'names', lang: 'tw', pendingSlot: true } }
+    await fake.client.upsert({ where, create: { ...BASE, itemId: 'i1' }, update: { text: '鮮奶' } })
+    expect(fake.state.rows.map((r) => r.text)).toEqual(['奶', '乳', '鮮奶'])
+    // The same text twice in one slot is refused, also across states.
+    await expect(
+      fake.client.create({ data: { ...BASE, itemId: 'i1', text: '奶', state: 'rejected', rejectedAt: new Date() } }),
+    ).rejects.toMatchObject({ code: 'P2002' })
+    // A restore of a rejected row while a pending row exists is refused (P2002).
+    await expect(
+      fake.client.updateMany({ where: { id: { in: [fake.state.rows[0]?.id ?? ''] } }, data: { state: 'pending' } }),
+    ).rejects.toMatchObject({ code: 'P2002' })
+    // A reject frees the slot: its generated value becomes NULL.
+    await fake.client.updateMany({ where: { state: 'pending' }, data: { state: 'rejected', rejectedAt: new Date() } })
+    expect(fake.state.rows.every((r) => r.pendingSlot === null)).toBe(true)
+  })
+
+  it('refuses a write to the generated column', async () => {
+    const fake = createNameSuggestionFake()
+    await expect(fake.client.create({ data: { ...BASE, itemId: 'i1', pendingSlot: true } })).rejects.toThrow(/generated/)
+    await fake.client.create({ data: { ...BASE, itemId: 'i1' } })
+    await expect(fake.client.updateMany({ where: {}, data: { pendingSlot: null } })).rejects.toThrow(/generated/)
   })
 
   it('applies where key by key, refuses an unknown key, and applies select', async () => {

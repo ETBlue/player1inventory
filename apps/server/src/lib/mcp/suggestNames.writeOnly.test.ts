@@ -102,8 +102,10 @@ describe('suggest_names, against a Prisma client that refuses every other write'
     expect(result.isError, JSON.stringify(result.content)).toBeFalsy()
     expect(result.structuredContent).toEqual({ added: 1, replaced: 0, skipped: [] })
     expect(spy.$writes).toEqual([])
-    // It did write: the 30-day delete and the upsert, both on nameSuggestion.
-    expect(spy.$allowed).toEqual(['nameSuggestion.deleteMany', 'nameSuggestion.upsert'])
+    // It did write: the upsert, on nameSuggestion. (Until plan PR M1b a
+    // 30-day delete of rejected rows ran first.) It READS the rejected
+    // template proposals (nameProposalRejection) but never writes them.
+    expect(spy.$allowed).toEqual(['nameSuggestion.upsert'])
     expect(spy.$n.suggestions.state.rows).toEqual([expect.objectContaining({ itemId: 'milk', text: '牛奶', field: 'names' })])
     // The catalog row itself is unchanged: a suggestion is not a name.
     expect(spy.$n.rowOf('item', 'milk')).toMatchObject({ names: { en: 'Milk' } })

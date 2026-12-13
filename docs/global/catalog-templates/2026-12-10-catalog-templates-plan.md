@@ -55,6 +55,8 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
+| D2 server | M1b keep rejected suggestions (option A: one pending row per slot), delete forever, remember rejected template proposals (owner decisions 2026-12-13) | `feature/templates-m1b-suggestions-keep` | `origin/develop` | M1 deployed | ~500 | 🚧 PR open (#637) |
+| E2 web | M2b "Delete forever", stored template rejections in cloud, a local Dexie store for template rejections with backups | `feature/templates-m2b-suggestions-keep-web` | after M1b is ACTIVE on Railway and M2 merged | M1b deployed, M2 | ~600 | 🔲 not started |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | deployed (#627, Dexie v26, release #632) |
 | H | N3 Settings › Nutrients and Effects, the item Nutrients tab, suggestions in "Add from template" | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 | 🔲 |
@@ -77,6 +79,8 @@ grows past its target is split at a task boundary, and the PR says so.
 | 4 | C | T1a, T1b, T2, T3 (and T4 if it is ready). T1a deployed in release #621; T2 and T3 deployed in release #632 (merge `6e26e798`, 2026-12-13) | web only. T1b ships only the batches the owner has reviewed. T4 needs T2 and the T1b emergency batch; it may go in a later web release instead |
 | 5 | D | M1 (deployed in release #611) | adds a model and fields only. MCP changes are live at once |
 | 6 | E | M2 | needs D ACTIVE |
+| 6a | D2 | M1b | **releases with M2 (#636) or before it.** Adds a model, fields and mutations only. The M2 page must not show "deleted after 30 days" in a release where the server no longer deletes |
+| 6b | E2 | M2b | needs D2 ACTIVE: a web that selects `rejectedNameProposals` or sends `deleteNameSuggestions` fails GraphQL validation on an older server |
 | 7 | F | L3 | at least one release after B (deployed bundles before B still select `wikidataUrl`) |
 | 8 | H | N2 to N5 (N2 deployed in release #632, merge `6e26e798`, 2026-12-13) | needs G ACTIVE, and C merged (N3 shows suggestions in "Add from template") |
 | later | – | L4 | after the hourly `client-api-level` log lines show no level below 2 |
@@ -966,6 +970,85 @@ Design 9.6.
   Rejected, Restore, approve, live update in a second tab), `e2e/tests/missing-names.spec.ts`,
   `e2e/tests/account-tokens.spec.ts` (cloud), `e2e/tests/a11y.spec.ts` (local).
 - Gate: full.
+
+## PR M1b — keep rejected suggestions, delete forever, rejected template proposals, server (release D2)
+
+Design 9.6, owner decisions of 2026-12-13 (review of PR #636). Server only.
+
+- [x] **M1b.1 No 30 days.** Remove the 30-day delete from every write, the 30-day filter of
+  `nameSuggestions`, `REJECTED_KEEP_DAYS`, `deleteOldRejected`, `rejectedStillKept`.
+  Mutations: put the delete back in `rejectNameSuggestions`, in `suggest_names`, and the
+  filter in the query → each red.
+- [x] **M1b.2 Delete forever.** `deleteNameSuggestions(ids)`: `manager`; rejected rows only
+  (a pending row is skipped); another household's id is skipped; at most 500 ids; `CATALOG`
+  only when something was deleted; in `publishes` of `live-publish.guard.test.ts` and in
+  `names-live-publish.resolver.test.ts`. Mutations: no `state` filter, no `householdId`
+  filter, role `member`, no publish → each red.
+- [x] **M1b.3 Model.** `NameProposalRejection`, migration
+  `20261218000000_add_name_proposal_rejections` (hand-written CHECK). `deleteHouseholdData`,
+  the `/e2e/cleanup` SQL (31 deletes), `CLEANUP_MODEL_KEYS` (server and `e2e/`),
+  `purge-coverage.test.ts`; NOT in `emptyHouseholdWhere` (pinned in
+  `invite-join.resolver.test.ts`). A shared fake, `src/test/nameProposalRejectionFake.ts`
+  (CHECK, unique key, `P2002`), in `nameSuggestionWorld`.
+- [x] **M1b.4 GraphQL.** `rejectedNameProposals` (member), `rejectNameProposals(proposals)`
+  (manager; `requireCatalogIds`, `missing: 'allow'`; the input rules of `applyNames`; at most
+  500, `TOO_MANY_PROPOSALS`), `restoreNameProposals(ids)` (manager). `CATALOG` when changed.
+  Mutations: each role check, no `requireCatalogIds`, no dedupe of a stored text → each red.
+- [x] **M1b.5 `suggest_names`.** Skip a text equal to a rejected template proposal of the same
+  row, field and language (`REJECTED_BEFORE`). Mutations: no skip; a key without the field →
+  each red.
+- [x] **M1b.6 Words.** One more line in `SERVER_INSTRUCTIONS`, the `suggest_names`
+  description; `server.test.ts` checks both and that neither says "30 days".
+- [x] **M1b.7 Option A** (owner answer Q68, 2026-12-13): every rejected row stays beside at
+  most one pending row per slot. Migration `20261219000000_name_suggestion_keep_rejected` (the
+  generated `pendingSlot` column, two keys per target column; design 9.6, decision 6).
+  `suggest_names` upserts by `<target>_field_lang_pendingSlot`; any rejected text of the slot
+  is `REJECTED_BEFORE`. `applyNames` deletes the pending row and the `suggestionId` row only.
+  Restore skips a row whose slot has a pending row or whose language is filled. The fake
+  models the generated column and both keys. Mutations: check only the first rejected text;
+  a new text removes the slot's rejected rows; no `ALREADY_PENDING`; `applyNames` without the
+  `state` filter; without the `suggestionId` delete; Restore without the pending check;
+  Restore deleting a filled row → each red.
+- E2E: `mcp-suggestions-api.spec.ts` test 4, `cleanup-endpoint.spec.ts` (the rejection is
+  seeded through the real `rejectNameProposals`), both `cloud`.
+- Gate: full (schema and migration changed).
+
+**The new GraphQL fields (for PR M2b):**
+
+```graphql
+type NameProposalRejection {
+  id: ID!  kind: CatalogKind!  targetId: ID!  field: NameField!  lang: String!  text: String!
+  rejectedBy: PersonRef  rejectedAt: String!
+}
+input NameProposalInput { kind: CatalogKind!  targetId: ID!  field: NameField!  lang: String!  text: String! }
+extend type Query { rejectedNameProposals: [NameProposalRejection!]! }
+extend type Mutation {
+  deleteNameSuggestions(ids: [ID!]!): Int!
+  rejectNameProposals(proposals: [NameProposalInput!]!): Int!
+  restoreNameProposals(ids: [ID!]!): Int!
+}
+```
+
+Notes for PR M2b: add `RejectedNameProposals` to `QUERIES_BY_KIND.CATALOG` and its comment
+table. A slot can now list several rejected AI rows (option A); Restore answers 0 for a row
+whose slot already has a waiting suggestion, so the page should say why. Compare a template proposal with a rejection by kind, target id, field, language and
+the TRIMMED text (the server stores `cleanNameText(text)`).
+
+## PR M2b — "Delete forever" and remembered template rejections, web (release E2)
+
+Design 9.6. Not started. Needs M1b ACTIVE and M2 merged.
+
+- [ ] **M2b.1** Rejected list: "Delete forever" on an AI suggestion (`deleteNameSuggestions`),
+  with a confirm; no "deleted after 30 days" line.
+- [ ] **M2b.2** Cloud: Reject on a template proposal calls `rejectNameProposals`; the page
+  hides a proposal that `rejectedNameProposals` lists, and lists it under "Rejected" with
+  "Restore" (`restoreNameProposals`). `RejectedNameProposals` in `QUERIES_BY_KIND.CATALOG`.
+- [ ] **M2b.3** Local mode: a Dexie store for template rejections (a new version, forward
+  only; `apps/web/src/db/CLAUDE.md`), the same hook shape in both modes, cascades with the
+  catalog row, and a backup key (export, import with skip and replace, cloud restore through
+  a bulk mutation or `rejectNameProposals`).
+- [ ] **M2b.4** Tests on the page and the hooks; E2E `missing-names.spec.ts` (local and
+  cloud) and `a11y.spec.ts`.
 
 ## PR L3 — drop `Item.wikidataUrl` from GraphQL (release F)
 

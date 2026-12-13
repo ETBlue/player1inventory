@@ -703,6 +703,17 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
     expect(world.accessTokens.state.rows.map((t) => t.householdId)).toEqual(['hh_x'])
   })
 
+  it('a rejected template proposal is left out of the "empty" check on purpose (catalog templates plan PR M1b)', () => {
+    // A rejected template proposal has the same eight target columns and the
+    // same CHECK as a name suggestion ("NameProposalRejection_one_target"),
+    // so it never exists without a catalog row, and that row already keeps
+    // the household. A NEGATIVE CONTROL: it pins the decision, and goes red
+    // only if someone adds the key.
+    const where = emptyHouseholdWhere(PAT, ['hh_p'])
+    expect(Object.keys(where)).not.toContain('nameProposalRejections')
+    expect(where).toMatchObject({ items: { none: {} }, tags: { none: {} }, nutrients: { none: {} } })
+  })
+
   it('a name suggestion is left out of the "empty" check on purpose (catalog templates design 9.2)', () => {
     // A suggestion always belongs to a catalog row (CHECK
     // "NameSuggestion_one_target"), and that row already keeps the household

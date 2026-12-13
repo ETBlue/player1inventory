@@ -127,6 +127,8 @@ export const MIGRATION_DEPLOYS = [
       '20261215000000_add_reference_models',
       '20261216000000_add_reference_activity',
       '20261217000000_add_name_suggestions',
+      '20261218000000_add_name_proposal_rejections',
+      '20261219000000_name_suggestion_keep_rejected',
     ],
   },
 ] as const

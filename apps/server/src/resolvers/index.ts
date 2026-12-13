@@ -88,6 +88,7 @@ const resolversObject: Resolvers = {
   FilterConfig: shelfResolvers.FilterConfig,
   Recipe: recipeResolvers.Recipe,
   NameSuggestion: nameSuggestionResolvers.NameSuggestion,
+  NameProposalRejection: nameSuggestionResolvers.NameProposalRejection,
   InventoryLog: inventoryLogResolvers.InventoryLog,
   Cart: cartResolvers.Cart,
   // `addedBy`, `addedAt`, `updatedAt` (2026-12-07, for the MCP `get_carts`).
