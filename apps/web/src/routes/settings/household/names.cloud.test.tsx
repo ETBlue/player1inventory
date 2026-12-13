@@ -126,36 +126,39 @@ describe(
   'the Missing names page with AI suggestions (cloud)',
   APP_TEST_TIMEOUT,
   () => {
-    it('user sees the AI suggestion and the template proposal in the list under the field, and can pick one', async () => {
+    it('user sees the AI suggestion and the template proposal as lines with their source, and can use either', async () => {
       const user = userEvent.setup()
       renderPage()
 
-      // Then the field starts with the AI text, and the line under it says so
+      // Then the field starts with the AI text, and both proposals are lines
       const field = await findField('TW name of Milk')
       await waitFor(() => expect(field).toHaveValue('鮮奶'))
-      expect(field).toHaveAccessibleDescription('AI: Bea Member')
-
-      // When the field gets the focus, both proposals are listed with their source
-      await user.click(field)
-      const list = screen.getByRole('listbox', {
-        name: 'Proposals for the TW name of Milk',
-      })
+      expect(screen.getByText('AI: Bea Member')).toBeInTheDocument()
+      expect(screen.getAllByText('Template').length).toBeGreaterThanOrEqual(1)
+      // And only the proposal not in the field has a Use button
       expect(
-        within(list)
-          .getAllByRole('option')
-          .map((option) => option.textContent),
-      ).toEqual(['鮮奶 AI: Bea Member', '牛奶 Template'])
+        screen.queryByRole('button', {
+          name: 'Use the AI suggestion for the TW name of Milk',
+        }),
+      ).toBeNull()
 
-      // When the user picks the template proposal
-      await user.click(within(list).getByRole('option', { name: /牛奶/ }))
+      // When the user uses the template proposal
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Use the template proposal for the TW name of Milk',
+        }),
+      )
 
-      // Then the field holds it, and the source line follows
+      // Then the field holds it, and the AI line now has the Use button
       expect(field).toHaveValue('牛奶')
-      expect(field).toHaveAccessibleDescription('Template')
+      expect(
+        screen.getByRole('button', {
+          name: 'Use the AI suggestion for the TW name of Milk',
+        }),
+      ).toBeInTheDocument()
       // And a suggestion from a gone account says only "AI"
-      const curry = await findField('EN name of 咖哩飯')
-      expect(curry).toHaveValue('Curry rice')
-      expect(curry).toHaveAccessibleDescription('AI')
+      expect(await findField('EN name of 咖哩飯')).toHaveValue('Curry rice')
+      expect(screen.getByText('AI')).toBeInTheDocument()
     })
 
     it('user sees a New mark when an AI suggestion arrives after they typed, and the typed text stays', async () => {
@@ -187,34 +190,33 @@ describe(
       )
       await waitFor(() => expect(calls.apply).toHaveLength(1))
 
-      // Then the typed text stays, and a cue at the field says a suggestion is new
+      // Then the typed text stays, and the field is described by the AI line,
+      // which carries the New mark
       await waitFor(() =>
         expect(tofu).toHaveAccessibleDescription(
-          'New A new AI suggestion arrived. Open the list to see it.',
+          'Proposal: Tofu block · AI: Bea Member New',
         ),
       )
       expect(tofu).toHaveValue('Bean curd cake')
+      expect(screen.getAllByText('New')).toHaveLength(1)
 
       // And typing on does not hide the mark (after the write has finished)
       await waitFor(() => expect(tofu).toBeEnabled())
       await user.type(tofu, 's')
       expect(tofu).toHaveValue('Bean curd cakes')
       expect(tofu).toHaveAccessibleDescription(
-        'New A new AI suggestion arrived. Open the list to see it.',
+        'Proposal: Tofu block · AI: Bea Member New',
       )
 
-      // And the new AI option carries the New mark
-      await user.click(tofu)
-      const list = screen.getByRole('listbox', {
-        name: 'Proposals for the EN name of 豆腐',
-      })
-      const ai = within(list).getByRole('option', { name: /Tofu block/ })
-      expect(ai).toHaveTextContent('Tofu block AI: Bea Member New')
-
-      // When the user picks it, the mark and the cue go
-      await user.click(ai)
+      // When the user uses the AI suggestion, the mark goes
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Use the AI suggestion for the EN name of 豆腐',
+        }),
+      )
       expect(tofu).toHaveValue('Tofu block')
-      expect(tofu).toHaveAccessibleDescription('AI: Bea Member')
+      expect(screen.queryByText('New')).toBeNull()
+      expect(tofu).not.toHaveAttribute('aria-describedby')
     })
 
     it('user who has not typed sees no New mark on a suggestion that arrives', async () => {
@@ -241,7 +243,8 @@ describe(
       )
       await waitFor(() => expect(calls.apply).toHaveLength(1))
       await waitFor(() => expect(tofu).toHaveValue('Tofu block'))
-      expect(tofu).toHaveAccessibleDescription('AI: Bea Member')
+      expect(screen.queryByText('New')).toBeNull()
+      expect(tofu).not.toHaveAttribute('aria-describedby')
     })
 
     it('user can approve a template proposal, and it goes through applyNames', async () => {
@@ -370,7 +373,6 @@ describe(
       ).toBeInTheDocument()
       // And no text field and no Approve: it is a list to restore from
       expect(within(main).queryByRole('textbox')).toBeNull()
-      expect(within(main).queryByRole('combobox')).toBeNull()
 
       // When the user restores it
       await user.click(
@@ -394,7 +396,9 @@ describe(
       expect(
         await within(main).findByText('鮮奶', {}, APP_LOAD_WAIT),
       ).toBeInTheDocument()
-      expect(within(main).queryByRole('combobox')).toBeNull()
+      expect(
+        within(main).queryByRole('button', { name: /^Use the/ }),
+      ).toBeNull()
       expect(
         within(main).queryByRole('button', { name: /^Approve/ }),
       ).toBeNull()

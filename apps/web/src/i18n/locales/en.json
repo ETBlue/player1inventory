@@ -1395,9 +1395,10 @@
     },
     "filledMeanwhile_one": "{{count}} name was filled by someone else in the meantime.",
     "filledMeanwhile_other": "{{count}} names were filled by someone else in the meantime.",
-    "proposalsLabel": "Proposals for the {{language}} name of {{name}}",
     "newMark": "New",
-    "newSuggestionCue": "A new AI suggestion arrived. Open the list to see it."
+    "use": "Use",
+    "useAiLabel": "Use the AI suggestion for the {{language}} name of {{name}}",
+    "useTemplateLabel": "Use the template proposal for the {{language}} name of {{name}}"
   },
   "onboarding": {
     "welcome": {

@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
@@ -23,21 +23,12 @@ afterEach(async () => {
 })
 
 describe('MissingNameLine stories smoke tests', () => {
-  it('WithProposal in TW names the field, the list and the source in TW', async () => {
+  it('WithProposal in TW names the field in TW and uses a full-width colon', async () => {
     await i18n.changeLanguage('tw')
     render(<WithProposal />)
-    const field = screen.getByLabelText('Milk的中文名稱', { selector: 'input' })
-    expect(field).toHaveValue('牛奶')
-    expect(field).toHaveAccessibleDescription('範例')
-    await userEvent.click(field)
     expect(
-      screen.getByRole('listbox', { name: 'Milk的中文名稱建議' }),
-    ).toBeInTheDocument()
-  })
-
-  it('ReadOnly in TW keeps the proposal line with a full-width colon', async () => {
-    await i18n.changeLanguage('tw')
-    render(<ReadOnly />)
+      screen.getByLabelText('Milk的中文名稱', { selector: 'input' }),
+    ).toHaveValue('牛奶')
     expect(screen.getByText('建議：')).toBeInTheDocument()
     expect(screen.getByText('範例')).toBeInTheDocument()
   })
@@ -99,60 +90,39 @@ describe('MissingNameLine stories smoke tests', () => {
     ).toHaveValue('')
   })
 
-  it('AiAndTemplate lists both proposals with their source when the field gets the focus, and a click picks one', async () => {
-    // Given a line with an AI text in the field and a template proposal
+  it('AiAndTemplate shows both proposals as lines with their source, and Use puts the other text in the field', async () => {
+    // Given a line with the AI text in the field and a template proposal
     const user = userEvent.setup()
     render(<AiAndTemplate />)
-    const field = screen.getByLabelText('TW name of Milk', {
-      selector: 'input',
-    })
 
-    // Then the line under the field names the source of its text
-    expect(field).toHaveAccessibleDescription('AI: Bea')
+    // Then both proposals are visible lines, each naming its source
+    expect(screen.getByText('AI: Bea')).toBeInTheDocument()
+    expect(screen.getByText('Template')).toBeInTheDocument()
+    // And only the proposal NOT in the field has a Use button
+    expect(
+      screen.queryByRole('button', {
+        name: 'Use the AI suggestion for the TW name of Milk',
+      }),
+    ).toBeNull()
 
-    // When the field gets the focus, the list opens with both proposals
-    await user.click(field)
-    const list = screen.getByRole('listbox', {
-      name: 'Proposals for the TW name of Milk',
-    })
-    const options = within(list).getAllByRole('option')
-    expect(options.map((o) => o.textContent)).toEqual([
-      '鮮奶 AI: Bea',
-      '牛奶 Template',
-    ])
-
-    // When the person clicks the template proposal, its text is sent
-    await user.click(within(list).getByRole('option', { name: /牛奶/ }))
+    // When the person uses the template proposal, its text is sent
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Use the template proposal for the TW name of Milk',
+      }),
+    )
     expect(AiAndTemplate.args.onChange).toHaveBeenCalledWith('牛奶')
   })
 
-  it('AiAndTemplate picks with the keyboard too: ArrowDown, then Enter', async () => {
-    const user = userEvent.setup()
-    render(<AiAndTemplate />)
-    const field = screen.getByLabelText('TW name of Milk', {
-      selector: 'input',
-    })
-    field.focus()
-    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
-    expect(AiAndTemplate.args.onChange).toHaveBeenLastCalledWith('牛奶')
-  })
-
-  it('AiSameAsTemplate shows one option with both sources', async () => {
-    const user = userEvent.setup()
+  it('AiSameAsTemplate shows one line with both sources, and no Use button', () => {
     render(<AiSameAsTemplate />)
-    await user.click(
-      screen.getByLabelText('TW name of Milk', { selector: 'input' }),
-    )
-    const options = screen.getAllByRole('option')
-    expect(options).toHaveLength(1)
-    expect(options[0]).toHaveTextContent('AI: Bea · Template')
+    expect(screen.getByText('AI: Bea · Template')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Use the/ })).toBeNull()
   })
 
   it('AiOnlyGoneAccount says AI with no name, and offers Reject', () => {
     render(<AiOnlyGoneAccount />)
-    expect(
-      screen.getByLabelText('EN name of 咖哩飯', { selector: 'input' }),
-    ).toHaveAccessibleDescription('AI')
+    expect(screen.getByText('AI')).toBeInTheDocument()
     expect(
       screen.getByRole('button', {
         name: 'Reject the proposal for the EN name of 咖哩飯',
@@ -160,30 +130,48 @@ describe('MissingNameLine stories smoke tests', () => {
     ).toBeInTheDocument()
   })
 
-  it('NewSuggestionWhileTyping keeps the typed text, marks the option New and names the cue', async () => {
+  it('NewSuggestionWhileTyping keeps the typed text, marks the AI line New and describes the field with it', async () => {
     const user = userEvent.setup()
     render(<NewSuggestionWhileTyping />)
     const field = screen.getByLabelText('TW name of Milk', {
       selector: 'input',
     })
 
-    // The typed text stays, with no source line, and the cue describes the field
+    // The typed text stays; the field is described by the AI line, New included
     expect(field).toHaveValue('牛乳')
-    expect(field).toHaveAccessibleDescription(
-      'New A new AI suggestion arrived. Open the list to see it.',
-    )
+    expect(field).toHaveAccessibleDescription('Proposal: 鮮奶 · AI: Bea New')
+    // Only the AI line carries the mark
+    expect(screen.getAllByText('New')).toHaveLength(1)
 
-    // The AI option carries the New mark; the template option does not
-    await user.click(field)
-    const [ai, template] = screen.getAllByRole('option')
-    expect(ai).toHaveTextContent('鮮奶 AI: Bea New')
-    expect(template).not.toHaveTextContent('New')
+    // And the way back to the AI text is its Use button
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Use the AI suggestion for the TW name of Milk',
+      }),
+    )
+    expect(NewSuggestionWhileTyping.args.onChange).toHaveBeenCalledWith('鮮奶')
   })
 
-  it('a typed text has no source line', () => {
+  it('a typed text gives every proposal a Use button, and no New mark without a new suggestion', () => {
     render(<AiAndTemplate value="milk drink" />)
+    expect(screen.getAllByRole('button', { name: /^Use the/ })).toHaveLength(2)
+    expect(screen.queryByText('New')).toBeNull()
     expect(
       screen.getByLabelText('TW name of Milk', { selector: 'input' }),
     ).not.toHaveAttribute('aria-describedby')
+  })
+
+  it('a single proposal gets a Use button once the person typed something else: the way back to it', async () => {
+    // Given one AI suggestion and a typed text
+    const user = userEvent.setup()
+    render(<AiOnlyGoneAccount value="Curry" />)
+
+    // When the person uses the suggestion, its text is sent
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Use the AI suggestion for the EN name of 咖哩飯',
+      }),
+    )
+    expect(AiOnlyGoneAccount.args.onChange).toHaveBeenCalledWith('Curry rice')
   })
 })

@@ -1,6 +1,5 @@
-import { useId, useMemo } from 'react'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSuggestionCombobox } from '@/components/shared/SuggestionList'
 import { badgeVariants } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,8 +11,6 @@ interface Proposal {
   /** `ai`, `template`, or `both` when the two texts are the same */
   source: 'ai' | 'template' | 'both'
   text: string
-  /** The AI suggestion came after the person started typing (see `isNew`) */
-  isNew: boolean
 }
 
 interface MissingNameLineProps {
@@ -32,8 +29,8 @@ interface MissingNameLineProps {
   rejected: boolean
   /**
    * The AI suggestion arrived (live) after the person started typing in this
-   * field: its option gets a "New" mark, and a cue shows at the field. The
-   * field keeps what the person typed.
+   * field: its line gets a "New" mark, and the field names that line in its
+   * description. The field keeps what the person typed.
    */
   newSuggestion?: boolean | undefined
   /** A household `member`: no field, no buttons (design 8). */
@@ -48,23 +45,17 @@ function sameText(a: string, b: string): boolean {
 
 /**
  * One line of the "Missing names" page (catalog templates design 8): the
- * name the row has, the empty language, a text field, the proposals, and
+ * name the row has, the empty language, the proposals, a text field, and
  * Approve / Reject.
  *
- * Phase 2 (design 9.6, plan PR M2; owner review of #636, 2026-12-13): the
- * proposals (a stored AI suggestion, "AI: Bea", and the template proposal)
- * are a list under the field, the shared combobox of the Add Item name
- * (`useSuggestionCombobox`). It opens when the field gets the focus and
- * while the person types; a click or Enter on an option puts its text in
- * the field. Every option names its source. The list shows ALL proposals
- * (one or two), not only those that match the typed text: once the field
- * holds one proposal, a filter would hide the other one, which is exactly
- * the one the person may want to switch to.
- *
- * A muted line under the field names the source of the text in it ("AI:
- * Bea", "Template", nothing when typed by hand), so "Approve all shown" can
- * be checked without opening each list. A household member gets no field:
- * the proposals show as text lines.
+ * Phase 2 (design 9.6, plan PR M2; owner review of #636, 2026-12-13): every
+ * proposal is a VISIBLE line with its source (a stored AI suggestion, "AI:
+ * Bea", and the template proposal, "Template"), so the whole page can be
+ * read at a glance with no extra click per entry. The field starts with the
+ * AI text, else the template text. A proposal whose text is not in the field
+ * has a **Use** button that puts it there (also the way back after typing).
+ * With the same text, one line names both sources. A dropdown is for the
+ * single name fields elsewhere (plan PR M2c), not for this page.
  *
  * Every control is named after the row AND the language ("TW name of
  * Milk"), because a page holds many lines with the same buttons. A unit
@@ -86,8 +77,7 @@ export function MissingNameLine({
   busy,
 }: MissingNameLineProps) {
   const { t } = useTranslation()
-  const sourceId = useId()
-  const newId = useId()
+  const aiLineId = useId()
   const language = t(`missingNames.language.${line.missing}`)
   const isUnit = line.kind === 'unit'
   // The name the labels use: the row's name, or for a unit, the unit and
@@ -104,24 +94,17 @@ export function MissingNameLine({
 
   const templateText = rejected ? undefined : line.proposal
   const aiText = line.suggestion?.text
-  const proposals = useMemo<Proposal[]>(() => {
-    const list: Proposal[] = []
-    const same =
-      aiText !== undefined &&
-      templateText !== undefined &&
-      sameText(aiText, templateText)
-    if (aiText !== undefined) {
-      list.push({
-        source: same ? 'both' : 'ai',
-        text: aiText,
-        isNew: newSuggestion,
-      })
-    }
-    if (templateText !== undefined && !same) {
-      list.push({ source: 'template', text: templateText, isNew: false })
-    }
-    return list
-  }, [aiText, templateText, newSuggestion])
+  const same =
+    aiText !== undefined &&
+    templateText !== undefined &&
+    sameText(aiText, templateText)
+  const proposals: Proposal[] = []
+  if (aiText !== undefined) {
+    proposals.push({ source: same ? 'both' : 'ai', text: aiText })
+  }
+  if (templateText !== undefined && !same) {
+    proposals.push({ source: 'template', text: templateText })
+  }
 
   const aiSource = line.suggestion?.by
     ? t('missingNames.source.ai', { name: line.suggestion.by })
@@ -133,45 +116,8 @@ export function MissingNameLine({
       : source === 'template'
         ? templateSource
         : `${aiSource} · ${templateSource}`
-
-  // The source of the text in the field: the proposal it equals, if any
-  const current = proposals.find(
-    (proposal) => value.trim() !== '' && sameText(proposal.text, value),
-  )
-
-  const combobox = useSuggestionCombobox<Proposal>({
-    rows: proposals,
-    enabled: !readOnly && proposals.length > 0,
-    label: t('missingNames.proposalsLabel', { language, name }),
-    rowKey: (proposal) => proposal.source,
-    renderRow: (proposal) => (
-      <span className="flex flex-wrap items-baseline gap-x-2">
-        <span className={nameClass}>{proposal.text}</span>{' '}
-        <span className="text-sm text-foreground-muted">
-          {sourceLabel(proposal.source)}
-        </span>
-        {proposal.isNew && ' '}
-        {proposal.isNew && (
-          <span
-            className={cn(
-              badgeVariants({ variant: 'neutral-outline' }),
-              'normal-case',
-            )}
-          >
-            {t('missingNames.newMark')}
-          </span>
-        )}
-      </span>
-    ),
-    onPick: (proposal) => onChange(proposal.text),
-  })
-
-  const describedBy = [
-    current ? sourceId : undefined,
-    newSuggestion ? newId : undefined,
-  ]
-    .filter(Boolean)
-    .join(' ')
+  const isAi = (proposal: Proposal) => proposal.source !== 'template'
+  const showNew = newSuggestion && aiText !== undefined
 
   return (
     <li className="space-y-2 px-4 py-3">
@@ -188,94 +134,100 @@ export function MissingNameLine({
           {t(`missingNames.unitOf.${line.field}`, { item: ownerName ?? '' })}
         </p>
       )}
-      {readOnly ? (
-        proposals.map((proposal) => (
-          <p key={proposal.source} className="text-sm">
-            <span className="text-foreground-muted">
-              {/* The label holds its own colon: "Proposal: " / 「建議：」 */}
-              {t('missingNames.proposal')}
-            </span>
-            <span className={nameClass}>{proposal.text}</span>
-            <span className="text-foreground-muted">
-              {' · '}
-              <span data-proposal-source={proposal.source}>
-                {sourceLabel(proposal.source)}
-              </span>
-            </span>
-          </p>
-        ))
-      ) : (
-        <>
-          {proposals.length === 0 && (
+      {proposals.length > 0
+        ? proposals.map((proposal) => (
+            <div
+              key={proposal.source}
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+            >
+              <p
+                id={isAi(proposal) ? aiLineId : undefined}
+                data-proposal-line={proposal.source}
+              >
+                <span className="text-foreground-muted">
+                  {/* The label holds its own colon: "Proposal: " / 「建議：」 */}
+                  {t('missingNames.proposal')}
+                </span>
+                {/* Text nodes, not CSS, keep the words apart for a screen
+                    reader: the field's description reads this line */}{' '}
+                <span className={nameClass}>{proposal.text}</span>{' '}
+                <span className="text-foreground-muted">
+                  ·{' '}
+                  <span data-proposal-source={proposal.source}>
+                    {sourceLabel(proposal.source)}
+                  </span>
+                </span>
+                {showNew && isAi(proposal) && (
+                  <>
+                    {' '}
+                    <span
+                      data-new-suggestion
+                      className={cn(
+                        badgeVariants({ variant: 'neutral-outline' }),
+                        'normal-case',
+                      )}
+                    >
+                      {t('missingNames.newMark')}
+                    </span>
+                  </>
+                )}
+              </p>
+              {!readOnly && !sameText(value, proposal.text) && (
+                <Button
+                  size="xs"
+                  variant="neutral-outline"
+                  disabled={busy}
+                  aria-label={t(
+                    isAi(proposal)
+                      ? 'missingNames.useAiLabel'
+                      : 'missingNames.useTemplateLabel',
+                    { language, name },
+                  )}
+                  onClick={() => onChange(proposal.text)}
+                >
+                  {t('missingNames.use')}
+                </Button>
+              )}
+            </div>
+          ))
+        : !readOnly && (
             <p className="text-sm text-foreground-muted">
               {t('missingNames.noProposal')}
             </p>
           )}
-          <div className="flex flex-wrap items-start gap-2">
-            <div className="min-w-0 flex-1 basis-48 space-y-1">
-              <Input
-                {...combobox.inputProps}
-                aria-label={fieldLabel}
-                aria-describedby={describedBy || undefined}
-                value={value}
-                disabled={busy}
-                onFocus={() => combobox.open()}
-                onChange={(e) => {
-                  onChange(e.target.value)
-                  combobox.open()
-                }}
-              />
-              {combobox.suggestions}
-              {current && (
-                <p
-                  id={sourceId}
-                  data-field-source={current.source}
-                  className="text-xs text-foreground-muted"
-                >
-                  {sourceLabel(current.source)}
-                </p>
-              )}
-              {newSuggestion && (
-                <p
-                  id={newId}
-                  data-new-suggestion
-                  className="flex flex-wrap items-center gap-1 text-xs"
-                >
-                  <span
-                    className={cn(
-                      badgeVariants({ variant: 'neutral-outline' }),
-                      'normal-case',
-                    )}
-                  >
-                    {t('missingNames.newMark')}
-                  </span>{' '}
-                  <span>{t('missingNames.newSuggestionCue')}</span>
-                </p>
-              )}
-            </div>
-            <div className="flex gap-2">
+      {!readOnly && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1 basis-48">
+            <Input
+              aria-label={fieldLabel}
+              aria-describedby={showNew ? aiLineId : undefined}
+              value={value}
+              disabled={busy}
+              onChange={(e) => onChange(e.target.value)}
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              disabled={busy || value.trim() === ''}
+              aria-label={t('missingNames.approveLabel', { language, name })}
+              onClick={onApprove}
+            >
+              {t('missingNames.approve')}
+            </Button>
+            {proposals.length > 0 && (
               <Button
                 size="sm"
-                disabled={busy || value.trim() === ''}
-                aria-label={t('missingNames.approveLabel', { language, name })}
-                onClick={onApprove}
+                variant="neutral-outline"
+                disabled={busy}
+                aria-label={t('missingNames.rejectLabel', { language, name })}
+                onClick={onReject}
               >
-                {t('missingNames.approve')}
+                {t('missingNames.reject')}
               </Button>
-              {proposals.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="neutral-outline"
-                  disabled={busy}
-                  aria-label={t('missingNames.rejectLabel', { language, name })}
-                  onClick={onReject}
-                >
-                  {t('missingNames.reject')}
-                </Button>
-              )}
-            </div>
+            )}
           </div>
-        </>
+        </div>
       )}
     </li>
   )

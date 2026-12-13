@@ -1395,9 +1395,10 @@
     },
     "filledMeanwhile_one": "有 {{count}} 個名稱已經由其他人先補上了。",
     "filledMeanwhile_other": "有 {{count}} 個名稱已經由其他人先補上了。",
-    "proposalsLabel": "{{name}}的{{language}}名稱建議",
     "newMark": "新",
-    "newSuggestionCue": "有新的 AI 建議。打開清單就能看到。"
+    "use": "使用",
+    "useAiLabel": "使用 AI 對{{name}}的{{language}}名稱建議",
+    "useTemplateLabel": "使用範例對{{name}}的{{language}}名稱建議"
   },
   "onboarding": {
     "welcome": {
