@@ -19,8 +19,9 @@ import { makeGql } from '../utils/cloud'
 // The "Missing names" page, catalog templates plan PR T3 (design 8).
 //
 // RUNS IN BOTH PROJECTS (local and cloud). In the cloud list: Approve sends
-// the existing update mutations, so the cloud run is the one that reaches
-// real SQL. Every write is read back from the BACKEND (IndexedDB in local,
+// ONE `applyNames` (since plan PR M2; the existing update mutations before),
+// so the cloud run is the one that reaches real SQL. The stored AI
+// suggestions are in `mcp-suggestions.spec.ts`. Every write is read back from the BACKEND (IndexedDB in local,
 // GraphQL in cloud), never from the page.
 //
 // What lets each test fail:
