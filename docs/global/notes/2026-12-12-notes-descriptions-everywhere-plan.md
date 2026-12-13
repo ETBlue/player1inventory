@@ -343,6 +343,7 @@ recipe description; desktop once.
 |---|---|---|
 | G1 (design 7) | One `LocationNotes` request per location on each Notes tab. Fix: a server query such as `notesForTarget(target)` built on `locationIdsWithRole(ctx, 'viewer')`, released first; then `TargetNotesList` reads it, and the query joins `QUERIES_BY_KIND.NOTE` | 🔲 issue [#629](https://github.com/ETBlue/player1inventory/issues/629), milestone 1 |
 | G4 (design 7) | An unsaved note draft was lost without a question on the Notes tab and in the panel | ✅ built 2026-12-12 on `fix/notes-unsaved-draft-guard` (`NoteDraftGuard`, #630); deployed in release #632 |
+| G4, Back after Cancel | After Cancel on the app's Back, a later Back went to an older page or the fallback | ✅ fixed 2026-12-13 on `fix/notes-draft-cancel-goback` (`useAppNavigation` saves the cut when the push lands) |
 
 ## Done when
 
