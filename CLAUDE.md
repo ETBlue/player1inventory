@@ -1008,6 +1008,17 @@ brainstorming log, the plan and the code all happen there. Branch name: a prefix
 example `feature/cooking-expand`. GUI tool users (GitHub Desktop, VS Code) may use regular
 branches instead.
 
+**One feature PR at a time** (owner rule, 2026-12-13). Rebasing PRs that were open at the
+same time took a lot of time: nearly every feature PR edits the same status docs
+(`docs/INDEX.md`, the plan's status table, the design's gap list), and each rebase means
+the gate and E2E run again.
+
+- Start the next feature PR only after the previous one is merged, from the new `develop`.
+- A PR whose files cannot overlap may run beside another one, for example a docs-only PR,
+  or a server-only PR next to a web-only PR. Say so when you do it.
+- A PR that waits for the owner's review (screenshots) still counts as open. While it
+  waits, start only work that cannot conflict with it, or nothing.
+
 **`develop` and `main`.**
 
 - **Every PR targets `develop`. `develop` goes into `main` in batch releases.** A merge to
