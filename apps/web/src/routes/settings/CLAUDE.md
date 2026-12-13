@@ -476,6 +476,10 @@ item Info tab (name, package unit, measurement unit), the tag, vendor, recipe an
 Info tabs, and the tag type edit dialog. Each page calls `useNameProposals` with its row and
 its SAVED map (`hooks/CLAUDE.md`, *Name suggestions*) and passes the result to the field or
 to its template or unit hook. A click or Enter fills the input; the page's own Save saves.
+A picked AI suggestion is saved like Approve on the Missing names page (owner decision
+2026-12-13): the page's write leaves that language out, then `applyNames` fills it with the
+suggestion id (`useNameProposalFills`), so the pending suggestion is deleted and
+`NAMES_FILLED` is recorded.
 Not in the create dialogs (no stored name), the quick edit or bulk edit dialogs, or for a
 household member. The plain list of the Missing names page is unchanged. Plan: *As built
 (PR M2c)*. Tests: `household/nameProposals.cloud.test.tsx`.

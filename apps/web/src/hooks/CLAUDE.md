@@ -184,9 +184,15 @@ then `withSuggestions` with the PENDING suggestions). Pass the SAVED map as `row
 the proposals go once a Save filled the language. `enabled: false` (a member, a read-only
 field) sends no request, loads no template, gives none. Local mode: template proposals
 only. A recipe or shelf never loads the template (`useTemplate({ load: false })`, the
-option added for this). The dropdown is `components/shared/NameProposals`. A Save of a
-proposal is the form's normal Save, not `applyNames`, so the stored pending suggestion
-stays (hidden by the server, because its language is filled; plan *As built (PR M2c)*).
+option added for this). The dropdown is `components/shared/NameProposals`.
+**`useNameProposalFills({ kind, targetId })`** (`hooks/useNameProposalFills.ts`, owner decision
+2026-12-13) saves a picked AI suggestion like Approve: `onPick(field)` goes to the field as
+`onProposalPick`; on Save `plan(maps)` leaves the picked languages out of the page's own write
+and makes the fills (with `suggestionId`); after that write, `apply(fills)` sends ONE
+`applyNames` (it rejects on a failure; a `skipped` answer shows `missingNames.filledMeanwhile`).
+The page's write must go first: `applyNames` fills only an empty language. Template picks and
+typed names keep the normal Save. Local mode makes no fill. Used by the item, tag, tag type,
+vendor, recipe and shelf saves; the rules are in its header and the plan's *As built (PR M2c)*.
 `useApproveMissingNames()` (`useMissingNames.ts`) is the page's
 Approve in both modes: cloud ONE `apply`, template proposals included; local the update
 hooks. It never rejects; a failure is in `error`. `src/test/setup.ts` stubs

@@ -1088,7 +1088,7 @@ suggestions won't take too much space." Web only; no server or schema change.
 | the New mark | the same rule as the v2 dropdown (`af273e84`): the first key in the input remembers the AI suggestion there was (`id:text`); a different one later is new. Its option gets "New" (`common.nameProposals.newMark`) and a cue under the input (`common.nameProposals.newCue`) that the input names in `aria-describedby`. A pick of the AI option clears it. The typed text stays |
 | members see no dropdown | twice: `useNameProposals({ enabled: canEditCatalog })` (or `!readOnly`) sends no request and gives none, and `LocalizedNameField` ignores `proposals` on a read-only or disabled field |
 | local mode | template proposals only (`useNameSuggestions` gives `[]`) |
-| `applyNames` with `suggestionId`, or the normal Save | the normal Save (owner preference in the brief). One write path; the form saves the whole map, the description and the rest in one mutation. **Gap:** the stored PENDING suggestion is not deleted. The server's `nameSuggestions` hides a pending row whose language is filled, so nobody sees it again, but it stays in the table, counts toward the 2000 pending cap, and shows again if the name is cleared later. Only `applyNames` deletes a slot's pending row. A follow-up could make the catalog writers delete the pending rows of a slot they fill (server) |
+| `applyNames` with `suggestionId`, or the normal Save | **`applyNames`, like Approve** (owner decision 2026-12-13, which reversed the first build: a pick saved by the normal Save left the pending suggestion in the table). `hooks/useNameProposalFills.ts` remembers each AI pick (`ai` or `both`) by field and language; a template pick forgets it. On Save, `plan(maps)` leaves those languages out of the page's own mutation and makes one fill each (`kind`, `targetId`, `field`, `lang`, the trimmed text, `suggestionId`); after the page's mutation worked, `apply(fills)` sends ONE `applyNames`. The server fills the empty language, deletes the slot's pending suggestion, records `NAMES_FILLED` and publishes `CATALOG`. The language is written once: `applyNames` fills only an EMPTY language, so it must run after the page's write, which therefore leaves it out. Exception: when the `names` map would be empty without it (the other name was cleared), the page's write keeps it and no `applyNames` is sent. Rules matched to the Missing names page (`useApproveMissingNames`): an AI pick that the person then edits still sends `suggestionId` with the edited text; an emptied field sends nothing; a `skipped` answer shows the toast `missingNames.filledMeanwhile`; an error shows `showSaveError(err, { catalog: true })`. One Save, one spinner: Save spins until both writes are done. The page's write fails: nothing more is sent, the usual error. The page's write works and `applyNames` fails: one error toast, the other fields stay saved, and the name is an unsaved change again (the form puts its name baseline back to the map it sent), so Save sends it again. The tag type dialog closes on its own write, so a failure there is only the toast. Items: the three fields (`names`, `packageUnitNames`, `measurementUnitNames`) each have their own picks; all go in one `applyNames` |
 | a rejected template proposal | still shows: rejections are stored only from plan PR M2b |
 | the branch name `feature/templates-m2c-name-field-suggestions` | `feature/templates-m2c-name-dropdown` (the brief's name) |
 
@@ -1101,14 +1101,16 @@ Left out, on purpose:
 | the Missing names page | keeps its plain list (owner clarification of #636) |
 | nutrient and effect names | no web field yet (plan PR N3) |
 
-Tests: `lib/nameProposals.test.ts` (9), `LocalizedNameField.proposals.test.tsx` (10),
+Tests: `lib/nameProposals.test.ts` (9), `hooks/useNameProposalFills.test.tsx` (11), `LocalizedNameField.proposals.test.tsx` (10),
 `LocalizedNameField.stories.test.tsx` (+3), `NameProposals.stories.test.tsx` (5),
-`routes/settings/household/nameProposals.cloud.test.tsx` (4: recipe, vendor, item, member;
-real Apollo), the cloud stories `CloudNameProposals` of the item and recipe Info tabs, and
+`routes/settings/household/nameProposals.cloud.test.tsx` (8: recipe, vendor, item, member;
+the Save through `applyNames`, an edited pick, a typed name, a failed `applyNames`; real Apollo), the cloud stories `CloudNameProposals` of the item and recipe Info tabs, and
 E2E `mcp-suggestions.spec.ts` (3 more tests, cloud: the live New mark on the item Info tab, a
-pick saved by the page's own Save, axe light and dark). Mutations, each red: the pick, the
-source label, the New mark, the read-only rule, and the "filled language" rule of
-`missingNames`.
+pick saved by the page's own Save, read back as `NAMES_FILLED` and as a deleted pending
+suggestion; axe light and dark). Mutations, each red: the pick, the source label, the New
+mark, the read-only rule, the "filled language" rule of `missingNames`, and for the Save:
+a fill without `suggestionId`, no `applyNames` (the pending row stays), and the language
+not left out of the page's write.
 
 A field with proposals is a `combobox`, not a `textbox`: two tests that found an empty name
 field by the role `textbox` had to change (`components/catalogNames.form.test.tsx`, a vendor

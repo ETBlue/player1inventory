@@ -2059,7 +2059,8 @@ of the Waiting and Rejected views, light and dark, at 390 px. Since catalog temp
 M2c, 3 more tests (6 in all): on Milk's Info tab the empty TW field (in the Other languages
 fold) lists the proposals in a dropdown; a suggestion that arrives live while the owner types
 there marks its option New and names the cue in the field's description; a pick and the
-page's own Save write the name (read back on the server); axe of the Info tab with the
+page's own Save write the name through `applyNames` (read back on the server: both names, one
+`NAMES_FILLED` row, and no pending suggestion even after the TW name is cleared again); axe of the Info tab with the
 dropdown open, light and dark, at 390 px. Its first run found a real bug
 (a rejected suggestion was hidden from the Rejected list too); the unit test that pins it
 is in `names.cloud.test.tsx`.
