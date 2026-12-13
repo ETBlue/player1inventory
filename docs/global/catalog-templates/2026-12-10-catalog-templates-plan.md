@@ -1104,8 +1104,15 @@ Left out, on purpose:
 Tests: `lib/nameProposals.test.ts` (9), `LocalizedNameField.proposals.test.tsx` (10),
 `LocalizedNameField.stories.test.tsx` (+3), `NameProposals.stories.test.tsx` (5),
 `routes/settings/household/nameProposals.cloud.test.tsx` (4: recipe, vendor, item, member;
-real Apollo). Mutations, each red: the pick, the source label, the New mark, the read-only
-rule, and the "filled language" rule of `missingNames`.
+real Apollo), the cloud stories `CloudNameProposals` of the item and recipe Info tabs, and
+E2E `mcp-suggestions.spec.ts` (3 more tests, cloud: the live New mark on the item Info tab, a
+pick saved by the page's own Save, axe light and dark). Mutations, each red: the pick, the
+source label, the New mark, the read-only rule, and the "filled language" rule of
+`missingNames`.
+
+A field with proposals is a `combobox`, not a `textbox`: two tests that found an empty name
+field by the role `textbox` had to change (`components/catalogNames.form.test.tsx`, a vendor
+with an EN name only; `e2e/tests/catalog-names.spec.ts`, Tofu's TW fold input).
 
 ## PR L3 — drop `Item.wikidataUrl` from GraphQL (release F)
 
