@@ -1395,7 +1395,7 @@
     "restored": "這個建議已回到「等待中」。",
     "rejectedEmpty": {
       "title": "沒有拒絕的建議",
-      "description": "拒絕的 AI 建議會在這裡保留 30 天，你可以還原它。"
+      "description": "拒絕的 AI 建議會保留 30 天，這段期間你可以還原它。"
     },
     "filledMeanwhile_one": "有 {{count}} 個名稱已經由其他人先補上了。",
     "filledMeanwhile_other": "有 {{count}} 個名稱已經由其他人先補上了。"

@@ -1395,7 +1395,7 @@
     "restored": "The suggestion is back in Waiting.",
     "rejectedEmpty": {
       "title": "No rejected suggestions",
-      "description": "A rejected AI suggestion stays here for 30 days. You can restore it."
+      "description": "A rejected AI suggestion is kept for 30 days. You can restore it in that time."
     },
     "filledMeanwhile_one": "{{count}} name was filled by someone else in the meantime.",
     "filledMeanwhile_other": "{{count}} names were filled by someone else in the meantime."
