@@ -390,6 +390,100 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
       expect(router.state.location.pathname).toBe(costcoPath(vendor.id))
     })
 
+    // Gap G4 follow-up (owner request 2026-12-13): a location switch is
+    // not a route change, so the provider asks the guard itself
+    async function openListDraft() {
+      await stockItem('Milk')
+      renderAt('/shopping')
+      const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole(
+          'button',
+          { name: 'Notes, empty' },
+          APP_LOAD_WAIT,
+        ),
+      )
+      const card = within(screen.getByRole('region', { name: 'Notes' }))
+        .getByRole('heading', { name: 'Note for My Home' })
+        .closest('article') as HTMLElement
+      await user.click(within(card).getByRole('button', { name: 'Add a note' }))
+      return user
+    }
+
+    // The toolbar copy of the switcher (jsdom renders the mobile layout)
+    async function switchTo(
+      user: ReturnType<typeof userEvent.setup>,
+      name: string,
+    ) {
+      await user.click(
+        within(screen.getByRole('main')).getByRole('button', {
+          name: /^Switch location \(current: /,
+        }),
+      )
+      await user.click(await screen.findByRole('menuitem', { name }))
+    }
+
+    it('user is asked before a location switch drops an unsaved note in the panel', async () => {
+      // Given a location note being written at My Home
+      const user = await openListDraft()
+      await user.type(screen.getByLabelText('Add a note'), 'Typed at home')
+
+      // When the user switches to Cabin
+      await switchTo(user, 'Cabin')
+
+      // Then the dialog names My Home, and Cancel keeps the location and the draft
+      const dialog = await screen.findByRole('alertdialog', {
+        name: 'Unsaved note',
+      })
+      expect(dialog).toHaveTextContent('Your note at My Home is not saved.')
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      expect(screen.getByLabelText('Add a note')).toHaveValue('Typed at home')
+      expect(localStorage.getItem('active-location-id:local')).not.toBe(cabinId)
+      expect(
+        within(screen.getByRole('main')).getByRole('button', {
+          name: /^Switch location \(current: My Home/,
+        }),
+      ).toBeInTheDocument()
+
+      // When the user switches again and presses Discard
+      await switchTo(user, 'Cabin')
+      await user.click(
+        within(
+          await screen.findByRole('alertdialog', { name: 'Unsaved note' }),
+        ).getByRole('button', { name: 'Discard' }),
+      )
+
+      // Then Cabin is active, the panel is closed, and nothing was written
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('main')).getByRole('button', {
+            name: /^Switch location \(current: Cabin/,
+          }),
+        ).toBeInTheDocument(),
+      )
+      expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull()
+      expect(await db.locationNotes.toArray()).toEqual([])
+    })
+
+    it('user is not asked when switching the location with no change in the editor', async () => {
+      // Given an open editor with nothing typed
+      const user = await openListDraft()
+
+      // When the user switches to Cabin
+      await switchTo(user, 'Cabin')
+
+      // Then Cabin is active with no dialog
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('main')).getByRole('button', {
+            name: /^Switch location \(current: Cabin/,
+          }),
+        ).toBeInTheDocument(),
+      )
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+    })
+
     it('user is not asked when closing a panel with no change in the editor', async () => {
       // Given an open editor with nothing typed
       const { user, button } = await openDraft()
