@@ -118,6 +118,16 @@ Rules from the sweep:
   | proposal (any source) | 候選詞 | 候選詞：, {{language}}名稱的候選詞 |
   | suggestion (an AI name suggestion) | 建議用詞 | 已刪除建議用詞。 |
   | "the" | leave it out; do not write 這個 for it | 建議用詞已回到「等待中」。 |
+  | Approve (a name proposal or suggestion) | 採用 (it was 核准) | 採用, 採用所有顯示的 |
+  | Reject (a name proposal or suggestion) | 駁回 (it was 拒絕) | 駁回, 已駁回, {{name}} 於 {{date}} 駁回 |
+  | an action that did not work | 「<動作>失敗：…」 or 「<動作>失敗，…」, never 「沒有<動作>：」 or 「無法<動作>」 | 還原失敗：…, 駁回失敗，…, AI 建議用詞載入失敗。 |
+
+  The second review of #641 (2026-12-14) added 採用, 駁回 and the 「X失敗」 pattern, and
+  applied them to the name suggestion, template and access token texts only. 拒絕 for
+  declining an ownership offer (`ownership.decline`) and 被拒絕 for a server refusal (the
+  import and copy errors) are not a name proposal, so they stay. The other 「無法X」 failure
+  messages of the app are candidates, not changed yet (the list is in the PR #641 report).
+  無法 that describes a state or a result, not a failed action, stays (無法還原, 無法再使用).
 
   建議 alone stays where it does not mean a name suggestion: 建議單位 (suggested units, the
   unit table) and the verb in 並建議缺少的名稱. The test *tw.json says template as 模版

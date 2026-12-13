@@ -849,7 +849,7 @@
         "description": "讓 AI 助理讀取購物車和庫存，並建議缺少的名稱。它不能修改其他資料。家庭的擁有者或管理者會在「缺少的名稱」頁面審核每個建議用詞。",
         "howToConnect": "如何連線",
         "empty": "尚無權杖",
-        "loadError": "無法載入權杖。",
+        "loadError": "權杖載入失敗。",
         "newToken": "新增權杖",
         "revoke": "撤銷 {{name}}",
         "revokeTitle": "要撤銷 {{name}} 嗎？",
@@ -879,16 +879,16 @@
           "tokenLabel": "你的權杖",
           "copy": "複製權杖",
           "copied": "已複製權杖。",
-          "copyFailed": "無法複製，請選取權杖後手動複製。",
+          "copyFailed": "複製失敗，請選取權杖後手動複製。",
           "serverUrl": "伺服器網址",
           "copyServerUrl": "複製伺服器網址",
           "serverUrlCopied": "已複製伺服器網址。",
-          "serverUrlCopyFailed": "無法複製，請選取伺服器網址後手動複製。",
+          "serverUrlCopyFailed": "複製失敗，請選取伺服器網址後手動複製。",
           "commandLabel": "Claude Code 指令",
           "commandHelp": "在終端機貼上這行指令，就能把這個伺服器加入 Claude Code。",
           "copyCommand": "複製指令",
           "commandCopied": "已複製指令。",
-          "commandCopyFailed": "無法複製，請選取指令後手動複製。"
+          "commandCopyFailed": "複製失敗，請選取指令後手動複製。"
         },
         "limitReached": "你已有 {{count}} 個可用的權杖，已達上限。請先撤銷一個，才能新增。"
       }
@@ -1345,14 +1345,14 @@
       "ai": "AI：{{name}}",
       "aiNoName": "AI"
     },
-    "loadError": "無法載入名稱，請稍後再試。",
+    "loadError": "名稱載入失敗，請稍後再試。",
     "noProposal": "沒有候選詞，請輸入名稱。",
-    "approve": "核准",
-    "reject": "拒絕",
-    "approveLabel": "核准{{name}}的{{language}}名稱",
-    "rejectLabel": "拒絕{{name}}的{{language}}候選詞",
-    "approveAll": "核准所有顯示的",
-    "rejectAll": "拒絕所有顯示的",
+    "approve": "採用",
+    "reject": "駁回",
+    "approveLabel": "採用{{name}}的{{language}}名稱",
+    "rejectLabel": "駁回{{name}}的{{language}}候選詞",
+    "approveAll": "採用所有顯示的",
+    "rejectAll": "駁回所有顯示的",
     "filter": {
       "kind": "種類",
       "language": "語言",
@@ -1361,7 +1361,7 @@
       "missingTw": "缺少中文",
       "state": "顯示",
       "waiting": "等待中",
-      "rejected": "已拒絕"
+      "rejected": "已駁回"
     },
     "kinds": {
       "item": "品項",
@@ -1382,21 +1382,21 @@
     },
     "saved_one": "已儲存 {{count}} 個名稱。",
     "saved_other": "已儲存 {{count}} 個名稱。",
-    "moreLeft_one": "還有 {{count}} 個名稱，請再按一次「核准所有顯示的」。",
-    "moreLeft_other": "還有 {{count}} 個名稱，請再按一次「核准所有顯示的」。",
+    "moreLeft_one": "還有 {{count}} 個名稱，請再按一次「採用所有顯示的」。",
+    "moreLeft_other": "還有 {{count}} 個名稱，請再按一次「採用所有顯示的」。",
     "count_one": "缺少 {{count}} 個名稱",
     "count_other": "缺少 {{count}} 個名稱",
-    "suggestionsLoadError": "無法載入 AI 建議用詞。模版提供的候選詞仍會顯示。",
-    "rejectedText": "已拒絕：",
+    "suggestionsLoadError": "AI 建議用詞載入失敗。模版提供的候選詞仍會顯示。",
+    "rejectedText": "已駁回：",
     "sentBy": "由 {{name}} 送出",
     "sentByGone": "由已刪除的帳號送出",
-    "rejectedOn": "{{date}} 拒絕",
+    "rejectedOn": "{{date}} 駁回",
     "restore": "還原",
     "restoreLabel": "還原{{name}}的{{language}}建議用詞",
     "restored": "建議用詞已回到「等待中」。",
     "rejectedEmpty": {
-      "title": "沒有拒絕的建議用詞",
-      "description": "你拒絕的 AI 建議用詞或模版提供的候選詞會列在這個清單，你可以還原它們。"
+      "title": "沒有駁回的建議用詞",
+      "description": "你駁回的 AI 建議用詞或模版提供的候選詞會列在這個清單，你可以還原它們。"
     },
     "filledMeanwhile_one": "有 {{count}} 個名稱已經由其他人先補上了。",
     "filledMeanwhile_other": "有 {{count}} 個名稱已經由其他人先補上了。",
@@ -1405,18 +1405,18 @@
     "useAiLabel": "使用 AI 提供的{{name}}的{{language}}建議用詞",
     "useTemplateLabel": "使用模版提供的{{name}}的{{language}}候選詞",
     "fromTemplate": "模版提供",
-    "rejectedByOn": "{{name}} 於 {{date}} 拒絕",
+    "rejectedByOn": "{{name}} 於 {{date}} 駁回",
     "restoreProposalLabel": "還原模版提供的{{name}}的{{language}}候選詞",
     "proposalRestored": "模版提供的候選詞已回到「等待中」。",
     "proposalRestoreGone": "不需要還原：已回到建議用詞清單。",
-    "restoreSkipped": "沒有還原：另一組候選詞正在等待核准，或名稱已被填入。請先核准或拒絕等待中的候選詞。",
+    "restoreSkipped": "還原失敗：另一組候選詞正在等待採用，或名稱已被填入。請先採用或駁回等待中的候選詞。",
     "deleteForever": "永久刪除",
     "deleteForeverLabel": "永久刪除{{name}}的{{language}}建議用詞",
     "deleteForeverTitle": "要永久刪除這個建議用詞嗎？",
-    "deleteForeverDescription": "「{{text}}」會被刪除，無法還原。AI 之後可能會再次提出這個建議用詞。",
+    "deleteForeverDescription": "「{{text}}」會被刪除，無法還原。AI 之後可能會再次提出相同的建議用詞。",
     "deleted": "已刪除建議用詞。",
-    "deleteSkipped": "沒有刪除：建議用詞已被刪除，或已回到等待中。",
-    "rejectFailed": "無法儲存拒絕，候選詞會再次顯示。"
+    "deleteSkipped": "刪除失敗：建議用詞已被刪除，或已回到等待中。",
+    "rejectFailed": "駁回失敗，候選詞會再次顯示。"
   },
   "onboarding": {
     "welcome": {

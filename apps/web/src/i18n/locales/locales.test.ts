@@ -90,6 +90,24 @@ describe('locale files', () => {
     expect(withOldWord, 'TW texts that say 範本 or 範例').toEqual([])
   })
 
+  it('tw.json says approve as 採用 and reject as 駁回 in the name texts', () => {
+    // Given the TW texts of the name suggestion features
+    // (owner decision 2026-12-14, second review of PR #641)
+    const nameKeys = ['missingNames.', 'common.nameProposals.']
+    const oldWords = ['核准', '拒絕']
+    const withOldWord = collectEntries(tw as Record<string, unknown>)
+      .filter(
+        ([key, value]) =>
+          nameKeys.some((prefix) => key.startsWith(prefix)) &&
+          typeof value === 'string' &&
+          oldWords.some((word) => value.includes(word)),
+      )
+      .map(([key, value]) => `${key}: ${String(value)}`)
+
+    // Then none of them says 核准 or 拒絕
+    expect(withOldWord, 'name texts that say 核准 or 拒絕').toEqual([])
+  })
+
   it('no text says "here" or "this location": it names the location', () => {
     // Given both locale files
     // When looking for "here" and "this location" (EN) and their TW words
