@@ -332,6 +332,11 @@ describe('rejected template proposals', () => {
     expect(list.data?.rejectedNameProposals).toEqual([
       expect.objectContaining({ kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: '牛奶' }),
     ])
+    // And it names the manager who rejected it (the type resolver is wired)
+    expect((list.data?.rejectedNameProposals as { rejectedBy: unknown }[])[0]?.rejectedBy).toMatchObject({
+      userId: MGR,
+      isMe: false,
+    })
     // When the manager restores it, the memory is gone
     const id = (list.data?.rejectedNameProposals as { id: string }[])[0]?.id
     const restored = await run(RESTORE_PROPOSALS, { ids: [id] })
