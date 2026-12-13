@@ -352,12 +352,32 @@ test('user can pick an AI suggestion from the dropdown on an item Info tab, and 
   await expect(tw).toHaveValue('鮮奶')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
 
-  // Then Milk holds both names on the server, and no suggestion is listed
-  // as waiting (the server hides a pending row whose language is filled)
+  // Then Milk holds both names on the server
   await expect
     .poll(() => namesOf(owner, 'items', s.milk))
     .toEqual({ en: 'Milk', tw: '鮮奶' })
-  await expect.poll(() => suggestionsIn(owner, 'pending')).toEqual([])
+  // And the save went through applyNames, as Approve does (owner decision
+  // 2026-12-13): it recorded NAMES_FILLED for one name
+  await expect
+    .poll(async () =>
+      (
+        await owner<{ householdActivity: { action: string; count: number }[] }>(
+          'query { householdActivity(first: 20) { action count } }',
+        )
+      ).householdActivity.filter((row) => row.action === 'NAMES_FILLED'),
+    )
+    .toEqual([{ action: 'NAMES_FILLED', count: 1 }])
+  // And it DELETED the pending suggestion. The server only hides a pending
+  // row whose language is filled, so empty the TW name again: a row left
+  // behind would be listed as waiting once more
+  await owner(
+    `mutation ($id: ID!) { updateItem(id: $id, input: { names: [{ lang: "en", value: "Milk" }] }) { id } }`,
+    { id: s.milk },
+  )
+  await expect
+    .poll(() => namesOf(owner, 'items', s.milk))
+    .toEqual({ en: 'Milk' })
+  expect(await suggestionsIn(owner, 'pending')).toEqual([])
 })
 
 for (const dark of [false, true]) {
