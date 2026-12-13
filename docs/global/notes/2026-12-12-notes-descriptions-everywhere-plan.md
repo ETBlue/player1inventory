@@ -343,8 +343,8 @@ recipe description; desktop once.
 |---|---|---|
 | G1 (design 7) | One `LocationNotes` request per location on each Notes tab. Fix: a server query such as `notesForTarget(target)` built on `locationIdsWithRole(ctx, 'viewer')`, released first; then `TargetNotesList` reads it, and the query joins `QUERIES_BY_KIND.NOTE` | 🔲 issue [#629](https://github.com/ETBlue/player1inventory/issues/629), milestone 1 |
 | G4 (design 7) | An unsaved note draft was lost without a question on the Notes tab and in the panel | ✅ built 2026-12-12 on `fix/notes-unsaved-draft-guard` (`NoteDraftGuard`, #630); deployed in release #632 |
-| G4, Back after Cancel | After Cancel on the app's Back, a later Back went to an older page or the fallback | ✅ fixed 2026-12-13 on `fix/notes-draft-cancel-goback` (`useAppNavigation` saves the cut when the push lands) |
-| G4, location switch | A switch of the active location dropped a panel draft without a question | ✅ built 2026-12-13 on `fix/notes-draft-location-switch` (`useLocationSwitchBlocker`) |
+| G4, Back after Cancel | After Cancel on the app's Back, a later Back went to an older page or the fallback | ✅ fixed 2026-12-13 on `fix/notes-draft-cancel-goback` (`useAppNavigation` saves the cut when the push lands); #634, deployed in release #638 (merge `7f9224e7`, 2026-12-13) |
+| G4, location switch | A switch of the active location dropped a panel draft without a question | ✅ built 2026-12-13 on `fix/notes-draft-location-switch` (`useLocationSwitchBlocker`); #631, deployed in release #638 (merge `7f9224e7`, 2026-12-13) |
 
 ## Done when
 
