@@ -23,6 +23,9 @@
 // - A copy is not a translation: a proposal equal to the existing name is
 //   dropped, except for vendors, whose names are often the same in both
 //   languages (IKEA, 7-ELEVEN).
+// - Phase 2 (design 9.6, plan PR M2): stored AI suggestions join the lines
+//   through `withSuggestions`. A line can then hold an AI suggestion AND a
+//   template proposal; the page shows both and the person picks one.
 
 import { catalogNameFill, type FillPair } from '@/lib/catalogNameFill'
 import { namesOrLegacy } from '@/lib/catalogRows'
@@ -72,8 +75,123 @@ export interface MissingName {
   ownerNames?: LocalizedNames
   /** The proposed name, if the template knows one. */
   proposal?: string
-  /** Where the proposal came from. Phase 2 adds AI suggestions. */
+  /** Where the proposal came from: the template (phase 1). */
   source?: 'template'
+  /** A stored AI suggestion waiting for review (phase 2, design 9.6). */
+  suggestion?: LineSuggestion
+}
+
+/** The part of a stored suggestion a line shows. */
+export interface LineSuggestion {
+  id: string
+  text: string
+  /** The name of the person whose token sent it; `null` for a gone account. */
+  by: string | null
+}
+
+/**
+ * A stored name suggestion (`nameSuggestions`), in the shape the page needs.
+ * `kind` is the server's `CatalogKind`: an item unit is kind `item` with a
+ * unit `field`. `nutrient` and `effect` are listed by the server but have no
+ * line on this page yet (plan PR N3 adds nutrient names to the web).
+ */
+export interface NameSuggestionView {
+  id: string
+  kind: string
+  targetId: string
+  field: MissingNameField
+  lang: string
+  text: string
+  by: string | null
+  createdAt: string
+  /** ISO 8601; set on a rejected suggestion only. */
+  rejectedAt: string | null
+}
+
+/** A rejected suggestion with the line it belongs to (the Rejected list). */
+export interface RejectedSuggestion {
+  suggestion: NameSuggestionView
+  line: MissingName
+}
+
+/** The page kind of a suggestion: an item's unit field is a `unit` line. */
+export function lineKindOfSuggestion(
+  suggestion: Pick<NameSuggestionView, 'kind' | 'field'>,
+): MissingNameKind | undefined {
+  if (suggestion.kind === 'item' && suggestion.field !== 'names') return 'unit'
+  return (MISSING_NAME_KINDS as readonly string[]).includes(suggestion.kind)
+    ? (suggestion.kind as MissingNameKind)
+    : undefined
+}
+
+/** The server's `CatalogKind` of a line: a unit is a field of its item. */
+export function catalogKindOfLine(line: Pick<MissingName, 'kind'>): string {
+  return line.kind === 'unit' ? 'item' : line.kind
+}
+
+/** The key of one empty language of one row: `kind:rowId:field:lang`. */
+function slotKey(
+  kind: MissingNameKind,
+  rowId: string,
+  field: MissingNameField,
+  lang: string,
+): string {
+  return `${kind}:${rowId}:${field}:${lang}`
+}
+
+function slotOfSuggestion(suggestion: NameSuggestionView): string | undefined {
+  const kind = lineKindOfSuggestion(suggestion)
+  if (!kind) return undefined
+  return slotKey(kind, suggestion.targetId, suggestion.field, suggestion.lang)
+}
+
+/**
+ * The lines with their PENDING suggestion attached. A suggestion with no
+ * line (its language is filled now, its row is gone, or it is a nutrient or
+ * an effect) is left out: the server keeps it, and a write deletes it.
+ */
+export function withSuggestions(
+  lines: readonly MissingName[],
+  pending: readonly NameSuggestionView[],
+): MissingName[] {
+  if (pending.length === 0) return [...lines]
+  const bySlot = new Map<string, NameSuggestionView>()
+  for (const suggestion of pending) {
+    const slot = slotOfSuggestion(suggestion)
+    if (slot) bySlot.set(slot, suggestion)
+  }
+  return lines.map((line) => {
+    const found = bySlot.get(
+      slotKey(line.kind, line.rowId, line.field, line.missing),
+    )
+    if (!found) return line
+    return {
+      ...line,
+      suggestion: { id: found.id, text: found.text, by: found.by },
+    }
+  })
+}
+
+/**
+ * The REJECTED suggestions with the line each belongs to. A suggestion whose
+ * language is filled now has no line and is left out: a restore would
+ * delete it anyway (design 9.3).
+ */
+export function rejectedSuggestions(
+  lines: readonly MissingName[],
+  rejected: readonly NameSuggestionView[],
+): RejectedSuggestion[] {
+  const bySlot = new Map<string, MissingName>()
+  for (const line of lines) {
+    bySlot.set(slotKey(line.kind, line.rowId, line.field, line.missing), line)
+  }
+  const out: RejectedSuggestion[] = []
+  for (const suggestion of rejected) {
+    const slot = slotOfSuggestion(suggestion)
+    const line = slot ? bySlot.get(slot) : undefined
+    if (line) out.push({ suggestion, line })
+  }
+  return out
 }
 
 interface NamedRow {

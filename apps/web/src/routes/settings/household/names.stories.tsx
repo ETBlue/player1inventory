@@ -31,6 +31,7 @@ import {
   cloudRoleStorySetup,
   ROLE_STORY_LOCATION,
 } from '@/test/cloudRoleStory'
+import { suggestionPageMocks } from '@/test/nameSuggestionFixtures'
 
 // The "Missing names" page (catalog templates plan PR T3). The local
 // stories seed Dexie; the cloud story mocks the six catalog queries for a
@@ -166,6 +167,32 @@ export const MemberReadOnly: Story = {
       path="/settings/household/names"
       householdRole="member"
       mocks={memberMocks}
+    />
+  ),
+}
+
+// A manager in cloud, with stored AI suggestions (plan PR M2): Milk shows
+// the AI text and the template text with a Use button each; 咖哩飯 shows a
+// suggestion from a gone account. "Rejected" lists one rejected suggestion.
+export const WithSuggestions: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <CloudRolePage
+      path="/settings/household/names"
+      householdRole="manager"
+      mocks={suggestionPageMocks()}
+    />
+  ),
+}
+
+// A household member in cloud, with stored AI suggestions: read only
+export const MemberWithSuggestions: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <CloudRolePage
+      path="/settings/household/names"
+      householdRole="member"
+      mocks={suggestionPageMocks()}
     />
   ),
 }

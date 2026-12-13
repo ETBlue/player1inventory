@@ -19,8 +19,9 @@ import { makeGql } from '../utils/cloud'
 // The "Missing names" page, catalog templates plan PR T3 (design 8).
 //
 // RUNS IN BOTH PROJECTS (local and cloud). In the cloud list: Approve sends
-// the existing update mutations, so the cloud run is the one that reaches
-// real SQL. Every write is read back from the BACKEND (IndexedDB in local,
+// ONE `applyNames` (since plan PR M2; the existing update mutations before),
+// so the cloud run is the one that reaches real SQL. The stored AI
+// suggestions are in `mcp-suggestions.spec.ts`. Every write is read back from the BACKEND (IndexedDB in local,
 // GraphQL in cloud), never from the page.
 //
 // What lets each test fail:
@@ -129,9 +130,9 @@ test('user can approve a missing TW name from the template', async ({
 
   // When the user opens Missing names and approves the TW proposal
   await page.goto('/settings/household/names')
-  const field = page.getByRole('textbox', { name: 'TW name of Milk' })
+  const field = page.getByLabel('TW name of Milk', { exact: true })
   await expect(field).toHaveValue('牛奶')
-  await expect(page.getByRole('textbox', { name: /Eggs/ })).toHaveCount(0)
+  await expect(page.getByLabel(/Eggs/, { exact: true })).toHaveCount(0)
   await page
     .getByRole('button', { name: 'Approve the TW name of Milk' })
     .click()
@@ -155,12 +156,12 @@ test('user can approve a missing EN name from the template', async ({
   // When the user narrows to "Missing EN" and approves
   await page.goto('/settings/household/names')
   await page.getByRole('button', { name: 'Missing EN' }).click()
-  await expect(
-    page.getByRole('textbox', { name: 'EN name of 豆漿' }),
-  ).toHaveValue('Soy Milk')
-  await expect(
-    page.getByRole('textbox', { name: 'TW name of Milk' }),
-  ).toHaveCount(0)
+  await expect(page.getByLabel('EN name of 豆漿', { exact: true })).toHaveValue(
+    'Soy Milk',
+  )
+  await expect(page.getByLabel('TW name of Milk', { exact: true })).toHaveCount(
+    0,
+  )
   await page
     .getByRole('button', { name: 'Approve the EN name of 豆漿' })
     .click()

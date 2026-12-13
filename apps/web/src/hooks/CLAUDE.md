@@ -166,7 +166,21 @@ PR 4 no screen shows the mirror, so this only matters to an old bundle.
 template only for proposals (the sidebar count passes none). `useApproveMissingName()`
 sends the STORED map plus the one new language in `newNames`, the one case where a stored
 map is sent on purpose: the person approves exactly that map. `approveBatch` caps a cloud
-"Approve all shown" at 50.
+"Approve all shown" at 500 (`CLOUD_BULK_LIMIT`, one `applyNames` call; 50 before plan PR M2).
+
+**Name suggestions** (catalog templates plan PR M2; `hooks/useNameSuggestions.ts`). Cloud
+only. `useNameSuggestions(state)` reads `nameSuggestions(state)` (`cache-and-network`, the
+usual `isLoading` / `isError` pair; local mode: `[]`) as `NameSuggestionView` rows
+(`lib/missingNames.ts`). `useNameSuggestionWrites()` gives `apply(fills)` (`applyNames`,
+answers `{ filled, skipped }`), `reject(ids)` and `restore(ids)`; each splits a list into
+calls of 500 (`NAME_WRITE_LIMIT`), goes through `useApolloClient().mutate` and reads again
+after the write with `refetchAfterWrite` (`apply`: every active query, because names change
+on catalog rows; the other two: `NameSuggestions`). `NameSuggestions` is in
+`QUERIES_BY_KIND.CATALOG`. `useApproveMissingNames()` (`useMissingNames.ts`) is the page's
+Approve in both modes: cloud ONE `apply`, template proposals included; local the update
+hooks. It never rejects; a failure is in `error`. `src/test/setup.ts` stubs
+`useNameSuggestionsQuery`. Tests: `useMissingNames.test.tsx`, and the page's
+`names.cloud.test.tsx` with real Apollo.
 
 **Showing, searching and sorting names** (catalog names PR 4, tasks D.1 to D.5). Never read
 `row.name`, `item.packageUnit` or `item.measurementUnit` for a screen. The guard

@@ -2044,6 +2044,21 @@ form, the one-time token step and the revoke confirm, light and dark; the phone 
 it. First run: 4 passed in 9.6 s. Mutation: the card's revoke sends nothing → test 1 red
 (the "Revoked" row not found).
 
+### `mcp-suggestions.spec.ts` — reviewing AI name suggestions (catalog templates plan PR M2, 2026-12-13)
+
+Cloud only (in `CLOUD_SPECS` and `local`'s `testIgnore`; not in `NEON_SPECS`: one write at
+a time, and the live part warms the socket up first). A household member (`createCloudUser`
+for a known name, then `addHouseholdMember` BEFORE their first request) makes a token; their
+agent sends `suggest_names` through `/mcp` while the owner's Missing names page is open.
+3 tests: the suggestion shows with no reload (`warmUpLiveSocket` with a tag type that has
+BOTH names, so the warm-up adds no line; `stillSameDocument`), the New mark on the line of a
+field the owner had typed in (read through the field's accessible description) and **Use**, Reject, the Rejected list
+with the sender, Restore, Approve of an AI text and "Approve all shown" with a template
+proposal, each read back from the server (`nameSuggestions`, the catalog names); then axe
+of the Waiting and Rejected views, light and dark, at 390 px. Its first run found a real bug
+(a rejected suggestion was hidden from the Rejected list too); the unit test that pins it
+is in `names.cloud.test.tsx`.
+
 ### Catalog names in E2E seeds and backups (catalog names PR 3, 2026-11-30)
 
 **A seed may write `name` only.** 8 files open a catalog Dexie store: 7 seed it

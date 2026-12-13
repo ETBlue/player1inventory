@@ -528,7 +528,7 @@ for (const theme of ['light', 'dark'] as const) {
     })
     await page.goto('/settings/household/names')
     await expect(
-      page.getByRole('textbox', { name: 'TW name of Milk' }),
+      page.getByLabel('TW name of Milk', { exact: true }),
     ).toHaveValue('牛奶')
 
     await injectAxe(page)

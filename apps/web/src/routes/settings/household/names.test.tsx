@@ -96,7 +96,7 @@ function renderPage() {
 }
 
 async function findField(name: string) {
-  return screen.findByRole('textbox', { name }, APP_LOAD_WAIT)
+  return screen.findByLabelText(name, { selector: 'input' }, APP_LOAD_WAIT)
 }
 
 describe('the Missing names page', APP_TEST_TIMEOUT, () => {
@@ -112,7 +112,7 @@ describe('the Missing names page', APP_TEST_TIMEOUT, () => {
       await findField('TW name of bottle, the package unit of Juice'),
     ).toHaveValue('瓶')
     // And Eggs (both names) is not listed
-    expect(screen.queryByRole('textbox', { name: /Eggs/ })).toBeNull()
+    expect(screen.queryByLabelText(/Eggs/, { selector: 'input' })).toBeNull()
     // And each kind has its own heading
     expect(
       screen.getByRole('heading', { level: 2, name: 'Items (1)' }),
@@ -142,7 +142,7 @@ describe('the Missing names page', APP_TEST_TIMEOUT, () => {
     // And the line goes away
     await waitFor(() =>
       expect(
-        screen.queryByRole('textbox', { name: 'TW name of Milk' }),
+        screen.queryByLabelText('TW name of Milk', { selector: 'input' }),
       ).toBeNull(),
     )
     expect(screen.getByText('Saved 1 name.')).toBeInTheDocument()
@@ -211,10 +211,10 @@ describe('the Missing names page', APP_TEST_TIMEOUT, () => {
 
     // Then only the row with a TW name only is left
     expect(
-      screen.getByRole('textbox', { name: 'EN name of 咖哩飯' }),
+      screen.getByLabelText('EN name of 咖哩飯', { selector: 'input' }),
     ).toBeVisible()
     expect(
-      screen.queryByRole('textbox', { name: 'TW name of Milk' }),
+      screen.queryByLabelText('TW name of Milk', { selector: 'input' }),
     ).toBeNull()
     expect(screen.getByRole('button', { name: 'Missing EN' })).toHaveAttribute(
       'aria-pressed',
@@ -230,10 +230,10 @@ describe('the Missing names page', APP_TEST_TIMEOUT, () => {
     await user.click(screen.getByRole('button', { name: 'Vendors' }))
 
     expect(
-      screen.getByRole('textbox', { name: 'TW name of Costco' }),
+      screen.getByLabelText('TW name of Costco', { selector: 'input' }),
     ).toBeVisible()
     expect(
-      screen.queryByRole('textbox', { name: 'TW name of Milk' }),
+      screen.queryByLabelText('TW name of Milk', { selector: 'input' }),
     ).toBeNull()
   })
 
@@ -263,10 +263,10 @@ describe('the Missing names page', APP_TEST_TIMEOUT, () => {
     await user.click(screen.getByRole('button', { name: 'Reject all shown' }))
 
     expect(
-      screen.getByRole('textbox', { name: 'TW name of Milk' }),
+      screen.getByLabelText('TW name of Milk', { selector: 'input' }),
     ).toHaveValue('')
     expect(
-      screen.getByRole('textbox', { name: 'TW name of Costco' }),
+      screen.getByLabelText('TW name of Costco', { selector: 'input' }),
     ).toHaveValue('')
     expect(
       screen.getByRole('button', { name: 'Approve all shown' }),
