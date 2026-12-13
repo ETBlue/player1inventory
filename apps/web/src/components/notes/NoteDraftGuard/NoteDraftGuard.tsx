@@ -2,6 +2,7 @@ import { useBlocker } from '@tanstack/react-router'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
+import { useLocationSwitchBlocker } from '@/hooks/useActiveLocation'
 
 // Stable: `useBlocker` registers its blocker again whenever this function
 // changes, so an inline arrow would do it on every render
@@ -23,6 +24,13 @@ export interface NoteDraftGuardProps {
   onStay?: () => void
   /** Discard after `leaveRequested`: close and lose the drafts. */
   onLeave?: () => void
+  /**
+   * Also ask before the person switches the active location (the notes
+   * panel: its drafts belong to the active location, so a switch drops
+   * them). Cancel keeps the location; Discard switches. A Notes tab lists
+   * every location and leaves this off.
+   */
+  blockLocationSwitch?: boolean
 }
 
 /**
@@ -39,6 +47,9 @@ export interface NoteDraftGuardProps {
  *   (`beforeunload`). Its text is the browser's, not ours.
  * - `leaveRequested` opens the same dialog for a close that is not a route
  *   change (the notes panel).
+ * - `blockLocationSwitch` opens it for a switch of the active location
+ *   (`useLocationSwitchBlocker`, checked in `ActiveLocationProvider`, so
+ *   every switcher is covered).
  *
  * It must render inside a router. The texts name the location, never
  * "here".
@@ -48,6 +59,7 @@ export function NoteDraftGuard({
   leaveRequested = false,
   onStay,
   onLeave,
+  blockLocationSwitch = false,
 }: NoteDraftGuardProps) {
   const { t } = useTranslation()
   const dirty = locations.length > 0
@@ -59,6 +71,15 @@ export function NoteDraftGuard({
   })
   const blocked = blocker.status === 'blocked'
 
+  // A location switch the person asked for, held until Cancel or Discard
+  const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null)
+  const holdSwitch = useCallback((proceed: () => void) => {
+    setPendingSwitch(() => proceed)
+    return true
+  }, [])
+  useLocationSwitchBlocker(dirty && blockLocationSwitch ? holdSwitch : null)
+  const switchAsked = pendingSwitch !== null && dirty
+
   const description =
     locations.length > 1
       ? t('notes.unsavedMany', {
@@ -68,17 +89,21 @@ export function NoteDraftGuard({
 
   return (
     <UnsavedChangesDialog
-      open={blocked || (leaveRequested && dirty)}
+      open={blocked || switchAsked || (leaveRequested && dirty)}
       title={t('notes.unsavedTitle')}
       description={description}
       saveControl={null}
       onCancel={() => {
         if (blocked) blocker.reset()
+        else if (switchAsked) setPendingSwitch(null)
         else onStay?.()
       }}
       onLeave={() => {
         if (blocked) blocker.proceed()
-        else onLeave?.()
+        else if (switchAsked) {
+          setPendingSwitch(null)
+          pendingSwitch()
+        } else onLeave?.()
       }}
     />
   )

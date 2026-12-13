@@ -459,7 +459,8 @@ that row's note at every location the person has a role at, editable where they 
 participant or organizer (`apps/web/src/routes/settings/CLAUDE.md`, *The Notes tab*).
 **An unsaved note draft asks before it is lost** (gap G4, since 2026-12-12): on a Notes tab
 and in the panel, `NoteDraftGuard` (`components/notes/`) blocks route changes and the page
-close, and closing the panel asks too. Gap G1 (one `LocationNotes` request per location on
+close, and closing the panel asks too. Since 2026-12-13 a switch of the active location asks
+too (`useLocationSwitchBlocker`, checked in `ActiveLocationProvider`). Gap G1 (one `LocationNotes` request per location on
 a Notes tab) is issue #629.
 **Never customise a colour: use design
 tokens** (`apps/web/src/design-tokens/CLAUDE.md`; guarded in

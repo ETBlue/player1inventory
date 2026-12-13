@@ -104,10 +104,27 @@ export async function resolveLocalActiveLocationId(): Promise<string> {
   )
 }
 
+/**
+ * Asked before the person's own location switch (gap G4 follow-up, owner
+ * request 2026-12-13). Return `true` to take the switch over: the blocker
+ * then calls `proceed` later (Discard) or never (Cancel). Return `false` to
+ * let it go. The notes panel uses it so a switch never drops an unsaved
+ * note draft without asking (`NoteDraftGuard`).
+ */
+export type LocationSwitchBlocker = (proceed: () => void) => boolean
+
 interface ActiveLocationContextValue {
   activeLocationId: string
+  /**
+   * The person's own switch (the switcher, an import's "switch to the new
+   * location"). It asks every registered `LocationSwitchBlocker` first.
+   * The app's own moves (a lost or deleted location, a data mode change)
+   * never ask: the old location is gone, so nothing could be saved there.
+   */
   setActiveLocationId: (id: string) => void
   activeLocation: Location | undefined
+  /** Adds a blocker; the returned function removes it. */
+  registerLocationSwitchBlocker: (blocker: LocationSwitchBlocker) => () => void
 }
 
 const ActiveLocationContext = createContext<ActiveLocationContextValue | null>(
@@ -141,7 +158,9 @@ export function ActiveLocationProvider({ children }: { children: ReactNode }) {
     migrateLegacyStoredLocationId()
   }, [])
 
-  const setActiveLocationId = useCallback(
+  // The switch itself, with no question. The fallback effect below uses it
+  // directly; everything else goes through `setActiveLocationId`.
+  const applyActiveLocationId = useCallback(
     (id: string) => {
       setActiveLocationIdState(id)
       try {
@@ -151,6 +170,33 @@ export function ActiveLocationProvider({ children }: { children: ReactNode }) {
       }
     },
     [mode],
+  )
+
+  // The blockers of the person's own switch (see `LocationSwitchBlocker`).
+  // A ref, not state: adding one must not render the whole app again.
+  const switchBlockersRef = useRef<Set<LocationSwitchBlocker>>(new Set())
+  const registerLocationSwitchBlocker = useCallback(
+    (blocker: LocationSwitchBlocker) => {
+      switchBlockersRef.current.add(blocker)
+      return () => {
+        switchBlockersRef.current.delete(blocker)
+      }
+    },
+    [],
+  )
+  const setActiveLocationId = useCallback(
+    (id: string) => {
+      if (id !== activeLocationId) {
+        const proceed = () => applyActiveLocationId(id)
+        // The first blocker that takes the switch over asks; the others
+        // are not asked, so the person sees one dialog
+        for (const blocker of switchBlockersRef.current) {
+          if (blocker(proceed)) return
+        }
+      }
+      applyActiveLocationId(id)
+    },
+    [activeLocationId, applyActiveLocationId],
   )
 
   // ── THE LOST-ACCESS NOTICE (households H5c task H.7, owner decision O27-A,
@@ -285,8 +331,9 @@ export function ActiveLocationProvider({ children }: { children: ReactNode }) {
         ? locations[0]?.id
         : (locations.find((loc) => loc.isDefault === true)?.id ??
           locations[0]?.id)
-    if (fallbackId) setActiveLocationId(fallbackId)
-  }, [mode, locations, isFromServer, activeLocationId, setActiveLocationId])
+    // Never asks a blocker: the old location is gone (or names nothing)
+    if (fallbackId) applyActiveLocationId(fallbackId)
+  }, [mode, locations, isFromServer, activeLocationId, applyActiveLocationId])
 
   // `getCart` is a pure read (see db/operations.ts) — it no longer creates a
   // missing cart on demand. Bootstrap the no-vendor + per-vendor carts for
@@ -464,8 +511,18 @@ export function ActiveLocationProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<ActiveLocationContextValue>(
-    () => ({ activeLocationId, setActiveLocationId, activeLocation }),
-    [activeLocationId, setActiveLocationId, activeLocation],
+    () => ({
+      activeLocationId,
+      setActiveLocationId,
+      activeLocation,
+      registerLocationSwitchBlocker,
+    }),
+    [
+      activeLocationId,
+      setActiveLocationId,
+      activeLocation,
+      registerLocationSwitchBlocker,
+    ],
   )
 
   return (
@@ -489,9 +546,25 @@ const FALLBACK_ACTIVE_LOCATION: ActiveLocationContextValue = {
   activeLocationId: DEFAULT_LOCATION_ID,
   setActiveLocationId: () => {},
   activeLocation: undefined,
+  registerLocationSwitchBlocker: () => () => {},
 }
 
 export function useActiveLocation(): ActiveLocationContextValue {
   const ctx = useContext(ActiveLocationContext)
   return ctx ?? FALLBACK_ACTIVE_LOCATION
+}
+
+/**
+ * Asks `blocker` before every switch of the active location by the person,
+ * while it is not `null`. Pass a stable function (`useCallback`): a new one
+ * registers again. Without a provider it does nothing.
+ */
+export function useLocationSwitchBlocker(
+  blocker: LocationSwitchBlocker | null,
+): void {
+  const { registerLocationSwitchBlocker } = useActiveLocation()
+  useEffect(() => {
+    if (!blocker) return
+    return registerLocationSwitchBlocker(blocker)
+  }, [blocker, registerLocationSwitchBlocker])
 }

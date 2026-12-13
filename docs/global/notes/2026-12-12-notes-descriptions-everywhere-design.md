@@ -299,8 +299,11 @@ Mutation checks: the plan lists them per task.
 - **G4. Leaving the Notes tab with an open editor drops the draft**, like the panel.
   **Closed 2026-12-12** (branch `fix/notes-unsaved-draft-guard`, #630, deployed in release #632): `NoteDraftGuard` asks
   first on the Notes tab and in the notes panel (a tab, Back, a link, the switcher, closing
-  the panel, the page close or reload). Still open: a change of the active location closes
-  the panel and drops the draft without asking (a location change is not a route change).
+  the panel, the page close or reload). **A change of the active location asks too since
+  2026-12-13** (branch `fix/notes-draft-location-switch`): `ActiveLocationProvider` asks the
+  blockers registered with `useLocationSwitchBlocker` before the person's own switch, and
+  the panel's `NoteDraftGuard` registers one while a draft is unsaved. Cancel keeps the
+  location; Discard switches. The app's own move off a lost location does not ask.
   **Closed 2026-12-13** (branch `fix/notes-draft-cancel-goback`): after Cancel on the app's
   Back, a later Back may go to the fallback page. `goBack` now saves the cut history only when
   its push lands (`docs/global/bugs/2026-12-13-bug-goback-after-cancel.md`).

@@ -37,6 +37,7 @@ vi.mock('./useActiveLocation', () => ({
     activeLocation: state.location,
     setActiveLocationId: vi.fn(),
   }),
+  useLocationSwitchBlocker: () => {},
 }))
 vi.mock('./useActiveLocationRights', () => ({
   useActiveLocationRights: () => ({
