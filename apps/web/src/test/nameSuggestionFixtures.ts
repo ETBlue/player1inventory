@@ -28,7 +28,7 @@ const BEA = {
   isMe: false,
 }
 
-function suggestion(over: Record<string, unknown>) {
+export function suggestion(over: Record<string, unknown>) {
   return {
     __typename: 'NameSuggestion' as const,
     field: 'names',
@@ -41,7 +41,7 @@ function suggestion(over: Record<string, unknown>) {
   }
 }
 
-const PENDING = [
+export const PENDING_SUGGESTIONS = [
   suggestion({
     id: 'sug-milk',
     kind: 'item',
@@ -59,7 +59,7 @@ const PENDING = [
   }),
 ]
 
-const REJECTED = [
+export const REJECTED_SUGGESTIONS = [
   suggestion({
     id: 'rej-tofu',
     kind: 'item',
@@ -71,8 +71,18 @@ const REJECTED = [
   }),
 ]
 
-/** Every read of the page: the six catalog lists and both suggestion lists. */
-export function suggestionPageMocks() {
+type Row = ReturnType<typeof suggestion>
+
+/**
+ * Every read of the page: the six catalog lists and both suggestion lists.
+ * `pending` and `rejected` (called on every read) let a test change what
+ * the server answers after a write.
+ */
+export function suggestionPageMocks(
+  lists: { pending?: () => Row[]; rejected?: () => Row[] } = {},
+) {
+  const pending = lists.pending ?? (() => PENDING_SUGGESTIONS)
+  const rejected = lists.rejected ?? (() => REJECTED_SUGGESTIONS)
   const always = { maxUsageCount: Number.POSITIVE_INFINITY }
   return [
     {
@@ -126,7 +136,7 @@ export function suggestionPageMocks() {
         query: NameSuggestionsDocument,
         variables: { state: 'pending' },
       },
-      result: { data: { nameSuggestions: PENDING } },
+      result: () => ({ data: { nameSuggestions: pending() } }),
     },
     {
       ...always,
@@ -134,7 +144,7 @@ export function suggestionPageMocks() {
         query: NameSuggestionsDocument,
         variables: { state: 'rejected' },
       },
-      result: { data: { nameSuggestions: REJECTED } },
+      result: () => ({ data: { nameSuggestions: rejected() } }),
     },
   ]
 }

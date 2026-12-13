@@ -20,7 +20,11 @@ import {
 } from '@/generated/graphql'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
-import { suggestionPageMocks } from '@/test/nameSuggestionFixtures'
+import {
+  PENDING_SUGGESTIONS,
+  REJECTED_SUGGESTIONS,
+  suggestionPageMocks,
+} from '@/test/nameSuggestionFixtures'
 
 // The real generated hooks and Apollo React hooks, so `MockedProvider`
 // takes effect. `setup.ts` stubs both for every other test.
@@ -43,8 +47,30 @@ function renderPage(
 ) {
   onTestFinished(cloudRoleStorySetup())
   const calls: Calls = { apply: [], reject: [], restore: [] }
+  // What the server holds: the ids rejected and restored by this test
+  const rejectedIds = new Set<string>()
+  const restoredIds = new Set<string>()
   const mocks = [
-    ...suggestionPageMocks(),
+    ...suggestionPageMocks({
+      pending: () => [
+        ...PENDING_SUGGESTIONS.filter(
+          (row) => !rejectedIds.has(row.id) || restoredIds.has(row.id),
+        ),
+        ...REJECTED_SUGGESTIONS.filter((row) => restoredIds.has(row.id)).map(
+          (row) => ({ ...row, state: 'pending', rejectedAt: null }),
+        ),
+      ],
+      rejected: () => [
+        ...REJECTED_SUGGESTIONS.filter((row) => !restoredIds.has(row.id)),
+        ...PENDING_SUGGESTIONS.filter(
+          (row) => rejectedIds.has(row.id) && !restoredIds.has(row.id),
+        ).map((row) => ({
+          ...row,
+          state: 'rejected',
+          rejectedAt: '2026-12-13T10:00:00.000Z',
+        })),
+      ],
+    }),
     {
       request: { query: ApplyNamesDocument, variables: () => true },
       maxUsageCount: Number.POSITIVE_INFINITY,
@@ -60,16 +86,18 @@ function renderPage(
     {
       request: { query: RejectNameSuggestionsDocument, variables: () => true },
       maxUsageCount: Number.POSITIVE_INFINITY,
-      result: (variables: { ids: unknown }) => {
+      result: (variables: { ids: string[] }) => {
         calls.reject.push(variables.ids)
+        for (const id of variables.ids) rejectedIds.add(id)
         return { data: { rejectNameSuggestions: 1 } }
       },
     },
     {
       request: { query: RestoreNameSuggestionsDocument, variables: () => true },
       maxUsageCount: Number.POSITIVE_INFINITY,
-      result: (variables: { ids: unknown }) => {
+      result: (variables: { ids: string[] }) => {
         calls.restore.push(variables.ids)
+        for (const id of variables.ids) restoredIds.add(id)
         return { data: { restoreNameSuggestions: 1 } }
       },
     },
@@ -196,6 +224,36 @@ describe(
       // And the field is empty, the line stays (the name is still missing)
       expect(field).toHaveValue('')
       expect(calls.apply).toHaveLength(0)
+    })
+
+    it('user can reject an AI suggestion, find it under Rejected, and restore it to Waiting', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      const field = await findField('TW name of Milk')
+      await waitFor(() => expect(field).toHaveValue('鮮奶'))
+
+      // When the user rejects it, then opens the Rejected list
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Reject the proposal for the TW name of Milk',
+        }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Rejected' }))
+
+      // Then it is listed there (the list was read again after the write)
+      const restore = await screen.findByRole('button', {
+        name: 'Restore the suggestion for the TW name of Milk',
+      })
+      expect(screen.getByText('鮮奶')).toBeInTheDocument()
+
+      // When the user restores it and goes back to Waiting
+      await user.click(restore)
+      await screen.findByText('The suggestion is back in Waiting.')
+      await user.click(screen.getByRole('button', { name: 'Waiting' }))
+
+      // Then the line shows the AI text again
+      expect(await findField('TW name of Milk')).toHaveValue('鮮奶')
+      expect(screen.getByText('AI: Bea Member')).toBeInTheDocument()
     })
 
     it('user sees the Rejected list with who sent each one and when, and can restore one', async () => {

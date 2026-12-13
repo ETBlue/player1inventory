@@ -87,8 +87,9 @@ export function MissingNamesPage() {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   // Lines whose template proposal was rejected in this visit (not stored)
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
-  // Stored suggestions rejected, approved or restored here: hidden from the
-  // list they left until it is read again
+  // Pending suggestions rejected or approved here: hidden from Waiting at
+  // once, before the list is read again. Only the Waiting list reads it: a
+  // rejected one must show in Rejected (which is read again after the write)
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
@@ -105,11 +106,9 @@ export function MissingNamesPage() {
   const rejectedRows = useMemo(
     () =>
       catalogLines && rejectedList.data
-        ? rejectedSuggestions(catalogLines, rejectedList.data).filter(
-            (row) => !gone.has(row.suggestion.id),
-          )
+        ? rejectedSuggestions(catalogLines, rejectedList.data)
         : undefined,
-    [catalogLines, rejectedList.data, gone],
+    [catalogLines, rejectedList.data],
   )
 
   const textOf = (line: MissingName) =>
@@ -229,6 +228,11 @@ export function MissingNamesPage() {
     try {
       await restore([row.suggestion.id])
       // Back in Waiting: show it there, even after a Reject in this visit
+      setGone((before) => {
+        const next = new Set(before)
+        next.delete(row.suggestion.id)
+        return next
+      })
       setHidden((before) => {
         const next = new Set(before)
         next.delete(row.line.key)
