@@ -128,8 +128,11 @@ export interface UseProposalComboboxOptions<T> {
   language: NameLanguage
   /** `false`: no proposals (a read-only field) */
   enabled: boolean
-  /** A proposal was picked: put its text in the field */
-  onPickProposal: (text: string) => void
+  /**
+   * A proposal was picked: put its text in the field. The proposal itself
+   * comes second, so a form can remember an AI pick (`useNameProposalFills`)
+   */
+  onPickProposal: (text: string, proposal: NameProposal) => void
   /** See `NameProposalOptionProps.textClassName` */
   textClassName?: string | undefined
   /** A search list of the field's own, below the proposals */
@@ -238,7 +241,7 @@ export function useProposalCombobox<T = never>({
       }
       // A pick of the AI option: the suggestion is seen now
       if (row.proposal.source !== 'template') setSeen(aiKey)
-      onPickProposal(row.proposal.text)
+      onPickProposal(row.proposal.text, row.proposal)
     },
     onKeyDown,
   })

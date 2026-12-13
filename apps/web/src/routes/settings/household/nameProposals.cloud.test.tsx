@@ -8,7 +8,9 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { ApplyNamesDocument, UpdateRecipeDocument } from '@/generated/graphql'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
+import { cloudNames, cloudRecipe } from '@/test/cloudFixtures'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 import {
   milkItemPageMocks,
@@ -23,15 +25,73 @@ vi.mock(
   async (importOriginal) => await importOriginal(),
 )
 
-function renderPage(path: string, role: 'manager' | 'member' = 'manager') {
+type Writes = { updateRecipe: unknown[]; applyNames: unknown[] }
+
+function renderPage(
+  path: string,
+  role: 'manager' | 'member' = 'manager',
+  options: { applyFails?: boolean; skipped?: string[] } = {},
+): Writes {
   onTestFinished(cloudRoleStorySetup())
+  const writes: Writes = { updateRecipe: [], applyNames: [] }
   render(
     <CloudRolePage
       path={path}
       householdRole={role}
-      mocks={[...suggestionPageMocks(), ...milkItemPageMocks()]}
+      mocks={[
+        ...suggestionPageMocks(),
+        ...milkItemPageMocks(),
+        {
+          request: { query: UpdateRecipeDocument, variables: () => true },
+          maxUsageCount: Number.POSITIVE_INFINITY,
+          result: (variables: Record<string, unknown>) => {
+            writes.updateRecipe.push(variables)
+            return {
+              data: {
+                updateRecipe: {
+                  ...cloudRecipe('recipe-names-curry', '咖哩飯'),
+                  names: cloudNames('咖哩飯'),
+                },
+              },
+            }
+          },
+        },
+        {
+          request: { query: ApplyNamesDocument, variables: () => true },
+          maxUsageCount: Number.POSITIVE_INFINITY,
+          result: (variables: { fills: unknown }) => {
+            writes.applyNames.push(variables.fills)
+            if (options.applyFails) {
+              return { errors: [{ message: 'refused' }] }
+            }
+            return {
+              data: {
+                applyNames: {
+                  __typename: 'ApplyNamesResult',
+                  filled: options.skipped?.length ? 0 : 1,
+                  skipped: options.skipped ?? [],
+                },
+              },
+            }
+          },
+        },
+      ]}
     />,
   )
+  return writes
+}
+
+/** Picks "Curry rice" for 咖哩飯's empty EN name and presses Save. */
+async function pickCurryRiceAndSave(user: ReturnType<typeof userEvent.setup>) {
+  const field = await screen.findByRole(
+    'combobox',
+    { name: /^name$/i },
+    APP_LOAD_WAIT,
+  )
+  await user.click(field)
+  await user.click(await screen.findByRole('option', { name: /Curry rice/ }))
+  await user.click(screen.getByRole('button', { name: /^save$/i }))
+  return field
 }
 
 describe('name proposals on the Info tabs (cloud)', APP_TEST_TIMEOUT, () => {
@@ -120,5 +180,89 @@ describe('name proposals on the Info tabs (cloud)', APP_TEST_TIMEOUT, () => {
     await user.click(field)
     expect(screen.queryByRole('combobox', { name: /^name$/i })).toBeNull()
     expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('user saves a picked AI suggestion through applyNames, with its suggestion id, like Approve', async () => {
+    // Given a manager who picked the AI suggestion for 咖哩飯's empty EN name
+    const user = userEvent.setup()
+    const writes = renderPage('/settings/household/recipes/recipe-names-curry')
+
+    // When they press Save
+    await pickCurryRiceAndSave(user)
+
+    // Then the recipe's own write leaves EN out, so it is written once
+    await waitFor(() => expect(writes.applyNames).toHaveLength(1))
+    expect(writes.updateRecipe).toHaveLength(1)
+    expect(writes.updateRecipe[0]).toMatchObject({
+      names: [{ lang: 'tw', value: '咖哩飯' }],
+    })
+    // And applyNames fills EN with the suggestion's id, as Approve does
+    expect(writes.applyNames[0]).toEqual([
+      {
+        kind: 'recipe',
+        targetId: 'recipe-names-curry',
+        field: 'names',
+        lang: 'en',
+        text: 'Curry rice',
+        suggestionId: 'sug-curry',
+      },
+    ])
+  })
+
+  it('user who edits the picked AI text still sends the suggestion id, like the Missing names page', async () => {
+    const user = userEvent.setup()
+    const writes = renderPage('/settings/household/recipes/recipe-names-curry')
+    const field = await screen.findByRole(
+      'combobox',
+      { name: /^name$/i },
+      APP_LOAD_WAIT,
+    )
+    await user.click(field)
+    await user.click(await screen.findByRole('option', { name: /Curry rice/ }))
+    await user.type(field, 's')
+    await user.click(screen.getByRole('button', { name: /^save$/i }))
+    await waitFor(() => expect(writes.applyNames).toHaveLength(1))
+    expect(writes.applyNames[0]).toEqual([
+      expect.objectContaining({
+        text: 'Curry rices',
+        suggestionId: 'sug-curry',
+      }),
+    ])
+  })
+
+  it('user who types a name with no pick saves it with the normal Save only', async () => {
+    const user = userEvent.setup()
+    const writes = renderPage('/settings/household/recipes/recipe-names-curry')
+    const field = await screen.findByRole(
+      'combobox',
+      { name: /^name$/i },
+      APP_LOAD_WAIT,
+    )
+    await user.type(field, 'Curry')
+    await user.click(screen.getByRole('button', { name: /^save$/i }))
+    await waitFor(() => expect(writes.updateRecipe).toHaveLength(1))
+    expect(writes.updateRecipe[0]).toMatchObject({
+      names: [
+        { lang: 'en', value: 'Curry' },
+        { lang: 'tw', value: '咖哩飯' },
+      ],
+    })
+    expect(writes.applyNames).toHaveLength(0)
+  })
+
+  it('user sees one error when applyNames fails, and the name stays unsaved', async () => {
+    const user = userEvent.setup()
+    const writes = renderPage(
+      '/settings/household/recipes/recipe-names-curry',
+      'manager',
+      { applyFails: true },
+    )
+    const field = await pickCurryRiceAndSave(user)
+    await waitFor(() => expect(writes.applyNames).toHaveLength(1))
+    // The page's Save is on again: the EN name is an unsaved change
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled(),
+    )
+    expect(field).toHaveValue('Curry rice')
   })
 })

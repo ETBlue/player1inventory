@@ -11,6 +11,7 @@ import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useNameProposalFills } from '@/hooks/useNameProposalFills'
 import { useNameProposals } from '@/hooks/useNameProposals'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
@@ -24,7 +25,7 @@ import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, nameSave, sameNames } from '@/lib/nameField'
 import { showSaveError } from '@/lib/saveError'
 import { buildFilterConfig } from '@/lib/shelfUtils'
-import type { LocalizedNames } from '@/types'
+import { type LocalizedNames, normaliseNames } from '@/types'
 
 export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
   component: ShelfInfoTab,
@@ -93,6 +94,15 @@ function ShelfInfoTab() {
     row: proposalRow,
     enabled: canEditCatalog,
   })
+  // A picked AI suggestion is saved through `applyNames` (plan PR M2c)
+  const proposalFills = useNameProposalFills({
+    kind: 'shelf',
+    targetId: shelf?.id,
+  })
+  // `applyNames` runs after the shelf write: Save keeps spinning until both
+  // are done
+  const [applyingNames, setApplyingNames] = useState(false)
+  const saving = updateShelf.isPending || applyingNames
 
   // isDirty — compare current state vs saved shelf data. Every language
   // counts, so a change in the fold alone is unsaved too.
@@ -114,7 +124,7 @@ function ShelfInfoTab() {
     !nameError &&
     !description.tooLong &&
     isDirty &&
-    !updateShelf.isPending
+    !saving
 
   // The one save, for Save, Enter and the unsaved-changes dialog. Answers
   // whether it worked; a failure has shown its toast. It does not navigate:
@@ -123,7 +133,8 @@ function ShelfInfoTab() {
   // pressed (design 2026-11-25).
   const saveShelf = async (): Promise<boolean> => {
     if (!shelf || !canSave) return false
-    const saved = nameSave(names, language)
+    const plan = proposalFills.plan({ names: normaliseNames(names) })
+    const saved = nameSave(plan.maps.names, language)
     const descriptionSave = description.beginSave()
     let data: Parameters<typeof updateShelf.mutateAsync>[0]['data']
     if (shelf.type === 'filter') {
@@ -152,8 +163,24 @@ function ShelfInfoTab() {
       descriptionSave.revert()
       return false
     }
-    setSavedNames(saved.names)
-    setNames(saved.names)
+    // A picked AI suggestion is written by `applyNames`, as Approve on the
+    // Missing names page writes it. It runs after the shelf write, which
+    // left that language out. A failure leaves the name unsaved
+    if (plan.fills.length > 0) {
+      setApplyingNames(true)
+      try {
+        await proposalFills.apply(plan.fills)
+      } catch (err) {
+        showSaveError(err, { catalog: true })
+        setSavedNames(saved.names)
+        return false
+      } finally {
+        setApplyingNames(false)
+      }
+    }
+    const full = normaliseNames(names)
+    setSavedNames(full)
+    setNames(full)
     return true
   }
 
@@ -191,6 +218,7 @@ function ShelfInfoTab() {
         // Kept: tests and E2E find the input by this name
         inputProps={{ 'aria-label': t('settings.shelves.namePlaceholder') }}
         proposals={nameProposals.names}
+        onProposalPick={proposalFills.onPick('names')}
       />
 
       <DescriptionField
@@ -212,7 +240,7 @@ function ShelfInfoTab() {
             // and this form has more than one text field (the fold)
             form={formId}
             disabled={!canSave}
-            isLoading={updateShelf.isPending}
+            isLoading={saving}
           />
 
           {/* Delete */}

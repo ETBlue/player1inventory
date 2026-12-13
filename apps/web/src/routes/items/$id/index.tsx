@@ -36,7 +36,9 @@ import {
 import { useItemLayout } from '@/hooks/useItemLayout'
 import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
+import { useNameProposalFills } from '@/hooks/useNameProposalFills'
 import { useNameProposals } from '@/hooks/useNameProposals'
+import type { NameFill } from '@/hooks/useNameSuggestions'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
 import type { ItemNameMaps } from '@/lib/catalogNameInput'
@@ -227,6 +229,8 @@ function infoNameMaps(values: ItemFormValues): Required<ItemNameMaps> {
 type PendingSave = ItemSettingsPlan & {
   values: ItemFormValues
   edits: ConversionEdits
+  /** The picked AI names, written by `applyNames` after the save (M2c) */
+  fills: NameFill[]
 }
 
 function ItemInfoTab() {
@@ -249,6 +253,12 @@ function ItemInfoTab() {
     row: item,
     enabled: canEditCatalog,
   })
+  // A picked AI suggestion is saved through `applyNames`, as Approve on the
+  // Missing names page saves it (owner decision 2026-12-13). The item's own
+  // write leaves that language out; `applyNames` runs after it
+  const proposalFills = useNameProposalFills({ kind: 'item', targetId: id })
+  // Save keeps spinning while `applyNames` runs after the item's own write
+  const [applyingNames, setApplyingNames] = useState(false)
   const deleteItem = useDeleteItem()
   const { registerDirtyState, registerSaveControl, saveSlot } = useItemLayout()
   const { goBack } = useAppNavigation()
@@ -321,15 +331,36 @@ function ItemInfoTab() {
   // Caught here because `ItemForm` does not await `onSubmit`: a failed save
   // would otherwise be an unhandled rejection with nothing on screen. The form
   // keeps the typed values and stays dirty, so Save can be pressed again.
-  const doSave = async (values: ItemFormValues): Promise<boolean> => {
+  const doSave = async (
+    values: ItemFormValues,
+    fills: NameFill[],
+  ): Promise<boolean> => {
     try {
       await persistInfo(values)
     } catch (err) {
       showSaveError(err)
       return false
     }
+    if (!(await applyNameFills(fills))) return false
     finishSave()
     return true
+  }
+
+  // The picked AI names (plan PR M2c). A failure shows one message and the
+  // form stays dirty, so Save can be pressed again; the item's other fields
+  // were saved and a second save sends them unchanged
+  const applyNameFills = async (fills: NameFill[]): Promise<boolean> => {
+    if (fills.length === 0) return true
+    setApplyingNames(true)
+    try {
+      await proposalFills.apply(fills)
+      return true
+    } catch (err) {
+      showSaveError(err, { catalog: true })
+      return false
+    } finally {
+      setApplyingNames(false)
+    }
   }
 
   // A recipe's `defaultAmount` is stored in the item's own unit and snapped to
@@ -350,9 +381,18 @@ function ItemInfoTab() {
   // It answers whether the save worked. The top bar Save ignores the answer;
   // the unsaved-changes dialog's Save leaves the page only on `true`. When the
   // converted amounts dialog opens, the answer waits for it.
-  const handleSubmit = async (values: ItemFormValues): Promise<boolean> => {
+  const handleSubmit = async (submitted: ItemFormValues): Promise<boolean> => {
     // A second line of defense: Save is already off (`submitBlocked`).
     if (readsMissing) return false
+    // The languages that hold a picked AI suggestion leave the item's own
+    // write; `applyNames` writes them after it (plan PR M2c)
+    const nameFillPlan = proposalFills.plan({
+      names: submitted.names,
+      packageUnitNames: submitted.packageUnitNames,
+      measurementUnitNames: submitted.measurementUnitNames,
+    })
+    const values = { ...submitted, ...nameFillPlan.maps }
+    const fills = nameFillPlan.fills
     // What else the save rewrites: the recipe amounts, every location's
     // numbers and the recipes the item leaves (`lib/itemSettingsChange.ts`).
     const { adjustments, conversions, toNonConsumable, removedFromRecipes } =
@@ -381,13 +421,13 @@ function ItemInfoTab() {
         toNonConsumable,
         removedFromRecipes,
       }
-      setPending({ ...plan, values, edits: editsFromPlan(plan) })
+      setPending({ ...plan, values, edits: editsFromPlan(plan), fills })
       return new Promise<boolean>((resolve) => {
         pendingAnswerRef.current = resolve
       })
     }
 
-    return doSave(values)
+    return doSave(values, fills)
   }
 
   // Writes the item's own configuration, the per-location rows and the recipe
@@ -441,7 +481,12 @@ function ItemInfoTab() {
       return
     }
 
+    const fills = pending.fills
     setPending(null)
+    if (!(await applyNameFills(fills))) {
+      answer?.(false)
+      return
+    }
     finishSave()
     answer?.(true)
   }
@@ -507,12 +552,13 @@ function ItemInfoTab() {
         onDirtyChange={registerDirtyState}
         onSaveControlChange={registerSaveControl}
         savedAt={savedAt}
-        isPending={updateItem.isPending}
+        isPending={updateItem.isPending || applyingNames}
         submitBlocked={readsMissing}
         readOnly={!canEditCatalog}
         // Template names while typing, not for a household member (P.2)
         templateSuggestions={canEditCatalog}
         nameProposals={nameProposals}
+        onNameProposalPick={proposalFills.onPick}
         submitSlot={saveSlot}
       />
 

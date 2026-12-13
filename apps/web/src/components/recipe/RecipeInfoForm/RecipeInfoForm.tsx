@@ -6,6 +6,7 @@ import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { Button } from '@/components/ui/button'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useNameProposalFills } from '@/hooks/useNameProposalFills'
 import { useNameProposals } from '@/hooks/useNameProposals'
 import {
   type RegisterSaveControl,
@@ -19,6 +20,7 @@ import {
   sameNames,
   withNameFieldText,
 } from '@/lib/nameField'
+import { showSaveError } from '@/lib/saveError'
 import { type LocalizedNames, normaliseNames, type Recipe } from '@/types'
 
 interface RecipeInfoFormProps {
@@ -110,6 +112,11 @@ export function RecipeInfoForm({
     row: proposalRow,
     enabled: !readOnly,
   })
+  // A picked AI suggestion is saved through `applyNames` (plan PR M2c)
+  const proposalFills = useNameProposalFills({
+    kind: 'recipe',
+    targetId: recipe.id,
+  })
 
   // Every language counts, so a change in the fold alone is unsaved too
   // The description (notes plan PR 6): saved with the name, part of the
@@ -139,10 +146,11 @@ export function RecipeInfoForm({
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
     const trimmed = normaliseNames(names)
+    const plan = proposalFills.plan({ names: trimmed })
     const previousNames = committedNames
     const descriptionSave = description.beginSave()
     const result = onSave({
-      ...nameSave(names, language),
+      ...nameSave(plan.maps.names, language),
       ...descriptionSave.patch,
     })
     // Advance the committed baseline so isDirty → false → onDirtyChange(false)
@@ -151,11 +159,23 @@ export function RecipeInfoForm({
     setSaving(true)
     try {
       await result
-      return true
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
       setCommittedNames(previousNames)
       descriptionSave.revert()
+      setSaving(false)
+      return false
+    }
+    try {
+      // A picked AI suggestion is written by `applyNames`, as Approve on
+      // the Missing names page writes it (plan PR M2c). It runs after the
+      // page's own write, which left that language out. A failure puts the
+      // name baseline back, so the name is unsaved again
+      await proposalFills.apply(plan.fills)
+      return true
+    } catch (err) {
+      showSaveError(err, { catalog: true })
+      setCommittedNames(plan.maps.names)
       return false
     } finally {
       setSaving(false)
@@ -183,6 +203,7 @@ export function RecipeInfoForm({
         inputClassName="capitalize"
         error={nameError}
         proposals={nameProposals.names}
+        onProposalPick={proposalFills.onPick('names')}
       />
       <DescriptionField
         id="recipe-description"

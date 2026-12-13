@@ -13,11 +13,13 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useNameProposalFills } from '@/hooks/useNameProposalFills'
 import { useNameProposals } from '@/hooks/useNameProposals'
 import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
+import { showSaveError } from '@/lib/saveError'
 import type { LocalizedNames, TagType } from '@/types'
-import { TagColor } from '@/types'
+import { normaliseNames, TagColor } from '@/types'
 
 interface TagTypeInfoFormProps {
   /** undefined = create mode; defined = edit mode */
@@ -103,6 +105,11 @@ export function TagTypeInfoForm({
     row: proposalRow,
     enabled: !readOnly && tagType !== undefined,
   })
+  // A picked AI suggestion is saved through `applyNames` (plan PR M2c)
+  const proposalFills = useNameProposalFills({
+    kind: 'tagType',
+    targetId: tagType?.id,
+  })
   const nameSuggestions = useTemplateSuggestions({
     kind: 'tagType',
     value: names,
@@ -111,6 +118,7 @@ export function TagTypeInfoForm({
     enabled: !readOnly,
     proposals: nameProposals.names,
     textClassName: 'capitalize',
+    onProposalPick: proposalFills.onPick('names'),
   })
   const [color, setColor] = useState<TagColor>(tagType?.color ?? TagColor.blue)
 
@@ -140,15 +148,25 @@ export function TagTypeInfoForm({
     e.preventDefault()
     if (readOnly || blocked || !isDirty || isPending) return
     const descriptionSave = description.beginSave()
+    const plan = proposalFills.plan({ names: normaliseNames(names) })
     try {
       await onSave({
-        ...nameSave(names, language),
+        ...nameSave(plan.maps.names, language),
         color,
         ...descriptionSave.patch,
       })
     } catch {
       // A failed save: the description is unsaved again
       descriptionSave.revert()
+      return
+    }
+    try {
+      // A picked AI suggestion is written by `applyNames`, after the
+      // dialog's own write, which left that language out (plan PR M2c).
+      // The dialog may be closed by then: a failure is a toast
+      await proposalFills.apply(plan.fills)
+    } catch (err) {
+      showSaveError(err, { catalog: true })
     }
   }
 

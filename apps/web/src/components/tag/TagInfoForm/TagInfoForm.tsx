@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useNameProposalFills } from '@/hooks/useNameProposalFills'
 import { useNameProposals } from '@/hooks/useNameProposals'
 import {
   type RegisterSaveControl,
@@ -26,6 +27,7 @@ import {
 } from '@/hooks/useSaveControl'
 import { rowNames, sortRowsByName } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
+import { showSaveError } from '@/lib/saveError'
 import {
   type LocalizedNames,
   normaliseNames,
@@ -179,6 +181,8 @@ export function TagInfoForm({
     row: proposalRow,
     enabled: !readOnly && fold,
   })
+  // A picked AI suggestion is saved through `applyNames` (plan PR M2c)
+  const proposalFills = useNameProposalFills({ kind: 'tag', targetId: tag.id })
   const nameSuggestions = useTemplateSuggestions({
     kind: 'tag',
     value: names,
@@ -187,6 +191,7 @@ export function TagInfoForm({
     enabled: !readOnly,
     proposals: nameProposals.names,
     textClassName: 'capitalize',
+    onProposalPick: proposalFills.onPick('names'),
   })
   const [committedParentId, setCommittedParentId] = useState<string>(
     tag.parentId ?? NO_PARENT,
@@ -225,13 +230,14 @@ export function TagInfoForm({
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
     const trimmed = normaliseNames(names)
+    const plan = proposalFills.plan({ names: trimmed })
     const resolvedParentId = parentId === NO_PARENT ? undefined : parentId
     const previousNames = committedNames
     const previousTypeId = committedTypeId
     const previousParentId = committedParentId
     const descriptionSave = description.beginSave()
     const result = onSave({
-      ...nameSave(names, language),
+      ...nameSave(plan.maps.names, language),
       ...descriptionSave.patch,
       typeId,
       ...(resolvedParentId !== undefined ? { parentId: resolvedParentId } : {}),
@@ -244,15 +250,27 @@ export function TagInfoForm({
     setSaving(true)
     try {
       await result
-      // The fill ends here, also when the Save kept the name (design T4)
-      fill.forget()
-      return true
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
       setCommittedNames(previousNames)
       setCommittedTypeId(previousTypeId)
       setCommittedParentId(previousParentId)
       descriptionSave.revert()
+      setSaving(false)
+      return false
+    }
+    try {
+      // A picked AI suggestion is written by `applyNames`, as Approve on
+      // the Missing names page writes it (plan PR M2c). It runs after the
+      // page's own write, which left that language out. A failure puts the
+      // name baseline back, so the name is unsaved again
+      await proposalFills.apply(plan.fills)
+      // The fill ends here, also when the Save kept the name (design T4)
+      fill.forget()
+      return true
+    } catch (err) {
+      showSaveError(err, { catalog: true })
+      setCommittedNames(plan.maps.names)
       return false
     } finally {
       setSaving(false)

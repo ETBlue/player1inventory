@@ -37,7 +37,7 @@ import type { SuggestionCombobox } from '@/components/shared/SuggestionList'
 import { useCommittedText } from '@/hooks/useCommittedText'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { nameFieldText, withNameFieldText } from '@/lib/nameField'
-import type { NameFieldProposals } from '@/lib/nameProposals'
+import type { NameFieldProposals, NameProposal } from '@/lib/nameProposals'
 import { useTemplate } from '@/lib/templateLoader'
 import {
   suggest,
@@ -45,7 +45,7 @@ import {
   type TemplateKind,
   type TemplateSuggestion,
 } from '@/lib/templateSuggestions'
-import type { LocalizedNames } from '@/types'
+import type { LocalizedNames, NameLanguage } from '@/types'
 
 export interface UseTemplateSuggestionsOptions<K extends TemplateKind> {
   /** Which template rows to suggest: the field's own kind only */
@@ -67,6 +67,10 @@ export interface UseTemplateSuggestionsOptions<K extends TemplateKind> {
   proposals?: NameFieldProposals | undefined
   /** The field's `inputClassName`, for the proposal texts */
   textClassName?: string | undefined
+  /** A proposal was picked (plan PR M2c, `useNameProposalFills`) */
+  onProposalPick?:
+    | ((lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
 }
 
 export interface TemplateSuggestionsFieldProps {
@@ -75,6 +79,10 @@ export interface TemplateSuggestionsFieldProps {
   suggestions: SuggestionCombobox['suggestions']
   /** The proposals of the fold languages, for the field (plan PR M2c) */
   proposals: NameFieldProposals | undefined
+  /** Passed on to the field, for the picks in the fold */
+  onProposalPick:
+    | ((lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
 }
 
 /**
@@ -90,6 +98,7 @@ export function useTemplateSuggestions<K extends TemplateKind>({
   onKeyDown,
   proposals,
   textClassName,
+  onProposalPick,
 }: UseTemplateSuggestionsOptions<K>): TemplateSuggestionsFieldProps {
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -112,8 +121,10 @@ export function useTemplateSuggestions<K extends TemplateKind>({
     proposals: proposals?.[language],
     language,
     enabled,
-    onPickProposal: (picked) =>
-      onChange(withNameFieldText(value, language, picked)),
+    onPickProposal: (picked, proposal) => {
+      onChange(withNameFieldText(value, language, picked))
+      onProposalPick?.(language, proposal)
+    },
     textClassName,
     search: {
       rows,
@@ -147,5 +158,6 @@ export function useTemplateSuggestions<K extends TemplateKind>({
     inputProps: { ...combobox.inputProps, ...compositionProps },
     suggestions: combobox.suggestions,
     proposals: foldProposals,
+    onProposalPick,
   }
 }

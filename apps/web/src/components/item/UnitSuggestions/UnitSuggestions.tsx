@@ -34,7 +34,7 @@ import { type TemplateUnit, templateUnits } from '@/data/units'
 import { useCommittedText } from '@/hooks/useCommittedText'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { nameFieldText, withNameFieldText } from '@/lib/nameField'
-import type { NameFieldProposals } from '@/lib/nameProposals'
+import type { NameFieldProposals, NameProposal } from '@/lib/nameProposals'
 import {
   type LocalizedNames,
   NAME_LANGUAGES,
@@ -72,6 +72,10 @@ export interface UseUnitSuggestionsOptions {
   fold?: boolean
   /** The proposals of the item's empty unit languages (plan PR M2c) */
   proposals?: NameFieldProposals | undefined
+  /** A proposal was picked (plan PR M2c, `useNameProposalFills`) */
+  onProposalPick?:
+    | ((lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
 }
 
 export interface UnitSuggestionsFieldProps {
@@ -80,6 +84,10 @@ export interface UnitSuggestionsFieldProps {
   suggestions: SuggestionCombobox['suggestions']
   /** The proposals of the fold languages, for the field (plan PR M2c) */
   proposals: NameFieldProposals | undefined
+  /** Passed on to the field, for the picks in the fold */
+  onProposalPick:
+    | ((lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
 }
 
 /**
@@ -93,6 +101,7 @@ export function useUnitSuggestions({
   enabled = true,
   fold = true,
   proposals,
+  onProposalPick,
 }: UseUnitSuggestionsOptions): UnitSuggestionsFieldProps {
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -107,8 +116,10 @@ export function useUnitSuggestions({
     language,
     enabled,
     // One language only: the proposal is for this empty language
-    onPickProposal: (picked) =>
-      onChange(withNameFieldText(value, language, picked)),
+    onPickProposal: (picked, proposal) => {
+      onChange(withNameFieldText(value, language, picked))
+      onProposalPick?.(language, proposal)
+    },
     search: {
       rows,
       enabled,
@@ -147,5 +158,6 @@ export function useUnitSuggestions({
     inputProps: { ...combobox.inputProps, ...compositionProps },
     suggestions: combobox.suggestions,
     proposals: foldProposals,
+    onProposalPick,
   }
 }

@@ -39,7 +39,13 @@ describe('rowNameProposals', () => {
     )
     expect(out.names).toEqual({
       tw: [
-        { source: 'ai', text: '鮮奶', by: 'Bea', suggestionKey: 's1:鮮奶' },
+        {
+          source: 'ai',
+          text: '鮮奶',
+          by: 'Bea',
+          suggestionId: 's1',
+          suggestionKey: 's1:鮮奶',
+        },
         { source: 'template', text: '牛奶' },
       ],
     })
@@ -65,7 +71,13 @@ describe('rowNameProposals', () => {
       TEMPLATE,
     )
     expect(out.names.tw).toEqual([
-      { source: 'both', text: ' 牛奶 ', by: 'Bea', suggestionKey: 's1: 牛奶 ' },
+      {
+        source: 'both',
+        text: ' 牛奶 ',
+        by: 'Bea',
+        suggestionId: 's1',
+        suggestionKey: 's1: 牛奶 ',
+      },
     ])
   })
 
@@ -110,7 +122,13 @@ describe('rowNameProposals', () => {
     expect(out.names).toEqual({})
     // The AI text, then the unit table's proposal (bottle is 瓶)
     expect(out.packageUnitNames.tw).toEqual([
-      { source: 'ai', text: '罐', by: 'Bea', suggestionKey: 's2:罐' },
+      {
+        source: 'ai',
+        text: '罐',
+        by: 'Bea',
+        suggestionId: 's2',
+        suggestionKey: 's2:罐',
+      },
       { source: 'template', text: '瓶' },
     ])
   })
@@ -130,7 +148,13 @@ describe('rowNameProposals', () => {
       TEMPLATE,
     )
     expect(out.names.en).toEqual([
-      { source: 'ai', text: 'Curry', by: 'Bea', suggestionKey: 's1:Curry' },
+      {
+        source: 'ai',
+        text: 'Curry',
+        by: 'Bea',
+        suggestionId: 's1',
+        suggestionKey: 's1:Curry',
+      },
     ])
   })
 

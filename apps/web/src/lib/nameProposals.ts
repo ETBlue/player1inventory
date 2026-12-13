@@ -52,6 +52,12 @@ export interface NameProposal {
    */
   by?: string | null
   /**
+   * An AI proposal: the id of the stored suggestion. A Save of a picked AI
+   * proposal sends it to `applyNames` (`useNameProposalFills`), as Approve
+   * on the Missing names page does.
+   */
+  suggestionId?: string
+  /**
    * An AI proposal: `id:text` of the stored suggestion. A new id or text
    * is a new suggestion (the "New" mark, `useNameProposalList`).
    */
@@ -106,6 +112,7 @@ export function proposalsOfLine(line: MissingName): NameProposal[] {
       source: same ? 'both' : 'ai',
       text: ai.text,
       by: ai.by,
+      suggestionId: ai.id,
       suggestionKey: `${ai.id}:${ai.text}`,
     })
   }

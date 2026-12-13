@@ -35,8 +35,9 @@ import {
 } from '@/lib/applyTemplate'
 import { consumeAmountStep, unitToggleScale } from '@/lib/itemSettingsChange'
 import { linksHaveError, sameLinks } from '@/lib/linkField'
+import type { MissingNameField } from '@/lib/missingNames'
 import { hasAnyName, sameNames } from '@/lib/nameField'
-import type { RowNameProposals } from '@/lib/nameProposals'
+import type { NameProposal, RowNameProposals } from '@/lib/nameProposals'
 import {
   computeFillToFull,
   computePack,
@@ -45,7 +46,12 @@ import {
   roundToStep,
 } from '@/lib/quantityUtils'
 import type { TemplateSuggestion } from '@/lib/templateSuggestions'
-import type { ExpirationMode, Link, LocalizedNames } from '@/types'
+import type {
+  ExpirationMode,
+  Link,
+  LocalizedNames,
+  NameLanguage,
+} from '@/types'
 import { NAME_LANGUAGES, normaliseNames } from '@/types'
 
 // The form always holds every value — both sections read from them (the
@@ -204,6 +210,16 @@ interface ItemFormProps {
    * field as an unsaved change. Left out: no proposals.
    */
   nameProposals?: RowNameProposals | undefined
+  /**
+   * A proposal was picked in a name or unit field (plan PR M2c). The Info
+   * tab passes `useNameProposalFills().onPick`, so Save can send a picked AI
+   * suggestion through `applyNames`.
+   */
+  onNameProposalPick?:
+    | ((
+        field: MissingNameField,
+      ) => (lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
 }
 
 export function ItemForm({
@@ -221,6 +237,7 @@ export function ItemForm({
   onSaveControlChange,
   templateSuggestions = false,
   nameProposals,
+  onNameProposalPick,
 }: ItemFormProps) {
   const { t } = useTranslation()
   const stockLocation = stockLocationName || t('common.currentLocation')
@@ -255,6 +272,7 @@ export function ItemForm({
     enabled: !readOnly,
     proposals: nameProposals?.names,
     textClassName: 'capitalize',
+    onProposalPick: onNameProposalPick?.('names'),
   })
   const [links, setLinks] = useState<Link[]>(merged.links)
   const [description, setDescription] = useState(merged.description)
@@ -813,6 +831,7 @@ export function ItemForm({
             packageUnitNames={packageUnitNames}
             onPackageUnitNamesChange={setPackageUnitNames}
             packageUnitProposals={nameProposals?.packageUnitNames}
+            packageUnitProposalPick={onNameProposalPick?.('packageUnitNames')}
             consumeAmount={consumeAmount}
             // From the LIVE form state, so the step follows "Track in
             // measurement" and "Amount per Package" before Save (owner
@@ -868,6 +887,9 @@ export function ItemForm({
                 measurementUnitNames={measurementUnitNames}
                 onMeasurementUnitNamesChange={setMeasurementUnitNames}
                 measurementUnitProposals={nameProposals?.measurementUnitNames}
+                measurementUnitProposalPick={onNameProposalPick?.(
+                  'measurementUnitNames',
+                )}
                 amountPerPackage={amountPerPackage}
                 onAmountPerPackageChange={setAmountPerPackage}
                 measurementUnitError={measurementUnitError}

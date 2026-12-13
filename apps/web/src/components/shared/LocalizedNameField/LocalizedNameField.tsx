@@ -136,6 +136,14 @@ export interface LocalizedNameFieldProps {
    * read-only or disabled field. See the header.
    */
   proposals?: NameFieldProposals | undefined
+  /**
+   * A proposal was picked in one language (plan PR M2c). A form passes
+   * `useNameProposalFills().onPick(field)`, so Save can send a picked AI
+   * suggestion through `applyNames`.
+   */
+  onProposalPick?:
+    | ((lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
 }
 
 export const LocalizedNameField = forwardRef<
@@ -163,6 +171,7 @@ export const LocalizedNameField = forwardRef<
     onFoldOpenChange,
     mixed = false,
     proposals,
+    onProposalPick,
   },
   ref,
 ) {
@@ -176,8 +185,10 @@ export const LocalizedNameField = forwardRef<
     proposals: proposals?.[language],
     language,
     enabled: proposalsOn,
-    onPickProposal: (text) =>
-      onChange(withNameFieldText(value, language, text)),
+    onPickProposal: (text, proposal) => {
+      onChange(withNameFieldText(value, language, text))
+      onProposalPick?.(language, proposal)
+    },
     textClassName: inputClassName,
     // The list takes the keys it uses; the rest go to the caller's handler
     onKeyDown,
@@ -321,6 +332,7 @@ export const LocalizedNameField = forwardRef<
                 onTextChange={(text) =>
                   onChange(withNameFieldText(value, lang, text))
                 }
+                onProposalPick={(proposal) => onProposalPick?.(lang, proposal)}
                 readOnly={readOnly}
                 disabled={disabled}
                 className={inputClassName}
@@ -342,6 +354,7 @@ interface FoldNameInputProps {
   languageName: string
   text: string
   onTextChange: (text: string) => void
+  onProposalPick: (proposal: NameProposal) => void
   readOnly: boolean | undefined
   disabled: boolean | undefined
   className: string | undefined
@@ -357,6 +370,7 @@ function FoldNameInput({
   languageName,
   text,
   onTextChange,
+  onProposalPick,
   readOnly,
   disabled,
   className,
@@ -367,7 +381,10 @@ function FoldNameInput({
     proposals,
     language: lang,
     enabled: proposalsOn,
-    onPickProposal: onTextChange,
+    onPickProposal: (text, proposal) => {
+      onTextChange(text)
+      onProposalPick(proposal)
+    },
     textClassName: className,
   })
   return (
