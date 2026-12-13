@@ -116,6 +116,22 @@ describe('the MCP server', () => {
     }
   })
 
+  it('answers initialize with the line about rejected names, with no 30 days (catalog templates plan PR M1b)', async () => {
+    const { body } = await rpc('initialize', INIT)
+    const instructions = body.result.instructions as string
+    expect(instructions.split('\n')).toContain(
+      'A household owner or manager may reject a suggestion, or a name the app proposes from its built-in template. The app keeps each rejected text until a person deletes or restores it, and suggest_names skips that text (reason REJECTED_BEFORE).',
+    )
+    // A rejected suggestion is no longer deleted after 30 days.
+    expect(instructions).not.toMatch(/30 days/)
+    const { body: list } = await rpc('tools/list')
+    const tool = (list.result.tools as { name: string; description: string }[]).find((t) => t.name === 'suggest_names')
+    expect(tool?.description).toContain(
+      'when the same text was rejected before (as a suggestion, or as a name the app proposed from its template; a rejected text is kept until a person deletes or restores it)',
+    )
+    expect(tool?.description).not.toMatch(/30 days/)
+  })
+
   it('answers initialize with the lines about nutrients and effects (catalog templates plan PR N1d, task N1d.3)', async () => {
     const { body } = await rpc('initialize', INIT)
     const lines = (body.result.instructions as string).split('\n')
@@ -130,9 +146,9 @@ describe('the MCP server', () => {
     ]) {
       expect(lines, line).toContain(line)
     }
-    // Every older line is still there: notes PR 4 and PR M1, and the link
-    // title line of PR L1b.
-    expect(lines).toHaveLength(16)
+    // Every older line is still there: notes PR 4 and PR M1, the link title
+    // line of PR L1b, and the rejected-names line of PR M1b.
+    expect(lines).toHaveLength(17)
   })
 
   it('answers initialize with the line about link titles (catalog templates plan PR L1b)', async () => {
