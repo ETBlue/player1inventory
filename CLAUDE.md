@@ -527,6 +527,10 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
   `20261217000000_add_name_suggestions`) is left out of `emptyHouseholdWhere` on purpose.
   **Since plan PR M1b (owner decisions 2026-12-13, design 9.6)** a rejected suggestion stays
   until a manager deletes it (`deleteNameSuggestions`, rejected rows only; no 30-day delete).
+  A slot (target, field, language) holds any number of rejected rows and at most ONE pending
+  row (option A; the generated column `pendingSlot`, migration
+  `20261219000000_name_suggestion_keep_rejected`; never write it). A new AI text replaces only
+  the pending row.
   A rejected TEMPLATE proposal is a `NameProposalRejection` row (migration
   `20261218000000_add_name_proposal_rejections`, also out of `emptyHouseholdWhere`):
   `rejectedNameProposals` (member), `rejectNameProposals`, `restoreNameProposals` (manager).

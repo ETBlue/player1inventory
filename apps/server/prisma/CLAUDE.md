@@ -611,6 +611,15 @@ than trusting a number here — it said **four** when there were seven.
   migrations. No new assertion in `verify-migration.ts` (not run by an agent);
   `pnpm --filter server e2e:db:migrate` applied it to the local E2E database, and
   `mcp-suggestions-api.spec.ts` test 4 writes and cascades rows there.
+  **Twenty-nine** entries since PR M1b's option A (2026-12-13,
+  `20261219000000_name_suggestion_keep_rejected`, in the `last` group too): it drops the
+  eight `(<target>, "field", "lang")` keys of `"NameSuggestion"`, adds the GENERATED column
+  `"pendingSlot"` (`CASE WHEN "state" = 'pending' THEN TRUE END`, edited by hand after
+  `migrate diff`, because Prisma 6 has no syntax for a generated column; the code never
+  writes it) and two keys per target column, `(<target>, "field", "lang", "pendingSlot")`
+  and `(<target>, "field", "lang", "text")`. No backfill: the old key allowed one row per
+  slot. So the fourth `migrate deploy` now applies twenty-one migrations. Applied to the
+  local E2E database (Postgres 17.12, the same as Neon).
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after

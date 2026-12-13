@@ -55,7 +55,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged | ~700 | 🔲 |
-| D2 server | M1b keep rejected suggestions, delete forever, remember rejected template proposals (owner decisions 2026-12-13) | `feature/templates-m1b-suggestions-keep` | `origin/develop` | M1 deployed | ~400 | 🚧 PR open |
+| D2 server | M1b keep rejected suggestions (option A: one pending row per slot), delete forever, remember rejected template proposals (owner decisions 2026-12-13) | `feature/templates-m1b-suggestions-keep` | `origin/develop` | M1 deployed | ~500 | 🚧 PR open (#637) |
 | E2 web | M2b "Delete forever", stored template rejections in cloud, a local Dexie store for template rejections with backups | `feature/templates-m2b-suggestions-keep-web` | after M1b is ACTIVE on Railway and M2 merged | M1b deployed, M2 | ~600 | 🔲 not started |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | deployed (#627, Dexie v26, release #632) |
@@ -999,6 +999,16 @@ Design 9.6, owner decisions of 2026-12-13 (review of PR #636). Server only.
   each red.
 - [x] **M1b.6 Words.** One more line in `SERVER_INSTRUCTIONS`, the `suggest_names`
   description; `server.test.ts` checks both and that neither says "30 days".
+- [x] **M1b.7 Option A** (owner answer Q68, 2026-12-13): every rejected row stays beside at
+  most one pending row per slot. Migration `20261219000000_name_suggestion_keep_rejected` (the
+  generated `pendingSlot` column, two keys per target column; design 9.6, decision 6).
+  `suggest_names` upserts by `<target>_field_lang_pendingSlot`; any rejected text of the slot
+  is `REJECTED_BEFORE`. `applyNames` deletes the pending row and the `suggestionId` row only.
+  Restore skips a row whose slot has a pending row or whose language is filled. The fake
+  models the generated column and both keys. Mutations: check only the first rejected text;
+  a new text removes the slot's rejected rows; no `ALREADY_PENDING`; `applyNames` without the
+  `state` filter; without the `suggestionId` delete; Restore without the pending check;
+  Restore deleting a filled row → each red.
 - E2E: `mcp-suggestions-api.spec.ts` test 4, `cleanup-endpoint.spec.ts` (the rejection is
   seeded through the real `rejectNameProposals`), both `cloud`.
 - Gate: full (schema and migration changed).
@@ -1020,7 +1030,8 @@ extend type Mutation {
 ```
 
 Notes for PR M2b: add `RejectedNameProposals` to `QUERIES_BY_KIND.CATALOG` and its comment
-table. Compare a template proposal with a rejection by kind, target id, field, language and
+table. A slot can now list several rejected AI rows (option A); Restore answers 0 for a row
+whose slot already has a waiting suggestion, so the page should say why. Compare a template proposal with a rejection by kind, target id, field, language and
 the TRIMMED text (the server stores `cleanNameText(text)`).
 
 ## PR M2b — "Delete forever" and remembered template rejections, web (release E2)
