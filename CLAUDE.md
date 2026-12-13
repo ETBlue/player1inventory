@@ -209,7 +209,8 @@ person wrote counts as data too: since notes plan PR 1 the `where` asks
 `where` also asks `referenceOverrides`, `nutrients`, `effects` and `nutrientEffects` to be
 `{ none: {} }` (`ItemNutrient` hangs off items), and both purges delete those four and
 `ItemNutrient` (29 cleanup deletes; 30 since catalog templates plan PR M1 added
-`NameSuggestion`, which is NOT in the `where`: it always hangs off a catalog row).
+`NameSuggestion`, which is NOT in the `where`: it always hangs off a catalog row; 31 since
+PR M1b added `NameProposalRejection`, NOT in the `where` for the same reason).
 
 **The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
 It takes the transaction client, never the global `prisma`, and runs as the LAST step of
@@ -524,6 +525,12 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
   (`resolvers/nameSuggestion.resolver.ts`); `applyNames` fills EMPTY languages only, through
   `namesForWrite` / `unitNamesForWrite`. `NameSuggestion` (migration
   `20261217000000_add_name_suggestions`) is left out of `emptyHouseholdWhere` on purpose.
+  **Since plan PR M1b (owner decisions 2026-12-13, design 9.6)** a rejected suggestion stays
+  until a manager deletes it (`deleteNameSuggestions`, rejected rows only; no 30-day delete).
+  A rejected TEMPLATE proposal is a `NameProposalRejection` row (migration
+  `20261218000000_add_name_proposal_rejections`, also out of `emptyHouseholdWhere`):
+  `rejectedNameProposals` (member), `rejectNameProposals`, `restoreNameProposals` (manager).
+  `suggest_names` reads it and skips the same text (`REJECTED_BEFORE`), and never writes it.
 - **Nutrients and effects** (catalog templates plan PR N1d): `list_nutrients`, `list_effects`,
   `get_items_by_effect`, and an optional `effects` argument of `get_shopping_needs`. The
   groups (`main`, `bothWays`, hidden) come ONLY from the server's `itemsByEffect`
