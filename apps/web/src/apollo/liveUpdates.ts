@@ -80,6 +80,7 @@ export const LIVE_BATCH_MS = 300
  * | `ItemNutrients`        | one item's nutrients (`item(id) { nutrients }`, plan PR N2) | CATALOG |
  * | `ItemsByEffect`        | the effect filter's groups (plan PR N2) | CATALOG |
  * | `NameSuggestions`      | the stored name suggestions, pending and rejected (the Missing names page, plan PR M2) | CATALOG |
+ * | `RejectedNameProposals` | the rejected template name proposals (the Missing names page and the Info tab name lists, plan PR M2b) | CATALOG |
  *
  * Descriptions add no row: each is read by the query of its row
  * (`GetVendors`, `GetLocations`, `GetHousehold`, …), and is changed by the
@@ -210,6 +211,9 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     // `applyNames`, `rejectNameSuggestions` and `restoreNameSuggestions`
     // publish household-level `CATALOG` (plan PR M1).
     'NameSuggestions',
+    // Rejected template name proposals (plan PR M2b): `rejectNameProposals`
+    // and `restoreNameProposals` publish `CATALOG` (plan PR M1b).
+    'RejectedNameProposals',
   ],
   // The location notes (notes plan PR 2 added the kind, PR 5 the query).
   // Only the notes queries: a note does not touch carts, stock or the

@@ -101,6 +101,36 @@ describe('rowNameProposals', () => {
     expect(out.names.tw).toEqual([{ source: 'template', text: '牛奶' }])
   })
 
+  it('leaves out a rejected template proposal (plan PR M2b), and keeps the AI one', () => {
+    const rejected = {
+      id: 'npr',
+      kind: 'item',
+      targetId: 'i1',
+      field: 'names' as const,
+      lang: 'tw',
+      text: '牛奶',
+      by: null,
+      rejectedAt: '2026-12-13T00:00:00.000Z',
+    }
+    const out = rowNameProposals(
+      'item',
+      { id: 'i1', names: { en: 'Milk' } },
+      [suggestion({ targetId: 'i1' })],
+      TEMPLATE,
+      [rejected],
+    )
+    expect(out.names.tw?.map((p) => p.source)).toEqual(['ai'])
+    // Local mode, no AI: nothing is left for that language
+    const local = rowNameProposals(
+      'item',
+      { id: 'i1', names: { en: 'Milk' } },
+      [],
+      TEMPLATE,
+      [rejected],
+    )
+    expect(local.names.tw).toBeUndefined()
+  })
+
   it('a unit field gets its own proposals', () => {
     const out = rowNameProposals(
       'item',

@@ -26,6 +26,11 @@
 // - Phase 2 (design 9.6, plan PR M2): stored AI suggestions join the lines
 //   through `withSuggestions`. A line can then hold an AI suggestion AND a
 //   template proposal; the page shows both and the person picks one.
+// - A template proposal a person rejected is stored (plan PR M2b: cloud
+//   `NameProposalRejection`, local Dexie v27) and hidden by
+//   `withoutRejectedProposals`, until the person restores it. The match is
+//   the row, field, language and the TRIMMED text: a rejection of one text
+//   does not hide another.
 
 import { catalogNameFill, type FillPair } from '@/lib/catalogNameFill'
 import { namesOrLegacy } from '@/lib/catalogRows'
@@ -114,6 +119,29 @@ export interface RejectedSuggestion {
   line: MissingName
 }
 
+/**
+ * A rejected TEMPLATE proposal (plan PR M2b): cloud `rejectedNameProposals`,
+ * local Dexie v27. `kind` is the server's `CatalogKind`. `text` is trimmed.
+ */
+export interface NameProposalRejectionView {
+  id: string
+  kind: string
+  targetId: string
+  field: MissingNameField
+  lang: string
+  text: string
+  /** The person who rejected it; `null` for a gone account and in local mode. */
+  by: string | null
+  /** ISO 8601. */
+  rejectedAt: string
+}
+
+/** A rejected template proposal with the line it belongs to (the Rejected list). */
+export interface RejectedProposal {
+  rejection: NameProposalRejectionView
+  line: MissingName
+}
+
 /** The page kind of a suggestion: an item's unit field is a `unit` line. */
 export function lineKindOfSuggestion(
   suggestion: Pick<NameSuggestionView, 'kind' | 'field'>,
@@ -139,7 +167,9 @@ function slotKey(
   return `${kind}:${rowId}:${field}:${lang}`
 }
 
-function slotOfSuggestion(suggestion: NameSuggestionView): string | undefined {
+function slotOfSuggestion(
+  suggestion: Pick<NameSuggestionView, 'kind' | 'targetId' | 'field' | 'lang'>,
+): string | undefined {
   const kind = lineKindOfSuggestion(suggestion)
   if (!kind) return undefined
   return slotKey(kind, suggestion.targetId, suggestion.field, suggestion.lang)
@@ -190,6 +220,61 @@ export function rejectedSuggestions(
     const slot = slotOfSuggestion(suggestion)
     const line = slot ? bySlot.get(slot) : undefined
     if (line) out.push({ suggestion, line })
+  }
+  return out
+}
+
+/**
+ * The rejection key of one template proposal: the slot and the TRIMMED text,
+ * the cloud's unique key (the server stores `cleanNameText(text)`).
+ */
+function rejectionKey(slot: string, text: string): string {
+  return `${slot}:${text.trim()}`
+}
+
+/**
+ * The lines without the template proposals a person rejected (plan PR M2b,
+ * design 9.6 decision 3). A line keeps its AI suggestion; only `proposal`
+ * (and `source`) go. A rejection of ANOTHER text for the same slot does not
+ * hide this one.
+ */
+export function withoutRejectedProposals(
+  lines: readonly MissingName[],
+  rejections: readonly NameProposalRejectionView[],
+): MissingName[] {
+  if (rejections.length === 0) return [...lines]
+  const rejected = new Set<string>()
+  for (const rejection of rejections) {
+    const slot = slotOfSuggestion(rejection)
+    if (slot) rejected.add(rejectionKey(slot, rejection.text))
+  }
+  return lines.map((line) => {
+    if (line.proposal === undefined) return line
+    const slot = slotKey(line.kind, line.rowId, line.field, line.missing)
+    if (!rejected.has(rejectionKey(slot, line.proposal))) return line
+    const { proposal: _proposal, source: _source, ...rest } = line
+    return rest
+  })
+}
+
+/**
+ * The rejected TEMPLATE proposals with the line each belongs to. A
+ * rejection whose language is filled now (or whose row is gone) has no line
+ * and is left out, like `rejectedSuggestions`.
+ */
+export function rejectedProposals(
+  lines: readonly MissingName[],
+  rejections: readonly NameProposalRejectionView[],
+): RejectedProposal[] {
+  const bySlot = new Map<string, MissingName>()
+  for (const line of lines) {
+    bySlot.set(slotKey(line.kind, line.rowId, line.field, line.missing), line)
+  }
+  const out: RejectedProposal[] = []
+  for (const rejection of rejections) {
+    const slot = slotOfSuggestion(rejection)
+    const line = slot ? bySlot.get(slot) : undefined
+    if (line) out.push({ rejection, line })
   }
   return out
 }

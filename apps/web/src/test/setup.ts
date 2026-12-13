@@ -543,6 +543,12 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       loading: false,
       error: undefined,
     }),
+    // The rejected template name proposals (plan PR M2b), the same rule
+    useRejectedNameProposalsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     // The Members page's e-mail read (2026-12-09). No answer: no e-mail shows
     useHouseholdMemberEmailsQuery: () => ({
       data: undefined,

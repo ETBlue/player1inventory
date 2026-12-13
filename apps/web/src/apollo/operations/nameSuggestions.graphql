@@ -46,3 +46,46 @@ mutation RejectNameSuggestions($ids: [ID!]!) {
 mutation RestoreNameSuggestions($ids: [ID!]!) {
   restoreNameSuggestions(ids: $ids)
 }
+
+# Household role `manager` (plan PR M1b). Deletes REJECTED suggestions
+# forever; a pending one is skipped. Answers how many were deleted.
+mutation DeleteNameSuggestions($ids: [ID!]!) {
+  deleteNameSuggestions(ids: $ids)
+}
+
+# Rejected TEMPLATE proposals (plan PRs M1b and M2b). The web computes the
+# template proposal; only the "no" is stored, per row, field, language and
+# trimmed text. Household role `member`.
+fragment NameProposalRejectionFields on NameProposalRejection {
+  id
+  kind
+  targetId
+  field
+  lang
+  text
+  rejectedBy {
+    userId
+    displayName
+    deleted
+    isMe
+  }
+  rejectedAt
+}
+
+query RejectedNameProposals {
+  rejectedNameProposals {
+    ...NameProposalRejectionFields
+  }
+}
+
+# Household role `manager`. Answers how many were new (a stored text, or a
+# row that is gone, is skipped).
+mutation RejectNameProposals($proposals: [NameProposalInput!]!) {
+  rejectNameProposals(proposals: $proposals)
+}
+
+# Household role `manager`. Deletes the rejections, so the page proposes
+# the texts again. Answers how many (0 when someone restored them first).
+mutation RestoreNameProposals($ids: [ID!]!) {
+  restoreNameProposals(ids: $ids)
+}
