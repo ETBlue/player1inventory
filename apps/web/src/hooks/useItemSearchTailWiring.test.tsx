@@ -65,6 +65,7 @@ function mockActiveLocation(
   vi.mocked(activeLocationHooks.useActiveLocation).mockReturnValue({
     activeLocationId: activeLocation?.id ?? 'local',
     setActiveLocationId: vi.fn(),
+    registerLocationSwitchBlocker: () => () => {},
     activeLocation: activeLocation as never,
   })
 }

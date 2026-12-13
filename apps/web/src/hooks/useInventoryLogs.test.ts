@@ -266,6 +266,7 @@ describe('useAddInventoryLog (local mode)', () => {
       vi.mocked(useActiveLocation).mockImplementation(() => ({
         activeLocationId: 'cabin',
         setActiveLocationId: vi.fn(),
+        registerLocationSwitchBlocker: () => () => {},
         activeLocation: undefined,
       }))
       await db.locations.clear()
