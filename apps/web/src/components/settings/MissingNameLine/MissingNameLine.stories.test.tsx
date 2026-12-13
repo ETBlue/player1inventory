@@ -31,6 +31,11 @@ describe('MissingNameLine stories smoke tests', () => {
     ).toHaveValue('牛奶')
     expect(screen.getByText('建議：')).toBeInTheDocument()
     expect(screen.getByText('範例')).toBeInTheDocument()
+    // No space after the full-width colon; one before the source
+    expect(document.querySelector('[data-proposal-line]')).toHaveTextContent(
+      /^建議：牛奶 · 範例$/,
+      { normalizeWhitespace: false },
+    )
   })
 
   it('WithProposal names the field and the buttons after the row and the language', async () => {

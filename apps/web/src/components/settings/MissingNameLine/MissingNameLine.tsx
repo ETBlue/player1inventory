@@ -117,6 +117,8 @@ export function MissingNameLine({
         ? templateSource
         : `${aiSource} · ${templateSource}`
   const isAi = (proposal: Proposal) => proposal.source !== 'template'
+  const proposalLabel = t('missingNames.proposal').trimEnd()
+  const labelSpace = proposalLabel.endsWith('：') ? '' : ' '
   const showNew = newSuggestion && aiText !== undefined
 
   return (
@@ -145,11 +147,13 @@ export function MissingNameLine({
                 data-proposal-line={proposal.source}
               >
                 <span className="text-foreground-muted">
-                  {/* The label holds its own colon: "Proposal: " / 「建議：」 */}
-                  {t('missingNames.proposal')}
+                  {/* The label holds its own colon: "Proposal:" / 「建議：」 */}
+                  {proposalLabel}
                 </span>
                 {/* Text nodes, not CSS, keep the words apart for a screen
-                    reader: the field's description reads this line */}{' '}
+                    reader: the field's description reads this line. A
+                    full-width colon needs no space after it. */}
+                {labelSpace}
                 <span className={nameClass}>{proposal.text}</span>{' '}
                 <span className="text-foreground-muted">
                   ·{' '}
