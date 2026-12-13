@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { NoteCard } from '@/components/notes/NoteCard'
+import { useUnsavedDrafts } from '@/components/notes/NoteDraftGuard'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { useLocationNotes, useSetLocationNote } from '@/hooks/useLocationNotes'
@@ -20,6 +21,12 @@ export interface TargetNotesListProps {
   target: RowNoteTarget
   /** The row's display name (`useDisplayName()`), for the headings. */
   name: string
+  /**
+   * The names of the locations whose note has an unsaved draft, in list
+   * order (`[]` for none). The Notes tab passes them to `NoteDraftGuard`, so
+   * leaving the tab asks first (gap G4).
+   */
+  onUnsavedChange?: (locations: string[]) => void
 }
 
 /** What one location row shows, so the list knows when nothing shows. */
@@ -41,7 +48,11 @@ type RowState = 'loading' | 'shown' | 'hidden'
  * - Viewing does not mark notes seen; a save marks the saved note seen (V4,
  *   V8).
  */
-export function TargetNotesList({ target, name }: TargetNotesListProps) {
+export function TargetNotesList({
+  target,
+  name,
+  onUnsavedChange,
+}: TargetNotesListProps) {
   const { t } = useTranslation()
   const headingId = useId()
   const { data: locations, isLoading } = useLocations()
@@ -53,6 +64,17 @@ export function TargetNotesList({ target, name }: TargetNotesListProps) {
   }, [])
 
   const list: Location[] = locations ?? []
+  const drafts = useUnsavedDrafts()
+  // One string, so the effect runs only when the set of names changes
+  const unsavedNames = list
+    .filter((l) => drafts.keys.includes(l.id))
+    .map((l) => l.name)
+  const unsavedSignature = JSON.stringify(unsavedNames)
+  const onUnsavedChangeRef = useRef(onUnsavedChange)
+  onUnsavedChangeRef.current = onUnsavedChange
+  useEffect(() => {
+    onUnsavedChangeRef.current?.(JSON.parse(unsavedSignature) as string[])
+  }, [unsavedSignature])
   const noLocations = !isLoading && locations !== undefined && list.length === 0
   const nothingShown =
     list.length > 0 && list.every((l) => states[l.id] === 'hidden')
@@ -69,6 +91,7 @@ export function TargetNotesList({ target, name }: TargetNotesListProps) {
           target={target}
           name={name}
           onState={report}
+          onDirtyChange={drafts.report}
         />
       ))}
       {nothingShown && (
@@ -102,11 +125,13 @@ function LocationNoteRow({
   target,
   name,
   onState,
+  onDirtyChange,
 }: {
   location: Location
   target: RowNoteTarget
   name: string
   onState: (locationId: string, state: RowState) => void
+  onDirtyChange: (locationId: string, dirty: boolean) => void
 }) {
   const { t } = useTranslation()
   const { canEditLocation, roleAt } = usePermissions()
@@ -158,6 +183,7 @@ function LocationNoteRow({
         note={note}
         canEdit={canEdit}
         onSave={onSave}
+        onDirtyChange={(dirty) => onDirtyChange(location.id, dirty)}
       />
       {showReadOnly && note && (
         <ReadOnlyNote text={t('notes.readOnly')} className="px-0 py-0" />

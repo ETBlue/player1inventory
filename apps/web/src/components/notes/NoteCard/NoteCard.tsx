@@ -23,6 +23,11 @@ export interface NoteCardProps {
    * shows the new note.
    */
   onSave?: (text: string, baseUpdatedAt: Date | null) => Promise<void>
+  /**
+   * The open editor's draft differs from the saved note (`true`), or not,
+   * or the editor closed (`false`). See `NoteEditor`.
+   */
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 /**
@@ -30,7 +35,13 @@ export interface NoteCardProps {
  * and ✎ for a participant or organizer. With no note, a participant gets
  * "Add a note"; the panel shows no card to a viewer for a place with no note.
  */
-export function NoteCard({ heading, note, canEdit, onSave }: NoteCardProps) {
+export function NoteCard({
+  heading,
+  note,
+  canEdit,
+  onSave,
+  onDirtyChange,
+}: NoteCardProps) {
   const { t } = useTranslation()
   const headingId = useId()
   const [editing, setEditing] = useState(false)
@@ -102,6 +113,7 @@ export function NoteCard({ heading, note, canEdit, onSave }: NoteCardProps) {
           initialText={note?.text ?? ''}
           onSave={save}
           onCancel={() => setEditing(false)}
+          {...(onDirtyChange ? { onDirtyChange } : {})}
           error={
             changed
               ? t('notes.changed')

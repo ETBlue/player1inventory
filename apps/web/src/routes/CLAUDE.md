@@ -324,9 +324,15 @@ the panel.
   button when a note OR a description or link shows (`hasAbout`, P7). The panel says
   `notes.readOnly` only for a KNOWN viewer (`isViewerHere`) and only when a note shows
   (a description is not a note), never while the roles load or for a person with no role.
-- **A location switch closes the panel** and drops every draft (review of PR 7). The panel
+- **A location switch closes the panel** and drops every draft (review of PR 7), without
+  asking (a location change is not a route change). The panel
   remembers the location it was opened at (`openAt`), is keyed by it, and every save is
   bound to it, so a draft typed at Home is never saved at Cabin.
+- **An unsaved draft asks first** (gap G4, since 2026-12-12). `useNotesPanel` keeps the
+  cards whose draft differs from the saved note (`NotesPanel`'s `onDirtyChange`). Closing
+  the panel (the button, Escape, the backdrop) then opens `NoteDraftGuard`'s dialog
+  instead; a route change or a page close is blocked while the panel holds a draft. The
+  dialog names the active location.
 - **Empty and filled** (owner request 2026-12-10): `NotesButton` shows an outline
   `StickyNote` and adds "empty" to its name (`notes.buttonEmpty`, `notes.buttonForEmpty`)
   when `hasNote` is false, and a filled one (`fill-current`) when a note shows in its

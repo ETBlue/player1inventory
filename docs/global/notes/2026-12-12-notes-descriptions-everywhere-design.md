@@ -291,10 +291,16 @@ Mutation checks: the plan lists them per task.
 ## 7. Known gaps
 
 - **G1. N requests on each Notes tab** (V1): one `LocationNotes` request per
-  location. Fine for a family; a server query can replace it later.
+  location. Fine for a family; a server query can replace it later. **Follow-up:** issue
+  [#629](https://github.com/ETBlue/player1inventory/issues/629) (server query first, then
+  the web; see the plan, *Follow-ups*).
 - **G2. An owner or manager with no role at a location** does not see its notes on the
   vendor page (L7 holds).
 - **G4. Leaving the Notes tab with an open editor drops the draft**, like the panel.
+  **Closed 2026-12-12** (branch `fix/notes-unsaved-draft-guard`): `NoteDraftGuard` asks
+  first on the Notes tab and in the notes panel (a tab, Back, a link, the switcher, closing
+  the panel, the page close or reload). Still open: a change of the active location closes
+  the panel and drops the draft without asking (a location change is not a route change).
 - **G5. The checkout confirm shows no description** (P12).
 
 ## 8. Open questions for the owner (all answered 2026-12-12)

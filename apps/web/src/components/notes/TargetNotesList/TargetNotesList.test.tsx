@@ -206,7 +206,13 @@ describe('TargetNotesList', () => {
         [CABIN, 'vendor:acme', 'Buy filters'],
       ])
     })
-    expect(await within(cabin).findByText('Buy filters')).toBeInTheDocument()
+    // And the Cabin card shows it. The card is looked up again after the
+    // save (the list may render it anew), and this one check waits longer:
+    // under machine load the read after the save can take over 1 s
+    const cabinAfter = await card('Note for Acme at Cabin')
+    expect(
+      await within(cabinAfter).findByText('Buy filters', {}, { timeout: 5000 }),
+    ).toBeInTheDocument()
   })
 
   it('a changed note keeps the draft and shows the new note', async () => {

@@ -8,6 +8,10 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import {
+  NoteDraftGuard,
+  useUnsavedDrafts,
+} from '@/components/notes/NoteDraftGuard'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { NotesButton } from '@/components/notes/NotesButton'
 import { NotesPanel } from '@/components/notes/NotesPanel'
@@ -79,20 +83,28 @@ export interface NotesPanelParts {
  *   when one changes while it is open (a live update); a save marks the saved
  *   note seen.
  * - Every page visit starts closed.
+ * - An unsaved draft asks before it is lost (`NoteDraftGuard`, gap G4):
+ *   closing the panel, a route change, or closing the page.
  */
 export function useNotesPanel(
   places: NotesPlace[],
   options: NotesPanelOptions = {},
 ): NotesPanelParts {
   const { t } = useTranslation()
-  const { activeLocationId } = useActiveLocation()
+  const { activeLocationId, activeLocation } = useActiveLocation()
   const { canEditHere, isViewerHere } = useActiveLocationRights()
   const { data: notes } = useLocationNotes(activeLocationId || undefined)
   const { setNote } = useSetLocationNote()
+  // The cards with an unsaved draft (by target key), and whether the person
+  // asked to close the panel while one was open (gap G4)
+  const drafts = useUnsavedDrafts()
+  const [closing, setClosing] = useState(false)
   // The location the panel was opened at, or `null` while it is closed. A
   // change of the active location closes the panel and drops every draft in
   // it (review of PR 7): a draft typed for Home must never be saved at Cabin.
   const [openAt, setOpenAt] = useState<string | null>(null)
+  // Known gap: this close does not ask, because a location change is not
+  // a route change the guard can block.
   if (openAt !== null && openAt !== activeLocationId) setOpenAt(null)
   const open = openAt !== null && openAt === activeLocationId
   // `noteSeen` lives in localStorage, which React does not watch: bump this
@@ -124,6 +136,12 @@ export function useNotesPanel(
 
   // `locationId` is the location the panel was opened at, fixed when the
   // card renders, never the active location at the time of the click
+  // Closing drops every open draft: with an unsaved one, ask first
+  const requestClose = () => {
+    if (drafts.keys.length > 0) setClosing(true)
+    else setOpenAt(null)
+  }
+
   const saveFor =
     (locationId: string, target: NoteTarget) =>
     async (text: string, baseUpdatedAt: Date | null) => {
@@ -149,7 +167,7 @@ export function useNotesPanel(
       isNew={isNew && !open}
       expanded={open}
       controlsId={panelId}
-      onClick={() => setOpenAt(open ? null : activeLocationId)}
+      onClick={() => (open ? requestClose() : setOpenAt(activeLocationId))}
       {...(options.size ? { size: options.size } : {})}
       {...(options.placeName !== undefined
         ? { placeName: options.placeName }
@@ -159,27 +177,43 @@ export function useNotesPanel(
 
   const panel =
     open && openAt !== null ? (
-      <NotesPanel
-        // A new location is a new panel: no card keeps an old draft
-        key={openAt}
-        id={panelId}
-        canEdit={canEditHere}
-        // The read-only line only for a KNOWN viewer, never while the roles
-        // load or for a person with no role here
-        showReadOnlyNote={isViewerHere}
-        returnFocusRef={buttonRef}
-        onClose={() => setOpenAt(null)}
-        {...(options.title !== undefined ? { title: options.title } : {})}
-        {...(options.placement ? { placement: options.placement } : {})}
-        entries={entries.map((e) => ({
-          key: e.key,
-          heading: e.place.heading,
-          note: e.note,
-          kind: e.place.target.kind,
-          about: e.place.about,
-          onSave: saveFor(openAt, e.place.target),
-        }))}
-      />
+      <>
+        <NotesPanel
+          // A new location is a new panel: no card keeps an old draft
+          key={openAt}
+          id={panelId}
+          canEdit={canEditHere}
+          // The read-only line only for a KNOWN viewer, never while the roles
+          // load or for a person with no role here
+          showReadOnlyNote={isViewerHere}
+          returnFocusRef={buttonRef}
+          onClose={requestClose}
+          onDirtyChange={drafts.report}
+          {...(options.title !== undefined ? { title: options.title } : {})}
+          {...(options.placement ? { placement: options.placement } : {})}
+          entries={entries.map((e) => ({
+            key: e.key,
+            heading: e.place.heading,
+            note: e.note,
+            kind: e.place.target.kind,
+            about: e.place.about,
+            onSave: saveFor(openAt, e.place.target),
+          }))}
+        />
+        {/* Asks before a draft is lost: on a route change or a page close,
+          and when the panel is closed (the button, Escape, the backdrop) */}
+        <NoteDraftGuard
+          locations={
+            drafts.keys.length > 0 ? [activeLocation?.name ?? openAt] : []
+          }
+          leaveRequested={closing}
+          onStay={() => setClosing(false)}
+          onLeave={() => {
+            setClosing(false)
+            setOpenAt(null)
+          }}
+        />
+      </>
     ) : null
 
   return { button, panel, open }

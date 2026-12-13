@@ -1651,7 +1651,11 @@
       "showMore": "顯示更多",
       "showLess": "收合",
       "linksOf": "{{name}}的連結"
-    }
+    },
+    "unsavedTitle": "便條還沒存檔",
+    "unsavedOne": "您在{{location}}寫的便條還沒存檔。離開的話，寫的內容會不見。",
+    "unsavedMany": "您在{{locations}}寫的便條還沒存檔。離開的話，寫的內容會不見。",
+    "unsavedJoin": "、"
   },
   "links": {
     "label": "連結",

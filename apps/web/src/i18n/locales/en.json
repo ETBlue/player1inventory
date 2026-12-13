@@ -1651,7 +1651,11 @@
       "showMore": "Show more",
       "showLess": "Show less",
       "linksOf": "Links of {{name}}"
-    }
+    },
+    "unsavedTitle": "Unsaved note",
+    "unsavedOne": "Your note at {{location}} is not saved. If you leave, it is lost.",
+    "unsavedMany": "Your notes at {{locations}} are not saved. If you leave, they are lost.",
+    "unsavedJoin": ", "
   },
   "links": {
     "label": "Links",

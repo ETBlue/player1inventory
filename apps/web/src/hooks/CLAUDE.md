@@ -275,7 +275,9 @@ builders in `src/test/cloudFixtures.ts` carry `links: []`).
   note seen, and a toast says `notes.saved` / `notes.cleared`. The panel keeps the location
   it was opened at (`openAt`): a change of the active location closes it and drops the
   drafts, and every save goes to `openAt`, never to a later active location. The button
-  toggles: a second press closes the panel. `options.placement` (`overlay`, the default, for a
+  toggles: a second press closes the panel. With an unsaved draft (gap G4, since
+  2026-12-12) a close asks first: the panel holds a `NoteDraftGuard`, which also blocks a
+  route change and the page close. `options.placement` (`overlay`, the default, for a
   top bar; `inline` for a list item) is passed to `NotesPanel` (since 2026-12-09, follow-ups
   after #570). **A place may carry `about`** (notes descriptions PR B, design
   `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, P1 to P9): the

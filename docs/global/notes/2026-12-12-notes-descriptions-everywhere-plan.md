@@ -337,6 +337,13 @@ recipe description; desktop once.
 
 ---
 
+## Follow-ups
+
+| Gap | What | State |
+|---|---|---|
+| G1 (design 7) | One `LocationNotes` request per location on each Notes tab. Fix: a server query such as `notesForTarget(target)` built on `locationIdsWithRole(ctx, 'viewer')`, released first; then `TargetNotesList` reads it, and the query joins `QUERIES_BY_KIND.NOTE` | 🔲 issue [#629](https://github.com/ETBlue/player1inventory/issues/629), milestone 1 |
+| G4 (design 7) | An unsaved note draft was lost without a question on the Notes tab and in the panel | ✅ built 2026-12-12 on `fix/notes-unsaved-draft-guard` (`NoteDraftGuard`) |
+
 ## Done when
 
 - Both PRs merged into `develop` with `pnpm gate` green and the E2E files above green in

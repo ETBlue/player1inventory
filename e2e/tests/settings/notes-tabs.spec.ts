@@ -38,6 +38,8 @@ import { makeGql } from '../../utils/cloud'
 // | 5 | cloud: the vendor's notes of two locations; Edit only where the person is a participant |
 // | 6 | cloud: a note written on the cart page in another browser shows on the vendor Notes tab, live |
 // | 7, 8 | axe, light and dark, 390 x 844: the three Notes tabs |
+// | 9 | an unsaved draft asks before a tab click and the browser's Back drops it; nothing is written (gap G4) |
+// | 10 | an unsaved draft makes the browser ask before the page closes (beforeunload, gap G4) |
 //
 // Every note is read back from the BACKEND (IndexedDB or GraphQL).
 
@@ -462,3 +464,93 @@ for (const theme of ['light', 'dark'] as const) {
     }
   })
 }
+
+test('user is asked before a tab click or the browser Back drops an unsaved note', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+
+  // Given the vendor Notes tab, opened IN the app from the vendor list (a
+  // second page.goto would load a new document, and the browser's Back would
+  // then leave the document instead of firing popstate), with a draft
+  await page.goto('/settings/household/vendors')
+  await page.getByRole('link', { name: 'Costco', exact: true }).click()
+  await page
+    .getByRole('navigation', { name: 'Vendor sections' })
+    .getByRole('link', { name: 'Notes' })
+    .click()
+  await expect(page).toHaveURL(new RegExp(`/vendors/${COSTCO}/notes$`))
+  const card = notes.card(tabContent(page), 'Note for Costco at My Home')
+  await card.getByRole('button', { name: 'Add a note' }).click()
+  await card.getByRole('textbox').fill('Typed, not saved')
+
+  // When the user clicks the Items tab
+  await page
+    .getByRole('navigation', { name: 'Vendor sections' })
+    .getByRole('link', { name: 'Items' })
+    .click()
+
+  // Then the dialog names the location; Cancel keeps the page and the draft
+  const dialog = page.getByRole('alertdialog', { name: 'Unsaved note' })
+  await expect(dialog).toContainText(
+    'Your note at My Home is not saved. If you leave, it is lost.',
+  )
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(new RegExp(`/vendors/${COSTCO}/notes$`))
+  await expect(card.getByRole('textbox')).toHaveValue('Typed, not saved')
+
+  // When the user presses the browser's Back
+  await page.evaluate(() => window.history.back())
+
+  // Then the dialog asks again. (While it is open the address bar already
+  // shows the previous URL: TanStack's browser history blocks a popstate
+  // after it happened.) Cancel goes forward again and keeps the draft. (The
+  // field is checked only after Cancel: the open dialog hides the page from
+  // role queries.)
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page).toHaveURL(new RegExp(`/vendors/${COSTCO}/notes$`))
+  await expect(card.getByRole('textbox')).toHaveValue('Typed, not saved')
+
+  // When the user presses Back again and then Discard, the page goes one
+  // step back: the vendor's Info tab
+  await page.evaluate(() => window.history.back())
+  await dialog.getByRole('button', { name: 'Discard' }).click()
+  await expect(page).toHaveURL(new RegExp(`/vendors/${COSTCO}$`))
+  await expect(card).toBeHidden()
+
+  // And nothing was written
+  expect(await readNotes(page, request, baseURL, ids.HOME)).toEqual([])
+})
+
+test('user is asked by the browser before closing a page with an unsaved note', async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  await seed(page, request, baseURL)
+
+  // A second page of the same browser, so the test's own page stays open
+  // for the teardown
+  const second = await context.newPage()
+  const notes = new NotesPanel(second)
+  await second.goto(`/settings/household/vendors/${COSTCO}/notes`)
+  const card = notes.card(tabContent(second), 'Note for Costco at My Home')
+  await card.getByRole('button', { name: 'Add a note' }).click()
+  // A real key press: a browser asks only after the person used the page
+  await card.getByRole('textbox').pressSequentially('Typed')
+
+  // When the page closes, the browser shows its own "leave site?" prompt
+  const dialogs: string[] = []
+  second.on('dialog', async (d) => {
+    dialogs.push(d.type())
+    await d.accept()
+  })
+  await second.close({ runBeforeUnload: true })
+  await expect.poll(() => dialogs).toEqual(['beforeunload'])
+})

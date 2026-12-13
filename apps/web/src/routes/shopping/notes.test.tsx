@@ -25,13 +25,13 @@ import { DEFAULT_LOCATION_ID } from '@/types'
 
 const HOME = DEFAULT_LOCATION_ID
 
-function renderAt(path: string) {
+function renderAt(path: string, entries?: string[]) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   const router = createRouter({
     routeTree,
-    history: createMemoryHistory({ initialEntries: [path] }),
+    history: createMemoryHistory({ initialEntries: entries ?? [path] }),
     context: { queryClient },
   })
   render(
@@ -39,7 +39,7 @@ function renderAt(path: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-  return queryClient
+  return { queryClient, router }
 }
 
 function stockItem(name: string, vendorIds: string[] = []) {
@@ -248,7 +248,7 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
     const costco = await createVendor('Costco')
     await db.vendors.update(costco.id, { description: 'Old text.' })
     await stockItem('Milk', [costco.id])
-    const queryClient = renderAt(`/shopping/${costco.id}`)
+    const { queryClient } = renderAt(`/shopping/${costco.id}`)
     const user = userEvent.setup()
     await user.click(
       await screen.findByRole('button', { name: /^Notes/ }, APP_LOAD_WAIT),
@@ -302,5 +302,106 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
       'About My Home',
       'About Costco',
     ])
+  })
+
+  // Gap G4 of the notes descriptions design: closing the panel, or leaving
+  // the page, asks before an unsaved draft is lost
+  describe('an unsaved note draft in the panel', () => {
+    async function openDraft(entries?: string[]) {
+      const costco = await createVendor('Costco')
+      await stockItem('Milk', [costco.id])
+      const { router } = renderAt(`/shopping/${costco.id}`, entries)
+      const user = userEvent.setup()
+      const button = await screen.findByRole(
+        'button',
+        { name: 'Notes, empty' },
+        APP_LOAD_WAIT,
+      )
+      await user.click(button)
+      const panel = screen.getByRole('region', { name: 'Notes' })
+      const cartCard = within(panel)
+        .getByRole('heading', { name: 'Note for Costco at My Home' })
+        .closest('article') as HTMLElement
+      await user.click(
+        within(cartCard).getByRole('button', { name: 'Add a note' }),
+      )
+      return { router, user, button, costco }
+    }
+
+    it('user is asked before the notes button closes a panel with an unsaved note', async () => {
+      // Given a cart note being written at My Home
+      const { user, button } = await openDraft()
+      await user.type(screen.getByLabelText('Add a note'), 'Big bags')
+
+      // When the user presses the notes button to close the panel
+      await user.click(button)
+
+      // Then a dialog names the location, and Cancel keeps the draft
+      const dialog = await screen.findByRole('alertdialog', {
+        name: 'Unsaved note',
+      })
+      expect(dialog).toHaveTextContent('Your note at My Home is not saved.')
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      expect(screen.getByLabelText('Add a note')).toHaveValue('Big bags')
+
+      // When the user closes again with a click on the dimmed page, then
+      // Discard, the panel closes
+      await user.click(screen.getByTestId('notes-backdrop'))
+      await user.click(
+        within(
+          await screen.findByRole('alertdialog', { name: 'Unsaved note' }),
+        ).getByRole('button', { name: 'Discard' }),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull(),
+      )
+    })
+
+    it('user is asked before Back leaves a page with an unsaved note in the panel', async () => {
+      // Given a cart note being written, the cart opened from Shopping
+      const costcoPath = (id: string) => `/shopping/${id}`
+      const vendor = await createVendor('Aldi')
+      await stockItem('Eggs', [vendor.id])
+      const { router } = renderAt(costcoPath(vendor.id), [
+        '/shopping',
+        costcoPath(vendor.id),
+      ])
+      const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole(
+          'button',
+          { name: 'Notes, empty' },
+          APP_LOAD_WAIT,
+        ),
+      )
+      const card = within(screen.getByRole('region', { name: 'Notes' }))
+        .getByRole('heading', { name: 'Note for Aldi at My Home' })
+        .closest('article') as HTMLElement
+      await user.click(within(card).getByRole('button', { name: 'Add a note' }))
+      await user.type(screen.getByLabelText('Add a note'), 'Cash only')
+
+      // When the user presses the page's Go back button. (The browser's own
+      // Back is checked in E2E: a memory history runs no blocker for it.)
+      await user.click(screen.getByRole('button', { name: 'Go back' }))
+
+      // Then the dialog asks, and the page stays
+      await screen.findByRole('alertdialog', { name: 'Unsaved note' })
+      expect(router.state.location.pathname).toBe(costcoPath(vendor.id))
+    })
+
+    it('user is not asked when closing a panel with no change in the editor', async () => {
+      // Given an open editor with nothing typed
+      const { user, button } = await openDraft()
+
+      // When the user closes the panel
+      await user.click(button)
+
+      // Then it closes with no dialog
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull(),
+      )
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+    })
   })
 })

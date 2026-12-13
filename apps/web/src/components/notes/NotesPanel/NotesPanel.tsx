@@ -62,6 +62,11 @@ export interface NotesPanelProps {
    *   the list, so it pushes the content below it down.
    */
   placement?: 'overlay' | 'inline'
+  /**
+   * A card's editor draft started or stopped being unsaved (by entry key).
+   * `useNotesPanel` uses it to ask before the panel closes (gap G4).
+   */
+  onDirtyChange?: (key: string, dirty: boolean) => void
   className?: string
 }
 
@@ -95,6 +100,7 @@ export function NotesPanel({
   returnFocusRef,
   title,
   placement = 'overlay',
+  onDirtyChange,
   className,
 }: NotesPanelProps) {
   const { t } = useTranslation()
@@ -178,6 +184,12 @@ export function NotesPanel({
           note={entry.note}
           canEdit={canEdit}
           {...(entry.onSave ? { onSave: entry.onSave } : {})}
+          {...(onDirtyChange
+            ? {
+                onDirtyChange: (dirty: boolean) =>
+                  onDirtyChange(entry.key, dirty),
+              }
+            : {})}
         />
       ))}
       {showReadOnlyNote && showsNote && (
