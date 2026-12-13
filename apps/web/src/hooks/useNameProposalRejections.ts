@@ -1,6 +1,6 @@
 import { useApolloClient } from '@apollo/client/react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { liveQuery } from 'dexie'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { refetchAfterWrite } from '@/apollo/refetchAfterWrite'
 import {
   getNameProposalRejections,
@@ -29,9 +29,16 @@ import { NAME_WRITE_LIMIT } from './useNameSuggestions'
 //
 // | Hook | Cloud | Local (Dexie v27) | After the write |
 // |---|---|---|---|
-// | `useNameProposalRejections()` | `rejectedNameProposals` | `getNameProposalRejections` | — (a read) |
-// | `useNameProposalRejectionWrites().reject(proposals)` | `rejectNameProposals` | `rejectNameProposalsLocal` | cloud: `RejectedNameProposals`; local: `['nameProposalRejections']` |
+// | `useNameProposalRejections()` | `rejectedNameProposals` | a Dexie `liveQuery` of `getNameProposalRejections` | — (a read) |
+// | `useNameProposalRejectionWrites().reject(proposals)` | `rejectNameProposals` | `rejectNameProposalsLocal` | cloud: `RejectedNameProposals` read again; local: the `liveQuery` sees the write |
 // | `.restore(ids)` | `restoreNameProposals` | `restoreNameProposalsLocal` | the same |
+//
+// **The local read uses Dexie's `liveQuery`, not TanStack Query.** The read
+// runs inside `useNameProposals`, which the Info forms call, and several
+// forms render with no `QueryClientProvider` (the tag type form's stories,
+// the tags page tests): `useQuery` would throw "No QueryClient set" there.
+// A `liveQuery` also follows every write to the table, the catalog delete
+// cascades included, with no key to invalidate.
 //
 // Every cloud write publishes household-level `CATALOG` to the OTHER tabs,
 // and `RejectedNameProposals` is in `QUERIES_BY_KIND.CATALOG`. The tab that
@@ -50,8 +57,6 @@ export interface NameProposalToReject {
   lang: string
   text: string
 }
-
-export const LOCAL_REJECTIONS_KEY = ['nameProposalRejections'] as const
 
 function fromWire(
   row: NameProposalRejectionFieldsFragment,
@@ -84,23 +89,7 @@ export function useNameProposalRejections(options: { skip?: boolean } = {}): {
   const isCloud = mode === 'cloud'
   const skip = options.skip === true
 
-  const local = useQuery({
-    queryKey: LOCAL_REJECTIONS_KEY,
-    queryFn: async () =>
-      (await getNameProposalRejections()).map(
-        (row): NameProposalRejectionView => ({
-          id: row.id,
-          kind: row.kind,
-          targetId: row.targetId,
-          field: row.field,
-          lang: row.lang,
-          text: row.text,
-          by: null,
-          rejectedAt: row.rejectedAt.toISOString(),
-        }),
-      ),
-    enabled: !isCloud && !skip,
-  })
+  const local = useLocalRejections(!isCloud && !skip)
 
   const cloud = useRejectedNameProposalsQuery({
     skip: !isCloud || skip,
@@ -119,9 +108,44 @@ export function useNameProposalRejections(options: { skip?: boolean } = {}): {
   }
   return {
     data: local.data,
-    isLoading: local.isPending,
+    isLoading: !local.data && !local.isError,
     isError: local.isError,
   }
+}
+
+/** The local rows, kept up to date by a Dexie `liveQuery`. */
+function useLocalRejections(enabled: boolean): {
+  data: NameProposalRejectionView[] | undefined
+  isError: boolean
+} {
+  const [state, setState] = useState<{
+    data: NameProposalRejectionView[] | undefined
+    isError: boolean
+  }>({ data: undefined, isError: false })
+  useEffect(() => {
+    if (!enabled) return
+    const subscription = liveQuery(getNameProposalRejections).subscribe({
+      next: (rows) =>
+        setState({
+          data: rows.map(
+            (row): NameProposalRejectionView => ({
+              id: row.id,
+              kind: row.kind,
+              targetId: row.targetId,
+              field: row.field,
+              lang: row.lang,
+              text: row.text,
+              by: null,
+              rejectedAt: row.rejectedAt.toISOString(),
+            }),
+          ),
+          isError: false,
+        }),
+      error: () => setState((before) => ({ ...before, isError: true })),
+    })
+    return () => subscription.unsubscribe()
+  }, [enabled])
+  return state
 }
 
 function chunks<T>(list: readonly T[]): T[][] {
@@ -145,20 +169,12 @@ export function useNameProposalRejectionWrites(): {
   const { mode } = useDataMode()
   const isCloud = mode === 'cloud'
   const client = useApolloClient()
-  const queryClient = useQueryClient()
 
   const reject = useCallback(
     async (proposals: readonly NameProposalToReject[]) => {
       if (proposals.length === 0) return 0
-      if (!isCloud) {
-        try {
-          return await rejectNameProposalsLocal(proposals)
-        } finally {
-          await queryClient.invalidateQueries({
-            queryKey: LOCAL_REJECTIONS_KEY,
-          })
-        }
-      }
+      // Local: the `liveQuery` of the read sees the write by itself
+      if (!isCloud) return rejectNameProposalsLocal(proposals)
       let count = 0
       try {
         for (const part of chunks(proposals)) {
@@ -181,21 +197,13 @@ export function useNameProposalRejectionWrites(): {
       }
       return count
     },
-    [client, isCloud, queryClient],
+    [client, isCloud],
   )
 
   const restore = useCallback(
     async (ids: readonly string[]) => {
       if (ids.length === 0) return 0
-      if (!isCloud) {
-        try {
-          return await restoreNameProposalsLocal(ids)
-        } finally {
-          await queryClient.invalidateQueries({
-            queryKey: LOCAL_REJECTIONS_KEY,
-          })
-        }
-      }
+      if (!isCloud) return restoreNameProposalsLocal(ids)
       let count = 0
       try {
         for (const part of chunks(ids)) {
@@ -210,7 +218,7 @@ export function useNameProposalRejectionWrites(): {
       }
       return count
     },
-    [client, isCloud, queryClient],
+    [client, isCloud],
   )
 
   return { reject, restore }

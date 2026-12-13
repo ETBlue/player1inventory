@@ -196,12 +196,14 @@ vendor, recipe and shelf saves; the rules are in its header and the plan's *As b
 **Rejected template proposals** (plan PR M2b; `hooks/useNameProposalRejections.ts`). Both
 modes, one shape (`NameProposalRejectionView`, `lib/missingNames.ts`).
 `useNameProposalRejections({ skip? })` reads cloud `rejectedNameProposals`
-(`cache-and-network`, the usual pair) or the local Dexie v27 store (TanStack key
-`['nameProposalRejections']`); `skip` sends nothing and gives `[]`.
+(`cache-and-network`, the usual pair) or the local Dexie v27 store through a Dexie
+`liveQuery` (NOT TanStack Query: the read runs in `useNameProposals`, and some forms render
+with no `QueryClientProvider`; the full gate found 102 tests failing with "No QueryClient
+set"); `skip` sends nothing and gives `[]`.
 `useNameProposalRejectionWrites()` gives `reject(proposals)` (cloud `rejectNameProposals`,
 the text trimmed, 500 per call; local `rejectNameProposalsLocal`) and `restore(ids)`; each
-answers how many rows changed and reads again after the write (cloud `RejectedNameProposals`
-by name; local the key). `RejectedNameProposals` is in `QUERIES_BY_KIND.CATALOG`; `src/test/setup.ts`
+answers how many rows changed; cloud reads `RejectedNameProposals` again by name, local
+needs nothing (the `liveQuery` sees the write). `RejectedNameProposals` is in `QUERIES_BY_KIND.CATALOG`; `src/test/setup.ts`
 stubs `useRejectedNameProposalsQuery`. `useNameProposals` reads them too, and shows no
 template proposal until they have loaded (a failed read shows all).
 `useNameSuggestionWrites().deleteForever(ids)` (plan PR M2b) deletes rejected AI

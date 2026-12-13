@@ -293,14 +293,10 @@ export function MissingNamesPage() {
         showSaveError(proposalResult.reason, { catalog: true })
       }
       setStatus(t('missingNames.rejectFailed'))
-    } else {
-      // Stored: the read again hides them. A stale hide would also hide a
-      // proposal restored later in this visit
-      setHidden(
-        (before) =>
-          new Set([...before].filter((key) => !proposalKeys.includes(key))),
-      )
     }
+    // Stored: the line stays hidden. The read of the rejections hides it for
+    // good (a local live read can arrive a moment after the write); Restore
+    // takes the line out of `hidden` again
     setBusy(false)
   }
 
