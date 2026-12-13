@@ -18,6 +18,7 @@ import { makeGql } from '../utils/cloud'
 //   | 1    | `list_tags`, `list_missing_names` and the item `tagIds` and `links` of `get_shopping_needs`; `suggest_names` from a household `member`'s token for all eight kinds and a unit, with its skip rules; every field of `nameSuggestions` read back; the `pending` mark |
 //   | 2    | reject, the Rejected list, restore, `applyNames` (names, mirror, unit, own nutrient and effect), NAMES_FILLED, and a `member` refused |
 //   | 3    | another household's id refuses `suggest_names`; deleting an item takes its suggestion (the ON DELETE CASCADE) |
+//   | 4    | plan PR M1b: `deleteNameSuggestions` (rejected only, member refused); the rejected template proposals (`rejectNameProposals`, `rejectedNameProposals` read back, `restoreNameProposals`), `suggest_names` skipping a rejected template text, another household's id refused, and the cascade |
 //
 // No browser: the review page comes in plan PR M2. Cloud only: it is in
 // `CLOUD_SPECS` and in the `local` project's `testIgnore`.
@@ -49,6 +50,15 @@ const SUGGESTIONS = `query ($state: NameSuggestionState) {
 const APPLY = `mutation ($fills: [NameFillInput!]!) { applyNames(fills: $fills) { filled skipped } }`
 const REJECT = `mutation ($ids: [ID!]!) { rejectNameSuggestions(ids: $ids) }`
 const RESTORE = `mutation ($ids: [ID!]!) { restoreNameSuggestions(ids: $ids) }`
+const DELETE = `mutation ($ids: [ID!]!) { deleteNameSuggestions(ids: $ids) }`
+const PROPOSALS = `query {
+  rejectedNameProposals {
+    id kind targetId field lang text rejectedAt
+    rejectedBy { userId displayName deleted }
+  }
+}`
+const REJECT_PROPOSALS = `mutation ($p: [NameProposalInput!]!) { rejectNameProposals(proposals: $p) }`
+const RESTORE_PROPOSALS = `mutation ($ids: [ID!]!) { restoreNameProposals(ids: $ids) }`
 const NAMES = `query {
   items { id name names { lang value } packageUnit packageUnitNames { lang value } }
   tagTypes { id names { lang value } }
@@ -555,5 +565,226 @@ test("another household's id refuses suggest_names, and deleting an item takes i
         state: 'rejected',
       })
     ).nameSuggestions,
+  ).toEqual([])
+})
+
+type ProposalRejection = {
+  id: string
+  kind: string
+  targetId: string
+  field: string
+  lang: string
+  text: string
+  rejectedAt: string
+  rejectedBy: { userId: string; displayName: string; deleted: boolean } | null
+}
+
+test('user can delete a rejected suggestion forever, and reject and restore a template name, and the agent skips a rejected one', async ({
+  request,
+}) => {
+  // Given a household with a member's agent
+  const owner = makeGql(request, OWNER)
+  const s = await seed(owner)
+  await addHouseholdMember(request, {
+    ownerUserId: OWNER,
+    memberUserId: MEMBER,
+    householdRole: 'member',
+    locations: [],
+  })
+  const member = makeGql(request, MEMBER)
+  const memberToken = await token(member, s.household)
+
+  // ── Delete forever ──
+  // Given one rejected and one pending suggestion
+  await callTool(request, memberToken, 'suggest_names', {
+    suggestions: [
+      { kind: 'vendor', targetId: s.vendor, lang: 'tw', text: '宜家' },
+      { kind: 'tag', targetId: s.tag, lang: 'tw', text: '乳製品' },
+    ],
+  })
+  const waiting = (await owner<{ nameSuggestions: Suggestion[] }>(SUGGESTIONS))
+    .nameSuggestions
+  const vendorRow = waiting.find((r) => r.kind === 'vendor')
+  const tagRow = waiting.find((r) => r.kind === 'tag')
+  if (!vendorRow || !tagRow) throw new Error('suggestions not stored')
+  await owner(REJECT, { ids: [vendorRow.id] })
+  // When a member tries to delete: refused
+  await expect(member(DELETE, { ids: [vendorRow.id] })).rejects.toThrow(
+    /FORBIDDEN|Forbidden/,
+  )
+  // When the owner deletes both ids: only the rejected one goes
+  expect(
+    (
+      await owner<{ deleteNameSuggestions: number }>(DELETE, {
+        ids: [vendorRow.id, tagRow.id],
+      })
+    ).deleteNameSuggestions,
+  ).toBe(1)
+  expect(
+    (
+      await owner<{ nameSuggestions: Suggestion[] }>(SUGGESTIONS, {
+        state: 'rejected',
+      })
+    ).nameSuggestions,
+  ).toEqual([])
+  expect(
+    (
+      await owner<{ nameSuggestions: Suggestion[] }>(SUGGESTIONS)
+    ).nameSuggestions.map((r) => r.id),
+  ).toEqual([tagRow.id])
+  // And nothing remembers the deleted text: the agent may send it again
+  const resent = await callTool<{ added: number }>(
+    request,
+    memberToken,
+    'suggest_names',
+    {
+      suggestions: [
+        { kind: 'vendor', targetId: s.vendor, lang: 'tw', text: '宜家' },
+      ],
+    },
+  )
+  expect(resent.added).toBe(1)
+
+  // ── Rejected template proposals ──
+  // When the owner rejects two template names for Milk (a name and a unit)
+  expect(
+    (
+      await owner<{ rejectNameProposals: number }>(REJECT_PROPOSALS, {
+        p: [
+          {
+            kind: 'item',
+            targetId: s.milk,
+            field: 'names',
+            lang: 'tw',
+            text: '鮮奶',
+          },
+          {
+            kind: 'item',
+            targetId: s.milk,
+            field: 'packageUnitNames',
+            lang: 'tw',
+            text: '瓶',
+          },
+        ],
+      })
+    ).rejectNameProposals,
+  ).toBe(2)
+  // And again: nothing new (the unique key on real SQL)
+  expect(
+    (
+      await owner<{ rejectNameProposals: number }>(REJECT_PROPOSALS, {
+        p: [
+          {
+            kind: 'item',
+            targetId: s.milk,
+            field: 'names',
+            lang: 'tw',
+            text: '鮮奶',
+          },
+        ],
+      })
+    ).rejectNameProposals,
+  ).toBe(0)
+  // Then a member reads every field back
+  const rejected = (
+    await member<{ rejectedNameProposals: ProposalRejection[] }>(PROPOSALS)
+  ).rejectedNameProposals
+  expect(rejected).toHaveLength(2)
+  const nameRow = rejected.find((r) => r.field === 'names')
+  expect(nameRow).toMatchObject({
+    kind: 'item',
+    targetId: s.milk,
+    lang: 'tw',
+    text: '鮮奶',
+    rejectedBy: { userId: OWNER, deleted: false },
+  })
+  expect(Date.parse(nameRow?.rejectedAt ?? '')).not.toBeNaN()
+  // And the agent's same texts are skipped; another text is not
+  const skipped = await callTool<{
+    added: number
+    skipped: { index: number; reason: string }[]
+  }>(request, memberToken, 'suggest_names', {
+    suggestions: [
+      { kind: 'item', targetId: s.milk, lang: 'tw', text: '鮮奶' },
+      {
+        kind: 'item',
+        targetId: s.milk,
+        field: 'packageUnitNames',
+        lang: 'tw',
+        text: '瓶',
+      },
+      { kind: 'recipe', targetId: s.recipe, lang: 'tw', text: '鮮奶' },
+    ],
+  })
+  expect(skipped.skipped).toEqual([
+    { index: 0, reason: 'REJECTED_BEFORE' },
+    { index: 1, reason: 'REJECTED_BEFORE' },
+  ])
+  expect(skipped.added).toBe(1)
+  // And a member cannot reject or restore
+  await expect(
+    member(REJECT_PROPOSALS, {
+      p: [
+        {
+          kind: 'tag',
+          targetId: s.tag,
+          field: 'names',
+          lang: 'tw',
+          text: '奶',
+        },
+      ],
+    }),
+  ).rejects.toThrow(/FORBIDDEN|Forbidden/)
+  await expect(
+    member(RESTORE_PROPOSALS, { ids: [nameRow?.id] }),
+  ).rejects.toThrow(/FORBIDDEN|Forbidden/)
+  // And another household's item refuses the call
+  const otto = makeGql(request, OTTO)
+  const bread = (
+    await otto<{ createItem: Row }>(CREATE_ITEM, { input: { name: 'Bread' } })
+  ).createItem.id
+  await expect(
+    owner(REJECT_PROPOSALS, {
+      p: [
+        {
+          kind: 'item',
+          targetId: bread,
+          field: 'names',
+          lang: 'tw',
+          text: '麵包',
+        },
+      ],
+    }),
+  ).rejects.toThrow(/FORBIDDEN|Forbidden/)
+  expect(
+    (await otto<{ rejectedNameProposals: ProposalRejection[] }>(PROPOSALS))
+      .rejectedNameProposals,
+  ).toEqual([])
+
+  // When the owner restores the name one: the agent may send it now
+  expect(
+    (
+      await owner<{ restoreNameProposals: number }>(RESTORE_PROPOSALS, {
+        ids: [nameRow?.id],
+      })
+    ).restoreNameProposals,
+  ).toBe(1)
+  const afterRestore = await callTool<{ added: number }>(
+    request,
+    memberToken,
+    'suggest_names',
+    {
+      suggestions: [
+        { kind: 'item', targetId: s.milk, lang: 'tw', text: '鮮奶' },
+      ],
+    },
+  )
+  expect(afterRestore.added).toBe(1)
+
+  // When Milk is deleted: its rejected unit name goes with it (the cascade)
+  await owner(`mutation ($id: ID!) { deleteItem(id: $id) }`, { id: s.milk })
+  expect(
+    (await owner<{ rejectedNameProposals: ProposalRejection[] }>(PROPOSALS))
+      .rejectedNameProposals,
   ).toEqual([])
 })
