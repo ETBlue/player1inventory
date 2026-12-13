@@ -841,7 +841,7 @@
       },
       "tokens": {
         "title": "Access tokens",
-        "description": "Let an AI agent read your carts and stock. It cannot change anything.",
+        "description": "Let an AI agent read your carts and stock, and suggest missing names. It cannot change anything else. A household owner or manager reviews each suggestion on the Missing names page.",
         "howToConnect": "How to connect",
         "empty": "No tokens yet.",
         "loadError": "Could not load your tokens.",

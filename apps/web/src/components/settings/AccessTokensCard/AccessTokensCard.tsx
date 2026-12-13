@@ -67,7 +67,9 @@ export interface AccessTokensCardProps {
 /**
  * The **Access tokens** card of the Account panel (MCP plan PR 3b, design
  * 9.3). Cloud only. A token lets an AI agent read one household's carts and
- * stock through `/mcp`; it cannot change anything.
+ * stock through `/mcp`, and send name suggestions (`suggest_names`, catalog
+ * templates plan PR M1) that a household owner or manager reviews on the
+ * Missing names page. It cannot change anything else.
  *
  * One compact row per token, stacked text, no table, so it fits the 224px
  * sidebar: the name and a Revoke icon button; `p1i_pat_…AbCd` · the
