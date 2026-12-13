@@ -68,15 +68,21 @@ function subscribe(listener: () => void): () => void {
 
 /**
  * The template for a component: `undefined` while the chunk loads, then the
- * template. Starts the load on mount.
+ * template. Starts the load on mount. `load: false` never starts the load:
+ * it gives the template only once another reader loaded it (plan PR M2c: a
+ * recipe or shelf name has no template proposal, so its Info tab does not
+ * fetch the chunk).
  */
-export function useTemplate(): Template | undefined {
+export function useTemplate(
+  options: { load?: boolean } = {},
+): Template | undefined {
+  const load = options.load !== false
   const template = useSyncExternalStore(subscribe, loadedTemplate)
   useEffect(() => {
-    if (!template) {
+    if (load && !template) {
       // A failed load leaves `undefined`; the next mount tries again
       loadTemplate().catch(() => {})
     }
-  }, [template])
+  }, [load, template])
   return template
 }

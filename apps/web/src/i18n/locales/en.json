@@ -55,6 +55,11 @@
     "refillWhenBelow": "Refill when below {{value}}",
     "notConsumable": "One of these items is no longer consumable, so it cannot be in a recipe or be cooked. Nothing was saved.",
     "templateSuggestions": "Suggested names",
+    "nameProposals": {
+      "label": "Proposals for the {{language}} name",
+      "newMark": "New",
+      "newCue": "A new AI suggestion arrived. Open the list to see it."
+    },
     "otherLanguages": "Other languages",
     "nameLanguages": {
       "en": "English",

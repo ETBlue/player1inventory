@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
 import { DialogSaveButton } from '@/components/shared/DialogSaveButton'
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useNameProposals } from '@/hooks/useNameProposals'
 import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
 import type { LocalizedNames, TagType } from '@/types'
@@ -91,11 +92,25 @@ export function TagTypeInfoForm({
     saved: stored,
     createForm: tagType === undefined,
   })
+  // The AI and template proposals of the tag type's empty languages
+  // (catalog templates plan PR M2c). Edit mode only, not read only
+  const proposalRow = useMemo(
+    () => (tagType ? { id: tagType.id, names: stored } : undefined),
+    [tagType, stored],
+  )
+  const nameProposals = useNameProposals({
+    kind: 'tagType',
+    row: proposalRow,
+    enabled: !readOnly && tagType !== undefined,
+  })
   const nameSuggestions = useTemplateSuggestions({
     kind: 'tagType',
     value: names,
     onChange: setNames,
     onPick: templateSuggestions && !readOnly ? fill.onPick : undefined,
+    enabled: !readOnly,
+    proposals: nameProposals.names,
+    textClassName: 'capitalize',
   })
   const [color, setColor] = useState<TagColor>(tagType?.color ?? TagColor.blue)
 

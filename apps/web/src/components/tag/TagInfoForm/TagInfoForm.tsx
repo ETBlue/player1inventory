@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
 import { DialogSaveButton } from '@/components/shared/DialogSaveButton'
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useNameProposals } from '@/hooks/useNameProposals'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
@@ -166,12 +167,26 @@ export function TagInfoForm({
     saved: committedNames,
     createForm: !fold,
   })
+  // The AI and template proposals of the tag's empty languages, from the
+  // SAVED map (catalog templates plan PR M2c). Not in the Add Tag dialog
+  // (`fold={false}`: a new tag has no name yet) or for a household member
+  const proposalRow = useMemo(
+    () => ({ id: tag.id, names: committedNames }),
+    [tag.id, committedNames],
+  )
+  const nameProposals = useNameProposals({
+    kind: 'tag',
+    row: proposalRow,
+    enabled: !readOnly && fold,
+  })
   const nameSuggestions = useTemplateSuggestions({
     kind: 'tag',
     value: names,
     onChange: setNames,
     onPick: templateSuggestions ? fill.onPick : undefined,
     enabled: !readOnly,
+    proposals: nameProposals.names,
+    textClassName: 'capitalize',
   })
   const [committedParentId, setCommittedParentId] = useState<string>(
     tag.parentId ?? NO_PARENT,

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
@@ -6,6 +6,7 @@ import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { Button } from '@/components/ui/button'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useNameProposals } from '@/hooks/useNameProposals'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
@@ -97,6 +98,18 @@ export function RecipeInfoForm({
   const [committedNames, setCommittedNames] = useState<LocalizedNames>(() =>
     rowNames(recipe),
   )
+  // The AI proposals of the recipe's empty languages, from the SAVED map
+  // (catalog templates plan PR M2c; the template has no recipes). Not for a
+  // household member
+  const proposalRow = useMemo(
+    () => ({ id: recipe.id, names: committedNames }),
+    [recipe.id, committedNames],
+  )
+  const nameProposals = useNameProposals({
+    kind: 'recipe',
+    row: proposalRow,
+    enabled: !readOnly,
+  })
 
   // Every language counts, so a change in the fold alone is unsaved too
   // The description (notes plan PR 6): saved with the name, part of the
@@ -169,6 +182,7 @@ export function RecipeInfoForm({
         readOnly={readOnly}
         inputClassName="capitalize"
         error={nameError}
+        proposals={nameProposals.names}
       />
       <DescriptionField
         id="recipe-description"

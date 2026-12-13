@@ -36,6 +36,7 @@ import {
 import { useItemLayout } from '@/hooks/useItemLayout'
 import { useItemStocks } from '@/hooks/useItemStocks'
 import { useLocations } from '@/hooks/useLocations'
+import { useNameProposals } from '@/hooks/useNameProposals'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
 import type { ItemNameMaps } from '@/lib/catalogNameInput'
@@ -240,6 +241,14 @@ function ItemInfoTab() {
   // H5 task F.5): readOnly fields, no Save and no Delete. The unit-switch
   // dialog is reached only through Save, so it cannot open either.
   const { canEditCatalog, roleKnown, canEditLocation } = usePermissions()
+  // The AI and template proposals of the item's empty name and unit
+  // languages, in a dropdown under each field (catalog templates plan PR
+  // M2c). Not for a household member: the fields are read only
+  const nameProposals = useNameProposals({
+    kind: 'item',
+    row: item,
+    enabled: canEditCatalog,
+  })
   const deleteItem = useDeleteItem()
   const { registerDirtyState, registerSaveControl, saveSlot } = useItemLayout()
   const { goBack } = useAppNavigation()
@@ -503,6 +512,7 @@ function ItemInfoTab() {
         readOnly={!canEditCatalog}
         // Template names while typing, not for a household member (P.2)
         templateSuggestions={canEditCatalog}
+        nameProposals={nameProposals}
         submitSlot={saveSlot}
       />
 

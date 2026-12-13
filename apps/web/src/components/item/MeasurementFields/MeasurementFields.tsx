@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useUnitName } from '@/hooks/useDisplayName'
+import type { NameFieldProposals } from '@/lib/nameProposals'
 import type { LocalizedNames } from '@/types'
 
 // The measurement settings of an item: the "Track in measurement" switch,
@@ -27,6 +28,10 @@ export interface MeasurementFieldsProps {
   // `LocalizedNameField` with unit suggestions; a pick sets the whole map.
   measurementUnitNames: LocalizedNames
   onMeasurementUnitNamesChange: (next: LocalizedNames) => void
+  // The AI and template proposals of the item's empty measurement unit
+  // languages (catalog templates plan PR M2c). Only the item Info tab
+  // passes them.
+  measurementUnitProposals?: NameFieldProposals | undefined
   // The text of the amount input. `ItemForm` keeps a string or a number.
   amountPerPackage: string | number
   onAmountPerPackageChange: (value: string) => void
@@ -54,6 +59,7 @@ export function MeasurementFields({
   onTargetUnitChange,
   measurementUnitNames,
   onMeasurementUnitNamesChange,
+  measurementUnitProposals,
   amountPerPackage,
   onAmountPerPackageChange,
   measurementUnitError,
@@ -77,6 +83,7 @@ export function MeasurementFields({
     value: measurementUnitNames,
     onChange: onMeasurementUnitNamesChange,
     enabled: !readOnly && measured,
+    proposals: measurementUnitProposals,
   })
 
   return (

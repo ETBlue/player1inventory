@@ -1,5 +1,6 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import * as stories from './LocalizedNameField.stories'
@@ -22,6 +23,8 @@ function foldSummary(): HTMLElement {
 // The tests have no Storybook preview, so the story's `locale` global does
 // not reach i18n: each test sets the language itself
 afterEach(async () => {
+  // Unmount first, so the language change renders nothing outside act()
+  cleanup()
   await i18n.changeLanguage('en')
 })
 
@@ -73,6 +76,44 @@ describe('LocalizedNameField stories smoke tests', () => {
     await i18n.changeLanguage('en')
     render(<FoldOpenFromParent />)
     expect(foldSummary().closest('details')).toHaveAttribute('open')
+  })
+})
+
+describe('LocalizedNameField proposal stories (plan PR M2c)', () => {
+  const { TwEmptyWithProposals, FoldInputWithProposal, ReadOnlyWithProposals } =
+    composeStories(stories)
+
+  it('TwEmptyWithProposals lists both proposals with their source on focus', async () => {
+    await i18n.changeLanguage('tw')
+    const user = userEvent.setup()
+    render(<TwEmptyWithProposals />)
+    await user.click(screen.getByRole('combobox', { name: '名稱' }))
+    const list = screen.getByRole('listbox', { name: '繁體中文名稱的建議' })
+    const options = within(list).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      '鮮奶 AI：Bea',
+      '牛奶 範例',
+    ])
+  })
+
+  it('FoldInputWithProposal names both sources on one option', async () => {
+    await i18n.changeLanguage('en')
+    const user = userEvent.setup()
+    render(<FoldInputWithProposal />)
+    await user.click(
+      screen.getByRole('combobox', { name: 'Name (Traditional Chinese)' }),
+    )
+    expect(screen.getByRole('option')).toHaveTextContent(
+      '牛奶 AI: Bea · Template',
+    )
+  })
+
+  it('ReadOnlyWithProposals shows no dropdown', async () => {
+    await i18n.changeLanguage('tw')
+    const user = userEvent.setup()
+    render(<ReadOnlyWithProposals />)
+    await user.click(screen.getByRole('textbox', { name: '名稱' }))
+    expect(screen.queryByRole('listbox')).toBeNull()
   })
 })
 

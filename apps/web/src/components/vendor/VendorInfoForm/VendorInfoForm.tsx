@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
 import { LinksField } from '@/components/shared/LinksField'
@@ -11,6 +11,7 @@ import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { Button } from '@/components/ui/button'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useNameProposals } from '@/hooks/useNameProposals'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
@@ -111,12 +112,25 @@ export function VendorInfoForm({
     saved,
     createForm: false,
   })
+  // The AI and template proposals of the vendor's empty languages, from
+  // the SAVED map (catalog templates plan PR M2c). Not for a member
+  const proposalRow = useMemo(
+    () => ({ id: vendor.id, names: saved }),
+    [vendor.id, saved],
+  )
+  const nameProposals = useNameProposals({
+    kind: 'vendor',
+    row: proposalRow,
+    enabled: !readOnly,
+  })
   const nameSuggestions = useTemplateSuggestions({
     kind: 'vendor',
     value: names,
     onChange: setNames,
     onPick: templateSuggestions ? fill.onPick : undefined,
     enabled: !readOnly,
+    // A vendor name keeps its casing (the Name Display Convention)
+    proposals: nameProposals.names,
   })
 
   // Every language counts, so a change in the fold alone is unsaved too

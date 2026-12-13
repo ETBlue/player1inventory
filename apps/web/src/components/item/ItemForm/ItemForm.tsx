@@ -36,6 +36,7 @@ import {
 import { consumeAmountStep, unitToggleScale } from '@/lib/itemSettingsChange'
 import { linksHaveError, sameLinks } from '@/lib/linkField'
 import { hasAnyName, sameNames } from '@/lib/nameField'
+import type { RowNameProposals } from '@/lib/nameProposals'
 import {
   computeFillToFull,
   computePack,
@@ -195,6 +196,14 @@ interface ItemFormProps {
    * fill form task F.8).
    */
   templateSuggestions?: boolean
+  /**
+   * The AI and template proposals of the item's EMPTY name and unit
+   * languages (catalog templates plan PR M2c). The item Info tab passes
+   * `useNameProposals({ kind: 'item', row: item, enabled: canEditCatalog })`.
+   * Each empty language field gets a dropdown of them; a pick fills the
+   * field as an unsaved change. Left out: no proposals.
+   */
+  nameProposals?: RowNameProposals | undefined
 }
 
 export function ItemForm({
@@ -211,6 +220,7 @@ export function ItemForm({
   submitSlot,
   onSaveControlChange,
   templateSuggestions = false,
+  nameProposals,
 }: ItemFormProps) {
   const { t } = useTranslation()
   const stockLocation = stockLocationName || t('common.currentLocation')
@@ -243,6 +253,8 @@ export function ItemForm({
     // `fillFromTemplate` is a function declaration below, so it is ready
     onPick: templateSuggestions ? (e) => fillFromTemplate(e) : undefined,
     enabled: !readOnly,
+    proposals: nameProposals?.names,
+    textClassName: 'capitalize',
   })
   const [links, setLinks] = useState<Link[]>(merged.links)
   const [description, setDescription] = useState(merged.description)
@@ -800,6 +812,7 @@ export function ItemForm({
             // unit suggestions (catalog names, plan task F.3)
             packageUnitNames={packageUnitNames}
             onPackageUnitNamesChange={setPackageUnitNames}
+            packageUnitProposals={nameProposals?.packageUnitNames}
             consumeAmount={consumeAmount}
             // From the LIVE form state, so the step follows "Track in
             // measurement" and "Amount per Package" before Save (owner
@@ -854,6 +867,7 @@ export function ItemForm({
                 onTargetUnitChange={handleTargetUnitChange}
                 measurementUnitNames={measurementUnitNames}
                 onMeasurementUnitNamesChange={setMeasurementUnitNames}
+                measurementUnitProposals={nameProposals?.measurementUnitNames}
                 amountPerPackage={amountPerPackage}
                 onAmountPerPackageChange={setAmountPerPackage}
                 measurementUnitError={measurementUnitError}

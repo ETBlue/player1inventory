@@ -20,16 +20,21 @@
 // dialog): the person cannot see the other language, so typing keeps ONLY
 // the app language. A pick still sets both languages; the picked map holds
 // until the text changes again.
+//
+// `proposals` (catalog templates plan PR M2c): the AI and template
+// proposals of the item's empty unit languages (`useNameProposals`). The
+// ones for the APP language join this list as its first group; a pick puts
+// the text in the app-language input only (not both languages, unlike a
+// row of the table). The rest come back as `proposals` for the field's fold.
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  type SuggestionCombobox,
-  useSuggestionCombobox,
-} from '@/components/shared/SuggestionList'
+import { useProposalCombobox } from '@/components/shared/NameProposals'
+import type { SuggestionCombobox } from '@/components/shared/SuggestionList'
 import { type TemplateUnit, templateUnits } from '@/data/units'
 import { useCommittedText } from '@/hooks/useCommittedText'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { nameFieldText, withNameFieldText } from '@/lib/nameField'
+import type { NameFieldProposals } from '@/lib/nameProposals'
 import {
   type LocalizedNames,
   NAME_LANGUAGES,
@@ -65,12 +70,16 @@ export interface UseUnitSuggestionsOptions {
    * only the app language, because the person cannot see the other one.
    */
   fold?: boolean
+  /** The proposals of the item's empty unit languages (plan PR M2c) */
+  proposals?: NameFieldProposals | undefined
 }
 
 export interface UnitSuggestionsFieldProps {
   onChange: (next: LocalizedNames) => void
   inputProps: SuggestionCombobox['inputProps']
   suggestions: SuggestionCombobox['suggestions']
+  /** The proposals of the fold languages, for the field (plan PR M2c) */
+  proposals: NameFieldProposals | undefined
 }
 
 /**
@@ -83,6 +92,7 @@ export function useUnitSuggestions({
   onChange,
   enabled = true,
   fold = true,
+  proposals,
 }: UseUnitSuggestionsOptions): UnitSuggestionsFieldProps {
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -92,15 +102,30 @@ export function useUnitSuggestions({
   const { committed, compositionProps } = useCommittedText(text)
   const rows = useMemo(() => matchUnits(committed), [committed])
 
-  const combobox = useSuggestionCombobox<TemplateUnit>({
-    rows,
+  const combobox = useProposalCombobox<TemplateUnit>({
+    proposals: proposals?.[language],
+    language,
     enabled,
-    label: t('items.form.unitSuggestions'),
-    rowKey: (unit) => unit.key,
-    renderRow: (unit) => unitRowText(unit.names, language),
-    // The WHOLE map: both languages of the row
-    onPick: (unit) => onChange({ ...unit.names }),
+    // One language only: the proposal is for this empty language
+    onPickProposal: (picked) =>
+      onChange(withNameFieldText(value, language, picked)),
+    search: {
+      rows,
+      enabled,
+      label: t('items.form.unitSuggestions'),
+      rowKey: (unit) => unit.key,
+      renderRow: (unit) => unitRowText(unit.names, language),
+      // The WHOLE map: both languages of the row
+      onPick: (unit) => onChange({ ...unit.names }),
+    },
   })
+
+  // The app language is handled here; the field gets the rest
+  const foldProposals = useMemo(() => {
+    if (!proposals) return undefined
+    const { [language]: _app, ...rest } = proposals
+    return rest
+  }, [proposals, language])
 
   const handleChange = (next: LocalizedNames) => {
     const typed = nameFieldText(next, language)
@@ -110,6 +135,7 @@ export function useUnitSuggestions({
       onChange(next)
       return
     }
+    combobox.typed()
     combobox.open()
     // With no fold, a hidden other language (from an earlier pick) must not
     // be saved under a new text the person typed
@@ -120,5 +146,6 @@ export function useUnitSuggestions({
     onChange: handleChange,
     inputProps: { ...combobox.inputProps, ...compositionProps },
     suggestions: combobox.suggestions,
+    proposals: foldProposals,
   }
 }

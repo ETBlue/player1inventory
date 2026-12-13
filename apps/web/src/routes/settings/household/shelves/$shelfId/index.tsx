@@ -11,6 +11,7 @@ import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useNameProposals } from '@/hooks/useNameProposals'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
 import { useShelfLayout } from '@/hooks/useShelfLayout'
@@ -72,6 +73,26 @@ function ShelfInfoTab() {
   const [savedNames, setSavedNames] = useState<LocalizedNames | null>(null)
   if (savedNames !== null && shelf && sameNames(rowNames(shelf), savedNames))
     setSavedNames(null)
+
+  // The AI proposals of the shelf's empty languages, from the SAVED names
+  // (catalog templates plan PR M2c; the template has no shelves). Not for a
+  // household member. The system shelf has none (`missingNames` skips it)
+  const proposalRow = useMemo(
+    () =>
+      shelf
+        ? {
+            id: shelf.id,
+            type: shelf.type,
+            names: savedNames ?? rowNames(shelf),
+          }
+        : undefined,
+    [shelf, savedNames],
+  )
+  const nameProposals = useNameProposals({
+    kind: 'shelf',
+    row: proposalRow,
+    enabled: canEditCatalog,
+  })
 
   // isDirty — compare current state vs saved shelf data. Every language
   // counts, so a change in the fold alone is unsaved too.
@@ -169,6 +190,7 @@ function ShelfInfoTab() {
         error={nameError}
         // Kept: tests and E2E find the input by this name
         inputProps={{ 'aria-label': t('settings.shelves.namePlaceholder') }}
+        proposals={nameProposals.names}
       />
 
       <DescriptionField
