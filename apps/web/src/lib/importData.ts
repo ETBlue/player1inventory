@@ -3906,14 +3906,28 @@ function withSwitch(
  * rejection must not fail the import. The views that mount again make their
  * own queries.
  *
- * Only `AbortError` is ignored. Any other rejection is rethrown.
- * Bug doc: `docs/global/bugs/2026-10-31-bug-cloud-copy-aborted-on-pantry.md`.
+ * A GraphQL error is ignored too: the server ANSWERED a refetched query, but
+ * with an error. That query belongs to a screen, not to the import, and the
+ * screen shows its own error state. The case that happens: after a `clear`,
+ * `deleteHomeIfUnused` deletes the fresh "Home", which is still the active
+ * location. The root layout's `OnboardingRedirect` keeps a `PantryData` query
+ * for the active location open on every page (since 2026-12-12), so the
+ * refetch asks for the deleted "Home" and the server answers `FORBIDDEN`.
+ * Rethrown, `importErrorKind` read that as "the file was refused" after a
+ * finished import.
+ *
+ * Any other rejection (a network error, for example) is still rethrown.
+ * Bug docs: `docs/global/bugs/2026-10-31-bug-cloud-copy-aborted-on-pantry.md`
+ * (the `AbortError`) and
+ * `docs/global/bugs/2026-12-13-bug-clear-import-refetch-forbidden.md` (the
+ * GraphQL error).
  */
 async function resetStoreAfterImport(client: ApolloClient): Promise<void> {
   try {
     await client.resetStore()
   } catch (err) {
     if ((err as { name?: unknown } | null)?.name === 'AbortError') return
+    if (CombinedGraphQLErrors.is(err)) return
     throw err
   }
 }
