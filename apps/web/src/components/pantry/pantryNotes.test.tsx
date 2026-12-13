@@ -532,7 +532,7 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
     ).toBeNull()
   })
 
-  it('user switching the location closes the notes and never saves a draft at the new location', async () => {
+  it('user switching the location and discarding closes the notes and never saves a draft at the new location', async () => {
     // Given the notes open at Home, with a draft typed
     await stockItem('Milk')
     renderAt('/')
@@ -547,6 +547,14 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
       }),
     )
     await user.click(await screen.findByRole('menuitem', { name: /Cabin/ }))
+
+    // And Discards the draft in the dialog (since 2026-12-13 a switch asks
+    // first; routes/shopping/notes.test.tsx tests Cancel)
+    await user.click(
+      within(
+        await screen.findByRole('alertdialog', { name: 'Unsaved note' }),
+      ).getByRole('button', { name: 'Discard' }),
+    )
 
     // Then the panel is closed, with its draft
     await waitFor(() =>
