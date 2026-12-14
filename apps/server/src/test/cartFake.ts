@@ -60,6 +60,8 @@
 //     default, no `@updatedAt`. The fake never sets them on its own, so a
 //     resolver that forgets to write one leaves `null` (create) or the old
 //     value (update), and a test sees it. Only a `Date` or `null` is taken.
+//   - `Cart.description` (nullable) and `Cart.links` (NOT NULL, default `[]`):
+//     `create` fills `null` and `[]` when a write does not name them.
 //   - reads return COPIES. A resolver that changes a returned object does
 //     not change the store, the same as with Prisma.
 //
@@ -104,6 +106,12 @@ export interface CartRow {
   id: string
   locationId: string
   lastPurchasedAt: Date | null
+  /**
+   * Cart description and links (cart description plan, task 1.2). Optional on a
+   * fixture row; `create` fills `null` and `[]`, as the column defaults do.
+   */
+  description?: string | null
+  links?: unknown
 }
 
 export interface CartItemRow {
@@ -184,7 +192,7 @@ const CART_ITEM_WHERE: WhereSpec = {
   cart: { nested: { locationId: 'in' } },
 }
 
-const CART_COLUMNS = ['id', 'locationId', 'lastPurchasedAt']
+const CART_COLUMNS = ['id', 'locationId', 'lastPurchasedAt', 'description', 'links']
 const CART_ITEM_UPDATE_COLUMNS = ['cartId', 'itemId', 'quantity', 'userId', 'addedAt', 'updatedAt']
 const CART_ITEM_TIME_COLUMNS = ['addedAt', 'updatedAt']
 
@@ -261,6 +269,9 @@ export function createCartFake(initial: Partial<CartFakeState> = {}) {
       id,
       locationId: data.locationId,
       lastPurchasedAt: (data.lastPurchasedAt as Date | null | undefined) ?? null,
+      description: (data.description as string | null | undefined) ?? null,
+      // `links` is NOT NULL DEFAULT '[]'.
+      links: data.links ?? [],
     }
   }
 

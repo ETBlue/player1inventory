@@ -171,7 +171,8 @@ describe('NewItemDialog stories smoke tests', () => {
       await screen.findByRole('button', { name: 'Preservation: Refrigerated' }),
     ).toBeInTheDocument()
     expect(
-      await screen.findByRole('option', { name: /Butter/ }),
+      // ^: the template row "Peanut Butter · 花生醬" matches /Butter/ too
+      await screen.findByRole('option', { name: /^Butter/ }),
     ).toHaveAttribute('aria-disabled', 'true')
   })
 

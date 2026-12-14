@@ -5,7 +5,7 @@ description: How a screen looks when the person may see something but not change
 
 **A person sees what they may read, read only, never hidden. A control they may not use is hidden, or turned off when it also shows data. A short note says why.**
 
-This page is for people who design screens. It gives the rules and a few real examples. The full list, page by page, is in [`apps/web/src/routes/CLAUDE.md`](https://github.com/ETBlue/player1inventory/blob/develop/apps/web/src/routes/CLAUDE.md), section *Read-only views by role*. The item Stock tab is in [`apps/web/src/routes/items/CLAUDE.md`](https://github.com/ETBlue/player1inventory/blob/develop/apps/web/src/routes/items/CLAUDE.md).
+This page is for people who design screens. It gives the rules and a few real examples. The full list, page by page, is in [`routes-location-roles-household.md`](https://github.com/ETBlue/player1inventory/blob/develop/docs/global/code-reference/routes-location-roles-household.md), section *Read-only views by role*. The item Stock tab is in [`apps/web/src/routes/items/CLAUDE.md`](https://github.com/ETBlue/player1inventory/blob/develop/apps/web/src/routes/items/CLAUDE.md).
 
 ---
 
@@ -108,7 +108,7 @@ More examples of this shape:
 | Cooking, search | member | "Only a household owner or manager can create a new recipe." | `cookingControlBar.createReadOnly` |
 | Search tail, group action (Apply vendor, Add to recipe, Add to shelf) | member | "Only an owner or manager can add it to this list." | `items.searchTail.catalogReadOnly` |
 | Settings lists (tags, vendors, recipes, shelves) | member | "Only a household owner or manager can add or change these." | `settings.catalogReadOnly` |
-| Pantry, Add button and quick update button | viewer | "You can view this location, but not change it." (on the empty pantry, and under the search row) | `common.locationViewOnly` |
+| Pantry, Add button and quick update button | viewer | "You can view My Home, but not change it." (on the empty pantry, and under the search row) | `common.locationViewOnly` |
 
 ### Disable: a location viewer on a cart page
 
@@ -119,7 +119,7 @@ A viewer opens the Costco cart of a location.
 | each row's checkbox | **shown, disabled**. It still shows which items are in the cart |
 | each row's amount button | **shown, disabled**. It still shows how much |
 | Cancel and Done | hidden. They only start a change |
-| the note above the list | "You can view this location, but not change it." (`common.locationViewOnly`) |
+| the note above the list | "You can view My Home, but not change it." (`common.locationViewOnly`) |
 
 The cooking page works the same way: the recipe and item checkboxes are disabled, Cancel and Done are hidden, and the same note shows.
 
@@ -153,7 +153,7 @@ Some dialogs can be opened by a person who may change part of them but not all o
 
 An example that follows point 1 and point 3 today: the pantry **quick edit** dialog. For a household member, its **Stock settings** section still opens, but Consumable, Package Unit and Amount per Consume are read only, with "Only a household owner or manager can change this." at the top of the section. The stock numbers stay editable where the member is a participant or higher, and no setting is ever sent.
 
-**Built (shelf consumable PR B, not yet released):** point 2 in the **Add to shelf** dialog of the consumable shelf filter (design: `docs/features/shelf/2026-12-01-shelf-filter-consumable-design.md`, decision C33). When "Mark as not consumable" would convert the item's stock at a location where the person is only a viewer, that location's row is read only with "You can view this location, but not change it.", and Add is off before any press. The quick edit confirm and the item Info tab dialog follow the same rule (PR E). On a filter shelf's Filters tab a household member sees the Consumable choice turned off, and each radio names the read-only note.
+**Built (shelf consumable PR B, not yet released):** point 2 in the **Add to shelf** dialog of the consumable shelf filter (design: `docs/features/shelf/2026-12-01-shelf-filter-consumable-design.md`, decision C33). When "Mark as not consumable" would convert the item's stock at a location where the person is only a viewer, that location's row is read only with "You can view My Home, but not change it.", and Add is off before any press. The quick edit confirm and the item Info tab dialog follow the same rule (PR E). On a filter shelf's Filters tab a household member sees the Consumable choice turned off, and each radio names the read-only note.
 
 ---
 

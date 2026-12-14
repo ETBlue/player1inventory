@@ -54,11 +54,11 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | deployed (#626, release #632) |
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
-| E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged; released with M1b or after it | ~700 | open (#636; see *As built (PR M2)*) |
-| D2 server | M1b keep rejected suggestions (option A: one pending row per slot), delete forever, remember rejected template proposals (owner decisions 2026-12-13) | `feature/templates-m1b-suggestions-keep` | `origin/develop` | M1 deployed | ~500 | merged (#637, `75dcbf3a`), not deployed |
-| E2 web | M2b "Delete forever", stored template rejections in cloud, a local Dexie store for template rejections with backups | `feature/templates-m2b-suggestions-keep-web` | after M1b is ACTIVE on Railway and M2 merged | M1b deployed, M2 | ~600 | 🔲 not started |
+| E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged; released with M1b or after it | ~700 | deployed (#636, release #638 (merge `7f9224e7`, 2026-12-13); see *As built (PR M2)*) |
+| D2 server | M1b keep rejected suggestions (option A: one pending row per slot), delete forever, remember rejected template proposals (owner decisions 2026-12-13) | `feature/templates-m1b-suggestions-keep` | `origin/develop` | M1 deployed | ~500 | deployed (#637, release #638 (merge `7f9224e7`, 2026-12-13)) |
+| E2 web | M2b "Delete forever", stored template rejections in cloud, a local Dexie store for template rejections with backups | `feature/templates-m2b-suggestions-keep-web` | after M1b is ACTIVE on Railway and M2 merged | M1b deployed, M2 | ~600 | 🚧 PR #641 open (2026-12-13) |
 
-| E or later web | M2c AI and template name suggestions in a dropdown on each entity's name fields (Info tabs, tag type dialog, unit fields), with source and the New mark; reuses `SuggestionList` (owner clarification of #636, 2026-12-13; the v2 dropdown of the Missing names page, commit `af273e84`, is a start) | `feature/templates-m2c-name-field-suggestions` | after #636 is merged (one feature PR at a time) | M2 merged, M1b | ~500 | 🔲 |
+| E or later web | M2c AI and template name suggestions in a dropdown on each entity's name fields (Info tabs, tag type dialog, unit fields), with source and the New mark; reuses `SuggestionList` (owner clarification of #636, 2026-12-13; the v2 dropdown of the Missing names page, commit `af273e84`, is a start) | `feature/templates-m2c-name-dropdown` | after #636 is merged (one feature PR at a time) | M2 merged, M1b | ~500 | open (#639; see *As built (PR M2c)*) |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | deployed (#627, Dexie v26, release #632) |
 | H | N3 Settings › Nutrients and Effects, the item Nutrients tab, suggestions in "Add from template" | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 | 🔲 |
@@ -690,7 +690,9 @@ Design 6.2 to 6.4.
   `pnpm gate:build`). The plan's number is the one you measure, not a doc's.
 - [x] **T1a.2 Split.** `apps/web/src/data/template/` (`vendors.ts`, `tags.ts`,
   `items/<area>.ts`, `index.ts`). Today's 84 items (the plan said 85) keep their keys and names (never change
-  them in place: `catalogNameFillSql()` and Dexie v23 depend on them). New types of design 6.2
+  them in place: `catalogNameFillSql()` and Dexie v23 depend on them). *Changed 2026-12-14
+  (PR T1b, owner): the template may change or remove any row; the fill reads its own frozen
+  copy. Design 6.2 and 6.3.1.* New types of design 6.2
   (`StoreKind`, `VendorLinkKind`, `ShoppingKind`, `fixedVendorKeys`, `nutrients` with
   `source`). `apps/web/src/data/template.ts` becomes a re-export until every reader moves.
 - [x] **T1a.3 Loader.** `lib/templateLoader.ts`: `loadTemplate()` with `import()`. Onboarding
@@ -777,6 +779,14 @@ plan's content task writes the batch; the code PRs do not wait for it.
 ownership check of any new outdoor or hardware store (Q40). Each row names its sources
 (`emergencySources`). The owner answered Q30 to Q41 on 2026-12-11 (addendum section 6). Q35 and Q63: the batch
 sets no fixed 90-day warning and no new `expirationThreshold`.
+
+**The 義美 batch and the health rule** (PR #643, 2026-12-14). 41 items named after 義美
+products and 16 healthy everyday items, each with a source
+([`2026-12-14-imei-name-sources.md`](2026-12-14-imei-name-sources.md)). The owner also
+removed 5 unhealthy items of the first template (donut, castella, pineapple-bun,
+red-bean-bun, frozen-waffles; sports-drink and instant-noodles were removed, then kept by
+the owner) and replaced the v1 frozen-name rule with the content guideline of design 6.3.1.
+The template has 177 items after it.
 
 ## PR T4 — emergency packs (release C or a later web release)
 
@@ -1038,18 +1048,18 @@ the TRIMMED text (the server stores `cleanNameText(text)`).
 
 ## PR M2b — "Delete forever" and remembered template rejections, web (release E2)
 
-Design 9.6. Not started. Needs M1b ACTIVE and M2 merged.
+Design 9.6. Built 2026-12-13 (M1b ACTIVE in release #638, M2 and M2c merged).
 
-- [ ] **M2b.1** Rejected list: "Delete forever" on an AI suggestion (`deleteNameSuggestions`),
+- [x] **M2b.1** Rejected list: "Delete forever" on an AI suggestion (`deleteNameSuggestions`),
   with a confirm; no "deleted after 30 days" line.
-- [ ] **M2b.2** Cloud: Reject on a template proposal calls `rejectNameProposals`; the page
+- [x] **M2b.2** Cloud: Reject on a template proposal calls `rejectNameProposals`; the page
   hides a proposal that `rejectedNameProposals` lists, and lists it under "Rejected" with
   "Restore" (`restoreNameProposals`). `RejectedNameProposals` in `QUERIES_BY_KIND.CATALOG`.
-- [ ] **M2b.3** Local mode: a Dexie store for template rejections (a new version, forward
+- [x] **M2b.3** Local mode: a Dexie store for template rejections (a new version, forward
   only; `apps/web/src/db/CLAUDE.md`), the same hook shape in both modes, cascades with the
   catalog row, and a backup key (export, import with skip and replace, cloud restore through
   a bulk mutation or `rejectNameProposals`).
-- [ ] **M2b.4** Tests on the page and the hooks; E2E `missing-names.spec.ts` (local and
+- [x] **M2b.4** Tests on the page and the hooks; E2E `missing-names.spec.ts` (local and
   cloud) and `a11y.spec.ts`.
 
 **As built (PR M2, 2026-12-13).** Where the code differs from the tasks and the design:
@@ -1068,6 +1078,101 @@ Design 9.6. Not started. Needs M1b ACTIVE and M2 merged.
 | not in the plan | the Waiting / Rejected filter is cloud only: local mode has no stored suggestions |
 | not in the plan | a failed read of the suggestions shows "Could not load the AI suggestions. The template proposals still show." The page itself still works |
 | E2E `mcp-suggestions.spec.ts` "live update in a second tab" | the page is the second tab: the member's agent sends through `/mcp` while the owner's page is open, and the page shows the suggestion with no reload (warm-up first, `stillSameDocument` after) |
+
+**As built (PR M2b, 2026-12-13).** Where the code differs from the tasks, the design or the
+brief:
+
+| The plan, design or brief said | What was built, and why |
+|---|---|
+| M2b.1 "Delete forever on an AI suggestion, with a confirm" | `RejectedSuggestionLine` takes `onDelete`: a `DeleteButton` (`Trash2` + "Delete forever"), the confirm "Delete this suggestion forever?" with the text and "You cannot restore it, and an AI agent may suggest it again." Then "The suggestion was deleted.", or, when the server answers 0 (the row was deleted or is pending again), "Nothing was deleted: …". A failed delete shows `common.deleteFailed` (the `DeleteButton` rule). A member gets no button. `useNameSuggestionWrites().deleteForever(ids)`, 500 per call, reads `NameSuggestions` again |
+| brief: "is Delete forever also needed for a template rejection?" | **No** (the smallest option). Design 9.6 names "Delete forever" for an AI suggestion only, and `restoreNameProposals` already DELETES the rejection row: a second button would do the same thing as Restore |
+| M2b.2 "Cloud: Reject on a template proposal calls `rejectNameProposals`" | both modes (`useNameProposalRejectionWrites().reject`, `hooks/useNameProposalRejections.ts`). Reject on a line sends the AI reject (cloud) and the template reject together (`Promise.allSettled`); "Reject all shown" sends one call of each (500 per call). The line hides at once; a failed template write shows the proposal again with `missingNames.rejectFailed` |
+| M2b.2 "the page hides a proposal that `rejectedNameProposals` lists" | `withoutRejectedProposals` (`lib/missingNames.ts`). The match is the row (a unit line is its item with the unit field), the field, the language and the TRIMMED text, case kept: the server's unique key (`cleanNameText`), not the case-blind rule of `REJECTED_BEFORE`. A rejection of another text does not hide the proposal. **No template proposal shows until the rejections have loaded** (the page shows its spinner, the Info tab dropdown shows the AI option only), so a rejected text never flashes; a failed read shows every proposal, as before M2b |
+| M2b.2 "lists it under Rejected with Restore" | the Waiting / Rejected filter shows in BOTH modes now (it was cloud only in M2). A template row says "From the template · rejected by {name} on {date}" (local, or a gone account: "rejected on {date}"). Restore of a template row: `restoreNameProposals`, then "The template proposal is back in Waiting.", or "Nothing to restore: someone restored it already." when it answers 0 |
+| brief: "Restore can answer 0; the page must say why" | Restore of an AI row that answers 0 says "Not restored: another suggestion for this name is waiting, or the name was filled in the meantime. Approve or reject the waiting one first." The row stays in Rejected |
+| M2b.3 "a Dexie store, a new version" | **Dexie v27**, `nameProposalRejections: 'id, targetId, &[kind+targetId+field+lang+text]'` (`db/nameProposalRejections.ts`): `rejectNameProposalsLocal` skips what the server refuses (a unit field on a non-item, an unknown language, a blank or multi-line text, a row that is gone) and a stored text; `restoreNameProposalsLocal` deletes. No upgrade function; `on('populate')` unchanged |
+| M2b.3 "cascades with the catalog row" | `deleteItem` (names and both units), `deleteTag`, `deleteTagType` (its tags too), `deleteVendor`, `deleteRecipe`, `deleteShelf`, and the tag delete of the local tag conversion (`convertTagsToNutrients`). The three deletes that had a transaction list the new table |
+| M2b.3 "a backup key … cloud restore through a bulk mutation or `rejectNameProposals`" | `nameProposalRejections` (`lib/nameProposalRejectionBackup.ts`): rows `{ kind, targetId, field, lang, text, rejectedAt }`, no id, no person. Local import: skip keeps a stored row, replace and clear write the file's time; a row whose catalog row is missing is skipped. Cloud restore: `rejectNameProposals`, at most 500 per call, after every bulk pass, ONLY for rows whose catalog row is in the file (an id of another household would refuse the whole call with `FORBIDDEN`). No bulk import exists for this model and no server change was made |
+| not in the plan (a gap of #639) | the M2c dropdown on the Info tabs hides a rejected template proposal too: `useNameProposals` reads `useNameProposalRejections` and passes them to `rowNameProposals` |
+| plan notes for M2b | `RejectedNameProposals` is in `QUERIES_BY_KIND.CATALOG` and its comment table |
+| not in the plan: the TW words | owner review of #641 (2026-12-14): 模版 for template (it was 範例 or 範本), 模版提供 for "from the template", 候選詞 for a proposal, 建議用詞 for a name suggestion, no word for "the". Applied to every TW text that uses them, also older ones (the Missing names page, the M2c dropdown, Add from template, onboarding). A second review the same day: 採用 for Approve (it was 核准), 駁回 for Reject (it was 拒絕), and 「<動作>失敗」 for a failed action (it was 「沒有<動作>：」 or 「無法<動作>」), in the name suggestion, template and access token texts. The glossary is in `apps/web/src/i18n/CLAUDE.md`; `locales.test.ts` fails on 範本 or 範例 in `tw.json`, and on 核准 or 拒絕 in a `missingNames` or `common.nameProposals` text. The other 「無法X」 messages of the app are candidates only (not changed) |
+| not in the plan: the third TW review | owner review of #641, third round (2026-12-14). (1) The Add from template counts say "125 items" / 「125 個品項」 and "47 vendors" / 「47 個供應商」, not "sample items" / 「個模版品項」 (the page already says 模版 many times; EN changed too). (2) A template item is 來自模版的品項 and a template vendor 來自模版的供應商 (the keys `onboarding.itemsBrowser.title` and `onboarding.vendorsBrowser.title`, which no screen shows yet; no other TW text named them). (3) The 36 other 「無法X」 failure messages of the app now say 「X失敗」 (for example 儲存失敗，請再試一次。, 「{{name}}」建立失敗，請再試一次。); 無法 for a state, a rule or a result stays (15 texts, for example 所以無法儲存 after a failed read). (4) Declining an ownership offer is 婉拒 (`ownership.decline`, `settings.household.activity.ownershipDeclined`); 被拒絕 for a server refusal stays. Three new guards in `locales.test.ts`: no 模版品項 or 模版供應商 in `tw.json`; no 拒絕 in an `ownership` text; no TW text whose key names an error or a failure starts with 無法 |
+| not in the plan: how the local read works | a Dexie `liveQuery`, not TanStack Query. The read runs inside `useNameProposals`, which the Info forms call, and some forms render with no `QueryClientProvider`: the first full gate failed 102 web tests with "No QueryClient set" (the tag type form stories, the tags page tests). The live query also follows the delete cascades with no key to invalidate |
+
+Known gaps (PR M2b):
+
+| Gap | Why |
+|---|---|
+| a cloud restore writes the restorer as "rejected by" and the restore time as "rejected at" | `rejectNameProposals` takes no time and no person |
+| a cloud restore with `replace` keeps a stored row's time and person | `rejectNameProposals` changes nothing on a stored text |
+| a nutrient or effect rejection is not in a cloud backup, and not listed on the page | the web has no nutrient or effect name line yet (plan PR N3) |
+| "no template proposal before the rejections load" has no test that can fail | the wait is a moment; a test cannot see a flash without a fixed wait |
+
+Tests: `db/nameProposalRejections.test.ts` (10: v27, the writers, the cascades),
+`lib/missingNames.test.ts` (+4), `lib/nameProposals.test.ts` (+1),
+`hooks/useNameProposalRejections.test.tsx` (2, local), `lib/nameProposalRejectionBackup.test.ts`
+(10), `routes/settings/household/names.test.tsx` (+3, local, Dexie read back),
+`names.cloud.test.tsx` (+4, real Apollo), `nameProposals.cloud.test.tsx` (+2),
+`RejectedSuggestionLine.stories.test.tsx` (+1, Delete forever in `Manager`),
+`names.stories.test.tsx` (+2). E2E: `missing-names.spec.ts` (+1, local and cloud),
+`mcp-suggestions.spec.ts` (+1 cloud test; the axe tests also scan a template row and the
+Delete forever confirm), `settings/import-export-local.spec.ts` (+1),
+`settings/import-export-cloud.spec.ts` (+1). Mutations, each red: the six cascades, the
+local dedupe, trim and gone-row skip; Reject not storing the template text; the page and
+the Info tab not hiding a rejected text; the match without the trim; Delete forever and a
+template Restore sending nothing; the Restore-0 message; the Rejected filter cloud only
+again; the local live read keeping only its first answer (2 red); the backup without the clear
+write, the export key, the skip rule, the in-file rule, the cloud call, the unit-field rule;
+`RejectedNameProposals` out of `QUERIES_BY_KIND`. One stayed green on purpose: the hook's
+`text.trim()` in the cloud reject (the page only sends template texts, which have no outer
+spaces, and the server trims too).
+
+## PR M2c — name proposals in a dropdown on each name field, web
+
+Owner clarification of #636 (2026-12-13): "for the form inputs not in the settings > missing
+names page (e.g. in each entry's info tab), render suggestions in dropdown so that the
+suggestions won't take too much space." Web only; no server or schema change.
+
+**As built (PR M2c, 2026-12-13).**
+
+| The plan, design or brief said | What was built, and why |
+|---|---|
+| "each entity's name fields (Info tabs, tag type dialog, unit fields)" | ONE shared field holds every name: `LocalizedNameField`. It takes `proposals` (by language). An input whose language has proposals gets a dropdown under it: the app-language input, or the input in the **Other languages** fold. Covered: the item Info tab (name, package unit, measurement unit), the tag, vendor, recipe and shelf Info tabs, and the tag type edit dialog |
+| the app-language input already has a list (template names, the unit table) | the two hooks (`useTemplateSuggestions`, `useUnitSuggestions`) take `proposals` too and MERGE the app-language ones into their own list: the proposals are the first group, the search rows the second (each with a heading only when both show). The hooks hand the fold languages back as `proposals`, so the spread passes them on to the field. One combobox per input; two lists on one input would fight over the ARIA attributes and the keys |
+| the data | `lib/nameProposals.ts`: `rowNameProposals` runs `missingNames` on a catalog of ONE row (the same match, copy and unit rules as the Missing names page) and `withSuggestions` (PENDING AI suggestions only). AI first, then the template; one option names both when the texts are the same (case and outer spaces ignored). `hooks/useNameProposals.ts` reads `useNameSuggestions('pending', { skip })` and `useTemplate({ load })`; a recipe or shelf never loads the template |
+| "an EMPTY language field" | empty in the STORED row (the form's saved map: `committedNames` on tag and recipe, `saved` on vendor, `savedNames` on shelf), not the text in the input. So the list stays while the person types (the New mark needs that), and goes after a Save that filled the language |
+| "Click or Enter puts it in the field" | `useProposalCombobox` (`components/shared/NameProposals`) on the shared `useSuggestionCombobox`. The list opens on focus and on a click (an Info tab's `autoFocus` input gives no focus event on the first click), on ArrowDown, and while typing; NOT on the `autoFocus` of mount, which would push the page down before the person did anything. A pick fills ONE language (a unit proposal too, unlike a row of the unit table); the page's own Save saves it |
+| the source of each option | `NameProposalOption`: "AI: {name}" ("AI" for a gone account), "Template", or "AI: {name} · Template" (the `missingNames.source.*` texts of the Missing names page) |
+| the New mark | the same rule as the v2 dropdown (`af273e84`): the first key in the input remembers the AI suggestion there was (`id:text`); a different one later is new. Its option gets "New" (`common.nameProposals.newMark`) and a cue under the input (`common.nameProposals.newCue`) that the input names in `aria-describedby`. A pick of the AI option clears it. The typed text stays |
+| members see no dropdown | twice: `useNameProposals({ enabled: canEditCatalog })` (or `!readOnly`) sends no request and gives none, and `LocalizedNameField` ignores `proposals` on a read-only or disabled field |
+| local mode | template proposals only (`useNameSuggestions` gives `[]`) |
+| `applyNames` with `suggestionId`, or the normal Save | **`applyNames`, like Approve** (owner decision 2026-12-13, which reversed the first build: a pick saved by the normal Save left the pending suggestion in the table). `hooks/useNameProposalFills.ts` remembers each AI pick (`ai` or `both`) by field and language; a template pick forgets it. On Save, `plan(maps)` leaves those languages out of the page's own mutation and makes one fill each (`kind`, `targetId`, `field`, `lang`, the trimmed text, `suggestionId`); after the page's mutation worked, `apply(fills)` sends ONE `applyNames`. The server fills the empty language, deletes the slot's pending suggestion, records `NAMES_FILLED` and publishes `CATALOG`. The language is written once: `applyNames` fills only an EMPTY language, so it must run after the page's write, which therefore leaves it out. Exception: when the `names` map would be empty without it (the other name was cleared), the page's write keeps it and no `applyNames` is sent. Rules matched to the Missing names page (`useApproveMissingNames`): an AI pick that the person then edits still sends `suggestionId` with the edited text; an emptied field sends nothing; a `skipped` answer shows the toast `missingNames.filledMeanwhile`; an error shows `showSaveError(err, { catalog: true })`. One Save, one spinner: Save spins until both writes are done. The page's write fails: nothing more is sent, the usual error. The page's write works and `applyNames` fails: one error toast, the other fields stay saved, and the name is an unsaved change again (the form puts its name baseline back to the map it sent), so Save sends it again. The tag type dialog closes on its own write, so a failure there is only the toast. Items: the three fields (`names`, `packageUnitNames`, `measurementUnitNames`) each have their own picks; all go in one `applyNames` |
+| a rejected template proposal | still showed in M2c: rejections were stored only from plan PR M2b. Since M2b the dropdown hides it (see *As built (PR M2b)*) |
+| the branch name `feature/templates-m2c-name-field-suggestions` | `feature/templates-m2c-name-dropdown` (the brief's name) |
+
+Left out, on purpose:
+
+| Place | Why |
+|---|---|
+| the create dialogs (Add Item, New Vendor, New Recipe, Add Shelf, Add Tag, New Tag Type, `AddNameDialog`) | a new row has no stored name, so no language is "missing" |
+| the quick edit and bulk edit dialogs (package unit) | not an entity's Info tab; the brief names the Info tabs, the tag type dialog and the item's unit fields there |
+| the Missing names page | keeps its plain list (owner clarification of #636) |
+| nutrient and effect names | no web field yet (plan PR N3) |
+
+Tests: `lib/nameProposals.test.ts` (9), `hooks/useNameProposalFills.test.tsx` (11), `LocalizedNameField.proposals.test.tsx` (10),
+`LocalizedNameField.stories.test.tsx` (+3), `NameProposals.stories.test.tsx` (5),
+`routes/settings/household/nameProposals.cloud.test.tsx` (8: recipe, vendor, item, member;
+the Save through `applyNames`, an edited pick, a typed name, a failed `applyNames`; real Apollo), the cloud stories `CloudNameProposals` of the item and recipe Info tabs, and
+E2E `mcp-suggestions.spec.ts` (3 more tests, cloud: the live New mark on the item Info tab, a
+pick saved by the page's own Save, read back as `NAMES_FILLED` and as a deleted pending
+suggestion; axe light and dark). Mutations, each red: the pick, the source label, the New
+mark, the read-only rule, the "filled language" rule of `missingNames`, and for the Save:
+a fill without `suggestionId`, no `applyNames` (the pending row stays), and the language
+not left out of the page's write.
+
+A field with proposals is a `combobox`, not a `textbox`: two tests that found an empty name
+field by the role `textbox` had to change (`components/catalogNames.form.test.tsx`, a vendor
+with an EN name only; `e2e/tests/catalog-names.spec.ts`, Tofu's TW fold input).
 
 ## PR L3 — drop `Item.wikidataUrl` from GraphQL (release F)
 
@@ -1250,7 +1355,11 @@ Design 10.11, 10.12.
 - **JSONB is new to this server.** The fakes cannot show how Prisma writes `Json`; only the
   cloud spec of L1.7 can.
 - **The template must not grow the main bundle.** Measure in T1a before and after.
-- **Never change the names of today's 84 template items** (the plan said 85; 84 is the count the tests pin). Since PR T1a the fill reads a frozen copy, `data/catalogNameFillPairs.ts`, and `template.test.ts` checks the v1 name pairs.
+- **Never change the data of a migration.** The one-time name fill reads a frozen copy,
+  `data/catalogNameFillPairs.ts` (since PR T1a), and `catalogNameFill.test.ts` checks it
+  against the migration. The template rows themselves MAY change or go (owner, 2026-12-14,
+  design 6.3.1). Until 2026-12-14 the 84 v1 item names were frozen too, and `template.test.ts`
+  checked the v1 name pairs; that test was removed in PR T1b.
 - **The household pin holds only for queries.** `suggest_names` must not be a GraphQL
   mutation through `runQuery`.
 - **A built-in key is never removed.** Retire it. The frozen key list test catches a removal.

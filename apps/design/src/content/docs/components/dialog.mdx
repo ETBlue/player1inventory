@@ -36,7 +36,7 @@ in the footer.
 
 | Rule | Detail |
 |------|--------|
-| **The way out is on the left.** | The button that leaves without doing the work is first: Cancel, Back, Don't copy. It is `neutral-outline` (`AlertDialogCancel` gives this look). |
+| **The way out is on the left.** | The button that leaves without doing the work is first: Cancel, Nevermind, Don't copy. It is `neutral-outline` (`AlertDialogCancel` gives this look). |
 | **The main action is on the right.** | The button that does the work is last: Create, Save, Update, Apply, Confirm, Delete. It is filled: `primary` (the default), or `destructive` when it deletes or throws data away. |
 | **Other actions sit next to the main action.** | A second action (Discard, Skip, Start fresh) goes between the way out and the main action, as an outline button. Group it with the main action in a `div className="flex gap-2"` when the footer must keep the way out alone on the left (see `UnsavedChangesDialog`). |
 | **A lone Done is on the right.** | When the work is already done and one button only closes the dialog (Done, after a token or an invite link is made), it is filled and on the right. The footer needs `className="justify-end"`: with `justify-between` one button sits on the left. |
@@ -99,8 +99,8 @@ presses Enter by mistake does not delete anything.
 |---------|------|-------|
 | Delete (`DeleteButton`) | Cancel | Delete, `destructive` |
 | Unsaved changes | Cancel | Discard (`destructive-outline`), Save (`primary`) |
-| Cart checkout, Cooking Done | Back | Confirm |
-| Abandon a cart | Back | Confirm, `destructive` |
+| Cart checkout, Cooking Done | Nevermind | Confirm |
+| Abandon a cart | Nevermind | Confirm, `destructive` |
 
 Use a plain `Button`, not `AlertDialogAction`, for a main action that can fail
 and must keep the confirm open: `AlertDialogAction` closes the confirm on click.

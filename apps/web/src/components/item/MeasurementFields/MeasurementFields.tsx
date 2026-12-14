@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useUnitName } from '@/hooks/useDisplayName'
-import type { LocalizedNames } from '@/types'
+import type { NameFieldProposals, NameProposal } from '@/lib/nameProposals'
+import type { LocalizedNames, NameLanguage } from '@/types'
 
 // The measurement settings of an item: the "Track in measurement" switch,
 // Measurement Unit and Amount per Package (template fill form, plan task
@@ -27,6 +28,14 @@ export interface MeasurementFieldsProps {
   // `LocalizedNameField` with unit suggestions; a pick sets the whole map.
   measurementUnitNames: LocalizedNames
   onMeasurementUnitNamesChange: (next: LocalizedNames) => void
+  // The AI and template proposals of the item's empty measurement unit
+  // languages (catalog templates plan PR M2c). Only the item Info tab
+  // passes them.
+  measurementUnitProposals?: NameFieldProposals | undefined
+  // A proposal was picked in the measurement unit field (plan PR M2c)
+  measurementUnitProposalPick?:
+    | ((lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
   // The text of the amount input. `ItemForm` keeps a string or a number.
   amountPerPackage: string | number
   onAmountPerPackageChange: (value: string) => void
@@ -54,6 +63,8 @@ export function MeasurementFields({
   onTargetUnitChange,
   measurementUnitNames,
   onMeasurementUnitNamesChange,
+  measurementUnitProposals,
+  measurementUnitProposalPick,
   amountPerPackage,
   onAmountPerPackageChange,
   measurementUnitError,
@@ -77,6 +88,8 @@ export function MeasurementFields({
     value: measurementUnitNames,
     onChange: onMeasurementUnitNamesChange,
     enabled: !readOnly && measured,
+    proposals: measurementUnitProposals,
+    onProposalPick: measurementUnitProposalPick,
   })
 
   return (

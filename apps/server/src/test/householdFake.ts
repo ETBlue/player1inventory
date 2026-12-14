@@ -156,9 +156,11 @@
 //     location note. The notes come from `contents().locationNotes`; a
 //     `where` that asks `notes` on contents with no `locationNotes` throws.
 //   - `locations: { every: { itemStocks: { none: {} }, inventoryLogs:
-//     { none: {} }, carts: { every: { items: { none: {} } } } } }` — every
-//     location of the household has no stock row, no log, and only empty
-//     carts.
+//     { none: {} }, carts: { every: { items: { none: {} }, description:
+//     null, links: { equals: [] } } } } }` — every location of the household
+//     has no stock row, no log, and only empty carts: no row, no description
+//     and no links (cart description PR 1, design 5.4). The `links` filter is
+//     `{ equals: [] }` and no other shape (`jsonEmptyList` in whereKeys.ts).
 //
 // The rows these keys read live in other fakes. They come from the
 // `contents` option (and the locations from the `locations` option). A
@@ -375,7 +377,18 @@ const HOUSEHOLD_WHERE: WhereSpec = {
           notes: NONE,
           itemStocks: NONE,
           inventoryLogs: NONE,
-          carts: { nested: { every: { nested: { items: NONE } } } },
+          carts: {
+            nested: {
+              every: {
+                nested: {
+                  items: NONE,
+                  // Cart description PR 1 (design 5.4): text a person wrote.
+                  description: 'null',
+                  links: 'jsonEmptyList',
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -729,7 +742,17 @@ export interface HouseholdContents {
   shelves: readonly { householdId: string }[]
   itemStocks: readonly { locationId: string }[]
   inventoryLogs: readonly { locationId: string }[]
-  carts: readonly { id: string; locationId: string }[]
+  /**
+   * `description` and `links` are read by `carts: { every: { description:
+   * null, links: { equals: [] } } }` (cart description PR 1). Absent reads as
+   * NULL and `[]`, the column default, so older fixtures need no change.
+   */
+  carts: readonly {
+    id: string
+    locationId: string
+    description?: string | null
+    links?: readonly unknown[]
+  }[]
   cartItems: readonly { cartId: string }[]
   /**
    * The location notes (notes plan PR 2), read by `locations: { every: {
@@ -904,7 +927,14 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
         const rows = cartEvery.items as Where | undefined
         const ownCarts = c.carts.filter((cart) => cart.locationId === location.id)
         const allEmpty = ownCarts.every(
-          (cart) => !rows || noneOf(rows, c.cartItems, (item) => item.cartId === cart.id),
+          (cart) => {
+            if (rows && !noneOf(rows, c.cartItems, (item) => item.cartId === cart.id)) return false
+            // `description: null`: a row with no key reads as NULL.
+            if (cartEvery.description !== undefined && (cart.description ?? null) !== null) return false
+            // `links: { equals: [] }`: a row with no key has the default `[]`.
+            if (cartEvery.links !== undefined && (cart.links ?? []).length !== 0) return false
+            return true
+          },
         )
         if (!allEmpty) return false
       }

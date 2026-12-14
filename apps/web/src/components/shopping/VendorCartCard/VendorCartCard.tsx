@@ -3,11 +3,9 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardHeader, CardMetadata, CardTitle } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
 
 interface VendorCartCardProps {
   vendorName: string
-  isNoVendor?: boolean
   checkedCount: number
   totalQuantity: number
   availableCount: number
@@ -22,7 +20,6 @@ interface VendorCartCardProps {
 
 export function VendorCartCard({
   vendorName,
-  isNoVendor = false,
   checkedCount,
   totalQuantity,
   availableCount,
@@ -46,9 +43,8 @@ export function VendorCartCard({
     >
       <Store className="h-4 w-4 text-foreground-muted" />
       <CardHeader>
-        <CardTitle className={cn(isNoVendor ? 'normal-case' : 'capitalize')}>
-          {vendorName}
-        </CardTitle>
+        {/* No `capitalize`: vendor names keep their own casing */}
+        <CardTitle>{vendorName}</CardTitle>
         <CardMetadata>
           {[
             t('shopping.cartCard.inVendor', {

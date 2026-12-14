@@ -5,6 +5,8 @@ import {
   ApplyNamesDocument,
   type ApplyNamesMutation,
   type CatalogKind,
+  DeleteNameSuggestionsDocument,
+  type DeleteNameSuggestionsMutation,
   type NameFillInput,
   type NameSuggestionFieldsFragment,
   type NameSuggestionState,
@@ -27,6 +29,7 @@ import { useDataMode } from './useDataMode'
 // | `useNameSuggestionWrites().apply(fills)` | `applyNames` | every ACTIVE query (names change on catalog rows) |
 // | `.reject(ids)` | `rejectNameSuggestions` | `NameSuggestions` |
 // | `.restore(ids)` | `restoreNameSuggestions` | `NameSuggestions` |
+// | `.deleteForever(ids)` (plan PR M2b) | `deleteNameSuggestions` (rejected rows only) | `NameSuggestions` |
 //
 // Every write publishes household-level `CATALOG` to the OTHER tabs, and
 // `NameSuggestions` is in `QUERIES_BY_KIND.CATALOG`. The tab that wrote gets
@@ -55,14 +58,19 @@ function toView(row: NameSuggestionFieldsFragment): NameSuggestionView {
 /**
  * The household's stored suggestions in one state. `cache-and-network` with
  * the usual pair of rules (`hooks/CLAUDE.md`). Local mode: always `[]`.
+ * `skip` (plan PR M2c): no request, and `[]` (a read-only name field on an
+ * Info tab shows no proposals, so it does not ask).
  */
-export function useNameSuggestions(state: NameSuggestionState): {
+export function useNameSuggestions(
+  state: NameSuggestionState,
+  options: { skip?: boolean } = {},
+): {
   data: NameSuggestionView[] | undefined
   isLoading: boolean
   isError: boolean
 } {
   const { mode } = useDataMode()
-  const skip = mode !== 'cloud'
+  const skip = mode !== 'cloud' || options.skip === true
   const cloud = useNameSuggestionsQuery({
     variables: { state },
     skip,
@@ -109,7 +117,10 @@ export function useNameSuggestionWrites(): {
     fills: readonly NameFill[],
   ) => Promise<{ filled: number; skipped: string[] }>
   reject: (ids: readonly string[]) => Promise<number>
+  /** Answers how many were restored: 0 when the slot has a waiting one or the language is filled now. */
   restore: (ids: readonly string[]) => Promise<number>
+  /** Deletes REJECTED suggestions forever. Answers how many were deleted. */
+  deleteForever: (ids: readonly string[]) => Promise<number>
 } {
   const client = useApolloClient()
 
@@ -181,5 +192,24 @@ export function useNameSuggestionWrites(): {
     [client],
   )
 
-  return { apply, reject, restore }
+  const deleteForever = useCallback(
+    async (ids: readonly string[]) => {
+      let count = 0
+      try {
+        for (const part of chunks(ids)) {
+          const result = await client.mutate<DeleteNameSuggestionsMutation>({
+            mutation: DeleteNameSuggestionsDocument,
+            variables: { ids: part },
+          })
+          count += result.data?.deleteNameSuggestions ?? 0
+        }
+      } finally {
+        await refetchAfterWrite(client, ['NameSuggestions'])
+      }
+      return count
+    },
+    [client],
+  )
+
+  return { apply, reject, restore, deleteForever }
 }

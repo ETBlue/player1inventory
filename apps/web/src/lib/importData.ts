@@ -31,6 +31,7 @@ import {
   BulkUpsertTagsDocument,
   BulkUpsertTagTypesDocument,
   BulkUpsertVendorsDocument,
+  type CatalogKind,
   ClearAllDataDocument,
   CreateLocationDocument,
   type CreateLocationMutation,
@@ -59,7 +60,9 @@ import {
   type ItemInput,
   ItemStockIdsAtLocationDocument,
   type ItemStockIdsAtLocationQuery,
+  type NameField,
   RecordImportDocument,
+  RejectNameProposalsDocument,
   ShoppingCartsDocument,
   type ShoppingCartsQuery,
   UpdateRecipeDocument,
@@ -119,6 +122,11 @@ import {
 import type { ExportPayload } from './exportData'
 import type { Language } from './language'
 import { linkImportField, withBackupLinks } from './linkBackup'
+import {
+  clearLocalRejections,
+  cloudRejectionInputs,
+  importLocalRejections,
+} from './nameProposalRejectionBackup'
 import { usableBackupNote } from './noteBackup'
 import {
   checkBackupNutrientData,
@@ -2645,6 +2653,7 @@ export async function importLocalData(
     await db.items.clear()
     await db.locationNotes.clear()
     await clearLocalNutrientData()
+    await clearLocalRejections()
     await db.locations.clear()
 
     // Bulk add all entities in reverse order (parents before children)
@@ -2699,6 +2708,8 @@ export async function importLocalData(
     await importLocalNotes(payload, strategy)
     // After the items: an item nutrient names an item (lib/nutrientBackup.ts)
     await importLocalNutrientData(payload, strategy)
+    // After the catalog rows: a rejection names one (plan PR M2b)
+    await importLocalRejections(payload, strategy)
 
     // Only consumable items can be in a recipe: a link the file holds to a
     // non-consumable item is dropped, not refused (the server skips it too).
@@ -2830,6 +2841,8 @@ export async function importLocalData(
     await importLocalNotes(payload, strategy)
     // After the items: an item nutrient names an item (lib/nutrientBackup.ts)
     await importLocalNutrientData(payload, strategy)
+    // After the catalog rows: a rejection names one (plan PR M2b)
+    await importLocalRejections(payload, strategy)
 
     // Only consumable items can be in a recipe: a link the file holds to a
     // non-consumable item is dropped, not refused (the server skips it too).
@@ -2975,6 +2988,7 @@ export async function importLocalData(
   )
   await importLocalNotes(payload, strategy)
   await importLocalNutrientData(payload, strategy)
+  await importLocalRejections(payload, strategy)
 
   // Only consumable items can be in a recipe: a link the file holds to a
   // non-consumable item is dropped, not refused (the server skips it too).
@@ -3532,6 +3546,42 @@ async function importCloudNutrientData(
   }
 }
 
+/**
+ * The rejected template name proposals of the file (catalog templates plan
+ * PR M2b), after every bulk pass, so their catalog rows exist. There is no
+ * bulk import for this model, so the rows go to `rejectNameProposals`, at
+ * most 500 per call (lib/nameProposalRejectionBackup.ts for the rules). The
+ * server stores a text once, so `skip` and `replace` send the same call. A
+ * resumed import skips the calls its session recorded.
+ */
+async function importCloudRejections(
+  client: ApolloClient,
+  payload: ExportPayload,
+  session: ImportSession,
+): Promise<void> {
+  const inputs = cloudRejectionInputs(
+    payload as unknown as Record<string, unknown>,
+  )
+  for (const [i, batch] of chunk(inputs, REJECTION_BATCH_SIZE).entries()) {
+    const key = `nameProposalRejections:${i}`
+    if (session.completedBatchKeys.has(key)) continue
+    await client.mutate({
+      mutation: RejectNameProposalsDocument,
+      variables: {
+        proposals: batch.map((row) => ({
+          ...row,
+          kind: row.kind as CatalogKind,
+          field: row.field as NameField,
+        })),
+      },
+    })
+    session.completedBatchKeys.add(key)
+  }
+}
+
+/** `rejectNameProposals` takes at most this many (`TOO_MANY_PROPOSALS`). */
+const REJECTION_BATCH_SIZE = 500
+
 function bulkCreate(args: BatchedBulkArgs): Promise<number> {
   return runBulkBatches(args, 'create')
 }
@@ -4061,6 +4111,7 @@ export async function importCloudData(
         totalBatches: computeTotalBatches(payload),
       })
       await importCloudNutrientData(client, payload, 'create', session)
+      await importCloudRejections(client, payload, session)
       await deleteHomeIfUnused(client, payload, home)
       await recordImport(client, countRowsSent(payload))
       await resetStoreAfterImport(client)
@@ -4179,6 +4230,7 @@ export async function importCloudData(
       }
 
       await importCloudNutrientData(client, payload, 'create', session)
+      await importCloudRejections(client, payload, session)
       const switchTo = await showAfter()
       await recordImport(client, countRowsSent(toCreate))
       await resetStoreAfterImport(client)
@@ -4211,6 +4263,7 @@ export async function importCloudData(
       totalBatches,
     })
     await importCloudNutrientData(client, payload, 'upsert', session)
+    await importCloudRejections(client, payload, session)
     const switchTo = await showAfter()
     await recordImport(client, countRowsSent(toCreate, toUpsert))
     await resetStoreAfterImport(client)

@@ -22,15 +22,22 @@
 // The list is the shared `SuggestionList` (the same combobox and popover as
 // the unit list). How to use it: spread the returned props on the field:
 // `<LocalizedNameField … {...useTemplateSuggestions({ kind, value, onChange, onPick })} />`.
+//
+// `proposals` (catalog templates plan PR M2c): the AI and template
+// proposals of the row's empty languages (`useNameProposals`). The ones for
+// the APP language join this list, as its first group, and the list opens
+// on focus while it has any (`useProposalCombobox`). The rest (the fold
+// languages) come back as `proposals`, so the spread passes them on to the
+// field. A pick of a proposal puts its text in the app-language input only;
+// it is not a template fill.
 import { type KeyboardEventHandler, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  type SuggestionCombobox,
-  useSuggestionCombobox,
-} from '@/components/shared/SuggestionList'
+import { useProposalCombobox } from '@/components/shared/NameProposals'
+import type { SuggestionCombobox } from '@/components/shared/SuggestionList'
 import { useCommittedText } from '@/hooks/useCommittedText'
 import { useAppLanguage } from '@/hooks/useDisplayName'
-import { nameFieldText } from '@/lib/nameField'
+import { nameFieldText, withNameFieldText } from '@/lib/nameField'
+import type { NameFieldProposals, NameProposal } from '@/lib/nameProposals'
 import { useTemplate } from '@/lib/templateLoader'
 import {
   suggest,
@@ -38,7 +45,7 @@ import {
   type TemplateKind,
   type TemplateSuggestion,
 } from '@/lib/templateSuggestions'
-import type { LocalizedNames } from '@/types'
+import type { LocalizedNames, NameLanguage } from '@/types'
 
 export interface UseTemplateSuggestionsOptions<K extends TemplateKind> {
   /** Which template rows to suggest: the field's own kind only */
@@ -56,12 +63,26 @@ export interface UseTemplateSuggestionsOptions<K extends TemplateKind> {
   enabled?: boolean
   /** The caller's own key handler (a create dialog saves on Enter) */
   onKeyDown?: KeyboardEventHandler<HTMLInputElement> | undefined
+  /** The proposals of the row's empty languages (plan PR M2c) */
+  proposals?: NameFieldProposals | undefined
+  /** The field's `inputClassName`, for the proposal texts */
+  textClassName?: string | undefined
+  /** A proposal was picked (plan PR M2c, `useNameProposalFills`) */
+  onProposalPick?:
+    | ((lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
 }
 
 export interface TemplateSuggestionsFieldProps {
   onChange: (next: LocalizedNames) => void
   inputProps: SuggestionCombobox['inputProps']
   suggestions: SuggestionCombobox['suggestions']
+  /** The proposals of the fold languages, for the field (plan PR M2c) */
+  proposals: NameFieldProposals | undefined
+  /** Passed on to the field, for the picks in the fold */
+  onProposalPick:
+    | ((lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
 }
 
 /**
@@ -75,6 +96,9 @@ export function useTemplateSuggestions<K extends TemplateKind>({
   onPick,
   enabled = true,
   onKeyDown,
+  proposals,
+  textClassName,
+  onProposalPick,
 }: UseTemplateSuggestionsOptions<K>): TemplateSuggestionsFieldProps {
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -93,25 +117,47 @@ export function useTemplateSuggestions<K extends TemplateKind>({
     [kind, committed, template],
   )
 
-  const combobox = useSuggestionCombobox<TemplateSuggestion<K>>({
-    rows,
-    enabled: enabled && onPick !== undefined,
-    label: t('common.templateSuggestions'),
-    rowKey: (entry) => entry.key,
-    renderRow: (entry) => suggestionText(entry.names, language),
-    // The hook does not change the field: the caller fills its form
-    onPick: (entry) => onPick?.(entry),
+  const combobox = useProposalCombobox<TemplateSuggestion<K>>({
+    proposals: proposals?.[language],
+    language,
+    enabled,
+    onPickProposal: (picked, proposal) => {
+      onChange(withNameFieldText(value, language, picked))
+      onProposalPick?.(language, proposal)
+    },
+    textClassName,
+    search: {
+      rows,
+      enabled: enabled && onPick !== undefined,
+      label: t('common.templateSuggestions'),
+      rowKey: (entry) => entry.key,
+      renderRow: (entry) => suggestionText(entry.names, language),
+      // The hook does not change the field: the caller fills its form
+      onPick: (entry) => onPick?.(entry),
+    },
     onKeyDown,
   })
+
+  // The app language is handled here; the field gets the rest
+  const foldProposals = useMemo(() => {
+    if (!proposals) return undefined
+    const { [language]: _app, ...rest } = proposals
+    return rest
+  }, [proposals, language])
 
   return {
     onChange: (next) => {
       // Only typing in the app-language input opens the list. A change in
       // the fold leaves it as it is.
-      if (nameFieldText(next, language) !== text) combobox.open()
+      if (nameFieldText(next, language) !== text) {
+        combobox.typed()
+        combobox.open()
+      }
       onChange(next)
     },
     inputProps: { ...combobox.inputProps, ...compositionProps },
     suggestions: combobox.suggestions,
+    proposals: foldProposals,
+    onProposalPick,
   }
 }

@@ -298,7 +298,8 @@ export interface CartItemQueryRow {
 
 /** The carts and cart rows as `documents.ts` selects them. */
 export interface CartsQueryResult {
-  allCarts: { id: string }[]
+  /** `description` and `links` are optional for small test fixtures; the query selects both. */
+  allCarts: { id: string; description?: string | null; links?: LinkQueryRow[] | null }[]
   allCartItems: CartItemQueryRow[]
 }
 

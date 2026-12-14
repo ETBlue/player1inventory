@@ -124,6 +124,12 @@ input InventoryLogInput {
 input ShoppingCartInput {
   id: ID!
   lastPurchasedAt: String
+  # Optional (cart description design 2026-12-14, 5.6). Absent keeps the stored
+  # text or list on upsert. A broken link is DROPPED. A description over 1000
+  # characters refuses the whole batch. Both are ignored for a `...:no-vendor`
+  # cart (decision Q1).
+  description: String
+  links: [LinkInput!]
 }
 
 input CartItemInput {

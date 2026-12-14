@@ -33,7 +33,6 @@ export const EmptyCart: Story = {
 export const NoVendorCard: Story = {
   args: {
     vendorName: 'No vendor',
-    isNoVendor: true,
     checkedCount: 1,
     totalQuantity: 2,
     availableCount: 4,

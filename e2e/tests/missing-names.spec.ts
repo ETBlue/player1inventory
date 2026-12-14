@@ -31,6 +31,10 @@ import { makeGql } from '../utils/cloud'
 //   (owner answer Q10: both directions).
 // - The member test: a household member sees the proposal as text, with no
 //   field and no button (cloud only: local mode has no roles).
+// - Reject (plan PR M2b): the rejection is read back from the backend
+//   (IndexedDB `nameProposalRejections`, Dexie v27, in local;
+//   `rejectedNameProposals` in cloud), and a page load must not show the
+//   proposal again. Restore deletes it, and the proposal comes back.
 
 const HOME = 'HOME'
 const MILK = 'aaaaaaaa-0a0e-0000-0000-000000000001'
@@ -49,6 +53,27 @@ const FIXTURE: Fixture = {
   stocks: [],
   shelves: [],
   recipes: [],
+}
+
+const REJECTED_PROPOSALS = `query {
+  rejectedNameProposals { targetId field lang text }
+}`
+
+/** The stored rejected template proposals, read from the backend. */
+async function readRejections(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+): Promise<string[]> {
+  const rows: Record<string, unknown>[] =
+    baseURL === CLOUD_WEB_URL
+      ? (
+          await makeGql(request)<{
+            rejectedNameProposals: Record<string, unknown>[]
+          }>(REJECTED_PROPOSALS)
+        ).rejectedNameProposals
+      : await readRows(page, 'nameProposalRejections')
+  return rows.map((r) => `${r.targetId}:${r.field}:${r.lang}:${r.text}`)
 }
 
 const ITEM_NAMES = `query ($id: ID!) {
@@ -170,6 +195,51 @@ test('user can approve a missing EN name from the template', async ({
   await expect
     .poll(() => readNames(page, request, baseURL, SOY))
     .toEqual({ en: 'Soy Milk', tw: '豆漿' })
+})
+
+test('user can reject a template proposal for good, and restore it', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given Milk with the template proposal 牛奶
+  await seed(page, request, baseURL)
+  await page.goto('/settings/household/names')
+  const field = page.getByLabel('TW name of Milk', { exact: true })
+  await expect(field).toHaveValue('牛奶')
+
+  // When the user rejects it
+  await page
+    .getByRole('button', {
+      name: 'Reject the proposal for the TW name of Milk',
+    })
+    .click()
+
+  // Then the backend stores the rejection
+  await expect
+    .poll(() => readRejections(page, request, baseURL))
+    .toEqual([`${MILK}:names:tw:牛奶`])
+
+  // And after a new page load the proposal is still gone (豆漿's shows)
+  await page.reload()
+  await expect(page.getByLabel('EN name of 豆漿', { exact: true })).toHaveValue(
+    'Soy Milk',
+  )
+  await expect(field).toHaveValue('')
+
+  // When the user restores it from the Rejected list
+  await page.getByRole('button', { name: 'Rejected', exact: true }).click()
+  await expect(page.getByText(/From the template/)).toBeVisible()
+  await page
+    .getByRole('button', {
+      name: 'Restore the template proposal for the TW name of Milk',
+    })
+    .click()
+
+  // Then the backend holds no rejection, and Waiting proposes 牛奶 again
+  await expect.poll(() => readRejections(page, request, baseURL)).toEqual([])
+  await page.getByRole('button', { name: 'Waiting', exact: true }).click()
+  await expect(field).toHaveValue('牛奶')
 })
 
 test('user sees the number of missing names in the household sidebar', async ({

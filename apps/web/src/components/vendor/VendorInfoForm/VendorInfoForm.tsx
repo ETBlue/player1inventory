@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
 import { LinksField } from '@/components/shared/LinksField'
@@ -11,6 +11,8 @@ import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { Button } from '@/components/ui/button'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useNameProposalFills } from '@/hooks/useNameProposalFills'
+import { useNameProposals } from '@/hooks/useNameProposals'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
@@ -18,6 +20,7 @@ import {
 import { rowNames } from '@/lib/catalogNameRows'
 import { linksForSave, linksHaveError, sameLinks } from '@/lib/linkField'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
+import { showSaveError } from '@/lib/saveError'
 import {
   type Link,
   type LocalizedNames,
@@ -111,12 +114,31 @@ export function VendorInfoForm({
     saved,
     createForm: false,
   })
+  // The AI and template proposals of the vendor's empty languages, from
+  // the SAVED map (catalog templates plan PR M2c). Not for a member
+  const proposalRow = useMemo(
+    () => ({ id: vendor.id, names: saved }),
+    [vendor.id, saved],
+  )
+  const nameProposals = useNameProposals({
+    kind: 'vendor',
+    row: proposalRow,
+    enabled: !readOnly,
+  })
+  // A picked AI suggestion is saved through `applyNames` (plan PR M2c)
+  const proposalFills = useNameProposalFills({
+    kind: 'vendor',
+    targetId: vendor.id,
+  })
   const nameSuggestions = useTemplateSuggestions({
     kind: 'vendor',
     value: names,
     onChange: setNames,
     onPick: templateSuggestions ? fill.onPick : undefined,
     enabled: !readOnly,
+    // A vendor name keeps its casing (the Name Display Convention)
+    proposals: nameProposals.names,
+    onProposalPick: proposalFills.onPick('names'),
   })
 
   // Every language counts, so a change in the fold alone is unsaved too
@@ -171,12 +193,13 @@ export function VendorInfoForm({
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
     const trimmed = normaliseNames(names)
+    const plan = proposalFills.plan({ names: trimmed })
     const previous = saved
     const descriptionSave = description.beginSave()
     const previousLinks = savedLinks
     const linksToSave = linksForSave(links, 'vendor')
     const result = onSave({
-      ...nameSave(names, language),
+      ...nameSave(plan.maps.names, language),
       ...descriptionSave.patch,
       ...(linksChanged ? { links: linksToSave } : {}),
     })
@@ -188,14 +211,26 @@ export function VendorInfoForm({
     setSaving(true)
     try {
       await result
-      // The fill ends here, also when the Save kept the name (design T4)
-      fill.forget()
-      return true
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
       setSaved(previous)
       setSavedLinks(previousLinks)
       descriptionSave.revert()
+      setSaving(false)
+      return false
+    }
+    try {
+      // A picked AI suggestion is written by `applyNames`, as Approve on
+      // the Missing names page writes it (plan PR M2c). It runs after the
+      // page's own write, which left that language out. A failure puts the
+      // name baseline back, so the name is unsaved again
+      await proposalFills.apply(plan.fills)
+      // The fill ends here, also when the Save kept the name (design T4)
+      fill.forget()
+      return true
+    } catch (err) {
+      showSaveError(err, { catalog: true })
+      setSaved(plan.maps.names)
       return false
     } finally {
       setSaving(false)

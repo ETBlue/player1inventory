@@ -15,6 +15,7 @@ import type {
   InventoryLogsQuery,
   LocationNotesQuery,
   NutrientsQuery,
+  RejectedNameProposalsQuery,
   ShoppingCartsQuery,
 } from '@/generated/graphql'
 import {
@@ -32,6 +33,7 @@ import {
   InventoryLogsDocument,
   LocationNotesDocument,
   NutrientsDocument,
+  RejectedNameProposalsDocument,
   ShoppingCartsDocument,
 } from '@/generated/graphql'
 import { noteTargetKey } from '@/types'
@@ -51,6 +53,10 @@ import {
   toTagTypeInput,
   toVendorInput,
 } from './importData'
+import {
+  cloudRejectionBackup,
+  localRejectionBackup,
+} from './nameProposalRejectionBackup'
 import { cloudNutrientBackup, localNutrientBackup } from './nutrientBackup'
 
 export interface ExportPayload {
@@ -100,6 +106,11 @@ export interface ExportPayload {
   effects?: unknown[]
   nutrientEffects?: unknown[]
   itemNutrients?: unknown[]
+  // Rejected template name proposals (catalog templates plan PR M2b):
+  // `{ kind, targetId, field, lang, text, rejectedAt }`. Row rules:
+  // lib/nameProposalRejectionBackup.ts. Optional: a file from before has
+  // none, and an import keeps the stored rows. `version` stays 1.
+  nameProposalRejections?: unknown[]
 }
 
 /** One note as the backup file stores it. */
@@ -268,6 +279,7 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
     db.locationNotes.toArray(),
   ])
   const nutrientData = await localNutrientBackup()
+  const nameProposalRejections = await localRejectionBackup()
 
   // Permanent carts (v13+): every cart is exported. Scope cartItems to existing
   // carts so orphaned items (cartId pointing at a deleted cart) are dropped.
@@ -300,6 +312,7 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
       }),
     ),
     ...nutrientData,
+    nameProposalRejections,
   })
 }
 
@@ -340,6 +353,7 @@ export async function fetchCloudPayload(
     nutrientsResult,
     effectsResult,
     itemNutrientsResult,
+    rejectionsResult,
   ] = await Promise.all([
     client.query<GetItemsQuery>({ query: GetItemsDocument, fetchPolicy }),
     client.query<GetTagsQuery>({ query: GetTagsDocument, fetchPolicy }),
@@ -380,6 +394,11 @@ export async function fetchCloudPayload(
     client.query<EffectsQuery>({ query: EffectsDocument, fetchPolicy }),
     client.query<AllItemNutrientsQuery>({
       query: AllItemNutrientsDocument,
+      fetchPolicy,
+    }),
+    // Rejected template name proposals (catalog templates plan PR M2b)
+    client.query<RejectedNameProposalsQuery>({
+      query: RejectedNameProposalsDocument,
       fetchPolicy,
     }),
   ])
@@ -467,6 +486,9 @@ export async function fetchCloudPayload(
       nutrientsResult.data?.nutrients ?? [],
       effectsResult.data?.effects ?? [],
       itemNutrientsResult.data?.items ?? [],
+    ),
+    nameProposalRejections: cloudRejectionBackup(
+      rejectionsResult.data?.rejectedNameProposals ?? [],
     ),
   })
 

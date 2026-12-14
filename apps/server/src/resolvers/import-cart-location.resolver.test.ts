@@ -445,3 +445,134 @@ describe('bulkUpsertShoppingCarts — the location comes from the cart id', () =
     ).toEqual(stored)
   })
 })
+
+// ─── The description and the links of a vendor cart (cart description plan, task 1.5) ───
+
+const CART_FIELDS = (mutation: string) => `
+  mutation ($carts: [ShoppingCartInput!]!) {
+    ${mutation}(carts: $carts) { id }
+  }
+`
+const CREATE_TEXT = CART_FIELDS('bulkCreateShoppingCarts')
+const UPSERT_TEXT = CART_FIELDS('bulkUpsertShoppingCarts')
+const storedCart = (id: string) => mockPrisma.$shoppingFake.state.carts.find((c) => c.id === id)
+
+const VENDOR_CART = `${LOC_OTHER}:${VENDOR}`
+const NO_VENDOR_CART = `${LOC_OTHER}:no-vendor`
+const GOOD_LINK = { url: 'https://example.com/list', kind: 'website' }
+const BAD_LINK = { url: 'http://not-https.example.com', kind: 'website' }
+const LONG_TEXT = 'x'.repeat(1001)
+
+describe('cart imports: description and links', () => {
+  it('user importing a cart gets its cleaned description and its links stored', async () => {
+    // Given a cart row with a messy description and one good link
+    const row = { id: VENDOR_CART, description: '  Buy ripe fruit \r\n', links: [GOOD_LINK] }
+
+    // When it is created
+    const result = await exec(CREATE_TEXT, [row])
+
+    // Then the cleaned text and the link are stored
+    expect(result.errors).toBeUndefined()
+    expect(storedCart(VENDOR_CART)?.description).toBe('Buy ripe fruit')
+    expect(storedCart(VENDOR_CART)?.links).toHaveLength(1)
+  })
+
+  for (const [name, query] of [
+    ['create', CREATE_TEXT],
+    ['upsert', UPSERT_TEXT],
+  ] as const) {
+    it(`${name}: a broken link is dropped and the row is still written`, async () => {
+      // Given one good and one broken link
+      const row = { id: VENDOR_CART, links: [GOOD_LINK, BAD_LINK] }
+
+      // When the import runs
+      const result = await exec(query, [row])
+
+      // Then the broken one is dropped, the row is written
+      expect(result.errors).toBeUndefined()
+      expect(storedCart(VENDOR_CART)?.links).toHaveLength(1)
+    })
+
+    it(`${name}: a description over 1000 characters refuses the whole batch`, async () => {
+      // Given a good cart and a cart with a long description
+      const rows = [
+        { id: `${LOC_OTHER}:vendor_a`, description: 'Fine' },
+        { id: `${LOC_OTHER}:vendor_b`, description: LONG_TEXT },
+      ]
+
+      // When the import runs
+      const result = await exec(query, rows)
+
+      // Then it is refused and no row was written
+      expect(result.errors?.[0]?.extensions).toMatchObject({ code: 'BAD_USER_INPUT', reason: 'TEXT_TOO_LONG' })
+      expect(mockPrisma.$shoppingFake.state.carts).toHaveLength(0)
+    })
+
+    it(`${name}: a no-vendor cart's description and links are ignored, even a long text or a broken link`, async () => {
+      // Given a no-vendor cart with a text that a vendor cart would be refused for
+      const row = { id: NO_VENDOR_CART, description: LONG_TEXT, links: [BAD_LINK] }
+
+      // When the import runs
+      const result = await exec(query, [row])
+
+      // Then it is written, with no text and no links
+      expect(result.errors).toBeUndefined()
+      expect(storedCart(NO_VENDOR_CART)).toBeDefined()
+      expect(storedCart(NO_VENDOR_CART)?.description ?? null).toBeNull()
+      expect(storedCart(NO_VENDOR_CART)?.links ?? []).toEqual([])
+    })
+  }
+
+  describe('upsert of a stored cart', () => {
+    beforeEach(() => {
+      mockPrisma.$shoppingFake.reset(
+        [],
+        [{ id: VENDOR_CART, locationId: LOC_OTHER, lastPurchasedAt: null, description: 'Stored', links: [GOOD_LINK] }],
+      )
+    })
+
+    it('a row with no description and no links keeps the stored ones (an old backup)', async () => {
+      // When the row has only the date
+      const result = await exec(UPSERT_TEXT, [{ id: VENDOR_CART, lastPurchasedAt: '2026-03-01T00:00:00.000Z' }])
+
+      // Then the text and the links stay
+      expect(result.errors).toBeUndefined()
+      expect(storedCart(VENDOR_CART)?.description).toBe('Stored')
+      expect(storedCart(VENDOR_CART)?.links).toEqual([GOOD_LINK])
+    })
+
+    it('null links keep the stored links', async () => {
+      const result = await exec(UPSERT_TEXT, [{ id: VENDOR_CART, links: null }])
+
+      expect(result.errors).toBeUndefined()
+      expect(storedCart(VENDOR_CART)?.links).toEqual([GOOD_LINK])
+    })
+
+    it('description "" clears the stored text and links [] clears the links', async () => {
+      const result = await exec(UPSERT_TEXT, [{ id: VENDOR_CART, description: '', links: [] }])
+
+      expect(result.errors).toBeUndefined()
+      expect(storedCart(VENDOR_CART)?.description).toBeNull()
+      expect(storedCart(VENDOR_CART)?.links).toEqual([])
+    })
+
+    it('a new description replaces the stored one', async () => {
+      const result = await exec(UPSERT_TEXT, [{ id: VENDOR_CART, description: 'New text' }])
+
+      expect(result.errors).toBeUndefined()
+      expect(storedCart(VENDOR_CART)?.description).toBe('New text')
+    })
+  })
+
+  it('create: an existing cart is skipped and keeps its description', async () => {
+    mockPrisma.$shoppingFake.reset(
+      [],
+      [{ id: VENDOR_CART, locationId: LOC_OTHER, lastPurchasedAt: null, description: 'Stored', links: [] }],
+    )
+
+    const result = await exec(CREATE_TEXT, [{ id: VENDOR_CART, description: 'New text' }])
+
+    expect(result.errors).toBeUndefined()
+    expect(storedCart(VENDOR_CART)?.description).toBe('Stored')
+  })
+})

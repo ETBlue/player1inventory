@@ -11,6 +11,11 @@ import { db } from '@/db'
 import { createItem, createLocation, upsertItemStock } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
+import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
+import {
+  milkItemPageMocks,
+  suggestionPageMocks,
+} from '@/test/nameSuggestionFixtures'
 
 const meta = {
   title: 'Pages/Item/Info',
@@ -266,4 +271,18 @@ export const WithGlobalStockSettings: Story = {
 
 export const StockedInThreeLocations: Story = {
   render: () => <StockedInThreeLocationsStory />,
+}
+
+// Cloud, a manager, Milk with no TW name (catalog templates plan PR M2c):
+// the TW input in the Other languages fold lists Bea's AI suggestion
+// (鮮奶) and the template proposal (牛奶) when it is clicked
+export const CloudNameProposals: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <CloudRolePage
+      path="/items/item-names-milk"
+      householdRole="manager"
+      mocks={[...suggestionPageMocks(), ...milkItemPageMocks()]}
+    />
+  ),
 }

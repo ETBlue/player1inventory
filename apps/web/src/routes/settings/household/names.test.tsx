@@ -20,6 +20,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
+import { rejectNameProposalsLocal } from '@/db/nameProposalRejections'
 import { createItem, createRecipe, createVendor } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
@@ -57,6 +58,7 @@ beforeEach(async () => {
     db.vendors.clear(),
     db.recipes.clear(),
     db.shelves.clear(),
+    db.nameProposalRejections.clear(),
   ])
   sessionStorage.clear()
   const milk = await createItem({ names: { en: 'Milk' }, tagIds: [] })
@@ -75,7 +77,7 @@ afterEach(() => {
   resetRole()
 })
 
-function renderPage() {
+function renderPage(): () => void {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -86,13 +88,14 @@ function renderPage() {
     }),
     context: { queryClient },
   })
-  render(
+  const { unmount } = render(
     <ApolloProvider client={noopApolloClient}>
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
     </ApolloProvider>,
   )
+  return unmount
 }
 
 async function findField(name: string) {
@@ -200,6 +203,110 @@ describe('the Missing names page', APP_TEST_TIMEOUT, () => {
       screen.getByRole('button', { name: 'Approve the TW name of Costco' }),
     ).toBeDisabled()
     expect((await db.vendors.get(ids.costco))?.names).toEqual({ en: 'Costco' })
+  })
+
+  it('user can reject a template proposal, and it stays rejected when the page opens again', async () => {
+    // Given Costco with the template proposal 好市多
+    const user = userEvent.setup()
+    const unmount = renderPage()
+    await findField('TW name of Costco')
+    expect(screen.getByText('好市多')).toBeInTheDocument()
+
+    // When the user rejects it
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Reject the proposal for the TW name of Costco',
+      }),
+    )
+
+    // Then the rejection is stored (Dexie v27, plan PR M2b)
+    await waitFor(async () =>
+      expect(
+        (await db.nameProposalRejections.toArray()).map((r) => [
+          r.kind,
+          r.targetId,
+          r.field,
+          r.lang,
+          r.text,
+        ]),
+      ).toEqual([['vendor', ids.costco, 'names', 'tw', '好市多']]),
+    )
+
+    // And when the page opens again, the proposal is still gone
+    unmount()
+    renderPage()
+    const field = await findField('TW name of Costco')
+    // (the Milk proposal shows, so the page has loaded its proposals)
+    expect(await screen.findByText('牛奶')).toBeInTheDocument()
+    expect(field).toHaveValue('')
+    expect(screen.queryByText('好市多')).toBeNull()
+  })
+
+  it('user can restore a rejected template proposal from the Rejected list', async () => {
+    // Given the Costco proposal was rejected before
+    await rejectNameProposalsLocal([
+      {
+        kind: 'vendor',
+        targetId: ids.costco,
+        field: 'names',
+        lang: 'tw',
+        text: '好市多',
+      },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    await findField('TW name of Costco')
+
+    // When the user opens Rejected
+    await user.click(screen.getByRole('button', { name: 'Rejected' }))
+
+    // Then the template proposal is listed with its source
+    expect(await screen.findByText('好市多')).toBeInTheDocument()
+    expect(screen.getByText(/From the template/)).toBeInTheDocument()
+    // And an AI suggestion's "Delete forever" is not offered for it
+    expect(screen.queryByRole('button', { name: /Delete forever/ })).toBeNull()
+
+    // When the user restores it
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Restore the template proposal for the TW name of Costco',
+      }),
+    )
+
+    // Then the row is deleted, and Waiting proposes it again
+    expect(
+      await screen.findByText('The template proposal is back in Waiting.'),
+    ).toBeInTheDocument()
+    expect(await db.nameProposalRejections.count()).toBe(0)
+    await user.click(screen.getByRole('button', { name: 'Waiting' }))
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('TW name of Costco', { selector: 'input' }),
+      ).toHaveValue('好市多'),
+    )
+  })
+
+  it('user can reject all shown proposals, and each one is stored', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await findField('TW name of Milk')
+
+    await user.click(screen.getByRole('button', { name: 'Reject all shown' }))
+
+    // One row per line: the unit row is kind item, field packageUnitNames
+    await waitFor(async () =>
+      expect(
+        (await db.nameProposalRejections.toArray())
+          .map((r) => `${r.kind}:${r.field}:${r.lang}:${r.text}`)
+          .sort(),
+      ).toEqual(
+        [
+          'item:names:tw:牛奶',
+          'item:packageUnitNames:tw:瓶',
+          'vendor:names:tw:好市多',
+        ].sort(),
+      ),
+    )
   })
 
   it('user can filter by language', async () => {

@@ -91,14 +91,14 @@ describe('Add from template page', () => {
       ).not.toBeChecked()
 
       // PX Mart starts ticked: the household has it
-      await user.click(screen.getByRole('button', { name: /sample vendors/i }))
+      await user.click(screen.getByRole('button', { name: /^\d+ vendors/i }))
       expect(
         await screen.findByRole('checkbox', { name: 'Remove PX Mart' }),
       ).toBeChecked()
       await user.click(screen.getByRole('button', { name: 'Back' }))
 
       // Milk shows "Already added" and cannot be picked; rice can
-      await user.click(screen.getByRole('button', { name: /sample items/i }))
+      await user.click(screen.getByRole('button', { name: /^\d+ items/i }))
       expect(
         await screen.findByRole('checkbox', { name: 'Add Milk' }),
       ).toBeDisabled()

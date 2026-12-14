@@ -1253,6 +1253,32 @@ async function importLocationNotes(
   return results
 }
 
+/**
+ * The `description` and `links` part of the Prisma `data` of one imported cart
+ * (cart description design 2026-12-14, 5.6).
+ *
+ * A "no vendor" cart has no text: its `description` and `links` are ignored,
+ * not refused, even when the text is too long or a link is broken (decision
+ * Q1). The vendor part of the id is read with `parseCartId`, which gives
+ * `null` for `no-vendor`.
+ *
+ * Call it for EVERY row before the first write. A description over 1000
+ * characters throws `TEXT_TOO_LONG` and refuses the whole batch. A broken link
+ * is dropped (`forImport`) and the row is written. A key the row does not
+ * send gives no key, so an upsert keeps the stored value.
+ */
+function cartTextForWrite(cart: {
+  id: string
+  description?: string | null
+  links?: Parameters<typeof linksForWrite>[0]['links']
+}) {
+  if (parseCartId(cart.id).vendorId === null) return {}
+  return {
+    ...descriptionForWrite({ description: cart.description }),
+    ...linksForWrite({ links: cart.links }, { entity: 'cart', forImport: true }),
+  }
+}
+
 // ── Households H3a, task 3.7: the catalog part only ──
 //
 // The six catalog models (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`,
@@ -1771,6 +1797,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // replaces read a stranger's cart as "already exists" and SILENTLY
       // DROPPED the caller's own cart — no error, no count.
       const ownIds = await requireOwnRowIdsOrUnclaimed(ctx, 'cart', carts, householdId)
+      // The text of every row BEFORE the first write: one description over
+      // 1000 characters refuses the whole batch and nothing is written.
+      const textData = new Map(carts.map((c) => [c, cartTextForWrite(c)]))
       const results: Cart[] = []
       // ── THE LIVE EVENT (households H3c-1, task C.4) ──
       //
@@ -1796,6 +1825,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             data: {
               id,
               lastPurchasedAt: lastPurchasedAt ? new Date(lastPurchasedAt as string) : undefined,
+              ...textData.get(cart),
               // The location named by the cart's OWN id since PR 3b
               // (`${locationId}:${vendorId}`), verified above.
               locationId: locationIdFor(id),
@@ -2368,6 +2398,8 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // `userId` inside `update` OVERWROTE another account's cart and took
       // ownership of it.
       await requireOwnRowIdsOrUnclaimed(ctx, 'cart', carts, householdId)
+      // The text of every row BEFORE the first write (see bulkCreateShoppingCarts).
+      const textData = new Map(carts.map((c) => [c, cartTextForWrite(c)]))
       const results: Cart[] = []
       const touched: ChangedLocation[] = []
       try {
@@ -2378,6 +2410,8 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           // accident. Keep it that way: see the comment on `create` below.
           const data = {
             lastPurchasedAt: lastPurchasedAt ? new Date(lastPurchasedAt as string) : undefined,
+            // Only the keys the row sends: absent keeps the stored value.
+            ...textData.get(cart),
           }
           const upserted = await prisma.cart.upsert({
             where: { id },

@@ -4,8 +4,8 @@
 // `lib/templateTagCreate.ts` creates from it. It is small (2 types, 27
 // tags). Items, stores and sources load on demand (`lib/templateLoader.ts`).
 //
-// Never change the names of these rows in place: the one-time name fill
-// keeps a frozen copy (`data/catalogNameFillPairs.ts`), and tests pin it.
+// A row may be changed or removed (catalog templates design 6.3). The
+// one-time name fill keeps its own frozen copy (`data/catalogNameFillPairs.ts`).
 
 import { TagColor } from '@/types'
 import type { TemplateTag, TemplateTagType } from './types'

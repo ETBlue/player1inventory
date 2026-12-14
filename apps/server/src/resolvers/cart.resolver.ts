@@ -4,18 +4,44 @@ import {
   householdOfLocation,
   type LocationRole,
   locationIdsWithRole,
+  requireCatalogIds,
   requireHousehold,
+  requireLocationInHousehold,
   requireLocationItems,
+  requireLocationOrganizerOrManager,
   requireLocationRole,
   roleAtLeast,
 } from '../lib/authz.js'
 import { cartIdFor, getPackedTotal, noteTargetKey, noteTargetOfCart, parseCartId } from '@p1i/types'
+import { linksForWrite, storedLinksOf } from '../lib/links.js'
+import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
 import { ensureStockAtLocation, writeStock } from '../lib/itemStockWrite.js'
 import { publishChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
+import type { Link } from '@p1i/types'
 import type { Cart, CartItem, Resolvers } from '../generated/graphql.js'
 import { accountNameOf } from '../lib/accountNameBatch.js'
+
+/**
+ * True when two link lists hold the same links in the same order. It compares
+ * the fields one by one. It does not compare JSON text: Postgres JSONB does
+ * not keep the key order of a stored object, so the text of a stored link can
+ * differ from the text of the same link just cleaned.
+ */
+function sameLinks(a: readonly Link[], b: readonly Link[]): boolean {
+  const left = storedLinksOf(a)
+  const right = storedLinksOf(b)
+  return (
+    left.length === right.length &&
+    left.every(
+      (link, i) =>
+        link.url === right[i]?.url &&
+        (link.kind ?? '') === (right[i]?.kind ?? '') &&
+        (link.title ?? '') === (right[i]?.title ?? ''),
+    )
+  )
+}
 
 /**
  * Read the location out of a cart id, then check the caller may use it.
@@ -197,7 +223,7 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
       // a participant opens it later, the row is made with that same id, so
       // the viewer's cached cart stays right.
       if (!roleAtLeast(role, 'participant')) {
-        return { id: cartId, lastPurchasedAt: null } as unknown as Cart
+        return { id: cartId, lastPurchasedAt: null, description: null, links: [] } as unknown as Cart
       }
       // No `userId` since households H3b: a cart belongs to its location
       // and has no owner.
@@ -651,6 +677,63 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
       if (count > 0) await publishChange(ctx, ['CART'], [{ locationId: existing.locationId }])
       return existing as unknown as Cart
     },
+
+    // The description and links of one vendor's cart at one location (cart
+    // description design 5.3). Location `organizer`, or household `manager`
+    // with a counted role on the location. The seven steps are in that order.
+    setCartDescription: async (_, { locationId, vendorId, description, links }, ctx) => {
+      requireAuth(ctx)
+      // 1. The location must be in the household the caller acts in (T34).
+      const householdId = await requireHousehold(ctx)
+      await requireLocationInHousehold(ctx, locationId, householdId)
+      // 2. The role.
+      await requireLocationOrganizerOrManager(ctx, locationId, householdId)
+      // 3. Another household's vendor is FORBIDDEN, a missing one BAD_USER_INPUT.
+      await requireCatalogIds(ctx, householdId, 'vendor', [vendorId])
+      // 4. A refusal (too long, a bad link) throws here, before any write.
+      const data: { description?: string | null; links?: Link[] } = {
+        ...descriptionForWrite({ description }),
+        ...linksForWrite({ links }, { entity: 'cart' }),
+      }
+
+      // The cart is read AFTER the checks above, never before: a refused
+      // caller learns nothing about a cart.
+      const id = cartIdFor(locationId, vendorId)
+      const stored = await prisma.cart.findUnique({ where: { id } })
+      const storedValues = {
+        description: stored?.description ?? null,
+        links: storedLinksOf(stored?.links),
+      }
+      // 5. Nothing changes when every cleaned value equals the stored one. A
+      // missing row counts as no description and no links, so a call that
+      // would only make an EMPTY row writes nothing either.
+      const changed =
+        ('description' in data && data.description !== storedValues.description) ||
+        ('links' in data && !sameLinks(data.links ?? [], storedValues.links))
+      if (!changed) {
+        return (stored ?? {
+          id,
+          lastPurchasedAt: null,
+          description: null,
+          links: [],
+        }) as unknown as Cart
+      }
+
+      // 6. A missing row is made (decision Q2). `update` holds only the keys
+      // the call named, so `lastPurchasedAt` and the cart items stay.
+      // KNOWN GAP (design section 9): no foreign key ties `Cart` to `Vendor`,
+      // and `deleteVendor` is not one transaction (it deletes the carts, then
+      // the vendor), so a cart row written after `deleteVendor` read its list of
+      // carts stays behind for a vendor that is gone. A lock here would not close it.
+      const saved = await prisma.cart.upsert({
+        where: { id },
+        create: { id, locationId, ...data },
+        update: data,
+      })
+      // 7. After the write has resolved, once, at this location.
+      await publishChange(ctx, ['CART'], [{ locationId, householdId }])
+      return saved as unknown as Cart
+    },
   },
 
   // Every cart resolver above returns the raw Prisma row via `as unknown as
@@ -661,6 +744,9 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
   // Invalid Date on the client, silently killing the shopping page's
   // "last purchased" sort. Mirrors Recipe.lastCookedAt / InventoryLog.occurredAt.
   Cart: {
+    // A `Json` column, answered as a list of `{ url, kind, title }`, as `Vendor.links`
+    // is. A hand-edited value reads as no links.
+    links: (cart) => storedLinksOf((cart as unknown as { links?: unknown }).links),
     lastPurchasedAt: (cart) => {
       const d = (cart as unknown as { lastPurchasedAt: Date | string | null }).lastPurchasedAt
       if (d == null) return null

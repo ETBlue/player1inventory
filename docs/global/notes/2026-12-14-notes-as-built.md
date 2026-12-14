@@ -1,0 +1,122 @@
+# Notes: as built
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made
+> shorter. The rules stay in the root `CLAUDE.md` in short form. Add new detail about notes here.
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+> **Design:** `docs/global/notes/2026-12-07-notes-design.md`. Plan:
+> `docs/global/notes/2026-12-08-notes-plan.md`. Server (release 1, PRs 1–4) deployed 2026-12-09 in release #565; the web (release 2: PR 5 web data, PR 6 description fields and list lines, PR 7 the notes panel, and the follow-ups) deployed 2026-12-10 in release #585 (merge `33ac59c6`). Release 3 (PR 8, drop `Item.note`) deployed 2026-12-10 in release #591 (merge `9d169eda`); the 7-day quiet `item-note-use` log wait was skipped by owner decision 2026-12-10.
+
+A note is a short message for the people at one location: one row of `LocationNote` per
+location × target (`location`, `vendor:<id>`, `shelf:<id>`, `recipe:<id>`, and `vendor:none`,
+`shelf:none`, `recipe:none` for the "none" groups). Build and read a key ONLY with
+`noteTargetKey` / `parseNoteTarget` (`packages/types/src/notes.ts`); the web maps its group
+ids with `noteTargetOfGroup` and `noteTargetOfCart`. `locationNotes(locationId)` asks
+`viewer`; `setLocationNote` asks `participant`, checks the target with `requireCatalogIds`,
+and refuses a stale `baseUpdatedAt` with `BAD_USER_INPUT`, reason `NOTE_CHANGED` (a target
+deleted during the write: `NOTE_TARGET_GONE`). `text` is required; `""` clears. Its write
+is conditional on `updatedAt` (`updateMany` / `deleteMany` / `create`, never `upsert`), so a
+race loses with `NOTE_CHANGED` instead of overwriting. `checkout(clearNoteUpdatedAt:)` clears
+the cart note only when its `updatedAt` still matches. `deleteVendor`, `deleteShelf` and
+`deleteRecipe` publish `NOTE` where their notes were (read before the delete: the notes go by
+cascade). A stored key `parseNoteTarget` cannot read makes `LocationNote.kind` throw, so
+imports must check keys first. The imports (notes PR 3): `bulkCreateLocationNotes` (skip a
+taken key) and `bulkUpsertLocationNotes` (replace it) ask `manager`, then `participant` at
+every location in the target household; a key `parseNoteTarget` cannot read, or a target
+that is not a row of the target household, is SKIPPED; the file's `updatedAt` is kept and
+the author is the caller. `notesDeletedWith(kind, id)` (gap G7, closed 2026-12-09) counts
+the notes a delete of a location, vendor, shelf or recipe would remove, at every location
+of the household. It asks household `manager` (the role of each delete), checks the id with
+`requireLocationInHousehold` / `requireCatalogIds`, and answers only a number. The delete
+confirms ask it when they open (`NotesDeletedToo`, `useNotesDeletedWith`); on any error,
+also an old server in the deploy window, they fall back to the notes in the Apollo cache.
+The seven import inputs with a description take an optional
+`description` (absent keeps on upsert; over 1000 refuses the batch, except for items, D5).
+Tests use the shared fake
+`apps/server/src/test/locationNoteFake.ts` (in `householdWorld`).
+
+**Web (notes PR 5).** Dexie v24 adds `locationNotes` and moves the item `note` to
+`description` (`apps/web/src/db/CLAUDE.md`, *v24*). `useLocationNotes` / `useSetLocationNote`
+work in both modes and throw `NoteChangedError` / `TextTooLongError` in both
+(`apps/web/src/hooks/CLAUDE.md`, *Descriptions and notes*). The web documents select item
+`description`, never item `note`. Backups carry `description` on every row (`null` for none,
+so a restore can clear a later one) and a `locationNotes` key; an old file's item `note`
+imports as the description, and a row with no `description` key (a file from before
+descriptions) keeps the stored one on `replace`. Notes go through the location remap like stock rows.
+
+**Web (notes PR 6).** Every Settings detail page has a **Description** field under the name
+(`DescriptionField`, `components/shared/`): the household name card, the location page, the
+Info tabs of item, vendor, recipe, shelf and tag, the tag type edit dialog. The page's own
+Save sends it in the same mutation, only when it changed; over 1000 characters Save is off.
+The Settings lists show it as a muted line (`DescriptionLine`). Pantry, Shopping and Cooking
+show descriptions only inside the notes panel (D9 reversed 2026-12-12, notes descriptions
+PR B: after the notes, one separator, then each place's description, a vendor's links
+too; a description alone does not fill the notes icon). The item form field is `description` (it was `note`). Details:
+`apps/web/src/routes/settings/CLAUDE.md`, *Descriptions*.
+
+**Web (notes PR 7).** The notes panel on Pantry, Shopping and Cooking (`components/notes/`,
+`hooks/useNotesPanel.tsx`), the card marks, the "new" dot (`lib/noteSeen.ts`), the cart
+note in the checkout confirm (Clear the note, unchecked) and `notes.deletedToo` in the
+delete confirms. See `apps/web/src/routes/CLAUDE.md`, *Notes on Pantry, Shopping and
+Cooking*, and the design guide, *Patterns › Notes*. Since the follow-ups after #570: a panel
+opened from the top bar lies OVER the page (the page behind is dimmed and inert), one
+opened from a list item (a Cooking recipe card) pushes the content down; the notes button
+toggles; note headings name the location. **Never write "here" or "this location" in a text:
+name the location** (design guide *Voice & Tone › Copy Guidelines*; guarded in
+`apps/web/src/i18n/locales/locales.test.ts`). **Since 2026-12-12 the vendor, recipe and
+shelf Settings pages have a Notes tab** (`TargetNotesList`, notes descriptions plan PR A):
+that row's note at every location the person has a role at, editable where they are a
+participant or organizer (`apps/web/src/routes/settings/CLAUDE.md`, *The Notes tab*).
+**An unsaved note draft asks before it is lost** (gap G4, since 2026-12-12): on a Notes tab
+and in the panel, `NoteDraftGuard` (`components/notes/`) blocks route changes and the page
+close, and closing the panel asks too. Since 2026-12-13 a switch of the active location asks
+too (`useLocationSwitchBlocker`, checked in `ActiveLocationProvider`). Gap G1 (one `LocationNotes` request per location on
+a Notes tab) is issue #629.
+**Never customise a colour: use design
+tokens** (`apps/web/src/design-tokens/CLAUDE.md`; guarded in
+`apps/web/src/lib/colorTokens.guard.test.ts`).
+
+## Cart description
+
+Added by the cart description plan, PR 1 (server only; design
+`docs/global/notes/2026-12-14-cart-description-design.md`, plan
+`docs/global/notes/2026-12-14-cart-description-plan.md`). A cart (one vendor at one location)
+has its own long-lasting `description` (the branch and its address) and `links`. They are
+columns of `Cart` (`description TEXT`, `links JSONB NOT NULL DEFAULT '[]'`, migration
+`20261220000000_add_cart_description`). The "no vendor" cart has neither.
+
+`setCartDescription(locationId, vendorId, description?, links?)`:
+
+| Step | What | Refusal |
+|---|---|---|
+| 1 | `requireHousehold`, then `requireLocationInHousehold` | `NO_HOUSEHOLD`, `HOUSEHOLD_CHANGED`, or `FORBIDDEN` for a location of another household |
+| 2 | `requireLocationOrganizerOrManager`: location `organizer`, or household `manager` / `owner` WITH some counted role on the location | `FORBIDDEN` (same error for every refusal) |
+| 3 | `requireCatalogIds(ctx, householdId, 'vendor', [vendorId])` | another household's vendor `FORBIDDEN`, a missing one `BAD_USER_INPUT` |
+| 4 | `descriptionForWrite` and `linksForWrite({ links }, { entity: 'cart' })` | `TEXT_TOO_LONG`, a bad link `BAD_USER_INPUT` |
+| 5 | Read the stored row (only now, so a refused caller learns nothing). Nothing to change: return it, write and publish nothing | none |
+| 6 | `prisma.cart.upsert`; `update` holds only the keys the call named, so `lastPurchasedAt` and the cart items stay | none |
+| 7 | `publishChange(ctx, ['CART'], [{ locationId, householdId }])` after the write | none |
+
+- **When a row is created.** A missing row counts as no description and no links. A call that
+  has nothing to store (for example only `description: ""`) writes nothing and does not
+  create the row. A call that stores a value creates the row (decision Q2).
+- **Live kind** is `CART`. The web needs no new `QUERIES_BY_KIND` entry.
+- **Checkout does not touch them.** `checkout` updates `lastPurchasedAt` only. Emptying the
+  cart or checking out never clears the description or the links.
+- **Known gap (design R1, decided in task 1.3).** No foreign key ties `Cart` to `Vendor`, and
+  `deleteVendor` is not one transaction (it deletes the carts, then the vendor). A write that
+  races it can leave a cart row for a vendor that is gone. The row is never shown. It keeps
+  the household "not empty" for a join (the safe side). No lock is taken: a lock in
+  `setCartDescription` alone would not close it, and `vendorCart`'s create has the same gap.
+- **Imports** (`bulkCreateShoppingCarts`, `bulkUpsertShoppingCarts`): `ShoppingCartInput` has
+  optional `description` and `links`. A broken link is dropped, a description over 1000 code
+  points refuses the batch, absent keeps on upsert. A `...:no-vendor` cart ignores both.
+- **`Cart.links` for an unsaved cart.** `vendorCart` returns
+  `{ id, lastPurchasedAt: null, description: null, links: [] }` for a viewer
+  (`cart.resolver.ts`, in the `!roleAtLeast(role, 'participant')` branch). The `links: []` is
+  not needed for the type to hold: the `Cart.links` field resolver (`storedLinksOf`) answers
+  `[]` for a missing value too, so removing it keeps the tests green.
+- Tests: `cart-description.resolver.test.ts`, `cart-live-publish.resolver.test.ts`,
+  `import-cart-location.resolver.test.ts`, `authz.test.ts`; cloud E2E in
+  `e2e/tests/links-api.spec.ts`.

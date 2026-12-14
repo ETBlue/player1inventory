@@ -93,6 +93,19 @@ describe('fillMissingName', () => {
     })
   })
 
+  // The template may change or remove any row since 2026-12-14 (catalog
+  // templates design 6.3). The fill must not depend on it: a household that
+  // still has a row of the 2026-11-29 template gets its other name, also when
+  // the template has dropped that row (甜甜圈 Donut was removed in plan PR T1b).
+  it('fills a name of a row that the live template no longer has', async () => {
+    const { templateItems } = await import('@/data/template')
+    expect(templateItems.map((item) => item.names.tw)).not.toContain('甜甜圈')
+    expect(fillMissingName({ tw: '甜甜圈' }, '甜甜圈', fill.items)).toEqual({
+      en: 'Donut',
+      tw: '甜甜圈',
+    })
+  })
+
   it('fills the EN name of a stored TW name', () => {
     expect(fillMissingName({ tw: '牛奶' }, '牛奶', fill.items)).toEqual({
       en: 'Milk',

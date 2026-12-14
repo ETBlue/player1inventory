@@ -1486,6 +1486,43 @@ describe('householdFake: household.deleteMany and the "is it empty" where (house
     expect(await idsWhere(fake, where)).toEqual([OURS])
   })
 
+  it('locations.every.carts.every description and links: only an empty cart with the default links passes', async () => {
+    const where = {
+      locations: {
+        every: {
+          carts: { every: { items: { none: {} }, description: null, links: { equals: [] } } },
+        },
+      },
+    }
+    // A cart with no description key and no links key reads as NULL and []
+    const plain = emptyContents()
+    plain.carts = [{ id: 'cart-plain', locationId: KITCHEN }]
+    expect(await idsWhere(withContents(plain), where)).toEqual([OURS, THEIRS])
+    // A description keeps the household
+    const described = emptyContents()
+    described.carts = [{ id: 'cart-d', locationId: SHED, description: 'text' }]
+    expect(await idsWhere(withContents(described), where)).toEqual([OURS])
+    // So do links alone
+    const linked = emptyContents()
+    linked.carts = [{ id: 'cart-l', locationId: SHED, links: [{ url: 'https://example.com' }] }]
+    expect(await idsWhere(withContents(linked), where)).toEqual([OURS])
+  })
+
+  it('locations.every.carts.every ignores a description or links filter that is undefined (Prisma does)', async () => {
+    // Given a cart with a description and links, at SHED
+    const c = emptyContents()
+    c.carts = [{ id: 'cart-d', locationId: SHED, description: 'text', links: [{ url: 'https://example.com' }] }]
+    const fake = withContents(c)
+    // When the filter names the two keys with undefined values
+    const where = {
+      locations: {
+        every: { carts: { every: { items: { none: {} }, description: undefined, links: undefined } } },
+      },
+    }
+    // Then neither key is checked, so the cart does not keep the household
+    expect(await idsWhere(fake, where)).toEqual([OURS, THEIRS])
+  })
+
   it('a household with no locations passes locations.every (Prisma: every of nothing is true)', async () => {
     const c = emptyContents()
     c.itemStocks = [{ locationId: SHED }]
@@ -1513,6 +1550,9 @@ describe('householdFake: household.deleteMany and the "is it empty" where (house
       { locations: { every: { carts: { none: {} } } } },
       { locations: { every: { carts: { every: { lastPurchasedAt: null } } } } },
       { invites: { none: {} } },
+      { locations: { every: { carts: { every: { links: { equals: [1] } } } } } },
+      { locations: { every: { carts: { every: { links: null } } } } },
+      { locations: { every: { carts: { every: { description: 'x' } } } } },
     ]
     for (const where of bad) {
       await expect(empty.client.household.deleteMany({ where })).rejects.toBeInstanceOf(

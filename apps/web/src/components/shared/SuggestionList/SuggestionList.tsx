@@ -59,6 +59,11 @@
 // |                     | with a visible heading (the tag types)                |
 // | `listClassName`     | classes merged onto the listbox (no border in a       |
 // |                     | popover, a taller list)                               |
+//
+// Since catalog templates plan PR M2c the name proposals of an empty name
+// field go through it too (`useProposalCombobox`, `components/shared/
+// NameProposals`): the proposals are rows of their own, before the template
+// or unit rows of the same input, and `groupLabel` names the two parts.
 import {
   type ComponentProps,
   type KeyboardEvent,

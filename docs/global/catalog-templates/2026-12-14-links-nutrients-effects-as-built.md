@@ -1,0 +1,110 @@
+# Links, nutrients and effects: as built
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made
+> shorter. The rules stay in the root `CLAUDE.md` in short form. Design: `2026-12-10-catalog-templates-design.md`, plan: `2026-12-10-catalog-templates-plan.md` (this folder).
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+- **Links** (catalog templates plan PR L1, design
+  `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1 to 5.3):
+  `links` on `Item` and `Vendor`, a JSON list of `{ url, kind?, title? }`. The rules and the kind
+  lists are in `@p1i/types` (`packages/types/src/links.ts`: `LINK_KINDS`, `linkKindOf`,
+  `linkLabel`, `checkLinks`). Every writer spreads `linksForWrite({ links }, { entity })`
+  (`apps/server/src/lib/links.ts`) next to `namesForWrite`: absent or `null` keeps, `[]`
+  clears, a broken link is `BAD_USER_INPUT` (`LINK_URL_INVALID`, `LINKS_TOO_MANY`,
+  `LINK_KIND_INVALID`); imports pass `forImport: true` and DROP the link instead. A vendor
+  link needs a kind. **A `cart` entity** (cart description plan PR 1) uses the vendor kinds
+  and also needs a kind: `LINK_KINDS.cart = VENDOR_LINK_KINDS`, `LINK_KIND_REQUIRED.cart = true`.
+  `Cart.links` is written by `setCartDescription` and by the cart imports
+  (`forImport: true`: a broken link is dropped). **The item mirror:** `Item.wikidataUrl` stays for old bundles until
+  plan PR L3/L4. The item writers use `itemLinksForWrite`, which writes the list and the
+  mirror together (the first link whose kind, given or read from the host, is `wikidata`).
+  A write with only `wikidataUrl` (an old bundle or backup) replaces only the Wikidata
+  links of the STORED list, so it must read that list first (`readStoredItemNames`,
+  `storedItemLinksOf`). Migration `20261214000000_add_links`. The list rule for a
+  `wikidataUrl`-only write is `linksWithWikidataUrl` (`@p1i/types`, since PR L2), shared with
+  the local writers; `storedLinksOf` moved to `@p1i/types` too. **The link title** (plan PR
+  L1b, owner request 2026-12-11): optional text a person writes about one link, shown
+  above the kind. `checkLinks` cleans it with `normalizeText`, a blank one is no title, at
+  most 100 code points (`LINK_TITLE_MAX_LENGTH`): a direct write is `BAD_USER_INPUT`,
+  `LINK_TITLE_TOO_LONG`; an import KEEPS the link and drops only the title. An old
+  bundle's `wikidataUrl` write keeps every stored title. MCP answers give `title` only on
+  a link that has one; `SERVER_INSTRUCTIONS` names it as text people wrote.
+  `checkLinks`, `storedLinksOf` and `linksWithWikidataUrl` are shared, so the web keeps
+  a title too (Dexie rows, backups, the `links` variable). Since plan PR L2c the web
+  documents select `links { url kind title }` and `LinksField` shows and edits it;
+  `apps/web/src/apollo/linkSelections.test.ts` fails on a document without `title`.
+  **Since plan PR L2d (owner request 2026-12-12)** every link is two rows: row 1 a kind
+  dropdown (items too) with the entity's kinds plus **Custom**, row 2 the address. Custom
+  is NOT a stored kind: a link is Custom when it has a title (`isCustomLink`,
+  `linkKindChoice`, `withLinkKind` in `apps/web/src/lib/linkField.ts`), and its stored
+  `kind` stays, so no server or schema change was needed and a vendor link keeps the kind
+  `linksForWrite` requires. Custom shows the title input in row 1 (Save off when blank or
+  over 100); picking a kind removes the title. After the owner's review of #620 each edit
+  row has a visible label, "Title" and "URL" (real `<label>`s; names "Title of link {n}",
+  "Custom title of link {n}", "URL of link {n}"), a design-token line separates two links,
+  and read only (and under Other links) the address is a real link that opens in a new
+  tab, with no separate Open button.
+- **Links on the web** (plan PR L2): Dexie v25 copies `wikidataUrl` into `links`
+  (`apps/web/src/db/CLAUDE.md`, *v25*); the item and vendor Info tabs show `LinksField`
+  (`components/shared/`; since PR L2b two rows per link, a trash icon, a vendor kind
+  dropdown); the web documents select `links`, never the item's `wikidataUrl`,
+  and the web never SENDS `wikidataUrl` (so PR L3 can drop the field). Backups write `links`
+  on every item and vendor; an old file's item `wikidataUrl` imports as a one-link list, and
+  a broken link is dropped and counted on the import card, never refusing the file
+  (`lib/linkBackup.ts`).
+- **Nutrients and effects** (catalog templates plan PRs N1a, N1b; design 10.2 to 10.7). The
+  BUILT-IN rows are code in `@p1i/types` (`packages/types/src/reference/`), never database
+  rows. A household adds four tables (`ReferenceOverride`, own `Nutrient`, `Effect`,
+  `NutrientEffect`) and `ItemNutrient` on items (migration
+  `20261215000000_add_reference_models`, with hand-written CHECKs: each end is EXACTLY one of
+  a built-in key and an own id). Every read merges them with ONE pure function,
+  `effectiveReference`, through `householdReference(householdId)`
+  (`apps/server/src/lib/reference.ts`); `itemsByEffect` sorts with `effectGroupsOf`. A ref
+  is `b:<key>` or `h:<id>` (`refOf` / `parseRef`). The reads (`nutrients`, `effects`,
+  `referenceVersion`, `itemsByEffect`, `Item.nutrients`, `schema/nutrient.graphql`) ask
+  `member`; `itemsByEffect(locationId)` also asks `viewer` there. Tests use
+  `src/test/referenceFake.ts` for the three link and version models.
+- **The nutrient writes** (plan PR N1c-1, `resolvers/reference.resolver.ts`, 12 mutations):
+  household versions (`setReferenceOverride`, `keepReferenceOverride`, `restoreReference`),
+  own rows (`create`/`update`/`delete` `Nutrient` and `Effect`, `setNutrientEffect`,
+  `removeNutrientEffect`) and `setItemNutrients` (replaces the item's whole list). Every
+  one asks `manager` first and publishes `CATALOG` after the commit. **Only
+  `referenceOverrideForWrite`** (`lib/referenceOverride.ts`) builds a version's `data`:
+  the REPLACED fields only, each checked by `namesForWrite` (no mirror),
+  `descriptionForWrite` and `linksForWrite`, and a field equal to the built-in value is not
+  stored, so a later fix of the built-in row still reaches the household. A new version
+  takes `baseRev` = the built-in `rev`; an edit keeps it; "keep" sets it again. A version
+  and a restore record `REFERENCE_OVERRIDDEN` / `REFERENCE_RESTORED` (migration
+  `20261216000000_add_reference_activity`, which also adds `NUTRIENTS_CONVERTED` for PR
+  N1c-2). Write tests use `src/test/referenceWorld.ts` (the world, `Item`, own `Nutrient`
+  and `Effect`, `referenceFake`, and the cascades of a nutrient or effect delete).
+- **The merges, the tag conversion and the nutrient imports** (plan PR N1c-2). `mergeTags`,
+  `mergeNutrients` and `convertTagsToNutrients` (`resolvers/referenceMerge.resolver.ts`)
+  ask `manager`, check every id with `requireCatalogIds` BEFORE their ONE transaction (at
+  most 200 ids, `TOO_MANY_IDS`; a merge into a child of a merged row is `PARENT_CYCLE`),
+  and publish `CATALOG` after it, only when something changed. The conversion reads a
+  tag's items BEFORE it deletes the tag (the delete takes the `ItemTag` rows), writes "Keep
+  my name" as a household version through `referenceOverrideForWrite`, and records ONE
+  `NUTRIENTS_CONVERTED` row last. The two imports (`resolvers/nutrientImport.resolver.ts`,
+  input `NutrientDataInput`) write the five models in one transaction: a taken id or key is
+  skipped (`skip`) or replaced (`replace`), an unknown built-in key is skipped and counted
+  (`unknownKeys`), an attached id that does not resolve is skipped, a broken link is
+  dropped, another household's id refuses the call (`requireOwnRowOrUnclaimed`). They write
+  no activity row (`recordImport` does). Tests use `referenceWorld`, which since N1c-2 also
+  holds `Tag` and `ItemTag` (`referenceFake`).
+- **Nutrients and effects on the web** (plan PR N2; no screen uses them yet, PRs N3 to N5
+  do). Dexie v26 adds the five stores, the local writers are the twins of N1c
+  (`db/referenceOperations.ts`, `apps/web/src/db/CLAUDE.md`, *v26*), and every local read
+  merges through the same `effectiveReference`. The hooks (`hooks/useNutrients.ts`,
+  `apps/web/src/hooks/CLAUDE.md`, *Nutrients and effects*) give one shape in both modes and
+  reject a refusal as `ReferenceWriteError` in both. `Nutrients`, `Effects`, `ItemNutrients`
+  and `ItemsByEffect` are in `QUERIES_BY_KIND.CATALOG`. Backups carry five keys
+  (`lib/nutrientBackup.ts`): **everything the household made** (every own nutrient,
+  effect and link, every household version, every item nutrient, also those no item uses)
+  and **never a built-in row** it did not edit (owner rule, 2026-12-13; the rule of
+  2026-12-12, "only what the items use", was reversed). A built-in key this app does not know is skipped and counted on the import
+  card, a cloud restore sends the rows to
+  `bulkCreateNutrientData` / `bulkUpsertNutrientData` after the other rows. A cloud backup
+  is rebuilt from the merged reads: a household version gets a new id on each export, and
+  `baseRev` is the built-in rev (one less when `builtInChangedSince`).

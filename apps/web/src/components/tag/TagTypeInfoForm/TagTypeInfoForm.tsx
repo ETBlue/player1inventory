@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
 import { DialogSaveButton } from '@/components/shared/DialogSaveButton'
@@ -13,10 +13,13 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useNameProposalFills } from '@/hooks/useNameProposalFills'
+import { useNameProposals } from '@/hooks/useNameProposals'
 import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, type NameSave, nameSave, sameNames } from '@/lib/nameField'
+import { showSaveError } from '@/lib/saveError'
 import type { LocalizedNames, TagType } from '@/types'
-import { TagColor } from '@/types'
+import { normaliseNames, TagColor } from '@/types'
 
 interface TagTypeInfoFormProps {
   /** undefined = create mode; defined = edit mode */
@@ -91,11 +94,31 @@ export function TagTypeInfoForm({
     saved: stored,
     createForm: tagType === undefined,
   })
+  // The AI and template proposals of the tag type's empty languages
+  // (catalog templates plan PR M2c). Edit mode only, not read only
+  const proposalRow = useMemo(
+    () => (tagType ? { id: tagType.id, names: stored } : undefined),
+    [tagType, stored],
+  )
+  const nameProposals = useNameProposals({
+    kind: 'tagType',
+    row: proposalRow,
+    enabled: !readOnly && tagType !== undefined,
+  })
+  // A picked AI suggestion is saved through `applyNames` (plan PR M2c)
+  const proposalFills = useNameProposalFills({
+    kind: 'tagType',
+    targetId: tagType?.id,
+  })
   const nameSuggestions = useTemplateSuggestions({
     kind: 'tagType',
     value: names,
     onChange: setNames,
     onPick: templateSuggestions && !readOnly ? fill.onPick : undefined,
+    enabled: !readOnly,
+    proposals: nameProposals.names,
+    textClassName: 'capitalize',
+    onProposalPick: proposalFills.onPick('names'),
   })
   const [color, setColor] = useState<TagColor>(tagType?.color ?? TagColor.blue)
 
@@ -125,15 +148,25 @@ export function TagTypeInfoForm({
     e.preventDefault()
     if (readOnly || blocked || !isDirty || isPending) return
     const descriptionSave = description.beginSave()
+    const plan = proposalFills.plan({ names: normaliseNames(names) })
     try {
       await onSave({
-        ...nameSave(names, language),
+        ...nameSave(plan.maps.names, language),
         color,
         ...descriptionSave.patch,
       })
     } catch {
       // A failed save: the description is unsaved again
       descriptionSave.revert()
+      return
+    }
+    try {
+      // A picked AI suggestion is written by `applyNames`, after the
+      // dialog's own write, which left that language out (plan PR M2c).
+      // The dialog may be closed by then: a failure is a toast
+      await proposalFills.apply(plan.fills)
+    } catch (err) {
+      showSaveError(err, { catalog: true })
     }
   }
 

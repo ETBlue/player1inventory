@@ -2,11 +2,11 @@
 
 The local-mode data source. `index.ts` declares the Dexie schema, `operations.ts` holds every read/write. Components never touch Dexie directly — they go through the Query hooks in `src/hooks/` (see `src/hooks/CLAUDE.md`).
 
-**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`, `operations.links.test.ts`), `referenceRows.ts` and `referenceOperations.ts` (+ `operations.reference.test.ts`, v26), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`, `upgradeV25.test.ts`, `upgradeV26.test.ts`.
+**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`, `operations.links.test.ts`), `referenceRows.ts` and `referenceOperations.ts` (+ `operations.reference.test.ts`, v26), `nameProposalRejections.ts` (+ `nameProposalRejections.test.ts`, v27), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`, `upgradeV25.test.ts`, `upgradeV26.test.ts`.
 
 ## Schema versioning
 
-One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **26**.
+One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **27**.
 
 Rules:
 - **Add a new version; never edit a shipped one.** An upgrade function must be valid on a database built only from committed history.
@@ -208,7 +208,9 @@ and `name: 'Y'`, units `bottle`, `顆`, `piece`, `''` and none, and a fresh data
 `data/catalogNameFillPairs.ts` holds the 132 name pairs of the template of 2026-11-29
 (2 tag types, 27 tags, 84 items, 19 stores). Template v2 (`data/template/`) adds rows,
 drops 5 of those stores and loads on demand, so the fill no longer reads it. Never edit the
-copy. `lib/catalogNameFill.test.ts` checks the printed lists against the migration
+copy: it is the data of a migration that already ran. Since 2026-12-14 the template may
+change or remove any row, also a v1 row (catalog templates design 6.3.1); a removed row
+still fills, and a test checks it (甜甜圈 Donut). `lib/catalogNameFill.test.ts` checks the printed lists against the migration
 `20261130000000_add_catalog_names` byte for byte.
 
 ### v24 — descriptions and location notes
@@ -347,6 +349,33 @@ PR N2). The server keeps no order either.
 **Cascades.** `deleteItem` deletes the item's `itemNutrients` (pinned in
 `operations.reference.test.ts`, *the item cascade*). A tag delete does not touch nutrients.
 
+### v27 — rejected template name proposals
+
+Catalog templates plan PR M2b (design
+`docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 9.6, owner decision 3
+of 2026-12-13). The stores of 26, plus one new store, the local twin of the cloud
+`NameProposalRejection`:
+
+| Store | Keys | One row |
+|---|---|---|
+| `nameProposalRejections` | `id, targetId, &[kind+targetId+field+lang+text]` | `{ id, kind, targetId, field, lang, text, rejectedAt: Date }` (`NameProposalRejectionRow` in `index.ts`). `kind` is the server's `CatalogKind` of the six catalog models; a unit is a `field` of its item. `text` is trimmed. No person: local mode has one |
+
+The unique key is the cloud's: the same text is rejected once. **No upgrade function** (the
+store is new and empty) and **`on('populate')` needed no change**.
+
+**The writers** (`nameProposalRejections.ts`): `rejectNameProposalsLocal(proposals)` (one `rw`
+transaction; skips what the server refuses: a unit field on a non-item, an unknown
+language, a blank or multi-line text, and a row that is gone; a stored text is not counted),
+`restoreNameProposalsLocal(ids)` (deletes; answers how many) and
+`deleteNameProposalRejectionsOf(kind, id)` (the cascade). The hooks are
+`hooks/useNameProposalRejections.ts`. Backups: `lib/nameProposalRejectionBackup.ts`.
+
+**Cascades.** `deleteItem`, `deleteTag`, `deleteTagType` (through `deleteTag` for its tags,
+then its own), `deleteVendor`, `deleteRecipe`, `deleteShelf` and the tag delete of the local
+`convertTagsToNutrients` delete the row's rejections. The transactions of `deleteVendor`,
+`deleteRecipe`, `deleteShelf` and the conversion list `nameProposalRejections`. Pinned in
+`nameProposalRejections.test.ts` (each with a rejection of ANOTHER row that must stay).
+
 ### Catalog names: reads and writes (catalog names PR 3, tasks W.1 and W.3)
 
 **Every read of the 6 catalog models goes through `withNames`** (or `withItemNames` for
@@ -420,7 +449,7 @@ An item is **"stocked at" a location iff an `ItemStock` row exists for the pair.
 
 ## Cascades
 
-- `deleteItem(id)` — removes the item everywhere: its stock rows, logs, cart entries, recipe references, and (since v26) its `itemNutrients`.
+- `deleteItem(id)` — removes the item everywhere: its stock rows, logs, cart entries, recipe references, (since v26) its `itemNutrients`, and (since v27) its rejected template name proposals. The tag, tag type, vendor, recipe and shelf deletes remove their rejections too (see *v27*).
 - `deleteLocation(id)` — refuses the default location, then removes that location's `itemStocks`, `inventoryLogs`, carts and cart items. Global `Item`s survive.
 - `removeItemFromLocation(itemId, locationId)` — the narrow one: that pair's `ItemStock`, that location's logs for the item, and its entries in that location's carts. The cart rows themselves, the other locations, and the global `Item` all survive.
 - **The note cascades (notes plan task 5.2, trap T9: Dexie has no foreign keys).** `deleteLocation` also deletes that location's `locationNotes`. `deleteVendor`, `deleteShelf` and `deleteRecipe` delete the notes that name the row (`vendor:<id>`, `shelf:<id>`, `recipe:<id>`) at every location, and nothing else (`deleteNotesOfTarget`). `removeItemFromLocation` and `abandonCart` keep notes (design 5.3).

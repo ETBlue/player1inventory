@@ -357,7 +357,7 @@ describe('vendorCart', () => {
 
 describe('vendorCart reads for a viewer and creates for a participant', () => {
   const VENDOR_CART = `query VendorCart($vendorId: ID, $locationId: ID!) {
-    vendorCart(vendorId: $vendorId, locationId: $locationId) { id lastPurchasedAt }
+    vendorCart(vendorId: $vendorId, locationId: $locationId) { id lastPurchasedAt description links { url kind } }
   }`
 
   it('location viewer can open a vendor cart that does not exist yet, and no cart is written', async () => {
@@ -371,7 +371,12 @@ describe('vendorCart reads for a viewer and creates for a participant', () => {
 
     // Then an empty cart with the right id comes back, and nothing is written
     expect(result?.errors).toBeUndefined()
-    expect(result?.data?.vendorCart).toEqual({ id: `${LOC_DEFAULT}:vendor_1`, lastPurchasedAt: null })
+    expect(result?.data?.vendorCart).toEqual({
+      id: `${LOC_DEFAULT}:vendor_1`,
+      lastPurchasedAt: null,
+      description: null,
+      links: [],
+    })
     // Every cart write method, not only `create`
     const { findUnique: _read, findMany: _list, ...writes } = mockPrisma.cart
     expect(Object.keys(writes).sort()).toEqual([
@@ -396,8 +401,47 @@ describe('vendorCart reads for a viewer and creates for a participant', () => {
     const result = await execOp(VENDOR_CART, { vendorId: 'vendor_1', locationId: LOC_DEFAULT })
 
     expect(result?.errors).toBeUndefined()
-    expect(result?.data?.vendorCart).toEqual({ id: `${LOC_DEFAULT}:vendor_1`, lastPurchasedAt: now.toISOString() })
+    expect(result?.data?.vendorCart).toEqual({
+      id: `${LOC_DEFAULT}:vendor_1`,
+      lastPurchasedAt: now.toISOString(),
+      description: null,
+      links: [],
+    })
     expect(mockPrisma.cart.create).not.toHaveBeenCalled()
+  })
+
+  it('user can read the description and links stored on a cart', async () => {
+    // Given a stored cart with a description and one link (a raw Json column)
+    seedLocations({ callerRole: 'viewer' })
+    const link = { url: 'https://example.com/branch', kind: 'website', title: null }
+    mockPrisma.cart.findUnique.mockResolvedValue({
+      ...makeCart({ id: `${LOC_DEFAULT}:vendor_1` }),
+      description: 'Main street branch',
+      links: [link],
+    })
+
+    // When the cart is read
+    const result = await execOp(VENDOR_CART, { vendorId: 'vendor_1', locationId: LOC_DEFAULT })
+
+    // Then both fields come back, the links through the Link type
+    expect(result?.errors).toBeUndefined()
+    expect(result?.data?.vendorCart).toMatchObject({
+      description: 'Main street branch',
+      links: [{ url: link.url, kind: 'website' }],
+    })
+  })
+
+  it('user can read a cart whose stored links value is broken as no links', async () => {
+    // Given a hand-edited links value that is not a list
+    seedLocations({ callerRole: 'viewer' })
+    mockPrisma.cart.findUnique.mockResolvedValue({ ...makeCart({ id: `${LOC_DEFAULT}:vendor_1` }), links: 'oops' })
+
+    // When the cart is read
+    const result = await execOp(VENDOR_CART, { vendorId: 'vendor_1', locationId: LOC_DEFAULT })
+
+    // Then it reads as no links
+    expect(result?.errors).toBeUndefined()
+    expect(result?.data?.vendorCart).toMatchObject({ links: [] })
   })
 
   it('location participant still gets the missing cart created', async () => {

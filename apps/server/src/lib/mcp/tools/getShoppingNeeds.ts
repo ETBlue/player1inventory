@@ -1,4 +1,4 @@
-import { displayName, isBeingBought, isStockStale, type LocalizedNames, parseCartId } from '@p1i/types'
+import { cartIdFor, displayName, isBeingBought, isStockStale, type LocalizedNames, parseCartId } from '@p1i/types'
 import { CARTS, HOUSEHOLD, ITEM_STOCKS, ITEMS, LOCATION_NOTES, LOCATIONS, VENDORS } from '../documents.js'
 import {
   allowedLocations,
@@ -6,6 +6,8 @@ import {
   type CartsQueryResult,
   cartRowOrigin,
   findNote,
+  type LinkAnswer,
+  linkAnswers,
   type HouseholdRow,
   type ItemQueryRow,
   type ItemTagsAndLinks,
@@ -91,7 +93,10 @@ import { type VendorQueryRow, vendorRefs, vendorsWithDescription } from './listV
 // - `lowSoldHereNotInCart`: low, sold at this vendor, not in this cart.
 // - `lowNoVendorSet`: low, with no vendor set, not in this cart.
 // - `vendor` has its `description`, and `cartNote` is the note of this
-//   location × vendor (the cart note), or null.
+//   location × vendor (the cart note), or null. `cartDescription` and
+//   `cartLinks` are the description and the links of that cart (cart
+//   description plan PR 1, task 1.6; the branch and its address); null and
+//   `[]` when the vendor has no saved cart row here.
 
 export const FRESH_WITHIN_HOURS_MIN = 1
 export const FRESH_WITHIN_HOURS_MAX = 8760
@@ -150,6 +155,8 @@ export type GetShoppingNeedsAnswer =
   | (Common & {
       vendor: VendorWithDescription
       cartNote: NoteAnswer | null
+      cartDescription: string | null
+      cartLinks: LinkAnswer[]
       inThisCart: NeedLine[]
       lowSoldHereNotInCart: NeedLine[]
       lowNoVendorSet: NeedLine[]
@@ -275,6 +282,7 @@ export function shapeShoppingNeeds(
 
   const vendor = vendorsWithDescription(data.vendors).find((v) => v.id === input.vendorId)
   if (!vendor) throw new ToolError('No vendor of this household has that id.')
+  const savedCart = data.carts.allCarts.find((c) => c.id === cartIdFor(location.id, vendor.id))
   const inCartIds = new Set(cartRows.filter((row) => row.cart.vendorId === vendor.id).map((row) => row.itemId))
   const stockOf = new Map(data.stocks.map((s) => [s.itemId, s]))
   const inThisCart: NeedLine[] = []
@@ -288,6 +296,9 @@ export function shapeShoppingNeeds(
     ...common,
     vendor,
     cartNote: findNote(data.notes, location.id, 'VENDOR', vendor.id),
+    // The saved cart row of this vendor here; none: null and [].
+    cartDescription: savedCart?.description ?? null,
+    cartLinks: linkAnswers(savedCart?.links),
     inThisCart: inThisCart.sort(byFreshThenName),
     lowSoldHereNotInCart: notInCart.filter((l) => l.vendors.some((v) => v.id === vendor.id)).sort(byFreshThenName),
     lowNoVendorSet: notInCart.filter((l) => l.vendors.length === 0).sort(byFreshThenName),
@@ -330,6 +341,8 @@ export type ShoppingNeedsByEffectAnswer =
       EffectCommon & {
         vendor: VendorWithDescription
         cartNote: NoteAnswer | null
+        cartDescription: string | null
+        cartLinks: LinkAnswer[]
         inThisCart: EffectNeedLine[]
         lowSoldHereNotInCart: EffectNeedLine[]
         lowNoVendorSet: EffectNeedLine[]

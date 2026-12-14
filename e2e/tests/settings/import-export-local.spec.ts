@@ -747,3 +747,118 @@ test('user can export and re-import nutrients and effects; a row from a newer ap
     'Written by the household',
   )
 })
+
+// Catalog templates plan PR M2b, task M2b.3: rejected template name proposals
+// in a backup. A row whose item is not in the database is left out.
+test('user can export and re-import rejected template name proposals', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  const settings = new SettingsPage(page)
+  const itemId = 'dddddddd-0000-0000-0000-0000000000m2'
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    tagTypes: [],
+    tags: [],
+    vendors: [],
+    items: [
+      {
+        id: itemId,
+        name: 'Milk',
+        names: { en: 'Milk' },
+        tagIds: [],
+        targetUnit: 'package',
+        consumeAmount: 1,
+        createdAt: '2026-12-13T00:00:00.000Z',
+        updatedAt: '2026-12-13T00:00:00.000Z',
+      },
+    ],
+    recipes: [],
+    inventoryLogs: [],
+    shoppingCarts: [],
+    cartItems: [],
+    nameProposalRejections: [
+      {
+        kind: 'item',
+        targetId: itemId,
+        field: 'names',
+        lang: 'tw',
+        text: '牛奶',
+        rejectedAt: '2026-12-11T10:00:00.000Z',
+      },
+      {
+        kind: 'item',
+        targetId: 'not-in-the-database',
+        field: 'names',
+        lang: 'tw',
+        text: '豆漿',
+        rejectedAt: '2026-12-11T10:00:00.000Z',
+      },
+    ],
+  }
+  const tmpFile = path.join(os.tmpdir(), 'p1i-rejections-backup.json')
+  fs.writeFileSync(tmpFile, JSON.stringify(payload))
+
+  // When the file is imported
+  await settings.navigateTo()
+  await settings.triggerImport(tmpFile)
+  await settings.waitForImportDone('local')
+
+  // Then only the row whose item exists is stored
+  const rowsOf = async () =>
+    (await readRows(page, 'nameProposalRejections')).map(
+      (r) => `${r.targetId}:${r.lang}:${r.text}`,
+    )
+  await expect.poll(rowsOf).toEqual([`${itemId}:tw:牛奶`])
+
+  // When the data is exported
+  const download = await settings.triggerExport()
+  const downloadPath = await download.path()
+  if (!downloadPath) throw new Error('Download path is null')
+
+  // Then the file holds the row, with no id
+  const file = JSON.parse(fs.readFileSync(downloadPath, 'utf-8')) as Record<
+    string,
+    Array<Record<string, unknown>>
+  >
+  expect(file.nameProposalRejections).toEqual([
+    {
+      kind: 'item',
+      targetId: itemId,
+      field: 'names',
+      lang: 'tw',
+      text: '牛奶',
+      rejectedAt: '2026-12-11T10:00:00.000Z',
+    },
+  ])
+
+  // When the database is cleared and the exported file is imported
+  await page.goto('/')
+  await page.evaluate(async () => {
+    const dbs = await indexedDB.databases()
+    await Promise.all(
+      dbs.map(
+        ({ name }) =>
+          new Promise<void>((resolve) => {
+            if (!name) return resolve()
+            const req = indexedDB.deleteDatabase(name)
+            req.onsuccess = () => resolve()
+            req.onerror = () => resolve()
+            req.onblocked = () => resolve()
+          }),
+      ),
+    )
+  })
+  await settings.navigateTo()
+  await settings.triggerImport(downloadPath)
+  await settings.waitForImportDone('local')
+
+  // Then the rejection is back, and Missing names does not propose 牛奶
+  await expect.poll(rowsOf).toEqual([`${itemId}:tw:牛奶`])
+  await page.goto('/settings/household/names')
+  await expect(page.getByRole('heading', { name: 'Items (1)' })).toBeVisible()
+  await expect(page.getByLabel('TW name of Milk', { exact: true })).toHaveValue(
+    '',
+  )
+})

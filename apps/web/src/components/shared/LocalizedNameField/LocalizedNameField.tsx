@@ -21,6 +21,15 @@
 // and that input names it in `aria-describedby`. `inputProps` and the ref
 // reach the app-language input only (a suggestion list needs combobox
 // attributes, focus events and a ref, plan task F.3).
+//
+// `proposals` (catalog templates plan PR M2c): the AI and template
+// proposals of each EMPTY language of the stored row (`useNameProposals`).
+// An input with proposals gets them as a dropdown under it
+// (`components/shared/NameProposals`); a pick puts the text in that input
+// only. A caller whose app-language input already has a list of its own
+// (`useTemplateSuggestions`, `useUnitSuggestions`) gives the proposals to
+// that hook instead: the hook merges them into its list and hands back the
+// rest (the fold languages) as `proposals` for this field.
 import {
   type ComponentProps,
   forwardRef,
@@ -28,6 +37,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useProposalCombobox } from '@/components/shared/NameProposals'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAppLanguage } from '@/hooks/useDisplayName'
@@ -37,6 +47,7 @@ import {
   nameFieldText,
   withNameFieldText,
 } from '@/lib/nameField'
+import type { NameFieldProposals, NameProposal } from '@/lib/nameProposals'
 import { cn } from '@/lib/utils'
 import {
   type LocalizedNames,
@@ -119,6 +130,20 @@ export interface LocalizedNameFieldProps {
    * `inputProps` id. The caller passes an empty map as `value`.
    */
   mixed?: boolean | undefined
+  /**
+   * The proposals of each empty language of the STORED row (plan PR M2c).
+   * Each input with proposals gets a dropdown of them. Ignored on a
+   * read-only or disabled field. See the header.
+   */
+  proposals?: NameFieldProposals | undefined
+  /**
+   * A proposal was picked in one language (plan PR M2c). A form passes
+   * `useNameProposalFills().onPick(field)`, so Save can send a picked AI
+   * suggestion through `applyNames`.
+   */
+  onProposalPick?:
+    | ((lang: NameLanguage, proposal: NameProposal) => void)
+    | undefined
 }
 
 export const LocalizedNameField = forwardRef<
@@ -145,12 +170,29 @@ export const LocalizedNameField = forwardRef<
     foldOpen,
     onFoldOpenChange,
     mixed = false,
+    proposals,
+    onProposalPick,
   },
   ref,
 ) {
   const { t } = useTranslation()
   const language = useAppLanguage()
   const others = NAME_LANGUAGES.filter((lang) => lang !== language)
+  const proposalsOn = !readOnly && !disabled
+  // The app-language input's own proposals list (a caller with a list of
+  // its own handles this language itself, and leaves it out here)
+  const appProposals = useProposalCombobox({
+    proposals: proposals?.[language],
+    language,
+    enabled: proposalsOn,
+    onPickProposal: (text, proposal) => {
+      onChange(withNameFieldText(value, language, text))
+      onProposalPick?.(language, proposal)
+    },
+    textClassName: inputClassName,
+    // The list takes the keys it uses; the rest go to the caller's handler
+    onKeyDown,
+  })
 
   // Required only when no language has a name (D5)
   const missing = required && !hasAnyName(value)
@@ -171,6 +213,7 @@ export const LocalizedNameField = forwardRef<
   const describedBy =
     [
       inputProps?.['aria-describedby'],
+      appProposals.inputProps['aria-describedby'],
       mixed ? mixedId : undefined,
       hasDescription ? wasId : undefined,
       shownError ? errorId : undefined,
@@ -193,9 +236,11 @@ export const LocalizedNameField = forwardRef<
               ? t('pantry.bulkEdit.mixed')
               : (nameFieldPlaceholder(value, language) ?? placeholder)
           }
-          onChange={(e) =>
+          onChange={(e) => {
+            appProposals.typed()
+            appProposals.open()
             onChange(withNameFieldText(value, language, e.target.value))
-          }
+          }}
           readOnly={readOnly}
           disabled={disabled}
           autoFocus={autoFocus}
@@ -217,6 +262,7 @@ export const LocalizedNameField = forwardRef<
             // rendered below, because `Input` gives its error text no id.
             shownError && 'border-importance-destructive-foreground',
           )}
+          {...appProposals.inputProps}
           {...inputProps}
           aria-describedby={describedBy}
         />
@@ -239,6 +285,7 @@ export const LocalizedNameField = forwardRef<
           </p>
         )}
         {suggestions}
+        {appProposals.suggestions}
       </div>
 
       {fold && others.length > 0 && (
@@ -270,25 +317,28 @@ export const LocalizedNameField = forwardRef<
           </summary>
           <div className="space-y-2 px-2 pb-2">
             {others.map((lang) => (
-              <div key={lang} className="space-y-1">
-                <Label htmlFor={`${id}-${lang}`}>{languageName(lang)}</Label>
-                <Input
-                  id={`${id}-${lang}`}
-                  // The visible label says only the language; the name also
-                  // says which field, because a form can have three folds
-                  aria-label={t('common.nameInLanguage', {
-                    label,
-                    language: languageName(lang),
-                  })}
-                  value={nameFieldText(value, lang)}
-                  onChange={(e) =>
-                    onChange(withNameFieldText(value, lang, e.target.value))
-                  }
-                  readOnly={readOnly}
-                  disabled={disabled}
-                  className={inputClassName}
-                />
-              </div>
+              <FoldNameInput
+                key={lang}
+                id={`${id}-${lang}`}
+                lang={lang}
+                // The visible label says only the language; the name also
+                // says which field, because a form can have three folds
+                accessibleName={t('common.nameInLanguage', {
+                  label,
+                  language: languageName(lang),
+                })}
+                languageName={languageName(lang)}
+                text={nameFieldText(value, lang)}
+                onTextChange={(text) =>
+                  onChange(withNameFieldText(value, lang, text))
+                }
+                onProposalPick={(proposal) => onProposalPick?.(lang, proposal)}
+                readOnly={readOnly}
+                disabled={disabled}
+                className={inputClassName}
+                proposals={proposals?.[lang]}
+                proposalsOn={proposalsOn}
+              />
             ))}
           </div>
         </details>
@@ -296,3 +346,65 @@ export const LocalizedNameField = forwardRef<
     </div>
   )
 })
+
+interface FoldNameInputProps {
+  id: string
+  lang: NameLanguage
+  accessibleName: string
+  languageName: string
+  text: string
+  onTextChange: (text: string) => void
+  onProposalPick: (proposal: NameProposal) => void
+  readOnly: boolean | undefined
+  disabled: boolean | undefined
+  className: string | undefined
+  proposals: readonly NameProposal[] | undefined
+  proposalsOn: boolean
+}
+
+/** One input of the "Other languages" fold, with its proposals (PR M2c). */
+function FoldNameInput({
+  id,
+  lang,
+  accessibleName,
+  languageName,
+  text,
+  onTextChange,
+  onProposalPick,
+  readOnly,
+  disabled,
+  className,
+  proposals,
+  proposalsOn,
+}: FoldNameInputProps) {
+  const combobox = useProposalCombobox({
+    proposals,
+    language: lang,
+    enabled: proposalsOn,
+    onPickProposal: (text, proposal) => {
+      onTextChange(text)
+      onProposalPick(proposal)
+    },
+    textClassName: className,
+  })
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>{languageName}</Label>
+      <Input
+        id={id}
+        aria-label={accessibleName}
+        value={text}
+        onChange={(e) => {
+          combobox.typed()
+          combobox.open()
+          onTextChange(e.target.value)
+        }}
+        readOnly={readOnly}
+        disabled={disabled}
+        className={className}
+        {...combobox.inputProps}
+      />
+      {combobox.suggestions}
+    </div>
+  )
+}

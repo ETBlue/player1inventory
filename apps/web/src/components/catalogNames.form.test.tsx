@@ -114,7 +114,7 @@ describe('the one name field in a TW app (D.5)', () => {
     })
   })
 
-  it('user sees an empty field with the EN name as placeholder, and it is not a change', () => {
+  it('user sees an empty field with the EN name as placeholder, and it is not a change', async () => {
     // Given a vendor with an EN name only
     render(
       <VendorInfoForm
@@ -122,7 +122,10 @@ describe('the one name field in a TW app (D.5)', () => {
         onSave={vi.fn()}
       />,
     )
-    const field = screen.getByRole('textbox', { name: '名稱' })
+    // A combobox since plan PR M2c: the empty TW name has a template
+    // proposal (好市多), in a dropdown that opens on a click. Since plan PR
+    // M2b it shows once the rejected proposals have loaded (a moment later)
+    const field = await screen.findByRole('combobox', { name: '名稱' })
     expect(field).toHaveValue('')
     expect(field).toHaveAttribute('placeholder', 'Costco')
     // The empty field is no error (the vendor has a name) and no change

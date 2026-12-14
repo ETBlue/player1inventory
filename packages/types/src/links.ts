@@ -14,7 +14,7 @@ import { normalizeText, textLength } from './longText'
 // | `https://` only, and a host | `LINK_URL_INVALID` |
 // | at most 2000 characters per URL | `LINK_URL_INVALID` |
 // | at most 10 links per row | `LINKS_TOO_MANY` |
-// | `kind` is one of the entity's kinds; required on a vendor | `LINK_KIND_INVALID` |
+// | `kind` is one of the entity's kinds; required on a vendor and a cart | `LINK_KIND_INVALID` |
 // | `title` at most 100 code points | `LINK_TITLE_TOO_LONG` (the link is KEPT, without its title) |
 //
 // The URL and the kind are trimmed. An empty URL is dropped. A repeated URL is
@@ -69,23 +69,25 @@ export const SOURCE_LINK_KINDS = [
 ] as const
 
 /**
- * The vendor kinds. NOT read from the host: one domain often holds a chain's
- * website, its online shop and its store list, so the person says which is
- * which.
+ * The vendor kinds (also the cart kinds). NOT read from the host: one domain
+ * often holds a chain's website, its online shop and its store list, so the
+ * person says which is which.
  */
 export const VENDOR_LINK_KINDS = ['website', 'online-shop', 'store-list'] as const
 
 /**
- * The entities with links. The phase 3 rows (nutrients, effects, the links
+ * The entities with links. `cart` is a shop cart (one location and one vendor);
+ * it uses the vendor kinds. The phase 3 rows (nutrients, effects, the links
  * between them and an item's nutrients) are listed now, so the PR that adds
  * their models only adds a writer.
  */
-export type LinkEntity = 'item' | 'vendor' | 'nutrient' | 'effect' | 'nutrientEffect' | 'itemNutrient'
+export type LinkEntity = 'item' | 'vendor' | 'cart' | 'nutrient' | 'effect' | 'nutrientEffect' | 'itemNutrient'
 
 /** The allowed kinds of each entity (design 5.1, the first table). */
 export const LINK_KINDS: Record<LinkEntity, readonly string[]> = {
   item: SOURCE_LINK_KINDS,
   vendor: VENDOR_LINK_KINDS,
+  cart: VENDOR_LINK_KINDS,
   nutrient: SOURCE_LINK_KINDS,
   effect: SOURCE_LINK_KINDS,
   nutrientEffect: SOURCE_LINK_KINDS,
@@ -96,6 +98,7 @@ export const LINK_KINDS: Record<LinkEntity, readonly string[]> = {
 export const LINK_KIND_REQUIRED: Record<LinkEntity, boolean> = {
   item: false,
   vendor: true,
+  cart: true,
   nutrient: false,
   effect: false,
   nutrientEffect: false,
@@ -224,7 +227,7 @@ export interface CheckLinksOptions {
    * Keep a kind that is not in `LINK_KINDS[entity]`, as text. For a client
    * that is OLDER than the data it reads (design 5.1.2, rules 4 and 5). The
    * server never passes it: it checks every kind against its own list.
-   * A vendor link with NO kind is refused either way.
+   * A vendor or cart link with NO kind is refused either way.
    */
   keepUnknownKinds?: boolean
 }

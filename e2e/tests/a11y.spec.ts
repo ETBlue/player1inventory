@@ -341,7 +341,7 @@ async function scanAddFromTemplate(page: Page) {
   await injectAxe(page)
   await checkA11y(page, undefined, AXE_OPTIONS)
 
-  await page.getByRole('button', { name: /sample items/i }).click()
+  await page.getByRole('button', { name: /^\d+ items/i }).click()
   await page.getByRole('checkbox', { name: 'Add Rice', exact: true }).click()
   // The item rows show template tags as tag badges. In light mode they hit
   // the known tag palette contrast defect (`KNOWN_TAG_BADGE_DEFECTS` in

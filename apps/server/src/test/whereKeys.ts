@@ -79,6 +79,9 @@ export class UnsupportedWhereFilterError extends Error {
  *   text column filtered by "is not this value", such as `InventoryLog.logKey`
  *   in `lastPurchaseDates`. The matcher must follow SQL: `{ not: 'x' }` does
  *   NOT match a NULL column.
+ * - `jsonEmptyList` — `{ equals: [] }` and nothing else. For a `Json` column
+ *   that holds a list and may only be asked "is it the empty list?", such as
+ *   `Cart.links` in `emptyHouseholdWhere`.
  * - `{ nested }` — a relation filter or a compound unique key: an object whose
  *   own keys are checked against `nested`.
  * - `{ or }` — Prisma's `OR`: an array of `where` objects, each checked
@@ -95,6 +98,7 @@ export type WhereKeyKind =
   | 'dateCompare'
   | 'idCursor'
   | 'nullableNot'
+  | 'jsonEmptyList'
   | { nested: WhereSpec }
   | { or: WhereSpec }
 
@@ -193,6 +197,15 @@ function checkValue(label: string, key: string, value: unknown, kind: WhereKeyKi
         Object.keys(value).length === 1 &&
         typeof value.not === 'string'
       if (!ok) refuse('null, a string or { not: string }')
+      return
+    }
+    case 'jsonEmptyList': {
+      const ok =
+        isPlainObject(value) &&
+        Object.keys(value).length === 1 &&
+        Array.isArray(value.equals) &&
+        value.equals.length === 0
+      if (!ok) refuse('{ equals: [] }')
       return
     }
     case 'number': {
