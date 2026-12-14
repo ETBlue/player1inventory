@@ -141,7 +141,7 @@ Rows in `food.ts` (13) and `produce.ts` (3, fresh vegetables).
 | `walnuts` | Walnuts | 核桃 | https://www.moedict.tw/核桃 | nuts with omega-3 (ALA) |
 | `chinese-yam` | Chinese Yam | 山藥 | https://www.moedict.tw/山藥 | a whole starchy vegetable |
 | `amaranth` | Amaranth | 莧菜 | https://www.moedict.tw/莧菜 | Taiwanese leafy green: iron, calcium |
-| `chinese-kale` | Chinese Kale | 芥藍菜 | https://fae.moa.gov.tw/files/topics/3038/A02_1.pdf (農業部). Not in 萌典 (芥藍 and 芥蘭 not found). UNSURE: the page was found by search; its exact wording (芥藍 or 芥藍菜) was not read | Taiwanese leafy green |
+| `chinese-kale` | Chinese Kale | 芥藍菜 | https://kmweb.moa.gov.tw/knowledgebase.php?id=166059 (農業部 knowledge base; its title reads "採收時間及遮陰對芥藍菜…"). Not in 萌典 (芥藍 and 芥蘭 not found) | Taiwanese leafy green |
 
 ### Skipped: the template already has them
 
