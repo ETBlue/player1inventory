@@ -44,6 +44,10 @@ UI) before and after screenshots in the scratchpad, with full paths.
 - Task 1.3: a call with nothing to store on a missing row writes nothing (design 5.3 step 5).
 - Task 1.5: the import tests live in `import-cart-location.resolver.test.ts`.
 - Task 1.6: `get_carts` does not list a cart for its description or links alone (design 5.7).
+- Task 1.2 (the migration): the plan did not name `apps/server/scripts/migrationDeploys.ts`,
+  `apps/server/scripts/verify-migration.ts` or `apps/server/prisma/CLAUDE.md` for a new
+  migration. The migration was in no deploy group, a `Cart` read in `verify-migration.ts`
+  would stop with `P2022`, and there was no check or history entry. Fixed after the final review.
 - Task 1.7: root `CLAUDE.md` was cut after the plan was written, so the detail went into the
   as-built docs, with one or two lines in the root file.
 

@@ -90,7 +90,7 @@ columns of `Cart` (`description TEXT`, `links JSONB NOT NULL DEFAULT '[]'`, migr
 
 | Step | What | Refusal |
 |---|---|---|
-| 1 | `requireHousehold`, then `requireLocationInHousehold` | `FORBIDDEN` |
+| 1 | `requireHousehold`, then `requireLocationInHousehold` | `NO_HOUSEHOLD`, `HOUSEHOLD_CHANGED`, or `FORBIDDEN` for a location of another household |
 | 2 | `requireLocationOrganizerOrManager`: location `organizer`, or household `manager` / `owner` WITH some counted role on the location | `FORBIDDEN` (same error for every refusal) |
 | 3 | `requireCatalogIds(ctx, householdId, 'vendor', [vendorId])` | another household's vendor `FORBIDDEN`, a missing one `BAD_USER_INPUT` |
 | 4 | `descriptionForWrite` and `linksForWrite({ links }, { entity: 'cart' })` | `TEXT_TOO_LONG`, a bad link `BAD_USER_INPUT` |

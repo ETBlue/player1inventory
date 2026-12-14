@@ -134,7 +134,8 @@ that really set up that role.
 - The main helpers: `requireHousehold`, `requireHouseholdRole`, `requireCatalogRole`,
   `requireLocationRole`, `locationIdsWithRole`, `locationRoleOf`, `roleAtLeast`,
   `requireLocationInHousehold`, `requireLocationItems`, `requireCatalogIds`,
-  `requireOwnRowOrUnclaimed`, `requireLocationOrganizerOrManager`. What each does: the as-built doc, first table.
+  `requireOwnRowOrUnclaimed`, `requireLocationOrganizerOrManager`.
+  What each does: the as-built doc, first table.
 - For a read across locations use `locationIdsWithRole(ctx, role?, { householdId }?)`.
   Never write a new membership query.
 - A location role counts only while the matching `HouseholdMember` row exists (decision
