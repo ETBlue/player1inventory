@@ -120,6 +120,31 @@ describe('setCartDescription', () => {
     expect(saved.description).toBe('Branch')
   })
 
+  it.each([
+    ['a blank description', { description: '  ' }],
+    ['a null description', { description: null }],
+    ['an empty list of links', { links: [] }],
+    ['a blank description and no links', { description: '', links: [] }],
+    ['nothing', {}],
+  ])('a save of %s on a missing cart row writes no row', async (_name, input) => {
+    // When there is nothing to store and no cart row
+    const saved = await setCartDescription(DEFAULT_LOCATION_ID, vendorId, input)
+
+    // Then the cart comes back with no text, and no row is made (as the server)
+    expect(saved.id).toBe(cartIdFor(DEFAULT_LOCATION_ID, vendorId))
+    expect(saved.description).toBeUndefined()
+    expect(saved.links ?? []).toEqual([])
+    expect(await db.shoppingCarts.count()).toBe(0)
+  })
+
+  it('a save of only links on a missing cart row makes the row', async () => {
+    await setCartDescription(DEFAULT_LOCATION_ID, vendorId, {
+      description: '',
+      links: [BRANCH],
+    })
+    expect((await storedCart(vendorId))?.links).toEqual([BRANCH])
+  })
+
   it('user cannot save a description over 1000 characters', async () => {
     // Given a saved description
     await setCartDescription(DEFAULT_LOCATION_ID, vendorId, {
@@ -160,6 +185,23 @@ describe('setCartDescription', () => {
     // Then it throws and no row is made
     await expect(save).rejects.toThrow(/Vendor not found/)
     expect(await db.shoppingCarts.count()).toBe(0)
+  })
+
+  it('the No vendor cart is refused, also when its row exists', async () => {
+    // Given the "no vendor" cart row, as the app makes it
+    const noVendorCart = { id: cartIdFor(DEFAULT_LOCATION_ID, null) }
+    expect(noVendorCart.id).toBe(cartIdFor(DEFAULT_LOCATION_ID, 'no-vendor'))
+    await db.shoppingCarts.put(noVendorCart)
+
+    // When a description is saved for it
+    const save = setCartDescription(DEFAULT_LOCATION_ID, 'no-vendor', {
+      description: 'x',
+      links: [BRANCH],
+    })
+
+    // Then it is refused and the row has neither field (decision Q1)
+    await expect(save).rejects.toThrow(/Vendor not found/)
+    expect(await db.shoppingCarts.toArray()).toEqual([noVendorCart])
   })
 
   it('user keeps the description after checkout', async () => {

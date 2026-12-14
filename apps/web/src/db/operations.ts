@@ -1940,8 +1940,11 @@ export async function bootstrapCarts(
  * | `links` `[]` | cleared |
  * | a broken link | throws `LinksInvalidError` |
  *
- * A missing cart row is created. A missing vendor throws. Nothing is written
- * when a check fails. Returns the saved row.
+ * A missing cart row is created, but not when there is nothing to store (no text
+ * and no link): then no row is written, as on the server (design 5.3 step 5).
+ * A missing vendor throws, and so does the "no vendor" cart: it never has a
+ * description (decision Q1). Nothing is written when a check fails. Returns the
+ * saved row.
  */
 export async function setCartDescription(
   locationId: string,
@@ -1963,8 +1966,9 @@ export async function setCartDescription(
       input.links === undefined || input.links === null
         ? undefined
         : linksForLocalWrite(input.links, 'cart')
-    const stored = (await db.shoppingCarts.get(cartId)) ?? { id: cartId }
-    const { description: kept, ...rest } = stored
+    const stored = await db.shoppingCarts.get(cartId)
+    if (!stored && !text && !links?.length) return { id: cartId }
+    const { description: kept, ...rest } = stored ?? { id: cartId }
     const description = text === undefined ? kept : (text ?? undefined)
     const next: ShoppingCart = {
       ...rest,
