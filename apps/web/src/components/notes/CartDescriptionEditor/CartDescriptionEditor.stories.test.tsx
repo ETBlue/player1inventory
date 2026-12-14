@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './CartDescriptionEditor.stories'
 
-const { Empty, WithTextAndMapLink, TooLong, BrokenLink } =
+const { Empty, WithTextAndMapLink, TooLong, LinkWithNoAddress, BrokenLink } =
   composeStories(stories)
 
 const save = () => screen.getByRole('button', { name: /^Save/ })
@@ -24,6 +24,14 @@ describe('CartDescriptionEditor stories smoke tests', () => {
       'The Neihu branch. Park on level 2.',
     )
     expect(screen.getByLabelText('Custom title of link 1')).toHaveValue('Map')
+  })
+
+  it('LinkWithNoAddress says so and turns Save off', () => {
+    render(<LinkWithNoAddress />)
+    expect(
+      screen.getByText(/^Link 1 has a title but no address/),
+    ).toBeInTheDocument()
+    expect(save()).toBeDisabled()
   })
 
   it('TooLong and BrokenLink turn Save off', () => {

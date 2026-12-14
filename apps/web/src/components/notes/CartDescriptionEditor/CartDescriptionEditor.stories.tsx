@@ -40,6 +40,11 @@ export const TooLong: Story = {
   args: { initialDescription: 'Park on level 2. '.repeat(62) },
 }
 
+/** A title and no address: a line under the links says so and Save is off. */
+export const LinkWithNoAddress: Story = {
+  args: { initialLinks: [{ url: '', kind: 'website', title: 'Map' }] },
+}
+
 /** Not an https:// address: the error shows and Save is off. */
 export const BrokenLink: Story = {
   args: { initialLinks: [{ url: 'maps.example.com', kind: 'website' }] },

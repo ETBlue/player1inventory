@@ -716,7 +716,8 @@
       "addCartDescription": "新增說明",
       "addCartDescriptionFor": "新增說明：{{vendor}}在{{location}}",
       "editCartDescription": "編輯{{vendor}}在{{location}}的說明",
-      "cartLoadError": "{{vendor}}在{{location}}的說明載入失敗。"
+      "cartLoadError": "{{vendor}}在{{location}}的說明載入失敗。",
+      "linkAddressMissing": "連結 {{n}} 有標題，但沒有網址。請輸入網址，或移除這個連結。"
     },
     "title": "設定",
     "household": {

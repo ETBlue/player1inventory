@@ -6,7 +6,12 @@ import {
 } from '@/components/shared/DescriptionField'
 import { LinksField } from '@/components/shared/LinksField'
 import { Button } from '@/components/ui/button'
-import { linksForSave, linksHaveError, sameLinks } from '@/lib/linkField'
+import {
+  isOtherLink,
+  linksForSave,
+  linksHaveError,
+  sameLinks,
+} from '@/lib/linkField'
 import { type Link, normalizeText } from '@/types'
 
 /** What a save sends: only the fields the person changed. */
@@ -51,11 +56,26 @@ interface CartDraft {
 const descriptionDiffers = (draft: string, base: string) =>
   normalizeText(draft) !== normalizeText(base)
 
-// A broken link IS a change: `linksForSave` drops it, and the person must not
-// lose it without being asked.
+/**
+ * The numbers of the links that have a title and no address, as `LinksField`
+ * numbers its rows. `linksForSave` drops such a row as an empty one, and the
+ * shared field shows no error for it.
+ */
+const linksWithNoAddress = (links: readonly Link[]): number[] =>
+  links
+    .filter((link) => !isOtherLink(link, 'cart'))
+    .flatMap((link, index) =>
+      link.url.trim() === '' && normalizeText(link.title) !== null
+        ? [index + 1]
+        : [],
+    )
+
+// A broken link, or one with a title and no address, IS a change:
+// `linksForSave` drops it, and the person must not lose it without being asked.
 const linksDiffer = (draft: readonly Link[], base: readonly Link[]) =>
   !sameLinks(draft, base) &&
   (linksHaveError(draft) ||
+    linksWithNoAddress(draft).length > 0 ||
     !sameLinks(linksForSave(draft, 'cart'), linksForSave(base, 'cart')))
 
 /**
@@ -69,7 +89,8 @@ const linksDiffer = (draft: readonly Link[], base: readonly Link[]) =>
  *   meanwhile, the editor stays open after the save, and the next save sends
  *   only what changed since.
  * - Save is off over 1000 characters or with a broken link, like the vendor
- *   Info tab. Enter in a link and Ctrl+Enter or ⌘+Enter in the text save too.
+ *   Info tab. It is also off for a link with a title and no address, and a
+ *   line says so (the vendor Info tab drops such a link). Enter in a link and Ctrl+Enter or ⌘+Enter in the text save too.
  * - The form, Save and Cancel are named by the heading, so two open editors
  *   can be told apart.
  */
@@ -96,7 +117,8 @@ export function CartDescriptionEditor({
   const [links, setLinks] = useState<Link[]>(start.links)
   const [saving, setSaving] = useState(false)
 
-  const linksError = linksHaveError(links)
+  const noAddress = linksWithNoAddress(links)
+  const linksError = linksHaveError(links) || noAddress.length > 0
   const descriptionChanged = descriptionDiffers(description, start.description)
   const linksChanged = linksDiffer(links, start.links)
   const dirty = descriptionChanged || linksChanged
@@ -159,12 +181,25 @@ export function CartDescriptionEditor({
         value={description}
         onChange={setDescription}
       />
-      <LinksField
-        id={`${id}-links`}
-        entity="cart"
-        value={links}
-        onChange={setLinks}
-      />
+      <div>
+        <LinksField
+          id={`${id}-links`}
+          entity="cart"
+          value={links}
+          onChange={setLinks}
+        />
+        {/* Always there, so a screen reader reads a message that appears */}
+        <div aria-live="polite">
+          {noAddress.map((n) => (
+            <p
+              key={n}
+              className="mt-2 text-sm text-importance-destructive-foreground"
+            >
+              {t('settings.notes.linkAddressMissing', { n })}
+            </p>
+          ))}
+        </div>
+      </div>
       <div className="flex justify-end gap-2">
         <Button
           id={`${id}-cancel`}

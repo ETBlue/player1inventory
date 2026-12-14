@@ -153,6 +153,62 @@ describe('CartDescriptionEditor', () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(true)
   })
 
+  it('user sees that the address is missing when a link has only a title', async () => {
+    // Given a new link with a title and no address
+    const { user, onSave, onClose, onDirtyChange } = setup()
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 2' }))
+    await user.click(await screen.findByRole('option', { name: 'Custom' }))
+    await user.type(
+      screen.getByRole('textbox', { name: 'Custom title of link 2' }),
+      'Parking',
+    )
+
+    // Then the editor says so, Save is off, and the row counts as unsaved
+    const message =
+      'Link 2 has a title but no address. Type the address, or remove the link.'
+    expect(screen.getByText(message)).toBeInTheDocument()
+    expect(save()).toBeDisabled()
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+    await user.keyboard('{Enter}')
+    expect(onSave).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+
+    // When the user types the address
+    await user.type(
+      screen.getByRole('textbox', { name: 'URL of link 2' }),
+      'https://example.com/p',
+    )
+
+    // Then the message goes, and the link is saved
+    expect(screen.queryByText(message)).toBeNull()
+    await user.click(save())
+    expect(onSave.mock.calls).toEqual([
+      [
+        {
+          links: [
+            MAP,
+            {
+              url: 'https://example.com/p',
+              kind: 'website',
+              title: 'Parking',
+            },
+          ],
+        },
+      ],
+    ])
+  })
+
+  it('user who clears the address of a link with a title sees that it is missing', async () => {
+    const { user } = setup()
+    expect(save()).toBeEnabled()
+    await user.clear(screen.getByRole('textbox', { name: 'URL of link 1' }))
+    expect(
+      screen.getByText(/^Link 1 has a title but no address\./),
+    ).toBeInTheDocument()
+    expect(save()).toBeDisabled()
+  })
+
   it('a refused save keeps the draft open', async () => {
     const { user, onSave, onClose } = setup({ saves: false })
     await user.type(text(), '!')
