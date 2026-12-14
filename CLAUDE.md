@@ -382,11 +382,13 @@ src/
 
 ## Shared Components
 
-> See `apps/web/src/components/CLAUDE.md`
+> See `apps/web/src/components/CLAUDE.md` (rules and an index). One entry per component:
+> `docs/global/code-reference/components-*.md`. Read and update that entry when you change the component.
 
 ## Custom Hooks
 
-> See `apps/web/src/hooks/CLAUDE.md`
+> See `apps/web/src/hooks/CLAUDE.md` (rules and an index). One entry per hook:
+> `docs/global/code-reference/hooks-*.md`. Read and update that entry when you change the hook.
 
 ## Features
 
@@ -466,6 +468,11 @@ repo gave a floating panel that holds a text field.
 rules and commands only. A feature PR adds at most one or two lines here: the rule and where
 the detail is. What a PR built, its history, dates, counts and reasons go in the area's
 as-built doc. On 2026-12-06 this file was cut to 68 KB; eight days later it was 103 KB.
+The same holds for every sub-directory `CLAUDE.md`.
+
+**The design guide (`apps/design/src/content/docs/`) is the single source of truth for design
+rules** (owner rule, 2026-12-14): what the user sees and why. Write a design rule there only.
+Code notes link to its page and section, and do not repeat it.
 
 Before creating a PR, update all relevant documentation:
 

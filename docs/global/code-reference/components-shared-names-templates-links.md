@@ -1,7 +1,8 @@
 # Shared components: names, templates, descriptions, links, and the ItemForm slots
 
 > Full reference for part of `apps/web/src/components/CLAUDE.md`, which keeps only the rules and
-> an index. Moved here word for word on 2026-12-14. **Keep it current:** when you change one of
+> an index. Moved here on 2026-12-14. Design rules are in the design guide
+> (`apps/design/src/content/docs/`): link to them, do not repeat them. **Keep it current:** when you change one of
 > these components, update its entry here. "Above" and "below" may point to a sibling
 > `components-*.md` file in this folder. Paths like `src/` mean `apps/web/src/`.
 
@@ -77,10 +78,10 @@ names PR 6 built them (design `docs/features/items/2026-11-28-catalog-name-i18n-
 `docs/global/notes/2026-12-07-notes-design.md`, D6, 10.5, 10.7) — the Description of a
 household, location or catalog row. Props: `id`, `value`, `onChange`, `readOnly?`,
 `readOnlyHint?` (default `true`: under a read-only field the line `common.descriptionReadOnly`;
-pages with their own read-only note pass `false`), `onValidityChange?`, `className?`. A visible
-`<label>` "Description" (`common.description`), the placeholder `common.descriptionPlaceholder`,
-the counter `common.textCount` ("{n} / 1000", `aria-live="polite"` only from 900), and over 1000
-the error `common.textTooLong` (`aria-invalid`, named in `aria-describedby`). The length is the
+pages with their own read-only note pass `false`), `onValidityChange?`, `className?`. Where it shows,
+the placeholder, the counter, the limit and the read-only line: design guide `patterns/forms.mdx`,
+*A description field* (`common.description`, `common.descriptionPlaceholder`, `common.textCount`,
+`common.textTooLong`). The error sets `aria-invalid` and is named in `aria-describedby`. The length is the
 CLEANED text in code points (`descriptionLength`, the server's `cleanText` rule);
 `descriptionTooLong(text)` is the page's Save rule. It holds no state. No `capitalize`.
 Ctrl+Enter or ⌘+Enter (not while read only, not from an IME) submits the `<form>` around it
@@ -101,17 +102,16 @@ functions in `lib/linkField.ts` (`linkRowError`, `linksHaveError`, `isOtherLink`
 | Part | What |
 |---|---|
 | the field | a `<fieldset>` with the legend "Links" (連結). No row: "No links yet." |
-| a link | exactly two rows (since plan PR L2b, 2026-12-11; one row with the Open link under it before; since plan PR L2d, 2026-12-12, the title is in row 1 too), `data-link-row`, each row `data-link-line="title"` / `"url"`. A thin line (`LinkSeparator`, `h-px bg-accessory-default`, `aria-hidden`, `data-link-separator`) separates two links, in edit and read-only mode (owner review of #620) |
-| row labels (edit mode, owner review of #620) | each row starts with a visible label in a `w-10` column (`RowLabel`): **Title** (`links.rowTitle`, 標題) and **URL** (`links.rowUrl`, 網址). Each is a real `<label htmlFor>`: the visible word is `aria-hidden`, and a `sr-only` text gives the full name, so the names are "Title of link {n}" (`links.titleOf`, the dropdown) and "URL of link {n}" (`links.urlOf`, the address); the visible word is in the name (WCAG 2.5.3). The title's error and counter line starts under the controls (`pl-12`) |
+| the rows, the labels, Custom, errors, the limits, focus, read only | design guide `patterns/forms.mdx`, *A links field*. The rows below give only the code. No row: "No links yet." An error sets `aria-invalid`. **Add link** is `neutral-outline` |
+| a link | `data-link-row`; each row `data-link-line="title"` / `"url"`; the line between two links is `LinkSeparator` (`aria-hidden`, `data-link-separator`) |
+| row labels | `RowLabel`, `w-10`, a real `<label htmlFor>`: the visible word (`links.rowTitle`, `links.rowUrl`) is `aria-hidden`, a `sr-only` text gives the full name (`links.titleOf`, `links.urlOf`). The title's error and counter line starts under the controls (`pl-12`) |
 | edit row 1 ("Title") | the kind dropdown (`data-link-kind`), the title input of a Custom link, and **Remove link {n}** on the right: `destructive-ghost`, `Trash2` (design guide *Components › Button*, *Delete or close*; it was `X`) |
-| edit row 2 ("URL") | the address (`textbox` "URL of link {n}", `type="url"`, placeholder `https://`), and on the right an icon link "Open {name} in a new tab" (`links.open`; `Button asChild`, `ExternalLink`, `target="_blank"`, `rel="noopener noreferrer"`; the name is the title of a Custom link, else `linkLabel`: the source for an item, the host for a vendor). The icon shows only while the address is valid with no error; otherwise an empty `h-8 w-8` slot keeps the address the same width |
-| the kind dropdown | (since plan PR L2d for items; since L2b for vendors) a `components/ui/select` combobox named "Kind of link {n}", `w-auto min-w-28 gap-2`. Options: `LINK_KINDS[entity]`, then **Custom** (`links.kinds.custom`, 自訂). Item: the source names (`linkLabel({ url: '', kind })`, a proper name in every language) and "Other site" (`links.kinds.other`, 其他網站). Vendor: Website, Online shop, Store list; a new row starts as Website. The value is `linkKindChoice(link, entity)`: Custom when the link has a title; else the stored kind; else, for an item, the kind read from the host; else `''`, which shows the placeholder "New link" (`links.newLink`, 新連結). A pick goes through `withLinkKind`: Custom keeps the stored kind and sets `title: ''`; any kind removes the title; an item pick equal to the host kind stores NO kind, so the link keeps following its address. Until plan PR L2b vendors had a group of three buttons; the owner changed it because a stray tap changed the kind and nobody saw it. Tests pick with a click on the combobox, then on the `option` |
-| Custom (plan PR L2d) | a link with a title (`isCustomLink`); nothing named "custom" is stored. Picking Custom shows a one-line `textbox` "Custom title of link {n}" (`links.customTitleOf`, placeholder `links.titlePlaceholder`, "Type a title" / 輸入標題) in row 1, after the dropdown, and moves the focus to it (`SelectContent`'s `onCloseAutoFocus`). Blank: `links.error.titleMissing` ("Type a title, or pick another kind.") and Save off. The counter `links.titleCount` ("{n} / 100", `aria-live="polite"`) shows from 80; over 100 `links.error.titleTooLong`. Both lines sit under row 1 only while they show. The Open icon link is named by the title ("Open Whole milk, per 100 g in a new tab"; white space folded to one space). A stored known kind WITH a title (L1b, L2c) shows as Custom and keeps its kind on a save that does not touch it |
-| errors | under the address: "Enter a full address that starts with https://" or "This address is already in the list." (`aria-invalid`). The page turns its Save off |
-| Other links | a link whose kind this app does not know (`isOtherLink`; a vendor link with no kind too) is not an editable row: it is listed under "Other links" with a line that says it is kept. Two rows like the others: its title, else the stored kind, as text, and Remove (trash icon); then the address as a real link (`LinkAddress`, as in read-only mode). Its place in the list is kept on save |
-| Add link | `neutral-outline`; off at 10 links with "At most 10 links." It focuses the new address; after a Remove the focus goes to Add link |
-| title (history) | plan PR L2c (2026-12-11) showed a title ABOVE row 1, opened by an **Add title** button. Plan PR L2d (2026-12-12) removed both: the title is Custom's input in row 1. The keys `links.addTitle` and `links.addTitleTo` are gone. The length rule is unchanged: `linkTitleLength` (cleaned, code points); a stored line break stays until the person edits the field (an `<input>` shows none) |
-| read only | no row labels. Row 1 is text: the title of a Custom link (`LinkTitleText`, `data-link-title`, `whitespace-pre-wrap`), else the kind's name (a vendor kind translated, an item's `linkLabel`). Row 2 is the address as a real link (`LinkAddress`, `data-link-address`; since the owner review of #620, a `readOnly` text box before): `<a href target="_blank" rel="noopener noreferrer">` with the address as its text, `break-all` (a long address wraps, no sideways scroll at 390 px), `underline`, an inline `ExternalLink` icon (`aria-hidden`) and a `sr-only` "(opens in a new tab)" (`links.opensNewTab`, （在新分頁開啟）), so its name is "{url} (opens in a new tab)". Row 1's text is its `aria-describedby`. There is no separate Open icon button: the address is the link. An address that is not `https://` (hand-edited data) is plain text. No dropdown, no Remove, no Add link |
+| edit row 2 ("URL") | the address (`textbox` "URL of link {n}", `type="url"`, placeholder `https://`), and on the right the Open icon link (`links.open`; `Button asChild`; the name is the title of a Custom link, else `linkLabel`: the source for an item, the host for a vendor). An empty slot is `h-8 w-8` |
+| the kind dropdown | (since plan PR L2d for items; since L2b for vendors) a `components/ui/select` combobox named "Kind of link {n}", `w-auto min-w-28 gap-2`. Options: `LINK_KINDS[entity]`, then **Custom** (`links.kinds.custom`, 自訂). Item: the source names (`linkLabel({ url: '', kind })`, a proper name in every language) and "Other site" (`links.kinds.other`, 其他網站). Vendor: Website, Online shop, Store list; a new row starts as Website. The value is `linkKindChoice(link, entity)`: Custom when the link has a title; else the stored kind; else, for an item, the kind read from the host; else `''`, which shows the placeholder "New link" (`links.newLink`, 新連結). A pick goes through `withLinkKind`: Custom keeps the stored kind and sets `title: ''`; any kind removes the title; an item pick equal to the host kind stores NO kind, so the link keeps following its address. Tests pick with a click on the combobox, then on the `option` |
+| Custom (plan PR L2d) | a link with a title (`isCustomLink`); nothing named "custom" is stored. Picking Custom shows a one-line `textbox` "Custom title of link {n}" (`links.customTitleOf`, placeholder `links.titlePlaceholder`, "Type a title" / 輸入標題) in row 1, after the dropdown, and moves the focus to it (`SelectContent`'s `onCloseAutoFocus`). Blank: `links.error.titleMissing`; the counter is `links.titleCount` (`aria-live="polite"`); over 100 `links.error.titleTooLong`. The Open icon link is named by the title ("Open Whole milk, per 100 g in a new tab"; white space folded to one space). A stored known kind WITH a title (L1b, L2c) shows as Custom and keeps its kind on a save that does not touch it |
+| Other links | a link whose kind this app does not know (`isOtherLink`; a vendor link with no kind too) is not an editable row. The address is a `LinkAddress`. Its place in the list is kept on save |
+| title length | `linkTitleLength` (cleaned, code points); a stored line break stays until the person edits the field (an `<input>` shows none) |
+| read only | row 1's text is `LinkTitleText` (`data-link-title`, `whitespace-pre-wrap`), and the address's `aria-describedby`; an item's kind is `linkLabel`, a vendor's is translated. Row 2 is `LinkAddress` (`data-link-address`, `break-all`; `links.opensNewTab`), so its name is "{url} (opens in a new tab)". An address that is not `https://` (hand-edited data) is plain text |
 
 Enter in an address submits the form around it. Used by `ItemForm` (the Info section) and
 `VendorInfoForm`. Stories `ItemEmpty`, `ItemTwoLinks`, `ItemCustomTitle`, `TitleNearLimit`,
@@ -133,9 +133,8 @@ opens the same way everywhere. Used by `NoteAbout`. Stories `VendorLinks`,
 `OtherAndPlainText`, `LongAddress`; tests `LinkList.test.tsx`.
 
 **`DescriptionLine`** (`src/components/shared/DescriptionLine/`, notes plan PR 6, D7) — the muted
-second line of a Settings list row: `text-sm text-foreground-muted truncate normal-case`, one
-line, line breaks shown as spaces, `data-description-line`. Renders nothing for an empty text,
-so a row with no description has no empty line. Used by `LocationList` (row and drag overlay),
+second line of a Settings list row (look: design guide `patterns/forms.mdx`, *A description field*,
+"In a list"), with `normal-case` and `data-description-line`. Renders nothing for an empty text. Used by `LocationList` (row and drag overlay),
 `VendorCard`, `RecipeCard`, the Settings shelf rows, the tag type card in Settings › Tags and
 `ItemCard` with `showDescription` (the four Settings Items tabs only). Stories `Short`,
 `LongWithLineBreak`, `NoDescription`; the lists are tested in

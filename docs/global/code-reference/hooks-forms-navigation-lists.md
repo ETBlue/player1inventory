@@ -24,17 +24,11 @@
   `docs/global/bugs/2026-12-13-bug-goback-after-cancel.md`; before, the cut was saved first,
   and after Cancel the next page's Back went to an older page or the fallback). The fallback is pushed the same way,
   as a full URL, so a fallback with a search string keeps it (the cart's
-  `/shopping?sort=recent&dir=desc`). The rule: pages have levels (`pageLevel`: 1 Pantry,
-  Shopping, Cooking; 2 a cart; 3 an item, all tabs; 4 `/settings`; 5 a settings list or
-  General, Members, Activity; 6 one settings row, all tabs; `/onboarding`, `/join/…`,
-  `/sign-in`, `/sign-up`, any `…/new` and unknown paths have none and are never a target).
-  Back skips the current page (`isSamePage`: all tabs of one item or one tag, vendor,
-  recipe, shelf or location; a trailing slash and a `#hash` do not count). The page before it
-  (the opener) is the target when it is HIGHER or LOWER (an item opened from a tag's Items
-  tab returns to that tag). An opener at the SAME level is skipped, and so is every older
-  page at the same level or lower; the first HIGHER page is the target. History cut: the
-  entries after the target are dropped. No target: the fallback, and the history becomes
-  `[]` (kept, the fallback page could find the page just left as its opener: a loop). Used by
+  `/shopping?sort=recent&dir=desc`). The levels and the rule:
+  design guide `apps/design/src/content/docs/patterns/back-navigation.mdx`, *Page
+  levels*, *The rule* and *Back forgets the way it came*. In code: `pageLevel` (also `null`
+  for any `…/new` and unknown path), `isSamePage` (a trailing slash and a `#hash` do not
+  count), and a returned history of `[]` when there is no target. Used by
   `LayoutInnerPages`, the household sidebar, the mobile `/settings` menu, every settings list
   and detail page, the location people page and the cart. **A change to the levels or the
   rule must also change the design guide page
@@ -89,4 +83,4 @@
 **List order shared with the entity switchers** (since 2026-12-05, design `docs/global/navigation/2026-12-05-entity-switcher-design.md`). Each list page and the `EntitySwitcher` of its entity pages read ONE source, so the switcher lists the same rows in the same order:
 - `usePantryShelfGroups()`, `usePantryVendorGroups()`, `usePantryRecipeGroups()` (`src/hooks/usePantryGroups.ts`) - the Pantry group lists: `{ isLoading, entries, getItems(id) }`. `entries` is `PantryGroupEntry[]` (`id`, `row` or `null` for the unsorted pseudo-group `UNSORTED_GROUP_ID`, `stockedHere`) in list order: `orderPantryGroups(rows, isStockedHere, { shown, stockedHere })` puts the rows stocked at the ACTIVE location first, the unsorted group after them (or at the very end when nothing of it is here; left out when not shown), then the other rows, each half in the input order. Shelves by `order` (Unsorted always shown); vendors in `useVendors` order and recipes in `useRecipes` order ("No vendor" / "Not added to recipe" shown when some item anywhere has none). The three group views render from these, and the three detail views' switchers read `entries`. Tests `usePantryGroups.test.ts` and the group view tests.
 - `useShoppingCartList(sort, dir)` (`src/hooks/useShoppingCartList.ts`) - the carts of `/shopping` in its sort (`recent`, `alpha`, `count`; `asc` reverses), the ones stocked here first, then "No vendor" (`NO_VENDOR_CART_ID`), then the rest. Returns `{ entries, noVendorCount, noVendorInactiveCount, vendorCartCounts }`. The cart page reads the sort of the Shopping list its Back goes to with `shoppingListSortForBack(history, current)` (`lib/shoppingListSort.ts`, through `backTarget`; else `recent`/`desc`, the cart's Back fallback `CART_BACK_FALLBACK`). `parseShoppingListSearch` is the route's `validateSearch`.
-- `useDetailLeaveGuard({ isDirty, goBack })` (`src/hooks/useDetailLeaveGuard.ts`) - the leave guard of the four Settings detail layouts (tag, vendor, recipe, shelf): `onTabClick(e, path)`, `back()`, `switchTo(path)` (navigates with `replace: true`), and `dialogOpen`, `confirm`, `cancel` for `UnsavedChangesDialog`. With unsaved changes each one asks first; after Discard or a good Save a switch still replaces. Before 2026-12-05 each layout had its own copy of this code.
+- `useDetailLeaveGuard({ isDirty, goBack })` (`src/hooks/useDetailLeaveGuard.ts`) - the leave guard of the five Settings detail layouts (tag, vendor, recipe, shelf, location): `onTabClick(e, path)`, `back()`, `switchTo(path)` (navigates with `replace: true`), and `dialogOpen`, `confirm`, `cancel` for `UnsavedChangesDialog`. When it asks, and what a switch does: design guide `apps/design/src/content/docs/patterns/entity-switcher.mdx`, *What stays after a switch*, and `apps/design/src/content/docs/patterns/forms.mdx`, *The unsaved changes dialog*. Before 2026-12-05 each layout had its own copy of this code.

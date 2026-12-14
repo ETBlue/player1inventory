@@ -7,7 +7,7 @@
 
 ## Cloud read fetch policy
 
-**Every cloud READ query in this app runs on `fetchPolicy: 'cache-and-network'`, with one named exception.**
+**Every cloud READ query in this app runs on `fetchPolicy: 'cache-and-network'`, with a few named exceptions** (`useCloudLocationKnown` and the second `GetLocations` read in `useItems` are `cache-first`; `useHouseholdMemberEmails` is `no-cache`).
 
 Apollo's default is `cache-first`. That is wrong here because the cloud Apollo cache is
 persisted to IndexedDB (`Player1InventoryCloudCache`) and restored **before React mounts**
@@ -98,8 +98,9 @@ wait.
 Giving the network leg to only one of a pair would work too, but then the pair breaks the
 moment the other half mounts alone.
 
-**The one cloud read outside `src/hooks/`** is `useAllCartItemsQuery` in
-`routes/shopping/index.tsx`. Its policy is pinned by an options-capture test in
+**Three cloud reads are outside `src/hooks/`:** `useInvitePreviewQuery`
+(`routes/join/$token.tsx`), `useGetHouseholdQuery` (`apollo/HouseholdChangeGuard.tsx`) and
+`useAllCartItemsQuery` (`routes/shopping/index.tsx`). For the last one: Its policy is pinned by an options-capture test in
 `routes/shopping/index.cloud.test.tsx` instead of the real-Apollo fixture the hooks get.
 
 **Awaited invalidation** — `useUpdateItem`, `useAddItemToLocation`, `useUpdateRecipe`, `useSetItemRecipes`, `useUpdateShelfMutation`, `useApplyShelfFilterPicks` and, since 2026-11-30, `useAddToCart` (local branch only) **return** their `invalidateQueries` from the local `onSuccess` instead of firing and forgetting it; almost every other `onSuccess` in these hooks still fires and forgets. TanStack `await`s whatever `onSuccess` returns *before* it dispatches success (`query-core@5.90.20/mutation.js:123` — `await this.options.onSuccess?.(…)` sits above `#dispatch({ type: 'success' })`), so a caller's `await` resolves only once the refetch has landed, not merely once the write has. The search tail needs that: `useItemSearchTailWiring` re-enables every row in a `finally` after that `await`, and the recipe and shelf group actions append to an array captured from the render closure — re-enabled against stale data, two quick presses drop one. Each returns the fewest keys that cover the work, since invalidation matches by **prefix**. **Cloud branches.** Ten cloud writes wait for their reads with `refetchAfterWrite` (next paragraph): `useCreateItem` (stock step), `useAddItemToLocation`, `useRemoveItemFromLocation`, `useUpdateItem` (stock step only), `useApplyUnitSwitch`, `useUpdateRecipe` (both `mutate` and `mutateAsync`), `useApplyShelfFilterPicks`, since issue #404 `useConsumeRecipes`, since the item relations Save `useSetItemRecipes`, and since 2026-11-30 `useAddToCart` (`CartItems` by name, `AllCartItems` and `AllCarts` as documents; the cart page keeps a ticked row pending until this read lands, so a fast second tap cannot add a second pack). `useAddToCart` is not in `refetchPending.cloud.test.tsx`; the cart page reads its own `pendingItemIds`, not the hook's `isPending`. `useUpdateItem`'s configuration write (`updateItem`, with `refetchQueries: [GetItems]` on the hook) does NOT wait for its `GetItems` refetch, and neither does `useUpdateShelfMutation`. (Until 2026-11-18 this said `useUpdateItem`'s cloud branch does not pass `awaitRefetchQueries`. That was half wrong: its stock step did.)

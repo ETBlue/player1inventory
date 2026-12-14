@@ -81,26 +81,25 @@ builders in `src/test/cloudFixtures.ts` carry `links: []`).
 
 - `useActiveLocationName()` (`useActiveLocationName.ts`, since 2026-12-09) - the active
   location's name as stored, for texts that name the location (`{{location}}`), or
-  `common.currentLocation` ("your current location") while it is not known. The copy rule
-  *never "here" or "this location"* (`apps/web/src/i18n/CLAUDE.md`).
+  `common.currentLocation` ("your current location") while it is not known. The copy rule: design guide
+  `apps/design/src/content/docs/voice-tone/copy-guidelines.mdx`, *Be specific: name the location*.
 - `useNotesPanel(places, options?)` (`useNotesPanel.tsx`) - the notes of the ACTIVE
   location for a list of places (`{ target, heading }`, the location note first). Returns
-  `{ button, panel, open }`: the `NotesButton` (or nothing for a viewer with no note) and
-  the open `NotesPanel` (or `null`). Rights from `useActiveLocationRights().canEditHere`.
+  `{ button, panel, open }`: the `NotesButton` (or nothing) and the open `NotesPanel` (or
+  `null`). Who sees the button, the icon, the dot, where the panel opens and when a close
+  asks: design guide `apps/design/src/content/docs/patterns/notes.mdx`, *The notes button* and
+  *The notes panel*. Rights from `useActiveLocationRights().canEditHere`.
   The dot from `lib/noteSeen.ts`; opening marks the shown notes seen, a save marks the saved
   note seen, and a toast says `notes.saved` / `notes.cleared`. The panel keeps the location
   it was opened at (`openAt`): a change of the active location closes it and drops the
-  drafts, and every save goes to `openAt`, never to a later active location. The button
-  toggles: a second press closes the panel. With an unsaved draft (gap G4, since
-  2026-12-12) a close asks first: the panel holds a `NoteDraftGuard`, which also blocks a
-  route change and the page close. `options.placement` (`overlay`, the default, for a
+  drafts, and every save goes to `openAt`, never to a later active location. The panel holds a `NoteDraftGuard`, which
+  asks before an unsaved draft is lost. `options.placement` (`overlay`, the default, for a
   top bar; `inline` for a list item) is passed to `NotesPanel` (since 2026-12-09, follow-ups
   after #570). **A place may carry `about`** (notes descriptions PR B, design
   `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, P1 to P9): the
   place's description and a vendor's links, built by the page with `aboutOf(row, name)`
   (`lib/noteAbout.ts`) from the row it already reads; the hook reads no catalog row itself.
-  A viewer gets the button when a note OR an `about` with content shows (`hasAbout`); the
-  filled icon and the dot still follow notes only (P8). **`useLocationNotesPlace()`** (same
+  `hasAbout` says that a place has an `about` with content. **`useLocationNotesPlace()`** (same
   file) is the location place of every top bar panel: the heading and the ACTIVE
   location's description (`useActiveLocation().activeLocation`). `NotesPlaces` is the same as
   a render-prop component, for a list (the Cooking recipe cards). `useNotedTargets()` gives

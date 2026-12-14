@@ -1,7 +1,8 @@
 # App shell components
 
 > Full reference for part of `apps/web/src/components/CLAUDE.md`, which keeps only the rules and
-> an index. Moved here word for word on 2026-12-14. **Keep it current:** when you change one of
+> an index. Moved here on 2026-12-14. Design rules are in the design guide
+> (`apps/design/src/content/docs/`): link to them, do not repeat them. **Keep it current:** when you change one of
 > these components, update its entry here. "Above" and "below" may point to a sibling
 > `components-*.md` file in this folder. Paths like `src/` mean `apps/web/src/`.
 
@@ -13,47 +14,23 @@ One-time structural components that appear once in the app shell.
 - Column 1: Sidebar (desktop only, `hidden lg:flex`, `w-56`)
 - Column 2: inner grid (`grid-rows-[1fr_auto]`) — main content area on top, Navigation on bottom
 - Main element uses `[container-type:size]` enabling `cqh`-based container queries in children
-- **One height rule: only `Layout` uses a viewport unit (`h-dvh`).** Every page sizes itself to `<main>` with `h-[100cqh]` or `min-h-[100cqh]`, never `h-screen`, `min-h-screen` or a `vh` / `svh` / `lvh` / `dvh` height. On iOS in home-screen mode `100vh` can be taller than `100dvh`, and when the bottom nav shows, `main` is shorter than the viewport. In both cases a `100vh` page gives empty space at the bottom (`docs/global/bugs/2026-11-24-bug-page-height-vh.md`). `src/lib/pageHeightRule.test.ts` reads every non-test, non-story source file and fails with the file, line and class of each break. Stories are not checked: they have no `Layout`
+- **One height rule:** design guide `tokens/layout.mdx`, *Page layout patterns* (bug: `docs/global/bugs/2026-11-24-bug-page-height-vh.md`). `src/lib/pageHeightRule.test.ts` reads every non-test, non-story source file and fails with the file, line and class of each break. Stories are not checked: they have no `Layout`
 - A skip-to-main-content link is rendered inside a `<header>` landmark before the sidebar
 
 **`Navigation`** (`src/components/global/Navigation/Navigation.tsx`) — mobile-only bottom navigation bar (`lg:hidden`). Renders 4 nav links (Pantry, Shopping, Cooking, Settings) in a `grid-cols-4` row. Hidden on fullscreen pages: there the component renders `null`, and no padding is added to the page. One function decides which pages those are: `isFullscreenPage(pathname, { desktop, search })` in `src/lib/layoutRules.ts`, called by `Layout`, `Sidebar` and `Navigation`. Change the rule there, not in a component. `desktop` is required and comes from `useIsDesktop()` (`src/hooks/useIsDesktop.ts`, the Tailwind `lg` width). `search` is required too (since 2026-12-05) and is `useLocation().search`, the parsed search params: the Pantry shelf, vendor and recipe views share the path `/` with the Pantry list. Both are read during render, so the bar is never drawn and then removed:
 
-| Page | Desktop | Mobile |
-| --- | --- | --- |
-| `/onboarding`, `/items/*` | full-screen | full-screen |
-| household detail pages (`/settings/household/<section>/<id>…`) | full-screen | full-screen |
-| every household list page (`/settings/household`, `/settings/household/<section>`) | sidebar shown | **full-screen** |
-| `/settings` (also `/settings/`) | redirects to `/settings/household` | **bars shown**, Settings tab active, no Back (since 2026-12-05; full-screen with Back from 2026-11-23 to then) |
-| the cart page (`/shopping/<vendorId>`) and the Pantry shelf, vendor and recipe views (`/?groupBy=shelf\|vendor\|recipe&id=…`) | sidebar shown | **full-screen** (since 2026-12-05) |
-| every other page (`/` with no `id`, `/shopping`, `/cooking`) | sidebar shown | bars shown |
+**Which pages show the bars:** design guide `patterns/back-navigation.mdx`, *A page with a Back button has no bottom bar on a phone*. The code also makes `/onboarding` and `/join/…` full-screen at every width. On a full-screen page `Layout` drops its sr-only app-name `<h1>`, so the page must bring its own: the cart page's vendor name is its `<h1>` (since 2026-12-05; it was a `<span>`).
 
-**On a phone, a page with a Back button in its top bar has no bottom bar** (owner request, 2026-12-05; design `docs/global/navigation/2026-12-05-mobile-back-hides-nav-design.md`). The Back button is the way out. This rule is also in the design guide (*Patterns › Back navigation*, *Tokens › Layout*). A new page with a Back button in its top bar must be added to `isFullscreenPage`. On a full-screen page `Layout` drops its sr-only app-name `<h1>`, so the page must bring its own: the cart page's vendor name is its `<h1>` since that date (it was a `<span>`).
+**`/settings` is a bottom bar tab page on mobile since 2026-12-05** (follow-up in `docs/global/navigation/2026-12-05-mobile-back-hides-nav-design.md`). `isSettingsRootPage(pathname)` in `layoutRules.ts` is true for `/settings` and `/settings/` only. Its title stays its `<h1>`, so `Layout` adds no sr-only app-name `<h1>` there (`Layout` checks `isSettingsRootPage` too).
 
-**`/settings` is a bottom bar tab page on mobile since 2026-12-05** (owner request, follow-up in `docs/global/navigation/2026-12-05-mobile-back-hides-nav-design.md`): like Pantry, Shopping and Cooking it shows the bottom bar (with the Settings tab active) and has no Back. `isSettingsRootPage(pathname)` in `layoutRules.ts` is true for `/settings` and `/settings/` only. Its title stays its `<h1>`, so `Layout` adds no sr-only app-name `<h1>` there (`Layout` checks `isSettingsRootPage` too).
-
-**Every settings page BELOW `/settings` is full-screen on mobile since 2026-11-23** (owner request): no bottom bar, and each page has its own Back icon in its top bar. Until then only the tags, vendors, recipes and shelves lists were; `/settings/household`, Locations, Members and Activity kept the bottom bar. `isSettingsPage(pathname)` in the same file is true for `/settings` and everything below it. From 2026-11-23 to 2026-12-05 `/settings` was full-screen too, with a Back icon. Which Back each page has:
-
-| Mobile page | Back | Where it goes |
-| --- | --- | --- |
-| `/settings` (the accordion) | none since 2026-12-05 (it had a **Back** icon, `useAppNavigation('/')`, from 2026-11-23) | the bottom bar is the way out |
-| `/settings/household` (General) | **Go back** icon (`common.goBack`, `lg:hidden`), new | `useAppNavigation('/settings')`: the previous page, usually the `/settings` menu. The same Back as the other list pages |
-| Members, Activity, Locations, Shelves, Vendors, Recipes, Tags lists | their own **Go back** icon (`lg:hidden`), unchanged | `useAppNavigation('/settings')` |
-| detail pages (`…/<section>/<id>`) | their own back | `useAppNavigation(<the section list>)`; the location page's **Back to locations** too, since 2026-11-30 (it was a fixed link) |
-
-No page has two Back buttons: the sidebar (with its Back) is not rendered on a full-screen page.
+**Settings pages on mobile.** `isSettingsPage(pathname)` in the same file is true for `/settings` and everything below it. Which page has a Back, and its fallback: design guide `patterns/back-navigation.mdx`, *The rule* and *Mobile and desktop*. In code: `/settings/household`, Members, Activity, Locations, Shelves, Vendors, Recipes and Tags each have a **Go back** icon (`common.goBack`, `lg:hidden`) that calls `useAppNavigation('/settings')`; a detail page calls `useAppNavigation(<the section list>)`.
 
 **Back: one rule for every Back button** (since 2026-11-30; design
-`docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`). Every in-app Back
-calls `useAppNavigation(fallback).goBack` (`src/hooks/useAppNavigation.ts`), which asks
-`backTarget` in `src/lib/backTarget.ts`. Pages have levels 1 to 6 (Pantry, Shopping and
-Cooking are 1; a cart 2; an item 3; `/settings` 4; settings lists 5; one settings row 6).
-Back skips the current page (all its tabs), takes the page it was opened from when that is
-higher OR lower, and otherwise goes to the first page that is higher. Nothing found: the
-fallback. Back cuts the stored history after the page it goes to. The same rule runs on
-mobile and desktop. See `apps/web/src/hooks/CLAUDE.md` (`useAppNavigation`,
-`useNavigationTracker`). Backs that are NOT this rule: the pantry group views' **Go back**,
-the onboarding steps, `UserSidebar`'s Back (closes a panel), the Activity no-access link, and
-the **Nevermind** Cancel of the Cooking and cart confirm dialogs.
+`docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`). The page levels, the rule,
+the fallbacks and the Backs that do not follow it: design guide `patterns/back-navigation.mdx`.
+In code every in-app Back calls `useAppNavigation(fallback).goBack` (`src/hooks/useAppNavigation.ts`),
+which asks `backTarget` in `src/lib/backTarget.ts`. See `apps/web/src/hooks/CLAUDE.md`
+(`useAppNavigation`, `useNavigationTracker`).
 
 `isHouseholdSettingsPage(pathname)` in the same file is true for `/settings/household` and `/settings/household/<section>` only. **Tests:** `src/test/setup.ts` mocks `matchMedia` as always `false`, so every test renders the mobile layout. Call `mockScreen({ desktop: true })` from `src/test/viewport.ts` to test the desktop one.
 
@@ -73,7 +50,7 @@ the **Nevermind** Cancel of the Cooking and cart confirm dialogs.
 - **`AccountPanel`** (`src/components/settings/AccountPanel/`): the account details card, titled "Account details" / 「帳號資料」 (real cloud: name, email, last sign-in, account created, via `formatDate`; E2E cloud: the test user id; local: none), then, in cloud only, the **Access tokens** card (`ConnectedAccessTokensCard`, below; MCP plan PR 3b), then `DataModeCard`. So in local mode it holds only `DataModeCard`: that is where a local user signs in to cloud (MCP design 9.3). It also exports `AccountLabel`. Clerk's `useUser()` is called only inside its `…WithUser` children, which render only in real cloud mode — `useUser()` throws without a `ClerkProvider`, and local mode and E2E cloud mode have none (plan P8, the same split as `DataModeCard`; the `useUserSource` helper decides).
 - **`PreferencesPanel`** (`src/components/settings/PreferencesPanel/`): `ThemeCard`, then `LanguageCard`. The same in both modes. No data mode card.
 
-**`AccessTokensCard`** (`src/components/settings/AccessTokensCard/`, MCP plan PR 3b, design `docs/global/mcp/2026-12-06-mcp-shopping-design.md` 9.3) — personal access tokens for the read-only `/mcp` endpoint. Cloud only. `AccessTokensCard` takes its data as props (`tokens`, `isError`, `households`, `onCreate`, `onRevoke`, `compact`, `now`); `ConnectedAccessTokensCard` wires the hooks of `hooks/useAccessTokens.ts` and `useMyHouseholds()`, and is what `AccountPanel` renders.
+**`AccessTokensCard`** (`src/components/settings/AccessTokensCard/`, MCP plan PR 3b, design `docs/global/mcp/2026-12-06-mcp-shopping-design.md` 9.3) — personal access tokens for the `/mcp` endpoint (read-only except `suggest_names`). Cloud only. `AccessTokensCard` takes its data as props (`tokens`, `isError`, `households`, `onCreate`, `onRevoke`, `compact`, `now`); `ConnectedAccessTokensCard` wires the hooks of `hooks/useAccessTokens.ts` and `useMyHouseholds()`, and is what `AccountPanel` renders.
 
 | Part | What |
 |---|---|

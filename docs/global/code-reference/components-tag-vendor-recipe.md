@@ -1,7 +1,8 @@
 # Tag, vendor and recipe components, cards, units, dialog and InfoForm patterns
 
 > Full reference for part of `apps/web/src/components/CLAUDE.md`, which keeps only the rules and
-> an index. Moved here word for word on 2026-12-14. **Keep it current:** when you change one of
+> an index. Moved here on 2026-12-14. Design rules are in the design guide
+> (`apps/design/src/content/docs/`): link to them, do not repeat them. **Keep it current:** when you change one of
 > these components, update its entry here. "Above" and "below" may point to a sibling
 > `components-*.md` file in this folder. Paths like `src/` mean `apps/web/src/`.
 
@@ -61,7 +62,7 @@ reader that a chosen filter was not checked.
 
 **`NewRecipeDialog`** (`src/components/recipe/NewRecipeDialog/index.ts`) — dialog for creating a new recipe (name only). Props: `open`, `onOpenChange`, `initialName?` (pre-fill from search term), `onSuccess?(recipe)`. On success without `onSuccess`, navigates to the recipe detail page. Syncs `initialName` via `useEffect` so callers can update it before re-opening. Used by: recipe list page, cooking page.
 
-**`CookingControlBar`** (`src/components/recipe/CookingControlBar/index.tsx`) — second-row toolbar for the cooking page. Props: `allExpanded`, `onExpandAll`, `onCollapseAll`, `onCreateRecipe?(name)`. Reads/writes `?sort` (`name|recent|count`), `?dir` (`asc|desc`), `?q` directly via `Route.useSearch()` and `useNavigate()`. Row 1: sort Select, direction button, expand/collapse button, spacer, search toggle. Row 2 (conditional): a `SubrowLine`, then the search input with Create/Clear buttons; no line of its own (the page's `ListHeaderRows` draws the line under it). The no-create note under it has no line either. When Create is triggered (button click or Enter with no exact match), calls `onCreateRecipe?.(q.trim())`. A key pressed while an IME composes (`isComposing`, or `keyCode` 229) is left to the IME: it never opens New recipe and never clears the search (since 2026-12-09, `docs/global/bugs/2026-12-09-bug-cooking-ime-and-create-item-names.md`). With no `onCreateRecipe` there is no Create button (since households H5 task F.5; before, it showed a button that did nothing). The cooking page leaves it out for a household `member`. `searchVisible` is local state initialized from `!!q`.
+**`CookingControlBar`** (`src/components/recipe/CookingControlBar/CookingControlBar.tsx`) — second-row toolbar for the cooking page. Props: `allExpanded`, `onExpandAll`, `onCollapseAll`, `onCreateRecipe?(name)`. Reads/writes `?sort` (`name|recent|count`), `?dir` (`asc|desc`), `?q` directly via `Route.useSearch()` and `useNavigate()`. Row 1: sort Select, direction button, expand/collapse button, spacer, search toggle. Row 2 (conditional): a `SubrowLine`, then the search input with Create/Clear buttons; no line of its own (the page's `ListHeaderRows` draws the line under it). The no-create note under it has no line either. When Create is triggered (button click or Enter with no exact match), calls `onCreateRecipe?.(q.trim())`. A key pressed while an IME composes (`isComposing`, or `keyCode` 229) is left to the IME: it never opens New recipe and never clears the search (since 2026-12-09, `docs/global/bugs/2026-12-09-bug-cooking-ime-and-create-item-names.md`). With no `onCreateRecipe` there is no Create button (since households H5 task F.5; before, it showed a button that did nothing). The cooking page leaves it out for a household `member`. `searchVisible` is local state initialized from `!!q`.
 
 ## Card Primitives
 
@@ -73,7 +74,7 @@ Exported from `@/components/ui/card`.
 
 ## Unit Display Components
 
-**Units on cards and progress rows are plain trailing words, not a component.** There is no `UnitBadge` — it was deleted on 2026-08-29 (issue #257). The bordered pill's `opacity-75` composited `text-foreground-muted` down to 4.44:1 on `background-elevated` and failed WCAG AA on **every** light surface, and the token itself was innocent (8.68:1 opaque), so darkening it would have restyled the ~70 files that share it. Each of the three render sites now folds the unit into the quantity's own already-muted `text-xs text-foreground-muted` element as a trailing bare word — no parentheses, no border, full opacity. All three space the `/` (`3 / 4`, never `3/4`):
+**Units on cards and progress rows are plain trailing words, not a component.** There is no `UnitBadge` — it was deleted on 2026-08-29 (issue #257). The bordered pill's `opacity-75` composited `text-foreground-muted` down to 4.44:1 on `background-elevated` and failed WCAG AA on **every** light surface, and the token itself was innocent (8.68:1 opaque), so darkening it would have restyled the ~70 files that share it. Each of the three render sites now folds the unit into the quantity's own already-muted `text-xs text-foreground-muted` element as a trailing bare word (the look: design guide `components/card.mdx`, *Stock numbers and units*):
 
 | Site | Renders |
 | --- | --- |
