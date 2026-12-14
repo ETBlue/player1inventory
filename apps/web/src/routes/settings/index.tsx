@@ -89,7 +89,7 @@ function SettingsAccordion() {
                 />
               ))}
               {/* Ninth, **Switch to…** (households H7 task L.4). It opens
-                  the dropdown, not a page. Cloud only, every role: it
+                  a dialog, not a page. Cloud only, every role: it
                   renders nothing in local mode. */}
               <HouseholdSwitcher variant="card" />
             </AccordionContent>
