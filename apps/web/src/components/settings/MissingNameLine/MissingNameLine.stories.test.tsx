@@ -29,11 +29,11 @@ describe('MissingNameLine stories smoke tests', () => {
     expect(
       screen.getByLabelText('Milk的中文名稱', { selector: 'input' }),
     ).toHaveValue('牛奶')
-    expect(screen.getByText('建議：')).toBeInTheDocument()
-    expect(screen.getByText('範例')).toBeInTheDocument()
+    expect(screen.getByText('候選詞：')).toBeInTheDocument()
+    expect(screen.getByText('模版提供')).toBeInTheDocument()
     // No space after the full-width colon; one before the source
     expect(document.querySelector('[data-proposal-line]')).toHaveTextContent(
-      /^建議：牛奶 · 範例$/,
+      /^候選詞：牛奶 · 模版提供$/,
       { normalizeWhitespace: false },
     )
   })

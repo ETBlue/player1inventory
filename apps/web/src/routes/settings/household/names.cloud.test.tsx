@@ -15,7 +15,10 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   ApplyNamesDocument,
+  DeleteNameSuggestionsDocument,
+  RejectNameProposalsDocument,
   RejectNameSuggestionsDocument,
+  RestoreNameProposalsDocument,
   RestoreNameSuggestionsDocument,
 } from '@/generated/graphql'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
@@ -23,6 +26,9 @@ import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 import {
   type NameSuggestionMock,
   PENDING_SUGGESTIONS,
+  type ProposalRejectionMock,
+  proposalRejection,
+  REJECTED_PROPOSALS,
   REJECTED_SUGGESTIONS,
   suggestion,
   suggestionPageMocks,
@@ -40,19 +46,38 @@ type Calls = {
   apply: unknown[]
   reject: unknown[]
   restore: unknown[]
+  deleteForever: unknown[]
+  rejectProposals: unknown[]
+  restoreProposals: unknown[]
 }
 
 /** The page as a manager (or `role`), with the three writes recorded. */
 function renderPage(
   role: 'manager' | 'member' = 'manager',
   applyAnswer = { filled: 1, skipped: [] as string[] },
-  options: { later?: NameSuggestionMock[] } = {},
+  options: {
+    later?: NameSuggestionMock[]
+    /** The stored rejected template proposals (plan PR M2b) */
+    proposals?: ProposalRejectionMock[]
+    /** What `restoreNameSuggestions` answers: 0 when the slot is taken */
+    restoreAnswer?: number
+  } = {},
 ) {
   onTestFinished(cloudRoleStorySetup())
-  const calls: Calls = { apply: [], reject: [], restore: [] }
-  // What the server holds: the ids rejected and restored by this test
+  const calls: Calls = {
+    apply: [],
+    reject: [],
+    restore: [],
+    deleteForever: [],
+    rejectProposals: [],
+    restoreProposals: [],
+  }
+  // What the server holds: the ids rejected, restored and deleted by this test
   const rejectedIds = new Set<string>()
   const restoredIds = new Set<string>()
+  const deletedIds = new Set<string>()
+  let proposalRows = [...(options.proposals ?? [])]
+  const restoreAnswer = options.restoreAnswer ?? 1
   // A suggestion that arrives after the first applyNames (a live one)
   const later = options.later ?? []
   const mocks = [
@@ -66,8 +91,11 @@ function renderPage(
         ),
         ...(calls.apply.length > 0 ? later : []),
       ],
+      proposals: () => proposalRows,
       rejected: () => [
-        ...REJECTED_SUGGESTIONS.filter((row) => !restoredIds.has(row.id)),
+        ...REJECTED_SUGGESTIONS.filter(
+          (row) => !restoredIds.has(row.id) && !deletedIds.has(row.id),
+        ),
         ...PENDING_SUGGESTIONS.filter(
           (row) => rejectedIds.has(row.id) && !restoredIds.has(row.id),
         ).map((row) => ({
@@ -103,8 +131,58 @@ function renderPage(
       maxUsageCount: Number.POSITIVE_INFINITY,
       result: (variables: { ids: string[] }) => {
         calls.restore.push(variables.ids)
-        for (const id of variables.ids) restoredIds.add(id)
-        return { data: { restoreNameSuggestions: 1 } }
+        if (restoreAnswer > 0) {
+          for (const id of variables.ids) restoredIds.add(id)
+        }
+        return { data: { restoreNameSuggestions: restoreAnswer } }
+      },
+    },
+    {
+      request: { query: DeleteNameSuggestionsDocument, variables: () => true },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: (variables: { ids: string[] }) => {
+        calls.deleteForever.push(variables.ids)
+        for (const id of variables.ids) deletedIds.add(id)
+        return { data: { deleteNameSuggestions: variables.ids.length } }
+      },
+    },
+    {
+      request: { query: RejectNameProposalsDocument, variables: () => true },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: (variables: {
+        proposals: Array<{
+          kind: string
+          targetId: string
+          field: string
+          lang: string
+          text: string
+        }>
+      }) => {
+        calls.rejectProposals.push(variables.proposals)
+        proposalRows = [
+          ...proposalRows,
+          ...variables.proposals.map((p, i) =>
+            proposalRejection({
+              id: `npr-new-${proposalRows.length + i}`,
+              ...p,
+            }),
+          ),
+        ]
+        return { data: { rejectNameProposals: variables.proposals.length } }
+      },
+    },
+    {
+      request: { query: RestoreNameProposalsDocument, variables: () => true },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: (variables: { ids: string[] }) => {
+        calls.restoreProposals.push(variables.ids)
+        const before = proposalRows.length
+        proposalRows = proposalRows.filter(
+          (row) => !variables.ids.includes(row.id),
+        )
+        return {
+          data: { restoreNameProposals: before - proposalRows.length },
+        }
       },
     },
   ]
@@ -388,6 +466,145 @@ describe(
       ).toBeInTheDocument()
     })
 
+    it('user can reject a template proposal: it is stored, and listed under Rejected', async () => {
+      const user = userEvent.setup()
+      const calls = renderPage()
+      const field = await findField('TW name of Costco')
+      await waitFor(() => expect(field).toHaveValue('好市多'))
+
+      // When the user rejects the template proposal for Costco
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Reject the proposal for the TW name of Costco',
+        }),
+      )
+
+      // Then rejectNameProposals stores it (plan PR M2b); no AI reject is sent
+      await waitFor(() =>
+        expect(calls.rejectProposals).toEqual([
+          [
+            {
+              kind: 'vendor',
+              targetId: 'vendor-names-costco',
+              field: 'names',
+              lang: 'tw',
+              text: '好市多',
+            },
+          ],
+        ]),
+      )
+      expect(calls.reject).toEqual([])
+      expect(field).toHaveValue('')
+
+      // And the Rejected list shows it, from the template, with who rejected it
+      await user.click(screen.getByRole('button', { name: 'Rejected' }))
+      const main = screen.getByRole('main')
+      expect(await within(main).findByText('好市多')).toBeInTheDocument()
+      expect(
+        within(main).getByText(
+          /From the template · rejected by Olive Owner on Dec 11, 2026/,
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('user does not see a template proposal the household rejected, and can restore it', async () => {
+      // Given 好市多 was rejected for Costco before
+      const user = userEvent.setup()
+      const calls = renderPage('manager', undefined, {
+        proposals: REJECTED_PROPOSALS,
+      })
+      // (Milk's proposals show, so the page has its proposals)
+      await waitFor(async () =>
+        expect(await findField('TW name of Milk')).toHaveValue('鮮奶'),
+      )
+
+      // Then Costco has no proposal
+      expect(await findField('TW name of Costco')).toHaveValue('')
+      expect(within(screen.getByRole('main')).queryByText('好市多')).toBeNull()
+
+      // When the user restores it from the Rejected list
+      await user.click(screen.getByRole('button', { name: 'Rejected' }))
+      await user.click(
+        await screen.findByRole('button', {
+          name: 'Restore the template proposal for the TW name of Costco',
+        }),
+      )
+
+      // Then restoreNameProposals gets its id, and Waiting proposes it again
+      await waitFor(() =>
+        expect(calls.restoreProposals).toEqual([['npr-costco']]),
+      )
+      expect(
+        await screen.findByText('The template proposal is back in Waiting.'),
+      ).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Waiting' }))
+      await waitFor(async () =>
+        expect(await findField('TW name of Costco')).toHaveValue('好市多'),
+      )
+    })
+
+    it('user can delete a rejected AI suggestion forever, after a confirm', async () => {
+      const user = userEvent.setup()
+      const calls = renderPage()
+      await findField('TW name of Milk')
+      await user.click(screen.getByRole('button', { name: 'Rejected' }))
+      const main = screen.getByRole('main')
+      expect(await within(main).findByText('Bean curd')).toBeInTheDocument()
+      // No expiry text anywhere: a rejected suggestion is kept (plan PR M1b)
+      expect(screen.queryByText(/30 days/)).toBeNull()
+
+      // When the user presses Delete forever and cancels, nothing is sent
+      const deleteButton = screen.getByRole('button', {
+        name: 'Delete the suggestion for the EN name of 豆腐 forever',
+      })
+      await user.click(deleteButton)
+      const dialog = await screen.findByRole('alertdialog')
+      expect(
+        within(dialog).getByText('Delete this suggestion forever?'),
+      ).toBeInTheDocument()
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+      expect(calls.deleteForever).toEqual([])
+
+      // When the user confirms
+      await user.click(deleteButton)
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Delete forever',
+        }),
+      )
+
+      // Then deleteNameSuggestions gets its id, and the line goes
+      await waitFor(() => expect(calls.deleteForever).toEqual([['rej-tofu']]))
+      expect(
+        await screen.findByText('The suggestion was deleted.'),
+      ).toBeInTheDocument()
+      await waitFor(() =>
+        expect(within(main).queryByText('Bean curd')).toBeNull(),
+      )
+    })
+
+    it('user sees why a restore did nothing when another suggestion waits', async () => {
+      // Given the server keeps the row rejected (the slot has a waiting one)
+      const user = userEvent.setup()
+      const calls = renderPage('manager', undefined, { restoreAnswer: 0 })
+      await findField('TW name of Milk')
+      await user.click(screen.getByRole('button', { name: 'Rejected' }))
+
+      await user.click(
+        await screen.findByRole('button', {
+          name: 'Restore the suggestion for the EN name of 豆腐',
+        }),
+      )
+
+      await waitFor(() => expect(calls.restore).toEqual([['rej-tofu']]))
+      expect(
+        await screen.findByText(/Not restored: another suggestion/),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText('The suggestion is back in Waiting.'),
+      ).toBeNull()
+    })
+
     it('household member sees both lists read only', async () => {
       const user = userEvent.setup()
       renderPage('member')
@@ -409,6 +626,7 @@ describe(
       expect(
         within(main).queryByRole('button', { name: /^Restore/ }),
       ).toBeNull()
+      expect(within(main).queryByRole('button', { name: /forever/ })).toBeNull()
     })
   },
 )

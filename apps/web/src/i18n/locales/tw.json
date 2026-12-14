@@ -11,16 +11,16 @@
     "locationViewOnly": "你只能檢視{{location}}，不能修改。",
     "loadingData": "正在讀取資料…",
     "loading": "正在載入…",
-    "locationsReadFailed": "無法讀取你的據點，所以無法儲存。請重新整理頁面再試一次。",
+    "locationsReadFailed": "據點讀取失敗，所以無法儲存。請重新整理頁面再試一次。",
     "lostLocationAccess": "你已經沒有{{location}}的權限了。",
     "cancel": "取消",
     "delete": "刪除",
     "deleting": "刪除中...",
-    "deleteFailed": "無法刪除，請再試一次。",
+    "deleteFailed": "刪除失敗，請再試一次。",
     "nameLabel": "名稱",
     "save": "存檔",
     "saving": "存檔中...",
-    "saveFailed": "無法儲存變更，請再試一次。",
+    "saveFailed": "儲存失敗，請再試一次。",
     "discard": "丟掉",
     "goBack": "回上一頁",
     "edit": "編輯",
@@ -54,11 +54,11 @@
     "expiresOnHint": "{{location}}的庫存到期時間",
     "refillWhenBelow": "低於 {{value}} 時補貨",
     "notConsumable": "其中有品項已不是消耗品，不能放進食譜或用於烹飪。沒有儲存任何變更。",
-    "templateSuggestions": "建議名稱",
+    "templateSuggestions": "建議用詞",
     "nameProposals": {
-      "label": "{{language}}名稱的建議",
+      "label": "{{language}}名稱的候選詞",
       "newMark": "新",
-      "newCue": "有新的 AI 建議。打開清單就能看到。"
+      "newCue": "有新的 AI 建議用詞。打開清單就能看到。"
     },
     "otherLanguages": "其他語言",
     "nameLanguages": {
@@ -332,7 +332,7 @@
       "amountField": "數量",
       "unpackedHidden": "只有在所有品項都可消耗、且使用同一個計算單位時，才能變更已開封數量。",
       "logNote": "數量有變更的品項，會在紀錄中各新增一筆盤點紀錄。",
-      "readsFailed": "無法載入這些品項的食譜或庫存，因此無法儲存。請重新載入頁面再試一次。",
+      "readsFailed": "這些品項的食譜或庫存載入失敗，因此無法儲存。請重新載入頁面再試一次。",
       "nothingChanged": "變更一個欄位後才能更新這些品項。",
       "confirmTitle_one": "變更 {{count}} 個品項？",
       "confirmTitle_other": "變更 {{count}} 個品項？",
@@ -381,10 +381,10 @@
       "createButton": "建立「{{name}}」",
       "alreadyStocked": "已在{{location}}",
       "alreadyStockedHere": "「{{name}}」已在「{{location}}」中。",
-      "createFailed": "無法建立「{{name}}」，請再試一次。",
+      "createFailed": "「{{name}}」建立失敗，請再試一次。",
       "infoHeading": "品項資訊",
       "tagsHeading": "標籤",
-      "tagsLoadFailed": "無法載入標籤，所以不提供標籤。",
+      "tagsLoadFailed": "標籤載入失敗，所以不提供標籤。",
       "tagsLoading": "正在載入標籤。載入後才能建立品項。",
       "tagMenu": {
         "label": "{{type}}：{{tags}}",
@@ -399,7 +399,7 @@
       "newParentTags_other": "上層標籤：{{names}}",
       "newTagTypes_one": "標籤類型：{{names}}",
       "newTagTypes_other": "標籤類型：{{names}}",
-      "tagsCreateFailed": "有些標籤無法建立，所以品項也未建立。請再按一次「建立」。",
+      "tagsCreateFailed": "有些標籤建立失敗，所以品項也未建立。請再按一次「建立」。",
       "alreadyInCatalog": "已存在",
       "alreadyExists": "已有同名的品項。",
       "context": {
@@ -430,7 +430,7 @@
         "vendorAxis": "供應商",
         "recipeAxis": "食譜",
         "met": "已符合：{{name}}",
-        "error": "無法加入此貨架，請再試一次。",
+        "error": "加入貨架失敗，請再試一次。",
         "confirm": "加入",
         "cancel": "取消"
       },
@@ -573,7 +573,7 @@
     "detail": {
       "notFound": "查無此品項",
       "saved": "已儲存",
-      "readsFailed": "無法載入這個品項的食譜或庫存，所以無法儲存。請重新載入頁面再試一次。",
+      "readsFailed": "這個品項的食譜或庫存載入失敗，所以無法儲存。請重新載入頁面再試一次。",
       "tabsLabel": "品項分頁",
       "manage": {
         "tags": "管理標籤",
@@ -625,10 +625,10 @@
         "notStockedTitle": "{{location}}還沒有庫存",
         "notStockedDescription": "{{name}} 尚未在 {{location}} 建立庫存。",
         "addToLocation": "加入{{location}}",
-        "addFailed": "無法將 {{name}} 加入 {{location}}，請再試一次。",
+        "addFailed": "{{name}} 加入 {{location}} 失敗，請再試一次。",
         "removeFromLocation": "從{{location}}移除",
         "removeForbidden": "只有{{location}}的據點王可以把{{name}}從{{location}}移除。",
-        "removeFailed": "無法把{{name}}移出{{location}}，請再試一次。"
+        "removeFailed": "把{{name}}移出{{location}}失敗，請再試一次。"
       },
       "removeLocationDialog": {
         "title": "將 {{name}} 從 {{location}} 移除？",
@@ -711,7 +711,7 @@
       "heading": "{{name}}的便條",
       "none": "還沒有任何據點有給<name>{{name}}</name>的便條。",
       "noLocations": "便條屬於據點。你可以看你有角色的據點的便條。",
-      "loadError": "無法載入{{location}}的便條。"
+      "loadError": "{{location}}的便條載入失敗。"
     },
     "title": "設定",
     "household": {
@@ -726,7 +726,7 @@
         "saved": "家庭名稱已儲存",
         "forbiddenError": "只有家庭擁有者可以修改家庭名稱。",
         "invalidError": "請輸入 1 到 {{max}} 個字的名稱。",
-        "saveError": "無法儲存家庭名稱，請再試一次。"
+        "saveError": "家庭名稱儲存失敗，請再試一次。"
       },
       "members": {
         "title": "成員",
@@ -740,7 +740,7 @@
         "linkLabel": "邀請連結",
         "copyLink": "複製連結",
         "copied": "已複製連結",
-        "copyFailed": "無法複製，請自行選取連結並複製。",
+        "copyFailed": "複製失敗，請自行選取連結並複製。",
         "linkNote": "任何拿到這個連結的人都可以加入一次，期限到 {{date}}。",
         "currentMembers": "目前的成員",
         "openInvites": "尚未使用的邀請",
@@ -760,12 +760,12 @@
         "leaveConfirm": "要離開這個家庭嗎？你會失去所有據點的權限。",
         "ownerCannotLeave": "擁有者不能離開。請先轉移擁有權。",
         "alone": "這個家庭只有你一個人。如果這個家庭沒有任何資料，而你用邀請加入另一個家庭，這個家庭會被刪除。",
-        "loadError": "無法讀取成員，請再試一次。",
-        "error": "無法儲存變更，請再試一次。",
+        "loadError": "成員讀取失敗，請再試一次。",
+        "error": "儲存失敗，請再試一次。",
         "leaving": "離開中…",
         "removing": "移除中…",
-        "invitesLoadError": "無法讀取尚未使用的邀請，請再試一次。",
-        "locationsLoadError": "無法讀取據點，請再試一次。",
+        "invitesLoadError": "尚未使用的邀請讀取失敗，請再試一次。",
+        "locationsLoadError": "據點讀取失敗，請再試一次。",
         "noLocations": "這個家庭還沒有任何據點。",
         "transfer": "轉移擁有權",
         "transferOption": "轉移擁有權…",
@@ -784,8 +784,8 @@
         "loadMore": "載入更多",
         "noAccess": "只有擁有者和管理者可以看到動態。",
         "back": "回到家庭",
-        "loadError": "無法載入動態，請再試一次。",
-        "loadMoreError": "無法載入更多，請再試一次。",
+        "loadError": "動態載入失敗，請再試一次。",
+        "loadMoreError": "載入失敗，請再試一次。",
         "retry": "重試",
         "you": "你",
         "youTarget": "你",
@@ -812,7 +812,7 @@
         "import": "{{actor}} 匯入了資料",
         "ownershipOffered": "{{actor}} 想把家庭交給 {{target}}",
         "ownershipOfferCancelled": "{{actor}} 收回了給 {{target}} 的交接",
-        "ownershipDeclined": "{{actor}} 拒絕成為擁有者",
+        "ownershipDeclined": "{{actor}} 婉拒成為擁有者",
         "ownershipAccepted": "{{actor}} 成為了擁有者",
         "handoverStarted": "{{actor}} 的帳號已刪除，家庭需要新的擁有者",
         "accountDeleted": "{{actor}} 的帳號已刪除",
@@ -846,10 +846,10 @@
       },
       "tokens": {
         "title": "存取權杖",
-        "description": "讓 AI 助理讀取購物車和庫存，並建議缺少的名稱。它不能修改其他資料。家庭的擁有者或管理者會在「缺少的名稱」頁面審核每個建議。",
+        "description": "讓 AI 助理讀取購物車和庫存，並建議缺少的名稱。它不能修改其他資料。家庭的擁有者或管理者會在「缺少的名稱」頁面審核每個建議用詞。",
         "howToConnect": "如何連線",
         "empty": "尚無權杖",
-        "loadError": "無法載入權杖。",
+        "loadError": "權杖載入失敗。",
         "newToken": "新增權杖",
         "revoke": "撤銷 {{name}}",
         "revokeTitle": "要撤銷 {{name}} 嗎？",
@@ -879,16 +879,16 @@
           "tokenLabel": "你的權杖",
           "copy": "複製權杖",
           "copied": "已複製權杖。",
-          "copyFailed": "無法複製，請選取權杖後手動複製。",
+          "copyFailed": "複製失敗，請選取權杖後手動複製。",
           "serverUrl": "伺服器網址",
           "copyServerUrl": "複製伺服器網址",
           "serverUrlCopied": "已複製伺服器網址。",
-          "serverUrlCopyFailed": "無法複製，請選取伺服器網址後手動複製。",
+          "serverUrlCopyFailed": "複製失敗，請選取伺服器網址後手動複製。",
           "commandLabel": "Claude Code 指令",
           "commandHelp": "在終端機貼上這行指令，就能把這個伺服器加入 Claude Code。",
           "copyCommand": "複製指令",
           "commandCopied": "已複製指令。",
-          "commandCopyFailed": "無法複製，請選取指令後手動複製。"
+          "commandCopyFailed": "複製失敗，請選取指令後手動複製。"
         },
         "limitReached": "你已有 {{count}} 個可用的權杖，已達上限。請先撤銷一個，才能新增。"
       }
@@ -989,7 +989,7 @@
         }
       },
       "createForbidden": "只有家庭擁有者或管理者可以新增供應商。",
-      "createFailed": "無法新增{{name}}，請再試一次。",
+      "createFailed": "新增{{name}}失敗，請再試一次。",
       "tabsLabel": "供應商分頁",
       "tabs": {
         "info": "基本資訊",
@@ -1007,9 +1007,9 @@
       "deleteLabel": "刪除 {{name}}",
       "deleteTitle": "刪除「{{name}}」？",
       "deleteDescription": "將會移除{{location}}。",
-      "deleteError": "無法刪除{{location}}，請再試一次。",
+      "deleteError": "刪除{{location}}失敗，請再試一次。",
       "reorderError": "據點清單有變動，正在重新載入，請再試一次。",
-      "reorderFailed": "無法儲存新的順序，請再試一次。",
+      "reorderFailed": "新的順序儲存失敗，請再試一次。",
       "defaultHint": "預設",
       "dragToReorder": "拖曳以重新排序 {{name}}",
       "dragInstructions": "按空白鍵或 Enter 拿起據點，使用方向鍵移動，再按一次空白鍵或 Enter 放下。",
@@ -1047,12 +1047,12 @@
         "back": "回到據點列表",
         "leaving": "離開中…",
         "removing": "移除中…",
-        "loadError": "無法讀取人員，請再試一次。",
-        "error": "無法儲存變更，請再試一次。",
+        "loadError": "人員讀取失敗，請再試一次。",
+        "error": "儲存失敗，請再試一次。",
         "retry": "再試一次",
         "unnamed": "據點",
         "choosePerson": "選擇一個人",
-        "membersLoadError": "無法讀取家庭成員，請再試一次。"
+        "membersLoadError": "家庭成員讀取失敗，請再試一次。"
       },
       "danger": {
         "title": "危險區域",
@@ -1244,7 +1244,7 @@
       "newHouseholdNote": "會建立一個新家庭，你是它的擁有者。這個頁面會先切換到新家庭，再開始複製。這台裝置上的資料不會變動。",
       "moveNote": "這個頁面會先切換到 {{household}}，再開始複製。",
       "moveAndCopy": "切換過去並複製",
-      "moveError": "無法切換到那個家庭，沒有複製任何資料。請再試一次。"
+      "moveError": "切換家庭失敗，沒有複製任何資料。請再試一次。"
     },
     "export": {
       "label": "下載我的資料",
@@ -1277,7 +1277,7 @@
         "newLocation": "新據點",
         "newLocationName": "新據點的名稱",
         "loading": "正在載入據點…",
-        "loadError": "無法載入據點，請再試一次。",
+        "loadError": "據點載入失敗，請再試一次。",
         "noLocations": "你沒有可以修改的據點，請選擇「新據點」。",
         "cancel": "取消",
         "confirm": "匯入"
@@ -1339,20 +1339,20 @@
       "packageUnitNames": "{{item}}的包裝單位",
       "measurementUnitNames": "{{item}}的計量單位"
     },
-    "proposal": "建議：",
+    "proposal": "候選詞：",
     "source": {
-      "template": "範例",
+      "template": "模版提供",
       "ai": "AI：{{name}}",
       "aiNoName": "AI"
     },
-    "loadError": "無法載入名稱，請稍後再試。",
-    "noProposal": "沒有建議，請輸入名稱。",
-    "approve": "核准",
-    "reject": "拒絕",
-    "approveLabel": "核准{{name}}的{{language}}名稱",
-    "rejectLabel": "拒絕{{name}}的{{language}}名稱建議",
-    "approveAll": "核准所有顯示的",
-    "rejectAll": "拒絕所有顯示的",
+    "loadError": "名稱載入失敗，請稍後再試。",
+    "noProposal": "沒有候選詞，請輸入名稱。",
+    "approve": "採用",
+    "reject": "駁回",
+    "approveLabel": "採用{{name}}的{{language}}名稱",
+    "rejectLabel": "駁回{{name}}的{{language}}候選詞",
+    "approveAll": "採用所有顯示的",
+    "rejectAll": "駁回所有顯示的",
     "filter": {
       "kind": "種類",
       "language": "語言",
@@ -1361,7 +1361,7 @@
       "missingTw": "缺少中文",
       "state": "顯示",
       "waiting": "等待中",
-      "rejected": "已拒絕"
+      "rejected": "已駁回"
     },
     "kinds": {
       "item": "品項",
@@ -1382,28 +1382,41 @@
     },
     "saved_one": "已儲存 {{count}} 個名稱。",
     "saved_other": "已儲存 {{count}} 個名稱。",
-    "moreLeft_one": "還有 {{count}} 個名稱，請再按一次「核准所有顯示的」。",
-    "moreLeft_other": "還有 {{count}} 個名稱，請再按一次「核准所有顯示的」。",
+    "moreLeft_one": "還有 {{count}} 個名稱，請再按一次「採用所有顯示的」。",
+    "moreLeft_other": "還有 {{count}} 個名稱，請再按一次「採用所有顯示的」。",
     "count_one": "缺少 {{count}} 個名稱",
     "count_other": "缺少 {{count}} 個名稱",
-    "suggestionsLoadError": "無法載入 AI 建議。範例的建議仍會顯示。",
-    "rejectedText": "已拒絕：",
+    "suggestionsLoadError": "AI 建議用詞載入失敗。模版提供的候選詞仍會顯示。",
+    "rejectedText": "已駁回：",
     "sentBy": "由 {{name}} 送出",
     "sentByGone": "由已刪除的帳號送出",
-    "rejectedOn": "{{date}} 拒絕",
+    "rejectedOn": "{{date}} 駁回",
     "restore": "還原",
-    "restoreLabel": "還原{{name}}的{{language}}名稱建議",
-    "restored": "這個建議已回到「等待中」。",
+    "restoreLabel": "還原{{name}}的{{language}}建議用詞",
+    "restored": "建議用詞已回到「等待中」。",
     "rejectedEmpty": {
-      "title": "沒有拒絕的建議",
-      "description": "你拒絕的 AI 建議會列在這個清單，你可以還原它。"
+      "title": "沒有駁回的建議用詞",
+      "description": "你駁回的 AI 建議用詞或模版提供的候選詞會列在這個清單，你可以還原它們。"
     },
     "filledMeanwhile_one": "有 {{count}} 個名稱已經由其他人先補上了。",
     "filledMeanwhile_other": "有 {{count}} 個名稱已經由其他人先補上了。",
     "newMark": "新",
     "use": "使用",
-    "useAiLabel": "使用 AI 對{{name}}的{{language}}名稱建議",
-    "useTemplateLabel": "使用範例對{{name}}的{{language}}名稱建議"
+    "useAiLabel": "使用 AI 提供的{{name}}的{{language}}建議用詞",
+    "useTemplateLabel": "使用模版提供的{{name}}的{{language}}候選詞",
+    "fromTemplate": "模版提供",
+    "rejectedByOn": "{{name}} 於 {{date}} 駁回",
+    "restoreProposalLabel": "還原模版提供的{{name}}的{{language}}候選詞",
+    "proposalRestored": "模版提供的候選詞已回到「等待中」。",
+    "proposalRestoreGone": "不需要還原：已回到建議用詞清單。",
+    "restoreSkipped": "還原失敗：另一組候選詞正在等待採用，或名稱已被填入。請先採用或駁回等待中的候選詞。",
+    "deleteForever": "永久刪除",
+    "deleteForeverLabel": "永久刪除{{name}}的{{language}}建議用詞",
+    "deleteForeverTitle": "要永久刪除這個建議用詞嗎？",
+    "deleteForeverDescription": "「{{text}}」會被刪除，無法還原。AI 之後可能會再次提出相同的建議用詞。",
+    "deleted": "已刪除建議用詞。",
+    "deleteSkipped": "刪除失敗：建議用詞已被刪除，或已回到等待中。",
+    "rejectFailed": "駁回失敗，候選詞會再次顯示。"
   },
   "onboarding": {
     "welcome": {
@@ -1414,15 +1427,15 @@
     },
     "templateOverview": {
       "title": "打造你的儲藏室",
-      "items": "個範例品項",
-      "vendors": "個範例供應商",
+      "items": "個品項",
+      "vendors": "個供應商",
       "selected": "已選擇",
       "back": "返回",
       "confirm": "確認",
       "importError": "匯入失敗，請再試一次。"
     },
     "itemsBrowser": {
-      "title": "範例品項",
+      "title": "來自模版的品項",
       "searchPlaceholder": "搜尋品項...",
       "selected_one": "已選擇 {{count}} 個品項",
       "selected_other": "已選擇 {{count}} 個品項",
@@ -1434,7 +1447,7 @@
       "categoryFilter": "分類"
     },
     "vendorsBrowser": {
-      "title": "範例供應商",
+      "title": "來自模版的供應商",
       "searchPlaceholder": "搜尋供應商...",
       "selectAll": "選擇全部可見項目",
       "clearSelection": "清除選擇項目",
@@ -1443,14 +1456,14 @@
       "selected_one": "已選擇 {{count}} 個供應商",
       "selected_other": "已選擇 {{count}} 個供應商"
     },
-    "templateManagersOnly": "只有家庭擁有者或管理者可以從範本加入品項。",
+    "templateManagersOnly": "只有家庭擁有者或管理者可以從模版加入品項。",
     "continue": "繼續"
   },
   "addFromTemplate": {
-    "cardTitle": "從範本加入",
-    "cardDescription": "從內建範本加入常見的品項和商店。你已有的資料不會被改動。",
-    "cardButton": "從範本加入",
-    "title": "從範本加入",
+    "cardTitle": "從模版加入",
+    "cardDescription": "從內建模版加入常見的品項和商店。你已有的資料不會被改動。",
+    "cardButton": "從模版加入",
+    "title": "從模版加入",
     "stockBox": "同時在 {{location}} 建立庫存",
     "stockWaiting": "正在載入你的據點…",
     "stockNone": "新品項只會加入品項目錄，不會在任何據點建立庫存。",
@@ -1466,7 +1479,7 @@
     "tagOfType": "{{tag}}（{{type}}）",
     "vendorsNew": "新商店",
     "vendorsMatched": "家庭裡已有的商店",
-    "vendorLinks": "會加上範本連結的商店",
+    "vendorLinks": "會加上模版連結的商店",
     "storesByKind": "各類品項連結的商店",
     "noStore": "沒有商店",
     "severalMatches": "「{{name}}」對到家庭裡不只一筆資料，會使用最早建立的那一筆。",
@@ -1474,19 +1487,19 @@
     "stockLine_other": "{{count}} 個品項會在 {{location}} 建立庫存，數量為 0。",
     "catalogOnly": "不會建立任何庫存。新品項只會加入品項目錄。",
     "add": "加入",
-    "progressLabel": "正在從範本加入",
+    "progressLabel": "正在從模版加入",
     "progress": "已完成 {{done}} / {{total}} 個步驟",
-    "doneTitle": "已從範本加入",
+    "doneTitle": "已從模版加入",
     "doneItems_one": "已加入 {{count}} 個品項",
     "doneItems_other": "已加入 {{count}} 個品項",
     "doneVendors_one": "已加入 {{count}} 間商店",
     "doneVendors_other": "已加入 {{count}} 間商店",
-    "doneLinks_one": "{{count}} 間商店加上了範本連結",
-    "doneLinks_other": "{{count}} 間商店加上了範本連結",
+    "doneLinks_one": "{{count}} 間商店加上了模版連結",
+    "doneLinks_other": "{{count}} 間商店加上了模版連結",
     "goToPantry": "前往庫存",
     "goToStores": "查看商店",
     "error": "發生錯誤。已加入的資料會保留，再按一次「加入」可以加入其餘項目。",
-    "managersOnly": "只有家庭擁有者或管理者可以從範本加入品項。",
+    "managersOnly": "只有家庭擁有者或管理者可以從模版加入品項。",
     "alreadyAdded": "已加入",
     "inHousehold": "家庭裡已有",
     "links_one": "{{count}} 個連結",
@@ -1551,27 +1564,27 @@
     "invalid": "這個邀請已經失效，請再要一個新的。",
     "needsCloud": "加入家庭需要使用雲端同步。你的資料會留在這台裝置上，不會被複製。",
     "signIn": "登入以加入",
-    "error": "無法加入，請再試一次。",
-    "loadError": "無法讀取這個邀請，請再試一次。"
+    "error": "加入失敗，請再試一次。",
+    "loadError": "邀請讀取失敗，請再試一次。"
   },
   "noHousehold": {
     "title": "你目前不在任何家庭裡。",
     "create": "建立家庭",
     "nameLabel": "家庭名稱",
     "nameHint": "留空就會使用預設名稱。",
-    "error": "無法建立家庭，請再試一次。",
+    "error": "家庭建立失敗，請再試一次。",
     "useLocalMode": "切換至離線模式",
     "useLocalModeHint": "資料僅儲存在此裝置上，你仍會保持登入。",
     "signInToAnotherAccount": "登入其他帳號",
-    "signOutError": "無法登出，請再試一次。"
+    "signOutError": "登出失敗，請再試一次。"
   },
   "householdSwitcher": {
     "trigger": "切換到…",
     "description": "移到另一個家庭，或建立新的家庭",
     "createNew": "建立新家庭",
     "loading": "正在載入家庭…",
-    "loadError": "無法載入你的家庭。",
-    "switchError": "無法切換家庭，請再試一次。",
+    "loadError": "你的家庭載入失敗。",
+    "switchError": "切換家庭失敗，請再試一次。",
     "dialogTitle": "切換家庭",
     "dialogDescription": "選一個家庭，再按「切換」。頁面會在那個家庭重新載入。",
     "listLabel": "你的家庭",
@@ -1583,7 +1596,7 @@
     "nameLabel": "家庭名稱",
     "nameHint": "留空就會使用預設名稱。你會成為擁有者，並移到這個家庭。",
     "create": "建立",
-    "error": "無法建立家庭，請再試一次。"
+    "error": "家庭建立失敗，請再試一次。"
   },
   "ownership": {
     "banner": {
@@ -1593,10 +1606,10 @@
     },
     "accept": "接受",
     "notNow": "稍後再說",
-    "decline": "拒絕",
+    "decline": "婉拒",
     "accepted": "你現在是 {{household}} 的擁有者了。",
     "gone": "這個邀請已經失效。",
-    "failed": "無法送出你的回覆，請再試一次。",
+    "failed": "回覆送出失敗，請再試一次。",
     "close": "關閉"
   },
   "itemCountBar": {

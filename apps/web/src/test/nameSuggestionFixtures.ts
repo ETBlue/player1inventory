@@ -8,6 +8,7 @@ import {
   ItemStocksForItemDocument,
   NameSuggestionsDocument,
   PantryDataDocument,
+  RejectedNameProposalsDocument,
 } from '@/generated/graphql'
 import { cloudItem, cloudRecipe, cloudVendor } from '@/test/cloudFixtures'
 import { ROLE_STORY_LOCATION } from '@/test/cloudRoleStory'
@@ -18,7 +19,8 @@ import { ROLE_STORY_LOCATION } from '@/test/cloudRoleStory'
 //
 // - Milk (EN only): template 牛奶; Bea's agent sent 鮮奶 (pending).
 // - 豆腐 (TW only): template Tofu; "Bean curd" was rejected on 2026-12-10.
-// - Costco (EN only, a vendor): template 好市多; no suggestion.
+// - Costco (EN only, a vendor): template 好市多; no suggestion. A test can
+//   answer `REJECTED_PROPOSALS` (好市多 rejected, plan PR M2b).
 // - 咖哩飯 (TW only, a recipe): no template row; "Curry rice" (pending)
 //   from an account row that is gone (`suggestedBy: null`).
 
@@ -92,19 +94,70 @@ export const REJECTED_SUGGESTIONS = [
   }),
 ]
 
+/** One `NameProposalRejection` as `RejectedNameProposals` answers it. */
+export interface ProposalRejectionMock {
+  __typename: 'NameProposalRejection'
+  id: string
+  kind: string
+  targetId: string
+  field: string
+  lang: string
+  text: string
+  rejectedBy: typeof BEA | null
+  rejectedAt: string
+}
+
+export function proposalRejection(
+  over: Pick<
+    ProposalRejectionMock,
+    'id' | 'kind' | 'targetId' | 'lang' | 'text'
+  > &
+    Partial<ProposalRejectionMock>,
+): ProposalRejectionMock {
+  return {
+    __typename: 'NameProposalRejection' as const,
+    field: 'names',
+    rejectedBy: {
+      ...BEA,
+      userId: 'user-names-owner',
+      displayName: 'Olive Owner',
+      isMe: true,
+    },
+    rejectedAt: '2026-12-11T10:00:00.000Z',
+    ...over,
+  }
+}
+
 /**
- * Every read of the page: the six catalog lists and both suggestion lists.
- * `pending` and `rejected` (called on every read) let a test change what
- * the server answers after a write.
+ * Plan PR M2b: Costco's template proposal 好市多 was rejected. So by default
+ * Costco shows no proposal, and the Rejected list holds it.
+ */
+export const REJECTED_PROPOSALS = [
+  proposalRejection({
+    id: 'npr-costco',
+    kind: 'vendor',
+    targetId: 'vendor-names-costco',
+    lang: 'tw',
+    text: '好市多',
+  }),
+]
+
+/**
+ * Every read of the page: the six catalog lists, both suggestion lists and
+ * the rejected template proposals. `pending`, `rejected` and `proposals`
+ * (called on every read) let a test change what the server answers after a
+ * write.
  */
 export function suggestionPageMocks(
   lists: {
     pending?: () => NameSuggestionMock[]
     rejected?: () => NameSuggestionMock[]
+    proposals?: () => ProposalRejectionMock[]
   } = {},
 ) {
   const pending = lists.pending ?? (() => PENDING_SUGGESTIONS)
   const rejected = lists.rejected ?? (() => REJECTED_SUGGESTIONS)
+  const proposals = lists.proposals ?? (() => [])
   const always = { maxUsageCount: Number.POSITIVE_INFINITY }
   return [
     {
@@ -167,6 +220,11 @@ export function suggestionPageMocks(
         variables: { state: 'rejected' },
       },
       result: () => ({ data: { nameSuggestions: rejected() } }),
+    },
+    {
+      ...always,
+      request: { query: RejectedNameProposalsDocument },
+      result: () => ({ data: { rejectedNameProposals: proposals() } }),
     },
   ]
 }

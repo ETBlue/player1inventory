@@ -193,6 +193,21 @@ and makes the fills (with `suggestionId`); after that write, `apply(fills)` send
 The page's write must go first: `applyNames` fills only an empty language. Template picks and
 typed names keep the normal Save. Local mode makes no fill. Used by the item, tag, tag type,
 vendor, recipe and shelf saves; the rules are in its header and the plan's *As built (PR M2c)*.
+**Rejected template proposals** (plan PR M2b; `hooks/useNameProposalRejections.ts`). Both
+modes, one shape (`NameProposalRejectionView`, `lib/missingNames.ts`).
+`useNameProposalRejections({ skip? })` reads cloud `rejectedNameProposals`
+(`cache-and-network`, the usual pair) or the local Dexie v27 store through a Dexie
+`liveQuery` (NOT TanStack Query: the read runs in `useNameProposals`, and some forms render
+with no `QueryClientProvider`; the full gate found 102 tests failing with "No QueryClient
+set"); `skip` sends nothing and gives `[]`.
+`useNameProposalRejectionWrites()` gives `reject(proposals)` (cloud `rejectNameProposals`,
+the text trimmed, 500 per call; local `rejectNameProposalsLocal`) and `restore(ids)`; each
+answers how many rows changed; cloud reads `RejectedNameProposals` again by name, local
+needs nothing (the `liveQuery` sees the write). `RejectedNameProposals` is in `QUERIES_BY_KIND.CATALOG`; `src/test/setup.ts`
+stubs `useRejectedNameProposalsQuery`. `useNameProposals` reads them too, and shows no
+template proposal until they have loaded (a failed read shows all).
+`useNameSuggestionWrites().deleteForever(ids)` (plan PR M2b) deletes rejected AI
+suggestions (`deleteNameSuggestions`, 500 per call) and reads `NameSuggestions` again.
 `useApproveMissingNames()` (`useMissingNames.ts`) is the page's
 Approve in both modes: cloud ONE `apply`, template proposals included; local the update
 hooks. It never rejects; a failure is in `error`. `src/test/setup.ts` stubs

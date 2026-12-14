@@ -107,6 +107,41 @@ Rules from the sweep:
 - **A checkbox or button name may hold an entity name** (`"Add {{name}}"`): a name is not shown with `capitalize`, so the *Entity names stay out* rule above does not apply. Visible titles still follow that rule.
 - **In TW a shelf is 貨架** (owner, 2026-12-03). Three older texts said 層架; they were changed too.
 - **In TW a vendor is 供應商** (owner, 2026-12-03). Two older texts said otherwise and were changed: `shopping.noVendor` (未指定廠商 → 未指定供應商) and `items.searchTail.filterPicks.vendorAxis` (商家 → 供應商). The test *tw.json says vendor as 供應商 only* in `locales/locales.test.ts` fails when a `tw.json` text contains 廠商 or 商家. It checks `tw.json` only, not TW text in `.ts` / `.tsx` files.
+- **TW glossary for names, templates and suggestions** (owner, 2026-12-14, review of PR
+  #641). Use these words in every TW text:
+
+  | EN | TW | Example |
+  |---|---|---|
+  | template | 模版 (never 範本 or 範例) | 從模版加入 |
+  | template item | 來自模版的品項 (never 模版品項) | 來自模版的品項 |
+  | template vendor | 來自模版的供應商 (never 模版供應商) | 來自模版的供應商 |
+  | from the template (a source) | 模版提供 | 候選詞：牛奶 · 模版提供 |
+  | template proposal | 模版提供的候選詞 | 還原模版提供的{{name}}的{{language}}候選詞 |
+  | proposal (any source) | 候選詞 | 候選詞：, {{language}}名稱的候選詞 |
+  | suggestion (an AI name suggestion) | 建議用詞 | 已刪除建議用詞。 |
+  | "the" | leave it out; do not write 這個 for it | 建議用詞已回到「等待中」。 |
+  | Approve (a name proposal or suggestion) | 採用 (it was 核准) | 採用, 採用所有顯示的 |
+  | Reject (a name proposal or suggestion) | 駁回 (it was 拒絕) | 駁回, 已駁回, {{name}} 於 {{date}} 駁回 |
+  | an action that did not work (every text in the app) | 「<動作>失敗：…」 or 「<動作>失敗，…」, never 「沒有<動作>：」 or 「無法<動作>」 | 儲存失敗，請再試一次。, 「{{name}}」建立失敗，請再試一次。, 還原失敗：… |
+  | Decline (an offer, for example to become the owner) | 婉拒 (it was 拒絕) | 婉拒, {{actor}} 婉拒成為擁有者 |
+
+  The second review of #641 (2026-12-14) added 採用, 駁回 and the 「X失敗」 pattern, and
+  applied them to the name suggestion, template and access token texts only. The third
+  review (2026-12-14) applied the 「X失敗」 pattern to the 36 other failure messages of the
+  app, added 來自模版的品項 / 來自模版的供應商 (`onboarding.itemsBrowser.title` and
+  `vendorsBrowser.title`; no screen shows these two keys yet) and
+  婉拒 for declining an ownership offer (`ownership.decline`,
+  `settings.household.activity.ownershipDeclined`). The Add from template counts say only
+  「125 個品項」 and 「47 個供應商」 (EN "125 items", "47 vendors"): the page already says
+  模版 many times. 被拒絕 for a server refusal (the import and copy errors) stays.
+  無法 that describes a state, a rule or a result, not a failed action, stays (無法還原,
+  無法再使用, 所以無法儲存 after a failed read, 暫時無法儲存變更 while offline).
+
+  建議 alone stays where it does not mean a name suggestion: 建議單位 (suggested units, the
+  unit table) and the verb in 並建議缺少的名稱. The test *tw.json says template as 模版
+  only* in `locales/locales.test.ts` fails when a `tw.json` text contains 範本 or 範例,
+  and the test *tw.json says template item as 來自模版的品項* fails on 模版品項 or
+  模版供應商. The test *tw.json says decline as 婉拒* fails on 拒絕 in an `ownership` text.
 - **Be specific: name the location; never "here" or "this location"** (owner rules
   2026-12-09; design guide *Voice & Tone › Copy Guidelines*). The test *no text says "here"
   or "this location": it names the location* in `locales/locales.test.ts` fails on an EN

@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { db } from '@/db'
+import { rejectNameProposalsLocal } from '@/db/nameProposalRejections'
 import {
   createItem,
   createRecipe,
@@ -22,6 +23,7 @@ import {
   GetTagTypesDocument,
   GetVendorsDocument,
   PantryDataDocument,
+  RejectedNameProposalsDocument,
 } from '@/generated/graphql'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
@@ -31,7 +33,10 @@ import {
   cloudRoleStorySetup,
   ROLE_STORY_LOCATION,
 } from '@/test/cloudRoleStory'
-import { suggestionPageMocks } from '@/test/nameSuggestionFixtures'
+import {
+  REJECTED_PROPOSALS,
+  suggestionPageMocks,
+} from '@/test/nameSuggestionFixtures'
 
 // The "Missing names" page (catalog templates plan PR T3). The local
 // stories seed Dexie; the cloud story mocks the six catalog queries for a
@@ -97,6 +102,23 @@ async function seedMissing() {
   await createVendor('Costco')
 }
 
+// Plan PR M2b: the Costco proposal 好市多 was rejected, so Waiting shows no
+// proposal for it and Rejected lists it with Restore
+async function seedWithRejected() {
+  await seedMissing()
+  const costco = (await db.vendors.toArray())[0]
+  if (!costco) return
+  await rejectNameProposalsLocal([
+    {
+      kind: 'vendor',
+      targetId: costco.id,
+      field: 'names',
+      lang: 'tw',
+      text: '好市多',
+    },
+  ])
+}
+
 async function seedComplete() {
   await createItem({ names: { en: 'Eggs', tw: '雞蛋' }, tagIds: [] })
 }
@@ -104,6 +126,11 @@ async function seedComplete() {
 // An owner in local mode: names in both directions, with template proposals
 export const WithMissingNames: Story = {
   render: () => <LocalPage seed={seedMissing} />,
+}
+
+// Local mode with a rejected template proposal (plan PR M2b)
+export const LocalWithRejected: Story = {
+  render: () => <LocalPage seed={seedWithRejected} />,
 }
 
 // Every name has both languages
@@ -158,6 +185,11 @@ const memberMocks = [
     maxUsageCount: Number.POSITIVE_INFINITY,
     result: { data: { shelves: [] } },
   },
+  {
+    request: { query: RejectedNameProposalsDocument },
+    maxUsageCount: Number.POSITIVE_INFINITY,
+    result: { data: { rejectedNameProposals: [] } },
+  },
 ]
 
 export const MemberReadOnly: Story = {
@@ -181,6 +213,19 @@ export const WithSuggestions: Story = {
       path="/settings/household/names"
       householdRole="manager"
       mocks={suggestionPageMocks()}
+    />
+  ),
+}
+
+// A manager in cloud with a rejected AI suggestion AND a rejected template
+// proposal (plan PR M2b): Rejected lists both; the AI one has Delete forever
+export const CloudRejectedBoth: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <CloudRolePage
+      path="/settings/household/names"
+      householdRole="manager"
+      mocks={suggestionPageMocks({ proposals: () => REJECTED_PROPOSALS })}
     />
   ),
 }

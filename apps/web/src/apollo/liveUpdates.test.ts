@@ -231,6 +231,8 @@ describe('QUERIES_BY_KIND', () => {
         'ItemsByEffect',
         // Catalog templates plan PR M2: every suggestion write publishes CATALOG
         'NameSuggestions',
+        // Catalog templates plan PR M2b: rejected template proposals
+        'RejectedNameProposals',
         'ItemCountByRecipe',
         'ItemCountByTag',
         'ItemCountsByTag',

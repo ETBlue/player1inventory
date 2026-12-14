@@ -20,6 +20,8 @@ const {
   MemberReadOnly,
   WithSuggestions,
   MemberWithSuggestions,
+  LocalWithRejected,
+  CloudRejectedBoth,
 } = composeStories(stories)
 
 describe('Missing names page stories smoke tests', APP_TEST_TIMEOUT, () => {
@@ -76,6 +78,38 @@ describe('Missing names page stories smoke tests', APP_TEST_TIMEOUT, () => {
     )
     expect(await screen.findByText('AI: Bea Member')).toBeInTheDocument()
     expect(field).toHaveValue('鮮奶')
+  })
+
+  it('LocalWithRejected hides the rejected Costco proposal', async () => {
+    render(<LocalWithRejected />)
+    // The data first: Milk's proposal shows
+    expect(
+      await screen.findByLabelText(
+        'TW name of Milk',
+        { selector: 'input' },
+        APP_LOAD_WAIT,
+      ),
+    ).toHaveValue('牛奶')
+    expect(
+      screen.getByLabelText('TW name of Costco', { selector: 'input' }),
+    ).toHaveValue('')
+  })
+
+  it('CloudRejectedBoth hides the rejected Costco proposal in Waiting', async () => {
+    onTestFinished(cloudRoleStorySetup())
+    localStorage.setItem('migration-prompted', 'true')
+    onTestFinished(() => localStorage.removeItem('migration-prompted'))
+    render(<CloudRejectedBoth />)
+    expect(
+      await screen.findByLabelText(
+        'TW name of Milk',
+        { selector: 'input' },
+        APP_LOAD_WAIT,
+      ),
+    ).toHaveValue('鮮奶')
+    expect(
+      screen.getByLabelText('TW name of Costco', { selector: 'input' }),
+    ).toHaveValue('')
   })
 
   it('MemberWithSuggestions shows the AI text read only', async () => {

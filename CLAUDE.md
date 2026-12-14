@@ -82,7 +82,7 @@ Components never access the database directly — they use Query hooks from `src
 
 ## Local Database & Dexie Schema
 
-> See `apps/web/src/db/CLAUDE.md` — schema versioning rules (forward-only, add a version rather than editing one, fresh DBs never run upgrade functions so `on('populate')` must seed too), the v14 `locations` / v15 `Item`+`ItemStock` / v16 global-stock-settings / v18 `Location.isDefault` / v24 `locationNotes` and item `description` migrations, the v26 nutrient and effect stores, the Item/ItemStock join (configuration on `Item`, per-location state on `ItemStock`), and the cascades (the note cascades since v24).
+> See `apps/web/src/db/CLAUDE.md` — schema versioning rules (forward-only, add a version rather than editing one, fresh DBs never run upgrade functions so `on('populate')` must seed too), the v14 `locations` / v15 `Item`+`ItemStock` / v16 global-stock-settings / v18 `Location.isDefault` / v24 `locationNotes` and item `description` migrations, the v26 nutrient and effect stores, the v27 rejected template name proposals, the Item/ItemStock join (configuration on `Item`, per-location state on `ItemStock`), and the cascades (the note cascades since v24).
 
 ## Living Spec Site
 
@@ -539,6 +539,15 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
   `20261218000000_add_name_proposal_rejections`, also out of `emptyHouseholdWhere`):
   `rejectedNameProposals` (member), `rejectNameProposals`, `restoreNameProposals` (manager).
   `suggest_names` reads it and skips the same text (`REJECTED_BEFORE`), and never writes it.
+  **Since plan PR M2b (web)** the Missing names page has "Delete forever" for a rejected AI
+  suggestion (`useNameSuggestionWrites().deleteForever`), and Reject stores the rejected
+  TEMPLATE proposal in both modes (`hooks/useNameProposalRejections.ts`: cloud
+  `rejectNameProposals` / `restoreNameProposals`, local Dexie v27). A stored rejection hides
+  that text on the page and in the Info tab dropdown (`withoutRejectedProposals`: row, field,
+  language and TRIMMED text) until someone restores it. `RejectedNameProposals` is in
+  `QUERIES_BY_KIND.CATALOG`. Backups carry `nameProposalRejections`
+  (`lib/nameProposalRejectionBackup.ts`); a cloud restore sends them to
+  `rejectNameProposals`, only for rows whose catalog row is in the file.
 - **Nutrients and effects** (catalog templates plan PR N1d): `list_nutrients`, `list_effects`,
   `get_items_by_effect`, and an optional `effects` argument of `get_shopping_needs`. The
   groups (`main`, `bothWays`, hidden) come ONLY from the server's `itemsByEffect`

@@ -9,11 +9,14 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { ApplyNamesDocument, UpdateRecipeDocument } from '@/generated/graphql'
+import { loadTemplate } from '@/lib/templateLoader'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { cloudNames, cloudRecipe } from '@/test/cloudFixtures'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 import {
   milkItemPageMocks,
+  type ProposalRejectionMock,
+  proposalRejection,
   suggestionPageMocks,
 } from '@/test/nameSuggestionFixtures'
 
@@ -30,7 +33,12 @@ type Writes = { updateRecipe: unknown[]; applyNames: unknown[] }
 function renderPage(
   path: string,
   role: 'manager' | 'member' = 'manager',
-  options: { applyFails?: boolean; skipped?: string[] } = {},
+  options: {
+    applyFails?: boolean
+    skipped?: string[]
+    /** The stored rejected template proposals (plan PR M2b) */
+    proposals?: ProposalRejectionMock[]
+  } = {},
 ): Writes {
   onTestFinished(cloudRoleStorySetup())
   const writes: Writes = { updateRecipe: [], applyNames: [] }
@@ -39,7 +47,7 @@ function renderPage(
       path={path}
       householdRole={role}
       mocks={[
-        ...suggestionPageMocks(),
+        ...suggestionPageMocks({ proposals: () => options.proposals ?? [] }),
         ...milkItemPageMocks(),
         {
           request: { query: UpdateRecipeDocument, variables: () => true },
@@ -133,8 +141,9 @@ describe('name proposals on the Info tabs (cloud)', APP_TEST_TIMEOUT, () => {
       screen.queryByRole('listbox', { name: /proposals/i }),
     ).not.toBeInTheDocument()
 
-    // The empty TW name has the template proposal
-    const tw = screen.getByRole('combobox', {
+    // The empty TW name has the template proposal, once the rejected
+    // proposals have loaded (plan PR M2b: none show before that)
+    const tw = await screen.findByRole('combobox', {
       name: 'Name (Traditional Chinese)',
     })
     await user.click(tw)
@@ -149,6 +158,75 @@ describe('name proposals on the Info tabs (cloud)', APP_TEST_TIMEOUT, () => {
   it('user sees the AI suggestion and the template proposal for an empty item name', async () => {
     const user = userEvent.setup()
     renderPage('/items/item-names-milk')
+    const tw = await screen.findByRole(
+      'combobox',
+      { name: 'Name (Traditional Chinese)' },
+      APP_LOAD_WAIT,
+    )
+    await user.click(tw)
+    const list = await screen.findByRole('listbox', {
+      name: 'Proposals for the Traditional Chinese name',
+    })
+    await waitFor(() =>
+      expect(
+        within(list)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['鮮奶 AI: Bea Member', '牛奶 Template']),
+    )
+  })
+
+  it('user does not see a template proposal the household rejected in the dropdown', async () => {
+    // Given 牛奶 was rejected for Milk's TW name, and the template is loaded
+    // already (so a missing Template option cannot be the template loading)
+    await loadTemplate()
+    const user = userEvent.setup()
+    renderPage('/items/item-names-milk', 'manager', {
+      proposals: [
+        proposalRejection({
+          id: 'npr-milk',
+          kind: 'item',
+          targetId: 'item-names-milk',
+          lang: 'tw',
+          text: '牛奶',
+        }),
+      ],
+    })
+    const tw = await screen.findByRole(
+      'combobox',
+      { name: 'Name (Traditional Chinese)' },
+      APP_LOAD_WAIT,
+    )
+    await user.click(tw)
+    const list = await screen.findByRole('listbox', {
+      name: 'Proposals for the Traditional Chinese name',
+    })
+
+    // Then only the AI suggestion is offered (plan PR M2b; a gap of #639)
+    await waitFor(() =>
+      expect(
+        within(list)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['鮮奶 AI: Bea Member']),
+    )
+  })
+
+  it('a rejection of another text does not hide the template proposal', async () => {
+    // A negative control for the test above: only the SAME text is hidden
+    await loadTemplate()
+    const user = userEvent.setup()
+    renderPage('/items/item-names-milk', 'manager', {
+      proposals: [
+        proposalRejection({
+          id: 'npr-milk-other',
+          kind: 'item',
+          targetId: 'item-names-milk',
+          lang: 'tw',
+          text: '乳品',
+        }),
+      ],
+    })
     const tw = await screen.findByRole(
       'combobox',
       { name: 'Name (Traditional Chinese)' },

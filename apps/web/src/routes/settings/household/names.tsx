@@ -19,17 +19,27 @@ import {
   useApproveMissingNames,
   useMissingNames,
 } from '@/hooks/useMissingNames'
+import type { NameProposalToReject } from '@/hooks/useNameProposalRejections'
+import {
+  useNameProposalRejections,
+  useNameProposalRejectionWrites,
+} from '@/hooks/useNameProposalRejections'
 import {
   useNameSuggestions,
   useNameSuggestionWrites,
 } from '@/hooks/useNameSuggestions'
 import { usePermissions } from '@/hooks/usePermissions'
+import type { NameProposalRejectionView } from '@/lib/missingNames'
 import {
+  catalogKindOfLine,
   MISSING_NAME_KINDS,
   type MissingName,
   type MissingNameKind,
+  type RejectedProposal,
   type RejectedSuggestion,
+  rejectedProposals,
   rejectedSuggestions,
+  withoutRejectedProposals,
   withSuggestions,
 } from '@/lib/missingNames'
 import { compareNames } from '@/lib/nameCollator'
@@ -45,15 +55,18 @@ import type { NameLanguage } from '@/types'
 //   first) into the EMPTY language only (`useApproveMissingNames`): local
 //   through the existing update hooks, cloud through ONE `applyNames` call
 //   (design 9.4, 9.6; plan PR M2), template proposals included.
-// - Reject hides the template proposal for this visit (it is not stored)
-//   and, in cloud, rejects the stored AI suggestion
-//   (`rejectNameSuggestions`).
+// - Reject stores the rejected TEMPLATE proposal (plan PR M2b: cloud
+//   `rejectNameProposals`, local Dexie v27) and, in cloud, rejects the
+//   stored AI suggestion (`rejectNameSuggestions`). A stored rejection
+//   hides that text until someone restores it.
 // - "Approve all shown" saves the shown lines that have a text: every line
 //   in local mode, at most `CLOUD_BULK_LIMIT` (500, one `applyNames`) per
 //   click in cloud. Fills that someone else made first are counted.
-// - Cloud only: "Waiting" (the default: proposals and pending suggestions)
-//   and "Rejected" (stored suggestions a manager rejected, with Restore;
-//   kept until someone deletes them, plan PR M1b). Local mode has no stored suggestions, so no such filter.
+// - "Waiting" (the default: proposals and pending suggestions) and
+//   "Rejected" (both modes since plan PR M2b): the rejected template
+//   proposals with Restore, and in cloud the rejected AI suggestions with
+//   Restore and "Delete forever" (kept until someone deletes them, plan PR
+//   M1b). A Restore that answers 0 says why.
 // - A household `member` sees both lists read only
 //   (`settings.catalogReadOnly`).
 export const Route = createFileRoute('/settings/household/names')({
@@ -63,6 +76,8 @@ export const Route = createFileRoute('/settings/household/names')({
 type KindFilter = 'all' | MissingNameKind
 type LanguageFilter = 'all' | NameLanguage
 type StateFilter = 'waiting' | 'rejected'
+
+const NO_REJECTIONS: NameProposalRejectionView[] = []
 
 export function MissingNamesPage() {
   const { t } = useTranslation()
@@ -75,9 +90,14 @@ export function MissingNamesPage() {
   const { data: catalogLines, isLoading, isError } = useMissingNames(template)
   const pending = useNameSuggestions('pending')
   const rejectedList = useNameSuggestions('rejected')
+  const rejections = useNameProposalRejections()
   const { canEditCatalog, roleKnown } = usePermissions()
   const approveMany = useApproveMissingNames()
-  const { reject, restore } = useNameSuggestionWrites()
+  const { reject, restore, deleteForever } = useNameSuggestionWrites()
+  const proposalWrites = useNameProposalRejectionWrites()
+  // A failed read of the rejections shows every proposal, as before PR M2b
+  const rejectionRows =
+    rejections.data ?? (rejections.isError ? NO_REJECTIONS : undefined)
 
   const [view, setView] = useState<StateFilter>('waiting')
   const [kind, setKind] = useState<KindFilter>('all')
@@ -92,7 +112,9 @@ export function MissingNamesPage() {
   const [seenAtTyping, setSeenAtTyping] = useState<
     Record<string, string | null>
   >({})
-  // Lines whose template proposal was rejected in this visit (not stored)
+  // Lines whose template proposal was just rejected: hidden at once, before
+  // the stored rejections are read again (and shown again when the write
+  // fails)
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   // Pending suggestions rejected or approved here: hidden from Waiting at
   // once, before the list is read again. Only the Waiting list reads it: a
@@ -102,21 +124,31 @@ export function MissingNamesPage() {
   const [status, setStatus] = useState('')
 
   const readOnly = !canEditCatalog
-  const showRejected = isCloud && view === 'rejected'
+  const showRejected = view === 'rejected'
 
   const data = useMemo(() => {
-    if (!catalogLines) return undefined
+    // No template proposal before the rejections are known, so a rejected
+    // text never shows for a moment
+    if (!catalogLines || !rejectionRows) return undefined
     const live = (pending.data ?? []).filter((s) => !gone.has(s.id))
-    return withSuggestions(catalogLines, live)
-  }, [catalogLines, pending.data, gone])
+    return withSuggestions(
+      withoutRejectedProposals(catalogLines, rejectionRows),
+      live,
+    )
+  }, [catalogLines, rejectionRows, pending.data, gone])
 
-  const rejectedRows = useMemo(
-    () =>
-      catalogLines && rejectedList.data
-        ? rejectedSuggestions(catalogLines, rejectedList.data)
-        : undefined,
-    [catalogLines, rejectedList.data],
-  )
+  // The Rejected list: the AI suggestions (cloud), then the template
+  // proposals, in one list sorted by the row's name below
+  const rejectedRows = useMemo(() => {
+    if (!catalogLines || !rejectedList.data || !rejections.data) {
+      return undefined
+    }
+    return [
+      ...rejectedSuggestions(catalogLines, rejectedList.data),
+      ...rejectedProposals(catalogLines, rejections.data),
+    ]
+  }, [catalogLines, rejectedList.data, rejections.data])
+  const rejectedError = rejectedList.isError || rejections.isError
 
   const textOf = (line: MissingName) =>
     drafts[line.key] ??
@@ -198,14 +230,30 @@ export function MissingNamesPage() {
   }
 
   /**
-   * Reject: hides the template proposals of these lines for this visit and,
-   * in cloud, rejects their stored suggestions in one call.
+   * Reject: stores the template proposals of these lines (both modes) and,
+   * in cloud, rejects their stored suggestions, one call each.
    */
   const rejectLines = async (lines: MissingName[]) => {
     const keys = lines.map((line) => line.key)
     const ids = lines.flatMap((line) =>
       line.suggestion ? [line.suggestion.id] : [],
     )
+    const proposals = lines.flatMap((line) =>
+      line.proposal !== undefined && !hidden.has(line.key)
+        ? [
+            {
+              kind: catalogKindOfLine(line) as NameProposalToReject['kind'],
+              targetId: line.rowId,
+              field: line.field,
+              lang: line.missing,
+              text: line.proposal,
+            },
+          ]
+        : [],
+    )
+    const proposalKeys = lines
+      .filter((line) => line.proposal !== undefined)
+      .map((line) => line.key)
     setHidden((before) => new Set([...before, ...keys]))
     setDrafts((before) => {
       const next = { ...before }
@@ -217,42 +265,94 @@ export function MissingNamesPage() {
       for (const key of keys) delete next[key]
       return next
     })
-    if (ids.length === 0 || !isCloud) return
+    const sendIds = isCloud ? ids : []
+    if (sendIds.length === 0 && proposals.length === 0) return
     setStatus('')
-    setGone((before) => new Set([...before, ...ids]))
+    setGone((before) => new Set([...before, ...sendIds]))
     setBusy(true)
-    try {
-      await reject(ids)
-    } catch (err) {
+    const [aiResult, proposalResult] = await Promise.allSettled([
+      sendIds.length > 0 ? reject(sendIds) : Promise.resolve(0),
+      proposals.length > 0
+        ? proposalWrites.reject(proposals)
+        : Promise.resolve(0),
+    ])
+    if (aiResult.status === 'rejected') {
       // Not rejected: show the suggestions again
       setGone(
-        (before) => new Set([...before].filter((id) => !ids.includes(id))),
+        (before) => new Set([...before].filter((id) => !sendIds.includes(id))),
       )
+      showSaveError(aiResult.reason, { catalog: true })
+    }
+    if (proposalResult.status === 'rejected') {
+      // Not stored: show the template proposals again
+      setHidden(
+        (before) =>
+          new Set([...before].filter((key) => !proposalKeys.includes(key))),
+      )
+      if (aiResult.status !== 'rejected') {
+        showSaveError(proposalResult.reason, { catalog: true })
+      }
+      setStatus(t('missingNames.rejectFailed'))
+    }
+    // Stored: the line stays hidden. The read of the rejections hides it for
+    // good (a local live read can arrive a moment after the write); Restore
+    // takes the line out of `hidden` again
+    setBusy(false)
+  }
+
+  const handleRestore = async (row: RejectedSuggestion | RejectedProposal) => {
+    setStatus('')
+    setBusy(true)
+    try {
+      if ('suggestion' in row) {
+        const count = await restore([row.suggestion.id])
+        // 0: the slot has a waiting suggestion, or the language is filled
+        // now (plan PR M1b, option A). The row stays rejected
+        if (count === 0) {
+          setStatus(t('missingNames.restoreSkipped'))
+          return
+        }
+        // Back in Waiting: show it there, even after a Reject in this visit
+        setGone((before) => {
+          const next = new Set(before)
+          next.delete(row.suggestion.id)
+          return next
+        })
+        setStatus(t('missingNames.restored'))
+      } else {
+        const count = await proposalWrites.restore([row.rejection.id])
+        setStatus(
+          t(
+            count === 0
+              ? 'missingNames.proposalRestoreGone'
+              : 'missingNames.proposalRestored',
+          ),
+        )
+      }
+      setHidden((before) => {
+        const next = new Set(before)
+        next.delete(row.line.key)
+        return next
+      })
+    } catch (err) {
       showSaveError(err, { catalog: true })
     } finally {
       setBusy(false)
     }
   }
 
-  const handleRestore = async (row: RejectedSuggestion) => {
+  /**
+   * "Delete forever" of a rejected AI suggestion (plan PR M2b). A failure
+   * rejects: `DeleteButton` shows `common.deleteFailed`.
+   */
+  const handleDeleteForever = async (row: RejectedSuggestion) => {
     setStatus('')
     setBusy(true)
     try {
-      await restore([row.suggestion.id])
-      // Back in Waiting: show it there, even after a Reject in this visit
-      setGone((before) => {
-        const next = new Set(before)
-        next.delete(row.suggestion.id)
-        return next
-      })
-      setHidden((before) => {
-        const next = new Set(before)
-        next.delete(row.line.key)
-        return next
-      })
-      setStatus(t('missingNames.restored'))
-    } catch (err) {
-      showSaveError(err, { catalog: true })
+      const count = await deleteForever([row.suggestion.id])
+      setStatus(
+        t(count === 0 ? 'missingNames.deleteSkipped' : 'missingNames.deleted'),
+      )
     } finally {
       setBusy(false)
     }
@@ -287,7 +387,7 @@ export function MissingNamesPage() {
   let body: React.ReactNode
   if (showRejected) {
     let list: React.ReactNode
-    if (!rejectedRows && rejectedList.isError) {
+    if (!rejectedRows && rejectedError) {
       list = <p className="px-4 text-sm">{t('missingNames.loadError')}</p>
     } else if (!rejectedRows) {
       list = <LoadingSpinner />
@@ -309,16 +409,28 @@ export function MissingNamesPage() {
               {t(`missingNames.kinds.${k}`)} ({rows.length})
             </SectionHeading>
             <ul className="divide-y divide-accessory-default">
-              {rows.map((row) => (
-                <RejectedSuggestionLine
-                  key={row.suggestion.id}
-                  row={row}
-                  ownerName={ownerNameOf(row.line)}
-                  onRestore={() => handleRestore(row)}
-                  readOnly={readOnly}
-                  busy={busy}
-                />
-              ))}
+              {rows.map((row) =>
+                'suggestion' in row ? (
+                  <RejectedSuggestionLine
+                    key={row.suggestion.id}
+                    row={row}
+                    ownerName={ownerNameOf(row.line)}
+                    onRestore={() => handleRestore(row)}
+                    onDelete={() => handleDeleteForever(row)}
+                    readOnly={readOnly}
+                    busy={busy}
+                  />
+                ) : (
+                  <RejectedSuggestionLine
+                    key={row.rejection.id}
+                    row={row}
+                    ownerName={ownerNameOf(row.line)}
+                    onRestore={() => handleRestore(row)}
+                    readOnly={readOnly}
+                    busy={busy}
+                  />
+                ),
+              )}
             </ul>
           </section>
         )
@@ -411,18 +523,16 @@ export function MissingNamesPage() {
       <div className="overflow-y-auto [container-type:size] space-y-3 pb-4">
         {roleKnown && readOnly && <ReadOnlyNote />}
         <div className="space-y-2 px-4 pt-3">
-          {isCloud && (
-            <FilterGroup
-              label={t('missingNames.filter.state')}
-              options={stateOptions}
-              value={view}
-              onChange={(value) => {
-                setView(value)
-                setStatus('')
-              }}
-              labelOf={(value) => t(`missingNames.filter.${value}`)}
-            />
-          )}
+          <FilterGroup
+            label={t('missingNames.filter.state')}
+            options={stateOptions}
+            value={view}
+            onChange={(value) => {
+              setView(value)
+              setStatus('')
+            }}
+            labelOf={(value) => t(`missingNames.filter.${value}`)}
+          />
           <FilterGroup
             label={t('missingNames.filter.kind')}
             options={kindOptions}

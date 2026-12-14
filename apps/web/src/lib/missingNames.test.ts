@@ -5,8 +5,11 @@ import {
   type MissingNameCatalog,
   missingNameKey,
   missingNames,
+  type NameProposalRejectionView,
   type NameSuggestionView,
+  rejectedProposals,
   rejectedSuggestions,
+  withoutRejectedProposals,
   withSuggestions,
 } from './missingNames'
 
@@ -316,6 +319,96 @@ describe('rejectedSuggestions', () => {
     // Then only Milk's suggestion is listed, with Milk's line
     const list = rejectedSuggestions(lines, rejected)
     expect(list.map((row) => row.suggestion.id)).toEqual(['r1'])
+    expect(list[0]?.line.existing).toBe('Milk')
+  })
+})
+
+function rejection(
+  over: Partial<NameProposalRejectionView>,
+): NameProposalRejectionView {
+  return {
+    id: 'npr',
+    kind: 'item',
+    targetId: 'milk',
+    field: 'names',
+    lang: 'tw',
+    text: '牛奶',
+    by: null,
+    rejectedAt: '2026-12-13T10:00:00.000Z',
+    ...over,
+  }
+}
+
+describe('withoutRejectedProposals (plan PR M2b)', () => {
+  const templateRows = {
+    templateItems: template.templateItems,
+    templateTags: [],
+    templateTagTypes: [],
+    templateVendors: [],
+  }
+  const lines = () =>
+    missingNames(
+      catalog({
+        items: [
+          { id: 'milk', names: { en: 'Milk' } },
+          { id: 'eggs', names: { en: 'Eggs' } },
+        ],
+      }),
+      templateRows,
+    )
+
+  it('hides a rejected template proposal of the same row, field and language', () => {
+    // Given both items have a template proposal
+    const before = lines()
+    expect(before.map((line) => line.proposal)).toEqual(['牛奶', '雞蛋'])
+
+    // When Milk's 牛奶 is rejected (stored trimmed, matched trimmed)
+    const after = withoutRejectedProposals(before, [
+      rejection({ text: ' 牛奶 ' }),
+    ])
+
+    // Then only Milk loses its proposal and its source
+    expect(after.map((line) => line.proposal)).toEqual([undefined, '雞蛋'])
+    expect(after[0]?.source).toBeUndefined()
+    expect(after[1]?.source).toBe('template')
+  })
+
+  it('keeps the proposal when the rejection is for another text, row, field or language', () => {
+    const after = withoutRejectedProposals(lines(), [
+      rejection({ text: '鮮奶' }),
+      rejection({ targetId: 'other' }),
+      rejection({ field: 'packageUnitNames' }),
+      rejection({ lang: 'en' }),
+      rejection({ kind: 'tag' }),
+    ])
+    expect(after.map((line) => line.proposal)).toEqual(['牛奶', '雞蛋'])
+  })
+
+  it('keeps the AI suggestion of a line whose template proposal is rejected', () => {
+    const after = withSuggestions(
+      withoutRejectedProposals(lines(), [rejection({})]),
+      [suggestion({ id: 's1', text: '鮮奶' })],
+    )
+    expect(after[0]?.proposal).toBeUndefined()
+    expect(after[0]?.suggestion?.text).toBe('鮮奶')
+  })
+})
+
+describe('rejectedProposals', () => {
+  it('pairs a rejection with its line, and drops one whose language is filled', () => {
+    const lines = missingNames(
+      catalog({
+        items: [
+          { id: 'milk', names: { en: 'Milk' } },
+          { id: 'eggs', names: { en: 'Eggs', tw: '雞蛋' } },
+        ],
+      }),
+    )
+    const list = rejectedProposals(lines, [
+      rejection({ id: 'a' }),
+      rejection({ id: 'b', targetId: 'eggs', text: '雞蛋' }),
+    ])
+    expect(list.map((row) => row.rejection.id)).toEqual(['a'])
     expect(list[0]?.line.existing).toBe('Milk')
   })
 })

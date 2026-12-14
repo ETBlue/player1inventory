@@ -17,8 +17,9 @@
 //   names both sources (`'both'`), as on the Missing names page.
 //
 // A language that is filled in the STORED row has no line, so it gets no
-// proposal. A rejected template proposal is not stored yet (plan PR M2b),
-// so it still shows here.
+// proposal. A template proposal a person rejected (plan PR M2b: stored in
+// both modes) is left out by `withoutRejectedProposals`, as on the Missing
+// names page.
 import {
   type MissingName,
   type MissingNameCatalog,
@@ -27,7 +28,9 @@ import {
   type MissingNameShelf,
   type MissingNameTemplate,
   missingNames,
+  type NameProposalRejectionView,
   type NameSuggestionView,
+  withoutRejectedProposals,
   withSuggestions,
 } from '@/lib/missingNames'
 import type { NameLanguage } from '@/types'
@@ -140,15 +143,20 @@ export function proposalsOfLines(
 
 /**
  * Everything at once: the proposals of one row, with the household's
- * PENDING suggestions (`[]` in local mode).
+ * PENDING suggestions (`[]` in local mode), without the rejected template
+ * proposals.
  */
 export function rowNameProposals(
   kind: NameProposalKind,
   row: NameProposalRow,
   pending: readonly NameSuggestionView[],
   template?: MissingNameTemplate,
+  rejections: readonly NameProposalRejectionView[] = [],
 ): RowNameProposals {
-  const lines = missingNamesOfRow(kind, row, template)
+  const lines = withoutRejectedProposals(
+    missingNamesOfRow(kind, row, template),
+    rejections,
+  )
   return proposalsOfLines(withSuggestions(lines, pending))
 }
 

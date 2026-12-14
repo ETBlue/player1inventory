@@ -1224,3 +1224,84 @@ test('user can export and re-import cloud nutrients and effects', async ({
     'household',
   )
 })
+
+// Catalog templates plan PR M2b, task M2b.3: a cloud backup carries the
+// rejected template name proposals, and a restore sends them back through
+// `rejectNameProposals`.
+test('user can export and re-import cloud rejected template name proposals', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60000)
+  const settings = new SettingsPage(page)
+  const gql = makeGql(request)
+
+  // Given an item with an EN name only, and its template proposal rejected
+  const item = await gql<{ createItem: { id: string } }>(
+    `mutation ($input: CreateItemInput!) { createItem(input: $input) { id } }`,
+    { input: { name: 'Milk' } },
+  )
+  const itemId = item.createItem.id
+  await gql(
+    `mutation ($p: [NameProposalInput!]!) { rejectNameProposals(proposals: $p) }`,
+    {
+      p: [
+        {
+          kind: 'item',
+          targetId: itemId,
+          field: 'names',
+          lang: 'tw',
+          text: '牛奶',
+        },
+      ],
+    },
+  )
+
+  // When the data is exported through the UI
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await settings.navigateTo()
+  const download = await settings.triggerExport()
+  const downloadPath = await download.path()
+  if (!downloadPath) throw new Error('Download path is null')
+
+  // Then the file holds the rejection, with no id and no person
+  const file = JSON.parse(fs.readFileSync(downloadPath, 'utf-8')) as Record<
+    string,
+    Array<Record<string, unknown>>
+  >
+  expect(
+    file.nameProposalRejections?.map((r) => ({ ...r, rejectedAt: 'x' })),
+  ).toEqual([
+    {
+      kind: 'item',
+      targetId: itemId,
+      field: 'names',
+      lang: 'tw',
+      text: '牛奶',
+      rejectedAt: 'x',
+    },
+  ])
+
+  // When all cloud data is cleared and the file is imported
+  await cleanupCloudData(request)
+  await forgetDeletedHousehold(page)
+  await settings.navigateTo()
+  await settings.triggerImport(downloadPath)
+  await settings.waitForImportDone('cloud')
+
+  // Then the server holds the rejection again
+  await expect
+    .poll(async () =>
+      (
+        await gql<{
+          rejectedNameProposals: Array<{
+            targetId: string
+            lang: string
+            text: string
+          }>
+        }>(`query { rejectedNameProposals { targetId lang text } }`)
+      ).rejectedNameProposals.map((r) => `${r.targetId}:${r.lang}:${r.text}`),
+    )
+    .toEqual([`${itemId}:tw:牛奶`])
+})
