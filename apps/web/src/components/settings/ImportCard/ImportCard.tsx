@@ -142,7 +142,7 @@ export function ImportCard() {
   // file is picked, so the user has time to read it.
   const [skipped, setSkipped] = useState<ImportSkipped>(NOTHING_SKIPPED)
   // How many links of the last imported file were dropped (not https://, no
-  // kind for a vendor, over 10; catalog templates plan task L2.5). The file
+  // kind for a vendor or a cart, over 10; catalog templates plan task L2.5). The file
   // is imported anyway (design 5.2, owner answer Q7). Both modes; stays until
   // the next file is picked, like `skipped`.
   const [droppedLinks, setDroppedLinks] = useState(0)

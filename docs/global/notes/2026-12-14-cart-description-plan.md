@@ -1,7 +1,8 @@
 # Plan: a description and links on each cart
 
 Date: 2026-12-14. Status: 🔄 PR 1 (server) #651 deployed in release #654 (merge `a954b0267`, 2026-12-14), and Railway
-shows it as active, so PRs 2 and 3 (not started) may be released when they are ready. The owner answered Q1–Q5 on 2026-12-14, all as proposed
+shows it as active, so PRs 2 and 3 may be released when they are ready. PR 2 (web data) #656 is built and waits for
+review (2026-12-15). PR 3 (web UI) is not started. The owner answered Q1–Q5 on 2026-12-14, all as proposed
 (design, section 8), so the tasks below stand as written.
 Design: [`2026-12-14-cart-description-design.md`](2026-12-14-cart-description-design.md).
 Brainstorming log: [`2026-12-14-brainstorming-cart-description.md`](2026-12-14-brainstorming-cart-description.md).
@@ -51,6 +52,20 @@ UI) before and after screenshots in the scratchpad, with full paths.
   would stop with `P2022`, and there was no check or history entry. Fixed after the final review.
 - Task 1.7: root `CLAUDE.md` was cut after the plan was written, so the detail went into the
   as-built docs, with one or two lines in the root file.
+
+## What the plan got wrong (PR 2, found while building)
+
+- Task 2.2: "as the vendor hook does" is wrong. No vendor helper maps the server's link
+  reasons to `LinksInvalidError`, so `useShoppingCart.ts` has its own function.
+- Task 2.2 did not name `lib/deserialization.ts`. `deserializeCart` must turn the server's
+  `description: null` and the link fields into the local shape.
+- Task 2.4 did not name `lib/linkBackup.ts` (the count of dropped links) and
+  `lib/descriptionBackup.ts` (the length check).
+- Task 2.4 missed that a cloud `replace` skipped every stored cart: the carts went to
+  `bulkCreateShoppingCarts`. They now go to `bulkUpsertShoppingCarts`.
+- Task 2.4 listed four `bulkPut`s to merge. `clear` needs no merge, because its table is empty.
+- No task named the cloud cache saved on the device (`apollo/cloudCache.ts`). Its old cart rows
+  have neither field, so the new queries found no carts in it.
 
 ## PR 1: server (release 1)
 
@@ -246,6 +261,19 @@ in it).
 ---
 
 ## PR 3: web UI (release 2)
+
+**What PR 2 left for PR 3 to know** (from its final review):
+
+- `useCartsOfVendor` gives `data: []` while it loads, on an error and when there is no cart.
+  Check `isLoading` and `isError` before you show "Add a description".
+- Right after an app update, a cart that HAS a description can read as `null` until the server
+  answers (the defaults in `apollo/cloudCache.ts`). Do not start the editor's draft before the
+  first server answer. Otherwise a person can write over a text they never saw.
+- Send only the field that changed. Local mode keeps a link with a kind this app does not know,
+  but the cloud server refuses it, and then the whole save fails.
+- Cloud rows are new objects on every render. Do not put a cart or its `links` in an effect
+  dependency that resets the draft.
+- Call `useSetCartDescription` once per row: `isPending` belongs to one hook call.
 
 ### Task 3.1 The cart's notes panel
 

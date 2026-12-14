@@ -67,7 +67,7 @@ export const LIVE_BATCH_MS = 300
  * | `HouseholdMemberEmails` | each person's e-mail (`no-cache`, since 2026-12-09) | LOCATION |
  * | `HouseholdInvites`     | the open invites                           | LOCATION         |
  * | `LocationPeople`       | the people of one location and their role  | LOCATION         |
- * | `VendorCart`, `AllCarts` | cart `id`, `lastPurchasedAt`             | CART             |
+ * | `VendorCart`, `AllCarts` | cart `id`, `lastPurchasedAt`, `description`, `links` | CART |
  * | `CartItems`, `AllCartItems` | `cartId`, `itemId`, `quantity`        | CART             |
  * | `CartItemCountByItem`  | a count of cart rows                       | CART             |
  * | `HouseholdActivity`    | the household log (households H6)          | LOCATION, CATALOG, STOCK, CART |
@@ -85,14 +85,15 @@ export const LIVE_BATCH_MS = 300
  * Descriptions add no row: each is read by the query of its row
  * (`GetVendors`, `GetLocations`, `GetHousehold`, …), and is changed by the
  * mutation that changes the name, which publishes that row's kind (notes
- * design D10).
+ * design D10). A cart has no name: its description and links have their own
+ * mutation, `setCartDescription`, which publishes `CART`.
  *
  * Every `LOCATION` row above is covered by `'all'` anyway. A role change
  * (households H5b, H5c) must publish `LOCATION`, so `myRole` and
  * `hasOrganizer` refresh the same way (H5 task F.1).
  *
- * The cart queries select only ids and amounts, no item or vendor field, so
- * `CATALOG` does not refetch them. A mutation that deletes cart rows as a
+ * The cart queries select only fields of the cart and its rows, no item or
+ * vendor field, so `CATALOG` does not refetch them. A mutation that deletes cart rows as a
  * side effect (`deleteItem`, `deleteVendor`, `removeItemFromLocation`) must
  * send `CART` as well (decision Q1), so the map stays one kind → its own
  * queries.

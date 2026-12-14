@@ -168,8 +168,8 @@ reference docs. Pages are in `apps/design/src/content/docs/`:
   - `useLocationNotesQuery`, `useSetLocationNoteMutation` (Pantry, Shopping, Cooking)
   - `useNotesDeletedWithQuery` (a delete confirm)
 - **A `MockedProvider` mock must carry every selected field**, or Apollo writes the result as
-  incomplete: `names` and the unit maps (`cloudNames()`), `description`, `links` (items and
-  vendors), and `hasOwner` + `pendingTransfer` (`GetHousehold`). Start from
+  incomplete: `names` and the unit maps (`cloudNames()`), `description`, `links` (items,
+  vendors and carts), and `hasOwner` + `pendingTransfer` (`GetHousehold`). Start from
   `src/test/cloudFixtures.ts`.
 - **A `MockedProvider` test of a hook that uses `useApolloClient` must unmock
   `@apollo/client/react`.** `setup.ts` stubs the client, and the stub's `query` never reaches the
@@ -237,6 +237,7 @@ The cart hooks are in `useShoppingCart.ts`, the shelf CRUD hooks in `useShelves.
 |---|---|
 | `useVendorCartCounts` | items per vendor at the active location. `useVendorItemCounts` is the global count |
 | `useVendorCart`, `useAllActiveCarts`, `useLastPurchasedByVendor` | one cart, all carts, last purchase dates, at the active location |
+| `useCartsOfVendor`, `useSetCartDescription` | one vendor's carts at every location; save a cart's description and links (`code-reference/hooks-shopping-shelves.md`) |
 | `useCartItems` | the rows of one cart |
 | `useAddToCart` | adds a row; waits for the read (*hooks-data-fetching.md*) |
 | `useCheckout` | send EVERY cart row being bought (`isBeingBought`), not only the visible ones. On `CART_CHANGED` it reloads the cart, then rejects |

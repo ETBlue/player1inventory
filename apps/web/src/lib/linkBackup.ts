@@ -8,8 +8,8 @@
 // | an item with only `wikidataUrl`, a text (an older file) | a one-link list |
 // | an item with `wikidataUrl: null` or `''`, or neither key | no list: on `replace` the stored one stays |
 //
-// A link that breaks a rule (`http://`, too long, a vendor link with no kind,
-// an eleventh link) is DROPPED from its row and counted; the file is never
+// A link that breaks a rule (`http://`, too long, a vendor or cart link with no
+// kind, an eleventh link) is DROPPED from its row and counted; the file is never
 // refused for it (design 5.2, owner answer Q7). A kind this app does not know
 // is kept as text (design 5.1.2, rule 5). The cloud server checks again with
 // its own kinds (`linksForWrite`, `forImport: true`).
@@ -24,8 +24,9 @@ import {
   type LinkEntity,
   type LinkInputLike,
 } from '@/types'
+import { cartTextOf } from './cartBackup'
 
-type BackupEntity = Extract<LinkEntity, 'item' | 'vendor'>
+type BackupEntity = Extract<LinkEntity, 'item' | 'vendor' | 'cart'>
 
 /** The row's list (or none) and how many of its links were dropped. */
 export function backupLinksOf(
@@ -53,7 +54,7 @@ export function backupLinksOf(
   return { links: checked.links, dropped }
 }
 
-/** The `links` field of an import INPUT (`ItemInput`, `VendorInput`): the list, or no key. */
+/** The `links` field of an import INPUT (`ItemInput`, `VendorInput`, `ShoppingCartInput`): the list, or no key. */
 export function linkImportField(
   row: Record<string, unknown>,
   entity: BackupEntity,
@@ -84,10 +85,11 @@ export function withBackupLinks<T extends object>(
   ) as T
 }
 
-/** How many links of the file's items and vendors an import drops. */
+/** How many links of the file's items, vendors and carts an import drops. */
 export function countDroppedBackupLinks(payload: {
   items?: readonly unknown[]
   vendors?: readonly unknown[]
+  shoppingCarts?: readonly unknown[]
 }): number {
   let dropped = 0
   for (const row of payload.items ?? []) {
@@ -95,6 +97,12 @@ export function countDroppedBackupLinks(payload: {
   }
   for (const row of payload.vendors ?? []) {
     dropped += backupLinksOf(row as Record<string, unknown>, 'vendor').dropped
+  }
+  for (const row of payload.shoppingCarts ?? []) {
+    dropped += backupLinksOf(
+      cartTextOf(row as Record<string, unknown>),
+      'cart',
+    ).dropped
   }
   return dropped
 }

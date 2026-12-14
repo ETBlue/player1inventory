@@ -170,6 +170,8 @@ const cart = (id: string, lastPurchasedAt: string | null) => ({
   __typename: 'Cart' as const,
   id,
   lastPurchasedAt,
+  description: null,
+  links: [],
 })
 
 const logRow = (id: string) => ({

@@ -285,6 +285,13 @@ not know is KEPT. The forms offer only known kinds, so only a link the person di
 can carry one. `createVendor` takes `{ links }` as a third argument. Tests:
 `operations.links.test.ts`.
 
+**Cart rows may have `description` and `links`** (cart description plan PR 2). Neither is
+indexed, so there is no Dexie version and no upgrade. A row with neither key has none.
+`setCartDescription(locationId, vendorId, { description, links })` in `operations.ts` is the
+only writer besides a backup import (`importLocalCarts`, `lib/importData.ts`): absent keeps, blank deletes the key, `[]` clears, a missing row is created.
+`checkout` uses `update` and `bootstrapCarts` writes only a missing row, so both keep the
+fields. Tests: `operations.cartDescription.test.ts`.
+
 ### v26 — nutrients and effects
 
 Catalog templates plan PR N2, task N2.1 (design

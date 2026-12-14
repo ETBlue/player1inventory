@@ -77,6 +77,10 @@ export const mergeActivityPage: FieldMergeFunction<Reference[]> = (
   return [...incoming, ...list.slice(at + 1)]
 }
 
+// The answer for a cart with no stored `links`. One list for every read, so a
+// reader that compares the value does not see a new one each time.
+const NO_LINKS: readonly never[] = Object.freeze([])
+
 export function createCache() {
   return new InMemoryCache({
     typePolicies: {
@@ -103,6 +107,24 @@ export function createCache() {
           // whole cache (`HouseholdChangeGuard`), so a list never mixes two
           // households. `mergeActivityPage` says how a page joins the list.
           householdActivity: { keyArgs: false, merge: mergeActivityPage },
+        },
+      },
+      // Cart descriptions (plan PR 2). A cache saved on the device by an older
+      // app has `Cart` rows with neither field. Apollo then answers nothing at
+      // all for `AllCarts` and `VendorCart`, so a person who is offline would
+      // see empty carts. So a missing value reads as "none".
+      //
+      // This cannot hide a real description for long: every hook that reads
+      // these two queries uses `cache-and-network`, so the server's answer
+      // replaces the default (`hooks/useShoppingCart.ts`). The export and the
+      // import read carts with `network-only`.
+      Cart: {
+        fields: {
+          description: { read: (stored = null) => stored },
+          // `Link` has no `id`. Without `merge: false` Apollo warns that cache
+          // data may be lost when a new list is shorter. The new list is
+          // always the whole answer, so it replaces the old one.
+          links: { read: (stored = NO_LINKS) => stored, merge: false },
         },
       },
     },

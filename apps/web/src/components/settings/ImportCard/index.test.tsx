@@ -1094,6 +1094,31 @@ describe('ImportCard — dropped links', () => {
     ])
   })
 
+  it('user importing a backup sees how many cart links were left out', async () => {
+    // Given a backup whose only broken link is on a cart
+    await seedLocations(['local', 'My Home'])
+    vi.mocked(importLocalData).mockClear()
+    const { container } = renderCard()
+
+    // When it is imported
+    await uploadPayload(container, {
+      ...v15Payload(),
+      shoppingCarts: [
+        {
+          id: 'local:vendor-1',
+          description: null,
+          links: [{ url: 'http://x.example.com/', kind: 'website' }],
+        },
+      ],
+    })
+    await localImportFinished()
+
+    // Then the card says one link was left out
+    expect(
+      await screen.findByText(/^1 link was not imported/),
+    ).toBeInTheDocument()
+  })
+
   it('user importing a cloud backup sees how many links were left out', async () => {
     localStorage.setItem('data-mode', 'cloud')
     householdRole.current = 'manager'

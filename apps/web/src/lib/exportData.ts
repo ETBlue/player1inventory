@@ -189,9 +189,13 @@ export function sanitiseCloudPayload(payload: ExportPayload): ExportPayload {
     inventoryLogs: payload.inventoryLogs.map((l) =>
       toInventoryLogInput(l as Record<string, unknown>),
     ),
-    shoppingCarts: payload.shoppingCarts.map((c) =>
-      toShoppingCartInput(c as Record<string, unknown>),
-    ),
+    // A new file writes both keys on every cart row. The mapper leaves a key
+    // out when the row has none, and for the "no vendor" cart.
+    shoppingCarts: payload.shoppingCarts.map((c) => ({
+      description: null,
+      links: [],
+      ...toShoppingCartInput(c as Record<string, unknown>),
+    })),
     cartItems: payload.cartItems.map((ci) =>
       toCartItemInput(ci as Record<string, unknown>),
     ),
@@ -297,7 +301,12 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
     vendors: vendors.map((row) => withFileDescription(withVendorRow(row))),
     recipes: recipes.map((row) => withFileDescription(withNames(row))),
     inventoryLogs,
-    shoppingCarts,
+    // `links` on every cart, `[]` for none, like `description: null`
+    // (cart description design 6.4)
+    shoppingCarts: shoppingCarts.map((row) => ({
+      ...withFileDescription(row),
+      links: row.links ?? [],
+    })),
     cartItems: exportedCartItems,
     shelves: shelves.map((row) => withFileDescription(withNames(row))),
     itemStocks,
