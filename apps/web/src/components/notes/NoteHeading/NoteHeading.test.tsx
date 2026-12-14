@@ -32,15 +32,15 @@ const CASES: Case[] = [
   [
     { kind: 'shelf', id: null },
     undefined,
-    '在My Home的未放上貨架品項便條',
-    '未放上貨架品項便條',
+    '在My Home的未分類貨架便條',
+    '未分類貨架便條',
   ],
   [{ kind: 'recipe', id: 'r1' }, '咖哩', '在My Home的咖哩便條', '咖哩便條'],
   [
     { kind: 'recipe', id: null },
     undefined,
-    '在My Home的未加入食譜品項便條',
-    '未加入食譜品項便條',
+    '在My Home的空食譜便條',
+    '空食譜便條',
   ],
 ]
 

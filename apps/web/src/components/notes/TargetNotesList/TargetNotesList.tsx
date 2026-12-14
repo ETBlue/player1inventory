@@ -198,7 +198,12 @@ export function TargetNotesList({
       {nothingShown && (
         <p className="text-sm text-foreground-muted">
           <Trans
-            i18nKey="settings.notes.none"
+            // A vendor's note is the cart note, and TW Mandarin says so
+            i18nKey={
+              target.kind === 'vendor'
+                ? 'settings.notes.noneVendor'
+                : 'settings.notes.none'
+            }
             values={{ name }}
             components={{
               name: (

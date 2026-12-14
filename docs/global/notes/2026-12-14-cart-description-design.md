@@ -391,7 +391,8 @@ New keys (final wording in the PR, both files):
 
 **The TW Mandarin format** is the owner's (2026-12-15): "在My Home的Costco購物車說明". The notes got
 the same format: `notes.vendor`, `noVendor`, `shelf`, `noShelf`, `recipe`, `noRecipe` and their
-`notes.unnamed.*` twins. The EN texts did not change. The read-only block has its own whole heading,
+`notes.unnamed.*` twins. The empty line of a vendor's tab has its own key,
+`settings.notes.noneVendor`, because only a vendor has a cart. The EN texts did not change. The read-only block has its own whole heading,
 `notes.cartAboutHeading`, because "關於{{name}}" around the place does not give this sentence.
 
 As built, three more keys under `settings.notes`: `addCartDescriptionFor` (the name of the Add

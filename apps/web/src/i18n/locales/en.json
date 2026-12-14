@@ -710,6 +710,7 @@
     "notes": {
       "heading": "Notes for {{name}}",
       "none": "No location has a note for <name>{{name}}</name> yet.",
+      "noneVendor": "No location has a note for <name>{{name}}</name> yet.",
       "noLocations": "Notes belong to locations. You can read the notes of the locations where you have a role.",
       "loadError": "Could not load the note of {{location}}.",
       "cartDescription": "Description of {{vendor}} at {{location}}",

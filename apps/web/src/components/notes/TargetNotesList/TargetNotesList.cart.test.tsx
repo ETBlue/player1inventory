@@ -517,6 +517,26 @@ describe('TargetNotesList: the vendor description at each location', () => {
       ).toBeInTheDocument()
     })
 
+    it.each([
+      [ACME, 'Acme', '還沒有任何據點有Acme的購物車便條。'],
+      [{ kind: 'shelf', id: 'top' }, '冰箱', '還沒有任何據點有冰箱的便條。'],
+      [{ kind: 'recipe', id: 'curry' }, '咖哩', '還沒有任何據點有咖哩的便條。'],
+    ] as [
+      RowNoteTarget,
+      string,
+      string,
+    ][])('user sees the empty line of %o, and only a vendor has a cart in it', async (target, name, text) => {
+      // Given a person who can only read Cabin, the only location, where
+      // nothing has a note or a description
+      asLocationRole('participant', 'member')
+      await db.locations.delete(HOME)
+      await putCart(CABIN, 'acme')
+      renderList(target, name)
+
+      const line = await screen.findByText(/還沒有任何據點/)
+      expect(line.textContent).toBe(text)
+    })
+
     it('user sees the same wording when the descriptions could not load', async () => {
       probe.read = 'fails'
       renderList()

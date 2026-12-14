@@ -709,7 +709,8 @@
     "catalogReadOnlyItem": "只有家庭擁有者或管理者可以修改這個項目。",
     "notes": {
       "heading": "{{name}}的便條",
-      "none": "還沒有任何據點有給<name>{{name}}</name>的便條。",
+      "none": "還沒有任何據點有<name>{{name}}</name>的便條。",
+      "noneVendor": "還沒有任何據點有<name>{{name}}</name>的購物車便條。",
       "noLocations": "便條屬於據點。你可以看你有角色的據點的便條。",
       "loadError": "{{location}}的便條載入失敗。",
       "cartDescription": "在{{location}}的{{vendor}}購物車說明",
@@ -1672,17 +1673,17 @@
     "vendor": "在<location>{{location}}</location>的<name>{{vendor}}</name>購物車便條",
     "noVendor": "在<location>{{location}}</location>的未指定供應商購物車便條",
     "shelf": "在<location>{{location}}</location>的<name>{{shelf}}</name>便條",
-    "noShelf": "在<location>{{location}}</location>的未放上貨架品項便條",
+    "noShelf": "在<location>{{location}}</location>的未分類貨架便條",
     "recipe": "在<location>{{location}}</location>的<name>{{recipe}}</name>便條",
-    "noRecipe": "在<location>{{location}}</location>的未加入食譜品項便條",
+    "noRecipe": "在<location>{{location}}</location>的空食譜便條",
     "unnamed": {
       "location": "據點便條",
       "vendor": "<name>{{vendor}}</name>購物車便條",
       "noVendor": "未指定供應商購物車便條",
       "shelf": "<name>{{shelf}}</name>便條",
-      "noShelf": "未放上貨架品項便條",
+      "noShelf": "未分類貨架便條",
       "recipe": "<name>{{recipe}}</name>便條",
-      "noRecipe": "未加入食譜品項便條"
+      "noRecipe": "空食譜便條"
     },
     "byWhen": "{{name}}，<when>{{time}}</when>",
     "when": "<when>{{time}}</when>更新",
