@@ -68,7 +68,7 @@ async function pickMilkAndOpenOverview() {
       APP_LOAD_WAIT,
     ),
   )
-  await user.click(screen.getByRole('button', { name: /sample items/i }))
+  await user.click(screen.getByRole('button', { name: /^\d+ items/i }))
   await user.click(
     await screen.findByRole('checkbox', { name: 'Add Milk' }, APP_LOAD_WAIT),
   )

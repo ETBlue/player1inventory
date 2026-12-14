@@ -131,7 +131,7 @@ async function seed(
 
 async function pickItem(page: Page, name: string) {
   // TemplateOverview rows (components/onboarding/TemplateOverview)
-  await page.getByRole('button', { name: /sample items/i }).click()
+  await page.getByRole('button', { name: /^\d+ items/i }).click()
   // TemplateItemRow: aria-label "Add <name>"
   await page.getByRole('checkbox', { name: `Add ${name}`, exact: true }).click()
   await page
@@ -159,7 +159,7 @@ test('user can give an existing store the template links and add an item, with n
   ).not.toBeChecked()
 
   // PX Mart starts ticked, and shows its template links
-  await page.getByRole('button', { name: /sample vendors/i }).click()
+  await page.getByRole('button', { name: /^\d+ vendors/i }).click()
   await expect(
     page.getByRole('checkbox', { name: 'Remove PX Mart' }),
   ).toBeChecked()
@@ -169,7 +169,7 @@ test('user can give an existing store the template links and add an item, with n
     .click()
 
   // Milk is "Already added"; pick Rice
-  await page.getByRole('button', { name: /sample items/i }).click()
+  await page.getByRole('button', { name: /^\d+ items/i }).click()
   await expect(
     page.getByRole('checkbox', { name: 'Add Milk', exact: true }),
   ).toBeDisabled()
@@ -227,7 +227,7 @@ test('user can give an existing store the template links and add an item, with n
 
   // When the user opens the page again, Rice is "Already added" too
   await page.goto('/settings/household/template')
-  await page.getByRole('button', { name: /sample items/i }).click()
+  await page.getByRole('button', { name: /^\d+ items/i }).click()
   await expect(
     page.getByRole('checkbox', { name: 'Add Rice', exact: true }),
   ).toBeDisabled()

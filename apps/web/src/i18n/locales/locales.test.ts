@@ -108,6 +108,58 @@ describe('locale files', () => {
     expect(withOldWord, 'name texts that say 核准 or 拒絕').toEqual([])
   })
 
+  it('tw.json says template item as 來自模版的品項, never 模版品項', () => {
+    // Given the TW locale file
+    // (owner decision 2026-12-14, third review of PR #641: a template item is
+    // 來自模版的品項 and a template vendor is 來自模版的供應商)
+    const oldWords = ['模版品項', '模版供應商']
+    const withOldWord = collectEntries(tw as Record<string, unknown>)
+      .filter(
+        ([, value]) =>
+          typeof value === 'string' &&
+          oldWords.some((word) => value.includes(word)),
+      )
+      .map(([key, value]) => `${key}: ${String(value)}`)
+
+    // Then no text uses them
+    expect(withOldWord, 'TW texts that say 模版品項 or 模版供應商').toEqual([])
+  })
+
+  it('tw.json says decline as 婉拒 in the ownership offer texts', () => {
+    // Given the TW texts about an ownership offer
+    // (owner decision 2026-12-14, third review of PR #641: declining an offer
+    // is 婉拒, not 拒絕)
+    const withOldWord = collectEntries(tw as Record<string, unknown>)
+      .filter(
+        ([key, value]) =>
+          (key.startsWith('ownership.') || key.includes('.ownership')) &&
+          typeof value === 'string' &&
+          value.includes('拒絕'),
+      )
+      .map(([key, value]) => `${key}: ${String(value)}`)
+
+    // Then none of them says 拒絕
+    expect(withOldWord, 'ownership texts that say 拒絕').toEqual([])
+  })
+
+  it('tw.json failure messages say 「X失敗」, never start with 無法', () => {
+    // Given the TW texts whose key names an error or a failure
+    // (owner decision 2026-12-14, third review of PR #641: every failed
+    // action says 「X失敗」. 無法 later in a text, for a result such as
+    // 所以無法儲存, stays)
+    const startsWithCannot = collectEntries(tw as Record<string, unknown>)
+      .filter(
+        ([key, value]) =>
+          /error|fail/i.test(key) &&
+          typeof value === 'string' &&
+          value.startsWith('無法'),
+      )
+      .map(([key, value]) => `${key}: ${String(value)}`)
+
+    // Then none of them starts with 無法
+    expect(startsWithCannot, 'failure texts that start with 無法').toEqual([])
+  })
+
   it('no text says "here" or "this location": it names the location', () => {
     // Given both locale files
     // When looking for "here" and "this location" (EN) and their TW words

@@ -1427,8 +1427,8 @@
     },
     "templateOverview": {
       "title": "Build your pantry",
-      "items": "sample items",
-      "vendors": "sample vendors",
+      "items": "items",
+      "vendors": "vendors",
       "selected": "selected",
       "back": "Back",
       "confirm": "Confirm",
