@@ -134,7 +134,7 @@ that really set up that role.
 - The main helpers: `requireHousehold`, `requireHouseholdRole`, `requireCatalogRole`,
   `requireLocationRole`, `locationIdsWithRole`, `locationRoleOf`, `roleAtLeast`,
   `requireLocationInHousehold`, `requireLocationItems`, `requireCatalogIds`,
-  `requireOwnRowOrUnclaimed`. What each does: the as-built doc, first table.
+  `requireOwnRowOrUnclaimed`, `requireLocationOrganizerOrManager`. What each does: the as-built doc, first table.
 - For a read across locations use `locationIdsWithRole(ctx, role?, { householdId }?)`.
   Never write a new membership query.
 - A location role counts only while the matching `HouseholdMember` row exists (decision
@@ -251,8 +251,8 @@ signature and no session. They must stay inside `if (E2E_TEST_MODE)` in `index.t
 | Field | Helper | Rule |
 |---|---|---|
 | `names` (`{ en?, tw? }`) and the two unit maps | `namesForWrite`, `unitNamesForWrite` | The old `name`, `packageUnit`, `measurementUnit` columns are a mirror for old bundles. **Never write a map without its mirror.** A refused `names` in an import refuses the whole batch |
-| `description` | `descriptionForWrite` | Absent keeps, blank clears, over 1000 code points is `TEXT_TOO_LONG` (items and item imports have options, see the doc) |
-| `links` on `Item`, `Vendor` | `linksForWrite`; items use `itemLinksForWrite` | Absent or `null` keeps, `[]` clears. Imports pass `forImport: true` and drop a broken link. `Item.wikidataUrl` is a mirror until plan PR L3/L4; the web never sends it. "Custom" is not a stored kind |
+| `description` on `Item`, `Vendor`, `Cart`, … | `descriptionForWrite` | Absent keeps, blank clears, over 1000 code points is `TEXT_TOO_LONG` (items and item imports have options, see the doc) |
+| `links` on `Item`, `Vendor`, `Cart` | `linksForWrite`; items use `itemLinksForWrite` | Absent or `null` keeps, `[]` clears. Imports pass `forImport: true` and drop a broken link. `Item.wikidataUrl` is a mirror until plan PR L3/L4; the web never sends it. "Custom" is not a stored kind |
 | a household version of a nutrient or effect | `referenceOverrideForWrite` | Stores the replaced fields only |
 
 - Web: show `useDisplayName()` / `useUnitName()`, never `row.name`
@@ -291,6 +291,10 @@ location × target (location, vendor, shelf, recipe, or a "none" group).
 - An unsaved note draft asks before it is lost (`NoteDraftGuard`,
   `useLocationSwitchBlocker`).
 - Tests: `apps/server/src/test/locationNoteFake.ts` (in `householdWorld`).
+- A cart (one vendor at one location) has its own `description` and `links`: the branch and its
+  address. `setCartDescription` asks location `organizer`, or household `manager` with a role
+  there (`requireLocationOrganizerOrManager`). Checkout never clears them. Detail: the notes
+  as-built doc, *Cart description*.
 - **Never write "here" or "this location" in a text: name the location** (design guide
   *Voice & Tone › Copy Guidelines*; guarded in `apps/web/src/i18n/locales/locales.test.ts`).
 - **Never customise a colour: use design tokens** (`apps/web/src/design-tokens/CLAUDE.md`;

@@ -13,7 +13,10 @@
   (`apps/server/src/lib/links.ts`) next to `namesForWrite`: absent or `null` keeps, `[]`
   clears, a broken link is `BAD_USER_INPUT` (`LINK_URL_INVALID`, `LINKS_TOO_MANY`,
   `LINK_KIND_INVALID`); imports pass `forImport: true` and DROP the link instead. A vendor
-  link needs a kind. **The item mirror:** `Item.wikidataUrl` stays for old bundles until
+  link needs a kind. **A `cart` entity** (cart description plan PR 1) uses the vendor kinds
+  and also needs a kind: `LINK_KINDS.cart = VENDOR_LINK_KINDS`, `LINK_KIND_REQUIRED.cart = true`.
+  `Cart.links` is written by `setCartDescription` and by the cart imports
+  (`forImport: true`: a broken link is dropped). **The item mirror:** `Item.wikidataUrl` stays for old bundles until
   plan PR L3/L4. The item writers use `itemLinksForWrite`, which writes the list and the
   mirror together (the first link whose kind, given or read from the host, is `wikidata`).
   A write with only `wikidataUrl` (an old bundle or backup) replaces only the Wikidata
