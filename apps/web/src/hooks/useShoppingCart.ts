@@ -702,7 +702,7 @@ export interface SetCartDescriptionVars {
   locationId: string
   vendorId: string
   /** Absent keeps. Blank (or `undefined` when named) clears. */
-  description?: string | null
+  description?: string | null | undefined
   /** Absent or `null` keeps. `[]` clears. */
   links?: readonly LinkInputLike[] | null
 }
@@ -760,8 +760,13 @@ export function useSetCartDescription(): {
   const { refetchAfterWrite, isRefetching } = useRefetchAfterWrite()
 
   const local = useMutation({
+    // `descriptionVar`: a `description` that is named but `undefined` clears,
+    // in local mode as in cloud mode.
     mutationFn: ({ locationId, vendorId, ...input }: SetCartDescriptionVars) =>
-      setCartDescription(locationId, vendorId, input),
+      setCartDescription(locationId, vendorId, {
+        ...descriptionVar(input),
+        ...(input.links !== undefined && { links: input.links }),
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cart'] }),
   })
 

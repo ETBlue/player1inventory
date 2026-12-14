@@ -214,15 +214,14 @@ describe('useSetCartDescription (cloud)', () => {
     await waitFor(() => expect(vendorCartReads).toBe(1))
 
     // When the description and a link are saved
-    let saved: Awaited<ReturnType<typeof result.current.write.mutateAsync>>
-    await act(async () => {
-      saved = await result.current.write.mutateAsync({
+    const saved = await act(() =>
+      result.current.write.mutateAsync({
         locationId: HOME,
         vendorId: COSTCO,
         description: 'Main street',
         links: [{ url: 'https://maps.example.com/b', kind: 'maps' }],
-      })
-    })
+      }),
+    )
 
     // Then the variables are exact, the saved cart comes back
     expect(lastWriteVars).toEqual({
@@ -319,14 +318,13 @@ describe('useSetCartDescription (cloud)', () => {
     allCartsAnswer = 'fails'
 
     // When the write is made
-    let saved: Awaited<ReturnType<typeof result.current.write.mutateAsync>>
-    await act(async () => {
-      saved = await result.current.write.mutateAsync({
+    const saved = await act(() =>
+      result.current.write.mutateAsync({
         locationId: HOME,
         vendorId: COSTCO,
         description: 'Main street',
-      })
-    })
+      }),
+    )
 
     // Then it resolves with the saved cart
     expect(saved?.description).toBe('Main street')

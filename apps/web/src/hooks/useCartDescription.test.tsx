@@ -94,15 +94,14 @@ describe('useSetCartDescription (local)', () => {
     await waitFor(() => expect(result.current.carts.data).toHaveLength(2))
 
     // When the description and a link are saved at the first location
-    let saved: Awaited<ReturnType<typeof result.current.write.mutateAsync>>
-    await act(async () => {
-      saved = await result.current.write.mutateAsync({
+    const saved = await act(() =>
+      result.current.write.mutateAsync({
         locationId: DEFAULT_LOCATION_ID,
         vendorId: costco,
         description: 'Main street branch',
         links: [BRANCH],
-      })
-    })
+      }),
+    )
 
     // Then the saved row comes back, and the read shows it
     expect(saved?.description).toBe('Main street branch')
@@ -117,6 +116,28 @@ describe('useSetCartDescription (local)', () => {
       (await db.shoppingCarts.get(cartIdFor(DEFAULT_LOCATION_ID, costco)))
         ?.links,
     ).toEqual([BRANCH])
+  })
+
+  it('a named but empty description clears the stored one', async () => {
+    // Given the Garage cart has a description
+    const { result } = renderHook(() => useSetCartDescription(), {
+      wrapper: wrapper(),
+    })
+
+    // When the form saves it with the description left empty
+    await act(() =>
+      result.current.mutateAsync({
+        locationId: OTHER_LOCATION,
+        vendorId: costco,
+        description: undefined,
+      }),
+    )
+
+    // Then it is gone
+    expect(
+      (await db.shoppingCarts.get(cartIdFor(OTHER_LOCATION, costco)))
+        ?.description,
+    ).toBeUndefined()
   })
 
   it('a description over 1000 code points is refused with TextTooLongError and nothing is written', async () => {
