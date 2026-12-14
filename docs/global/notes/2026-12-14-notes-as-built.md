@@ -112,9 +112,11 @@ columns of `Cart` (`description TEXT`, `links JSONB NOT NULL DEFAULT '[]'`, migr
 - **Imports** (`bulkCreateShoppingCarts`, `bulkUpsertShoppingCarts`): `ShoppingCartInput` has
   optional `description` and `links`. A broken link is dropped, a description over 1000 code
   points refuses the batch, absent keeps on upsert. A `...:no-vendor` cart ignores both.
-- **`Cart.links` for an unsaved cart.** `vendorCart` returns `{ id, lastPurchasedAt: null }`
-  for a viewer. The `Cart.links` field resolver (`storedLinksOf`) answers `[]` for a missing
-  value, so `links: [Link!]!` holds without a `links: []` in the object.
+- **`Cart.links` for an unsaved cart.** `vendorCart` returns
+  `{ id, lastPurchasedAt: null, description: null, links: [] }` for a viewer
+  (`cart.resolver.ts`, in the `!roleAtLeast(role, 'participant')` branch). The `links: []` is
+  not needed for the type to hold: the `Cart.links` field resolver (`storedLinksOf`) answers
+  `[]` for a missing value too, so removing it keeps the tests green.
 - Tests: `cart-description.resolver.test.ts`, `cart-live-publish.resolver.test.ts`,
   `import-cart-location.resolver.test.ts`, `authz.test.ts`; cloud E2E in
   `e2e/tests/links-api.spec.ts`.

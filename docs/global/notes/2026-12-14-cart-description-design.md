@@ -179,11 +179,13 @@ type Cart {
 }
 ```
 
-`vendorCart` returns a cart that is not saved to a viewer (`cart.resolver.ts` ~line 199,
-`{ id, lastPurchasedAt: null }`). `links: [Link!]!` still holds for it, but not because the
-object has `links: []`. The `Cart.links` field resolver (`storedLinksOf`) answers `[]` for a
-missing value. (An earlier version of this note said the object must carry `links: []`:
-that was wrong, removing it keeps the tests green.)
+`vendorCart` returns a cart that is not saved to a viewer (`cart.resolver.ts`, in the
+`!roleAtLeast(role, 'participant')` branch). As built, it returns
+`{ id: cartId, lastPurchasedAt: null, description: null, links: [] }`. The `links: []` is
+not what makes `links: [Link!]!` hold: the `Cart.links` field resolver (`storedLinksOf`)
+answers `[]` for a missing value too. (An earlier version of this note said the object must
+carry `links: []` or the type fails for a viewer. That reason was wrong: removing it keeps the
+tests green.)
 
 ### 5.3 The write: `setCartDescription`
 
