@@ -532,8 +532,8 @@ test('user can read location notes, cart notes and vendor descriptions through t
   expect(Number.isNaN(Date.parse(carts.locationNote?.updatedAt ?? ''))).toBe(
     false,
   )
-  // And the Costco cart has no line but is kept for its note, its description
-  // and its link, and is listed once (trap T14)
+  // And the Costco cart has no line but is kept for its note (trap T14). It is
+  // listed once, with its description and its link
   expect(carts.carts).toEqual([
     {
       vendor: expect.objectContaining({ id: costco, description: 'Bulk only' }),
