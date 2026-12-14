@@ -310,7 +310,8 @@ describe('setCartDescription: what is written', () => {
 })
 
 describe('setCartDescription: live events and "nothing changed"', () => {
-  it('publishes CART once at the location after the write', async () => {
+  it('publishes exactly one CART event, at the location, with the household', async () => {
+    // (That the event comes AFTER the write is proved in cart-live-publish.resolver.test.ts.)
     await run({ l: LOC_HOME, v: 'ven_1', d: 'Changed' }, ORG)
 
     expect(events).toEqual([{ kind: 'CART', householdId: 'hh_home', locationId: LOC_HOME }])

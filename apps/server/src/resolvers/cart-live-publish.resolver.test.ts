@@ -225,7 +225,13 @@ function seed() {
 
 // ─── the recording listener ──────────────────────────────────────────────────
 
-type Seen = { event: ChangeEvent; inTransaction: boolean; cartItemIds: string[] }
+type Seen = {
+  event: ChangeEvent
+  inTransaction: boolean
+  cartItemIds: string[]
+  /** The description of the vendor cart at LOC_HOME, as stored WHEN the event arrived. */
+  homeVendorDescription: string | null | undefined
+}
 let seen: Seen[] = []
 let unsubscribe: () => void = () => undefined
 
@@ -237,6 +243,7 @@ beforeEach(() => {
       event,
       inTransaction: hooks.transactionDepth > 0,
       cartItemIds: carts.state.cartItems.map((r) => r.id).sort(),
+      homeVendorDescription: carts.state.carts.find((c) => c.id === HOME_VENDOR_CART)?.description,
     })
   })
 })
@@ -322,15 +329,16 @@ const BULK_UPSERT_ITEMS = `mutation M($rows: [CartItemInput!]!) { bulkUpsertCart
 const SET_DESCRIPTION = `mutation M($l: ID!, $v: ID!, $d: String) { setCartDescription(locationId: $l, vendorId: $v, description: $d) { id } }`
 
 describe('setCartDescription publishes CART once, after the write (cart description plan, task 1.3)', () => {
-  it('publishes at the location, with nothing still open', async () => {
+  it('publishes at the location, and the row is already written when the event arrives', async () => {
     // When ALICE, organizer at LOC_HOME, sets a description
     const res = await run(SET_DESCRIPTION, { l: LOC_HOME, v: 'ven_1', d: 'Main street' }, ALICE)
 
-    // Then one CART event, for that location, and the row was already written
+    // Then one CART event, for that location. The description was read
+    // INSIDE the listener, so it proves the write came first. (This mutation
+    // opens no transaction, so `inTransaction` says nothing here.)
     expect(res.errors).toBeUndefined()
     expect(events()).toEqual([cart(LOC_HOME, 'hh_home')])
-    expect(seen[0]?.inTransaction).toBe(false)
-    expect(carts.state.carts.find((c) => c.id === HOME_VENDOR_CART)?.description).toBe('Main street')
+    expect(seen[0]?.homeVendorDescription).toBe('Main street')
   })
 
   it('publishes nothing when the same text is sent twice', async () => {
