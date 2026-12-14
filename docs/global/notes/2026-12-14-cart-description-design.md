@@ -1,6 +1,6 @@
 # Design: a description and links on each cart
 
-Date: 2026-12-14. Status: ✅ written; waiting for the owner's answers to the open questions
+Date: 2026-12-14. Status: ✅ written; the owner answered Q1–Q5 on 2026-12-14 (all as proposed, section 8)
 (section 8). Owner request: 2026-12-14. Branch: `docs/cart-description`, on `develop` at
 `e747c715`.
 Brainstorming log: [`2026-12-14-brainstorming-cart-description.md`](2026-12-14-brainstorming-cart-description.md).
@@ -55,7 +55,7 @@ the same rules as a vendor's.
 | Shopping › a cart › notes panel | notes, then one separator, then the location's description and the vendor's description and links | the same, plus the cart's description and links, under the vendor's |
 | Shopping › a cart › notes button, location viewer | shown when a note, a description or a link exists | the cart's description and links count too. The icon still fills only for a note |
 | Shopping › checkout confirm | the cart note, with "Clear the note" | no change. The cart description is not shown and never cleared |
-| Shopping › "No vendor" cart | no vendor description | no change: the "no vendor" cart has no description (proposal, Q1) |
+| Shopping › "No vendor" cart | no vendor description | no change: the "no vendor" cart has no description (decision Q1) |
 
 #### Server and data (developer)
 
@@ -134,7 +134,7 @@ So `lib/authz.ts` gets one helper:
 /**
  * The caller may edit one location's long-lasting text about a place there (a
  * cart description): location `organizer`, or household `manager` / `owner`
- * with a counted role on the location (proposal Q5). FORBIDDEN otherwise.
+ * with a counted role on the location (decision Q5). FORBIDDEN otherwise.
  */
 export async function requireLocationOrganizerOrManager(
   ctx: Context,
@@ -147,7 +147,7 @@ export async function requireLocationOrganizerOrManager(
 - It reads the counted location role with `locationRoleOf(ctx, locationId, db)` (decision
   H18 holds) and the household role with the same `findUnique` as `requireHouseholdRole`.
 - Passes for `organizer`. Passes for household `manager` or `owner` with any counted
-  location role (Q5; if the owner says no to Q5, drop "with any counted role").
+  location role (Q5).
 - The caller first runs `requireLocationInHousehold(ctx, locationId, householdId)`, so a
   location of the caller's OTHER household is refused (decision T34).
 - Same `FORBIDDEN` for every refusal, so a caller cannot probe ids.
@@ -204,7 +204,7 @@ Steps, in this order:
    { entity: 'cart' }) }`. A refusal throws here, before any write.
 5. If `data` is empty, return the stored cart (or the unsaved one) and publish nothing.
 6. `prisma.cart.upsert({ where: { id }, create: { id, locationId, ...data }, update: data })`
-   with `id = cartIdFor(locationId, vendorId)` (proposal Q2: a missing row is created).
+   with `id = cartIdFor(locationId, vendorId)` (decision Q2: a missing row is created).
 7. Publish `CART` at `{ locationId, householdId }` AFTER the write, only when the stored
    values changed (compare with the row read before).
 
@@ -340,7 +340,7 @@ note OR a cart description, or when the person may edit either.
 
 **A limit to know:** `TargetNotesList` lists `useLocations()`, the switcher list: only
 locations where the person has a role. A household manager with no role at a location does
-not see that row, so cannot edit that cart there. Proposal Q5 makes the server agree.
+not see that row, so cannot edit that cart there. Decision Q5 makes the server agree.
 
 ### 6.4 Backups
 
@@ -375,9 +375,11 @@ The web selects `Cart.description`. An old server would refuse the whole `Vendor
 
 Wait until Railway shows release 1 as active before release 2. Details: the plan.
 
-## 8. Open questions for the owner
+## 8. Owner decisions (were open questions)
 
-| # | Question | Proposal |
+The owner answered on 2026-12-14: "Q1: no, Q2: yes, Q3: no, Q4: as your proposal, Q5: no". Every answer agrees with the proposal.
+
+| # | Question | Decision |
 |---|---|---|
 | Q1 | Does the "No vendor" cart get a description? | **No.** It is not a shop. The mutation's `vendorId: ID!` keeps it out; imports ignore it |
 | Q2 | When a person saves a description for a vendor never used at that location, may the save create the cart row? | **Yes.** Otherwise the field cannot be saved until someone opens that cart |

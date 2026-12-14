@@ -53,9 +53,9 @@ Checkout empties a cart's items and never deletes the cart row.
 | 5 | One text per location × vendor. The same branch at two locations is entered twice | Owner answer 6 |
 | 6 | No migration of existing notes | Owner answer 7 |
 
-## Proposed, not yet confirmed
+## Proposed, then confirmed by the owner
 
-These came up while writing the design. They are open questions in the design, section 8.
+These came up while writing the design (section 8). The owner answered on 2026-12-14: "Q1: no, Q2: yes, Q3: no, Q4: as your proposal, Q5: no". Every answer agrees with the proposal.
 
 | # | Proposal | Why |
 |---|---|---|

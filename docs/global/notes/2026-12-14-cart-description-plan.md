@@ -1,7 +1,7 @@
 # Plan: a description and links on each cart
 
-Date: 2026-12-14. Status: 🔲 Pending. Waits for the owner's answers to Q1–Q5 (design,
-section 8). The tasks below follow the proposals; change them where an answer differs.
+Date: 2026-12-14. Status: 🔲 Pending. The owner answered Q1–Q5 on 2026-12-14, all as proposed
+(design, section 8), so the tasks below stand as written.
 Design: [`2026-12-14-cart-description-design.md`](2026-12-14-cart-description-design.md).
 Brainstorming log: [`2026-12-14-brainstorming-cart-description.md`](2026-12-14-brainstorming-cart-description.md).
 
