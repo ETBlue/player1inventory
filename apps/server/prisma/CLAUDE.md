@@ -599,9 +599,11 @@ than trusting a number here — it said **four** when there were seven.
   (`num_nonnulls(…) = 1`). "One live row per target, field and language" uses N1b's idea:
   one plain unique index per target column, `(<target>, "field", "lang")`, so Prisma can
   name each key in an upsert (`itemId_field_lang`, …). So the fourth `migrate deploy` now
-  applies nineteen migrations. No new assertion in `verify-migration.ts` (not run by an
-  agent); `pnpm --filter server e2e:db:migrate` applied it to the local E2E database, and
-  `mcp-suggestions-api.spec.ts` writes and cascades rows there.
+  applies nineteen migrations. `assertNameSuggestions` in `verify-migration.ts` checks it
+  (added in plan PR N1d); it stopped on its first run on 2026-12-14 because it expected the
+  old key, and it now checks the final key of the next entry. `pnpm --filter server
+  e2e:db:migrate` applied it to the local E2E database, and `mcp-suggestions-api.spec.ts`
+  writes and cascades rows there.
   **Twenty-eight** entries since catalog templates plan PR M1b (2026-12-13,
   `20261218000000_add_name_proposal_rejections`, in the `last` group too: one new, empty
   table `"NameProposalRejection"` with the same eight optional target columns, the enum
@@ -619,7 +621,11 @@ than trusting a number here — it said **four** when there were seven.
   writes it) and two keys per target column, `(<target>, "field", "lang", "pendingSlot")`
   and `(<target>, "field", "lang", "text")`. No backfill: the old key allowed one row per
   slot. So the fourth `migrate deploy` now applies twenty-one migrations. Applied to the
-  local E2E database (Postgres 17.12, the same as Neon).
+  local E2E database (Postgres 17.12, the same as Neon). Section 4 of
+  `assertNameSuggestions` checks it (the whole `last` group is deployed first, so the
+  script sees only this final rule): a second pending row is refused (23505), rejected rows
+  with other texts are accepted, the same text twice in a slot is refused (23505), and
+  `pendingSlot` is true or NULL by state and refuses a written value (428C9).
   **Thirty** entries since the cart description plan PR 1 (2026-12-14,
   `20261220000000_add_cart_description`, in the `last` group too): `"Cart"."description"`
   is nullable text, `"Cart"."links"` is JSONB NOT NULL DEFAULT '[]'. No backfill. So the
