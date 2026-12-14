@@ -312,8 +312,8 @@
     "addItem": "加入品項",
     "group": {
       "noVendor": "未指定供應商",
-      "noRecipe": "未加入食譜",
-      "noShelf": "未放上貨架"
+      "noRecipe": "空食譜",
+      "noShelf": "未分類貨架"
     },
     "bulkEdit": {
       "mixed": "不一致",
@@ -1101,7 +1101,7 @@
       "filterCount_one": "{{count}} 個篩選條件",
       "filterCount_other": "{{count}} 個篩選條件",
       "deleteTitle": "要刪除「{{name}}」嗎？",
-      "deleteDescription": "品項會移到「未放上貨架」。",
+      "deleteDescription": "品項會移到「未分類貨架」。",
       "deleteButton": "刪除貨架",
       "deleteLabel": "刪除 {{name}}",
       "addLabel": "新增貨架",
