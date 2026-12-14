@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { db, ensureDefaultLocationRow } from '@/db'
 import {
   createItem,
@@ -16,6 +16,7 @@ import {
   setLocationNote,
   updateLocation,
 } from '@/db/operations'
+import i18n from '@/i18n'
 import { routeTree } from '@/routeTree.gen'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { DEFAULT_LOCATION_ID } from '@/types'
@@ -246,6 +247,47 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
     ).toBeInTheDocument()
     // And never the other location's text
     expect(within(panel).queryByText('The Cabin branch.')).toBeNull()
+  })
+
+  it('user sees the cart note and the cart description in one TW Mandarin format', async () => {
+    // Given the app in TW Mandarin, and Costco with both descriptions
+    onTestFinished(async () => {
+      await i18n.changeLanguage('en')
+    })
+    await i18n.changeLanguage('tw')
+    const costco = await createVendor('Costco')
+    await db.vendors.update(costco.id, { description: 'Bring the card.' })
+    await setCartDescription(HOME, costco.id, {
+      description: 'The Neihu branch.',
+      links: [{ url: 'https://maps.example.com/neihu', kind: 'website' }],
+    })
+    await stockItem('Milk', [costco.id])
+    renderAt(`/shopping/${costco.id}`)
+
+    // When the user opens the notes on the Costco cart
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^便條/ }, APP_LOAD_WAIT),
+    )
+    const panel = screen.getByRole('region', { name: '便條' })
+    const cartBlock = await within(panel).findByRole('region', {
+      name: '在My Home的Costco購物車說明',
+    })
+
+    // Then the vendor's own block keeps "關於", and the cart's has none
+    expect(
+      Array.from(panel.querySelectorAll('h3')).map((h) => h.textContent),
+    ).toEqual([
+      'My Home的便條',
+      '在My Home的Costco購物車便條',
+      '關於Costco',
+      '在My Home的Costco購物車說明',
+    ])
+    expect(
+      within(cartBlock).getByRole('list', {
+        name: 'My Home的Costco購物車的連結',
+      }),
+    ).toBeInTheDocument()
   })
 
   it('user sees no cart description on the No vendor cart', async () => {

@@ -95,6 +95,26 @@ describe('NoteAbout', () => {
     )
   })
 
+  it('shows the whole heading when the block has one, and names the links by the place', () => {
+    // Given a cart block: its heading is its own sentence
+    render(
+      <NoteAbout
+        kind="vendor"
+        about={{
+          placeName: 'Costco at Home',
+          heading: 'The branch of Costco',
+          links: [{ url: 'https://maps.example.com/', kind: 'website' }],
+        }}
+      />,
+    )
+    expect(
+      screen.getByRole('region', { name: 'The branch of Costco' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('list', { name: 'Links of Costco at Home' }),
+    ).toBeInTheDocument()
+  })
+
   it('links with no description show the heading and the links, and no text', () => {
     render(
       <NoteAbout

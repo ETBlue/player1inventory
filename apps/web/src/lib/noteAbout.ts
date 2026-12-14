@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import type { Link } from '@/types'
 
 // What the household wrote about one place of the notes panel (notes
@@ -11,6 +12,11 @@ export interface NoteAboutContent {
    * for a catalog row): names the link list. Not a row's `name`.
    */
   placeName: string
+  /**
+   * The whole heading, for a block whose heading is not "About {placeName}"
+   * in every language (a cart, see `cartAboutOf`).
+   */
+  heading?: string
   description?: string | null | undefined
   links?: readonly Link[] | null | undefined
 }
@@ -36,6 +42,21 @@ export function aboutOf(
     ...(row.description ? { description: row.description } : {}),
     ...(row.links && row.links.length > 0 ? { links: row.links } : {}),
   }
+}
+
+/**
+ * The about block of a CART (one vendor at one location). `vendor` is the name
+ * the page shows, `location` the stored name. The heading is its own sentence:
+ * TW Mandarin says "在My Home的Costco購物車說明", which does not fit in
+ * "About {name}". `placeName` still names the link list.
+ */
+export function cartAboutOf(
+  cart: AboutRow | null | undefined,
+  names: { vendor: string; location: string },
+  t: TFunction,
+): NoteAboutContent | undefined {
+  const about = aboutOf(cart, t('notes.cartAbout', names))
+  return about && { ...about, heading: t('notes.cartAboutHeading', names) }
 }
 
 /** True when the block shows something: a description or a link (P5). */

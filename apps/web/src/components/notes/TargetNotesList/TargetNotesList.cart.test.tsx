@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { setLocationNote } from '@/db/operations'
 import { useLocationNotes } from '@/hooks/useLocationNotes'
+import i18n from '@/i18n'
 import { noopApolloClient } from '@/test/apolloStub'
 import {
   ACTIVE_LOCAL_LOCATION,
@@ -398,6 +399,62 @@ describe('TargetNotesList: the vendor description at each location', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('Buy filters')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: add('Cabin') })).toBeNull()
+  })
+
+  describe('in TW Mandarin', () => {
+    beforeEach(async () => {
+      await i18n.changeLanguage('tw')
+    })
+    afterEach(async () => {
+      await i18n.changeLanguage('en')
+    })
+
+    it('user sees one wording for the description: view, links, Edit, editor and Add', async () => {
+      // Given a description and a link at Cabin, and nothing at Home
+      await putCart(HOME, 'acme')
+      await db.shoppingCarts.update(cartIdFor(CABIN, 'acme'), {
+        links: [{ url: 'https://maps.example.com/', kind: 'website' }],
+      })
+      const { user } = renderList()
+
+      // Then the read-only block has the whole heading, with no "關於"
+      const block = await screen.findByRole('region', {
+        name: '在Cabin的Acme購物車說明',
+      })
+      expect(
+        within(block).getByRole('list', { name: 'Cabin的Acme購物車的連結' }),
+      ).toBeInTheDocument()
+      // And the note uses the same format
+      expect(
+        await screen.findByRole('article', { name: '在Cabin的Acme購物車便條' }),
+      ).toBeInTheDocument()
+
+      // And Add has the heading, and a name that starts with its visible text
+      expect(
+        await screen.findByRole('heading', { name: '在Home的Acme購物車說明' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', {
+          name: '新增說明：在Home的Acme購物車說明',
+        }),
+      ).toHaveTextContent('新增說明')
+
+      // When the user edits the Cabin description, the editor has the same name
+      await user.click(
+        screen.getByRole('button', { name: '編輯在Cabin的Acme購物車說明' }),
+      )
+      expect(
+        await screen.findByRole('form', { name: '在Cabin的Acme購物車說明' }),
+      ).toBeInTheDocument()
+    })
+
+    it('user sees the same wording when the descriptions could not load', async () => {
+      probe.read = 'fails'
+      renderList()
+      expect(
+        await screen.findByText('在Cabin的Acme購物車說明載入失敗。'),
+      ).toBeInTheDocument()
+    })
   })
 
   it('a shelf with the same id reads no carts and shows no cart text', async () => {

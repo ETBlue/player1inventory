@@ -148,6 +148,7 @@ export const WithCartDescription: Story = {
           costcoAbout,
           {
             placeName: 'Costco at Home',
+            heading: 'About Costco at Home',
             description: 'The Neihu branch. Park on level 2.',
             links: [
               {

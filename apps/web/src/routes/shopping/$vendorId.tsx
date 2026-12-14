@@ -88,7 +88,7 @@ import {
   filterItemsByConsumable,
   filterItemsByRecipes,
 } from '@/lib/filterUtils'
-import { aboutOf } from '@/lib/noteAbout'
+import { aboutOf, cartAboutOf } from '@/lib/noteAbout'
 import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { loadNavigationHistory } from '@/lib/sessionStorage'
@@ -211,12 +211,10 @@ function VendorCart() {
       about: [
         vendor ? aboutOf(vendor, displayName(vendor)) : undefined,
         vendor && activeLocation
-          ? aboutOf(
+          ? cartAboutOf(
               cart,
-              t('notes.cartAbout', {
-                vendor: displayName(vendor),
-                location: activeLocation.name,
-              }),
+              { vendor: displayName(vendor), location: activeLocation.name },
+              t,
             )
           : undefined,
       ],

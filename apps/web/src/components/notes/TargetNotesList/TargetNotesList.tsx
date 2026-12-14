@@ -22,7 +22,7 @@ import {
   useCartsOfVendor,
   useSetCartDescription,
 } from '@/hooks/useShoppingCart'
-import { aboutOf, hasAboutContent } from '@/lib/noteAbout'
+import { aboutOf, cartAboutOf, hasAboutContent } from '@/lib/noteAbout'
 import { markNotesSeen } from '@/lib/noteSeen'
 import { showSaveError } from '@/lib/saveError'
 import {
@@ -361,7 +361,7 @@ function CartDescriptionBlock({
     )
   }
 
-  const about = aboutOf(cart, t('notes.cartAbout', names))
+  const about = cartAboutOf(cart, names, t)
   const mayWrite = canEdit && answer === 'answered'
 
   if (hasAboutContent(about)) {
