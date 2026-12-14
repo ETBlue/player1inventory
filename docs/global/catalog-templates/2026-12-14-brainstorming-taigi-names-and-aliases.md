@@ -54,6 +54,23 @@ questions (then section 19, now section 20).
 |---|---|---|
 | "can we rename `tw` so that it represents Taiwanese Mandarin instead of Taiwanese? as there are multiple national languages in Taiwan." | Today the key `tw` means Taiwanese Mandarin. `tw` is also the ISO 639-1 code of Twi. Taiwan has several national languages (華語, 台語, 客語, the Indigenous languages, Taiwan Sign Language), so "tw" does not name one of them. | Design section 16 (new). Recommended key: `huayu` (華語). The rename goes BEFORE Taigi: its server PR rides in the same server release as Taigi, and ONE client level (2) covers both. The owner decides whether to do the full rename or only change the labels (section 16.8). |
 
+## Owner answers to Q7 to Q11 (2026-12-14, round 3)
+
+The owner's answer, verbatim, given for all five questions at once:
+
+> "#642: Q7-11 as your recommendation"
+
+| # | Question | Decision |
+|---|---|---|
+| Q7 | Rename the key `tw`, or keep it and change only the labels? | **Full rename (option A of design 16.8), before Taigi.** Option B (labels and docs only) is rejected: `tw` keeps reading as "Taiwan" and is the ISO code of Twi, and a later rename costs more |
+| Q8 | The new key? | **`huayu`** (華語) |
+| Q9 | The app language button (正體中文 today)? | **華語** |
+| Q10 | The name label ("Traditional Chinese" / 繁體中文 today)? | **"Taiwanese Mandarin" / 華語** |
+| Q11 | The Name language card: four buttons, or three and a dropdown? | **Four buttons** (Same as app language, English, 華語, 台語) |
+
+After this answer the design has no open question. The plan was written the same day:
+[`2026-12-14-taigi-names-and-aliases-plan.md`](2026-12-14-taigi-names-and-aliases-plan.md).
+
 ## Decisions the design makes (updated after the owner's answers)
 
 These are the design's choices. Rows marked "owner" were answered by the owner.
@@ -63,7 +80,7 @@ These are the design's choices. Rows marked "owner" were answered by the owner.
 | Language code | `taigi` (owner, Q1). `nan-Hant-TW` only where a hidden standard tag is needed; `zh-TW` for `Intl` | `nan` reads as Chinese Min Nan; `tai` is the Tai family; `hok` covers Fujian and Southeast Asian Hokkien |
 | UI label | "Taigi" in EN, "台語" in TW | The owner's own word |
 | Display setting | per device (owner, Q2), both modes; default "Same as app language" | No server change; works offline and in local mode |
-| Aliases storage | one `aliases` JSON map per row, `{ en?: string[], tw?: string[], taigi?: string[] }` | The same shape idea as `names`; one column per row |
+| Aliases storage | one `aliases` JSON map per row, `{ en?: string[], huayu?: string[], taigi?: string[] }` (`tw` before the rename) | The same shape idea as `names`; one column per row |
 | Romanization mark | not stored. A `taigi` alias with no Han character is a romanization | One rule, no extra field to keep in sync |
 | Missing names and AI | a missing Taigi name does NOT count as missing in the first version; `suggest_names` stays EN and TW | Every existing row would show as missing a Taigi name |
 | Old web bundles | a `names` write from a client level below 2 keeps the stored `taigi` name | An old bundle does not know `taigi`, so its full-map save would delete the Taigi name |
@@ -71,7 +88,8 @@ These are the design's choices. Rows marked "owner" were answered by the owner.
 | Alias and Create | an exact alias match hides Create (owner, Q4) | 豆奶 must not create a second soy milk |
 | Soy Milk | 豆奶 is the Taigi name (owner, Q5) | The MOE Taiwanese dictionary gives 豆奶 for 豆漿 |
 | Romanization system | Tâi-lô only in the template (owner, Q6) | The MOE standard |
-| Taiwanese Mandarin key (new, waiting) | rename `tw` to `huayu`, before Taigi; or keep `tw` and change only the labels | Section 16 of the design |
+| Taiwanese Mandarin key | rename `tw` to `huayu`, before Taigi (owner, Q7, Q8); labels 華語 / "Taiwanese Mandarin" (owner, Q9, Q10) | Section 16 of the design. Labels-only was rejected |
+| Name language card | four buttons (owner, Q11) | The labels are short; the card exists for Taigi |
 
 ## Sources checked
 

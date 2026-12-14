@@ -1,12 +1,13 @@
 # Taigi names and aliases: design
 
-Date: 2026-12-14. Status: 🔲 design written, waiting for the owner's review of the open
-questions (section 20). No plan yet. No code. Owner answers of 2026-12-14 (Q1 to Q6) are
-in; section 16 (rename the key `tw`) is new and waits for the owner.
+Date: 2026-12-14. Status: ✅ approved. The owner answered every question on 2026-12-14
+(Q1 to Q6, then Q7 to Q11: "#642: Q7-11 as your recommendation"). No question is open.
+Plan: [`2026-12-14-taigi-names-and-aliases-plan.md`](2026-12-14-taigi-names-and-aliases-plan.md).
+No code yet.
 
 **The Taiwanese Mandarin key in this document.** Sections 1 to 15 write it as `tw`, the key on
-`develop` today. If the owner accepts the rename of section 16, read `tw` as `huayu` in
-those sections; the plan writes the new key.
+`develop` today. The owner chose the full rename of section 16 (Q7, option A) and the key
+`huayu` (Q8), so read `tw` as `huayu` in those sections. The plan writes the new key.
 Brainstorming log:
 [`2026-12-14-brainstorming-taigi-names-and-aliases.md`](2026-12-14-brainstorming-taigi-names-and-aliases.md).
 
@@ -46,7 +47,7 @@ Two related features:
 
 | Where | Today | After |
 |---|---|---|
-| Settings › Preferences | Theme and Language | also **Name language**: "Same as app language" (default), English, 華語 (正體中文 today; Q9), 台語 |
+| Settings › Preferences | Theme and Language | also **Name language**: "Same as app language" (default), English, 華語, 台語 (four buttons, Q11) |
 | Every list, card and title | the name in the app language, else the other one | the name in the picked name language, then the app language, then the others |
 | Edit pages (Info tabs of item, vendor, recipe, shelf, tag; the tag type dialog) | one name field, plus an **Other languages** fold with one more language | the fold has two more languages (EN or TW, and Taigi); a new **Other names** field lists aliases per language |
 | Search (pantry, shopping, cooking, the entity switcher, Add Item, the assignment lists, Settings lists) | matches every name in every language | also matches every alias. A romanization matches without its tone marks ("tau-ling" finds tāu-ling) |
@@ -302,7 +303,7 @@ open during a service worker update. That is rare; it is a known gap (section 19
 |---|---|
 | Where it lives | **per device** (owner decision Q2, 2026-12-14: "per device for now"), in `localStorage`, key `name-language`, like the app language (`i18n-language`) and the theme. Both modes. No server change |
 | Values | `auto` (default: "Same as app language"), `en`, `tw`, `taigi` |
-| Where it is set | Settings › Preferences (`PreferencesPanel`), a **Name language** card under the Language card, same look (`LanguageCard`) |
+| Where it is set | Settings › Preferences (`PreferencesPanel`), a **Name language** card under the Language card, same look (`LanguageCard`). **Four buttons** (owner, Q11): Same as app language, English, 華語, 台語. No "More languages" dropdown, though `LanguageCard`'s rule puts a third language there: the labels are short, and this card exists for Taigi. The W2 screenshots check the fit at 390 px |
 | Order | `nameOrder(pref, appLanguage)`: `auto` → app language, then the rest of `NAME_LANGUAGES`; a picked language → that language, then the app language, then the rest. Examples: `taigi` in a TW app → `taigi, tw, en`; `taigi` in an EN app → `taigi, en, tw`; `tw` in an EN app → `tw, en, taigi` |
 
 Code changes:
@@ -548,7 +549,8 @@ Phone width (390 px), EN and TW, light; dark mode for the new card and the chips
 **Owner request, 2026-12-14:** "can we rename `tw` so that it represents Taiwanese Mandarin
 instead of Taiwanese? as there are multiple national languages in Taiwan."
 
-Status: **waiting for the owner** (Q7 to Q10, section 20). Nothing here is decided yet.
+Status: **decided** (owner, 2026-12-14, Q7 to Q10: "as your recommendation"). Full rename
+(option A of 16.8), before Taigi, to the key `huayu`, with the labels of 16.3.
 
 ### 16.1 Why
 
@@ -563,7 +565,7 @@ Status: **waiting for the owner** (Q7 to Q10, section 20). Nothing here is decid
 
 | Option | For | Against | Result |
 |---|---|---|---|
-| `huayu` | 華語 is the word Taiwan's Ministry of Education uses for Mandarin (華語文, 華語文能力測驗). It names a language, not a country or a script. It sits well next to `taigi` and a later `hakka` (客語). Same style as `taigi`: a word people in Taiwan say, written in Latin letters | not a standard code (same as `taigi`); people outside Taiwan may not know the word | **recommended** |
+| `huayu` | 華語 is the word Taiwan's Ministry of Education uses for Mandarin (華語文, 華語文能力測驗). It names a language, not a country or a script. It sits well next to `taigi` and a later `hakka` (客語). Same style as `taigi`: a word people in Taiwan say, written in Latin letters | not a standard code (same as `taigi`); people outside Taiwan may not know the word | **chosen** (owner, Q8) |
 | `mandarin` | clear English word | does not say "Taiwan": Mandarin in China uses other words (菠蘿 for 鳳梨) and simplified characters; a later Mainland Mandarin row would need another key. Longer | rejected |
 | `zh-TW` | the usual BCP 47 tag, works in `Intl` as is | reads as "Chinese (Taiwan)", which the owner may not want; it does not say which Chinese language (Taigi and Hakka are also "Chinese languages" in Taiwan); a hyphen in a map key and a TypeScript union | rejected as a key; kept as the hidden `Intl` tag |
 | `zh-Hant-TW` / `cmn-Hant-TW` | exact BCP 47 tags | long, hyphens, `cmn` is unknown to most people | rejected as a key; `zh-Hant-TW` kept as the hidden `lang` tag |
@@ -595,7 +597,7 @@ Today the same language has three different labels (read from the locale files):
 "Traditional Chinese" / 繁體中文 / 正體中文 name a SCRIPT, not a language. Once Taigi names
 exist, they are written in the same script, so the label stops telling the two apart.
 
-**Recommended labels** (one meaning everywhere):
+**The new labels** (owner, Q9 and Q10; one meaning everywhere):
 
 | New key | EN | TW |
 |---|---|---|
@@ -604,11 +606,10 @@ exist, they are written in the same script, so the label stops telling the two a
 | `common.nameLanguages.huayu` | Taiwanese Mandarin | 華語 |
 | `missingNames.filter.missingHuayu` | Missing Mandarin | 缺少華語 |
 
-The labels can change with OR without the key rename (section 16.8). The label change
-alone moves 61 lines of web tests that look up "Traditional Chinese" or 繁體中文, and 12
-lines in `e2e/` that look up 繁體中文, 正體中文 or "Traditional Chinese" (counted with
-`git grep`). Whether the app language button should say 華語 or keep 正體中文 is owner
-question Q9.
+The labels change in R1, together with the key. The label change moves 61 lines of web
+tests that look up "Traditional Chinese" or 繁體中文, and 12 lines in `e2e/` that look up
+繁體中文, 正體中文 or "Traditional Chinese" (counted with `git grep` at `87c3a136`; count
+again when R1 starts). The app language button says 華語 (owner, Q9).
 
 ### 16.4 Where the key `tw` lives
 
@@ -634,8 +635,8 @@ numbers are a size, not an exact list.
 | 11 | GraphQL `LocalizedName.lang`, `NameSuggestion.lang` and the `lang` of rejected proposals, every `LocalizedNameInput`, `applyNames` fills, `rejectNameProposals` (`schema.graphql` documents `en`, `tw`; `mapFromPairs` refuses an unknown code with `UNKNOWN_NAME_LANGUAGE`; `nameSuggestion.resolver.ts` checks `isNameLanguage`) | `tw` | input: `tw` and `huayu` both accepted (both mean Taiwanese Mandarin; a list with both keeps `huayu`). Output: by client level (16.5) |
 | 12 | built-in nutrients and effects (`packages/types/src/reference/`: `nutrients.ts`, `effects.ts`, `nutrientEffects.ts`, `types.ts`; 117 lines): names AND descriptions `{ en, tw }`; `nutrient.resolver.ts` builds `{ lang: 'tw' }` pairs; `lib/reference.ts` reads `value.tw` | code | rename in code. **No `rev` bump:** the text did not change, only the key. `lib/reference.ts` reads both keys (row 8) |
 | 13 | template data (`apps/web/src/data/template/`: `items/produce.ts`, `items/food.ts`, `items/personalCare.ts`, `items/household.ts`, `tags.ts`, `vendors.ts`, `emergencySources.ts`; about 208 lines) and the unit table `apps/web/src/data/units.ts` (44 lines) | `{ en, tw }` | rename in code, by a script, in the same PR. The template's `TemplateNames` type follows |
-| 14 | the v1 frozen names: `data/catalogNameFillPairs.ts` (`FrozenPair = [en, tw]`), `lib/catalogNameFill.ts` (`FillPair`, `catalogNameFillSql()`), Dexie v23 `fillMissingName` | `tw` | `FrozenPair` keeps its order; only the label changes. **Trap:** `catalogNameFill.test.ts`, "prints every list exactly as the catalog names migration holds it", compares the printed SQL (`columns en, tw`) with the COMMITTED migration `20261130000000_add_catalog_names`. That migration never changes, so `catalogNameFillSql()` keeps printing `tw`. Dexie v23 still writes `tw` (an upgrade function is history); v27 renames it after |
-| 15 | Dexie (local mode): the same maps as rows 6 to 8 in `items`, `tags`, `tagTypes`, `vendors`, `recipes`, `shelves`, `nutrients`, `effects`, `referenceOverrides` | `tw` | a new Dexie version (v27, or the next free one) with an upgrade that renames the key. Forward-only (`apps/web/src/db/CLAUDE.md`). A fresh database runs no upgrade and has no old data, so `on('populate')` needs nothing. The upgrade must accept a map that already has `huayu` |
+| 14 | the v1 frozen names: `data/catalogNameFillPairs.ts` (`FrozenPair = [en, tw]`), `lib/catalogNameFill.ts` (`FillPair`, `catalogNameFillSql()`), Dexie v23 `fillMissingName` | `tw` | `FrozenPair` keeps its order; only the label changes. **Trap:** `catalogNameFill.test.ts`, "prints every list exactly as the catalog names migration holds it", compares the printed SQL (`columns en, tw`) with the COMMITTED migration `20261130000000_add_catalog_names`. That migration never changes, so `catalogNameFillSql()` keeps printing `tw`. Dexie v23 still writes `tw` (an upgrade function is history); v28 renames it after |
+| 15 | Dexie (local mode): the same maps as rows 6 to 8 in `items`, `tags`, `tagTypes`, `vendors`, `recipes`, `shelves`, `nutrients`, `effects`, `referenceOverrides`; and the `lang` of `nameProposalRejections` (Dexie v27 since PR M2b, part of the unique index `[kind+targetId+field+lang+text]`) | `tw` | a new Dexie version (**v28**: v27 is taken by PR M2b; use the next free one when R1 starts) with an upgrade that renames the key and the `lang` value. Forward-only (`apps/web/src/db/CLAUDE.md`). A fresh database runs no upgrade and has no old data, so `on('populate')` needs nothing. The upgrade must accept a map that already has `huayu` |
 | 16 | backup files (`lib/catalogNameBackup.ts`, `lib/importData.ts`, `lib/nutrientBackup.ts`) | write and read `tw` | write `huayu`; read `tw` FOREVER (row 1 does it). A file written after the rename and read by an OLD app loses its Mandarin names in that app (16.9) |
 | 17 | the Apollo cache saved in `Player1InventoryCloudCache` (`apollo/cacheDb.ts`, `version(1)`, no data version) | answers with `lang: "tw"` | nothing to migrate: the new web reads `tw` pairs through `fromNamePairs` (row 1). The next fetch replaces them |
 | 18 | the tracking unit filter in the URL (`trackingUnitParam`, `lib/trackingUnitFilter.ts`: `unit=en:g\|tw:克`) and saved links | `tw` | the parser reads `tw` forever (bookmarks); the writer writes `huayu` |
@@ -726,8 +727,7 @@ The R3 migration (`<date>_rename_tw_to_huayu`):
 
 ### 16.6 Where it goes in the PR order, and one level for both
 
-**Recommendation: rename BEFORE Taigi (agrees with the main session's view).** What the
-code shows:
+**Decision (owner, Q7): rename BEFORE Taigi.** What the code shows:
 
 - **One client level covers both.** After S1, `NAME_LANGUAGES` in `@p1i/types` holds
   `taigi`, and the web takes `fromNamePairs` and `normaliseNames` from there. So the first
@@ -748,8 +748,8 @@ code shows:
   R3 ride in release B with W1, W2 and T1c. Only R4 is a later, optional release.
 - **What it costs:** R1 is a large PR and goes first, so S1 starts later (section 16.7).
 
-Against: if the owner wants Taigi names on screen as soon as possible, the rename delays it
-by one large PR. The labels-only option (16.8) has no delay.
+Against (accepted by the owner): the rename delays Taigi names on screen by one large PR.
+The labels-only option (16.8) had no delay; it was rejected.
 
 ### 16.7 Cost
 
@@ -778,7 +778,7 @@ real risks, each with its guard:
 
 ### 16.8 The cheaper option: keep the key, change the labels
 
-| | A. Full rename (16.4 to 16.7) | B. Labels and docs only |
+| | A. Full rename (16.4 to 16.7): **chosen** (owner, Q7) | B. Labels and docs only: **rejected** |
 |---|---|---|
 | What changes | the key everywhere, plus the labels | the labels of 16.3, the MCP texts, `SERVER_INSTRUCTIONS` ("tw means Taiwanese Mandarin, 華語"), and the comments and docs that explain `tw`. The key stays `tw` |
 | Size now | R1 to R3 (about 2,550 lines, 3 PRs), R4 later | one web PR, about 120 lines (the labels and 73 test and E2E lines) plus a docs and MCP text change |
@@ -790,8 +790,10 @@ A middle option, "rename on the wire but keep `tw` in the database forever", is 
 it keeps the storage-boundary map of R1 for good, so server code and stored data would use
 two keys forever.
 
-**Recommendation: A, the full rename, before Taigi.** If the owner wants Taigi on screen
-first, B now (it is also the first half of A: the labels) and A can still come later.
+**Decision (owner, Q7): A, the full rename, before Taigi.** B is rejected, and why: it
+leaves `tw` reading as "Taiwan" for every coder, AI agent and backup reader, and it keeps the
+ISO code of Twi. A rename later would cost more (more template rows with Taigi, more stored
+maps, more tests), with the same compatibility work. The labels of B are part of A (R1).
 
 ### 16.9 Known gaps of the rename
 
@@ -807,9 +809,8 @@ first, B now (it is also the first half of A: the labels) and A can still come l
 
 ## 17. Release order and PR split
 
-The web needs the server first, so two releases (root `CLAUDE.md`, *Workflow*). The table
-assumes the owner accepts the rename (section 16, option A). Without it, drop R1 to R4, put
-`ctx.clientApiLevel` back in S1, the level bump back in W2, and write `tw` for `huayu`.
+The web needs the server first, so two releases (root `CLAUDE.md`, *Workflow*). The owner
+chose the rename (section 16, option A, Q7), so R1 to R4 are part of the order.
 
 | PR | Release | What | Rough size |
 |---|---|---|---|
@@ -886,17 +887,19 @@ the display setting, the Taigi app locale, a `hakka` name language.
   storage rename; the two-step rule of 16.5 is the guard. Breaking it (renaming the stored
   key in the same release that teaches the server the new key) loses Mandarin names.
 
-## 20. Open questions for the owner
+## 20. Questions for the owner (all answered)
 
-Q1 to Q6 were answered on 2026-12-14 (brainstorming log). Open:
+Q1 to Q6 were answered on 2026-12-14 (brainstorming log). Q7 to Q11 were answered the same
+day: "#642: Q7-11 as your recommendation". Each answer is the recommendation below. No
+question is open.
 
-| # | Question | Recommendation |
+| # | Question | Recommendation, now the decision |
 |---|---|---|
-| Q7 | Rename the key `tw` (option A of 16.8), or keep `tw` and change only the labels and docs (option B)? | A, before Taigi. It adds 3 PRs (one large, mostly scripted) and no release. A later rename costs more |
-| Q8 | The new key: `huayu`? | Yes: 華語 is the Ministry of Education's word, it names a language (not a country or a script), and it fits next to `taigi` and a later `hakka`. Not `zh-TW` (reads as "Chinese (Taiwan)"), not `mandarin` (does not say Taiwan), not `guoyu` (國語) |
-| Q9 | The app language button says 正體中文 today. Change it to 華語, like the name labels? | Yes, 華語 everywhere (16.3). 正體中文 names a script, and Taigi in Han characters uses the same script. If 華語 feels too unfamiliar on the button, 華語（中文） is a fallback |
-| Q10 | The name field label says "Traditional Chinese" / 繁體中文 today. Change it to "Taiwanese Mandarin" / 華語? | Yes, in R1 (or alone, with option B). Once Taigi names exist, a script name cannot tell the two languages apart |
-| Q11 | The Name language card has 4 choices (Auto, English, 華語, 台語). `LanguageCard`'s rule says a third language goes in a "More languages" dropdown. Four buttons, or three buttons and a dropdown? | Four buttons for this card: the labels are short and fit at 390 px, and the card exists for Taigi, so hiding 台語 in a dropdown defeats it. The screenshots of W2 check the fit |
+| Q7 | Rename the key `tw` (option A of 16.8), or keep `tw` and change only the labels and docs (option B)? | **Decided: A**, before Taigi. It adds 3 PRs (one large, mostly scripted) and no release. A later rename costs more |
+| Q8 | The new key: `huayu`? | **Decided: `huayu`**. 華語 is the Ministry of Education's word, it names a language (not a country or a script), and it fits next to `taigi` and a later `hakka`. Not `zh-TW` (reads as "Chinese (Taiwan)"), not `mandarin` (does not say Taiwan), not `guoyu` (國語) |
+| Q9 | The app language button says 正體中文 today. Change it to 華語, like the name labels? | **Decided: 華語** everywhere (16.3). 正體中文 names a script, and Taigi in Han characters uses the same script. (The fallback 華語（中文） is not used.) |
+| Q10 | The name field label says "Traditional Chinese" / 繁體中文 today. Change it to "Taiwanese Mandarin" / 華語? | **Decided: yes**, in R1. Once Taigi names exist, a script name cannot tell the two languages apart |
+| Q11 | The Name language card has 4 choices (Auto, English, 華語, 台語). `LanguageCard`'s rule says a third language goes in a "More languages" dropdown. Four buttons, or three buttons and a dropdown? | **Decided: four buttons** for this card: the labels are short and fit at 390 px, and the card exists for Taigi, so hiding 台語 in a dropdown defeats it. The screenshots of W2 check the fit |
 
 ## 21. Sources
 
