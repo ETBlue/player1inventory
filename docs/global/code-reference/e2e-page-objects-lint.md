@@ -7,8 +7,9 @@
 
 ## Page objects show as steps — call `withSteps(this)`
 
-Since 2026-09-29 every page object ends its constructor with `withSteps(this)`
-(`e2e/pages/step.ts`). It wraps each `async` method in `test.step`, so the HTML report —
+Since 2026-09-29 a page object ends its constructor with `withSteps(this)`
+(`e2e/pages/step.ts`). One does not: `e2e/pages/NotesPanel.ts` (checked 2026-12-14), so its
+`open` and other actions are missing from the report. It wraps each `async` method in `test.step`, so the HTML report —
 which non-developers read on the living spec site — shows `Check recipe "Pasta"` instead
 of raw locator calls.
 

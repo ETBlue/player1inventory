@@ -16,7 +16,10 @@ each one has already cost a session by presenting as a code regression.
 `pnpm test:e2e` cannot run concurrently in two worktrees (or two agent sessions). The
 ports are plain constants in `e2e/constants.ts` — `LOCAL_WEB_PORT 5175`,
 `CLOUD_WEB_PORT 5174`, `CLOUD_SERVER_PORT 4001` and `PWA_WEB_PORT 5176` — with no env
-override, and every `webServer` entry sets `reuseExistingServer: false`. **There are four
+override. Three of the four `webServer` entries set `reuseExistingServer: false`. The PWA one
+sets `!process.env.CI`, so outside CI a `pwa` run REUSES a server that already listens on
+`5176`, also one from another worktree with another build (checked 2026-12-14; this text said
+"every entry" before). **There are four
 ports, not three.** `PWA_WEB_PORT` arrived with the PWA work and is easy to miss when
 checking whether the machine is free. Cloud specs additionally share one
 database (the local E2E database for `cloud`, the Neon test branch for `cloud-neon`) under
@@ -193,14 +196,14 @@ speed plan task S.2 it ran 22 `deleteMany` in one array-form `$transaction`.)
 **Since 2026-11-11 the shared test database carries the households H3a schema.** The main
 session ran `verify:migration` there, which applies `drop_user_scope`: `Location` and the six
 catalog models have no `userId` column, and `Location` has no `isDefault`. So **`main`'s
-cloud E2E cannot run on this database until H3a merges**: `main`'s server writes and reads
-those columns. A cloud location is no longer "the default" (see below), and `/e2e/cleanup`
-deletes **22** models since households H7b task M.1 added `LocationPreference` (21 since
+cloud E2E could not run on this database until H3a merged** (it is merged now): `main`'s server
+wrote and read those columns. A cloud location is no longer "the default" (see below), and `/e2e/cleanup`
+deletes **31** models on 2026-12-14 (the command below; 22 on 2026-11-23). It was 22 since households H7b task M.1 added `LocationPreference` (21 since
 households H6b task K.1 added `OwnershipOffer`, 20 since
 households H6 task J.1 added `HouseholdActivity`, 19 since households H5b task G.6 added
 `HouseholdInvite`). Count the `DELETE` statements in the SQL:
-`grep -cE '^ +DELETE FROM "' apps/server/src/lib/e2eCleanupSql.ts` gave **22** on
-2026-11-23. (The old command counted `deleteMany` in `lib/e2eCleanup.ts`; since E2E speed
+`grep -cE '^ +DELETE FROM "' apps/server/src/lib/e2eCleanupSql.ts` gives **31** on
+2026-12-14 (22 on 2026-11-23). (The old command counted `deleteMany` in `lib/e2eCleanup.ts`; since E2E speed
 plan task S.2 it prints 0.)
 
 The last E2E counts on the H3a branch, 2026-11-11, from **three separate runs** (not one
@@ -431,7 +434,7 @@ database.
 
 | Project | `E2E_DATABASE` | Database | Spec files |
 |---|---|---|---|
-| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (60 on 2026-12-07, after MCP plan PR 3b added `account-tokens.spec.ts`; 59 after MCP plan PR 2b added `mcp-shopping-api.spec.ts`; 58 after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 on `develop` at `7b21bf95` before it; 53 on 2026-12-05, after bulk edit items PR B; 52 after PR A; 48 on 2026-11-30) |
+| `cloud` | `local`, or unset | the local E2E database (`E2E_LOCAL_DATABASE_URL`) | all of `CLOUD_SPECS` (71 on 2026-12-14; 60 on 2026-12-07, after MCP plan PR 3b added `account-tokens.spec.ts`; 59 after MCP plan PR 2b added `mcp-shopping-api.spec.ts`; 58 after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 on `develop` at `7b21bf95` before it; 53 on 2026-12-05, after bulk edit items PR B; 52 after PR A; 48 on 2026-11-30) |
 | `cloud-neon` | `neon` | the Neon test branch (`TEST_DATABASE_URL`) | the 9 files of `NEON_SPECS` (`e2e/neonSpecs.ts`, each with its reason; 8 until 2026-12-05), or all of `CLOUD_SPECS` with `E2E_NEON_FULL=1` |
 
 | Command | Runs |

@@ -100,7 +100,7 @@ reconcile finds nothing to remove and creates every row the fixture lists. No ed
 loop was needed in 4b or in PR 5 — which is the whole argument for reading state back
 instead of predicting it.
 
-**The cloud list (`CLOUD_SPECS`) is 60 files today, of 64 spec files** (measured 2026-12-07 after MCP plan PR 3b added `account-tokens.spec.ts`; 59 of 63 after MCP plan PR 2b added `mcp-shopping-api.spec.ts`; 58 of 62 after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 of 61 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 of 60 on `develop` at `7b21bf95` before it, so the 53 below was already stale; 53 of 57 on 2026-12-05 after bulk edit items PR B task B.9 added `bulk-edit-items.spec.ts`; 52 of 56 earlier that day after PR A task A.7 added `bulk-update-items-api.spec.ts`; 51 of 55 on 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
+**The cloud list (`CLOUD_SPECS`) is 71 files of 74 spec files** (measured 2026-12-14; 60 of 64 on 2026-12-07 after MCP plan PR 3b added `account-tokens.spec.ts`; 59 of 63 after MCP plan PR 2b added `mcp-shopping-api.spec.ts`; 58 of 62 after MCP plan PR 2a added `access-tokens-api.spec.ts`; 57 of 61 after MCP plan PR 1c added `stock-checked-api.spec.ts`; 56 of 60 on `develop` at `7b21bf95` before it, so the 53 below was already stale; 53 of 57 on 2026-12-05 after bulk edit items PR B task B.9 added `bulk-edit-items.spec.ts`; 52 of 56 earlier that day after PR A task A.7 added `bulk-update-items-api.spec.ts`; 51 of 55 on 2026-12-03 after shelf PR B task B.7 added `shelf-filter-consumable.spec.ts`; 50 of 54 on 2026-12-02 after shelf PR A task A.6 added `shelf-filter-consumable-api.spec.ts`; 49 of 53, unchanged by catalog names PR 5, on 2026-12-01) (`e2e/playwright.config.ts`,
 measured 2026-12-01 after catalog names PR 4 task D.6 added `catalog-names.spec.ts` (rebased onto `develop`);
 48 of 52 on 2026-11-30 after the quick edit plan task Q.9 added `quick-edit-stock-settings.spec.ts`;
 47 of 51 earlier that day after the settings link and Back plan task B.9 added `settings-link-back.spec.ts`;
@@ -117,7 +117,7 @@ grows most weeks:
 awk '/^const CLOUD_SPECS = \[/,/^\]/' e2e/playwright.config.ts | grep -c "spec\.ts'"
 ```
 
-It gave **48** on 2026-11-30 (45 on 2026-11-28, 44 on 2026-11-27, 40 on 2026-11-23). The `awk` range matters: the file holds more than one such
+It gave **71** on 2026-12-14 (48 on 2026-11-30, 45 on 2026-11-28, 44 on 2026-11-27, 40 on 2026-11-23). The `awk` range matters: the file holds more than one such
 list (`local`'s `testIgnore`, `CLOUD_SPECS`, `pwa`'s `testMatch`), and a grep over the
 whole file counts them all (56 instead of 37 on 2026-11-20). **The range changed on
 2026-11-23** (E2E speed plan task S.8): the cloud list moved into `const CLOUD_SPECS`, so
@@ -183,7 +183,8 @@ run that wrote Dexie again would find no item on the server. The same PR added
 client-made ids from the web, and of `updateVendor` giving an existing store the template
 links.
 
-The `local` project is 23 spec files: 41 files under `e2e/tests/` minus the 18 in its
+The `local` project is 40 spec files: 74 files under `e2e/tests/` minus the 34 in its
+`testIgnore` (measured 2026-12-14). It was 23 on 2026-11-20: 41 files under `e2e/tests/` minus the 18 in its
 `testIgnore` (measured 2026-11-20, after households H6 task J.8; 40 minus 17 on 2026-11-19,
 after households H5c task H.8; 39 minus 16 on
 2026-11-18, and 33 minus 10 on 2026-11-04). Count them with `find e2e/tests -name '*.spec.ts' | wc -l` and
@@ -655,6 +656,7 @@ What the number has been, so you can see how fast it moves rather than reuse a f
 | 2026-11-22 | `feature/households-h7b`, after task M.5 (`location-sort.spec.ts`, 7; 1 more in `settings/locations.spec.ts`, which runs in `local` only). `local` collects 190 in 23 files, `pwa` 73 in 2 | 218 (40 of 44 files) |
 | 2026-11-27 | `feature/item-stock-active-web`, after task W.6 (`item-stock-active.spec.ts`, 4). `local` collects 226 in 27 files, `pwa` 77 in 2 | 252 (44 of 48 files) |
 | 2026-11-29 | `feature/catalog-name-i18n-server`, after task S.6 (`catalog-names-api.spec.ts`, 7, cloud only). `local` collects 234 in 28 files | 266 (46 of 50 files) |
+| 2026-12-14 | `docs/trim-e2e-routes-claude-md`, same spec files as `develop` at `9ff0db483`. `local` collects 430 in 40 files, `pwa` 107 in 2 | 497 (71 of 74 files) |
 | 2026-11-30 | `feature/quick-edit-stock-settings`, after task Q.10, on `develop` with catalog names PR 3 and the settings link and Back plan (`settings-link-back.spec.ts`, 5). Q.9 added `quick-edit-stock-settings.spec.ts`, 11 (9 run in `local`). `local` collects 254 in 30 files, `pwa` 79 in 2 | **284** (48 of 52 files) |
 
 H5a added 9 tests and removed 1. All of them RUN only in `cloud`; the six in the two
@@ -702,7 +704,7 @@ count by 2.
 `test.skip(condition, reason)` is still a runtime skip, so its tests are still collected.
 `a11y.spec.ts`'s `offline banner a11y` block is the example: it carries
 `test.skip(() => test.info().project.name !== 'pwa', …)` at describe level, and the measured
-result is that the file **collects 66 under `local` and runs 64** (root `CLAUDE.md`,
+result is that the file **collected 66 under `local` and ran 64** then (104 collected on 2026-12-14; root `CLAUDE.md`,
 *A11y Testing*). Describe level changes only **when inside the run** the skip fires — early
 enough to stop the file's top-level `beforeEach`, which a body-level skip is too late for.
 Nothing in this repo removes a test from the `--list` total by condition.
@@ -776,7 +778,7 @@ unpackedQuantity / amountPerPackage` when it is set. **So a fixture that omits i
 tell the conversion from the plain sum, and a test of the conversion passes against code
 that does not convert.** A non-zero `unpackedQuantity` is needed too, for the same reason.
 
-`e2e/tests/location-scoped-writes.spec.ts` is the only spec using it today. It needed a
+`e2e/tests/location-scoped-writes.spec.ts` was the first spec to use it. It needed a
 **second** fixture, `PACKED_FIXTURE`, rather than an edit to the shared `FIXTURE`: `FIXTURE`
 has no `amountPerPackage` and `unpackedQuantity: 0` at both locations, and editing it would
 have changed the numbers the file's other tests assert.
@@ -784,8 +786,9 @@ have changed the numbers the file's other tests assert.
 The field is **global item configuration**, so `ItemStockInput` has no place for it. It has
 to be written with the item.
 
-**Known gap: no local fixture sets it yet**, so `seedLocalFixture`'s pass-through has no
-test. The one spec that uses the field is cloud-only.
+**Local fixtures set it too now** (checked 2026-12-14): `bulk-edit-items.spec.ts`,
+`catalog-names.spec.ts`, `consumable-items.spec.ts`, `quick-edit-stock-settings.spec.ts` and
+`shelf-filter-consumable.spec.ts` run in both modes. Until then this was a known gap.
 
 ### `tagTypes`, `tags` and `items[].tagIds` — three keys, one order
 

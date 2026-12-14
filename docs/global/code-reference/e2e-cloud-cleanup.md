@@ -32,8 +32,8 @@ spec's own `beforeEach` cleans the users that spec uses; `globalSetup` is the on
 that cleans users of specs the run does not reach.
 
 **The route is one SQL function, so one cleanup is one database round trip** (since task
-S.2). The SQL is in `apps/server/src/lib/e2eCleanupSql.ts`: `e2e_cleanup_rows` (the 22
-deletes, written once), `e2e_cleanup` (the listed users) and `e2e_cleanup_all` (every E2E
+S.2). The SQL is in `apps/server/src/lib/e2eCleanupSql.ts`: `e2e_cleanup_rows` (the
+deletes, written once: 31 on 2026-12-14), `e2e_cleanup` (the listed users) and `e2e_cleanup_all` (every E2E
 user). It is a function and not a Prisma `$transaction`, because Prisma sends each
 statement on its own: the old route took about **1.33 s** on the Neon test branch, the
 function about **56–68 ms**. The E2E server creates the three functions at start
@@ -194,7 +194,8 @@ calls the route, and asserts every returned count is at least 1, then reads the 
 and asserts empty. It is cloud-only and has no browser: it is in the `cloud` project's
 `testMatch` and the `local` project's `testIgnore`, like `location-scoped-writes.spec.ts`.
 
-**The route now returns per-model deleted counts.** `prisma.deleteMany` already returns
+**The route now returns per-model deleted counts** (31 keys on 2026-12-14; the list below is
+older and stops at 24. The current list is `CLEANUP_MODEL_KEYS` in `apps/server/src/lib/e2eCleanup.ts`). `prisma.deleteMany` already returns
 `{ count }`; `index.ts` used to throw those away and answer `{ ok: true }`. It now answers
 `{ ok: true, deleted: { inventoryLogs, locationNotes, cartItems, carts, itemTags, itemVendors,
 recipeItems, itemStocks, items, tags, tagTypes, vendors, recipes, shelves,
