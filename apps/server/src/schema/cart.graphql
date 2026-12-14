@@ -9,6 +9,10 @@ purpose alongside the `locationId` column the server queries by.
 type Cart {
   id: ID!
   lastPurchasedAt: String
+  "What this vendor is at this location: the branch, its address. Null for none."
+  description: String
+  "The links of this vendor at this location (a map, the branch page)."
+  links: [Link!]!
 }
 
 type CartItem {

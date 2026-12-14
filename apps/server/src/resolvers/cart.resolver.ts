@@ -10,6 +10,7 @@ import {
   roleAtLeast,
 } from '../lib/authz.js'
 import { cartIdFor, getPackedTotal, noteTargetKey, noteTargetOfCart, parseCartId } from '@p1i/types'
+import { storedLinksOf } from '../lib/links.js'
 import { prisma } from '../lib/prisma.js'
 import { ensureStockAtLocation, writeStock } from '../lib/itemStockWrite.js'
 import { publishChange } from '../lib/publishChange.js'
@@ -197,7 +198,7 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
       // a participant opens it later, the row is made with that same id, so
       // the viewer's cached cart stays right.
       if (!roleAtLeast(role, 'participant')) {
-        return { id: cartId, lastPurchasedAt: null } as unknown as Cart
+        return { id: cartId, lastPurchasedAt: null, description: null, links: [] } as unknown as Cart
       }
       // No `userId` since households H3b: a cart belongs to its location
       // and has no owner.
@@ -661,6 +662,9 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
   // Invalid Date on the client, silently killing the shopping page's
   // "last purchased" sort. Mirrors Recipe.lastCookedAt / InventoryLog.occurredAt.
   Cart: {
+    // A `Json` column, answered as a list of `{ url, kind }`, as `Vendor.links`
+    // is. A hand-edited value reads as no links.
+    links: (cart) => storedLinksOf((cart as unknown as { links?: unknown }).links),
     lastPurchasedAt: (cart) => {
       const d = (cart as unknown as { lastPurchasedAt: Date | string | null }).lastPurchasedAt
       if (d == null) return null

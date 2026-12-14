@@ -279,6 +279,14 @@ model Cart {
   // cart into a raw P2003 foreign-key error the resolver does not handle.
   locationId      String
   lastPurchasedAt DateTime?
+  // What this vendor is at this location: the branch, its address. NULL for
+  // none. Written only through `descriptionForWrite`. Design:
+  // docs/global/notes/2026-12-14-cart-description-design.md, section 5.2.
+  description     String?
+  // The links of this vendor at this location. A JSON array of `{ url, kind? }`,
+  // NOT NULL, DEFAULT '[]' like `Item.links`. Written only through
+  // `linksForWrite`. Design: same doc, section 5.2.
+  links           Json      @default("[]")
 
   location Location   @relation(fields: [locationId], references: [id], onDelete: Cascade)
   items    CartItem[]
