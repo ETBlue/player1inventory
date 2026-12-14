@@ -1740,6 +1740,18 @@ export async function getAllCarts(
   )
 }
 
+/**
+ * The carts of one vendor, one per location, from the rows that exist. Filters
+ * by `parseCartId`, never by a text prefix.
+ */
+export async function getCartsOfVendor(
+  vendorId: string,
+): Promise<ShoppingCart[]> {
+  return (await db.shoppingCarts.toArray()).filter(
+    (c) => parseCartId(c.id).vendorId === vendorId,
+  )
+}
+
 export async function getLastPurchasedByVendor(
   locationId: string = DEFAULT_LOCATION_ID,
 ): Promise<Map<string | null, Date | null>> {

@@ -24,6 +24,12 @@ query ShoppingCarts {
   allCarts {
     id
     lastPurchasedAt
+    description
+    links {
+      url
+      kind
+      title
+    }
   }
 }
 

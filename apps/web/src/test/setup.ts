@@ -298,6 +298,12 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // Cart description (plan task 2.2): `useSetCartDescription` calls it in
+    // both modes.
+    useSetCartDescriptionMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      {},
+    ],
     // The delete confirms (gap G7): `useNotesDeletedWith` calls it in both
     // modes (skipped in local), inside every location, vendor, shelf and
     // recipe delete confirm.

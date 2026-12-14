@@ -9,8 +9,10 @@ import {
   getAllCarts,
   getCart,
   getCartItems,
+  getCartsOfVendor,
   getLastPurchasedByVendor,
   removeFromCart,
+  setCartDescription,
   updateCartItem,
 } from '@/db/operations'
 import {
@@ -24,11 +26,28 @@ import {
   useCartItemsQuery,
   useCheckoutMutation,
   useRemoveFromCartMutation,
+  useSetCartDescriptionMutation,
   useUpdateCartItemMutation,
   useVendorCartQuery,
 } from '@/generated/graphql'
+import { descriptionVar } from '@/lib/descriptionInput'
 import { deserializeCart } from '@/lib/deserialization'
-import { type CartItem, parseCartId } from '@/types'
+import { hasGraphQLErrorReason } from '@/lib/graphqlErrorCode'
+import { linksVar } from '@/lib/linkInput'
+import {
+  type CartItem,
+  LINK_KIND_INVALID,
+  LINK_TITLE_TOO_LONG,
+  LINK_URL_INVALID,
+  LINKS_TOO_MANY,
+  type LinkInputLike,
+  type LinkProblemReason,
+  LinksInvalidError,
+  parseCartId,
+  type ShoppingCart,
+  TEXT_MAX_LENGTH,
+  TextTooLongError,
+} from '@/types'
 import { useActiveLocation } from './useActiveLocation'
 import { useCloudLocationKnown } from './useCloudLocationKnown'
 import { useDataMode } from './useDataMode'
@@ -630,6 +649,150 @@ export function useAllActiveCarts() {
     isLoading: local.isPending ?? false,
     isError: local.isError,
   }
+}
+
+/**
+ * The carts of one vendor, one per location, from the carts that exist. The
+ * Notes tab of the vendor page reads its branches from it (cart description
+ * design 6.1). Parse the ids with `parseCartId`: the location is in the id.
+ *
+ * Cloud reads `AllCarts`, the same query as `useAllActiveCarts`, so Apollo
+ * serves it from one cache entry. Local keys its read under `['cart', ...]`,
+ * which every cart writer invalidates.
+ */
+export function useCartsOfVendor(vendorId: string | undefined) {
+  const { mode } = useDataMode()
+  const isCloud = mode === 'cloud'
+
+  const local = useQuery({
+    queryKey: ['cart', 'of-vendor', vendorId],
+    queryFn: () => getCartsOfVendor(vendorId as string),
+    enabled: !isCloud && !!vendorId,
+  })
+
+  // `cache-and-network`, as for `useAllActiveCarts`: the default `cache-first`
+  // never refreshes the IndexedDB snapshot the cloud cache is restored from.
+  const cloud = useAllCartsQuery({
+    skip: !isCloud || !vendorId,
+    fetchPolicy: 'cache-and-network',
+  })
+
+  if (isCloud) {
+    return {
+      data:
+        cloud.data?.allCarts
+          ?.filter((c) => parseCartId(c.id).vendorId === vendorId)
+          .map((c) => deserializeCart(c as Record<string, unknown>)) ?? [],
+      // `&& !cloud.data`: cached data is not a spinner. See `useItems`.
+      isLoading: cloud.loading && !cloud.data,
+      // An error only when there is nothing to show (offline keeps the cache).
+      isError: !!cloud.error && !cloud.data,
+    }
+  }
+
+  return {
+    data: local.data ?? [],
+    // A disabled query (no vendor id) is pending forever: it is not loading.
+    isLoading: !!vendorId && (local.isPending ?? false),
+    isError: local.isError,
+  }
+}
+
+export interface SetCartDescriptionVars {
+  locationId: string
+  vendorId: string
+  /** Absent keeps. Blank (or `undefined` when named) clears. */
+  description?: string | null
+  /** Absent or `null` keeps. `[]` clears. */
+  links?: readonly LinkInputLike[] | null
+}
+
+const LINK_REASONS: readonly LinkProblemReason[] = [
+  LINK_URL_INVALID,
+  LINKS_TOO_MANY,
+  LINK_KIND_INVALID,
+  LINK_TITLE_TOO_LONG,
+]
+
+/**
+ * The error a cloud cart description write rejects with: the server's two
+ * refusals become the local error classes, so a component catches the same
+ * class in both modes. It reads `extensions.reason`, never the message. The
+ * server sends the position of a broken link as `extensions.index` and not
+ * its text, so the error has an empty `url`. Exported for the tests.
+ */
+export function cartDescriptionWriteError(err: unknown): unknown {
+  if (hasGraphQLErrorReason(err, 'TEXT_TOO_LONG')) {
+    return new TextTooLongError(TEXT_MAX_LENGTH + 1)
+  }
+  if (CombinedGraphQLErrors.is(err)) {
+    for (const e of err.errors) {
+      const reason = LINK_REASONS.find((r) => r === e.extensions?.reason)
+      if (reason) {
+        const index = e.extensions?.index
+        return new LinksInvalidError({
+          reason,
+          url: '',
+          index: typeof index === 'number' ? index : 0,
+        })
+      }
+    }
+  }
+  return err
+}
+
+/**
+ * Saves the description and links of one cart (a vendor at a location), in
+ * both modes. Rejects with `TextTooLongError` or `LinksInvalidError` in both.
+ * Resolves with the saved cart.
+ *
+ * Cloud: `VendorCart` (the cart page) and `AllCarts` (the Notes tab) are read
+ * again before it resolves. It uses `refetchAfterWrite`, so a failed READ does
+ * not reject a write the server saved (hooks/CLAUDE.md, *Reading again after a
+ * cloud write*). A refused write reads nothing.
+ */
+export function useSetCartDescription(): {
+  mutateAsync: (vars: SetCartDescriptionVars) => Promise<ShoppingCart>
+  isPending: boolean
+} {
+  const { mode } = useDataMode()
+  const queryClient = useQueryClient()
+  const { refetchAfterWrite, isRefetching } = useRefetchAfterWrite()
+
+  const local = useMutation({
+    mutationFn: ({ locationId, vendorId, ...input }: SetCartDescriptionVars) =>
+      setCartDescription(locationId, vendorId, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cart'] }),
+  })
+
+  const [cloudSet, { loading }] = useSetCartDescriptionMutation()
+
+  if (mode === 'cloud') {
+    return {
+      mutateAsync: async (vars) => {
+        let result: Awaited<ReturnType<typeof cloudSet>>
+        try {
+          result = await cloudSet({
+            variables: {
+              locationId: vars.locationId,
+              vendorId: vars.vendorId,
+              ...descriptionVar(vars),
+              ...linksVar(vars),
+            },
+          })
+        } catch (err) {
+          throw cartDescriptionWriteError(err)
+        }
+        await refetchAfterWrite(['VendorCart', { query: AllCartsDocument }])
+        return deserializeCart(
+          (result.data?.setCartDescription ?? {}) as Record<string, unknown>,
+        )
+      },
+      isPending: loading || isRefetching,
+    }
+  }
+
+  return { mutateAsync: local.mutateAsync, isPending: local.isPending }
 }
 
 export function useLastPurchasedByVendor() {

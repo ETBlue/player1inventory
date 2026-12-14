@@ -79,6 +79,12 @@ mutation BulkCreateShoppingCarts($carts: [ShoppingCartInput!]!) {
   bulkCreateShoppingCarts(carts: $carts) {
     id
     lastPurchasedAt
+    description
+    links {
+      url
+      kind
+      title
+    }
   }
 }
 
@@ -161,6 +167,12 @@ mutation BulkUpsertShoppingCarts($carts: [ShoppingCartInput!]!) {
   bulkUpsertShoppingCarts(carts: $carts) {
     id
     lastPurchasedAt
+    description
+    links {
+      url
+      kind
+      title
+    }
   }
 }
 
