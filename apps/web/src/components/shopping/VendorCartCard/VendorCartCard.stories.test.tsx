@@ -24,6 +24,15 @@ describe('VendorCartCard stories smoke tests', () => {
     expect(screen.getByText('No vendor')).toBeInTheDocument()
   })
 
+  it('user sees a vendor name with its own casing on the Shopping page', () => {
+    // Given a vendor whose name starts with a lower case letter
+    render(<EmptyCart />)
+
+    // Then neither the name nor any element around it changes the casing
+    const name = screen.getByText('iHerb')
+    expect(name.closest('.capitalize')).toBeNull()
+  })
+
   it('renders empty cart without badge', () => {
     render(<EmptyCart />)
     expect(screen.getByText('iHerb')).toBeInTheDocument()
