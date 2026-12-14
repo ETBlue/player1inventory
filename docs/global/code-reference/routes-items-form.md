@@ -1,9 +1,10 @@
 # Routes: item pages, the form and its tabs
 
 > Full reference for part of `apps/web/src/routes/items/CLAUDE.md`, which keeps only the rules and an
-> index. Moved here word for word on 2026-12-14. **Keep it current:** when you change what a
-> section describes, update it here. "Above" and "below" may point to a sibling file in this
-> folder.
+> index. Moved here on 2026-12-14. Design rules are in the design guide
+> (`apps/design/src/content/docs/`): link to them, do not repeat them. Guide paths below start
+> there. **Keep it current:** when you change what a section describes, update it here. "Above"
+> and "below" may point to a sibling file in this folder.
 
 ### Tabbed Item Form
 
@@ -12,13 +13,12 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
 
 - **Row 1** is the top bar: back, the item name and, on every tab but Log, **Save** (on Info
   and Stock since 2026-11-25; on Tags, Vendors and Recipes since the item relations Save,
-  2026-11-28). Since 2026-12-05 Save is a `Check` icon with the name "Save" below `lg`,
-  and icon and text from `lg` up (the top bar rule); it was a text button before.
+  2026-11-28). Its look: design guide `components/button.mdx`, *Top bar actions on a phone*.
 - **The settings link** (since 2026-11-30, design
   `docs/global/navigation/2026-11-30-settings-link-back-levels-design.md`). On the Tags,
-  Vendors and Recipes tabs only, row 1 shows a gear icon LINK right of Save, as the LAST
-  control of the row (since 2026-12-06, the design guide rule *The settings button is
-  always the right-most control*; it was left of Save before) (`neutral-ghost`,
+  Vendors and Recipes tabs only, row 1 shows a gear icon LINK right of Save, as the last
+  control (design guide `patterns/list-toolbars.mdx`, *The settings button is always the
+  right-most control*) (`neutral-ghost`,
   `size="icon"`, `Settings` from `lucide-react`). In `toolbarEnd` the Save slot comes
   first, then the gear. It opens the list page
   `/settings/household/tags`, `/vendors` or `/recipes`. Its accessible name is
@@ -33,10 +33,9 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
   `<nav aria-label="Item sections">` (`items.detail.tabsLabel`) passed to `LayoutInnerPages`'s
   `tabs` prop. Since 2026-12-07 it is the shared `DetailTabs` / `DetailTab`
   (`components/shared/DetailTabs`), also used by the settings tag, vendor, recipe and shelf
-  pages. Below `sm` each tab shows its icon only; from `sm` up, icon and text. The name is
-  a `sr-only sm:not-sr-only` span, so it is each link's accessible name at every width (the old
-  icon-only toolbar used `aria-label`s such as "Item info tab"; those are gone). TanStack
-  Router marks the open tab with `aria-current="page"`; Info uses `activeOptions.exact`.
+  pages. How a tab looks and is named at each width: design guide
+  `patterns/detail-page-top-bar.mdx`, *A tab*. The name is a `sr-only sm:not-sr-only` span. Info
+  uses `activeOptions.exact`.
 - **Save is in row 1** (owner decision 2026-11-25, brainstorming Q4; until then it was the
   full-width button at the bottom of each `ItemForm`). `$id.tsx` passes an empty
   `<div ref={setSaveSlot} className="contents" />` as `toolbarEnd`; `useItemLayout()` shares
@@ -51,9 +50,8 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
   `ItemForm`s: they render `TopBarSaveButton` (`components/shared/TopBarSaveButton/`; `components/item/` until 2026-12-07) into the
   same slot, a `type="button"` with `onClick` (see *Saving Tags, Vendors and Recipes* below).
   Log renders nothing into the slot, and `contents` keeps an empty slot from adding a flex
-  gap. On a
-  phone row 1 is back, the truncated name and "Save" with its text label (default `h-8`
-  size, the same height as the back button). Tests: `$id/saveTopBar.test.tsx`;
+  gap. `ItemForm` draws its own copy of the button (`size="icon"`, `Check`, the text from `lg` up).
+  Tests: `$id/saveTopBar.test.tsx`;
   `ItemForm.test.tsx` (`submitSlot`); Enter is checked only by E2E
   (`item-management.spec.ts`), because user-event looks for the submit button inside the
   form only.
@@ -71,17 +69,10 @@ Tests: `routes/items/$id.tabs.test.tsx`.
 **1. Item Info (default tab, `/items/$id`, `Info` icon)** — everything global about the item
 
 - **Links** (since catalog templates plan PR L2): `LinksField` (`components/shared/LinksField`)
-  in place of the one "Wikidata URL" field, under the description. The links in order,
-  each in two rows (since plan PR L2b): a kind dropdown (since plan PR L2d; text before)
-  and Remove (trash icon), then the address and an "Open … in a new tab" icon link. The
-  dropdown shows the source read from the address ("Wikidata", "FoodData Central", …,
-  "Other site"; "New link" until the address is valid), so nobody has to pick a kind; a
-  pick of another source is stored. Row 1 is labelled "Title" and row 2 "URL" (owner review
-  of #620), and a thin line separates two links. **Custom** (plan PR L2d) shows a title input in row 1;
-  see `components/CLAUDE.md`, `LinksField`. A title edit alone turns Save on
-  (`sameLinks`); a blank Custom title or one over 100 characters turns Save off. A link of a kind
-  this app does not know is listed under **Other links** and kept. An `http://` address or
-  the same address twice shows an error and turns Save off (`linksHaveError`). Save sends
+  in place of the one "Wikidata URL" field, under the description. The rows, the kinds, Custom
+  and the errors: design guide `patterns/forms.mdx`, *A links field*, and `LinksField` in
+  `components-shared-names-templates-links.md`. A title edit alone turns Save on
+  (`sameLinks`). A link error turns Save off (`linksHaveError`). Save sends
   `links` ONLY when the list changed (`buildInfoUpdates` compares with the saved list),
   trimmed, empty rows dropped, every kind kept (`linksForSave`); `[]` clears. Pinned by
   *a save of another field sends no links* in `$id/links.test.tsx` (since plan PR L2b; it
@@ -95,32 +86,29 @@ Tests: `routes/items/$id.tabs.test.tsx`.
 - Identity: name + links + **Description** (the form field `description`, a
   `DescriptionField`, since notes plan PR 6; it was **Note**, form field `note`, before. The
   routes map `item.description` both ways: `itemToFormValues` in `$id/index.tsx` and
-  `stock.tsx`, `buildInfoUpdates` writes `updates.description`). Over 1000 characters the
-  field shows the error and Save is off, also for an old note longer than 1000 (D5: the
-  person shortens it, or keeps it by not touching the item). Test:
+  `stock.tsx`, `buildInfoUpdates` writes `updates.description`). Over 1000 characters: design guide
+  `patterns/forms.mdx`, *A description field* (`descriptionTooLong`). Test:
   `$id/description.test.tsx`. E2E: `ItemPage.fillDescription` / `getDescriptionInput` (`#description`)
   - **The name and the two units are `LocalizedNameField`s** (catalog names PR 5, tasks F.2 and F.3; see `components/CLAUDE.md`). Each shows the app-language name and folds the other language under **Other languages**, so the tab has three folds. The name is required only when no language has one; the units are never required. Package Unit (in `StockSettingsFields`) and Measurement Unit (in `MeasurementFields`, which `ItemForm` renders under Advanced Stock Settings; on only while tracking in measurement) suggest units from the built-in table (`UnitSuggestions`): a pick sets both languages. The dirty check compares the whole maps. Save sends the three maps in `newNames` (`infoNameMaps`), plus the name and units as shown in the app language for the mirror
   - **Template suggestions on the name** (catalog names PR 6, task P.2; template fill form task F.8; `components/CLAUDE.md`, `TemplateSuggestions`). For a catalog editor (`templateSuggestions={canEditCatalog}`; a household `member` gets no list), typing in the name shows item templates ("牛奶 · Milk"). **A pick fills the form, with no dialog** (design B5, B7, T6, T9): both names and the package unit, and for a consumable item the measurement unit, the amount per package, the consume amount and `targetUnit`. The unit group is set as a whole (T28): a unit or amount the template does not have becomes empty, so a second pick keeps no unit of the first. A non-consumable item gets the names and the package unit only (T9): its measurement fields are hidden, so a pick does not set them. The values are unsaved changes. Under each field the pick changed, a muted line says **"Was: …"** (`common.templateFill.was`) with the SAVED value (`baseValues`, T1): "Was: milk", "Was: 1 pack" (the consume amount with its unit, T8). No line when the saved value was empty (B8) or equals the field now (T4); a second pick keeps the saved value (T5); Save (`savedAt`) and a form reset clear the lines. The name's Other languages fold opens when the other name changed (T12). **No tags here** (owner answer 2026-12-02, design D30, T13): `ItemForm` has no tag field and the Tags tab saves tags on its own. A new `targetUnit` from a pick is the same change as the **Track in measurement** switch, so Save runs the same converted amounts dialog and the same `applyUnitSwitch` (T11; tested in `routes/templateSuggestions.fields.test.tsx`). Tests `ItemForm.templates.test.tsx`; story `AfterTemplatePick`. E2E: `catalog-names.spec.ts`, *user sees the old values under the fields after picking a template on the Info tab* ("Was: milk" and "Was: 1 pack", then Save through the converted amounts dialog stores the template values) and *user can apply a template to a new item* (Add Item, then this tab shows 瓶, 毫升, 936 and 250); axe on this tab with a "Was" line in `a11y.spec.ts` (`scanTemplateFill`) and in the cloud scans of `catalog-names.spec.ts`
   - **History: `wikidataUrl` and `note` worked in cloud mode from 2026-10-08** (cloud-parity PR B, issue
-    #335) — saving **and** clearing. Before that date a cloud save of either one failed: the
+    #335) — saving **and** clearing. (Today: `note` is `description`, and its column was dropped in
+    notes PR 8. The web sends `links`, never `note` or `wikidataUrl`.) Before that date a cloud save of either one failed: the
     cloud GraphQL `Item` type declared neither field, so the client sent a key the schema did
-    not know and GraphQL rejected the whole mutation. Both are now **nullable `TEXT` columns on
-    the cloud `Item`** (`note String?`, `wikidataUrl String?` in `schema.prisma`; migration
-    `20261008000000_add_item_note_and_wikidata_url`), and both are on the GraphQL `Item`,
-    `CreateItemInput`, `UpdateItemInput` and `ItemInput`.
-  - **Clearing is a separate path from filling, and it was separately broken.** It needs a
+    not know and GraphQL rejected the whole mutation. The fix added two nullable `TEXT` columns (migration
+    `20261008000000_add_item_note_and_wikidata_url`). Now `description` and `wikidataUrl` are the
+    nullable columns. `wikidataUrl` is only the mirror of `links`, written by the server.
+  - **Clearing is a separate path from filling, and it was separately broken.** `description` (then `note`) needs a
     `?? null` guard in `toUpdateItemInput` (`hooks/useItems.ts`), exactly like the six other
     clearable Info-tab fields: `buildInfoUpdates` sets the key to `undefined` when the user
     empties the input, and Apollo's `JSON.stringify` drops an undefined-valued key, so without
     the guard the server reads the field as absent and keeps the old text. Fixed the same day —
     see `docs/features/items/2026-10-08-bug-cloud-note-cannot-be-cleared.md`. A test that fills
     a field and reads it back cannot catch this; only a test that empties one can.
-  - **Both store `NULL` for "no value", never `''`.** `''` would mean "the user typed something
-    and then cleared it", which is a different fact. `createItem` on the server maps an absent
-    or null input to `undefined`, which Prisma writes as `NULL`; `buildItemUpdateData` passes
-    the value through raw so an explicit `null` clears the column. That matches local mode,
-    which stores "no note" by leaving the optional field off the Dexie row.
-- **The two headings say their scope** (since 2026-12-06, owner request "show scope in all headings"): "Stock Settings (applies to every location)" / 「庫存設定（套用到所有據點）」 and "Advanced Stock Settings (applies to every location)" / 「進階庫存設定（套用到所有據點）」, through `common.headingEveryLocation`. The design guide rule: *Forms › Section headings*. Tests: *the section headings say their scope* in `ItemForm.test.tsx`
+  - **An empty `description` is stored as `NULL`, never `''`.** `''` would mean "the user typed something
+    and then cleared it", which is a different fact. The server writes it through `descriptionForWrite`
+    (`apps/server/src/lib/`), in `createItem` and in `buildItemUpdateData`. Local mode leaves the optional field off the Dexie row.
+- **The two headings say their scope**, through `common.headingEveryLocation`: design guide `patterns/forms.mdx`, *Say which locations a section applies to*. Tests: *the section headings say their scope* in `ItemForm.test.tsx`
 - **Stock Settings** (global): Consumable, Package Unit, Amount per Consume — rendered by `StockSettingsFields` (`components/CLAUDE.md`), the same component as the quick edit dialog's Stock settings section. **Amount per Consume is a stepper since 2026-11-30** (owner decision P2): a typed number between `−` and `+` (`size="default"`). One press is `consumeAmountStep({ targetUnit, amountPerPackage })` from the form's LIVE values (owner decision P3): 0.1 for an item tracked in packages, 0.1 × amount per package for one tracked in a measurement unit (500 ml per bottle → 50), 1 when it has no amount per package. A press is rounded by `stepConsumeAmount`, so `0.2 + 0.1` saves `0.3`, not `0.30000000000000004`. Near 0.01 `−` turns off; it never clamps a typed value. Typing still works, with any number of decimals
 - **Advanced Stock Settings** (global): Track-in-measurement switch, Measurement Unit, Amount per Package, Calculate-Expiration-based-on, "Expires in (days)", "Warning in (days)" — `MeasurementFields` and `ExpirationFields` (since 2026-12-04), the same two components the pantry quick edit dialog shows in its own Advanced Stock Settings section. Moving Track in measurement converts the amounts with `unitToggleScale` (`lib/itemSettingsChange.ts`), the rule the dialog shares
 - All of it is one `ItemForm sections={['info']}`; Save persists identity **and** configuration via `buildInfoUpdates`, which routes to the `Item` — disabled when no changes made
@@ -259,9 +247,8 @@ Each tab tracks unsaved changes independently:
 **The unsaved-changes dialog (since 2026-11-25).** Design:
 `docs/global/ui-polish/2026-11-25-unsaved-dialog-save-design.md`. Leaving Info or Stock with
 edits (a tab, Back, or another page of the Stock location pager) opens the shared
-`UnsavedChangesDialog` (`components/shared/`): **Cancel** (`neutral-outline`) stays,
-**Discard** (`destructive-outline`) leaves without saving, **Save** (`primary`) saves and then
-goes where the user pressed.
+`UnsavedChangesDialog` (`components/shared/`). What each button does: design guide
+`patterns/forms.mdx`, *The unsaved changes dialog*.
 
 - **Save is the same save as the top bar Save.** `ItemForm` hands the layout a
   `SaveControl` (`{ canSave, save }`, `hooks/useSaveControl.ts`) through its
@@ -270,8 +257,7 @@ goes where the user pressed.
   (`Promise<boolean>`). `canSave` is `ItemForm`'s `isSubmitDisabled` rule (and not read only),
   so Save is off with a field error or a save in flight.
 - **The page moves only after `save()` answers `true`.** A failed save shows
-  `showSaveError` and the dialog stays open. While the save runs every button of the dialog
-  is off and Escape does nothing, so a Discard cannot race the save.
+  `showSaveError`, and Escape does nothing while a save runs.
 - **The converted amounts dialog opens ON TOP** (owner's flow, brainstorming Q2). When an
   Info save needs it, `handleSubmit` returns a promise that waits for that dialog
   (`pendingAnswerRef` in `$id/index.tsx`). Confirm → the write → `true` → both close and the
@@ -292,10 +278,8 @@ goes where the user pressed.
 
 Back button and post-action navigation use `useAppNavigation('/')`, the one Back rule
 (`lib/backTarget.ts`; see `apps/web/src/hooks/CLAUDE.md`):
-- Back skips the other tabs of the same item and goes to the page the item was opened from
-  (higher or lower, for example a tag's Items tab), else to the first higher page (Pantry,
-  Shopping, Cooking or a cart), with its search string. It skips settings pages, which are
-  lower. No such page: `/`
+- Where Back goes: design guide `patterns/back-navigation.mdx`, *The rule*. The target keeps its
+  search string. The fallback is `/`
 - **Save stays on the page** (since 2026-11-24, design
   `docs/features/items/2026-11-24-item-tabs-flat-design.md`, part A). After a successful save
   on Info or Stock the page does not move: the tab bumps `savedAt`, so `ItemForm` takes the
@@ -368,6 +352,6 @@ A household `member` may read the catalog but not change it. Everything reads `u
 | Tags, Vendors, Recipes | the badges show what is assigned, are `aria-disabled` and not in the Tab order, and a press changes nothing. No "New Tag Type" / "New …" buttons and no top bar Save. A manager demoted while a press is unsaved sees the saved state, no Save, and no dialog when leaving (owner answer 5A) |
 | Stock | unchanged by the household role. It follows the LOCATION role (task F.6) |
 
-The note shows only when `roleKnown` is `true`. While `GetHousehold` loads, or when it failed with nothing cached, the Info tab is read only (the safe default) but shows no note. Tests: `routes/items/$id/readOnly.test.tsx`.
+The note shows only when `roleKnown` is `true`: design guide `patterns/permissions.mdx`, *While the role is unknown*. Tests: `routes/items/$id/readOnly.test.tsx`.
 
 **Closed 2026-11-28 (owner answer 8A of the item relations Save):** the `role="button"` badges on the Tags, Vendors and Recipes tabs could not be reached by keyboard (no `tabIndex`, no key handler), a gap older than H5. A pressable badge now has `tabIndex={0}` and Enter or Space press it; see *Saving Tags, Vendors and Recipes* above.

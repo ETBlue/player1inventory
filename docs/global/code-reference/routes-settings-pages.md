@@ -1,9 +1,10 @@
 # Routes: Settings layout, people and names pages, cascade deletion
 
 > Full reference for part of `apps/web/src/routes/settings/CLAUDE.md`, which keeps only the rules and an
-> index. Moved here word for word on 2026-12-14. **Keep it current:** when you change what a
-> section describes, update it here. "Above" and "below" may point to a sibling file in this
-> folder.
+> index. Moved here on 2026-12-14. Design rules are in the design guide
+> (`apps/design/src/content/docs/`): link to them, do not repeat them. Guide paths below start
+> there. **Keep it current:** when you change what a section describes, update it here. "Above"
+> and "below" may point to a sibling file in this folder.
 
 ### Settings layout
 
@@ -12,8 +13,14 @@ Since households phase H1, every settings page except `/settings` itself lives u
 
 | Route | File | What it shows |
 |---|---|---|
-| `/settings` | `settings/index.tsx` | Desktop: `<Navigate to="/settings/household">`. Mobile: the bottom bar (Settings tab active) and a top bar with the title only, no Back (since 2026-12-05, owner request: it is one of the four bottom bar tab pages; from 2026-11-23 to then it was full-screen with a **Back** icon), then an accordion with three items: household, `account`, `preferences` (since MCP plan PR 3a; two items before, household and "Preferences"). All items start open (`defaultValue={['household', 'account', 'preferences']}`; since 2026-12-04, owner request; before that only the household item did), and the user can close each one. Nothing saves that choice (no `localStorage`, no URL), so every visit starts with all three open. The household item, labelled by `HouseholdLabel`, holds six `SettingsNavCard` links, seven in cloud mode: **Members** is second there (households H5b task G.9). Cloud mode has an eighth, **Activity**, after Tags (households H6 task J.6, `usePermissions().canReadActivity`; for every household role since 2026-12-09, owner or manager before). Cloud mode also ends the list with **Switch to…** (`HouseholdSwitcher variant="card"`, households H7 task L.4), for every household role; it is a button that opens a dialog (since 2026-12-10; a menu before), not a link. The account item (👤, labelled by `AccountLabel`: the Clerk name in real cloud mode, else "Account") holds `AccountPanel`: the account details card and the access tokens card in cloud mode (MCP plan PR 3b), then the data mode card. The preferences item (⚙ `Settings2`, "Preferences") holds `PreferencesPanel`: theme and language. |
-| `/settings/household` | `settings/household/index.tsx` | A **Go back** icon on mobile only (`lg:hidden`, `useAppNavigation('/settings')`, since 2026-11-23), title "General" (`settings.household.general.label`, the label of its own sidebar link, in both modes, since 2026-11-23; it was `HouseholdLabel` before), then `HouseholdNameCard` (cloud only), `ExportCard`, `ImportCard` and, for the cloud owner only, `HouseholdDangerZone` (households H6 task J.7: Clear household, Delete all locations, Delete household, each confirmed by typing the household name exactly as stored) |
+| `/settings` | `settings/index.tsx` | Desktop: `<Navigate to="/settings/household">`. Mobile: a top bar with the title only, no Back (design guide `patterns/back-navigation.mdx`, *A page with a Back button has no bottom bar on a phone*), then an accordion with three items: household, `account`, `preferences` (since MCP plan PR 3a; two items before, household and "Preferences"). All items start open (`defaultValue={['household', 'account', 'preferences']}`; since 2026-12-04, owner request; before that only the household item did), and the user can close each one. Nothing saves that choice (no `localStorage`, no URL), so every visit starts with all three open. The household item, labelled by `HouseholdLabel`, holds one `SettingsNavCard` link per page of `visibleHouseholdSettingsPages` (`lib/householdSettingsPages.ts`): General, Locations, Shelves, Vendors, Recipes, Tags and Missing names in local mode (7). Cloud mode adds **Members**, second, and **Activity**, last (9 in all). Activity needs `usePermissions().canReadActivity`, which is true for every household role since 2026-12-09. Cloud mode also ends the list with **Switch to…** (`HouseholdSwitcher variant="card"`, households H7 task L.4), for every household role; it is a button that opens a dialog (since 2026-12-10; a menu before), not a link. The account item (👤, labelled by `AccountLabel`: the Clerk name in real cloud mode, else "Account") holds `AccountPanel`: the account details card and the access tokens card in cloud mode (MCP plan PR 3b), then the data mode card. The preferences item (⚙ `Settings2`, "Preferences") holds `PreferencesPanel`: theme and language. |
+| `/settings/household` | `settings/household/index.tsx` | A **Go back** icon on mobile only (`lg:hidden`, `useAppNavigation('/settings')`, since 2026-11-23), title "General" (`settings.household.general.label`, the label of its own sidebar link, in both modes, since 2026-11-23; it was `HouseholdLabel` before), then `HouseholdNameCard` (cloud only), `AddFromTemplateCard` (not for a `member`), `ExportCard`, `ImportCard` and, for the cloud owner only, `HouseholdDangerZone` (households H6 task J.7: Clear household, Delete all locations, Delete household, each confirmed by typing the household name exactly as stored) |
+| `/settings/household/members` | `settings/household/members.tsx` | Cloud only (local mode: `<Navigate to="/settings/household">`). Every person and their household role; Invite, open invites, role control, Remove and Leave by role. See *The Members page* below. |
+| `/settings/household/activity` | `settings/household/activity.tsx` | Cloud only (local mode: `<Navigate to="/settings/household">`). The household activity log, read only for every household role (since 2026-12-09; owner or manager before). See *The Activity page* below. |
+| `/settings/household/template` | `settings/household/template.tsx` | Both modes. Opened from General, not in the sidebar. See *Add from template* below. |
+| `/settings/household/names` | `settings/household/names.tsx` | Both modes. **Missing names** (catalog templates plan PR T3): every catalog row with a name in one language only, in both directions, with the template proposal. See *The Missing names page* below. |
+| `/settings/household/{locations,shelves,vendors,recipes,tags}` | `settings/household/<section>/index.tsx` | The five list pages. Each has its own Back button on mobile only (`lg:hidden`). |
+| `/settings/household/<section>/<id>…` | detail pages | Full-screen on every screen size |
 
 **The household name (households H3a task 3.13).** In cloud mode the 🏠 sidebar link, the
 household sidebar heading (next to the Back icon, on desktop) and the mobile accordion
@@ -27,20 +34,15 @@ checks the role too (`renameHousehold`, `apps/server/src/resolvers/household.res
 Tests: `settings/household/index.cloud.test.tsx` (the page title is "General", not the
 name; the name card and the sidebar heading show the name with no `capitalize`); the local
 tests stay in `index.test.tsx` and `settings/index.test.tsx`.
-| `/settings/household/members` | `settings/household/members.tsx` | Cloud only (local mode: `<Navigate to="/settings/household">`). Every person and their household role; Invite, open invites, role control, Remove and Leave by role. See *The Members page* below. |
-| `/settings/household/activity` | `settings/household/activity.tsx` | Cloud only (local mode: `<Navigate to="/settings/household">`). The household activity log, read only for every household role (since 2026-12-09; owner or manager before). See *The Activity page* below. |
-| `/settings/household/names` | `settings/household/names.tsx` | Both modes. **Missing names** (catalog templates plan PR T3): every catalog row with a name in one language only, in both directions, with the template proposal. See *The Missing names page* below. |
-| `/settings/household/{locations,shelves,vendors,recipes,tags}` | `settings/household/<section>/index.tsx` | The five list pages. Each has its own Back button on mobile only (`lg:hidden`). |
-| `/settings/household/<section>/<id>…` | detail pages | Full-screen on every screen size |
 
-**The title of a household settings page is a switcher on a phone** (since 2026-12-10, owner request: "Settings > General / Members / …: add a dropdown switcher to the top bar page title too"). General, Members, Locations, Shelves, Vendors, Recipes, Tags and Activity render `HouseholdPageTitle` inside their `<h1>` (`components/CLAUDE.md`): on a phone it opens the other pages of the household sidebar group, from `HOUSEHOLD_SETTINGS_PAGES` (`lib/householdSettingsPages.ts`), the one list the sidebar and the mobile accordion read too. On desktop it is plain text. Tests: `household/pageTitleSwitcher.test.tsx`; E2E `e2e/tests/entity-switcher.spec.ts`.
+**The title of a household settings page is a switcher on a phone**: design guide `patterns/entity-switcher.mdx`, *Where it is*. General, Members, Locations, Shelves, Vendors, Recipes, Tags, Missing names and Activity render `HouseholdPageTitle` inside their `<h1>` (`components/CLAUDE.md`). Add from template has a plain title. The rows come from `HOUSEHOLD_SETTINGS_PAGES` (`lib/householdSettingsPages.ts`), the one list the sidebar and the mobile accordion read too. Tests: `household/pageTitleSwitcher.test.tsx`; E2E `e2e/tests/entity-switcher.spec.ts`.
 
-**On mobile every page BELOW `/settings` is full-screen since 2026-11-23** (owner request): no bottom bar, and a Back icon in the page's own top bar. `/settings` itself shows the bottom bar and has no Back since 2026-12-05 (`isSettingsRootPage`). See the table of which Back goes where in `components/CLAUDE.md`, *Navigation*.
+**The bottom bar and Back on a phone:** design guide `patterns/back-navigation.mdx`, *Mobile and desktop* and *A page with a Back button has no bottom bar on a phone*. In code: `isFullscreenPage` and `isSettingsRootPage` (`lib/layoutRules.ts`).
 
 **Switch to… stays on the settings page** (cloud, since 2026-11-23, owner request). A switch or a Create new on a settings page loads that page again in the new household. A page below a section (`/settings/household/<section>/<id>…`) goes to the section's list page instead, because its id is a row of the old household; the switcher is not on those pages today, so this rule is only a safe default. See `useMyHouseholds` in `hooks/CLAUDE.md`.
 
-On desktop the sidebar switches to `HouseholdSidebar` on `/settings/household` and the five
-list pages. The account card and data mode are in `AccountPanel`, theme and language in
+On desktop the sidebar switches to `HouseholdSidebar` on `/settings/household` and on every
+`/settings/household/<section>` page (`isHouseholdSettingsPage`). The account card and data mode are in `AccountPanel`, theme and language in
 `PreferencesPanel`. Desktop shows them in the sidebar's user views (the 👤 Account and
 ⚙ Preferences buttons). Which pages are full-screen is
 decided by `isFullscreenPage(pathname, { desktop, search })` in `src/lib/layoutRules.ts`. See
@@ -98,7 +100,7 @@ Plan: `docs/global/permissions/2026-11-18-households-plan-h5b.md`, Task G.9. Ser
 
   The page has no Decline and no Not now: a person answers no from the banner (`OwnershipOfferBanner`).
 - Mobile: full-screen (no bottom bar) since 2026-11-23, like every settings page; the page has its own Back button (`lg:hidden`).
-- **Section headings (owner request 2026-12-07).** Two `h2` sections, each a region named by its heading, in the form section heading look (design guide *Forms › Section headings*): **Current members** (`settings.household.members.currentMembers`, 「目前的成員」), a `SectionHeading` with `lineAbove={false}` because it is first, shown while the list loads too; then **Open invites**, with the dashed line above. The invites heading is a plain `h2` with `sectionHeadingClassName()`, not `SectionHeading`, because focus moves to it after a Revoke and `SectionHeading` takes no ref. Tests: `members.cloud.test.tsx`, *section headings*.
+- **Section headings (owner request 2026-12-07).** Two `h2` sections, each a region named by its heading (design guide `patterns/forms.mdx`, *Section headings*): **Current members** (`settings.household.members.currentMembers`, 「目前的成員」), a `SectionHeading` with `lineAbove={false}` because it is first, shown while the list loads too; then **Open invites**, with the dashed line above. The invites heading is a plain `h2` with `sectionHeadingClassName()`, not `SectionHeading`, because focus moves to it after a Revoke and `SectionHeading` takes no ref. Tests: `members.cloud.test.tsx`, *section headings*.
 - **Row layout (owner request 2026-12-07).** Each `MemberList` row has two rows below `lg`, the same in EN and TW: row 1 the name and the role (text or the role control), row 2 the notes ("cannot leave", "No location roles", "Waiting for …") and the buttons. See `MemberList` in `components/CLAUDE.md`.
 - Tests: `members.cloud.test.tsx` (the real route tree, real Apollo hooks, `MockedProvider`; every fixture holds all three roles), `members.test.tsx` (local mode), `components/household/MemberList/MemberList.test.tsx` (every caller × row pair), `lib/copyText.test.ts`. Stories: `Owner`, `Manager`, `Member`, `WithOpenInvites`, `InviteDialogOpen`, `OwnerSeesNoLocationRoles`, `MemberSeesNoLocationRoles` (since 2026-12-09), and since K.7 `OwnerWaitingForAccept`, `NoOwnerBecomeOwner`, `LastPersonLeaves` (`CloudRolePage`'s `ownership` prop sets `hasOwner` and `pendingTransfer`). The axe scans (light and dark) belong to G.10's cloud spec, because `a11y.spec.ts` does not run in cloud. Since households H6b task K.8, `household-ownership.spec.ts` scans the waiting row and the transfer confirm (light and dark). The "no owner" note with **Become the owner** is not scanned yet.
 
@@ -121,16 +123,18 @@ Plan: `docs/global/permissions/2026-11-20-households-plan-h6.md`, Task J.6. Hook
 
 ### Cascade Deletion
 
-Deleting a tag, tag type, or vendor automatically cleans up all item references:
+Deleting a tag, tag type, vendor, recipe, shelf or location also cleans up what points at it:
 
-- **Delete tag** → removes tag from all item `tagIds` arrays (+ bumps `updatedAt`)
+- **Delete tag** → removes tag from all item `tagIds` arrays (+ bumps `updatedAt`). Its child tags move to the top level, or are deleted too with `deleteChildren: true` (`useDeleteTag`, `deleteTag`)
 - **Delete tag type** → deletes all child tags (which cascade to items), then deletes the type
-- **Delete vendor** → removes vendor from all item `vendorIds` arrays (+ bumps `updatedAt`)
-- **Delete location** → deletes that location's `ItemStock` rows, its `inventoryLogs`, and its carts + cart items; in local mode the location flagged `isDefault` cannot be deleted. Cloud has no default location (households task 3.12): any location can be deleted, the household's last one too since households H5 task F.7 (before, the server refused it with `LAST_LOCATION`). Global `Item`s survive — see `settings/household/locations/CLAUDE.md`
+- **Delete vendor** → removes vendor from all item `vendorIds` arrays (+ bumps `updatedAt`), and deletes its carts and cart items at every location, and its notes
+- **Delete recipe, delete shelf** → deletes its notes
+- Each of them also deletes the row's rejected template name proposals (local: `deleteNameProposalRejectionsOf`)
+- **Delete location** → deletes that location's `ItemStock` rows, its `inventoryLogs`, its carts + cart items, and its notes; in local mode the location flagged `isDefault` cannot be deleted. Cloud has no default location (households task 3.12): any location can be deleted, the household's last one too since households H5 task F.7 (before, the server refused it with `LAST_LOCATION`). Global `Item`s survive — see `settings/household/locations/CLAUDE.md`
 
-**Local mode:** Cascade logic lives in `src/db/operations.ts` (`deleteTag`, `deleteTagType`, `deleteVendor`). The hooks (`useDeleteTag`, `useDeleteTagType`, `useDeleteVendor`) also invalidate the `['items']` query cache after deletion.
+**Local mode:** Cascade logic lives in `src/db/operations.ts` (`deleteTag`, `deleteTagType`, `deleteVendor`, `deleteRecipe`, `deleteShelf`, `deleteLocation`). The hooks (`useDeleteTag`, `useDeleteTagType`, `useDeleteVendor`) also invalidate the `['items']` query cache after deletion.
 
-**Cloud mode:** Cascade is handled server-side in the GraphQL resolvers (`apps/server/src/resolvers/tag.resolver.ts`, `vendor.resolver.ts`) using Prisma `deleteMany` / `updateMany` — no extra client-side cleanup needed.
+**Cloud mode:** Cascade is handled server-side in the GraphQL resolvers (`apps/server/src/resolvers/tag.resolver.ts`, `vendor.resolver.ts`). The item links, the notes and the rejections go by `ON DELETE CASCADE`; a vendor's carts are deleted by the resolver. No extra client-side cleanup needed.
 
 **Count helpers** for confirmation dialogs: `getItemCountByTag`, `getItemCountByVendor`, `getTagCountByType` in `src/db/operations.ts`; corresponding hooks `useItemCountByTag`, `useItemCountByVendor`, `useTagCountByType`.
 

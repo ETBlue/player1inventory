@@ -1,16 +1,18 @@
 # Routes: Settings shelves
 
 > Full reference for part of `apps/web/src/routes/settings/CLAUDE.md`, which keeps only the rules and an
-> index. Moved here word for word on 2026-12-14. **Keep it current:** when you change what a
-> section describes, update it here. "Above" and "below" may point to a sibling file in this
-> folder.
+> index. Moved here on 2026-12-14. Design rules are in the design guide
+> (`apps/design/src/content/docs/`): link to them, do not repeat them. Guide paths below start
+> there. **Keep it current:** when you change what a section describes, update it here. "Above"
+> and "below" may point to a sibling file in this folder.
 
 ### The shelf list row shows a filter count
 
 `settings/household/shelves/index.tsx`'s `SortableShelfRow` renders its `CardMetadata` as
 `<type icon> N filters · M items` — the item count stays last, separated by the
 muted `·` span idiom `components/shared/GroupCard/GroupCard.tsx` uses between its
-own metadata segments. Strings on this page are hardcoded English, not i18n.
+own metadata segments. The texts are i18n keys: `settings.shelves.filterCount` and
+`pantry.shelfCard.items`, both with plural forms.
 
 **The filter count is selected OPTIONS, not axes.** It comes from
 `countSelectedFilters()` (`lib/shelfUtils.ts`) — `tagIds.length +
@@ -26,8 +28,7 @@ restored backup can carry `null` on any of the three arrays; see
 
 **Selection shelves omit the count entirely.** Membership there is manual, so a
 "0 filters" would be noise rather than information. The virtual "Unsorted" row is
-untouched. Plurals follow the surrounding style: `filterCount === 1 ? 'filter' :
-'filters'`.
+untouched.
 
 The pantry `ShelfList` / `GroupCard` surface is unrelated and unchanged — the
 filter count lives only on the settings page row.
@@ -46,7 +47,7 @@ Tests: `shelves/index.test.tsx` (*empty state*), `household/catalogReadOnly.test
 
 ### Shelves for a household member (cloud, households H5 task F.5)
 
-There is no shelves `CLAUDE.md`, so the member rules are here. A household `member` gets no Add shelf, no delete and no drag handles on `/settings/household/shelves`, with the `settings.catalogReadOnly` note above the list. The shelf Info tab is read only with the `settings.catalogReadOnlyItem` note. The Items tab checkboxes are disabled. On a filter shelf's Filters tab every badge (tag, vendor, recipe) shows what is selected, is `aria-disabled`, is not in the Tab order, and a press writes nothing. The Consumable radio group shows the rule, turned off (`disabled`), and names the `settings.catalogReadOnlyItem` note above it in `aria-describedby` (since shelf consumable PR B task B.5); since task B.8 each radio names it too. No note shows while `usePermissions().roleKnown` is `false`. Tests: `routes/settings/household/catalogReadOnly.test.tsx`, `catalogDetailReadOnly.test.tsx`, `catalogItemsReadOnly.test.tsx`.
+There is no shelves `CLAUDE.md`, so the member rules are here. A household `member` gets no Add shelf, no delete and no drag handles on `/settings/household/shelves`, with the `settings.catalogReadOnly` note above the list. The shelf Info tab is read only with the `settings.catalogReadOnlyItem` note. The Items tab checkboxes are disabled. On a filter shelf's Filters tab every badge (tag, vendor, recipe) shows what is selected, is `aria-disabled`, is not in the Tab order, and a press writes nothing. The Consumable radio group shows the rule, turned off (`disabled`), and names the `settings.catalogReadOnlyItem` note above it in `aria-describedby` (since shelf consumable PR B task B.5); since task B.8 each radio names it too. While the role is unknown: design guide `patterns/permissions.mdx`, *While the role is unknown*. Tests: `routes/settings/household/catalogReadOnly.test.tsx`, `catalogDetailReadOnly.test.tsx`, `catalogItemsReadOnly.test.tsx`.
 
 ### Shelf filters tab: the Consumable rule (shelf consumable PR B, task B.5)
 
