@@ -186,7 +186,6 @@ function ShoppingIndex() {
       <VendorCartCard
         key="no-vendor"
         vendorName={t('shopping.noVendor')}
-        isNoVendor
         checkedCount={checkedCount}
         totalQuantity={totalQuantity}
         availableCount={noVendorCount}
