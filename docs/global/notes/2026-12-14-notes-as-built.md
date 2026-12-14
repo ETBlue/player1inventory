@@ -162,7 +162,8 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
   has the cart block (`CartDescriptionBlock`): the text and links, headed "About Costco at My Home"
   (the `NoteAbout` look), with **Edit** when the person may edit and the text exists, or **Add a
   description** (heading "Description of Costco at My Home") when it does not. A row shows when it
-  has a note, or a description, or the person may edit either. A shelf or recipe row reads no carts.
+  has a note, or a description, or the person may edit either, or when the read of its note or of
+  the carts failed. A shelf or recipe row reads no carts.
 - **Who may edit:** `canEditCartDescription(location.id)` (`usePermissions`, the web copy of the
   server rule).
 - **When Edit and Add show.** Only when `useCartsOfVendor(...).answer` is `'answered'`. `answer`
@@ -173,8 +174,9 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
   (`hooks/useServerAnswered.ts`), also used by `useLocations`: a `ready` status counts only right
   after `loading` or `refetch`. After a failed first read, another answer that writes one `Cart`
   row makes Apollo report `ready` with the saved rows and no error; that must not count. Local mode
-  answers when Dexie answers. After `failed`, the row shows "Could not load the description of
-  Costco at My Home." (the note still shows) and no button.
+  answers when Dexie answers. After `failed` there is no button. With saved text the row shows
+  the text and no message. With no saved text it shows "Could not load the description of Costco at
+  My Home." The note still shows in both cases.
 - **Two drafts per row.** The draft keys are `note:<location id>` and `cart:<location id>`. Each
   reports to the list's draft guard, so clearing one does not forget the other. The location name
   is listed once in the leave dialog.
@@ -187,13 +189,25 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
   sends only the fields that changed** (the description, the links, or both), so a save of one never
   sends the other. "Changed" compares the stored form: a space at the end or an empty link row is
   no change, a broken link is a change (leaving asks first). Save is off over 1000 characters or
-  with a broken link. Nothing changed: Save just closes.
+  with a broken link. A link with a title and no address is also a change: Save is off and a line
+  says that the address is missing (only this editor; the vendor and item forms drop the row).
+  Nothing changed: Save just closes.
+- **Typing while a save runs.** The fields stay editable. If the draft changed meanwhile, the editor
+  stays open after the save, and the next save sends only the newer change.
 - **i18n.** `notes.cartAbout`, `settings.notes.cartDescription`, `addCartDescription`,
-  `addCartDescriptionFor` (the name of the Add button), `editCartDescription`, `cartLoadError`, and
-  the two `notes.unsavedChanges*` keys, in EN and TW.
-- **Known gaps** (design section 9): the last save wins when two people edit one description;
-  the delete confirm of a vendor or a location does not say that cart descriptions go too
-  (`NotesDeletedToo` counts notes only); offline in cloud mode the text shows but cannot be edited.
+  `addCartDescriptionFor` (the name of the Add button), `editCartDescription`, `cartLoadError`,
+  `linkAddressMissing`, and the two `notes.unsavedChanges*` keys, in EN and TW.
+- **Known gaps** (design section 9):
+  - Two people edit one description: the second save replaces the first, with no warning.
+  - The delete confirm of a vendor or a location does not say that cart descriptions go too
+    (`NotesDeletedToo` counts notes only).
+  - In cloud mode, a Notes tab opened offline shows the saved text, but no Edit and no Add. If the
+    server answered before the connection was lost, they still show; the save then fails with the
+    offline message and the draft stays.
+  - An open "Add a description" editor closes without a question when a live update takes away the
+    person's right to edit. They could not save any more. "Add a note" does the same.
+  - After a failed read with saved text, no line says why Edit is missing.
+  - The note editor (`NoteEditor`) loses text typed while its save runs. This is older than PR 3.
 - Tests: `TargetNotesList.cart.test.tsx`, `TargetNotesList.cart.cloud.test.tsx`,
   `CartDescriptionEditor.test.tsx`, `useNotesPanel.test.tsx`, `routes/shopping/notes.test.tsx`,
   `$vendorId.checkout.test.tsx`; E2E `e2e/tests/cart-description.spec.ts` (`local` and `cloud`).

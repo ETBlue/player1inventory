@@ -344,16 +344,20 @@ Only for `target.kind === 'vendor'`. Each location row shows, under that locatio
   headed "About Costco at Home" (as built: the `NoteAbout` heading with the name "Costco at Home");
 - an **Edit** button when `canEditCartDescription(location.id)`; it opens an editor with
   `DescriptionField` and `LinksField` (entity `cart`), Save and Cancel. Save is off over 1000
-  characters or with a broken link, like the vendor Info tab;
+  characters or with a broken link, like the vendor Info tab. As built, Save is also off for a link
+  with a title and no address, and a line says so. Text typed while a save runs is kept: the editor
+  then stays open;
 - **Add a description** when the row has none and the person may edit.
 - **As built:** Edit and Add show only after the server has answered the read of the carts
-  (`useCartsOfVendor().answer`), and after a failed read the row says "Could not load the
+  (`useCartsOfVendor().answer`), and after a failed read there is no button. If there is
+  saved text, the row shows the text and no message. If there is none, it says "Could not load the
   description of ...". Detail: the notes as-built doc, *Cart description*.
 - An unsaved description draft joins the same draft list (`useUnsavedDrafts`,
   `NoteDraftGuard`, gap G4), so leaving the tab asks first.
 
 Which rows show (today: a viewer row with no note is hidden): a row shows when it has a
-note OR a cart description, or when the person may edit either.
+note OR a cart description, or when the person may edit either. As built, a row also shows when
+the read of its note or of the carts failed.
 
 **A limit to know:** `TargetNotesList` lists `useLocations()`, the switcher list: only
 locations where the person has a role. A household manager with no role at a location does
@@ -380,8 +384,8 @@ New keys (final wording in the PR, both files):
 | `settings.notes.addCartDescription` | `Add a description` | `新增說明` |
 | `settings.notes.editCartDescription` | `Edit the description of {{vendor}} at {{location}}` | `編輯{{vendor}}在{{location}}的說明` |
 
-As built, two more keys under `settings.notes`: `addCartDescriptionFor` (the name of the Add
-button, with vendor and location) and `cartLoadError`. The leave dialog got `notes.unsavedChangesOne`
+As built, three more keys under `settings.notes`: `addCartDescriptionFor` (the name of the Add
+button, with vendor and location), `cartLoadError` and `linkAddressMissing`. The leave dialog got `notes.unsavedChangesOne`
 and `notes.unsavedChangesMany` ("Your changes at {{location}} are not saved. If you leave, they are
 lost."), and `NoteDraftGuard` the prop `kind`: with a description draft it uses the title "Unsaved
 changes" (`common.unsavedTitle`) and these texts. Notes-only drafts keep the old texts.
@@ -419,6 +423,9 @@ The owner answered on 2026-12-14: "Q1: no, Q2: yes, Q3: no, Q4: as your proposal
 | R3 | A manager with no location role cannot see that location's row on the Notes tab (6.3) | Q5 |
 | R4 | The local import's `bulkPut` replaces whole cart rows (6.4) | plan task 2.4 merges the stored fields first; a test with an old file |
 | G1 | The existing address notes stay notes until the owner moves them (C6) | by hand |
-| G2 | Two people edit the same description: the last save wins, with no warning (as for a vendor's description). The server has no `updatedAt` check for it (PR 3, ruling R9) | known gap |
+| G2 | Two people edit the same description: the second save replaces the first, with no warning. Decision in PR 3: accept this, as for a vendor's description. The server has no `updatedAt` check for it | known gap |
 | G3 | The delete confirm of a vendor or a location does not say that cart descriptions go too: `NotesDeletedToo` counts notes only, and both deletes remove the carts | known gap; the owner will be asked |
-| G4 | Offline in cloud mode the saved text shows, but it cannot be edited (Edit and Add wait for a server answer, ruling R6). A save would fail offline anyway | known gap |
+| G4 | In cloud mode, a Notes tab opened offline shows the saved text, but no Edit and no Add. Decision in PR 3: both wait for the server's first answer, because the saved text can be old. If the server answered before the connection was lost, Edit and Add still show; the save then fails with "You are offline. Changes cannot be saved right now." and the draft stays | known gap |
+| G5 | An open "Add a description" editor closes without a question when a live update takes away the person's right to edit. They could not save any more. "Add a note" does the same | known gap |
+| G6 | After a failed read with saved text, no line says why Edit is missing | known gap |
+| G7 | The note editor (`NoteEditor`) loses text typed while its save runs. This is older than PR 3. The description editor keeps it | known gap |

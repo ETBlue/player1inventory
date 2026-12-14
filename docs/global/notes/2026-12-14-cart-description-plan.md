@@ -71,12 +71,15 @@ UI) before and after screenshots in the scratchpad, with full paths.
 
 - Task 3.3 (i18n) came after 3.1 and 3.2, but those tasks need the keys first. It was folded into
   them: each key landed with the code that uses it.
-- Design 6.5 lists three `settings.notes.*` keys. Five were needed: also `addCartDescriptionFor` (the
-  name of the Add button) and `cartLoadError`. Two `notes.unsavedChanges*` keys were added too.
+- Design 6.5 lists three `settings.notes.*` keys. Six were needed: also `addCartDescriptionFor` (the
+  name of the Add button), `cartLoadError` and `linkAddressMissing`. Two `notes.unsavedChanges*` keys were added too.
 - Design 6.3 heads the block "Costco at Home". It reads "About Costco at Home": it is the existing
-  `NoteAbout` heading with the name "Costco at Home" (ruling R7).
+  `NoteAbout` heading with the name "Costco at Home". Decision: keep that heading, because the
+  design asks for "the `NoteAbout` look".
 - The leave dialog said "Your note at My Home is not saved" also for a description. A new prop
-  `kind` on `NoteDraftGuard` and the "Unsaved changes" texts fixed it (ruling R8). Not in the plan.
+  `kind` on `NoteDraftGuard` and the "Unsaved changes" texts fixed it. Decision: when any unsaved draft is a
+  description, the dialog says "Unsaved changes"; drafts that are only notes keep the old text. Not in
+  the plan.
 - `isLoading` of `useCartsOfVendor` cannot tell whether the server answered. A new field `answer`
   was needed, and its first rule was wrong: after a failed first read, a cache write by another
   answer gave `ready` with no error. The `useLocations` rule moved into the shared hook
@@ -87,7 +90,8 @@ UI) before and after screenshots in the scratchpad, with full paths.
   for `routes/shopping/$vendorId.tsx` (1 to 2) and `TargetNotesList.tsx` (3 to 2).
 - The old `NoNote` story used a manager who is a viewer. Such a person may now add a description, so
   the empty line no longer showed. The story uses a `member`.
-- The plan had no task for the screenshots and the E2E spec (ruling R2: task 3.5). The spec is in the
+- The plan had no task for the screenshots and the E2E spec. Decision: they became task 3.5, after the UI
+  tasks and before the docs task. The spec is in the
   cloud list (`CLOUD_SPECS`), not in the Neon list.
 
 ## PR 1: server (release 1)
