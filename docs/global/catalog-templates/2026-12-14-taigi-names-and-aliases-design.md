@@ -46,7 +46,7 @@ Two related features:
 
 | Where | Today | After |
 |---|---|---|
-| Settings › Preferences | Theme and Language | also **Name language**: "Same as app language" (default), English, 正體中文, 台語 |
+| Settings › Preferences | Theme and Language | also **Name language**: "Same as app language" (default), English, 華語 (正體中文 today; Q9), 台語 |
 | Every list, card and title | the name in the app language, else the other one | the name in the picked name language, then the app language, then the others |
 | Edit pages (Info tabs of item, vendor, recipe, shelf, tag; the tag type dialog) | one name field, plus an **Other languages** fold with one more language | the fold has two more languages (EN or TW, and Taigi); a new **Other names** field lists aliases per language |
 | Search (pantry, shopping, cooking, the entity switcher, Add Item, the assignment lists, Settings lists) | matches every name in every language | also matches every alias. A romanization matches without its tone marks ("tau-ling" finds tāu-ling) |
@@ -543,30 +543,303 @@ Phone width (390 px), EN and TW, light; dark mode for the new card and the chips
 | Search | "tau-ling" finding 豆漿 |
 | Onboarding / Add from template | a Taigi row in the list ("豆漿 · Soy Milk · 豆奶") |
 
-## 17. Release order and PR split
+## 16. Rename the key `tw` (Taiwanese Mandarin)
 
-The web needs the server first, so two releases (root `CLAUDE.md`, *Workflow*).
+**Owner request, 2026-12-14:** "can we rename `tw` so that it represents Taiwanese Mandarin
+instead of Taiwanese? as there are multiple national languages in Taiwan."
+
+Status: **waiting for the owner** (Q7 to Q10, section 20). Nothing here is decided yet.
+
+### 16.1 Why
+
+- Today `tw` is the key of Taiwanese Mandarin in names, in the app language, in the API and
+  in backups. It reads as "Taiwan", but Taiwan has several national languages (華語, 台語,
+  客語, the Indigenous languages, Taiwan Sign Language). Next to `taigi`, a key that reads as
+  "Taiwan" is unclear.
+- `tw` is also the ISO 639-1 code of Twi. Passing it to `Intl` silently formats in English
+  (the comment in `components/global/OfflineBanner/OfflineBanner.tsx` says so).
+
+### 16.2 The new key
+
+| Option | For | Against | Result |
+|---|---|---|---|
+| `huayu` | 華語 is the word Taiwan's Ministry of Education uses for Mandarin (華語文, 華語文能力測驗). It names a language, not a country or a script. It sits well next to `taigi` and a later `hakka` (客語). Same style as `taigi`: a word people in Taiwan say, written in Latin letters | not a standard code (same as `taigi`); people outside Taiwan may not know the word | **recommended** |
+| `mandarin` | clear English word | does not say "Taiwan": Mandarin in China uses other words (菠蘿 for 鳳梨) and simplified characters; a later Mainland Mandarin row would need another key. Longer | rejected |
+| `zh-TW` | the usual BCP 47 tag, works in `Intl` as is | reads as "Chinese (Taiwan)", which the owner may not want; it does not say which Chinese language (Taigi and Hakka are also "Chinese languages" in Taiwan); a hyphen in a map key and a TypeScript union | rejected as a key; kept as the hidden `Intl` tag |
+| `zh-Hant-TW` / `cmn-Hant-TW` | exact BCP 47 tags | long, hyphens, `cmn` is unknown to most people | rejected as a key; `zh-Hant-TW` kept as the hidden `lang` tag |
+| `guoyu` (國語) | an old common word | "national language" is exactly what the owner's request rejects: since the 2019 National Languages Development Act (國家語言發展法) all of Taiwan's languages are national languages | rejected |
+| `hua` | short | not a word people use alone; unclear to an AI agent | rejected |
+
+**Hidden standard tags** (people never see them), the same rule as `taigi`:
+
+| Place | Value |
+|---|---|
+| `Intl` (`LANGUAGE_LOCALE.huayu`, the collator in `lib/nameCollator.ts`) | `zh-TW` (as today), `zh-TW-u-co-zhuyin` for sorting |
+| an HTML `lang` attribute, if one is ever set (today `index.html` says `lang="en"` and nothing changes it) | `zh-Hant-TW` |
+
+**`Intl` trap:** like `taigi`, `huayu` is 5 letters, a well-formed BCP 47 subtag. `Intl`
+does not throw on it; it formats in the default locale. Always map through
+`LANGUAGE_LOCALE`.
+
+### 16.3 The labels people see
+
+Today the same language has three different labels (read from the locale files):
+
+| Key | Where it shows | EN today | TW today |
+|---|---|---|---|
+| `settings.language.nativeNames.tw` | the app language buttons (`LanguageCard`) | 正體中文 | 正體中文 |
+| `settings.language.languages.tw` | "Auto (detected: …)" line in `LanguageCard`, `OnboardingWelcome` | Taiwanese Mandarin | 正體中文 |
+| `common.nameLanguages.tw` | name field labels in the **Other languages** fold (`LocalizedNameField`), `NameProposals` | Traditional Chinese | 繁體中文 |
+| `missingNames.filter.missingTw` | the Missing names language filter | Missing TW | 缺少中文 |
+
+"Traditional Chinese" / 繁體中文 / 正體中文 name a SCRIPT, not a language. Once Taigi names
+exist, they are written in the same script, so the label stops telling the two apart.
+
+**Recommended labels** (one meaning everywhere):
+
+| New key | EN | TW |
+|---|---|---|
+| `settings.language.nativeNames.huayu` | 華語 | 華語 |
+| `settings.language.languages.huayu` | Taiwanese Mandarin | 華語 |
+| `common.nameLanguages.huayu` | Taiwanese Mandarin | 華語 |
+| `missingNames.filter.missingHuayu` | Missing Mandarin | 缺少華語 |
+
+The labels can change with OR without the key rename (section 16.8). The label change
+alone moves 61 lines of web tests that look up "Traditional Chinese" or 繁體中文, and 12
+lines in `e2e/` that look up 繁體中文, 正體中文 or "Traditional Chinese" (counted with
+`git grep`). Whether the app language button should say 華語 or keep 正體中文 is owner
+question Q9.
+
+### 16.4 Where the key `tw` lives
+
+Counted on `develop` at `87c3a136` with
+`git grep -P "(['\"\`]tw['\"\`]|\btw\s*:|\[.tw.\]|\.tw\b(?![./-])|\btw\b(?=[,}\s]*\}))"` in
+`apps`, `packages` and `e2e`, without `*.md`. **2,083 lines in 251 files.** Of these,
+**1,491 lines in 191 files are tests, stories or E2E** (web 1,028, server 326, `e2e/` 148
+in 14 spec files). The pattern also finds a few `tw:` words that are not the key; the
+numbers are a size, not an exact list.
+
+| # | Place | Today | How it moves |
+|---|---|---|---|
+| 1 | `NAME_LANGUAGES`, `NameLanguage`, `nameLanguageOf` (returns `'tw'` for Han text), `normaliseNames`, `fromNamePairs` (`packages/types/src/catalogNames.ts`) | `['en', 'tw']` | `['en', 'huayu']` (with Taigi: `['en', 'huayu', 'taigi']`). `normaliseNames` and `fromNamePairs` READ the old key forever: `huayu ?? tw` (`LEGACY_NAME_KEYS = { tw: 'huayu' }`). A map with both keys keeps `huayu` |
+| 2 | `Language`, `LanguagePreference`, `LANGUAGE_LOCALE`, `resolveLanguageFromStorage`, `detectBrowserLanguage`, `convertDetectedLanguage` (`apps/web/src/lib/language.ts`), `getInitialPreference` (`hooks/useLanguage.ts`) | `'en' \| 'tw'` | `'en' \| 'huayu'`. Each reader of a stored value maps `'tw'` to `'huayu'` forever. **Trap:** `getInitialPreference` today accepts only `'en'` or `'tw'`; without the map, a person who picked 正體中文 on an English browser silently falls back to "Auto" and sees English |
+| 3 | i18n: `locales/tw.json`, `resources.tw` and `supportedLngs` (`i18n/index.ts`), keys `*.tw` and `missingTw` in both locale files, Storybook's toolbar (`.storybook/preview.tsx`) | `tw` | file `locales/huayu.json`, code `huayu`, the keys of 16.3. `locales.test.ts` compares key sets, so both files move together |
+| 4 | the stored app language (`localStorage` key `i18n-language`, value `tw`) | `tw` | read both values forever; write `huayu` only when the person changes it. The plan checks whether the i18next language detector writes the value back on its own (its `caches` option) |
+| 5 | the `x-app-language` header and socket `language` param (`appLanguageFrom`, `APP_LANGUAGES` in `apps/server/src/context.ts`; `lib/wsServer.ts`; `apollo/client.ts`), used to name the first household and location (`lib/household.ts`: `'tw'` gives 的家 / 住家) | `en`, `tw` | the server accepts `tw` AND `huayu` forever (old bundles send `tw`). The web sends `tw` until release B, then `huayu` |
+| 6 | the 8 name maps on 6 models: `names` on `Item`, `Tag`, `TagType`, `Vendor`, `Recipe`, `Shelf`; `packageUnitNames`, `measurementUnitNames` on `Item` | JSON key `tw` | migration in release B (16.5) |
+| 7 | 2 more name maps: `Nutrient.names`, `Effect.names` (own rows, no mirror) | JSON key `tw` | the same migration |
+| 8 | `ReferenceOverride.data` (`names` inside the replaced fields) | nested key `tw` | the same migration (`data->'names'`). **Trap:** `referenceOverrideForWrite` does not store a field equal to the built-in value; the comparison must normalise both sides, or an old `tw` map never equals the built-in `huayu` map |
+| 9 | `InventoryLog.logParams` (a names map snapshot since catalog names PR 3, read in `lib/inventoryLogDisplay.ts`) and Dexie `inventoryLogs` | nested key `tw` | **not migrated.** History rows, many of them, read only. The tolerant read of row 1 shows them. Same for any other old JSON snapshot |
+| 10 | `NameSuggestion.lang`, `NameProposalRejection.lang` (plain strings, part of the unique keys `(<target>, field, lang, pendingSlot)` and `(<target>, field, lang, text)`) | `tw` | the same migration, `UPDATE … SET lang = 'huayu' WHERE lang = 'tw'` |
+| 11 | GraphQL `LocalizedName.lang`, `NameSuggestion.lang` and the `lang` of rejected proposals, every `LocalizedNameInput`, `applyNames` fills, `rejectNameProposals` (`schema.graphql` documents `en`, `tw`; `mapFromPairs` refuses an unknown code with `UNKNOWN_NAME_LANGUAGE`; `nameSuggestion.resolver.ts` checks `isNameLanguage`) | `tw` | input: `tw` and `huayu` both accepted (both mean Taiwanese Mandarin; a list with both keeps `huayu`). Output: by client level (16.5) |
+| 12 | built-in nutrients and effects (`packages/types/src/reference/`: `nutrients.ts`, `effects.ts`, `nutrientEffects.ts`, `types.ts`; 117 lines): names AND descriptions `{ en, tw }`; `nutrient.resolver.ts` builds `{ lang: 'tw' }` pairs; `lib/reference.ts` reads `value.tw` | code | rename in code. **No `rev` bump:** the text did not change, only the key. `lib/reference.ts` reads both keys (row 8) |
+| 13 | template data (`apps/web/src/data/template/`: `items/produce.ts`, `items/food.ts`, `items/personalCare.ts`, `items/household.ts`, `tags.ts`, `vendors.ts`, `emergencySources.ts`; about 208 lines) and the unit table `apps/web/src/data/units.ts` (44 lines) | `{ en, tw }` | rename in code, by a script, in the same PR. The template's `TemplateNames` type follows |
+| 14 | the v1 frozen names: `data/catalogNameFillPairs.ts` (`FrozenPair = [en, tw]`), `lib/catalogNameFill.ts` (`FillPair`, `catalogNameFillSql()`), Dexie v23 `fillMissingName` | `tw` | `FrozenPair` keeps its order; only the label changes. **Trap:** `catalogNameFill.test.ts`, "prints every list exactly as the catalog names migration holds it", compares the printed SQL (`columns en, tw`) with the COMMITTED migration `20261130000000_add_catalog_names`. That migration never changes, so `catalogNameFillSql()` keeps printing `tw`. Dexie v23 still writes `tw` (an upgrade function is history); v27 renames it after |
+| 15 | Dexie (local mode): the same maps as rows 6 to 8 in `items`, `tags`, `tagTypes`, `vendors`, `recipes`, `shelves`, `nutrients`, `effects`, `referenceOverrides` | `tw` | a new Dexie version (v27, or the next free one) with an upgrade that renames the key. Forward-only (`apps/web/src/db/CLAUDE.md`). A fresh database runs no upgrade and has no old data, so `on('populate')` needs nothing. The upgrade must accept a map that already has `huayu` |
+| 16 | backup files (`lib/catalogNameBackup.ts`, `lib/importData.ts`, `lib/nutrientBackup.ts`) | write and read `tw` | write `huayu`; read `tw` FOREVER (row 1 does it). A file written after the rename and read by an OLD app loses its Mandarin names in that app (16.9) |
+| 17 | the Apollo cache saved in `Player1InventoryCloudCache` (`apollo/cacheDb.ts`, `version(1)`, no data version) | answers with `lang: "tw"` | nothing to migrate: the new web reads `tw` pairs through `fromNamePairs` (row 1). The next fetch replaces them |
+| 18 | the tracking unit filter in the URL (`trackingUnitParam`, `lib/trackingUnitFilter.ts`: `unit=en:g\|tw:克`) and saved links | `tw` | the parser reads `tw` forever (bookmarks); the writer writes `huayu` |
+| 19 | the language filter of Missing names (`routes/settings/household/names.tsx`: `['all', 'tw', 'en']`, component state, not the URL) | `tw` | rename in code |
+| 20 | the MCP: `list_missing_names` (`z.enum(['en', 'tw'])` in `lib/mcp/server.ts`), `suggest_names` (`z.enum(NAME_LANGUAGES)`), `lib/mcp/nutrientShapes.ts` (`{ en, tw }`), the tool texts ("names in English and Chinese (Taiwan)"), `SERVER_INSTRUCTIONS` ("For tw, use the words people use in Taiwan…", "tw when only en is set…"), the public guide `apps/design/src/content/docs/guides/mcp.mdx` | `tw` | inputs accept `tw` AND `huayu` for a long time (an agent's saved prompt may say `tw`). Answers use `huayu`. **Trap:** the MCP read tools go through `runQuery`, whose context has NO client level, so it counts as level 0 and would get the OLD key. `mcpContext` must set the level to the current `CLIENT_API_LEVEL`. `SERVER_INSTRUCTIONS` says once: "huayu is Taiwanese Mandarin (華語) in Traditional Chinese characters; the old key tw means the same". `server.test.ts` checks the sentences |
+| 21 | small web uses: `lib/nameCollator.ts` (collator per language), `lib/locationSort.ts`, `hooks/useLocationSort.ts`, `lib/missingNames.ts` (`missing === 'tw'`), `lib/referenceView.ts`, `lib/inventoryLogDisplay.ts` (`getFixedT('tw')`, `language === 'tw'`), `components/notes/NotesDeletedToo` (no space between Chinese sentences), `db/operations.ts` (`TW_SEED_DATA`), `lib/catalogNameWrites.ts`, `TrackingUnitFilterDropdown`, `activitySentence.ts`, `OfflineBanner` | `tw` | rename in code; `tsc` finds each one once the types change |
+| 22 | server scripts: `apps/server/scripts/vendorRename.ts` (+ its test), `scripts/verify-migration.ts` | `tw` | `vendorRename.ts` reads stored maps: rename, and read both keys. `verify-migration.ts` keeps the old migrations as they are and GETS a block for the new migration (it is the one place that runs migrations against real Postgres) |
+| 23 | the committed migration `20261130000000_add_catalog_names` and its comments; `schema.prisma` comments (`{ "en": "Milk", "tw": "牛奶" }`) | `tw` | the migration never changes. The `schema.prisma` comments change |
+| 24 | E2E (14 spec files, 148 lines: most in `mcp-suggestions-api.spec.ts` 42, `catalog-names.spec.ts` 31, `catalog-names-api.spec.ts` 16, `mcp-suggestions.spec.ts` 15, `import-export-cloud.spec.ts` 10) | `tw` | rename; `catalog-names-api.spec.ts` gets the level tests of 16.5 |
+| 25 | docs: root `CLAUDE.md`, `apps/web/src/db/CLAUDE.md`, `apps/web/src/hooks/CLAUDE.md`, `apps/web/src/components/CLAUDE.md`, `apps/web/src/i18n/CLAUDE.md`, the design guide (`patterns/forms.mdx`, `guides/mcp.mdx`) | `tw` | current docs change. Historical design docs and plans do NOT change (the repo rule for renames) |
+
+### 16.5 The compatibility plan
+
+**The rule in one line:** every reader accepts both keys forever; every writer writes
+`huayu`; the wire speaks `tw` to a client below level 2; the database is renamed one release
+AFTER the server learned to read both.
+
+**On the wire (GraphQL).**
+
+| Direction | Client level below 2 (old web bundle) | Client level 2 or more (new web) | MCP |
+|---|---|---|---|
+| input (`lang` in any name list or name input) | `tw` and `huayu` both mean Taiwanese Mandarin | the same | the same (the zod enums accept both) |
+| output (`LocalizedName.lang`, `NameSuggestion.lang`, rejected proposals, nutrient and effect names and descriptions) | `tw` | `huayu` | `huayu` (the MCP context sets the current level) |
+
+- One server helper writes every output code: `wireNameLanguage(lang, ctx.clientApiLevel)`.
+  It is the twin of the Taigi keep rule (section 8), which also reads
+  `ctx.clientApiLevel`. Every resolver that answers a `lang` uses it; a grep test fails on a
+  `lang: 'huayu'` or `lang: 'tw'` written straight into a resolver answer.
+- `ctx.clientApiLevel` already exists as `level` in `createGraphQLContext`
+  (`lib/graphqlContext.ts`); the socket has it in `connectionParams.clientApiLevel`. Live
+  events carry no names, so the socket needs no mapping.
+- A list with both `tw` and `huayu` keeps `huayu` (no refusal: an old backup restored by a
+  new bundle must not fail).
+
+**In the database (Postgres): two steps, never one.**
+
+The trap: Railway runs `prisma migrate deploy` and starts the new server while the OLD
+server still answers for a short time. If the migration renamed the keys in the same release
+that taught the server the new key, the old server would read a map with `huayu` only. Its
+`normaliseNames` drops an unknown key, so it would show no Mandarin name, and every
+read-modify-write it does (`applyNames`, the `name`-only writes that read the stored map, the
+imports with `replace`) would write the map back WITHOUT the Mandarin name. That is data
+loss. So:
+
+| Step | Release | Server code | Stored key | The old server in the deploy window |
+|---|---|---|---|---|
+| R1 | A | reads `tw` and `huayu`; WRITES `tw` (a storage-boundary map in `namesForWrite`, `unitNamesForWrite`, `referenceOverrideForWrite` and the two `lang` writers); answers by level | `tw` | the release before A: knows only `tw`, and `tw` is what is stored. Safe |
+| R3 | B (or any later one) | reads both; writes `huayu`; the storage-boundary map is removed | migration renames `tw` to `huayu` in rows 6, 7, 8 and 10 | release A's server: reads both, so a renamed row is fine. Its writes in the window store `tw`, which the new server reads. Safe |
+| R4 | later (optional) | stops answering `tw` | a second sweep of the same migration for rows written with `tw` in the R3 window | — |
+
+The R3 migration (`<date>_rename_tw_to_huayu`):
+
+- For each of the 10 maps of rows 6 and 7:
+  `UPDATE "Item" SET names = (names - 'tw') || jsonb_build_object('huayu', names->'tw') WHERE names ? 'tw' AND NOT names ? 'huayu'`
+  (the columns are `jsonb`; the plan checks the column type first). A row with BOTH keys
+  (written in a window) only drops `tw`.
+- `ReferenceOverride.data`: the same on `data->'names'` with `jsonb_set`.
+- `NameSuggestion` and `NameProposalRejection`: `UPDATE … SET lang = 'huayu' WHERE lang = 'tw'`.
+  Before that, delete a `tw` PENDING `NameSuggestion` whose slot already has a `huayu`
+  pending row (the `pendingSlot` key allows one), and a `tw` row whose `huayu` twin has the
+  same text (the `text` key). In R3 itself no `huayu` row can exist yet (R1 stored `tw`),
+  so these deletes are for the R4 sweep; the same SQL runs both times.
+- A guard at the end, like the catalog names migration: fail when a row still has `tw`.
+- No mirror change: the `name`, `packageUnit` and `measurementUnit` columns hold text, not keys.
+- `verify-migration.ts` runs it against real Postgres (row 22).
+- **Until R4 runs, the server's `NameSuggestion` slot reads ask `lang IN ('huayu', 'tw')`**, so a
+  `tw` pending row written in the R3 window is still found and replaced, not doubled.
+
+**In the browser.**
+
+| Part | Plan |
+|---|---|
+| Dexie | a new version renames the key in every map of row 15, in R1 (release A). Local data is one process. Dexie's default `versionchange` handling closes an older tab's connection when a new tab opens the new version, so no old code writes `tw` after it (the plan checks the app does not change that handling). `inventoryLogs` is not touched (row 9) |
+| `localStorage` `i18n-language` | read `tw` and `huayu` forever |
+| URL `unit=` | read `tw` forever |
+| Apollo cache | nothing: row 17 |
+| what the web SENDS | R1 (release A): still `tw` (`x-app-language`, every `lang`), because the release-A web may reach the OLD server before Railway is done. R2 (release B): `huayu`, with `CLIENT_API_LEVEL` 2 |
+
+**When can `tw` be dropped?**
+
+| Where `tw` is still read | Drop it? |
+|---|---|
+| server answers `tw` to level below 2 | in R4, after `MIN_CLIENT_API_LEVEL` is raised to 2 in a LATER release than B, and after the hourly `client-api-level … level=…` lines show no level 0 or 1 (root `CLAUDE.md`, *The client API level*) |
+| server accepts `tw` in GraphQL input | in R4, for the same reason |
+| `x-app-language: tw` | keep; one line |
+| MCP inputs | keep for a long time; cheap, and agents keep old prompts |
+| backup files, `localStorage`, URL `unit=`, old `logParams` snapshots | **never.** Old files and old history rows exist forever. The read rule lives in one place (`normaliseNames` / `fromNamePairs`), so keeping it costs nothing |
+
+### 16.6 Where it goes in the PR order, and one level for both
+
+**Recommendation: rename BEFORE Taigi (agrees with the main session's view).** What the
+code shows:
+
+- **One client level covers both.** After S1, `NAME_LANGUAGES` in `@p1i/types` holds
+  `taigi`, and the web takes `fromNamePairs` and `normaliseNames` from there. So the first
+  web bundle of release B already KEEPS a stored `taigi` name, even before W2 shows it. That
+  bundle is also the one that first sends `huayu` (R2). So level 2 means "speaks `huayu` and
+  keeps `taigi`", and the server's level table is
+  `{ en: 0, huayu: 0, taigi: 2 }` for the keep rule plus `huayu` → `tw` on the wire below 2.
+  **One bump, one window, one future raise of `MIN_CLIENT_API_LEVEL`.** R2 must prove it with
+  a test: a level 2 save from the R2 bundle keeps a stored `taigi` name. If that test cannot
+  pass in R2 (a write path builds its map from `CORE_NAME_LANGUAGES`), the bump moves to the
+  last of R2, W1, W2 in release B, and R2 keeps sending `tw` until then.
+- **Taigi code is written once.** Every name loop that S1, S2, W1, W2 and T1c touch (section
+  6.2 lists about 20 places) would otherwise be written with `tw` and changed again.
+  The template content of T1c and the Taigi tests would be written with `tw` too.
+- **The rename and Taigi need the same server piece**, `ctx.clientApiLevel`. R1 adds it; S1
+  uses it.
+- **It does not add a release.** R1 rides in release A with S1 and S2 (server first). R2 and
+  R3 ride in release B with W1, W2 and T1c. Only R4 is a later, optional release.
+- **What it costs:** R1 is a large PR and goes first, so S1 starts later (section 16.7).
+
+Against: if the owner wants Taigi names on screen as soon as possible, the rename delays it
+by one large PR. The labels-only option (16.8) has no delay.
+
+### 16.7 Cost
 
 | PR | Release | What | Rough size |
 |---|---|---|---|
-| **S1** server and types: Taigi | A | `NAME_LANGUAGES` + `taigi`, `CORE_NAME_LANGUAGES`, the audit of section 6.2 (web behaviour unchanged: the web forms still show EN and TW only), `ctx.clientApiLevel`, the keep rule of section 8 in `namesForWrite` / `unitNamesForWrite` and every update writer, `suggest_names` and `list_missing_names` limited, the MCP line, cloud E2E in `catalog-names-api.spec.ts` (a level 1 write keeps `taigi`, a level 2 write clears it) | about 500 lines, half tests |
+| **R1** rename in code, wire-compatible | A | the key in `@p1i/types`, the server, the web, the template and reference data, the i18n files and keys, the labels of 16.3, Dexie version, `ctx.clientApiLevel`, `wireNameLanguage`, input accepts both, the storage-boundary map (server still stores `tw`), the web still sends `tw`, MCP (level, inputs, instructions), docs | about 2,100 changed lines in about 250 files; about 1,500 of them in tests and E2E. Mostly a scripted rename, so the review is of about 300 lines of new rules plus the script. One PR: `@p1i/types` is shared, so the server and the web cannot be renamed apart without the build breaking. The full gate runs |
+| **R2** web speaks `huayu` | B (first web PR) | the web sends `huayu` (`lang`, `x-app-language`), `CLIENT_API_LEVEL` 1 → 2 (shared with Taigi), E2E: an old-level request still gets `tw`, a level 2 one `huayu` | about 150 lines |
+| **R3** store `huayu` | B (after R2, any order with W1) | the migration of 16.5, the boundary map removed, the `lang IN` reads, `verify-migration.ts`, E2E readback | about 300 lines, half tests and SQL |
+| **R4** drop `tw` on the wire | a later release, optional | raise `MIN_CLIENT_API_LEVEL` to 2 (its own release first), remove the level branch of `wireNameLanguage`, the sweep migration | about 150 lines |
+
+**Extra PRs: 3 (R1 to R3), plus 1 optional later (R4). Extra releases: 0** (R1 rides in A,
+R2 and R3 in B); R4 needs one or two later releases, but only to delete old code.
+
+**Is it much riskier than it looks?** Not if the two-step storage rule (16.5) is kept. The
+real risks, each with its guard:
+
+| Risk | Guard |
+|---|---|
+| the old server drops renamed keys in the deploy window | the two-step storage (R1 stores `tw`, R3 renames) |
+| an old bundle reads `huayu` it does not know, so it shows English and its next save deletes the Mandarin name | answers by level (`tw` below 2) |
+| the MCP gets the old key, because it has no level | `mcpContext` sets the level; a test |
+| a person's chosen app language resets to Auto | `getInitialPreference` and `resolveLanguageFromStorage` read `tw`; a test |
+| the frozen-name SQL test breaks | `catalogNameFillSql()` keeps printing `tw` (row 14) |
+| an AI agent or an old backup sends `tw` | every input accepts it |
+| a household version stops matching its built-in row | normalise both sides (row 8) |
+
+### 16.8 The cheaper option: keep the key, change the labels
+
+| | A. Full rename (16.4 to 16.7) | B. Labels and docs only |
+|---|---|---|
+| What changes | the key everywhere, plus the labels | the labels of 16.3, the MCP texts, `SERVER_INSTRUCTIONS` ("tw means Taiwanese Mandarin, 華語"), and the comments and docs that explain `tw`. The key stays `tw` |
+| Size now | R1 to R3 (about 2,550 lines, 3 PRs), R4 later | one web PR, about 120 lines (the labels and 73 test and E2E lines) plus a docs and MCP text change |
+| Taigi delay | one large PR | none |
+| Cost later | none for this key | `tw` keeps reading as "Taiwan" for every coder, AI agent and backup reader; it stays the ISO code of Twi; `hakka` next to `tw` looks odd. A rename later costs MORE: more template rows, more stored maps, more tests, and the same compatibility work |
+| Risk | the guards of 16.7 | none |
+
+A middle option, "rename on the wire but keep `tw` in the database forever", is rejected:
+it keeps the storage-boundary map of R1 for good, so server code and stored data would use
+two keys forever.
+
+**Recommendation: A, the full rename, before Taigi.** If the owner wants Taigi on screen
+first, B now (it is also the first half of A: the labels) and A can still come later.
+
+### 16.9 Known gaps of the rename
+
+- A backup file written after R1 and imported by a web bundle from BEFORE R1 loses its
+  Mandarin names in that old app (it drops the unknown key). The file itself is fine. Old
+  bundles exist only for a short time after a deploy.
+- Rows written with `tw` by release A's server in the R3 deploy window stay until R4's
+  sweep. The tolerant reads hide them.
+- Old `InventoryLog.logParams` snapshots keep `tw` forever (row 9). Only the tolerant read
+  sees them.
+- `index.html` has `lang="en"` and nothing sets it to the app language (found while
+  searching; not part of this design).
+
+## 17. Release order and PR split
+
+The web needs the server first, so two releases (root `CLAUDE.md`, *Workflow*). The table
+assumes the owner accepts the rename (section 16, option A). Without it, drop R1 to R4, put
+`ctx.clientApiLevel` back in S1, the level bump back in W2, and write `tw` for `huayu`.
+
+| PR | Release | What | Rough size |
+|---|---|---|---|
+| **R1** rename `tw` to `huayu` in code, wire-compatible | A | section 16.7: the key everywhere in code and data, labels, Dexie version, `ctx.clientApiLevel`, `wireNameLanguage`, inputs accept both, server still STORES `tw`, web still SENDS `tw`, MCP | about 2,100 changed lines in about 250 files, about 1,500 in tests; mostly a scripted rename |
+| **S1** server and types: Taigi | A | `NAME_LANGUAGES` + `taigi`, `CORE_NAME_LANGUAGES`, the audit of section 6.2 (web behaviour unchanged: the web forms still show EN and Mandarin only), the keep rule of section 8 in `namesForWrite` / `unitNamesForWrite` and every update writer (reusing R1's `ctx.clientApiLevel`), `suggest_names` and `list_missing_names` limited, the MCP line, cloud E2E in `catalog-names-api.spec.ts` (a level 1 write keeps `taigi`, a level 2 write clears it) | about 450 lines, half tests |
 | **S2** server: aliases | A | migration, `NameAlias` types and inputs, `cleanAliases` (`@p1i/types`), `aliasesForWrite` in 13 writers and 12 imports, field resolvers, E2E API tests | about 700 lines, half tests |
+| **R2** web speaks `huayu` | B, first | the web sends `huayu`; `CLIENT_API_LEVEL` 1 → 2, the ONE bump for both features (section 16.6); a test that a level 2 save keeps a stored `taigi` name | about 150 lines |
+| **R3** store `huayu` | B | the rename migration of 16.5, the storage-boundary map removed, `verify-migration.ts` | about 300 lines |
 | **W1** web data | B | documents select `aliases { lang value }`, deserializers, Dexie row types, local writers, `newAliases` in the hooks, backups (`aliasBackup.ts`), search reads aliases (`rowNameIncludes`, `rowNameEquals`, `aliasSearchText`), `templateMatch` reads aliases and `taigi` names | about 800 lines |
-| **W2** web UI | B | the Name language card, `useNameOrder`, `displayNameIn`, the collator choice, the Taigi input in the fold, `AliasesField`, `CLIENT_API_LEVEL` 1 → 2, stories, screenshots, E2E (`catalog-names.spec.ts`, `a11y.spec.ts`) | about 900 lines |
+| **W2** web UI | B | the Name language card, `useNameOrder`, `displayNameIn`, the collator choice, the Taigi input in the fold, `AliasesField`, stories, screenshots, E2E (`catalog-names.spec.ts`, `a11y.spec.ts`) | about 850 lines |
 | **T1c** template content | B or later | `TemplateNames`, template `aliases` and `nameSources`, the content rows of 11.2, the content tests (sources, unique match keys), `TAIGI_NAME_SOURCES`, the credit line on the design guide, onboarding and "Add from template" write them | about 300 lines, mostly data |
+| **R4** drop `tw` on the wire (optional) | C and later | raise `MIN_CLIENT_API_LEVEL` to 2 in its own release, after the logs show no level 0 or 1; then remove the level branch and run the sweep | about 150 lines |
 
 Order rules:
 
-- S1 and S2 may be one release (A). W1, W2 and T1c need A to be live on Railway first.
-- `CLIENT_API_LEVEL` goes to 2 in the PR that first sends `taigi` (W2). S1's keep rule must be
-  live BEFORE that, or the level means nothing.
-- `MIN_CLIENT_API_LEVEL` is not raised by this work.
+- R1, S1 and S2 are release A (server first). R2, R3, W1, W2 and T1c need A to be live on
+  Railway first.
+- R1 goes first: S1 and every later PR write `huayu`, not `tw` (section 16.6).
+- `CLIENT_API_LEVEL` goes to 2 once, in R2. S1's keep rule and R1's answers by level must be
+  live BEFORE that, or the level means nothing. If the R2 test of section 16.6 cannot pass,
+  the bump moves to the last web PR of release B.
+- R3 must ship in a LATER release than R1 (never in A): the old server in the deploy window
+  must already read both keys.
+- `MIN_CLIENT_API_LEVEL` is raised only in R4, and only if the owner wants the old code gone.
 - T1c depends on T1b (the 61 new 義美 rows, PR in progress) for the vinegar rows.
-- One feature PR at a time (root `CLAUDE.md`): S1, then S2, then W1, W2, T1c.
+- One feature PR at a time (root `CLAUDE.md`): R1, S1, S2, then R2, R3, W1, W2, T1c.
 
 Later (own small designs or plan PRs): the Missing names Taigi view (Q3), AI suggestions
 for Taigi and aliases, `aliases` in the MCP reads, Taigi unit names, a per-account sync of
-the display setting, the Taigi app locale.
+the display setting, the Taigi app locale, a `hakka` name language.
 
 ## 18. Tests the plan must run (each must go RED)
 
@@ -584,6 +857,13 @@ the display setting, the Taigi app locale.
 | `templateMatch` ignores the template `taigi` name | a household 番薯 matches Sweet Potato (fixture: no EN or TW name of the household row matches) |
 | `useNameOrder` ignores the setting | Name language `taigi` shows 豆奶 in a TW app |
 | the content test without the source check | a `taigi` name without `nameSources.taigi` fails |
+| **Rename (section 16):** `normaliseNames` without the `tw` read | an old backup file `{ en, tw }` imports with its Mandarin name; an old `logParams` snapshot shows it |
+| `wireNameLanguage` ignores the level | a level 1 request gets `lang: "tw"` (unit test and cloud E2E); a level 2 request gets `huayu` |
+| `mcpContext` without the level | an MCP item answer has `huayu`, not `tw` |
+| the R1 storage-boundary map removed too early | after an R1 write, the stored map has `tw` (the readback in `catalog-names-api.spec.ts`) |
+| `getInitialPreference` without the `tw` read | a stored `i18n-language = tw` on an English browser still shows 華語 |
+| the R3 migration without the "both keys" branch | a row with `tw` and `huayu` keeps `huayu` and loses `tw` (`verify-migration.ts`) |
+| `mapFromPairs` refuses `tw` again | a level 1 write with `tw` stores the Mandarin name |
 
 ## 19. Risks and known gaps
 
@@ -602,16 +882,21 @@ the display setting, the Taigi app locale.
   against packaged soy milk; note in `imei-names-differ.tsv`). Owner decision Q5: 豆奶 is the
   Taigi NAME of Soy Milk; 黑豆奶 and similar 義美 rows stay their own rows.
 
+- **The rename (section 16):** the gaps of 16.9. The main risk is the deploy window of the
+  storage rename; the two-step rule of 16.5 is the guard. Breaking it (renaming the stored
+  key in the same release that teaches the server the new key) loses Mandarin names.
+
 ## 20. Open questions for the owner
+
+Q1 to Q6 were answered on 2026-12-14 (brainstorming log). Open:
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | Code `taigi`, shown as "Taigi" in English and "台語" in Chinese. OK? | Yes. `tai` is the code of the Thai language family, and "Taiwanese" alone is unclear next to "Taiwanese Mandarin" |
-| Q2 | Is the Name language setting per device (like Language and Theme) or per account? | Per device now: no server change, works in local mode. A per-account sync can come later |
-| Q3 | Should existing households get the template's Taigi names and aliases? | Not on their own. Later, an opt-in "Taigi" view in Missing names that proposes them, reviewed like any proposal |
-| Q4 | Should an exact alias match hide **Create**, like an exact name match does? | Yes, so 豆奶 does not create a second soy milk. The search list shows the matching row |
-| Q5 | Soy Milk: is 豆奶 its Taigi NAME, or only an alias (because some people see 豆奶 and 豆漿 as different products)? | Taigi name 豆奶 (the MOE dictionary gives 豆奶 for 豆漿). The new 義美 rows like 黑豆奶 stay their own rows |
-| Q6 | Romanization: Tâi-lô only in the template, or POJ too? | Tâi-lô only (the MOE standard). People can add POJ as their own aliases |
+| Q7 | Rename the key `tw` (option A of 16.8), or keep `tw` and change only the labels and docs (option B)? | A, before Taigi. It adds 3 PRs (one large, mostly scripted) and no release. A later rename costs more |
+| Q8 | The new key: `huayu`? | Yes: 華語 is the Ministry of Education's word, it names a language (not a country or a script), and it fits next to `taigi` and a later `hakka`. Not `zh-TW` (reads as "Chinese (Taiwan)"), not `mandarin` (does not say Taiwan), not `guoyu` (國語) |
+| Q9 | The app language button says 正體中文 today. Change it to 華語, like the name labels? | Yes, 華語 everywhere (16.3). 正體中文 names a script, and Taigi in Han characters uses the same script. If 華語 feels too unfamiliar on the button, 華語（中文） is a fallback |
+| Q10 | The name field label says "Traditional Chinese" / 繁體中文 today. Change it to "Taiwanese Mandarin" / 華語? | Yes, in R1 (or alone, with option B). Once Taigi names exist, a script name cannot tell the two languages apart |
+| Q11 | The Name language card has 4 choices (Auto, English, 華語, 台語). `LanguageCard`'s rule says a third language goes in a "More languages" dropdown. Four buttons, or three buttons and a dropdown? | Four buttons for this card: the labels are short and fit at 390 px, and the card exists for Taigi, so hiding 台語 in a dropdown defeats it. The screenshots of W2 check the fit |
 
 ## 21. Sources
 
@@ -623,3 +908,7 @@ the display setting, the Taigi app locale.
   code tables.
 - The research files of 2026-12-14 (session scratchpad, not in the repo):
   `imei-names-differ.tsv`, `imei-names-new.tsv`.
+- The rename of section 16: the National Languages Development Act (國家語言發展法, 2019)
+  and the Ministry of Education's use of 華語 (華語文) for Mandarin were recalled from general
+  knowledge, not checked online in this session. The code facts of section 16.4 were read
+  from `develop` at `87c3a136` with `git grep`.
