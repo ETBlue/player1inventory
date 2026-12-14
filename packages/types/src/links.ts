@@ -69,9 +69,9 @@ export const SOURCE_LINK_KINDS = [
 ] as const
 
 /**
- * The vendor kinds (also the cart kinds). NOT read from the host: one domain often holds a chain's
- * website, its online shop and its store list, so the person says which is
- * which.
+ * The vendor kinds (also the cart kinds). NOT read from the host: one domain
+ * often holds a chain's website, its online shop and its store list, so the
+ * person says which is which.
  */
 export const VENDOR_LINK_KINDS = ['website', 'online-shop', 'store-list'] as const
 

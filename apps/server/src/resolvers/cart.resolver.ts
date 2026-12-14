@@ -662,7 +662,7 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
   // Invalid Date on the client, silently killing the shopping page's
   // "last purchased" sort. Mirrors Recipe.lastCookedAt / InventoryLog.occurredAt.
   Cart: {
-    // A `Json` column, answered as a list of `{ url, kind }`, as `Vendor.links`
+    // A `Json` column, answered as a list of `{ url, kind, title }`, as `Vendor.links`
     // is. A hand-edited value reads as no links.
     links: (cart) => storedLinksOf((cart as unknown as { links?: unknown }).links),
     lastPurchasedAt: (cart) => {
