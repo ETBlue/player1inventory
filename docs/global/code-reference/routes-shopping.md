@@ -1,9 +1,10 @@
 # Routes: Shopping
 
 > Full reference for part of `apps/web/src/routes/CLAUDE.md`, which keeps only the rules and an
-> index. Moved here word for word on 2026-12-14. **Keep it current:** when you change what a
-> section describes, update it here. "Above" and "below" may point to a sibling file in this
-> folder.
+> index. Moved here on 2026-12-14. Design rules are in the design guide
+> (`apps/design/src/content/docs/`): link to them, do not repeat them. Guide paths below start
+> there. **Keep it current:** when you change what a section describes, update it here. "Above"
+> and "below" may point to a sibling file in this folder.
 
 ### Shopping Page
 
@@ -22,12 +23,14 @@ Two-level route structure (mirrors `items/` pattern):
 
 Shows all vendors as clickable `VendorCartCard` cards. Includes a sort DropdownMenu + direction toggle in the top toolbar.
 
-**Top bar:** `[LocationSwitcher]  [Sort ▾] [↑↓]  [flex-1]  [⚙]`. The `⚙` (since 2026-12-06, owner request) links to the vendor settings LIST, `/settings/household/vendors`, named `settings.vendors.manage` ("Manage vendors"; the page lists every vendor's cart, so it links to the list). The same icon-only markup as the cart's settings link, and the LAST control of the row (the design guide rule). Every role sees it; the list is read-only for a household member. Back on the list (Go back on a phone, the sidebar Back on desktop) returns to `/shopping` with its `?sort` and `?dir`. Tests: `index.test.tsx` (*vendor settings list from the Shopping top bar*); E2E `settings-link-back.spec.ts`.
+**Top bar:** `[LocationSwitcher]  [Sort ▾] [↑↓]  [flex-1]  [Notes]  [⚙]`. The `⚙` (since 2026-12-06, owner request) links to the vendor settings LIST, `/settings/household/vendors`, named `settings.vendors.manage` ("Manage vendors"; the page lists every vendor's cart, so it links to the list). The same icon-only markup as the cart's settings link. Its place and who sees it: design guide `patterns/list-toolbars.mdx`, *The settings button is always the right-most control*. Back on the list returns to `/shopping` with its `?sort` and `?dir`. Tests: `index.test.tsx` (*vendor settings list from the Shopping top bar*); E2E `settings-link-back.spec.ts`.
 
 **Sort options** (persisted in `?sort` + `?dir` URL params):
 - `'recent'` (default desc): sorted by each vendor cart's `lastPurchasedAt` (stamped on checkout), via `useLastPurchasedByVendor()` — vendors never checked out sort to the bottom (`?? 0`). **That hook is dual-mode and both branches now do the same thing.** Local mode reads Dexie's carts for the active location and keys the map by `parseCartId`'s `vendorId`. Cloud mode derives the map from the same `AllCarts` Apollo query `useAllActiveCarts()` already runs — no extra round trip, and `useCheckout()`'s `refetchQueries` already lists `AllCartsDocument`, so a cloud checkout re-sorts the list without any invalidation of its own — then drops the carts at other locations and keys by `parseCartId`'s `vendorId` too. **Cloud cart ids stopped being bare in PR 3b**; the note that used to sit here, saying `parseCartId` must not be used on them, was true before the re-key and false after it
 - `'alpha'`: alphabetical by vendor name
 - `'count'`: total available items descending, scoped to the active location (matches the card's displayed count — see `useVendorCartCounts()` below)
+
+The list, its order and the split below are built by `useShoppingCartList(sort, dir)` (`hooks/useShoppingCartList.ts`), shared with the cart page's title switcher.
 
 **"No vendor" card:** Shown only when at least one item has no vendors assigned **anywhere**. Always renders last within its section. Its zero is ambiguous and is split: hidden when nothing is unfiled anywhere (the bucket is genuinely empty), rendered below the divider when unfiled items exist but none are stocked in the active location.
 
@@ -54,14 +57,13 @@ Vendor-scoped cart with three-toolbar layout.
 
 Row 1 (single combined toolbar):
 ```
-[LocationSwitcher]  [← Go back]  [Vendor name  flex-1]  [N packs in cart]  [✕ Cancel]  [✓ Done]  [⚙]
+[LocationSwitcher]  [← Go back]  [Vendor name  flex-1]  [N packs in cart]  [✕ Cancel]  [✓ Done]  [Notes]  [⚙]
 ```
-- `⚙` (since 2026-12-06, owner request): a link to the vendor's settings page, `/settings/household/vendors/$id`, named `pantry.detail.vendorSettings` ("Vendor settings"). The same markup as `VendorDetailView`'s link: a `<Link>` with the `aria-label`, around a `Button variant="neutral-ghost" size="icon" tabIndex={-1} aria-hidden`. Not on the no-vendor cart (`cartVendorId === null`). Every role sees it; the settings page is read-only for a household member. It is the LAST control of the row, after Cancel and Done (owner request, 2026-12-06; it sat after the name for a few hours before), and Tab reaches it last; with an empty cart, or for a location viewer, it still comes last. The rule for every top bar is in the design guide, *Patterns › List Toolbars*, *The settings button is always the right-most control*. Back on the vendor page (or the sidebar Back on desktop) returns to the cart (`backTarget`: the cart is level 2, the vendor page level 6). Tests: `$vendorId.test.tsx` (*vendor settings page from the cart top bar*, *no vendor settings link on the no-vendor cart*); E2E `settings-link-back.spec.ts`
+- `⚙` (since 2026-12-06, owner request): a link to the vendor's settings page, `/settings/household/vendors/$id`, named `pantry.detail.vendorSettings` ("Vendor settings"). The same markup as `VendorDetailView`'s link: a `<Link>` with the `aria-label`, around a `Button variant="neutral-ghost" size="icon" tabIndex={-1} aria-hidden`. Not on the no-vendor cart (`cartVendorId === null`). Its place (the last control, also in the Tab order) and who sees it: design guide `patterns/list-toolbars.mdx`, *The settings button is always the right-most control*. Back on the vendor page (or the sidebar Back on desktop) returns to the cart (`backTarget`: the cart is level 2, the vendor page level 6). Tests: `$vendorId.test.tsx` (*vendor settings page from the cart top bar*, *no vendor settings link on the no-vendor cart*); E2E `settings-link-back.spec.ts`
 - `LocationSwitcher` — leading, left of the back button (same placement as every other main page's toolbar), `lg:hidden` so the sidebar copy takes over on desktop; switching location re-reads the active-location-scoped cart via `useVendorCart`'s query key, so the page shows the target location's cart rather than stale rows
-- Back button: icon-only on mobile, "Go back" text on desktop (`hidden lg:inline`), aria-label `common.goBack`. Since 2026-11-30 it calls `useAppNavigation('/shopping?sort=recent&dir=desc').goBack` (the one Back rule, `lib/backTarget.ts`): it returns to the Shopping URL the user came from, with its sort and direction. With no Shopping page in the history it opens Shopping sorted by recent (the fallback; before, every Back opened that URL). The navigations after checkout and abandon are not a Back and still go to the recent sort
-- Vendor name: the page `<h1>` (since 2026-12-05; a `<span>` before), `normal-case` class for vendor names (preserves casing like "iHerb"); plain for "No vendor". On a phone this page has no bottom bar (`isFullscreenPage`, since 2026-12-05), so `Layout` adds no sr-only app-name `<h1>` and this is the only one. Since 2026-12-06 the `<h1>` is `flex-1 min-w-0 w-0`: the name takes the free space and truncates. Without `w-0` the name's full width was the row's smallest width, so with the settings link added a 320 px phone cut Done off (5 px past the screen edge; E2E `settings-link-back.spec.ts`, the 320 px test)
-- Cancel: icon-only on mobile, "Cancel" text on desktop — visible only when `cartItems.length > 0`
-- Done: icon-only on mobile, "Done" text on desktop — disabled when no item has `quantity > 0`
+- Back button: icon-only on mobile, "Go back" text on desktop (`hidden lg:inline`), aria-label `common.goBack`. It calls `useAppNavigation('/shopping?sort=recent&dir=desc').goBack` (`lib/backTarget.ts`). Where it goes: design guide `patterns/back-navigation.mdx`, *The rule*. The navigations after checkout and abandon are not a Back and still go to the recent sort
+- Vendor name: the page `<h1>` (since 2026-12-05; a `<span>` before), `normal-case` class for vendor names (preserves casing like "iHerb"); plain for "No vendor". On a phone this page is full-screen (`isFullscreenPage`; design guide `patterns/back-navigation.mdx`), so `Layout` adds no sr-only app-name `<h1>` and this is the only one. Since 2026-12-06 the `<h1>` is `flex-1 min-w-0 w-0`: the name takes the free space and truncates. Without `w-0` the name's full width was the row's smallest width, so with the settings link added a 320 px phone cut Done off (5 px past the screen edge; E2E `settings-link-back.spec.ts`, the 320 px test)
+- Cancel and Done: both show only when `canEditHere` and `cartItems.length > 0`. Done is disabled while the cart loads and when no item has `quantity > 0`. Their look: design guide `components/button.mdx`, *Top bar actions on a phone* and *Top bar Cancel*
 
 Row 2 (ItemListToolbar):
 - Same filter/sort/search as other item list pages
@@ -92,7 +94,7 @@ Row 2 (ItemListToolbar):
 
 **Cart:** `useVendorCart(cartVendorId)` — a pure read of the `(active location × vendor)` cart. The cart itself is pre-created by `ActiveLocationProvider`'s `bootstrapCarts`, not lazily on visit.
 
-**`lastVisitedAt` removed:** The `updateCartLastVisited` mutation and its on-mount `useEffect` have been removed. Sort by "last purchased" uses `completedAt` from completed carts instead (no mutation needed on page visit).
+**No visit is stored for a cart** (`lastVisitedAt` removed). The `updateCartLastVisited` mutation and its effect on page open are gone, so opening the page writes nothing. The "recent" sort of the Shopping list reads the cart's `lastPurchasedAt`, which checkout stamps.
 
 **Pinned items:** Same behavior as before — quantity 0, stay in cart after checkout, move to the same vendor's new cart.
 

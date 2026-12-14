@@ -1,9 +1,10 @@
 # Routes: Join and Onboarding
 
 > Full reference for part of `apps/web/src/routes/CLAUDE.md`, which keeps only the rules and an
-> index. Moved here word for word on 2026-12-14. **Keep it current:** when you change what a
-> section describes, update it here. "Above" and "below" may point to a sibling file in this
-> folder.
+> index. Moved here on 2026-12-14. Design rules are in the design guide
+> (`apps/design/src/content/docs/`): link to them, do not repeat them. Guide paths below start
+> there. **Keep it current:** when you change what a section describes, update it here. "Above"
+> and "below" may point to a sibling file in this folder.
 
 ### Join Page (`/join/$token`, households H5b task G.7)
 
@@ -75,7 +76,7 @@ screen clears them (see *No household* below). The join page calls `switchToHous
 
 Full-screen onboarding flow at `/onboarding` shown automatically to new users (empty DB).
 
-**Empty-data redirect (in `__root.tsx`):** After all three data queries resolve (`useItems`, `useTags`, `useVendors`), if all are empty and the current path is not `/onboarding`, `__root.tsx` navigates to `/onboarding`. Guard: only fires after all queries have loaded (`data !== undefined`). E2E tests that pre-populate data set `localStorage.setItem('e2e-skip-onboarding', 'true')` via `addInitScript` to bypass this redirect. **Since catalog templates plan PR T2 it works in cloud too**: the redirect is its own component, `OnboardingRedirect`, rendered INSIDE `ActiveLocationProvider`. Until then it sat in `RootComponent`, above the provider, so `useItems()` got the `'local'` sentinel, `PantryData` stayed skipped in cloud, and a new cloud account was never redirected (`docs/global/catalog-templates/2026-12-12-bug-cloud-onboarding-redirect.md`). It is not mounted on `/settings` or below, and `shouldRedirectToOnboarding` returns `false` there: a "Clear & import" restore or a purge empties the catalog for a moment and must finish on its page.
+**Empty-data redirect (in `__root.tsx`):** After all three data queries resolve (`useItems`, `useTags`, `useVendors`), if all are empty and the current path is not `/onboarding`, `__root.tsx` navigates to `/onboarding`. Guard: only fires after all queries have loaded (`data !== undefined`). E2E tests that pre-populate data set `localStorage.setItem('e2e-skip-onboarding', 'true')` via `addInitScript` to bypass this redirect. **Start from scratch** sets `onboarding-dismissed`, which turns it off too. In cloud mode it never fires while offline: an empty cache is not an empty account (`routes/shouldRedirectToOnboarding.ts`). **Since catalog templates plan PR T2 it works in cloud too**: the redirect is its own component, `OnboardingRedirect`, rendered INSIDE `ActiveLocationProvider`. Until then it sat in `RootComponent`, above the provider, so `useItems()` got the `'local'` sentinel, `PantryData` stayed skipped in cloud, and a new cloud account was never redirected (`docs/global/catalog-templates/2026-12-12-bug-cloud-onboarding-redirect.md`). It is not mounted on `/settings` or below, and `shouldRedirectToOnboarding` returns `false` there: a "Clear & import" restore or a purge empties the catalog for a moment and must finish on its page.
 
 **Fullscreen page:** `isFullscreenPage` in `src/lib/layoutRules.ts` returns true for `/onboarding` on every screen size. `Layout`, `Navigation` and `Sidebar` all call it, so the bottom nav and the sidebar are hidden on this route.
 

@@ -1,9 +1,10 @@
 # Routes: active location, roles, no location, no household
 
 > Full reference for part of `apps/web/src/routes/CLAUDE.md`, which keeps only the rules and an
-> index. Moved here word for word on 2026-12-14. **Keep it current:** when you change what a
-> section describes, update it here. "Above" and "below" may point to a sibling file in this
-> folder.
+> index. Moved here on 2026-12-14. Design rules are in the design guide
+> (`apps/design/src/content/docs/`): link to them, do not repeat them. Guide paths below start
+> there. **Keep it current:** when you change what a section describes, update it here. "Above"
+> and "below" may point to a sibling file in this folder.
 
 ### Active-Location Scoping
 
@@ -23,7 +24,7 @@ The **item detail Stock tab** is the deliberate exception: it pages across **all
 
 **Cloud mode has locations (PR 2).** `Location` and `ItemStock` gained a Prisma + GraphQL backend in cloud-locations PR 1, and PR 2 moved the web client onto them: `useLocations` is dual-mode, `useItems`/`useStockedItems` read `PantryData($locationId)` and join through the same `joinItemStock` local mode calls, and `useAddItemToLocation` / `useRemoveItemFromLocation` send their cloud mutations instead of throwing. **Every `isCloud` stock bypass in the item/pantry path is deleted**, not ported — `useShowStock`, `useItemSearchTail`, `useItemSearchTailWiring` and `NewItemDialog` carry no mode branch at all any more.
 
-**Shopping and cooking are location-scoped in cloud too (PR 3b).** They were the last `isCloud` bypasses. A cloud `Cart` now has a `locationId` column (PR 3a) and its id is `${locationId}:${vendorId | 'no-vendor'}` (PR 3b Task 1), `checkout` writes the cart's own location (Task 3), and `ConsumeRecipesInput.locationId` is `ID!` (Tasks 3 and 4). So `useVendorCartCounts()`, `isUnstockedHere` in `shopping/index.tsx`, `isRecipeUnstockedHere` and `availableItemIds` in `cooking.tsx`, and the stocked-here gate in `shopping/$vendorId.tsx` all carry **no mode branch** any more. The reason they ever did was the **cart and the consumption path**, never "cloud items have no `stockId`" — they have carried one since PR 2.
+**Shopping and cooking are location-scoped in cloud too (PR 3b).** They were the last `isCloud` bypasses. A cloud `Cart` now has a `locationId` column (PR 3a) and its id is `${locationId}:${vendorId | 'no-vendor'}` (PR 3b Task 1), `checkout` writes the cart's own location (Task 3), and `ConsumeRecipesInput.locationId` is `ID!` (Tasks 3 and 4). So `useVendorCartCounts()`, the stocked-here split of `useShoppingCartList` (`shopping/index.tsx`), `isRecipeUnstockedHere` and `availableItemIds` in `cooking.tsx`, and the stocked-here gate in `shopping/$vendorId.tsx` all carry **no mode branch** any more. The reason they ever did was the **cart and the consumption path**, never "cloud items have no `stockId`" — they have carried one since PR 2.
 
 **The Info tab's unit switch works in cloud since PR 3c.** `applyUnitSwitch` is now in `itemStock.graphql`, and `buildStockConversions` no longer gates on `isLocal`. Before that the cloud schema had no such mutation, so a cloud unit switch left every location's tracked quantities in the OLD unit.
 
@@ -87,7 +88,7 @@ decision O34-A). The catalog stays, so **Create a location** starts again with i
 
 Local mode has no roles, so none of this applies there. Every check reads `usePermissions()` (`src/hooks/usePermissions.ts`). It only hides what the server would refuse; the server checks every write.
 
-**Read only, never hidden** (owner rule, 2026-12-09; design guide *Patterns › Permissions and read-only*). A person who may not edit still sees every value the server sends them, read only. Only controls that start a change are hidden. In a read-only form every field shows, empty ones too; outside a form an empty value is left out. Audit of every role check: `docs/global/ui-polish/2026-12-09-readonly-and-create-dialogs-audit.md`.
+**What to hide, what to show read only, and how an empty value looks:** design guide `patterns/permissions.mdx`, *Read only, never hidden* and *Two shapes*. Audit of every role check: `docs/global/ui-polish/2026-12-09-readonly-and-create-dialogs-audit.md`.
 
 **A household `member` (task F.5) may not change the catalog.** On these pages:
 
@@ -102,7 +103,7 @@ Local mode has no roles, so none of this applies there. Every check reads `usePe
 
 The search notes show with the same trigger as the button they replace: a search with no exact match. Picking an existing item in the Add dialog, `Add to {location}` in the tail, and cooking itself are NOT catalog writes, so a member keeps them. Marking a recipe as cooked needs only household `member` (H5 decision O10); a guard test (`routes/cooking.readOnly.test.tsx`) checks that a member who is a participant can check a recipe, change an amount and press Done.
 
-**No note while the role is unknown.** `roleKnown` is `false` while `GetHousehold` loads and when it failed with nothing cached. The write controls stay hidden (the safe default), but none of the notes above shows: for an owner it would be untrue.
+**While the role is unknown** (`roleKnown` is `false`: `GetHousehold` loads, or it failed with nothing cached) the write controls are hidden and none of the notes above shows: design guide `patterns/permissions.mdx`, *While the role is unknown*.
 
 **A location `viewer` (task F.6) may not change the ACTIVE location's stock, carts or cooking.** Read through `useActiveLocationRights()` (`canEditHere`, `isViewerHere`) and `useCreateHere()`:
 
@@ -117,12 +118,12 @@ The cart page, the cooking page and the empty pantry say why: `common.locationVi
 
 `ActiveLocationProvider` sends `bootstrapCarts` only where the caller is `participant` or higher (Review Focus 2). A viewer still reads the carts: `vendorCart` gives a viewer an unsaved empty cart (task F.2).
 
-The location role and the household role are two checks (Review Focus 4): a household manager who is a viewer here keeps every catalog action (Apply vendor, Add to recipe, Create recipe) and loses every stock action. Tests: `routes/locationViewer.test.tsx` (a viewer and a participant who differ only in the role at the active location, plus a household member who is a viewer).
+The location role and the household role are two checks (Review Focus 4): design guide `patterns/permissions.mdx`, *Who may do what*. Tests: `routes/locationViewer.test.tsx` (a viewer and a participant who differ only in the role at the active location, plus a household member who is a viewer).
 
 ### Switching household and the stale tab (cloud, households H7a)
 
-**Switch to…** (`HouseholdSwitcher`, see `components/CLAUDE.md`) is the household sidebar's
-item 9 and an item of the mobile `/settings` accordion, cloud only. Choosing another
+**Switch to…** (`HouseholdSwitcher`, see `components/CLAUDE.md`) is in its own block at the
+bottom of the household sidebar, and an item of the mobile `/settings` accordion, cloud only. Choosing another
 household calls `setActiveHousehold`, then `switchToHousehold(id, { to })`: the same one step as
 above (cache in memory and in `Player1InventoryCloudCache` cleared, `active-location-id:cloud`
 removed, a new page load). **The page stays the same** (since 2026-11-23, owner request): a

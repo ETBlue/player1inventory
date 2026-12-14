@@ -1,9 +1,10 @@
 # Routes: Cooking
 
 > Full reference for part of `apps/web/src/routes/CLAUDE.md`, which keeps only the rules and an
-> index. Moved here word for word on 2026-12-14. **Keep it current:** when you change what a
-> section describes, update it here. "Above" and "below" may point to a sibling file in this
-> folder.
+> index. Moved here on 2026-12-14. Design rules are in the design guide
+> (`apps/design/src/content/docs/`): link to them, do not repeat them. Guide paths below start
+> there. **Keep it current:** when you change what a section describes, update it here. "Above"
+> and "below" may point to a sibling file in this folder.
 
 ### Cooking Page
 
@@ -13,13 +14,13 @@ Cooking page at `/cooking` for consuming ingredients via recipes.
 
 Row 1 (`<Toolbar>`):
 ```
-[LocationSwitcher]  [N serving(s) cooked  flex-1]  [Cancel ×]  [Done ✓]  [⚙]
+[LocationSwitcher]  [N serving(s) cooked  flex-1]  [Cancel ×]  [Done ✓]  [Notes]  [⚙]
 ```
-- `⚙` (since 2026-12-06, owner request): a link to the recipe settings LIST, `/settings/household/recipes`, named `settings.recipes.manage` ("Manage recipes"; the page lists every recipe, so it links to the list, not one recipe). The same icon-only markup as the Pantry detail views' settings link. Every role sees it; the list is read-only for a household member. It is the LAST control of the row, after Cancel and Done (owner request, 2026-12-06), so Tab reaches it last. Back on the list (Go back on a phone, the sidebar Back on desktop) returns to Cooking (`backTarget`: Cooking is level 1, the list level 5). Tests: `cooking.test.tsx` (*recipe settings list from the Cooking top bar*); E2E `settings-link-back.spec.ts`
+- `⚙` (since 2026-12-06, owner request): a link to the recipe settings LIST, `/settings/household/recipes`, named `settings.recipes.manage` ("Manage recipes"; the page lists every recipe, so it links to the list, not one recipe). The same icon-only markup as the Pantry detail views' settings link. Its place and who sees it: design guide `patterns/list-toolbars.mdx`, *The settings button is always the right-most control*. Back on the list returns to Cooking (`backTarget`: Cooking is level 1, the list level 5). Tests: `cooking.test.tsx` (*recipe settings list from the Cooking top bar*); E2E `settings-link-back.spec.ts`
 - Count text (`N serving(s) cooked`) — always visible; shows 0 when nothing is checked; uses `flex-1` to push buttons right
-- **Cancel** (`destructive-ghost`, X icon) — visible only when something is checked; disappears entirely otherwise
-- **Done** (Check icon) — always visible; disabled when nothing is checked
-- Both are icon-only below `lg`, with their name in `aria-label`, and show the text from `lg` up (since 2026-12-05, the top bar rule; the cart page's pattern)
+- **Cancel** — visible only when something is checked and `canEditHere`
+- **Done** — visible when `canEditHere`; disabled when nothing is checked
+- Their look: design guide `components/button.mdx`, *Top bar actions on a phone* and *Top bar Cancel*
 
 Row 2 (`<CookingControlBar>`):
 ```
@@ -30,34 +31,33 @@ Row 2 (`<CookingControlBar>`):
 - **Expand/Collapse All** — toggles all recipe cards open/closed
 - **Search toggle** (`🔍`) — toggles the search input row
 
-The page header is `ListHeaderRows` (since 2026-12-05, toolbar line gaps follow-up): row 1, then for a location viewer the view-only note as `note` (one 1px line under it), then `CookingControlBar` as row 2, then one 1px line.
+The page header is `ListHeaderRows`: row 1, then for a location viewer the view-only note as `note`, then `CookingControlBar` as row 2. The lines between them: design guide `patterns/list-toolbars.mdx`, *Subrows* and *The note between row 1 and row 2*.
 
-Row 3 (search input, inside `CookingControlBar`, conditional; one 1px `SubrowLine` above it, no line of its own):
+Row 3 (search input, inside `CookingControlBar`, conditional; it draws its own `SubrowLine`):
 ```
 [search input ..................] [+ Create | × clear]
 ```
 - `+ Create` button (primary): shown when query is non-empty AND no exact recipe title match; opens `NewRecipeDialog` with the query as its initial name. After save the dialog navigates to `/settings/household/recipes/$id`
-- `× clear` button (neutral-ghost, icon): shown whenever query is non-empty (always alongside Create when both conditions apply)
-- The field is `SearchInput` (since 2026-12-10, design guide *Patterns › Search*). Pressing Escape clears query (keeps row open); pressing Enter with no exact match opens the same dialog. A key pressed while an IME composes is left to the IME: no dialog, no clear (since 2026-12-09), and the list does not filter on the half-composed text (since 2026-12-10). Typing writes `?q=` with `replace: true` (since 2026-12-10; before, each letter added a history entry)
+- The field is `SearchInput`. Escape, Enter, the × button, an input method and the browser history: design guide `patterns/search.mdx`, *The rules*. Enter with no exact match opens the same dialog
 
 **Search filtering:**
 - Recipe visible if title or any item name partially matches the query
 - Item name matches → recipe auto-expanded, only matching items shown (siblings hidden)
 - Title match only → recipe visible but NOT expanded
 - Matched substrings highlighted via `highlight()` helper (module-level, in `cooking.tsx`). Since 2026-12-10 it marks the range `searchMatchRange` gives, so a full-width or space-padded query marks the name's own characters
-- A search that finds no recipe and no item shows `SearchNoMatch` (since 2026-12-10; nothing before): the query, and **Clear the search**, which writes `q: ''` with `replace: true`
+- A search that finds no recipe and no item shows `SearchNoMatch` (design guide `patterns/search.mdx`, *When nothing matches*). **Clear the search** writes `q: ''` with `replace: true`
 
 **Recipe card layout:**
 ```
-Row 1: [checkbox] [recipe name →detail link] [chevron▼▶]    [− N +]
+Row 1: [checkbox] [recipe name →detail link] [Notes] [chevron]    [− N +]
 Row 2:            [N items, M selected, × S]
-Row 3:            [A / T here · N empty · N low stock]
+Row 3:            [A / T at {location} · N empty · N low stock]
 ```
 - **Checkbox** — tri-state (checked / indeterminate / unchecked), derived from `checkedItemIds`; clicking toggles all default items (items with `defaultAmount > 0`); if all items have `defaultAmount === 0`, falls back to toggling all items
 - **Chevron** — toggles expand/collapse of the item list; purely layout, no effect on check state. It has `aria-expanded` (since 2026-12-03, `docs/global/bugs/2026-12-03-bug-a11y-remaining-gaps.md`), and `aria-controls="recipe-items-{recipe.id}"` only while the item list is rendered (the list is not in the DOM when collapsed, and an id that points at nothing is not a valid reference)
 - **Serving stepper** (`− N +`) — absolutely positioned to the right of the card; visible when recipe is checked; min = 1
 - **Subtitle** (Row 2) — always visible; shows `N items`, `, M selected` when M > 0, and `, × S` when recipe is checked (even at S = 1)
-- **Stock status** (Row 3) — always visible; the `GroupCard` row-3 idiom (muted `·` separators, `text-status-error-foreground` for empty, `text-status-warning-foreground` for low stock). Clause 1 is availability, `A / T at this location` (`cooking.recipe.availableHere`), where `A = availableRecipeItems.length` and `T = recipe.items.length`. Clauses 2 and 3 are health over the **available** items only — `isEmptyStock` / `isLowStock` from `quantityUtils` (shared with the pantry group cards, see `components/CLAUDE.md`) — each rendered only when its count is non-zero. Computing health over the available subset is what keeps a not-stocked-here item out of the counts: its `ZERO_STOCK` join (`targetQuantity: 0`, no `isActive`) reads as inactive, so it is absent rather than reported as empty. The row carries `id="recipe-status-{recipe.id}"` and the row-1 checkbox references it via `aria-describedby`, so a screen reader announces *why* a disabled recipe is disabled (`0 / 2 at this location`) rather than just "checkbox, disabled" — the association a sighted user makes spatially. Neither axe nor Biome has a rule for this, so it must be kept wired by hand; the id must stay unique per recipe because the cards render in a list
+- **Stock status** (Row 3) — always visible; the `GroupCard` row-3 idiom (muted `·` separators, `text-status-error-foreground` for empty, `text-status-warning-foreground` for low stock). Clause 1 is availability, `A / T at {location}` (`cooking.recipe.availableHere`), where `A = availableRecipeItems.length` and `T = recipe.items.length`. Clauses 2 and 3 are health over the **available** items only — `isEmptyStock` / `isLowStock` from `quantityUtils` (shared with the pantry group cards, see `components/CLAUDE.md`) — each rendered only when its count is non-zero. Computing health over the available subset is what keeps a not-stocked-here item out of the counts: its `ZERO_STOCK` join (`targetQuantity: 0`, no `isActive`) reads as inactive, so it is absent rather than reported as empty. The row carries `id="recipe-status-{recipe.id}"` and the row-1 checkbox references it via `aria-describedby`, so a screen reader announces *why* a disabled recipe is disabled (`0 / 2 at My Home`) rather than just "checkbox, disabled" — the association a sighted user makes spatially. Neither axe nor Biome has a rule for this, so it must be kept wired by hand; the id must stay unique per recipe because the cards render in a list
 
 **Expand/collapse:** Layout only — does not affect check state or amounts. Items show as unchecked when first expanded (before the recipe checkbox is clicked). Expand/collapse state is preserved when Done or Cancel is confirmed — only session interaction state (servings, amounts, checked items) is reset.
 
@@ -67,11 +67,11 @@ Row 3:            [A / T here · N empty · N low stock]
 
 **Consumption calculation:** `totalByItemId[itemId] = servings × sessionAmounts[recipeId][itemId]` for each checked item with amount > 0, summed across all checked recipes.
 
-**Only consumable items (owner decision 2026-11-26).** Cooking is only for consumable items. The page reads every recipe through `cookingRecipe(recipe, nonConsumableItemIds(items))` (`lib/recipeConsumables.ts`), in ONE `useMemo` at the top of `CookingPage` (`allRecipes` is the raw list, `recipes` the filtered one). So a non-consumable item is never listed, never counted ("A / T at this location", empty, low stock, the sort by item count), never matched by search, and never sent to `consumeRecipes` (local or cloud). Since `feature/recipes-consumable-only` no write can make such a link and turning an item off deletes its links, so the filter is a safety net for old data; `consumeRecipes` refuses a non-consumable item in both modes (`NOT_CONSUMABLE`), and the Done dialog then shows `common.notConsumable`. A recipe whose only items are non-consumable reads "0 / 0 at this location", is disabled and sinks below the divider. `totalByItemId` also requires each item to be in the recipe's current filtered items, so an item that turns non-consumable while the page is open is not consumed even when it was already checked. Do not add a second filter for this rule elsewhere on the page. The pantry recipe group view (`RecipeGroupView`) and the recipe page (`RecipeDetailView`) read recipes through the same two helpers. Tests: the `non-consumable items` describe in `cooking.test.tsx`, one cloud test in `cooking.cloud.test.tsx` (the mutation payload), E2E in `e2e/tests/consumable-items.spec.ts`. Design: `docs/features/items/2026-11-26-non-consumable-amount-design.md`, *Cooking is only for consumable items*.
+**Only consumable items (owner decision 2026-11-26).** Cooking is only for consumable items. The page reads every recipe through `cookingRecipe(recipe, nonConsumableItemIds(items))` (`lib/recipeConsumables.ts`), in ONE `useMemo` at the top of `CookingPage` (`allRecipes` is the raw list, `recipes` the filtered one). So a non-consumable item is never listed, never counted ("A / T at {location}", empty, low stock, the sort by item count), never matched by search, and never sent to `consumeRecipes` (local or cloud). Since `feature/recipes-consumable-only` no write can make such a link and turning an item off deletes its links, so the filter is a safety net for old data; `consumeRecipes` refuses a non-consumable item in both modes (`NOT_CONSUMABLE`), and the Done dialog then shows `common.notConsumable`. A recipe whose only items are non-consumable reads "0 / 0 at {location}", is disabled and sinks below the divider. `totalByItemId` also requires each item to be in the recipe's current filtered items, so an item that turns non-consumable while the page is open is not consumed even when it was already checked. Do not add a second filter for this rule elsewhere on the page. The pantry recipe group view (`RecipeGroupView`) and the recipe page (`RecipeDetailView`) read recipes through the same two helpers. Tests: the `non-consumable items` describe in `cooking.test.tsx`, one cloud test in `cooking.cloud.test.tsx` (the mutation payload), E2E in `e2e/tests/consumable-items.spec.ts`. Design: `docs/features/items/2026-11-26-non-consumable-amount-design.md`, *Cooking is only for consumable items*.
 
-**Unavailable items (active-location scoping, PR D):** Cooking reads `useItems()` (the full catalog joined with active-location stock). A recipe item **not stocked in the active location** has `stockId === undefined` and is treated as **unavailable**: rendered greyed by `ItemCard` itself (`opacity-muted`, 0.8, on its header and content: a row not stocked here reads inactive, so it looks like an inactive Pantry card; since 2026-12-10 `cooking.tsx` adds no opacity of its own, before that it added `opacity-50` and the item showed at 0.4) with a "Not stocked at {location}" note (`cooking.recipe.unavailable`), its checkbox disabled (`ItemCard disabled`), excluded from the recipe checkbox's auto-check / tri-state, and excluded from `totalByItemId` so it is never consumed. The set of available item ids is `availableItemIds`; `isItemAvailable(itemId)` gates `handleToggleItem`, `getDefaultCheckedItems`, and the toggle-all logic.
+**Unavailable items (active-location scoping, PR D):** Cooking reads `useItems()` (the full catalog joined with active-location stock). A recipe item **not stocked in the active location** has `stockId === undefined` and is treated as **unavailable**: dimmed by `ItemCard` itself (design guide `tokens/colors.mdx`, *Dimmed cards*; `cooking.tsx` must add no opacity of its own, or the two multiply) with a "Not stocked at {location}" note (`cooking.recipe.unavailable`), its checkbox disabled (`ItemCard disabled`), excluded from the recipe checkbox's auto-check / tri-state, and excluded from `totalByItemId` so it is never consumed. The set of available item ids is `availableItemIds`; `isItemAvailable(itemId)` gates `handleToggleItem`, `getDefaultCheckedItems`, and the toggle-all logic.
 
-**Fully unavailable recipes are disabled.** When `availableRecipeItems.length === 0` (nothing in the recipe is stocked in the active location) the recipe `Checkbox` is `disabled` and the card's content (`CardContent`, not the `Card`: the background stays) is dimmed `opacity-muted` (0.8), the same way `ItemCard` dims an inactive item (owner rule 2026-12-10). Before this the checkbox looked enabled but was inert — `handleToggleRecipeCheckbox` computed an empty `effectiveItemIds` set and did nothing. The chevron and the name link stay live so the user can still open the recipe and see *why* it is unavailable, and the checkbox's `aria-describedby` gives non-visual users the same reason (see Row 3 above). A recipe with no items at all falls into the same branch, which is correct: it has nothing to consume either.
+**Fully unavailable recipes are disabled.** When `availableRecipeItems.length === 0` (nothing in the recipe is stocked in the active location) the recipe `Checkbox` is `disabled` and the card's content (`CardContent`, not the `Card`) has `opacity-muted` (design guide `tokens/colors.mdx`, *Dimmed cards*). Before this the checkbox looked enabled but was inert — `handleToggleRecipeCheckbox` computed an empty `effectiveItemIds` set and did nothing. The chevron and the name link stay live so the user can still open the recipe and see *why* it is unavailable, and the checkbox's `aria-describedby` gives non-visual users the same reason (see Row 3 above). A recipe with no items at all falls into the same branch, which is correct: it has nothing to consume either.
 
 **…and sink below a divider.** The recipe list is partitioned the same way the shopping vendor list is: recipes with something stocked here first, then a `ListSectionDivider` labelled `common.notStockedHere`, then the rest. Visibility/order and interactivity are **independent axes** — a sunk recipe is still `disabled`, still dimmed, and still carries its `aria-describedby` wiring; only its position changes. The partition runs after the sort as two `.filter` passes (order preserved within each section), in both data modes since PR 3b — see the cloud note below.
 
@@ -107,5 +107,5 @@ Row 3:            [A / T here · N empty · N low stock]
 **Files:**
 - `src/routes/cooking.tsx` — main page
 - `src/routes/cooking.test.tsx` — integration tests
-- `src/routes/cooking.stories.tsx` — Storybook stories (Default, WithRecipes, WithCheckedRecipe, WithExpandedRecipe, NonConsumableIgnored, WithActiveToolbar, WithSearch, SortByRecent, SortByCount, StockStatusHealthy, StockStatusPartial, StockStatusUnavailable, NotStockedHereSplit)
-- `src/components/recipe/CookingControlBar/index.tsx` — second-row toolbar component
+- `src/routes/cooking.stories.tsx` — Storybook stories (Default, WithRecipes, Offline, WithCheckedRecipe, WithExpandedRecipe, NonConsumableIgnored, WithActiveToolbar, WithSearch, SortByRecent, SortByCount, StockStatusHealthy, StockStatusPartial, StockStatusUnavailable, NotStockedHereSplit, MemberReadOnly)
+- `src/components/recipe/CookingControlBar/CookingControlBar.tsx` — second-row toolbar component

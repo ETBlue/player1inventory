@@ -1,9 +1,10 @@
 # Routes: Pantry, entity switcher, notes, list filters
 
 > Full reference for part of `apps/web/src/routes/CLAUDE.md`, which keeps only the rules and an
-> index. Moved here word for word on 2026-12-14. **Keep it current:** when you change what a
-> section describes, update it here. "Above" and "below" may point to a sibling file in this
-> folder.
+> index. Moved here on 2026-12-14. Design rules are in the design guide
+> (`apps/design/src/content/docs/`): link to them, do not repeat them. Guide paths below start
+> there. **Keep it current:** when you change what a section describes, update it here. "Above"
+> and "below" may point to a sibling file in this folder.
 
 ### Pantry Page (`/`)
 
@@ -24,29 +25,23 @@ The unfiled pseudo-cards split sink from hide:
 | `Unsorted` (shelf) | always renders — it is the only route to items on no shelf — and sinks below the divider |
 | `No vendor` / `Not added to recipe` | hidden when nothing is unfiled **anywhere**; rendered below the divider when unfiled items exist but none are stocked here |
 
-Telling those two cases apart needs the global catalog, which `useStockedItems()` cannot see — that is the **only** reason `VendorGroupView` and `RecipeGroupView` also run a `useItems()` query.
+Telling those two cases apart needs the global catalog, which `useStockedItems()` cannot see. So `usePantryVendorGroups` and `usePantryRecipeGroups` (`hooks/usePantryGroups.ts`, which build the lists of `VendorGroupView` and `RecipeGroupView`) also run a `useItems()` query. The recipe list needs it for one more thing: to leave out the items that are not consumable.
 
 **Select mode and bulk edit** (bulk edit items PR B, 2026-12-05; design
 `docs/features/items/2026-12-05-bulk-edit-items-design.md`). The Pantry list and the shelf,
 vendor and recipe detail views have a **Select** button, for a person with `canEditHere`
 (a household `member` who is a participant here too, owner answer O4). Select mode is page
-state: leaving the page, Cancel, Esc (bulk edit polish; an open dialog or menu, or search
-text, takes the Esc first), a save, a change of the active location, or losing
-`canEditHere` ends it. What can be picked: every item stocked here, the "Inactive here" rows
-included, and a pick that a later search or filter hides stays picked (O3). The **Select all
-shown** checkbox (under row 2 since 2026-12-05; a button in the bar before) picks or unpicks
-the shown main and "Inactive here" rows and shows checked, mixed or unchecked; the search
-tail is never picked (B4).
+state: leaving the page, a save, a change of the active location, or losing `canEditHere` ends
+it too. The bar, Cancel, Esc, and the **Select all shown** checkbox: design guide
+`patterns/list-toolbars.mdx`, *Select mode*. What can be picked: every item stocked here, the
+"Inactive here" rows included, and a pick that a later search or filter hides stays picked (O3).
+The search tail is never picked (B4).
 Edit opens `BulkEditDialog`; the "At {location}" fields write only at the active location,
-the other sections write the item for every location. Every one of the four lists has two
-toolbar rows at every width (`ListHeaderRows`; bulk edit polish, BP1 to BP3): row 1 is
-`LocationSwitcher` (phone), then the view toggle and Add (Pantry list) or Back, the title and
-the settings link (detail views); row 2 is `ItemListToolbar` with Select at its end. In
-Select mode the Select mode bar takes the place of row 1; row 2 stays. The Tab order
-follows the rows. See `components/CLAUDE.md`, *Select mode and
-bulk edit*, and `hooks/CLAUDE.md`, `usePantryBulkEdit`.
+the other sections write the item for every location. The two toolbar rows (`ListHeaderRows`) and
+what each holds: design guide `patterns/list-toolbars.mdx`, *The two rows*. See `components-pantry-shopping-shelf.md`, *Select mode and
+bulk edit*, and `hooks-location-stock.md`, `usePantryBulkEdit`.
 
-**On a phone the shelf, vendor and recipe views (with an `id`) have no bottom bar** (since 2026-12-05): they have a Back button in their top bar. `isFullscreenPage` reads the search params for this. The group lists (no `id`) and the flat list keep the bar. Desktop is unchanged. See `components/CLAUDE.md`, `Navigation`.
+**The shelf, vendor and recipe views (with an `id`) have no bottom bar on a phone**: design guide `patterns/back-navigation.mdx`, *A page with a Back button has no bottom bar on a phone*. `isFullscreenPage` reads the search params for this. See `components-app-shell.md`, `Navigation`.
 
 **URL search params** (validated by `validateSearch` on the route):
 - `?groupBy` — `'shelf'` | `'vendor'` | `'recipe'` — switches to group view; absent = flat list view
@@ -64,13 +59,14 @@ groupBy=recipe, id present → RecipeDetailView  (items in one recipe)
 ```
 
 **View preference persistence** (`src/lib/viewPreference.ts`):
-- `pantryView` key in localStorage — `'list'` | `'group'`; remembered across sessions
-- `pantryGroupBy` key in localStorage — `'shelf'` | `'vendor'` | `'recipe'`; last used group-by
+- `pantryViewPreference` key in localStorage — `'list'` | `'group'` (an old stored `'shelf'` reads as `'group'`); remembered across sessions
+- `pantry-group-by` key in localStorage — `'shelf'` | `'vendor'` | `'recipe'`; last used group-by
 - When switching from list → group: reads `getStoredGroupBy()` to restore last group-by
 - When switching group-by: writes `setStoredGroupBy(g)` before navigating
 
 **Toolbar controls (group views):**
 - `LocationSwitcher` — leading; global active-location selector. Mounted on every pantry view (group + detail + flat list) with `className="lg:hidden"` — at `lg+` the sidebar copy takes over
+- the notes button, before the "Manage X" button (see *Notes on Pantry, Shopping and Cooking* below)
 - `ViewToggle` — switches between list and group views
 - `GroupByToggle` — switches between shelf / vendor / recipe groupings (three icon buttons)
 - "Manage X" button — entity-specific label ("Manage shelves" / "Manage vendors" / "Manage recipes" via `settings.{shelves,vendors,recipes}.manage`) links to `/settings/household/shelves`, `/settings/household/vendors`, or `/settings/household/recipes` depending on current group-by. Icon-only on mobile (`hidden lg:inline` for the text)
@@ -91,7 +87,7 @@ groupBy=recipe, id present → RecipeDetailView  (items in one recipe)
 
 **Search grows a tail on the flat pantry and shelf detail too (unified item search, PR B — built on the same `useItemSearchTailWiring` hook the cart page uses; see `hooks/CLAUDE.md`).**
 
-- **`PantryListView` renders bucket 3 only.** `inGroupIds` is the FULL stocked-here set (`items`, from `useStockedItems()`) — every item the page could possibly render — so bucket 2 ("stocked here, absent from this page's list") is empty **by construction**, and the page passes neither `groupAction` nor `groupNote`. `hasTail` therefore only ever tracks bucket 3, and the empty-state guard is `sortedItems.length === 0 && !hasTail` — a search that used to look empty when nothing matched locally now shows what exists elsewhere. **`hasExactMatch` on the toolbar reads the GLOBAL catalog** (`hasExactGlobalMatch`), same #245 fix as the cart page. **It has three empty states, all translated**: `pantry.empty.*` for a pantry with no items at all, `SearchNoMatch` for a search that matched nothing (since 2026-12-10; `pantry.emptySearch.*` until then), and `pantry.emptyFiltered.*` for filters that exclude every item. The first is picked by `items.length === 0`; the other two are picked by `search.trim()`, inside the second arm of the ternary chain. **A search wins over filters**, because that is what the displayed list itself does: line 131 reads `search.trim() ? searchedItems : filteredItems`, so a live search makes the list ignore every tag / vendor / recipe filter, and while a search runs the search is the only thing that can have emptied the list. The `pantry.emptyFiltered.*` keys arrived 2026-10-15 (both strings were hardcoded English before that) and `pantry.emptySearch.*` on 2026-10-18 — until then the filter wording showed in both cases, telling a user who had applied no filter to adjust filters they never set. See `src/i18n/CLAUDE.md`.
+- **`PantryListView` renders bucket 3 only.** `inGroupIds` is the FULL stocked-here set (`items`, from `useStockedItems()`) — every item the page could possibly render — so bucket 2 ("stocked here, absent from this page's list") is empty **by construction**, and the page passes neither `groupAction` nor `groupNote`. `hasTail` therefore only ever tracks bucket 3, and the empty-state guard is `sortedItems.length === 0 && !hasTail` — a search that used to look empty when nothing matched locally now shows what exists elsewhere. **`hasExactMatch` on the toolbar reads the GLOBAL catalog** (`hasExactGlobalMatch`), same #245 fix as the cart page. **It has three empty states, all translated**: `pantry.empty.*` for a pantry with no items at all, `SearchNoMatch` for a search that matched nothing (since 2026-12-10; `pantry.emptySearch.*` until then), and `pantry.emptyFiltered.*` for filters that exclude every item. The first is picked by `items.length === 0`; the other two are picked by `search.trim()`, inside the second arm of the ternary chain. **A search wins over filters**, because the displayed list itself is `search.trim() ? searchedItems : filteredItems` (design guide `patterns/search.mdx`, *When nothing matches*). The `pantry.emptyFiltered.*` keys arrived 2026-10-15 (both strings were hardcoded English before that) and `pantry.emptySearch.*` on 2026-10-18 — until then the filter wording showed in both cases, telling a user who had applied no filter to adjust filters they never set. See `src/i18n/CLAUDE.md`.
 - **`ShelfDetailView` renders both sections, gated on the shelf's `type`.** `inGroupIds` is `inShelfItemIds` — the shelf's own already-location-scoped item set (unaffected by the delete of the old hand-rolled "Not in this shelf" block and its `outsideShelfSearchMatches` memo, which this tail replaces outright). Bucket 2's action depends on `shelf?.type`:
   | Shelf type | Bucket 2 | Why |
   | --- | --- | --- |
@@ -125,7 +121,7 @@ Both take `inGroupIds` from `inScopeItems` — the page's **pre-search**, locati
   | `?id=` set but no vendor carries it (deleted, or a hand-typed id — `validateSearch` in `routes/index.tsx` passes `id` through unchecked) | neither | the vendor's name is *in* the button label, and pressing it would append a nonexistent id. A still-loading `useVendors()` is **not** this case: the `<LoadingSpinner />` returns before any tail renders |
 - **`RecipeDetailView` is the only surface whose bucket-2 action mutates the GROUP, not the item.** Recipe membership lives on `Recipe.items: RecipeItem[]` (`packages/types`), so `t('items.searchTail.addToRecipe')` appends `{ itemId, defaultAmount: item.consumeAmount || 1 }` and writes the whole array back through `useUpdateRecipe` — the same shape `settings/household/recipes/$id/items.tsx` uses. **`|| 1`, never `?? 1`:** an item may legitimately carry `consumeAmount: 0`, and `defaultAmount: 0` means "optional, unchecked" in cooking, so `?? 1` would add an ingredient that silently does nothing. The test that pins this uses a `consumeAmount: 0` fixture — with `consumeAmount: 1` the two operators are indistinguishable and the assertion would be vacuous. The unsorted ("Not added to recipe") and unresolved-`?id=` cases mirror the vendor table above, with `t('items.searchTail.inRecipes')` (`capitalize` — recipe names *are* subject to the title-case convention, unlike vendor names) as the note.
 - **The `isUnsorted` ruling: a `groupNote`, not silence.** The design's action table never covered these pseudo-groups. Passing *neither* was the other option — and it is what PR B chose for `system` shelves and the `unsorted` pseudo-shelf, where its own review flagged it as contradicting the feature's rationale: `ItemSearchTail` hides bucket 2 entirely when given neither, so those rows **silently vanish** and the page explains nothing. PR C therefore reuses the note shape the no-vendor cart already settled on rather than replicating that wart. Closing the same gap on `ShelfDetailView`'s `system` / `unsorted` branches is explicitly **not** PR C's — it is PR B's leftover, and PR D already touches that file.
-- **Neither view passes `sortTail`,** so the tail stays name-ordered while the page's own list obeys the user's sort — the identical, deliberate gap `ShelfDetailView` documents: `useItemSortData` is keyed over `allItems` (stocked-here only), so a bucket-3 row would sort against an absent map entry. Widening that sort-data source is now a three-surface debt and should be its own change.
+- **Both views pass `sortTail`, like `PantryListView` and `ShelfDetailView`,** so the tail follows the page's own sort. **Known limit:** `useItemSortData` is keyed over `allItems` (stocked-here only), so a bucket-3 row has no entry in the sort maps. Under `stock`, `purchased` and `expiring` those rows compare equal and keep the tail's name order; only `name` reorders them. Widening the sort data is left out on purpose (see the comment above `useItemSearchTailWiring` in `ShelfDetailView.tsx`).
 - **Neither view has create-from-search,** so neither destructures `hasExactGlobalMatch` — the #245 fix has no purchase on a toolbar that offers no create button. Both destructure `{ tailProps }` alone.
 - **The empty state is gated `!hasTail && <post-search list>.length === 0`**, using the `hasTail` the wiring hook returns. These views render a flat sequence of sibling `&&` expressions inside one `<div className="flex flex-col gap-px">`, not a ternary chain, so PR B's short-circuit bug shape cannot occur here — the *additive* risk does: an ungated empty state would render "No items" **beside** the tail instead of yielding to it, which is exactly what `!hasTail` prevents. All five tail surfaces now use this same **guard** (`PantryListView`, `shopping/$vendorId`, and these three) **and**, since issue #267, the same two-message shape: the guard reads the **post**-search list and a nested ternary picks the message off the **pre**-search list. See the next paragraph for the history.
 
@@ -161,7 +157,7 @@ Design `docs/global/navigation/2026-12-05-entity-switcher-design.md`; design gui
 | a Pantry shelf, vendor or recipe view | the Pantry group list at the ACTIVE location (`usePantry…Groups().entries`), with the unsorted pseudo-group where that list shows it | `navigate({ to: '/', search: { groupBy, id }, replace: true })`. `routes/index.tsx` keys each detail view by its id, so Select mode, its picks and open dialogs start clean; search and filters are URL params and are dropped |
 | a cart | the Shopping list Back goes to, in its sort (`useShoppingCartList` with `shoppingListSortForBack`; with no such list, most recent first), with "No vendor" where the list shows it | `navigate({ to: '/shopping/$vendorId', params, replace: true })`. `VendorCartRoute` keys `VendorCart` by the vendor id |
 
-A switch REPLACES the history entry. The tracker then replaces the last entry (rule R6 on `/`, R4 on a cart), so the cart's Back (`backTarget`) and the browser's Back still go to the list. The Pantry views' **Go back** is a fixed link anyway. A location viewer or a household member may switch: it is navigation.
+What a switch keeps, where Back goes after it, and who may switch: design guide `patterns/entity-switcher.mdx`, *The rules*. In code the tracker replaces the last entry (rule R6 on `/`, R4 on a cart), so the cart's Back (`backTarget`) and the browser's Back still go to the list. The Pantry views' **Go back** is a fixed link.
 
 ### Notes on Pantry, Shopping and Cooking (notes plan PR 7)
 
@@ -181,14 +177,11 @@ the panel.
 | Cooking | location | row 1, before the settings link | `overlay` slot; the viewer's note stays in `note` |
 | Cooking recipe card | `recipe:<id>` | the card header, before the chevron (`NotesPlaces`, a render prop, because the cards are a list) | BELOW the card, full width, in the list (`placement: 'inline'`), so it pushes the items and the next recipes down; the items stay collapsed |
 
-- **Top bar panels cover, list panels push** (follow-ups after #570, owner 2026-12-09;
-  design guide *Patterns › Notes*, *Where the panel opens*). Every panel opened from a top
-  bar (all rows above but the last) is `NotesPanel placement="overlay"`: it lies over the
-  page under row 1 with no height limit of its own (it stops at the bottom of `<main>` and
-  scrolls), the page behind is dimmed and `inert`, and a click on the dimmed part closes
-  it. The notes button toggles; the panel has no close button and no heading row. The
-  Cooking recipe card's panel is `inline`.
-- **Headings name the location** ("Note for Costco at My Home"), never "here".
+- **Where the panel opens:** design guide `patterns/notes.mdx`, *Where the panel opens*. In
+  code every panel opened from a top bar (all rows above but the last) is
+  `NotesPanel placement="overlay"`, and the Cooking recipe card's panel is `inline`.
+- **Headings** name the location: design guide `patterns/notes.mdx`, *The notes panel*
+  (`NoteHeading`).
 - **The vendor, shelf and recipe Settings pages show the same notes** in a **Notes** tab,
   at every location the person has a role at (since 2026-12-12; L4 narrowed). See
   `settings/CLAUDE.md`, *The Notes tab*.
@@ -200,19 +193,14 @@ the panel.
   (`useNotedTargets`). A note of another location never marks a card here (T17).
 - **Descriptions and links in the panel** (notes descriptions PR B, design
   `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, P1 to P12; this
-  reverses notes decision D9). Each `NotesPlace` takes an optional `about` (`aboutOf(row,
-  name)`, `lib/noteAbout.ts`). **The order** (owner, 2026-12-12, design 4.4): every note
-  card first (the location note, then the vendor, shelf or recipe note; the cart note is
-  the vendor note), then ONE full-width separator (only when notes and descriptions both
-  show), then one `NoteAbout` block per place in the same order: a heading "About {name}",
-  the text folded at 3 lines with Show more, and a vendor's links as real links
-  (`LinkList`). A viewer with no note sees only the descriptions, with no separator. Every top bar panel gets its location place from
+  reverses notes decision D9). The order, the fold and the line between notes and
+  descriptions: design guide `patterns/notes.mdx`, *The notes panel*. Each `NotesPlace` takes
+  an optional `about` (`aboutOf(row, name)`, `lib/noteAbout.ts`), shown by one `NoteAbout`
+  block per place (a vendor's links through `LinkList`). Every top bar panel gets its location place from
   `useLocationNotesPlace()`, which carries the ACTIVE location's description. The cart page
   and the Pantry vendor view pass the vendor (description and links), the shelf and recipe
   views their row, the Cooking card its recipe. The "none" groups (`vendor:none`,
-  `shelf:none`, `recipe:none`) pass nothing (P4). Pantry, Shopping and Cooking still show
-  no description OUTSIDE the panel (list, group and cart cards are unchanged), and the
-  checkout confirm shows the cart note only (P12).
+  `shelf:none`, `recipe:none`) pass nothing (P4).
 - **Who**: `useActiveLocationRights().canEditHere` writes; a viewer reads and sees the
   button when a note OR a description or link shows (`hasAbout`, P7). The panel says
   `notes.readOnly` only for a KNOWN viewer (`isViewerHere`) and only when a note shows
@@ -222,7 +210,8 @@ the panel.
   app's own move off a lost or deleted location does not ask. The panel
   remembers the location it was opened at (`openAt`), is keyed by it, and every save is
   bound to it, so a draft typed at Home is never saved at Cabin.
-- **An unsaved draft asks first** (gap G4, since 2026-12-12). `useNotesPanel` keeps the
+- **An unsaved draft asks first** (gap G4, since 2026-12-12; design guide `patterns/notes.mdx`,
+  *Where the panel opens*). `useNotesPanel` keeps the
   cards whose draft differs from the saved note (`NotesPanel`'s `onDirtyChange`). Closing
   the panel (the button, Escape, the backdrop) then opens `NoteDraftGuard`'s dialog
   instead; a route change or a page close is blocked while the panel holds a draft. The
@@ -233,27 +222,24 @@ the panel.
   every switcher is covered (both `LocationSwitcher` variants, and the import's "switch to
   the new location"). Cancel keeps the location and the draft; Discard switches. The
   provider's fallback (a lost or deleted location, a data mode change) never asks.
-- **Empty and filled** (owner request 2026-12-10): `NotesButton` shows an outline
-  `StickyNote` and adds "empty" to its name (`notes.buttonEmpty`, `notes.buttonForEmpty`)
-  when `hasNote` is false, and a filled one (`fill-current`) when a note shows in its
-  panel. `data-note-state` is `empty` or `filled`. A description or a link alone keeps the
-  icon empty and adds no dot (owner, Q4 of 2026-12-12). `NoteMark` is always the filled icon;
-  a card with no note has no mark. The "new" dot is a separate mark on the corner. Design
-  guide *Patterns › Notes*.
+- **Empty and filled:** what the icon and the name say is in the design guide
+  `patterns/notes.mdx`, *The notes button* and *The card mark*. In code: `NotesButton` takes
+  `hasNote`, uses `notes.buttonEmpty` / `notes.buttonForEmpty` when it is false, and sets
+  `data-note-state` to `empty` or `filled`.
 - **The dot**: `lib/noteSeen.ts` (`notes-seen` in `localStorage`, per device). A note is
   new when its `updatedAt` differs from the stored one and it is not `updatedBy.isMe`.
   Opening the panel marks the shown notes seen (also a note that changes while open); a
   save marks the saved note seen. Local notes have no author, so only an imported note
   can show the dot there.
-- **The checkout confirm** shows the cart note and **Clear the note**, unchecked each time
-  it opens. Ticking keeps the `updatedAt` of the note shown then, and `checkout` gets it as
-  `clearNoteUpdatedAt` (L11). When another person changes or clears the note while the
-  dialog is open, the box unticks itself, so their note is never cleared by surprise.
+- **The checkout confirm** (design guide `patterns/notes.mdx`, *The checkout confirm*): ticking
+  **Clear the note** keeps the `updatedAt` of the note shown then, and `checkout` gets it as
+  `clearNoteUpdatedAt` (L11).
 - **Delete confirms** (Settings › Locations, Vendors, Recipes, Shelves, and the vendor,
   recipe and shelf pages) add `notes.deletedToo` when the delete removes a note, at ANY
   location (`NotesDeletedToo` inside the dialog, `useNotesDeletedWith`; in cloud the server
   counts, so a note at a location this device never opened counts too, gap G7 closed
-  2026-12-09). The line can appear a moment after the dialog opens; Delete is never blocked.
+  2026-12-09; design guide `patterns/notes.mdx`, *Delete confirms*). The line can appear a
+  moment after the dialog opens; Delete is never blocked.
   `VendorCard`, `RecipeCard` and `LocationList` take it as a `deleteNote` slot.
 - Tests: `components/pantry/pantryNotes.test.tsx`, `routes/shopping/notes.test.tsx`,
   `routes/shopping/$vendorId.checkout.test.tsx` (*the cart note*), `routes/cooking.notes.test.tsx`,
@@ -299,10 +285,10 @@ Dexie id order and are now in name order. See
 `docs/features/pantry/2026-11-30-bug-pantry-scroll-jumps-on-refetch.md`.
 
 **The exact match that hides Create** reads every name too (`rowNameEquals`): typing "Milk"
-in a TW app hides Create when 牛奶 holds `en: 'Milk'`. A row found by its other name still
-shows its shown name (decision D4: no hint).
+in a TW app hides Create when 牛奶 holds `en: 'Milk'`. What a search finds and shows: design
+guide `patterns/search.mdx`, *The rules*.
 
-**Shopping page exception:** The vendor single-select (dropdown in toolbar) is a pre-scope applied to `filteredItems` only. Branch A (search) always runs against all items regardless of the selected vendor.
+**Cart page (`shopping/$vendorId`):** both branches start from `vendorScopedItems` (the items of this vendor that are stocked here), not from all items. So there is no `filterItemsByVendors` step, and the page has no vendor dropdown in the toolbar.
 
 **ItemCard active filter badges:** `ItemCard` accepts `activeVendorIds?: string[]`, `activeRecipeIds?: string[]`, and `activeTagIds?: string[]`. When a badge's ID is in the active set, it renders highlighted. All item list pages that show tags (pantry, tag/vendor/recipe items tabs) pass all three props derived from `selectedVendorIds`, `selectedRecipeIds`, and `Object.values(filterState).flat()`.
 

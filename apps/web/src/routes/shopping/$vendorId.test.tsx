@@ -435,7 +435,8 @@ describe('Vendor cart page', () => {
     // `{ id, lastPurchasedAt? }` (packages/types/src/index.ts:149). Neither a
     // `lastVisitedAt` field nor an `updateCartLastVisited` mutation exists
     // anywhere in `apps/web/src`, `apps/server/src` or `packages/types`
-    // (src/routes/CLAUDE.md:257 records the removal), so no code can write the
+    // (docs/global/code-reference/routes-shopping.md, "No visit is stored for a
+    // cart", records the removal), so no code can write the
     // key. The only thing changed here is HOW the key is read: the stored keys
     // of the row, instead of a cast to `Record<string, unknown>`.
     const cart = await db.shoppingCarts.get(
