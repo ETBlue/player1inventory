@@ -79,7 +79,7 @@ tokens** (`apps/web/src/design-tokens/CLAUDE.md`; guarded in
 
 ## Cart description
 
-Added by the cart description plan, PR 1 (server) and PR 2 (web data; no UI yet). Design:
+Added by the cart description plan, PR 1 (server), PR 2 (web data) and PR 3 (web UI, see *The web UI* below). Design:
 `docs/global/notes/2026-12-14-cart-description-design.md`. Plan:
 `docs/global/notes/2026-12-14-cart-description-plan.md`. A cart (one vendor at one location)
 has its own long-lasting `description` (the branch and its address) and `links`. They are
@@ -146,3 +146,54 @@ columns of `Cart` (`description TEXT`, `links JSONB NOT NULL DEFAULT '[]'`, migr
   `operations.cartDescription.test.ts`, `useCartDescription.test.tsx`,
   `useCartDescription.cloud.test.tsx`, `usePermissions.test.tsx`; cloud E2E in
   `e2e/tests/links-api.spec.ts` and `e2e/tests/settings/import-strategies.spec.ts` (`replace`).
+
+### The web UI (plan PR 3)
+
+Two places show the description. Only one edits it. Design: `2026-12-14-cart-description-design.md`,
+6.2, 6.3 and 6.5.
+
+- **The cart panel on Shopping** (`routes/shopping/$vendorId.tsx`). The notes panel shows two
+  "About" blocks: the vendor's ("About Costco"), then the cart's ("About Costco at My Home"), for
+  the ACTIVE location. `about` takes one block or a list (`aboutBlocks`, `lib/noteAbout.ts`); each
+  block has its own React key. The "No vendor" cart has no block. The block does NOT fill the notes
+  icon: only a note does (`hasNote`). A viewer sees the button when only the cart has a
+  description. The checkout confirm never shows it, and checkout never clears it.
+- **The vendor Notes tab** (`TargetNotesList`, vendor target only). Under each location's note a row
+  has the cart block (`CartDescriptionBlock`): the text and links, headed "About Costco at My Home"
+  (the `NoteAbout` look), with **Edit** when the person may edit and the text exists, or **Add a
+  description** (heading "Description of Costco at My Home") when it does not. A row shows when it
+  has a note, or a description, or the person may edit either. A shelf or recipe row reads no carts.
+- **Who may edit:** `canEditCartDescription(location.id)` (`usePermissions`, the web copy of the
+  server rule).
+- **When Edit and Add show.** Only when `useCartsOfVendor(...).answer` is `'answered'`. `answer`
+  is `'waiting'`, `'answered'` or `'failed'`. `isLoading` is not enough: in cloud mode it is
+  `false` as soon as saved cache rows show, and after an app update that cache can read "no
+  description" for a cart that has one (`apollo/cloudCache.ts`). A draft that starts over a text the
+  person never saw could overwrite it. The rule is ONE shared hook, `useServerAnswered`
+  (`hooks/useServerAnswered.ts`), also used by `useLocations`: a `ready` status counts only right
+  after `loading` or `refetch`. After a failed first read, another answer that writes one `Cart`
+  row makes Apollo report `ready` with the saved rows and no error; that must not count. Local mode
+  answers when Dexie answers. After `failed`, the row shows "Could not load the description of
+  Costco at My Home." (the note still shows) and no button.
+- **Two drafts per row.** The draft keys are `note:<location id>` and `cart:<location id>`. Each
+  reports to the list's draft guard, so clearing one does not forget the other. The location name
+  is listed once in the leave dialog.
+- **The leave dialog** (`NoteDraftGuard`, prop `kind`: `notes` or `changes`). Only the vendor route
+  passes `kind`. If any unsaved draft is a description the dialog says "Unsaved changes" and "Your
+  changes at {{location}} are not saved. If you leave, they are lost." (`unsavedChangesOne` and
+  `unsavedChangesMany` for several locations). Drafts that are only notes keep "Unsaved note".
+- **The editor** (`CartDescriptionEditor`) only edits a draft. It starts from the values at the
+  moment it opens and does not read later props, so a live update cannot reset the text. **Save
+  sends only the fields that changed** (the description, the links, or both), so a save of one never
+  sends the other. "Changed" compares the stored form: a space at the end or an empty link row is
+  no change, a broken link is a change (leaving asks first). Save is off over 1000 characters or
+  with a broken link. Nothing changed: Save just closes.
+- **i18n.** `notes.cartAbout`, `settings.notes.cartDescription`, `addCartDescription`,
+  `addCartDescriptionFor` (the name of the Add button), `editCartDescription`, `cartLoadError`, and
+  the two `notes.unsavedChanges*` keys, in EN and TW.
+- **Known gaps** (design section 9): the last save wins when two people edit one description;
+  the delete confirm of a vendor or a location does not say that cart descriptions go too
+  (`NotesDeletedToo` counts notes only); offline in cloud mode the text shows but cannot be edited.
+- Tests: `TargetNotesList.cart.test.tsx`, `TargetNotesList.cart.cloud.test.tsx`,
+  `CartDescriptionEditor.test.tsx`, `useNotesPanel.test.tsx`, `routes/shopping/notes.test.tsx`,
+  `$vendorId.checkout.test.tsx`; E2E `e2e/tests/cart-description.spec.ts` (`local` and `cloud`).

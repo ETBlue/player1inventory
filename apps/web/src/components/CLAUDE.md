@@ -386,4 +386,5 @@ Reference: [components-notes.md](../../../../docs/global/code-reference/componen
 | `NoteMark` | the small icon of a card that has a note |
 | `NoteDraftGuard` | asks before an unsaved draft is lost. Keep `shouldBlockFn` a module constant |
 | `TargetNotesList` | the Notes tab in Settings. It reads each row's OWN location, never the active one |
+| `CartDescriptionEditor` | the draft editor of one cart's description and links (Notes tab of a vendor). It sends only changed fields |
 | `NotesDeletedToo` | "Its notes are deleted too." Put it INSIDE the confirm's description |

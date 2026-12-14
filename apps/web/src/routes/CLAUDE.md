@@ -152,6 +152,9 @@ One **active location** scopes every page with stock. It comes from `useActiveLo
 - Checkout sends `clearNoteUpdatedAt`, the time of the note shown when the box was ticked, so a
   newer note is not cleared.
 - The "new" dot is stored in `notes-seen` (`lib/noteSeen.ts`), per device.
+- On the cart page `about` is a list: the vendor's block, then the cart's own description
+  (`aboutOf(cart, t('notes.cartAbout', …))`). It never fills the icon. Detail: the notes as-built doc,
+  *Cart description*.
 
 ### Item List Filter Pipeline
 

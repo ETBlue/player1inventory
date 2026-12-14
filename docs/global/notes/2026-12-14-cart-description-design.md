@@ -341,11 +341,14 @@ change.
 Only for `target.kind === 'vendor'`. Each location row shows, under that location's note:
 
 - the **cart description** block: the text and links, read only (the `NoteAbout` look),
-  headed "Costco at Home";
+  headed "About Costco at Home" (as built: the `NoteAbout` heading with the name "Costco at Home");
 - an **Edit** button when `canEditCartDescription(location.id)`; it opens an editor with
   `DescriptionField` and `LinksField` (entity `cart`), Save and Cancel. Save is off over 1000
   characters or with a broken link, like the vendor Info tab;
 - **Add a description** when the row has none and the person may edit.
+- **As built:** Edit and Add show only after the server has answered the read of the carts
+  (`useCartsOfVendor().answer`), and after a failed read the row says "Could not load the
+  description of ...". Detail: the notes as-built doc, *Cart description*.
 - An unsaved description draft joins the same draft list (`useUnsavedDrafts`,
   `NoteDraftGuard`, gap G4), so leaving the tab asks first.
 
@@ -376,6 +379,12 @@ New keys (final wording in the PR, both files):
 | `settings.notes.cartDescription` | `Description of {{vendor}} at {{location}}` | `{{vendor}}在{{location}}的說明` |
 | `settings.notes.addCartDescription` | `Add a description` | `新增說明` |
 | `settings.notes.editCartDescription` | `Edit the description of {{vendor}} at {{location}}` | `編輯{{vendor}}在{{location}}的說明` |
+
+As built, two more keys under `settings.notes`: `addCartDescriptionFor` (the name of the Add
+button, with vendor and location) and `cartLoadError`. The leave dialog got `notes.unsavedChangesOne`
+and `notes.unsavedChangesMany` ("Your changes at {{location}} are not saved. If you leave, they are
+lost."), and `NoteDraftGuard` the prop `kind`: with a description draft it uses the title "Unsaved
+changes" (`common.unsavedTitle`) and these texts. Notes-only drafts keep the old texts.
 
 ## 7. Releases
 
@@ -410,3 +419,6 @@ The owner answered on 2026-12-14: "Q1: no, Q2: yes, Q3: no, Q4: as your proposal
 | R3 | A manager with no location role cannot see that location's row on the Notes tab (6.3) | Q5 |
 | R4 | The local import's `bulkPut` replaces whole cart rows (6.4) | plan task 2.4 merges the stored fields first; a test with an old file |
 | G1 | The existing address notes stay notes until the owner moves them (C6) | by hand |
+| G2 | Two people edit the same description: the last save wins, with no warning (as for a vendor's description). The server has no `updatedAt` check for it (PR 3, ruling R9) | known gap |
+| G3 | The delete confirm of a vendor or a location does not say that cart descriptions go too: `NotesDeletedToo` counts notes only, and both deletes remove the carts | known gap; the owner will be asked |
+| G4 | Offline in cloud mode the saved text shows, but it cannot be edited (Edit and Add wait for a server answer, ruling R6). A save would fail offline anyway | known gap |

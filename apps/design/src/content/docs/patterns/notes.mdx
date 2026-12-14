@@ -171,3 +171,20 @@ that row at **every location the person has a role at**, one card per location. 
   Save in this dialog: each note has its own Save.
 - The "none" groups (No vendor, Unsorted, Not added to recipe) have no Settings page, so
   their notes show on Pantry and Shopping only.
+
+## The cart description
+
+A shop has branches, and each branch has an address. The description of **one vendor at one
+location** (the cart) holds that: a short text and links, for example which Costco to use and
+where it is. Design: `docs/global/notes/2026-12-14-cart-description-design.md`.
+
+- **It is not a note.** It lasts. It has no "new" dot, never fills the notes icon, is not in the
+  checkout confirm, and checkout never clears it.
+- **On Shopping** it shows in the notes panel of the cart, right after the vendor's own
+  description, under the heading "About Costco at My Home". The "No vendor" cart has none.
+- **It is edited on the vendor's Notes tab only**, under that location's note, with **Edit** (or
+  **Add a description** when there is none). A location organizer can edit it, and so can a
+  household manager who has a role at that location. Everyone else with a role at the location
+  can read it.
+- Leaving with an unsaved description asks first. The dialog says "Unsaved changes", because it
+  may hold a description and not a note.
