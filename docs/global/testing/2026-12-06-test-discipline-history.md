@@ -712,3 +712,88 @@ Two shapes, one source of truth: `WCAG_AA_TAGS` feeds both `AXE_RUN_OPTIONS` (a 
 run the same rule set as the other 63; before this fix they also ran axe's defaults, so all
 65 agreed by accident.
 
+## Proving a test works: root `CLAUDE.md` text of 2026-12-14
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made
+> shorter. The rules stay in the root `CLAUDE.md` in short form. This is the newest full text; the sections above are older.
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+> **Full text:** `docs/global/testing/2026-12-06-test-discipline-history.md` — the measured
+> mutations, the incidents behind each rule, the tables of what each shared Prisma fake
+> models, and the history of which spec files run in the `cloud` project.
+
+A green test proves the test passes. It does **not** prove the test would catch a
+regression. Before claiming a behaviour is covered:
+
+1. Delete or invert that behaviour in the **source**
+2. Re-run the test — it must go **RED**
+3. Restore, and confirm green again
+
+If the test stays green, the test is wrong, not the mutation. Fix the test. **Report which
+mutations you ran and that each went red.** "I added tests" and "I verified these tests fail
+without the behaviour" are different claims; only the second one means anything.
+
+**Rules:**
+
+- **The failure is almost always the fixture.** Every location-scoped test needs a fixture
+  stocked only at *another* location (see the `stockId` trap in
+  `apps/web/src/lib/quantityUtils.ts`). A strategy that deletes needs something to delete:
+  do not test it against an empty destination.
+- **An absence or a zero count can be satisfied by the loading state.** Assert something
+  PRESENT first, then the absence, or read the state back from the backend
+  (`e2e/helpers/stockReadback.ts`). No fixed `page.waitForTimeout`.
+- **Prefer a locator that still resolves when the behaviour is broken**, so the assertion
+  fails on the value, not as a locator timeout.
+- **`expect(plainValue)` has no auto-retry, and a click resolves before its write commits.**
+  Use `expect.poll` for a backend readback that follows a click.
+- **Name the specific branch you mutate.** The branches of one transaction are not
+  interchangeable; check the other branches are reached at all.
+- **Negative controls legitimately stay green.** Name them as such; do not count them as
+  coverage.
+- **"The item eventually lands" does not pin the path it took.** Assert the mechanism.
+- **Watch for predicates that cannot tell rows apart** (for example, rows not stocked here
+  tie under `stock` / `purchased` / `expiring` sorting).
+- **Never undo a mutation with `git checkout -- <file>` while the branch has uncommitted
+  work** (it restores `HEAD` and throws away your edits). Copy the green file aside first and
+  restore from the copy, or commit first. `git stash` does not work either.
+- **`vi.clearAllMocks()` leaves a queued `mockImplementationOnce` in place.** Use
+  `vi.resetAllMocks()` in any file whose helpers queue a `…Once` stub, unless the file arms a
+  `mockReturnValue` / `mockResolvedValue` at module scope.
+- **A per-file `vi.mock('@/generated/graphql', …)` REPLACES the factory in
+  `src/test/setup.ts`; it does not layer on it.** Before trusting a stub in `setup.ts`, make
+  it throw and run the suite.
+- **Write test doubles to model the constraint, not the happy path.** Apply `where` key by
+  key (`where.x === undefined || row.x === where.x`), throw on a `where` key the fake does not
+  know, honour `data.id` and raise `P2002` on a taken key, keep `upsert`'s `create` and
+  `update` apart, and return a COPY of the stored row.
+- **Use the shared fakes in `apps/server/src/test/`; do not write a per-model double beside
+  them:** `ownedRowFake` (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`, `InventoryLog`,
+  `Shelf`), `cartFake` (`Cart`, `CartItem`), `stockFake`, `inventoryLogFake`,
+  `shoppingFake`, `householdFake`, `userFake`. An `update` payload applies a key when
+  `value !== undefined` (Prisma's rule).
+- **`runInTransaction` (`src/test/stockFake.ts`) models only the interactive-callback form
+  `$transaction(async (tx) => …)`.** The array form throws on purpose. Import it; never
+  write a second copy.
+- **No unit test runs the resolvers against real SQL.** Cloud E2E does, but only for the
+  spec files in `CLOUD_SPECS` (`e2e/playwright.config.ts`). A resolver no cloud spec
+  reaches has never touched SQL; a manual smoke test is owed for anything transactional.
+  Count the list rather than quote it:
+
+```bash
+awk '/^const CLOUD_SPECS = \[/,/^\]/' e2e/playwright.config.ts \
+  | grep -c "spec\.ts'"                                 # the cloud list
+find e2e/tests -name '*.spec.ts' | wc -l              # every spec file
+```
+
+- The 3 files outside the cloud list are `a11y.spec.ts`, `pwa-offline.spec.ts` and
+  `settings/import-export-local.spec.ts`. `onboarding.spec.ts` joined the list in catalog
+  templates plan PR T2 (issue #347): onboarding now runs "Add from template", which writes
+  through the bulk imports in cloud, and the spec reads every write back from the backend.
+- Two people in one cloud household: `addHouseholdMember` (`e2e/helpers/cloudUsers.ts`),
+  called BEFORE the member sends any request (else 409). Two browsers:
+  `newUserContext(browser, userId)` (`e2e/helpers/userContext.ts`). GraphQL as another user:
+  `makeGql(request, userId)`.
+
+**Why this is a rule here:** a vacuous test is worse than no test — it is a no-test that
+reports as covered, so nobody looks there again.

@@ -406,3 +406,155 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 >
 > **Deploying it needs two steps outside the code:** set `CLERK_WEBHOOK_SIGNING_SECRET` on the server, and add the endpoint in the Clerk dashboard with the events `user.created`, `user.updated` and `user.deleted`. Until the secret is set, the webhook answers 500. Until the endpoint is added, Clerk sends nothing. In both cases the safety net still creates every row on the user's next request.
 
+## Authorization: root `CLAUDE.md` text of 2026-12-14
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made
+> shorter. The rules stay in the root `CLAUDE.md` in short form. This is the newest full text; the sections above are older.
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+> **Full text:** `docs/global/permissions/2026-12-06-households-as-built.md` — what each
+> households phase (H3a to H7b) added, every helper in detail, the counts after each phase,
+> the import guard tables and the history. Design:
+> `docs/global/permissions/2026-10-04-households-design.md`. Deploy runbooks:
+> `docs/global/backend/`.
+
+All households phases (H3a, H3b, H3c-1, H3c-2, H4, H5a, H5b, H5c, H6a, H6b, H7a, H7b) are
+deployed to production (2026-11-23, release #403, merge `16929909`).
+
+| Role ladder | Names, weakest first | Governs |
+|---|---|---|
+| `HouseholdRole` (Prisma enum) | `member`, `manager`, `owner` | the catalog, the household and its locations list |
+| `LocationRole` (Prisma enum) | `viewer`, `participant`, `organizer` | one location's stock, carts and logs |
+
+**Rules for every server change:**
+
+- **Every authorization check goes through a helper in `apps/server/src/lib/authz.ts`.**
+  Never write `row.userId === ctx.userId` or `row.householdId === …` as a check. It denies a
+  legitimate `member` of a shared location. A `where` filter on a read is fine. Local mode
+  (`apps/web/src/db/`) is single-user and has no role checks.
+- The main helpers: `requireHousehold`, `requireHouseholdRole`, `requireCatalogRole`,
+  `requireLocationRole`, `locationIdsWithRole`, `locationRoleOf`, `roleAtLeast`,
+  `requireLocationInHousehold`, `requireLocationItems`, `requireCatalogIds`,
+  `requireOwnRowOrUnclaimed`. What each does: the as-built doc, first table.
+- For a read across locations use `locationIdsWithRole(ctx, role?, { householdId }?)`.
+  Never write a new membership query.
+- A location role counts only while the matching `HouseholdMember` row exists (decision
+  H18). A deleted account (`User.deletedAt`) does not count as an organizer and is not
+  listed (T61). `roleOfPerson` is not filtered, on purpose.
+- `requireHousehold(ctx)` picks `User.activeHouseholdId` while the person is still a member
+  there, else the oldest membership (T14). It throws `HOUSEHOLD_CHANGED` when the
+  `x-household-id` header names another household. Only the `household` query passes
+  `{ ignoreShown: true }`.
+- Inside an interactive transaction pass `tx` as the `db` argument
+  (`requireHouseholdRole(ctx, id, role, tx)`, `locationRoleOf(ctx, id, tx)`).
+- Role caches: `forgetRolesAroundEach` (`lib/mutationRoleCache.ts`) clears them before and
+  after EVERY root `Mutation` field. A new writer of a member row needs nothing extra. A
+  household pinned on `ctx.requestCache` holds for a query, NOT for a `Mutation` field; a
+  test that needs one person in one of two households uses `world.setActiveHousehold`.
+- Who may change a location role: ONE pure function, `canChangeLocationRole` in
+  `packages/types/src/locationRoles.ts`. The server check and the web buttons both call it.
+- Catalog resolvers start with `requireCatalogRole(ctx, role)`: reads ask `member`, writes
+  `manager`. Exception: marking a recipe as cooked needs only `member`.
+- Every id a catalog write ATTACHES goes through `requireCatalogIds(ctx, householdId, model,
+  ids)`: another household's id is `FORBIDDEN`, a missing id is `BAD_USER_INPUT` (shelf
+  arrays use `{ missing: 'allow' }`). Its models: the six catalog models, plus the own
+  `nutrient` and `effect` rows (catalog templates plan PR N1b).
+- A BUILT-IN nutrient, effect or link is code, not a row (`packages/types/src/reference/`).
+  A write that names one by its key checks it with `requireReferenceKeys(kind, keys)`
+  (`BAD_USER_INPUT`, reason `REFERENCE_KEY_UNKNOWN`; a retired key passes).
+- `requireOwnRowOrUnclaimed(ctx, model, id, targetHouseholdId)` decides ownership for the
+  thirteen models an import writes by id (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`,
+  `InventoryLog`, `Cart`, `CartItem`, `Shelf`, and since catalog templates plan PR N1b
+  `Nutrient`, `Effect`, `NutrientEffect`, `ReferenceOverride`): `'own'`, throws `FORBIDDEN`, or
+  `'unclaimed'`. When the scope changes, its body changes and no call site moves. Unlike
+  `requireLocationRole`, it CAN tell a free id from a stranger's id; do not copy
+  `requireLocationRole`'s reason onto it.
+- A `Cart` id is checked in a fixed order: no `:` is `BAD_USER_INPUT`; a prefix the caller
+  cannot write is `FORBIDDEN` BEFORE the cart table is read; only then the "is it taken"
+  read.
+- `ItemStock` has no `userId` column, by design. It is scoped through its location. Do not
+  add one. `CartItem.userId` ("added by") and `InventoryLog.userId` ("written by") are never
+  a scope.
+- `removeItemFromLocation` needs `organizer`. `bulkUpdateItems` asks `member` for a call
+  with ONLY location fields (the five `stock` keys); any catalog field asks `manager`; the
+  `stock` location always asks `participant`.
+- Imports: all 26 bulk import mutations start with `requireCatalogRole(ctx, 'manager')`
+  (22, plus the two note imports of notes PR 3, plus `bulkCreateNutrientData` and
+  `bulkUpsertNutrientData` of catalog templates plan PR N1c-2);
+  `clearAllData` asks `owner`. The target household is the household the person acts in;
+  there is no household argument (decision T71). `importCheck` is a convenience, not a
+  guard (T2). An attached id that does not resolve is SKIPPED, not refused; a shelf drops
+  only ids of ANOTHER household. Guard counts and commands: the as-built doc.
+
+**Lock order (decision T16).** `lockUser` (the `User` row) first, then household rows,
+sorted by id (`lockHouseholds`, `lib/household.ts`). Never write a `User` row after a
+household lock unless `lockUser` is already held. Deleting a household writes `User` rows
+(`activeHouseholdId` is `onDelete: SetNull`), so those writes retry once on Prisma's
+`P2034`. Every role or owner write takes `lockHouseholdOrForbid` FIRST in its transaction,
+then reads the caller's role through `tx`.
+
+**A new model that belongs to a household or a location must be added to
+`emptyHouseholdWhere`** (`lib/invite.ts`). A join deletes the joiner's own household when
+that `where` matches, so a household holding only data of an unnamed model would be
+deleted. `householdFake` throws on a key it does not model; a test that `extend`s the world
+with its own model must also put rows in `world.contents`. (`HouseholdActivity`,
+`OwnershipOffer`, `LocationPreference` and `AccessToken` are left out on purpose.
+An access token is one person's key, not household data: MCP plan PR 2a.) A text a
+person wrote counts as data too: since notes plan PR 1 the `where` asks
+`description: null` on the household and on every location, and since notes PR 2
+`notes: { none: {} }` on every location (`LocationNote`). `deleteHouseholdData` and the
+`/e2e/cleanup` SQL delete `LocationNote` rows too. Since catalog templates plan PR N1b the
+`where` also asks `referenceOverrides`, `nutrients`, `effects` and `nutrientEffects` to be
+`{ none: {} }` (`ItemNutrient` hangs off items), and both purges delete those four and
+`ItemNutrient` (29 cleanup deletes; 30 since catalog templates plan PR M1 added
+`NameSuggestion`, which is NOT in the `where`: it always hangs off a catalog row; 31 since
+PR M1b added `NameProposalRejection`, NOT in the `where` for the same reason).
+
+**The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
+It takes the transaction client, never the global `prisma`, and runs as the LAST step of
+the write's own transaction.
+
+**Refusals.** Role refusals are `FORBIDDEN`. Input refusals are `BAD_USER_INPUT` with
+`extensions.reason` (for example `INVITE_INVALID`, `ALREADY_MEMBER`, `ALREADY_IN_HOUSEHOLD`,
+`IMPORT_NEEDS_LOCATION`, `NOT_CONSUMABLE`). `NO_HOUSEHOLD` and `HOUSEHOLD_CHANGED` are
+`GraphQLError` codes.
+
+**Changing the GraphQL schema.** The old-bundle shim and its `findBreakingChanges` test
+were deleted on 2026-11-25, and nothing replaces that test. Before you remove or change a
+field or an input field, check by hand which deployed web bundle still uses it, and choose
+the deploy order. Dropping a field a deployed bundle still selects fails GraphQL
+validation for the whole query, so remove the web selections in an earlier release.
+
+**The client API level** (design `docs/global/pwa/2026-12-10-client-version-check-design.md`).
+The web sends `CLIENT_API_LEVEL` (`packages/types/src/clientApiLevel.ts`) on every `/graphql`
+request (header `x-client-api-level`) and socket (`connectionParams.clientApiLevel`). No
+header counts as level 0. The server refuses a level below `MIN_CLIENT_API_LEVEL`
+(`apps/server/src/lib/clientApiLevel.ts`, now `0`) with the code `CLIENT_TOO_OLD` (socket:
+close code `4426`), BEFORE it validates the query, and the web shows a full-page "Reload"
+screen. `/mcp` is not checked.
+
+- **Bump `CLIENT_API_LEVEL` by hand** in a PR that removes or changes a field, argument or
+  input field that a deployed web bundle uses.
+- **Raise `MIN_CLIENT_API_LEVEL` only in a LATER release** than the one that ships the web
+  with the new level. Before you raise it, read the hourly `client-api-level via=… level=…
+  requests=… refused=…` log lines (`lib/clientLevelLog.ts`) and check the old levels are gone.
+- Cloud E2E runs with the minimum at `1` (`E2E_MIN_CLIENT_API_LEVEL`, read only in E2E mode),
+  so a request in `e2e/` must send the level too (`makeGql` does).
+- The server's `cors()` has no fixed list of allowed headers (`lib/cors.ts`), so a new web
+  header passes the preflight of an old server. `cors.preflight.test.ts` checks it.
+
+**The `User` row (households H2).** Two writers: the Clerk webhook (`POST /webhooks/clerk`,
+`lib/clerkWebhook.ts`, Svix check with `CLERK_WEBHOOK_SIGNING_SECRET`) and the request-path
+safety net `ensureUserOrLog` (`lib/userRow.ts`).
+
+- The webhook route is mounted ABOVE `app.use(express.json(…))`, with `express.raw`.
+  `apps/server/src/webhookRouteOrder.test.ts` fails if the order changes.
+- `ensureUser` never fails a request, never un-deletes, renames only the fallback name
+  `"User"`, and logs only an error's name and code (a Prisma message prints the email).
+- Deploying needs the secret on the server AND the endpoint in the Clerk dashboard
+  (`user.created`, `user.updated`, `user.deleted`).
+
+**E2E-only routes** (`POST /e2e/household-members`, `GET /e2e/users/:id`) check no
+signature and no session. They must stay inside `if (E2E_TEST_MODE)` in `index.ts`;
+`webhookRouteOrder.test.ts` checks it.
