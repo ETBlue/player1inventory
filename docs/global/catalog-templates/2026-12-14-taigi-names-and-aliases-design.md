@@ -829,7 +829,8 @@ Order rules:
 - R1, S1 and S2 are release A (server first). R2, R3, W1, W2 and T1c need A to be live on
   Railway first.
 - R1 goes first: S1 and every later PR write `huayu`, not `tw` (section 16.6).
-- `CLIENT_API_LEVEL` goes to 2 once, in R2. S1's keep rule and R1's answers by level must be
+- `CLIENT_API_LEVEL` goes up once, in R2 (to 2, or to 3 if catalog templates plan PR L3 bumps
+  first; the plan names the level `NAMES_HUAYU_TAIGI_LEVEL`). S1's keep rule and R1's answers by level must be
   live BEFORE that, or the level means nothing. If the R2 test of section 16.6 cannot pass,
   the bump moves to the last web PR of release B.
 - R3 must ship in a LATER release than R1 (never in A): the old server in the deploy window
