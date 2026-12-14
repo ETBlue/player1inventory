@@ -1915,6 +1915,55 @@ export async function bootstrapCarts(
   }
 }
 
+/**
+ * Saves the description and links of one cart (a vendor at a location). The
+ * local twin of the server's `setCartDescription` (design 6.1).
+ *
+ * | Input | Stored |
+ * |---|---|
+ * | `description` absent | kept |
+ * | `description` blank | the key is deleted |
+ * | `description` over 1000 code points | throws `TextTooLongError` |
+ * | `links` absent or `null` | kept |
+ * | `links` `[]` | cleared |
+ * | a broken link | throws `LinksInvalidError` |
+ *
+ * A missing cart row is created. A missing vendor throws. Nothing is written
+ * when a check fails. Returns the saved row.
+ */
+export async function setCartDescription(
+  locationId: string,
+  vendorId: string,
+  input: {
+    description?: string | null
+    links?: readonly LinkInputLike[] | null
+  },
+): Promise<ShoppingCart> {
+  const cartId = cartIdFor(locationId, vendorId)
+  return db.transaction('rw', [db.shoppingCarts, db.vendors], async () => {
+    if (!(await db.vendors.get(vendorId))) {
+      throw new Error(`Vendor not found: ${vendorId}`)
+    }
+    // Check before any write: a refusal leaves the row as it was.
+    const text =
+      input.description === undefined ? undefined : cleanText(input.description)
+    const links =
+      input.links === undefined || input.links === null
+        ? undefined
+        : linksForLocalWrite(input.links, 'cart')
+    const stored = (await db.shoppingCarts.get(cartId)) ?? { id: cartId }
+    const { description: kept, ...rest } = stored
+    const description = text === undefined ? kept : (text ?? undefined)
+    const next: ShoppingCart = {
+      ...rest,
+      ...(description === undefined ? {} : { description }),
+      ...(links === undefined ? {} : { links }),
+    }
+    await db.shoppingCarts.put(next)
+    return next
+  })
+}
+
 // Migration helper: move color from Tags to TagTypes
 export async function migrateTagColorsToTypes(): Promise<void> {
   const tagTypes = await getAllTagTypes()

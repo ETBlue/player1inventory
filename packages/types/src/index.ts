@@ -265,6 +265,10 @@ export interface ShoppingCart {
   // id or 'no-vendor'.
   id: string
   lastPurchasedAt?: Date
+  // The branch of the vendor at this location: a short text and links (cart
+  // description feature). Not indexed. A row with neither key has none.
+  description?: string
+  links?: Link[]
 }
 
 // The cart id rules (`cartIdFor`, `parseCartId`) live in `./cartId`, so
