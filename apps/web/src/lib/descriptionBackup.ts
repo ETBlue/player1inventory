@@ -1,4 +1,5 @@
 import { cleanText, normalizeText } from '@/types'
+import { cartTextOf } from './cartBackup'
 import type { ExportPayload } from './exportData'
 
 // Descriptions in a backup file (notes design 2026-12-07, sections 5.1a step
@@ -73,7 +74,10 @@ export function withBackupDescription<T extends object>(
   return (text === null ? rest : { ...rest, description: text }) as T
 }
 
-/** The payload keys whose rows have a description, items left out (D5). */
+/**
+ * The payload keys whose rows have a description. Items are left out (D5), and
+ * carts are read through `cartTextOf` below.
+ */
 const NON_ITEM_KEYS = [
   'tags',
   'tagTypes',
@@ -94,6 +98,9 @@ const NON_ITEM_KEYS = [
  * import would store the long text, and the later local → cloud copy would
  * fail on it.
  *
+ * A cart is checked too, but not the "no vendor" cart: its text is ignored
+ * (`cartTextOf`).
+ *
  * Items are not checked (D5): an item may keep an old long note, and the
  * server imports it with `checkLength: false`.
  */
@@ -103,5 +110,9 @@ export function checkBackupDescriptions(payload: ExportPayload): void {
       const value = descriptionOf(row, false)
       if (typeof value === 'string') cleanText(value)
     }
+  }
+  for (const row of payload.shoppingCarts) {
+    const value = cartTextOf(row as Record<string, unknown>).description
+    if (typeof value === 'string') cleanText(value)
   }
 }

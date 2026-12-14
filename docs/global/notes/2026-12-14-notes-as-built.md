@@ -102,6 +102,14 @@ columns of `Cart` (`description TEXT`, `links JSONB NOT NULL DEFAULT '[]'`, migr
   has nothing to store (for example only `description: ""`) writes nothing and does not
   create the row. A call that stores a value creates the row (decision Q2).
 - **Live kind** is `CART`. The web needs no new `QUERIES_BY_KIND` entry.
+- **Backups (plan PR 2).** The export writes `description` (`null` for none) and `links`
+  (`[]` for none) on every cart row, in both modes. A row with no such key (a file from
+  before the feature) keeps the stored value on `replace`, for each key alone; `null` and
+  `[]` clear. `skip` keeps the text of a cart that exists. On `replace` the web sends every
+  cart to `bulkUpsertShoppingCarts`, because `bulkCreateShoppingCarts` skips a stored cart.
+  A description over 1000 refuses the file; a broken link is dropped and counted. The
+  "no vendor" cart's two fields are ignored. Code: `cartTextOf` (`lib/cartBackup.ts`) and
+  `importLocalCarts` (`lib/importData.ts`), tests `lib/importData.carts.test.ts`.
 - **Checkout does not touch them.** `checkout` updates `lastPurchasedAt` only. Emptying the
   cart or checking out never clears the description or the links.
 - **Known gap (design R1, decided in task 1.3).** No foreign key ties `Cart` to `Vendor`, and

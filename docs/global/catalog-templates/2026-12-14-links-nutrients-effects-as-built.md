@@ -50,7 +50,7 @@
   (`components/shared/`; since PR L2b two rows per link, a trash icon, a vendor kind
   dropdown); the web documents select `links`, never the item's `wikidataUrl`,
   and the web never SENDS `wikidataUrl` (so PR L3 can drop the field). Backups write `links`
-  on every item and vendor; an old file's item `wikidataUrl` imports as a one-link list, and
+  on every item, vendor and cart; an old file's item `wikidataUrl` imports as a one-link list, and
   a broken link is dropped and counted on the import card, never refusing the file
   (`lib/linkBackup.ts`).
 - **Nutrients and effects** (catalog templates plan PRs N1a, N1b; design 10.2 to 10.7). The

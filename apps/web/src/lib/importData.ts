@@ -75,6 +75,7 @@ import type {
   InventoryLog,
   Item,
   ItemStock,
+  Link,
   LocalizedNames,
   Location,
   LocationNote,
@@ -96,6 +97,7 @@ import {
   parseCartId,
   parseNoteTarget,
 } from '@/types'
+import { cartTextOf } from './cartBackup'
 import {
   backupNamesOf,
   nameImportFields,
@@ -258,6 +260,23 @@ async function withStoredDescriptions<T extends { id: string }>(
   return rows.map((row) => {
     const text = byId.get(row.id)
     return text === undefined ? row : { ...row, description: text }
+  })
+}
+
+// The same rule for links: a row with no list keeps the list the database has.
+// `rows` are the rows `withBackupLinks` made, so a row with no `links` key is a
+// file row with no list. Only carts use it (cart description design 6.4).
+async function withStoredLinks<T extends { id: string; links?: Link[] }>(
+  table: { bulkGet(keys: string[]): Promise<Array<T | undefined>> },
+  rows: T[],
+): Promise<T[]> {
+  const missing = rows.filter((row) => row.links === undefined)
+  if (missing.length === 0) return rows
+  const stored = await table.bulkGet(missing.map((row) => row.id))
+  const byId = new Map(stored.map((row) => [row?.id, row?.links]))
+  return rows.map((row) => {
+    const links = row.links ?? byId.get(row.id)
+    return links === undefined ? row : { ...row, links }
   })
 }
 
@@ -1306,8 +1325,9 @@ async function createImportLocation(
   return id
 }
 
-// Normalize an imported permanent cart to the v13+ schema shape: keep only
-// `id` and an optional `lastPurchasedAt` (as a Date). Legacy backup fields
+// Normalize an imported permanent cart to the stored shape: `id`, an optional
+// `lastPurchasedAt` (as a Date), and the cleaned `description` and checked
+// `links` the file row has (`cartTextOf`). Legacy backup fields
 // (status / createdAt / completedAt / vendorId) are dropped so they are never
 // written back into the `shoppingCarts: 'id'` store.
 function deserializeImportedCart(cart: Record<string, unknown>): ShoppingCart {
@@ -1318,7 +1338,10 @@ function deserializeImportedCart(cart: Record<string, unknown>): ShoppingCart {
   // `new Date(digits)` makes an Invalid Date out of the latter.
   const lastPurchasedAt = parseWireDate(cart.lastPurchasedAt)
   if (lastPurchasedAt) result.lastPurchasedAt = lastPurchasedAt
-  return result
+  return withBackupLinks(
+    withBackupDescription({ ...result, ...cartTextOf(cart) } as ShoppingCart),
+    'cart',
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -1583,21 +1606,28 @@ export function toInventoryLogInput(log: Record<string, unknown>) {
   }
 }
 
-// Permanent carts (v13+) carry only `id` (= vendorId or 'no-vendor') and an
-// optional `lastPurchasedAt`. The legacy `status`/`createdAt`/`completedAt`
-// fields no longer exist on the schema (Dexie `shoppingCarts: 'id'`) nor on the
-// GraphQL `ShoppingCartInput` (id + lastPurchasedAt only), so they are dropped.
-// Old backups that still carry those stale fields are tolerated — only the
-// permitted fields are mapped through.
+// A cart has `id`, an optional `lastPurchasedAt`, and since the cart
+// description feature `description` and `links`: the four fields of the GraphQL
+// `ShoppingCartInput`. The legacy `status`/`createdAt`/`completedAt` fields of
+// an old backup are dropped.
+//
+// `description` and `links` are sent only when the row has the key, so the
+// server keeps the stored value for a file from before the feature. `null` and
+// `[]` clear. The "no vendor" cart sends neither (`cartTextOf`). The cloud
+// export uses this mapper too, and adds the missing keys itself
+// (`sanitiseCloudPayload` in lib/exportData.ts).
 export function toShoppingCartInput(cart: Record<string, unknown>) {
   // Always normalize to ISO. A backup exported while the cloud shipped
   // `lastPurchasedAt` as epoch millis carries a digit-string, and passing that
   // through verbatim makes `bulkUpsertShoppingCarts` run `new Date(digits)` →
   // Invalid Date → Prisma write error. An unparseable value is dropped.
   const lastPurchasedAt = parseWireDate(cart.lastPurchasedAt)?.toISOString()
+  const text = cartTextOf(cart)
   return {
     id: cart.id as string,
     ...(lastPurchasedAt != null ? { lastPurchasedAt } : {}),
+    ...descriptionImportField(text),
+    ...linkImportField(text, 'cart'),
   }
 }
 
@@ -1958,13 +1988,13 @@ export function detectConflicts(
       existing.inventoryLogs,
       (e) => (e as InventoryLog).id,
     ),
-    // Permanent carts (v13+) are id-only sentinels (vendorId or 'no-vendor')
-    // that the app idempotently bootstraps on every boot. An imported cart will
-    // therefore always collide with an auto-created cart of the same id — but a
-    // cart carries no destructible user content, so re-importing it is a no-op
-    // (other than refreshing `lastPurchasedAt`). Reporting these as conflicts
-    // would needlessly halt an otherwise clean auto-import behind the conflict
-    // dialog, so carts are never treated as conflicts and are always upserted.
+    // The app makes the cart rows of a location by itself (`bootstrapCarts`),
+    // so an imported cart often has the id of a cart that is already there.
+    // Reporting that as a conflict would stop a clean import behind the
+    // conflict dialog, so a cart is never a conflict. Its description and links
+    // are still safe: with no conflict the import runs `skip`, and `skip` keeps
+    // the text of a stored cart (`importLocalCarts`, and the server's
+    // `bulkCreateShoppingCarts`).
     shoppingCarts: [],
     cartItems: detectIdOnlyConflicts(
       payload.cartItems as IdOnlyEntity[],
@@ -2037,27 +2067,30 @@ function stocksForItems(
 // Neither is ever reported as a conflict (see `detectConflicts`), so there is
 // no conflict set to split them on. Each strategy sends all of its rows to
 // exactly ONE of the two passes, which also keeps them clear of the shared
-// batch-key bug noted in `runBulkBatches`:
+// batch-key bug noted in `runBulkBatches`. `shoppingCarts` follows the same
+// rule:
 //
-// | strategy  | locations | itemStocks                        |
-// |-----------|-----------|-----------------------------------|
-// | `clear`   | toCreate  | toCreate (all rows)               |
-// | `skip`    | toCreate  | toCreate, only newly added items  |
-// | `replace` | toCreate  | toUpsert (all rows)               |
+// | strategy  | locations | itemStocks                       | shoppingCarts       |
+// |-----------|-----------|----------------------------------|---------------------|
+// | `clear`   | toCreate  | toCreate (all rows)              | toCreate (all rows) |
+// | `skip`    | toCreate  | toCreate, only newly added items | toCreate (all rows) |
+// | `replace` | toCreate  | toUpsert (all rows)              | toUpsert (all rows) |
 //
 // `locations` always goes to the CREATE pass, on every strategy, because the
-// create pass is where `shoppingCarts` and `inventoryLogs` go on `skip` and
-// `replace` — and a cart whose location does not exist yet is written to the
-// account default instead, with no error. The cost is that `replace` does not
-// rename an existing location to the name in the backup, where the local
-// import does; a location row holds only a name and an order, so this loses no
-// user data.
+// rows that name a location must come after it: the server refuses a cart
+// whose location does not exist. New `inventoryLogs` are sent later on that
+// same pass, and the upsert pass runs after it. The cost is that `replace`
+// does not rename an existing location to the name in the backup, where the
+// local import does; a location row holds only a name and an order, so this
+// loses no user data.
 //
 // `itemStocks` goes to the UPSERT pass on `replace` because that is the only
 // pass that overwrites: `bulkCreateItemStocks` SKIPS a row whose
 // `(itemId, locationId)` pair is already taken, so sending stock to the create
 // pass on `replace` would silently discard the quantities in the file the user
-// chose to restore.
+// chose to restore. `shoppingCarts` goes there for the same reason:
+// `bulkCreateShoppingCarts` SKIPS a cart the household already has, so the
+// description and links in the file would be lost.
 
 // The cart items `skip` may send to `bulkCreateCartItems`: every row of a
 // `(cartId, itemId)` pair in which NO id is a conflict.
@@ -2162,7 +2195,6 @@ export function partitionPayload(
     vendors: getConflictIds(conflicts.vendors),
     recipes: getConflictIds(conflicts.recipes),
     inventoryLogs: getConflictIds(conflicts.inventoryLogs),
-    shoppingCarts: getConflictIds(conflicts.shoppingCarts),
     cartItems: getConflictIds(conflicts.cartItems),
     shelves: getConflictIds(conflicts.shelves),
   }
@@ -2188,9 +2220,9 @@ export function partitionPayload(
       inventoryLogs: (payload.inventoryLogs as IdOnlyEntity[]).filter(
         (e) => !conflictIdSets.inventoryLogs.has(e.id),
       ),
-      shoppingCarts: (payload.shoppingCarts as IdOnlyEntity[]).filter(
-        (e) => !conflictIdSets.shoppingCarts.has(e.id),
-      ),
+      // No cart on the create pass under `replace`: `bulkCreateShoppingCarts`
+      // skips a cart that exists. They all go to `toUpsert`.
+      shoppingCarts: [],
       // No cart item on the create pass under `replace`: `bulkCreateCartItems`
       // ADDS to a pair that already has a row, and `replace` must SET it
       // (households H3b decision P3). They all go to `toUpsert`, the same as
@@ -2201,8 +2233,9 @@ export function partitionPayload(
       ),
       // Every location, on the create pass — `bulkCreateLocations` keeps the
       // row the account already has and creates the rest. It must happen here
-      // and not on the upsert pass, because the carts and logs below name
-      // these locations and are sent on this same pass.
+      // and not on the upsert pass, because the logs below name these locations
+      // and are sent on this same pass, and the carts on the upsert pass name
+      // them too.
       locations: payload.locations ?? [],
       // No stock on the create pass under `replace`: `bulkCreateItemStocks`
       // skips an existing `(itemId, locationId)` pair, which would drop the
@@ -2234,9 +2267,10 @@ export function partitionPayload(
       inventoryLogs: (payload.inventoryLogs as IdOnlyEntity[]).filter((e) =>
         conflictIdSets.inventoryLogs.has(e.id),
       ),
-      shoppingCarts: (payload.shoppingCarts as IdOnlyEntity[]).filter((e) =>
-        conflictIdSets.shoppingCarts.has(e.id),
-      ),
+      // Every cart: a cart is never a conflict, so the conflict set cannot say
+      // which ones exist. The upsert writes a new cart and replaces a stored
+      // one, and keeps the fields the file row does not have.
+      shoppingCarts: payload.shoppingCarts,
       // Every cart item, not only the conflicting ids. `bulkUpsertCartItems`
       // writes by PAIR, never by id: a pair with a cloud row gets the amount
       // SET, a pair with none gets a new row under its lowest free id. Before
@@ -2469,6 +2503,51 @@ async function importLocalCartItems(
   })
 }
 
+/**
+ * Write the carts of the file. `bulkPut` replaces the whole row, so the stored
+ * description and links are merged in first (cart description design 6.4).
+ * `rows` have their final ids: the location remap has already run.
+ *
+ * | Strategy | A cart that is already stored |
+ * |---|---|
+ * | `clear` | cannot be: the table was emptied, so nothing is merged |
+ * | `skip` | keeps its description and links, as the cloud's `bulkCreateShoppingCarts` does |
+ * | `replace` | takes each of the two keys the file row has, and keeps the other one |
+ *
+ * A cart the file does not name is not touched.
+ */
+async function importLocalCarts(
+  rows: ReadonlyArray<Record<string, unknown>>,
+  strategy: ImportStrategy,
+): Promise<void> {
+  if (strategy === 'clear') {
+    await db.shoppingCarts.bulkPut(rows.map(deserializeImportedCart))
+    return
+  }
+  let fileRows = rows
+  if (strategy === 'skip') {
+    const stored = await db.shoppingCarts.bulkGet(
+      rows.map((row) => row.id as string),
+    )
+    // Read the file row of a stored cart as a row with neither key
+    fileRows = rows.map((row, i) => {
+      if (stored[i] === undefined) return row
+      const { description: _d, links: _l, ...rest } = row
+      return rest
+    })
+  }
+  await db.shoppingCarts.bulkPut(
+    await withStoredLinks(
+      db.shoppingCarts,
+      await withStoredDescriptions(
+        db.shoppingCarts,
+        fileRows,
+        fileRows.map(deserializeImportedCart),
+      ),
+    ),
+  )
+}
+
 // `getCart` is a pure read, so nothing recreates a missing sentinel cart on
 // demand. Every import strategy can leave one missing:
 //   - `clear` wipes the cart table, and the payload may carry no carts at all
@@ -2681,12 +2760,9 @@ export async function importLocalData(
             : new Date(log.occurredAt as unknown as string),
       })),
     )
-    // Carts are id-only sentinels — always upsert (deserialize lastPurchasedAt
-    // and drop any stale legacy fields from old backups).
-    await db.shoppingCarts.bulkPut(
-      (payload.shoppingCarts as Array<Record<string, unknown>>).map(
-        deserializeImportedCart,
-      ),
+    await importLocalCarts(
+      payload.shoppingCarts as Array<Record<string, unknown>>,
+      strategy,
     )
     // The table was cleared above, so nothing is skipped: only the payload's
     // own duplicate pairs are merged. See `importLocalCartItems`.
@@ -2764,10 +2840,9 @@ export async function importLocalData(
     )
     // Carts: upsert (never conflict — always go to toCreate) so a re-imported
     // sentinel cart cannot collide with the bootstrap-created cart of the same id.
-    await db.shoppingCarts.bulkPut(
-      (toCreate.shoppingCarts as Array<Record<string, unknown>>).map(
-        deserializeImportedCart,
-      ),
+    await importLocalCarts(
+      toCreate.shoppingCarts as Array<Record<string, unknown>>,
+      strategy,
     )
     // The WHOLE payload, not `toCreate.cartItems`: `importLocalCartItems`
     // decides what to skip itself, against the database and by PAIR. A list
@@ -2885,13 +2960,6 @@ export async function importLocalData(
     })),
     { allKeys: false },
   )
-  // Carts: upsert (never conflict — always go to toCreate) so a re-imported
-  // sentinel cart cannot collide with the bootstrap-created cart of the same id.
-  await db.shoppingCarts.bulkPut(
-    (toCreate.shoppingCarts as Array<Record<string, unknown>>).map(
-      deserializeImportedCart,
-    ),
-  )
   await db.shelves.bulkAdd(
     ((toCreate.shelves ?? []) as Shelf[]).map((s) => ({
       ...withLocalBackupRow(s),
@@ -2959,10 +3027,10 @@ export async function importLocalData(
           : new Date(log.occurredAt as unknown as string),
     })),
   )
-  await db.shoppingCarts.bulkPut(
-    (toUpsert.shoppingCarts as Array<Record<string, unknown>>).map(
-      deserializeImportedCart,
-    ),
+  // Every cart of the file: `replace` puts none in `toCreate`.
+  await importLocalCarts(
+    toUpsert.shoppingCarts as Array<Record<string, unknown>>,
+    strategy,
   )
   // Every cart item, in one pass that SETS each pair's amount. See
   // `importLocalCartItems`. The payload is read directly, not `toCreate` /
