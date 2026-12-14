@@ -640,4 +640,33 @@ export const produceItems: TemplateItem[] = [
     targetUnit: 'package',
     consumeAmount: 0.5,
   },
+  // Healthy everyday items (2026-12-14, plan PR T1b). Sources in
+  // docs/global/catalog-templates/2026-12-14-imei-name-sources.md.
+  {
+    key: 'chinese-yam',
+    names: { en: 'Chinese Yam', tw: '山藥' },
+    tagKeys: ['refrigerated', 'vegetables'],
+    shopping: 'food',
+    packageUnit: 'piece-tiao',
+    targetUnit: 'package',
+    consumeAmount: 0.5,
+  },
+  {
+    key: 'amaranth',
+    names: { en: 'Amaranth', tw: '莧菜' },
+    tagKeys: ['refrigerated', 'vegetables'],
+    shopping: 'food',
+    packageUnit: 'bunch-ba',
+    targetUnit: 'package',
+    consumeAmount: 1,
+  },
+  {
+    key: 'chinese-kale',
+    names: { en: 'Chinese Kale', tw: '芥藍菜' },
+    tagKeys: ['refrigerated', 'vegetables'],
+    shopping: 'food',
+    packageUnit: 'bunch-ba',
+    targetUnit: 'package',
+    consumeAmount: 1,
+  },
 ]

@@ -43,10 +43,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 27 tags, 186 items and 47 stores', () => {
+  it('has 2 tag types, 27 tags, 182 items and 47 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(27)
-    expect(templateItems).toHaveLength(186)
+    expect(templateItems).toHaveLength(182)
     expect(templateVendors).toHaveLength(47)
   })
 
