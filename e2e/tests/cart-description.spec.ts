@@ -425,6 +425,10 @@ for (const theme of ['light', 'dark'] as const) {
     await form.getByRole('textbox', { name: 'Description' }).fill(HOME_TEXT)
     await page.getByRole('button', { name: 'Add link' }).click()
     await expect(new LinksField(page).getLinkInput(1)).toBeVisible()
+    // The scan is of the right theme: the app puts `dark` on <html> (useTheme.ts)
+    const html = page.locator('html')
+    if (theme === 'dark') await expect(html).toHaveClass(/(^|\s)dark(\s|$)/)
+    else await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/)
 
     // Then axe finds no violation
     await scanPage(page)

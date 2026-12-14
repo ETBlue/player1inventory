@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { setLocationNote } from '@/db/operations'
+import { useLocationNotes } from '@/hooks/useLocationNotes'
 import { noopApolloClient } from '@/test/apolloStub'
 import {
   ACTIVE_LOCAL_LOCATION,
@@ -40,7 +41,9 @@ vi.mock('@/hooks/usePermissions', async (importOriginal) => {
 })
 
 const probe = vi.hoisted(() => ({
-  read: 'ok' as 'ok' | 'fails' | 'never',
+  read: 'ok' as 'ok' | 'fails' | 'never' | 'held',
+  /** Lets the `held` reads go. */
+  release: () => {},
   reads: 0,
   refuseSave: false,
   saves: [] as unknown[][],
@@ -53,6 +56,11 @@ vi.mock('@/db/operations', async (importOriginal) => {
       probe.reads++
       if (probe.read === 'fails') throw new Error('read failed')
       if (probe.read === 'never') return new Promise<never>(() => {})
+      if (probe.read === 'held') {
+        await new Promise<void>((resolve) => {
+          probe.release = resolve
+        })
+      }
       return real.getCartsOfVendor(vendorId)
     },
     setCartDescription: async (
@@ -83,6 +91,11 @@ async function putCart(
   })
 }
 
+/** Shows a line once the notes of Cabin are read, in the same render as the rows. */
+function CabinNotesRead() {
+  return useLocationNotes(CABIN).data ? <p>The notes are read</p> : null
+}
+
 function renderList(target: RowNoteTarget = ACME, name = 'Acme') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -96,6 +109,7 @@ function renderList(target: RowNoteTarget = ACME, name = 'Acme') {
           name={name}
           onUnsavedChange={onUnsavedChange}
         />
+        <CabinNotesRead />
       </QueryClientProvider>
     </ApolloProvider>,
   )
@@ -350,17 +364,26 @@ describe('TargetNotesList: the vendor description at each location', () => {
   })
 
   it('a viewer row is not counted as empty while the cart read is open', async () => {
-    // Given a person who can only read Cabin, and the only location is Cabin
+    // Given a person who can only read Cabin, the only location, where Acme
+    // has no note and no description
     asLocationRole('participant', 'member')
     await db.locations.delete(HOME)
-    await setLocationNote(CABIN, { kind: 'vendor', id: 'other' }, 'Other', null)
-    probe.read = 'never'
+    await putCart(CABIN, 'acme')
+    probe.read = 'held'
     renderList()
 
-    // Then the empty line does not show: there may still be a description
+    // When the notes are read and the carts are not
+    expect(await screen.findByText('The notes are read')).toBeInTheDocument()
     await waitFor(() => expect(probe.reads).toBe(1))
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+    // Then the empty line does not show: there may still be a description
     expect(screen.queryByText(/No location has a note/)).toBeNull()
+
+    // And it shows once the cart read has answered
+    await act(async () => probe.release())
+    expect(
+      await screen.findByText(/No location has a note/),
+    ).toBeInTheDocument()
   })
 
   it('a failed cart read says so per location, keeps the note, and offers no Add', async () => {
