@@ -103,6 +103,9 @@ export const MIGRATION_DEPLOYS = [
     // add_reference_models (catalog templates plan PR N1b, task N1b.1) needs
     // no seed step: three enums and five new, empty tables that name only
     // "Household" and "Item", plus four CHECK constraints.
+    // add_cart_description (cart description plan PR 1) needs no seed step:
+    // a nullable column and a NOT NULL column with DEFAULT '[]' on "Cart",
+    // no backfill. Its check reads cart rows the earlier steps wrote.
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -129,6 +132,7 @@ export const MIGRATION_DEPLOYS = [
       '20261217000000_add_name_suggestions',
       '20261218000000_add_name_proposal_rejections',
       '20261219000000_name_suggestion_keep_rejected',
+      '20261220000000_add_cart_description',
     ],
   },
 ] as const

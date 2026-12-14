@@ -180,6 +180,7 @@ const {
   requireHousehold,
   requireHouseholdRole,
   requireLocationItems,
+  requireLocationOrganizerOrManager,
   requireLocationRole,
   requireLocationInHousehold,
   requireOwnRowOrUnclaimed,
@@ -405,6 +406,83 @@ describe('locationRoleOf (households H5c task H.1)', () => {
     const findFirst = vi.spyOn(prisma.locationMember, 'findFirst')
     await expect(locationRoleOf({ userId: null }, 'loc-1')).rejects.toThrow(/Unauthorized/)
     expect(findFirst).not.toHaveBeenCalled()
+  })
+})
+
+describe('requireLocationOrganizerOrManager (cart description plan, task 1.3)', () => {
+  // `other` is a household manager, so a check that reads the wrong person
+  // gives a different answer from one that reads the caller.
+  const cases = [
+    // [household role, location role, passes]
+    ['member', 'organizer', true],
+    ['member', 'participant', false],
+    ['member', 'viewer', false],
+    ['member', null, false],
+    ['manager', 'viewer', true],
+    ['manager', 'participant', true],
+    ['manager', 'organizer', true],
+    ['owner', 'viewer', true],
+    ['manager', null, false],
+    ['owner', null, false],
+  ] as const
+
+  it.each(cases)(
+    'a household %s with location role %s passes: %s',
+    async (householdRole, locationRole, passes) => {
+      // Given the caller holds these two roles
+      seed({ callerHouseholdRole: householdRole, callerLocationRole: locationRole })
+
+      // When the helper runs for loc-1
+      const result = requireLocationOrganizerOrManager(caller, 'loc-1', 'hh-1')
+
+      // Then it passes only for an organizer, or a manager or owner with a role
+      if (passes) await expect(result).resolves.toBeUndefined()
+      else expect(await codeOf(result)).toBe('FORBIDDEN')
+    },
+  )
+
+  it('refuses a leftover location row of a person no longer in the household (decision H18)', async () => {
+    // Given an organizer row on loc-1 and NO household row
+    seed({ callerHouseholdRole: null, callerLocationRole: 'organizer' })
+
+    // Then the row does not count
+    expect(await codeOf(requireLocationOrganizerOrManager(caller, 'loc-1', 'hh-1'))).toBe(
+      'FORBIDDEN',
+    )
+  })
+
+  it('refuses a household manager when the household id given is another one', async () => {
+    // Given the caller is an owner of hh-1 with a viewer role on loc-1
+    seed({ callerHouseholdRole: 'owner', callerLocationRole: 'viewer' })
+
+    // Then asking with hh-2, where the caller has no row, is refused
+    expect(await codeOf(requireLocationOrganizerOrManager(caller, 'loc-1', 'hh-2'))).toBe(
+      'FORBIDDEN',
+    )
+  })
+
+  it('reads through the client it is given', async () => {
+    // Given a plain household member who is a viewer in the store
+    seed({ callerHouseholdRole: 'member', callerLocationRole: 'viewer' })
+    // And a transaction client that answers manager and viewer
+    const tx = {
+      locationMember: { findFirst: vi.fn(async () => ({ role: 'viewer' as const })) },
+      householdMember: { findUnique: vi.fn(async () => ({ role: 'manager' as const })) },
+    }
+
+    // Then it passes from the client's answers, not the store's
+    await expect(
+      requireLocationOrganizerOrManager(caller, 'loc-1', 'hh-1', tx as never),
+    ).resolves.toBeUndefined()
+    expect(tx.locationMember.findFirst).toHaveBeenCalledTimes(1)
+    expect(tx.householdMember.findUnique).toHaveBeenCalledTimes(1)
+  })
+
+  it('an unauthenticated caller is rejected', async () => {
+    seed({})
+    await expect(
+      requireLocationOrganizerOrManager({ userId: null }, 'loc-1', 'hh-1'),
+    ).rejects.toThrow(/Unauthorized/)
   })
 })
 

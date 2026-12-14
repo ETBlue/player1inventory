@@ -157,6 +157,21 @@ description says what a thing is. `null` when nobody wrote one; the key is never
 | `get_carts` | `locationNote`; each cart's `note` (the location × vendor note; the No vendor cart's note is the vendor note with no id) |
 | `get_shopping_needs` | `locationNote`; with `vendorId`, `cartNote` |
 
+**Cart description and links** (cart description plan PR 1, task 1.6). The `CARTS` document
+selects `allCarts { id description links { url kind title } }`.
+
+| Tool | New fields |
+|---|---|
+| `get_carts` | each cart has `description` (or `null`) and `links` (`title` only on a link that has one). The No vendor cart has `null` and `[]` |
+| `get_shopping_needs` with `vendorId` | `cartDescription` (or `null`) and `cartLinks`, beside `cartNote`; `null` and `[]` when the vendor has no saved cart row there |
+
+- **`get_carts` does NOT list a cart that has only a description or links** (no line, no note).
+  A description lasts, so such a cart would be listed for ever. A cart with a note and no
+  line is still listed (trap T14). The address of a vendor is in `get_shopping_needs` with
+  `vendorId`.
+- `SERVER_INSTRUCTIONS` says a cart's description is "that shop at one location: the branch and
+  its address"; `server.test.ts` checks the sentence.
+
 - `findNote` checks the location too, so a note of another location is never given, even
   if the query ever returned one.
 - **A cart with a note and no line is kept** with `items: []` (trap T14). A vendor note

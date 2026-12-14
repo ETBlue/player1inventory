@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { E2E_SECOND_USER_ID } from '../constants'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
+import { addHouseholdMember } from '../helpers/cloudUsers'
 import { makeGql } from '../utils/cloud'
 
 // ── WHAT THIS FILE COVERS ────────────────────────────────────────────────────
@@ -21,6 +23,8 @@ import { makeGql } from '../utils/cloud'
 //   | 6    | `bulkUpsertItems` from an old backup (`wikidataUrl` only) keeps the other stored links |
 //   | 7    | link titles (plan PR L1b): stored in the JSONB array and read back; an old bundle's `wikidataUrl` save and a vendor rename keep them |
 //   | 8    | a title over 100 code points: `createVendor` is refused (LINK_TITLE_TOO_LONG); `bulkCreateItems` keeps the link without its title |
+//   | 9    | cart description plan PR 1: an organizer writes a cart description and links with `setCartDescription`, `allCarts` reads them back |
+//   | 10   | the same write by a participant is `FORBIDDEN`, and nothing is stored |
 //
 // Test 6 is the one the unit tests cannot prove. The upsert reads the stored
 // lists with `findMany({ select: { id, links } })` (`storedItemLinksOf` in
@@ -344,4 +348,117 @@ test('user cannot save a link title over 100 characters, and an import keeps the
     { id: 'e2e-links-title' },
   )
   expect(item.links).toEqual([{ url: WIKI, kind: null, title: null }])
+})
+
+// ── Cart description (cart description plan PR 1, task 1.7) ─────────────────
+//
+// `setCartDescription` (apps/server/src/resolvers/cart.resolver.ts) on real
+// Postgres: `Cart.links` is a JSONB column, and the upsert creates the cart row.
+// The household owner makes the household and a vendor. Two people join it,
+// BEFORE they send any request (`addHouseholdMember`).
+
+const CART_OWNER = `${E2E_SECOND_USER_ID}-cartdesc-owner`
+const CART_ORGANIZER = `${E2E_SECOND_USER_ID}-cartdesc-organizer`
+const CART_PARTICIPANT = `${E2E_SECOND_USER_ID}-cartdesc-participant`
+const FORBIDDEN = /"code":"FORBIDDEN"/
+
+const SET_CART_DESCRIPTION = `mutation ($locationId: ID!, $vendorId: ID!, $description: String, $links: [LinkInput!]) {
+  setCartDescription(locationId: $locationId, vendorId: $vendorId, description: $description, links: $links) {
+    id description links { url kind title }
+  }
+}`
+const ALL_CARTS = `query { allCarts { id description links { url kind title } } }`
+
+type CartText = { id: string; description: string | null; links: TitledLink[] }
+
+async function seedCartHousehold(request: Parameters<typeof makeGql>[0]) {
+  const owner = makeGql(request, CART_OWNER)
+  const { locations } = await owner<{ locations: { id: string }[] }>(
+    'query { locations { id } }',
+  )
+  const home = locations[0]?.id
+  if (!home) throw new Error('owner: no location after first sign-in')
+  const { createVendor } = await owner<{ createVendor: { id: string } }>(
+    CREATE_VENDOR,
+    { name: 'Costco' },
+  )
+  await addHouseholdMember(request, {
+    ownerUserId: CART_OWNER,
+    memberUserId: CART_ORGANIZER,
+    householdRole: 'member',
+    locations: [{ locationId: home, role: 'organizer' }],
+  })
+  await addHouseholdMember(request, {
+    ownerUserId: CART_OWNER,
+    memberUserId: CART_PARTICIPANT,
+    householdRole: 'member',
+    locations: [{ locationId: home, role: 'participant' }],
+  })
+  return { home, vendorId: createVendor.id, owner }
+}
+
+test.describe('cart description', () => {
+  test.beforeEach(async ({ request }) => {
+    await cleanupCloudData(request, [
+      CART_PARTICIPANT,
+      CART_ORGANIZER,
+      CART_OWNER,
+    ])
+  })
+
+  test('user can write a cart description and links as an organizer, and read them back', async ({
+    request,
+  }) => {
+    // Given a vendor and a person who is organizer of Home
+    const { home, vendorId } = await seedCartHousehold(request)
+    const organizer = makeGql(request, CART_ORGANIZER)
+    const links = [{ ...SITE, title: 'Branch page' }, STORES]
+
+    // When the organizer saves a description and two links for that cart
+    await organizer(SET_CART_DESCRIPTION, {
+      locationId: home,
+      vendorId,
+      description: 'Neihu branch, 1 Main Road',
+      links,
+    })
+
+    // Then allCarts gives the text and the links back, in order
+    const { allCarts } = await organizer<{ allCarts: CartText[] }>(ALL_CARTS)
+    const cart = allCarts.find((c) => c.id === `${home}:${vendorId}`)
+    expect(cart?.description).toBe('Neihu branch, 1 Main Road')
+    expect(cart?.links).toEqual([
+      { ...SITE, title: 'Branch page' },
+      { ...STORES, title: null },
+    ])
+  })
+
+  test('user cannot write a cart description as a participant', async ({
+    request,
+  }) => {
+    // Given a vendor, an organizer who has saved a description, and a participant
+    const { home, vendorId } = await seedCartHousehold(request)
+    const organizer = makeGql(request, CART_ORGANIZER)
+    await organizer(SET_CART_DESCRIPTION, {
+      locationId: home,
+      vendorId,
+      description: 'Neihu branch',
+    })
+    const participant = makeGql(request, CART_PARTICIPANT)
+
+    // When the participant tries to replace the description and add a link
+    await expect(
+      participant(SET_CART_DESCRIPTION, {
+        locationId: home,
+        vendorId,
+        description: 'Changed',
+        links: [SITE],
+      }),
+    ).rejects.toThrow(FORBIDDEN)
+
+    // Then the stored text is the organizer's, and no link was stored
+    const { allCarts } = await organizer<{ allCarts: CartText[] }>(ALL_CARTS)
+    const cart = allCarts.find((c) => c.id === `${home}:${vendorId}`)
+    expect(cart?.description).toBe('Neihu branch')
+    expect(cart?.links).toEqual([])
+  })
 })

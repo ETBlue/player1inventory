@@ -48,6 +48,10 @@ export interface FakeCart {
   id: string
   locationId: string
   lastPurchasedAt: Date | null
+  // The text of a vendor cart (cart description plan, task 1.5). A row that
+  // was never written with them has neither key: read it as `null` and `[]`.
+  description?: string | null
+  links?: unknown[]
 }
 
 export interface ShoppingFakeState {
@@ -136,6 +140,9 @@ export function createShoppingFake() {
       id,
       locationId: data.locationId as string,
       lastPurchasedAt: (data.lastPurchasedAt as Date | null) ?? null,
+      // Set only when written, so a row of an older test keeps its exact shape.
+      ...('description' in data ? { description: data.description as string | null } : {}),
+      ...('links' in data ? { links: data.links as unknown[] } : {}),
     }
     state.carts.push(row)
     return row

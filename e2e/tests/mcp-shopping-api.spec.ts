@@ -28,7 +28,7 @@ import { makeGql } from '../utils/cloud'
 //   | 2    | a location `viewer` sees only their location, and is refused another one |
 //   | 3    | a person in two households: a token made for A keeps reading A after the person switches the app to B |
 //   | 4    | no token, a made-up token and a revoked token are each `401` with `WWW-Authenticate: Bearer`; a valid token on `/graphql` reads nothing (a negative control) |
-//   | 5    | notes plan PR 4: a location note and a vendor (cart) note written by a participant through GraphQL, and a vendor description written by a manager, come back through `/mcp`; the same vendor's note at ANOTHER location does not; `initialize` carries the server instructions |
+//   | 5    | notes plan PR 4: a location note and a vendor (cart) note written by a participant through GraphQL, and a vendor description written by a manager, come back through `/mcp`; the same vendor's note at ANOTHER location does not; `initialize` carries the server instructions; cart description plan PR 1: a cart description and a titled link written with `setCartDescription` come back in `get_carts` (one cart, no lines, listed once) and in `get_shopping_needs` (`cartDescription`, `cartLinks`) |
 //   | 6    | catalog templates plan PR N1d: `list_nutrients` and `list_effects` read the built-in rows and an own link; `get_items_by_effect` gives a `main` item and a `bothWays` item (the server's `effectGroupsOf` through `itemsByEffect`, on real SQL) with both sides named and the stock at Home; `lowStockOnly` keeps only the low one; `get_shopping_needs` with `effects` lists the both-ways need apart; item answers carry `nutrients` without the declined row; `initialize` carries the nutrient lines |
 //
 // No browser: the web has no token page yet (MCP plan PR 3b). Cloud only: it
@@ -73,6 +73,9 @@ const SET_NOTE = `mutation ($locationId: ID!, $target: NoteTargetInput!, $text: 
 }`
 const UPDATE_VENDOR = `mutation ($id: ID!, $description: String) {
   updateVendor(id: $id, description: $description) { id }
+}`
+const SET_CART_DESCRIPTION = `mutation ($locationId: ID!, $vendorId: ID!, $description: String, $links: [LinkInput!]) {
+  setCartDescription(locationId: $locationId, vendorId: $vendorId, description: $description, links: $links) { id }
 }`
 const SET_ACTIVE = `mutation ($householdId: ID!) {
   setActiveHousehold(householdId: $householdId) { id }
@@ -458,6 +461,19 @@ test('user can read location notes, cart notes and vendor descriptions through t
     text: 'Use the member card',
   })
   await pia(UPDATE_VENDOR, { id: costco, description: 'Bulk only' })
+  // And PIA writes a description and one titled link for the Costco cart at
+  // Home. PIA may: a household manager with a role at Home (`participant`)
+  const mapLink = {
+    url: 'https://www.costco.com.tw/neihu',
+    kind: 'website',
+    title: 'Map',
+  }
+  await pia(SET_CART_DESCRIPTION, {
+    locationId: home,
+    vendorId: costco,
+    description: 'Neihu branch',
+    links: [mapLink],
+  })
   // And the owner writes notes for the same targets at Office (trap T17)
   await owner(SET_NOTE, {
     locationId: office,
@@ -502,6 +518,8 @@ test('user can read location notes, cart notes and vendor descriptions through t
     carts: {
       vendor: { id: string; description: string | null } | null
       note: Note | null
+      description: string | null
+      links: { url: string; kind: string | null; title: string | null }[]
       items: unknown[]
     }[]
   }>(request, plainToken, 'get_carts', { locationId: home })
@@ -514,11 +532,14 @@ test('user can read location notes, cart notes and vendor descriptions through t
   expect(Number.isNaN(Date.parse(carts.locationNote?.updatedAt ?? ''))).toBe(
     false,
   )
-  // And the Costco cart has no line but is kept for its note (trap T14)
+  // And the Costco cart has no line but is kept for its note (trap T14). It is
+  // listed once, with its description and its link
   expect(carts.carts).toEqual([
     {
       vendor: expect.objectContaining({ id: costco, description: 'Bulk only' }),
       note: expect.objectContaining({ text: 'Use the member card' }),
+      description: 'Neihu branch',
+      links: [mapLink],
       items: [],
     },
   ])
@@ -529,6 +550,8 @@ test('user can read location notes, cart notes and vendor descriptions through t
   const needs = await callTool<{
     locationNote: Note | null
     cartNote: Note | null
+    cartDescription: string | null
+    cartLinks: { url: string; kind: string | null; title: string | null }[]
     vendor: { id: string; description: string | null }
   }>(request, plainToken, 'get_shopping_needs', {
     locationId: home,
@@ -537,6 +560,8 @@ test('user can read location notes, cart notes and vendor descriptions through t
   // Then the location note and the cart note are Home's
   expect(needs.locationNote?.text).toBe('Fridge is broken')
   expect(needs.cartNote?.text).toBe('Use the member card')
+  expect(needs.cartDescription).toBe('Neihu branch')
+  expect(needs.cartLinks).toEqual([mapLink])
   expect(needs.vendor.description).toBe('Bulk only')
 
   // And the Office answer has Office's notes (a positive control: the

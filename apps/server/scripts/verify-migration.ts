@@ -1182,7 +1182,7 @@ async function assertLocationMigrationsBeforeDrop(): Promise<void> {
 
   // ── The shared row is gone under its old id ──
   assert(
-    (await prisma.cart.findUnique({ where: { id: 'no-vendor' } })) === null,
+    (await prisma.cart.findUnique({ where: { id: 'no-vendor' }, select: { id: true } })) === null,
     "no Cart row is left under the literal id 'no-vendor' — that literal was shared by every user, which is the leak design §5 describes",
   )
 
@@ -2183,6 +2183,7 @@ const DROP_ITEM_NOTE_MIGRATION = '20261213000000_drop_item_note'
 const LINKS_MIGRATION = '20261214000000_add_links'
 const REFERENCE_MODELS_MIGRATION = '20261215000000_add_reference_models'
 const NAME_SUGGESTIONS_MIGRATION = '20261217000000_add_name_suggestions'
+const CART_DESCRIPTION_MIGRATION = '20261220000000_add_cart_description'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -4323,6 +4324,45 @@ async function assertCartItemTimes(): Promise<void> {
   )
 }
 
+/**
+ * add_cart_description (cart description plan PR 1): "Cart"."description" is
+ * a nullable text and "Cart"."links" is a NOT NULL jsonb with DEFAULT '[]'.
+ * No backfill. Every cart row written before the deploy must read NULL and
+ * '[]'. Neither column is on "CartItem".
+ */
+async function assertCartDescription(): Promise<void> {
+  console.log('add_cart_description:')
+  const cartColumns = await columnNamesOf('Cart')
+  const cartItemColumns = await columnNamesOf('CartItem')
+  for (const column of ['description', 'links']) {
+    assert(cartColumns.has(column), `"Cart"."${column}" exists`)
+    assert(!cartItemColumns.has(column), `"${column}" is NOT on "CartItem": it belongs to the cart`)
+  }
+  const description = await columnMetaOf('Cart', 'description')
+  assert(
+    description?.dataType === 'text' && description.isNullable === 'YES',
+    `"Cart"."description" is a nullable text (read: ${description ? `${description.dataType}, nullable=${description.isNullable}` : 'column missing'})`,
+  )
+  const links = await columnMetaOf('Cart', 'links')
+  assert(
+    links?.dataType === 'jsonb' && links.isNullable === 'NO',
+    `"Cart"."links" is a NOT NULL jsonb (read: ${links ? `${links.dataType}, nullable=${links.isNullable}` : 'column missing'})`,
+  )
+  // No block before this one writes a cart description or links, and none
+  // writes a cart row since the deploy, so every row here is an old row.
+  const rows = await prisma.$queryRaw<{ total: number; unchanged: number }[]>`
+    SELECT count(*)::int AS total,
+           count(*) FILTER (WHERE "description" IS NULL AND "links" = '[]'::jsonb)::int AS unchanged
+    FROM "Cart"
+  `
+  const total = rows[0]?.total ?? 0
+  assert(total > 0, `some cart rows from before the deploy are still there to check (read: ${total})`)
+  assert(
+    rows[0]?.unchanged === total,
+    `every cart row from before the deploy reads description NULL and links '[]' (read: ${rows[0]?.unchanged ?? 0} of ${total})`,
+  )
+}
+
 // ══════════════════════════════════════════════════════════════════════
 // add_descriptions (notes plan PR 1, task 1.2)
 // ══════════════════════════════════════════════════════════════════════
@@ -5313,6 +5353,11 @@ async function main(): Promise<void> {
   // cart row: every row from before the deploy is still there to read.
   console.log(`Asserting, after ${CART_ITEM_TIMES_MIGRATION}...`)
   await assertCartItemTimes()
+
+  // Right after assertCartItemTimes: still before assertSharedCarts writes or
+  // merges any cart row, so every "Cart" row is one from before the deploy.
+  console.log(`Asserting, after ${CART_DESCRIPTION_MIGRATION}...`)
+  await assertCartDescription()
 
   // FIFTH after the deploy: drop_item_note, before the next block deletes
   // the seeded items it reads.

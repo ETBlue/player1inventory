@@ -62,6 +62,7 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // NOTE only when `clearNoteUpdatedAt` deleted the cart note (notes PR 2).
   checkout: { kinds: ['CART', 'STOCK', 'LOG', 'NOTE'] },
   bootstrapCarts: { kinds: ['CART'] },
+  setCartDescription: { kinds: ['CART'] },
   bulkCreateShoppingCarts: { kinds: ['CART'] },
   bulkUpsertShoppingCarts: { kinds: ['CART'] },
   bulkCreateCartItems: { kinds: ['CART'] },

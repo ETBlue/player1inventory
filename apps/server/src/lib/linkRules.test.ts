@@ -133,6 +133,25 @@ describe('checkLinks', () => {
     expect(problems.map((p) => p.reason)).toEqual([LINK_KIND_INVALID])
   })
 
+  // A shop cart (location x vendor) uses the vendor kinds, and a kind is required.
+  it('refuses a cart link without a kind (LINK_KIND_INVALID)', () => {
+    const { links, problems } = checkLinks([{ url: 'https://shop.example.com/' }], { entity: 'cart' })
+    expect(links).toEqual([])
+    expect(problems.map((p) => p.reason)).toEqual([LINK_KIND_INVALID])
+  })
+
+  it('refuses an item source kind (wikidata) on a cart', () => {
+    const { problems } = checkLinks([{ url: 'https://www.wikidata.org/wiki/Q1', kind: 'wikidata' }], {
+      entity: 'cart',
+    })
+    expect(problems.map((p) => p.reason)).toEqual([LINK_KIND_INVALID])
+  })
+
+  it('takes every vendor kind on a cart', () => {
+    const input = LINK_KINDS.cart.map((kind, i) => ({ url: `https://shop.example.com/${i}`, kind }))
+    expect(checkLinks(input, { entity: 'cart' })).toEqual({ links: input, problems: [] })
+  })
+
   it('refuses "future-kind" by default (the server rule)', () => {
     const { links, problems } = checkLinks([{ url: 'https://shop.example.com/', kind: 'future-kind' }], {
       entity: 'vendor',

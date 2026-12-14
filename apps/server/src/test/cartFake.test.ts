@@ -449,6 +449,26 @@ describe('cartFake: CartItem create', () => {
 })
 
 describe('cartFake: Cart', () => {
+  it('create stores a description and links, and an update changes them', async () => {
+    // Given a cart written with a description and one link
+    const fake = createCartFake()
+    const link = { url: 'https://example.com/', kind: 'website' }
+    await fake.client.cart.create({
+      data: { id: 'loc-home:vendor-1', locationId: 'loc-home', description: 'Main street', links: [link] },
+    })
+    expect(fake.state.carts[0]).toMatchObject({ description: 'Main street', links: [link] })
+
+    // When the description is cleared and the links are emptied
+    const row = await fake.client.cart.update({
+      where: { id: 'loc-home:vendor-1' },
+      data: { description: null, links: [] },
+    })
+
+    // Then the new values are stored
+    expect(row).toMatchObject({ description: null, links: [] })
+    expect(fake.state.carts[0]).toMatchObject({ description: null, links: [] })
+  })
+
   it('create needs no userId, and refuses one (task B.3 drops the column)', async () => {
     // Given an empty store
     const fake = createCartFake()
@@ -456,8 +476,14 @@ describe('cartFake: Cart', () => {
     // When a cart is created with id and location only
     const row = await fake.client.cart.create({ data: { id: 'loc-home:vendor-1', locationId: 'loc-home' } })
 
-    // Then it is written, with no lastPurchasedAt yet
-    expect(row).toEqual({ id: 'loc-home:vendor-1', locationId: 'loc-home', lastPurchasedAt: null })
+    // Then it is written, with no lastPurchasedAt yet, no description and no links
+    expect(row).toEqual({
+      id: 'loc-home:vendor-1',
+      locationId: 'loc-home',
+      lastPurchasedAt: null,
+      description: null,
+      links: [],
+    })
 
     // And a write that names userId is refused, as Prisma refuses an unknown argument
     await expect(

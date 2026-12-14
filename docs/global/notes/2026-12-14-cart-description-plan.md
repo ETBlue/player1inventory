@@ -1,6 +1,6 @@
 # Plan: a description and links on each cart
 
-Date: 2026-12-14. Status: 🔲 Pending. The owner answered Q1–Q5 on 2026-12-14, all as proposed
+Date: 2026-12-14. Status: 🔄 PR 1 (server) built and in review; PRs 2 and 3 pending. The owner answered Q1–Q5 on 2026-12-14, all as proposed
 (design, section 8), so the tasks below stand as written.
 Design: [`2026-12-14-cart-description-design.md`](2026-12-14-cart-description-design.md).
 Brainstorming log: [`2026-12-14-brainstorming-cart-description.md`](2026-12-14-brainstorming-cart-description.md).
@@ -32,6 +32,24 @@ Each PR ends with `pnpm gate`. After PR 1's migration, run
 UI) before and after screenshots in the scratchpad, with full paths.
 
 ---
+
+## What the plan got wrong (PR 1, found while building)
+
+- Task 1.1: the link rule tests are in `apps/server/src/lib/linkRules.test.ts`.
+- Task 1.2: the named mutation (drop `links: []` from the unsaved cart) stays green. The
+  `Cart.links` field resolver already answers `[]`. Design 5.2 gave a wrong reason; fixed.
+- Task 1.3: `deleteVendor` is not one transaction, so the "row lock" for R1 would not close
+  the race. R1 is a known gap. The first report claimed the upsert can fail with `P2034` or
+  `P2002`; it is one `INSERT ... ON CONFLICT`, so that claim was false and is not in the docs.
+- Task 1.3: a call with nothing to store on a missing row writes nothing (design 5.3 step 5).
+- Task 1.5: the import tests live in `import-cart-location.resolver.test.ts`.
+- Task 1.6: `get_carts` does not list a cart for its description or links alone (design 5.7).
+- Task 1.2 (the migration): the plan did not name `apps/server/scripts/migrationDeploys.ts`,
+  `apps/server/scripts/verify-migration.ts` or `apps/server/prisma/CLAUDE.md` for a new
+  migration. The migration was in no deploy group, a `Cart` read in `verify-migration.ts`
+  would stop with `P2022`, and there was no check or history entry. Fixed after the final review.
+- Task 1.7: root `CLAUDE.md` was cut after the plan was written, so the detail went into the
+  as-built docs, with one or two lines in the root file.
 
 ## PR 1: server (release 1)
 

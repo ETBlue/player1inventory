@@ -179,9 +179,13 @@ type Cart {
 }
 ```
 
-`vendorCart` returns a cart that is not saved to a viewer (`cart.resolver.ts` ~line 199,
-`{ id, lastPurchasedAt: null }`). It must now return `description: null, links: []` too, or
-`links: [Link!]!` fails for a viewer.
+`vendorCart` returns a cart that is not saved to a viewer (`cart.resolver.ts`, in the
+`!roleAtLeast(role, 'participant')` branch). As built, it returns
+`{ id: cartId, lastPurchasedAt: null, description: null, links: [] }`. The `links: []` is
+not what makes `links: [Link!]!` hold: the `Cart.links` field resolver (`storedLinksOf`)
+answers `[]` for a missing value too. (An earlier version of this note said the object must
+carry `links: []` or the type fails for a viewer. That reason was wrong: removing it keeps the
+tests green.)
 
 ### 5.3 The write: `setCartDescription`
 
@@ -202,7 +206,10 @@ Steps, in this order:
    is `FORBIDDEN`, a missing one is `BAD_USER_INPUT`.
 4. Build `data`: `{ ...descriptionForWrite({ description }), ...linksForWrite({ links },
    { entity: 'cart' }) }`. A refusal throws here, before any write.
-5. If `data` is empty, return the stored cart (or the unsaved one) and publish nothing.
+5. If nothing changes, return the stored cart (or the unsaved one) and publish nothing.
+   Every cleaned value is compared with the stored one. A missing row counts as no
+   description and no links, so a call with nothing to store on a missing row (for example
+   only `description: ""`) writes nothing and creates no row (controller ruling, task 1.2).
 6. `prisma.cart.upsert({ where: { id }, create: { id, locationId, ...data }, update: data })`
    with `id = cartIdFor(locationId, vendorId)` (decision Q2: a missing row is created).
 7. Publish `CART` at `{ locationId, householdId }` AFTER the write, only when the stored
@@ -213,9 +220,12 @@ No `recordActivity` (C10).
 **Race with `deleteVendor`.** There is no foreign key from `Cart` to `Vendor`. If
 `deleteVendor` commits between step 3 and step 6, the upsert creates a cart row for a
 vendor that is gone. The row is never shown (no vendor), and it keeps the household
-"not empty" for `emptyHouseholdWhere` (the safe side). The plan's task 1.3 decides whether
-to close it (read the vendor in the same transaction with a row lock) or to keep it as a
-known gap.
+"not empty" for `emptyHouseholdWhere` (the safe side).
+
+**Decided in task 1.3: a known gap, no lock.** `deleteVendor` is not one transaction (it
+deletes the carts, then the vendor), so a lock in `setCartDescription` alone would not close
+the race. `vendorCart`'s create has the same gap already. Cost if wrong: a cart row for a
+vendor that is gone, never shown.
 
 ### 5.4 `emptyHouseholdWhere`
 
@@ -234,7 +244,8 @@ carts: { every: { items: { none: {} }, description: null, links: { equals: [] } 
 `householdFake` throws on a `where` key it does not model, so the fake must learn the two
 keys (plan task 1.4). **Trap:** a Prisma `Json` filter with `equals: []` has never run here.
 Check it against real SQL (the cloud E2E join spec, or a manual query on the local E2E
-database) before trusting the unit test.
+database) before trusting the unit test. **Done in task 1.4 by a manual query on the local
+E2E database.** No lasting real-SQL test of this filter exists.
 
 `deleteHouseholdData` and the `/e2e/cleanup` SQL already delete every cart of the
 household. No change there.
@@ -269,7 +280,10 @@ change.
 - `CARTS` in `lib/mcp/documents.ts` selects `allCarts { id description links { url kind title } }`.
   `readOnly.test.ts` validates it against the schema.
 - `get_carts`: each cart (with a vendor) gets `description` (or null) and `links` (`title`
-  only on a link that has one, as for vendors).
+  only on a link that has one, as for vendors). **Listing rule (controller ruling, task 1.6):**
+  a cart that has only a description or links (no line, no note) is NOT listed. A description
+  lasts, so such a cart would be listed for ever, and `get_shopping_needs` with `vendorId`
+  gives the address anyway.
 - `get_shopping_needs` with `vendorId`: `cartDescription` and `cartLinks` beside `cartNote`.
 - The tool descriptions name the new fields.
 - `SERVER_INSTRUCTIONS` (`lib/mcp/server.ts`, line ~73) names the new text: "Fields named
@@ -391,8 +405,8 @@ The owner answered on 2026-12-14: "Q1: no, Q2: yes, Q3: no, Q4: as your proposal
 
 | # | Risk or gap | What is done |
 |---|---|---|
-| R1 | A write that races `deleteVendor` can leave a cart row for a gone vendor (5.3) | plan task 1.3 decides: a row lock, or a known gap |
-| R2 | The `Json` filter `links: { equals: [] }` has never run against Postgres here (5.4) | checked against real SQL in plan task 1.4 |
+| R1 | A write that races `deleteVendor` can leave a cart row for a gone vendor (5.3) | decided in task 1.3: a known gap, no lock (`deleteVendor` is not one transaction, so a lock would not close it) |
+| R2 | The `Json` filter `links: { equals: [] }` has never run against Postgres here (5.4) | checked by a manual query on the local E2E database in task 1.4; no lasting test |
 | R3 | A manager with no location role cannot see that location's row on the Notes tab (6.3) | Q5 |
 | R4 | The local import's `bulkPut` replaces whole cart rows (6.4) | plan task 2.4 merges the stored fields first; a test with an old file |
 | G1 | The existing address notes stay notes until the owner moves them (C6) | by hand |

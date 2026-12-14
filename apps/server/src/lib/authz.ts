@@ -232,6 +232,44 @@ export async function locationRoleOf(
 }
 
 /**
+ * The caller may edit one location's long-lasting text about a place there (a
+ * cart description): location `organizer`, or household `manager` / `owner`
+ * with a counted role on the location (cart description design 5.1, decision
+ * Q5). `FORBIDDEN` otherwise, with the same error for every refusal, so a
+ * caller cannot probe ids.
+ *
+ * | The caller is | Result |
+ * |---|---|
+ * | `organizer` of the location (counted, decision H18) | passes |
+ * | household `manager` or `owner`, with ANY counted role on the location | passes |
+ * | household `manager` or `owner`, with no counted role on the location | `FORBIDDEN` |
+ * | `participant` or `viewer` of the location, household `member` | `FORBIDDEN` |
+ *
+ * The household role does not count alone: a manager with no role on the
+ * location is refused, as `requireLocationRole` refuses an owner.
+ *
+ * It does not check that the location is in `householdId`. Run
+ * `requireLocationInHousehold` first, so a location of the caller's OTHER
+ * household is refused (decision T34). `db` is the client to read with: pass
+ * `tx` inside an interactive transaction.
+ */
+export async function requireLocationOrganizerOrManager(
+  ctx: Context,
+  locationId: string,
+  householdId: string,
+  db: {
+    locationMember: Prisma.TransactionClient['locationMember']
+    householdMember: Prisma.TransactionClient['householdMember']
+  } = prisma,
+): Promise<void> {
+  const role = await locationRoleOf(ctx, locationId, db)
+  if (role === null) throw forbidden()
+  if (role === 'organizer') return
+  // `requireHouseholdRole` throws the same `forbidden()` below `manager`.
+  await requireHouseholdRole(ctx, householdId, 'manager', db)
+}
+
+/**
  * True when `role` is `min` or stronger on the location ladder
  * (`viewer` < `participant` < `organizer`). For a resolver that asks a low
  * role to pass and then does more for a higher one, such as `vendorCart`

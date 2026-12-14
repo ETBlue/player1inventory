@@ -76,3 +76,47 @@ a Notes tab) is issue #629.
 **Never customise a colour: use design
 tokens** (`apps/web/src/design-tokens/CLAUDE.md`; guarded in
 `apps/web/src/lib/colorTokens.guard.test.ts`).
+
+## Cart description
+
+Added by the cart description plan, PR 1 (server only; design
+`docs/global/notes/2026-12-14-cart-description-design.md`, plan
+`docs/global/notes/2026-12-14-cart-description-plan.md`). A cart (one vendor at one location)
+has its own long-lasting `description` (the branch and its address) and `links`. They are
+columns of `Cart` (`description TEXT`, `links JSONB NOT NULL DEFAULT '[]'`, migration
+`20261220000000_add_cart_description`). The "no vendor" cart has neither.
+
+`setCartDescription(locationId, vendorId, description?, links?)`:
+
+| Step | What | Refusal |
+|---|---|---|
+| 1 | `requireHousehold`, then `requireLocationInHousehold` | `NO_HOUSEHOLD`, `HOUSEHOLD_CHANGED`, or `FORBIDDEN` for a location of another household |
+| 2 | `requireLocationOrganizerOrManager`: location `organizer`, or household `manager` / `owner` WITH some counted role on the location | `FORBIDDEN` (same error for every refusal) |
+| 3 | `requireCatalogIds(ctx, householdId, 'vendor', [vendorId])` | another household's vendor `FORBIDDEN`, a missing one `BAD_USER_INPUT` |
+| 4 | `descriptionForWrite` and `linksForWrite({ links }, { entity: 'cart' })` | `TEXT_TOO_LONG`, a bad link `BAD_USER_INPUT` |
+| 5 | Read the stored row (only now, so a refused caller learns nothing). Nothing to change: return it, write and publish nothing | none |
+| 6 | `prisma.cart.upsert`; `update` holds only the keys the call named, so `lastPurchasedAt` and the cart items stay | none |
+| 7 | `publishChange(ctx, ['CART'], [{ locationId, householdId }])` after the write | none |
+
+- **When a row is created.** A missing row counts as no description and no links. A call that
+  has nothing to store (for example only `description: ""`) writes nothing and does not
+  create the row. A call that stores a value creates the row (decision Q2).
+- **Live kind** is `CART`. The web needs no new `QUERIES_BY_KIND` entry.
+- **Checkout does not touch them.** `checkout` updates `lastPurchasedAt` only. Emptying the
+  cart or checking out never clears the description or the links.
+- **Known gap (design R1, decided in task 1.3).** No foreign key ties `Cart` to `Vendor`, and
+  `deleteVendor` is not one transaction (it deletes the carts, then the vendor). A write that
+  races it can leave a cart row for a vendor that is gone. The row is never shown. It keeps
+  the household "not empty" for a join (the safe side). No lock is taken: a lock in
+  `setCartDescription` alone would not close it, and `vendorCart`'s create has the same gap.
+- **Imports** (`bulkCreateShoppingCarts`, `bulkUpsertShoppingCarts`): `ShoppingCartInput` has
+  optional `description` and `links`. A broken link is dropped, a description over 1000 code
+  points refuses the batch, absent keeps on upsert. A `...:no-vendor` cart ignores both.
+- **`Cart.links` for an unsaved cart.** `vendorCart` returns
+  `{ id, lastPurchasedAt: null, description: null, links: [] }` for a viewer
+  (`cart.resolver.ts`, in the `!roleAtLeast(role, 'participant')` branch). The `links: []` is
+  not needed for the type to hold: the `Cart.links` field resolver (`storedLinksOf`) answers
+  `[]` for a missing value too, so removing it keeps the tests green.
+- Tests: `cart-description.resolver.test.ts`, `cart-live-publish.resolver.test.ts`,
+  `import-cart-location.resolver.test.ts`, `authz.test.ts`; cloud E2E in
+  `e2e/tests/links-api.spec.ts`.
