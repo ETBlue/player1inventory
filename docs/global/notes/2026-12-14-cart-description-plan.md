@@ -1,7 +1,8 @@
 # Plan: a description and links on each cart
 
 Date: 2026-12-14. Status: 🔄 PR 1 (server) #651 deployed in release #654 (merge `a954b0267`, 2026-12-14), and Railway
-shows it as active, so PRs 2 and 3 (not started) may be released when they are ready. The owner answered Q1–Q5 on 2026-12-14, all as proposed
+shows it as active, so PRs 2 and 3 may be released when they are ready. PR 2 (web data) #656 is built and waits for
+review (2026-12-15). PR 3 (web UI) is not started. The owner answered Q1–Q5 on 2026-12-14, all as proposed
 (design, section 8), so the tasks below stand as written.
 Design: [`2026-12-14-cart-description-design.md`](2026-12-14-cart-description-design.md).
 Brainstorming log: [`2026-12-14-brainstorming-cart-description.md`](2026-12-14-brainstorming-cart-description.md).
@@ -260,6 +261,19 @@ in it).
 ---
 
 ## PR 3: web UI (release 2)
+
+**What PR 2 left for PR 3 to know** (from its final review):
+
+- `useCartsOfVendor` gives `data: []` while it loads, on an error and when there is no cart.
+  Check `isLoading` and `isError` before you show "Add a description".
+- Right after an app update, a cart that HAS a description can read as `null` until the server
+  answers (the defaults in `apollo/cloudCache.ts`). Do not start the editor's draft before the
+  first server answer. Otherwise a person can write over a text they never saw.
+- Send only the field that changed. Local mode keeps a link with a kind this app does not know,
+  but the cloud server refuses it, and then the whole save fails.
+- Cloud rows are new objects on every render. Do not put a cart or its `links` in an effect
+  dependency that resets the draft.
+- Call `useSetCartDescription` once per row: `isPending` belongs to one hook call.
 
 ### Task 3.1 The cart's notes panel
 
