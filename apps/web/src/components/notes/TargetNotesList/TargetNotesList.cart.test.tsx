@@ -25,7 +25,7 @@ import type { RowNoteTarget } from './TargetNotesList'
 // server's first answer) is in `TargetNotesList.cart.cloud.test.tsx`.
 //
 // Home is the ACTIVE location and Cabin is not, and the two carts have
-// DIFFERENT texts, so a row that read the active location's cart shows the
+// DIFFERENT texts, so a block that read the active location's cart shows the
 // wrong one. Another vendor's cart at Cabin has a third text.
 
 vi.mock('@/hooks/usePermissions', async (importOriginal) => {
@@ -122,6 +122,21 @@ const about = (location: string) =>
 const editor = (location: string) =>
   screen.findByRole('form', { name: `Description of Acme at ${location}` })
 
+/**
+ * The headings, the read-only line and the separator ("---"), in the order
+ * they show.
+ */
+const order = () =>
+  Array.from(
+    document.querySelectorAll('section h3, section p, [data-notes-separator]'),
+  ).flatMap((el) => {
+    if (el.hasAttribute('data-notes-separator')) return ['---']
+    if (el.tagName === 'H3') return [el.textContent]
+    return el.textContent?.startsWith('You can read this note')
+      ? ['read only']
+      : []
+  })
+
 describe('TargetNotesList: the vendor description at each location', () => {
   beforeEach(async () => {
     await Promise.all(db.tables.map((table) => table.clear()))
@@ -175,6 +190,60 @@ describe('TargetNotesList: the vendor description at each location', () => {
     expect(screen.queryByText('Another vendor')).toBeNull()
   })
 
+  it('user sees the notes of all locations first, then one line, then the descriptions of all locations', async () => {
+    // Given a participant at Home and a viewer at Cabin, with a note and a
+    // description at both
+    asLocationRole('participant', 'member')
+    await setLocationNote(HOME, ACME, 'Home note', null)
+    await setLocationNote(CABIN, ACME, 'Cabin note', null)
+    renderList()
+
+    // Then the two groups are apart, each in list order, and the read-only
+    // line stays with its note
+    await waitFor(() =>
+      expect(order()).toEqual([
+        'Note for Acme at Home',
+        'Note for Acme at Cabin',
+        'read only',
+        '---',
+        'About Acme at Home',
+        'About Acme at Cabin',
+      ]),
+    )
+  })
+
+  it('user sees no line when only descriptions show', async () => {
+    // Given a person who can only read Cabin, the only location, with no note
+    asLocationRole('participant', 'member')
+    await db.locations.delete(HOME)
+    renderList()
+
+    await waitFor(() => expect(order()).toEqual(['About Acme at Cabin']))
+    // And the empty line does not show: the tab is not empty
+    expect(screen.queryByText(/No location has a note/)).toBeNull()
+  })
+
+  it('user sees no line when only notes show', async () => {
+    // Given carts with no description, and a person who may not write one
+    asLocationRole('participant', 'member')
+    await putCart(HOME, 'acme')
+    await putCart(CABIN, 'acme')
+    await setLocationNote(CABIN, ACME, 'Cabin note', null)
+    probe.read = 'held'
+    renderList()
+    const onlyNotes = [
+      'Note for Acme at Home',
+      'Note for Acme at Cabin',
+      'read only',
+    ]
+
+    // Then there is no line while the carts are read, and none after
+    await waitFor(() => expect(order()).toEqual(onlyNotes))
+    await waitFor(() => expect(probe.reads).toBe(1))
+    await act(async () => probe.release())
+    expect(order()).toEqual(onlyNotes)
+  })
+
   it('user can edit the description at the second location, and only the text is written there', async () => {
     // Given an organizer at both locations
     const { user } = renderList()
@@ -186,7 +255,7 @@ describe('TargetNotesList: the vendor description at each location', () => {
     await user.type(form.getByLabelText('Description'), ', 2F')
     await user.click(form.getByRole('button', { name: /^Save/ }))
 
-    // Then the row shows it, only the text was sent, and Home did not change
+    // Then the block shows it, only the text was sent, and Home did not change
     expect(
       await within(await about('Cabin')).findByText('Cabin branch, 2F'),
     ).toBeInTheDocument()
@@ -200,7 +269,7 @@ describe('TargetNotesList: the vendor description at each location', () => {
     expect(screen.getByRole('button', { name: edit('Cabin') })).toHaveFocus()
   })
 
-  it('user can clear the description, and the row offers Add a description again', async () => {
+  it('user can clear the description, and Add a description shows again', async () => {
     const { user } = renderList()
     await user.click(await screen.findByRole('button', { name: edit('Cabin') }))
     const form = within(await editor('Cabin'))
@@ -228,7 +297,7 @@ describe('TargetNotesList: the vendor description at each location', () => {
     ).toBeInTheDocument()
   })
 
-  it('location participant sees the description and no Edit; a viewer sees a row that has only a description', async () => {
+  it('location participant sees the description and no Edit; a viewer sees a description with no note', async () => {
     // Given a household member: participant at Home, viewer at Cabin, no note
     asLocationRole('participant', 'member')
     renderList()
@@ -270,7 +339,7 @@ describe('TargetNotesList: the vendor description at each location', () => {
     ).toBeNull()
   })
 
-  it('household member who is a viewer sees no row where there is no note and no description', async () => {
+  it('household member who is a viewer sees nothing about a location with no note and no description', async () => {
     asLocationRole('participant', 'member')
     await putCart(CABIN, 'acme')
     renderList()
@@ -279,7 +348,7 @@ describe('TargetNotesList: the vendor description at each location', () => {
     expect(screen.queryByText(/Cabin/)).toBeNull()
   })
 
-  it('user has two drafts in one row: closing one keeps the other unsaved, and the location is named once', async () => {
+  it('user has two drafts at one location: closing one keeps the other unsaved, and the location is named once', async () => {
     // Given a note draft and a description draft, both at Cabin
     const { user, onUnsavedChange } = renderList()
     const card = within(
@@ -364,7 +433,7 @@ describe('TargetNotesList: the vendor description at each location', () => {
     expect(screen.queryByText(/Could not load/)).toBeNull()
   })
 
-  it('a viewer row is not counted as empty while the cart read is open', async () => {
+  it('the list is not counted as empty while the cart read is open', async () => {
     // Given a person who can only read Cabin, the only location, where Acme
     // has no note and no description
     asLocationRole('participant', 'member')
@@ -467,6 +536,7 @@ describe('TargetNotesList: the vendor description at each location', () => {
     renderList({ kind: 'shelf', id: 'acme' }, 'top')
 
     expect(await screen.findByText('Shelf note')).toBeInTheDocument()
+    expect(order()).not.toContain('---')
     expect(screen.queryByText('Cabin branch')).toBeNull()
     expect(
       screen.queryByRole('button', { name: /Add a description/ }),

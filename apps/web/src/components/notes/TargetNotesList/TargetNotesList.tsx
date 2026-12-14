@@ -13,6 +13,7 @@ import {
   useUnsavedDrafts,
 } from '@/components/notes/NoteDraftGuard'
 import { NoteHeading } from '@/components/notes/NoteHeading'
+import { NotesSeparator } from '@/components/notes/NotesSeparator'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Button } from '@/components/ui/button'
 import { useLocationNotes, useSetLocationNote } from '@/hooks/useLocationNotes'
@@ -53,15 +54,15 @@ export interface TargetNotesListProps {
   onUnsavedChange?: (locations: string[], kind: UnsavedDraftKind) => void
 }
 
-/** What one location row shows, so the list knows when nothing shows. */
-type RowState = 'loading' | 'shown' | 'hidden'
+/** What the note of one location shows, so the list knows when nothing does. */
+type NoteState = 'loading' | 'shown' | 'hidden'
 
-/** The vendor's carts, as every row of a vendor target gets them. */
+/** The vendor's carts at every location. */
 type VendorCarts = ReturnType<typeof useCartsOfVendor>
 
 /**
- * One row can hold two drafts, the note and the cart description. Each has its
- * own key, so closing one does not forget the other.
+ * One location can have two drafts, the note and the cart description. Each
+ * has its own key, so closing one does not forget the other.
  */
 const noteDraftKey = (locationId: string) => `note:${locationId}`
 const cartDraftKey = (locationId: string) => `cart:${locationId}`
@@ -79,9 +80,12 @@ const cartDraftKey = (locationId: string) => `cart:${locationId}`
  * - A participant or organizer there edits; a known viewer there reads, with
  *   the read-only line. A location with no note shows "Add a note" to a
  *   person who can edit there, and nothing to anyone else (V3, V5).
- * - For a VENDOR, each row also shows that location's cart description and
+ * - For a VENDOR, the list also shows each location's cart description and
  *   links, with Edit or "Add a description" for a person who may write it
  *   (cart description design 6.3). A shelf or a recipe reads no carts.
+ * - The order is the notes panel's (owner, 2026-12-15): ALL notes, one
+ *   separator, then ALL descriptions, each group in list order. No separator
+ *   when one of the groups shows nothing.
  * - Viewing does not mark notes seen; a save marks the saved note seen (V4,
  *   V8).
  */
@@ -93,17 +97,19 @@ export function TargetNotesList({
   const { t } = useTranslation()
   const headingId = useId()
   const { data: locations, isLoading } = useLocations()
-  const [states, setStates] = useState<Record<string, RowState>>({})
-  const report = useCallback((locationId: string, state: RowState) => {
+  const { canEditCartDescription } = usePermissions()
+  const [states, setStates] = useState<Record<string, NoteState>>({})
+  const report = useCallback((locationId: string, state: NoteState) => {
     setStates((prev) =>
       prev[locationId] === state ? prev : { ...prev, [locationId]: state },
     )
   }, [])
 
-  // No vendor id: the hook reads nothing
-  const carts = useCartsOfVendor(
+  // No vendor id: the hook reads nothing, and its `answer` stays `waiting`
+  const vendorCarts = useCartsOfVendor(
     target.kind === 'vendor' ? target.id : undefined,
   )
+  const carts = target.kind === 'vendor' ? vendorCarts : undefined
   const list: Location[] = locations ?? []
   const drafts = useUnsavedDrafts()
   // One string, so the effect runs only when the names or the kind change
@@ -130,14 +136,35 @@ export function TargetNotesList({
     onUnsavedChangeRef.current?.(names, kind)
   }, [unsavedSignature])
   const noLocations = !isLoading && locations !== undefined && list.length === 0
+
+  // The descriptions to show. Each waits until the note read of its own
+  // location has answered. A note never waits for the carts.
+  const descriptions = list.flatMap((location) => {
+    if (!carts || (states[location.id] ?? 'loading') === 'loading') return []
+    // This location's own cart: its id names the location and the vendor
+    const cart = carts.data.find(
+      (c) => c.id === cartIdFor(location.id, target.id),
+    )
+    const canEdit = canEditCartDescription(location.id)
+    const shows =
+      hasAboutContent(aboutOf(cart, name)) ||
+      carts.answer === 'failed' ||
+      (carts.answer === 'answered' && canEdit)
+    return shows ? [{ location, cart, canEdit, answer: carts.answer }] : []
+  })
+  const anyNoteShown = list.some((l) => states[l.id] === 'shown')
+  // Only when every read has answered and there is nothing to show
   const nothingShown =
-    list.length > 0 && list.every((l) => states[l.id] === 'hidden')
+    list.length > 0 &&
+    list.every((l) => states[l.id] === 'hidden') &&
+    descriptions.length === 0 &&
+    carts?.answer !== 'waiting'
 
   return (
     <section
       aria-labelledby={headingId}
-      // A vendor row has two blocks: a wider gap keeps the locations apart
-      className={target.kind === 'vendor' ? 'space-y-6' : 'space-y-4'}
+      // A vendor's list looks like the notes panel on Shopping
+      className={target.kind === 'vendor' ? 'space-y-3' : 'space-y-4'}
     >
       <h2 id={headingId} className="sr-only">
         {t('settings.notes.heading', { name })}
@@ -148,9 +175,24 @@ export function TargetNotesList({
           location={location}
           target={target}
           name={name}
-          carts={target.kind === 'vendor' ? carts : undefined}
           onState={report}
           onDirtyChange={drafts.report}
+        />
+      ))}
+      {anyNoteShown && descriptions.length > 0 && <NotesSeparator />}
+      {descriptions.map(({ location, cart, canEdit, answer }) => (
+        <CartDescriptionBlock
+          key={location.id}
+          locationId={location.id}
+          locationName={location.name}
+          vendorId={target.id}
+          vendorName={name}
+          cart={cart}
+          answer={answer}
+          canEdit={canEdit}
+          onDirtyChange={(dirty) =>
+            drafts.report(cartDraftKey(location.id), dirty)
+          }
         />
       ))}
       {nothingShown && (
@@ -183,20 +225,17 @@ function LocationNoteRow({
   location,
   target,
   name,
-  carts,
   onState,
   onDirtyChange,
 }: {
   location: Location
   target: RowNoteTarget
   name: string
-  /** Only for a vendor target. */
-  carts: VendorCarts | undefined
-  onState: (locationId: string, state: RowState) => void
+  onState: (locationId: string, state: NoteState) => void
   onDirtyChange: (key: string, dirty: boolean) => void
 }) {
   const { t } = useTranslation()
-  const { canEditLocation, canEditCartDescription, roleAt } = usePermissions()
+  const { canEditLocation, roleAt } = usePermissions()
   // This row's own location, never the active one (V1)
   const { data: notes, isLoading, isError } = useLocationNotes(location.id)
   const { setNote } = useSetLocationNote()
@@ -206,27 +245,12 @@ function LocationNoteRow({
   const showReadOnly = roleAt(location.id) === 'viewer'
   const note = notes?.get(noteTargetKey(target))
   const noteFailed = isError && !notes
-  const noteShows = !isLoading && (noteFailed || !!note || canEdit)
 
-  // This row's own cart too. Its id names the location and the vendor
-  const cart = carts?.data.find(
-    (c) => c.id === cartIdFor(location.id, target.id),
-  )
-  const canEditCart = canEditCartDescription(location.id)
-  const cartShows =
-    !!carts &&
-    (hasAboutContent(aboutOf(cart, name)) ||
-      carts.answer === 'failed' ||
-      (carts.answer === 'answered' && canEditCart))
-
-  // Hidden only when BOTH reads have answered and there is nothing to show
-  const state: RowState = isLoading
+  const state: NoteState = isLoading
     ? 'loading'
-    : noteShows || cartShows
+    : noteFailed || note || canEdit
       ? 'shown'
-      : carts?.answer === 'waiting'
-        ? 'loading'
-        : 'hidden'
+      : 'hidden'
   useEffect(() => {
     onState(location.id, state)
   }, [onState, location.id, state])
@@ -245,57 +269,36 @@ function LocationNoteRow({
     toast.success(saved ? t('notes.saved') : t('notes.cleared'))
   }
 
+  if (noteFailed)
+    return (
+      <p role="alert" className="text-sm text-status-error-foreground">
+        {t('settings.notes.loadError', { location: locationName })}
+      </p>
+    )
+
   return (
-    <div className="space-y-3">
-      {noteFailed ? (
-        <p role="alert" className="text-sm text-status-error-foreground">
-          {t('settings.notes.loadError', { location: locationName })}
-        </p>
-      ) : (
-        noteShows && (
-          <div className="space-y-1">
-            <NoteCard
-              heading={
-                <NoteHeading
-                  target={target}
-                  name={name}
-                  location={locationName}
-                />
-              }
-              note={note}
-              canEdit={canEdit}
-              onSave={onSave}
-              onDirtyChange={(dirty) =>
-                onDirtyChange(noteDraftKey(location.id), dirty)
-              }
-            />
-            {showReadOnly && note && (
-              <ReadOnlyNote text={t('notes.readOnly')} className="px-0 py-0" />
-            )}
-          </div>
-        )
-      )}
-      {carts && cartShows && (
-        <CartDescriptionBlock
-          locationId={location.id}
-          locationName={locationName}
-          vendorId={target.id}
-          vendorName={name}
-          cart={cart}
-          answer={carts.answer}
-          canEdit={canEditCart}
-          onDirtyChange={(dirty) =>
-            onDirtyChange(cartDraftKey(location.id), dirty)
-          }
-        />
+    <div className="space-y-1">
+      <NoteCard
+        heading={
+          <NoteHeading target={target} name={name} location={locationName} />
+        }
+        note={note}
+        canEdit={canEdit}
+        onSave={onSave}
+        onDirtyChange={(dirty) =>
+          onDirtyChange(noteDraftKey(location.id), dirty)
+        }
+      />
+      {showReadOnly && note && (
+        <ReadOnlyNote text={t('notes.readOnly')} className="px-0 py-0" />
       )}
     </div>
   )
 }
 
 /**
- * The description and links of one vendor at one location, under that
- * location's note (cart description design 6.3).
+ * The description and links of one vendor at one location, after the notes of
+ * all locations (cart description design 6.3).
  *
  * Edit and Add show only after the server answered (`answer`). Before that,
  * the saved cloud cache can show "none" for a cart that has a description, and

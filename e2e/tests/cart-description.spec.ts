@@ -28,7 +28,7 @@ import { makeGql } from '../utils/cloud'
 // |---|---|
 // | 1 | a description and a Custom link "Map", written on the vendor Notes tab, show in the cart's notes panel on Shopping |
 // | 2 | checkout does not show the description in its confirm, and does not clear it |
-// | 3 | two locations: each Notes tab row and each cart page shows its own location's text |
+// | 3 | two locations: the Notes tab shows both notes, one line, then both descriptions; each cart page shows its own location's text |
 // | 4 | cloud: a location viewer who is a plain household member reads it and has no Edit or Add |
 // | 5, 6 | axe, light and dark, 390 x 844: the Notes tab with the open editor |
 //
@@ -319,17 +319,27 @@ test('user sees each location its own description on the Notes tab and on the ca
   await seedDescription(page, request, baseURL, ids.HOME, HOME_TEXT)
   await seedDescription(page, request, baseURL, ids.CABIN, CABIN_TEXT)
 
-  // Given the vendor Notes tab with a row for each location
+  // Given the vendor Notes tab, which lists both locations
   await page.goto(`/settings/household/vendors/${COSTCO}/notes`)
   const main = tabContent(page)
   const homeAbout = notes.about(main, 'Costco at My Home')
   const cabinAbout = notes.about(main, 'Costco at Cabin')
 
-  // Then each row shows its own text and not the other one
+  // Then each block shows its own text and not the other one
   await expect(homeAbout.getByText(HOME_TEXT)).toBeVisible()
   await expect(homeAbout.getByText(CABIN_TEXT)).toHaveCount(0)
   await expect(cabinAbout.getByText(CABIN_TEXT)).toBeVisible()
   await expect(cabinAbout.getByText(HOME_TEXT)).toHaveCount(0)
+  // And the notes of all locations come first, then the descriptions
+  await expect
+    .poll(() => notes.order(main))
+    .toEqual([
+      'Note for Costco at My Home',
+      'Note for Costco at Cabin',
+      '---',
+      'About Costco at My Home',
+      'About Costco at Cabin',
+    ])
 
   // And the cart page of My Home (the active location) shows its text only
   await page.goto(`/shopping/${COSTCO}`)

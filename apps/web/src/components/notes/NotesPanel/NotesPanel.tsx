@@ -9,6 +9,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { NoteAbout } from '@/components/notes/NoteAbout'
 import { NoteCard } from '@/components/notes/NoteCard'
+import { NotesSeparator } from '@/components/notes/NotesSeparator'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import type { PlaceNote } from '@/hooks/useLocationNotes'
 import { inertAfter } from '@/lib/inertAfter'
@@ -210,15 +211,7 @@ export function NotesPanel({
       {showReadOnlyNote && showsNote && (
         <ReadOnlyNote text={t('notes.readOnly')} className="px-0 py-0" />
       )}
-      {shownNotes.length > 0 && shownAbouts.length > 0 && (
-        // Full width: the panel's own side padding is undone (`-mx-4`). A
-        // design token colour, the same line as the link separator (#620)
-        <div
-          aria-hidden="true"
-          className="-mx-4 h-px bg-accessory-default"
-          data-notes-separator
-        />
-      )}
+      {shownNotes.length > 0 && shownAbouts.length > 0 && <NotesSeparator />}
       {shownAbouts.map((entry) => (
         <NoteAbout
           key={`about:${entry.key}`}
