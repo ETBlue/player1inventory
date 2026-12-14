@@ -241,7 +241,11 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   // A log snapshot stores the whole map: `namesOrLegacy(x.names, x.name)`.
   'routes/cooking.tsx': { name: 1, reason: 'log snapshot map' },
-  'routes/shopping/$vendorId.tsx': { name: 1, reason: 'log snapshot map' },
+  'routes/shopping/$vendorId.tsx': {
+    name: 2,
+    reason:
+      'log snapshot map; and activeLocation.name, a location name shown as stored, in the cart description heading',
+  },
 }
 
 function sourceFiles(): string[] {
