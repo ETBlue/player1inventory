@@ -1691,6 +1691,7 @@
     "deletedToo": "Its notes are deleted too.",
     "count": "{{count}} / 1000",
     "tooLong": "At most 1000 characters. Please shorten it to save.",
+    "cartAbout": "{{vendor}} at {{location}}",
     "about": {
       "heading": "About <name>{{name}}</name>",
       "showMore": "Show more",

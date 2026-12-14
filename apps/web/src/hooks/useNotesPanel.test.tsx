@@ -55,14 +55,28 @@ const COSTCO = {
   links: [{ url: 'https://www.costco.com.tw/', kind: 'online-shop' }],
 }
 
-function Page({ vendor }: { vendor?: typeof COSTCO }) {
+const BRANCH = {
+  description: 'The Neihu branch.',
+  links: [
+    { url: 'https://maps.example.com/neihu', kind: 'custom', title: 'Map' },
+  ],
+}
+
+function Page({
+  vendor,
+  cart,
+}: {
+  vendor?: typeof COSTCO
+  cart?: typeof BRANCH
+}) {
   const locationPlace = useLocationNotesPlace()
   const places: NotesPlace[] = [
     locationPlace,
     {
       target: { kind: 'vendor', id: 'costco' },
       heading: 'Note for Costco at My Home',
-      about: aboutOf(vendor, 'Costco'),
+      // The Shopping cart page passes the vendor's block, then the cart's
+      about: [aboutOf(vendor, 'Costco'), aboutOf(cart, 'Costco at My Home')],
     },
   ]
   const { button, panel } = useNotesPanel(places)
@@ -150,5 +164,45 @@ describe('useNotesPanel with descriptions', () => {
       'data-note-state',
       'filled',
     )
+  })
+
+  it('location viewer sees the button when only the cart has a description, and the icon stays empty', async () => {
+    // Given a viewer, no note, no vendor description, and a cart description
+    renderInRouter(<Page cart={BRANCH} />)
+
+    // Then the button shows, empty and with no dot (the cart description is
+    // not a note)
+    const button = await screen.findByRole('button', { name: 'Notes, empty' })
+    expect(button).toHaveAttribute('data-note-state', 'empty')
+    expect(screen.queryByTestId('notes-new-dot')).toBeNull()
+
+    // When the viewer opens it, the cart's description and its link show
+    await userEvent.click(button)
+    const about = screen.getByRole('region', {
+      name: 'About Costco at My Home',
+    })
+    expect(about).toHaveTextContent('The Neihu branch.')
+    expect(
+      within(
+        within(about).getByRole('list', { name: 'Links of Costco at My Home' }),
+      ).getByText('Map'),
+    ).toBeInTheDocument()
+  })
+
+  it('location viewer sees the vendor description first, then the cart description', async () => {
+    // Given a vendor description and a cart description
+    renderInRouter(<Page vendor={COSTCO} cart={BRANCH} />)
+
+    // When the viewer opens the panel
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Notes, empty' }),
+    )
+
+    // Then the two blocks show in that order
+    const panel = screen.getByRole('region', { name: 'Notes' })
+    const order = Array.from(panel.querySelectorAll('h3')).map(
+      (h) => h.textContent,
+    )
+    expect(order).toEqual(['About Costco', 'About Costco at My Home'])
   })
 })

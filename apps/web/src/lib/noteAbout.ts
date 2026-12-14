@@ -45,3 +45,14 @@ export function hasAboutContent(about: NoteAboutContent | undefined): boolean {
     (about.description?.trim() ?? '') !== '' || (about.links?.length ?? 0) > 0
   )
 }
+
+/**
+ * The blocks of one place as a list: `about` may be one block, a list, or
+ * nothing. A missing block is left out. The list keeps its order.
+ */
+export function aboutBlocks(
+  about: NoteAboutContent | (NoteAboutContent | undefined)[] | undefined,
+): NoteAboutContent[] {
+  const list = Array.isArray(about) ? about : [about]
+  return list.filter((b): b is NoteAboutContent => b !== undefined)
+}

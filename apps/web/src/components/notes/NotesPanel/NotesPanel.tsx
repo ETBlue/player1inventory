@@ -12,7 +12,11 @@ import { NoteCard } from '@/components/notes/NoteCard'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import type { PlaceNote } from '@/hooks/useLocationNotes'
 import { inertAfter } from '@/lib/inertAfter'
-import { hasAboutContent, type NoteAboutContent } from '@/lib/noteAbout'
+import {
+  aboutBlocks,
+  hasAboutContent,
+  type NoteAboutContent,
+} from '@/lib/noteAbout'
 import { isComposingKey } from '@/lib/submitShortcut'
 import { cn } from '@/lib/utils'
 import type { NoteTarget } from '@/types'
@@ -28,10 +32,12 @@ export interface NotesPanelEntry {
    */
   kind?: NoteTarget['kind']
   /**
-   * The place's description and links (`NoteAbout`). Listed AFTER every
-   * note of the panel, under one separator (owner order, 2026-12-12).
+   * The place's description and links (`NoteAbout`), as one block or a
+   * list of blocks (a cart page: the vendor's, then the cart's). Listed
+   * AFTER every note of the panel, under one separator (owner order,
+   * 2026-12-12).
    */
-  about?: NoteAboutContent | undefined
+  about?: NoteAboutContent | (NoteAboutContent | undefined)[] | undefined
   onSave?: (text: string, baseUpdatedAt: Date | null) => Promise<void>
 }
 
@@ -113,7 +119,16 @@ export function NotesPanel({
   // viewer
   const shownNotes = canEdit ? entries : entries.filter((e) => e.note)
   // The description blocks, after the notes (owner order, 2026-12-12)
-  const shownAbouts = entries.filter((e) => hasAboutContent(e.about))
+  // (one place may have several blocks, so each block has its own key)
+  const shownAbouts = entries.flatMap((e) =>
+    aboutBlocks(e.about)
+      .filter(hasAboutContent)
+      .map((about, index) => ({
+        key: `${e.key}#${index}`,
+        about,
+        kind: e.kind,
+      })),
+  )
   // "You can read this note, but not change it." only when a note shows: a
   // description alone is not a note, and nobody at a location can change it
   const showsNote = shownNotes.some((e) => e.note)

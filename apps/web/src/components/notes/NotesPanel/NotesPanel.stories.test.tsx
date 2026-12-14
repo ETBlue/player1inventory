@@ -7,6 +7,7 @@ const {
   NoNoteParticipant,
   OneNote,
   TwoNotes,
+  WithCartDescription,
   WithDescriptions,
   ViewerDescriptionOnly,
   Viewer,
@@ -63,6 +64,18 @@ describe('NotesPanel stories smoke tests', () => {
     expect(screen.getByText('Apples').closest('ul')).not.toHaveAttribute(
       'inert',
     )
+  })
+
+  it('WithCartDescription shows the vendor description, then the cart description', () => {
+    const { container } = render(<WithCartDescription />)
+    expect(
+      Array.from(container.querySelectorAll('h3')).map((h) => h.textContent),
+    ).toEqual([
+      'Note for Costco at Home',
+      'About Costco',
+      'About Costco at Home',
+    ])
+    expect(screen.getByText(/Neihu branch/)).toBeInTheDocument()
   })
 
   it('WithDescriptions shows the notes, one separator, then the descriptions and the links', () => {

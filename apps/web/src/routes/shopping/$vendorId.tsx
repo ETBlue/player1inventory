@@ -192,7 +192,7 @@ function VendorCart() {
   // then the cart note, which IS the location x vendor note. The No vendor
   // cart ('no-vendor') maps to vendor:none, the note of the Pantry
   // "No vendor" view too (L3, T13).
-  const { activeLocationId } = useActiveLocation()
+  const { activeLocationId, activeLocation } = useActiveLocation()
   const cartNoteTarget = noteTargetOfGroup('vendor', vendorIdParam)
   const locationPlace = useLocationNotesPlace()
   const notes = useNotesPanel([
@@ -206,7 +206,20 @@ function VendorCart() {
         />
       ),
       // The vendor's description and links; none for the No vendor cart (P4)
-      about: vendor ? aboutOf(vendor, displayName(vendor)) : undefined,
+      // and the cart's own (the branch and its address), after it. The No
+      // vendor cart has none (cart description design Q1).
+      about: [
+        vendor ? aboutOf(vendor, displayName(vendor)) : undefined,
+        vendor && activeLocation
+          ? aboutOf(
+              cart,
+              t('notes.cartAbout', {
+                vendor: displayName(vendor),
+                location: activeLocation.name,
+              }),
+            )
+          : undefined,
+      ],
     },
   ])
   const { data: locationNotes } = useLocationNotes(

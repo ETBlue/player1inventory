@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aboutOf, hasAboutContent } from './noteAbout'
+import { aboutBlocks, aboutOf, hasAboutContent } from './noteAbout'
 
 describe('aboutOf', () => {
   it('is undefined with no row (a "none" group)', () => {
@@ -39,5 +39,15 @@ describe('hasAboutContent', () => {
         links: [{ url: 'https://www.costco.com.tw/', kind: 'website' }],
       }),
     ).toBe(true)
+  })
+})
+
+describe('aboutBlocks', () => {
+  it('turns one block, a list or nothing into a list, in order, without gaps', () => {
+    const a = { placeName: 'A', description: 'a' }
+    const b = { placeName: 'B', description: 'b' }
+    expect(aboutBlocks(undefined)).toEqual([])
+    expect(aboutBlocks(a)).toEqual([a])
+    expect(aboutBlocks([a, undefined, b])).toEqual([a, b])
   })
 })

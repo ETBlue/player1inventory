@@ -1691,6 +1691,7 @@
     "deletedToo": "它的便條也會一起刪除。",
     "count": "{{count}} / 1000",
     "tooLong": "最多 1000 個字，請縮短後再儲存。",
+    "cartAbout": "{{location}}的{{vendor}}",
     "about": {
       "heading": "關於<name>{{name}}</name>",
       "showMore": "顯示更多",

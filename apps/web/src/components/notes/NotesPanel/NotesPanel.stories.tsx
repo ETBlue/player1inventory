@@ -128,6 +128,42 @@ export const WithDescriptions: Story = {
   },
 }
 
+// The Shopping cart page: the vendor's description, then the cart's own (the
+// branch and its address), both under the vendor's entry
+export const WithCartDescription: Story = {
+  args: {
+    entries: [
+      {
+        key: 'vendor:vendor-costco',
+        heading: (
+          <NoteHeading
+            target={{ kind: 'vendor', id: 'vendor-costco' }}
+            name="Costco"
+            location="Home"
+          />
+        ),
+        note: vendorNote,
+        kind: 'vendor',
+        about: [
+          costcoAbout,
+          {
+            placeName: 'Costco at Home',
+            description: 'The Neihu branch. Park on level 2.',
+            links: [
+              {
+                url: 'https://maps.example.com/neihu',
+                kind: 'custom',
+                title: 'Map',
+              },
+            ],
+          },
+        ],
+        onSave: save,
+      },
+    ],
+  },
+}
+
 // A location viewer with no note at all: only the vendor's description and
 // links show, with no separator and no "you cannot change this note" line
 export const ViewerDescriptionOnly: Story = {

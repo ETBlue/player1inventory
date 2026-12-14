@@ -99,7 +99,9 @@ builders in `src/test/cloudFixtures.ts` carry `links: []`).
   `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, P1 to P9): the
   place's description and a vendor's links, built by the page with `aboutOf(row, name)`
   (`lib/noteAbout.ts`) from the row it already reads; the hook reads no catalog row itself.
-  `hasAbout` says that a place has an `about` with content. **`useLocationNotesPlace()`** (same
+  `about` may also be a LIST of blocks (cart description PR 3: the Shopping cart page passes
+  `[vendorAbout, cartAbout]`); `aboutBlocks()` (`lib/noteAbout.ts`) turns it into a list. `hasAbout`
+  says that a place has an `about` with content, in any block. **`useLocationNotesPlace()`** (same
   file) is the location place of every top bar panel: the heading and the ACTIVE
   location's description (`useActiveLocation().activeLocation`). `NotesPlaces` is the same as
   a render-prop component, for a list (the Cooking recipe cards). `useNotedTargets()` gives

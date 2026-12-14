@@ -15,6 +15,7 @@ import {
   createItem,
   createLocation,
   createVendor,
+  setCartDescription,
   setLocationNote,
 } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
@@ -313,6 +314,25 @@ describe('Vendor cart page checkout', () => {
       expect(Object.keys(mockCheckoutAsync.mock.calls[0]?.[0])).not.toContain(
         'clearNoteUpdatedAt',
       )
+    })
+
+    it('user does not see the cart description in the checkout confirm', async () => {
+      // Given a cart with a description
+      const { vendor } = await seedCartWithNote()
+      await setCartDescription(DEFAULT_LOCATION_ID, vendor.id, {
+        description: 'The Neihu branch.',
+      })
+      renderVendorCart(vendor.id)
+
+      // When the user opens the checkout confirm
+      await openCheckout()
+      const dialog = screen.getByRole('alertdialog')
+
+      // Then the note shows (something present), and the description does not
+      expect(
+        await within(dialog).findByText('Bring the big bags'),
+      ).toBeInTheDocument()
+      expect(within(dialog).queryByText('The Neihu branch.')).toBeNull()
     })
 
     it('user can clear the cart note at checkout by ticking the box', async () => {

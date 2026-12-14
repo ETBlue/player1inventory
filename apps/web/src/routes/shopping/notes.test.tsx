@@ -12,6 +12,7 @@ import {
   createItem,
   createLocation,
   createVendor,
+  setCartDescription,
   setLocationNote,
   updateLocation,
 } from '@/db/operations'
@@ -201,6 +202,75 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
     expect(within(links).getByText('Online shop')).toBeInTheDocument()
     // And never Aldi's
     expect(within(panel).queryByText('Closed on Sundays.')).toBeNull()
+  })
+
+  it("user sees the vendor description first, then the cart's description and link, and not another location's", async () => {
+    // Given Costco with a description, and a cart description at My Home and
+    // another one at Cabin
+    const costco = await createVendor('Costco')
+    await db.vendors.update(costco.id, { description: 'Bring the card.' })
+    await setCartDescription(HOME, costco.id, {
+      description: 'The Neihu branch.',
+      links: [
+        { url: 'https://maps.example.com/neihu', kind: 'custom', title: 'Map' },
+      ],
+    })
+    await setCartDescription(cabinId, costco.id, {
+      description: 'The Cabin branch.',
+    })
+    await stockItem('Milk', [costco.id])
+    renderAt(`/shopping/${costco.id}`)
+
+    // When the user opens the notes on the Costco cart
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^Notes/ }, APP_LOAD_WAIT),
+    )
+    const panel = screen.getByRole('region', { name: 'Notes' })
+    const cartCard = await within(panel).findByRole('region', {
+      name: 'About Costco at My Home',
+    })
+
+    // Then the vendor card comes first, and the cart card has its text and link
+    const order = Array.from(panel.querySelectorAll('h3')).map(
+      (h) => h.textContent,
+    )
+    expect(order.slice(-2)).toEqual(['About Costco', 'About Costco at My Home'])
+    expect(cartCard).toHaveTextContent('The Neihu branch.')
+    expect(
+      within(
+        within(cartCard).getByRole('list', {
+          name: 'Links of Costco at My Home',
+        }),
+      ).getByText('Map'),
+    ).toBeInTheDocument()
+    // And never the other location's text
+    expect(within(panel).queryByText('The Cabin branch.')).toBeNull()
+  })
+
+  it('user sees no cart description on the No vendor cart', async () => {
+    // Given a cart description for a vendor, and an item with no vendor
+    const costco = await createVendor('Costco')
+    await setCartDescription(HOME, costco.id, {
+      description: 'The Neihu branch.',
+    })
+    await stockItem('Rice')
+    renderAt('/shopping/no-vendor')
+
+    // When the user opens the notes
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^Notes/ }, APP_LOAD_WAIT),
+    )
+    const panel = screen.getByRole('region', { name: 'Notes' })
+    expect(
+      within(panel).getByRole('heading', {
+        name: 'Note for items with no vendor at My Home',
+      }),
+    ).toBeInTheDocument()
+
+    // Then no cart description shows
+    expect(within(panel).queryByText('The Neihu branch.')).toBeNull()
   })
 
   it('user sees no vendor description on the No vendor cart', async () => {
