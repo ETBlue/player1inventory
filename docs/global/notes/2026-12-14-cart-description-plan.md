@@ -1,6 +1,7 @@
 # Plan: a description and links on each cart
 
-Date: 2026-12-14. Status: 🔄 PR 1 (server) built and in review; PRs 2 and 3 pending. The owner answered Q1–Q5 on 2026-12-14, all as proposed
+Date: 2026-12-14. Status: 🔄 PR 1 (server) #651 deployed in release #654 (merge `a954b0267`, 2026-12-14), and Railway
+shows it as active, so PRs 2 and 3 (not started) may be released when they are ready. The owner answered Q1–Q5 on 2026-12-14, all as proposed
 (design, section 8), so the tasks below stand as written.
 Design: [`2026-12-14-cart-description-design.md`](2026-12-14-cart-description-design.md).
 Brainstorming log: [`2026-12-14-brainstorming-cart-description.md`](2026-12-14-brainstorming-cart-description.md).
