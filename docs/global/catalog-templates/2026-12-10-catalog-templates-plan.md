@@ -690,7 +690,9 @@ Design 6.2 to 6.4.
   `pnpm gate:build`). The plan's number is the one you measure, not a doc's.
 - [x] **T1a.2 Split.** `apps/web/src/data/template/` (`vendors.ts`, `tags.ts`,
   `items/<area>.ts`, `index.ts`). Today's 84 items (the plan said 85) keep their keys and names (never change
-  them in place: `catalogNameFillSql()` and Dexie v23 depend on them). New types of design 6.2
+  them in place: `catalogNameFillSql()` and Dexie v23 depend on them). *Changed 2026-12-14
+  (PR T1b, owner): the template may change or remove any row; the fill reads its own frozen
+  copy. Design 6.2 and 6.3.1.* New types of design 6.2
   (`StoreKind`, `VendorLinkKind`, `ShoppingKind`, `fixedVendorKeys`, `nutrients` with
   `source`). `apps/web/src/data/template.ts` becomes a re-export until every reader moves.
 - [x] **T1a.3 Loader.** `lib/templateLoader.ts`: `loadTemplate()` with `import()`. Onboarding
@@ -777,6 +779,14 @@ plan's content task writes the batch; the code PRs do not wait for it.
 ownership check of any new outdoor or hardware store (Q40). Each row names its sources
 (`emergencySources`). The owner answered Q30 to Q41 on 2026-12-11 (addendum section 6). Q35 and Q63: the batch
 sets no fixed 90-day warning and no new `expirationThreshold`.
+
+**The 義美 batch and the health rule** (PR #643, 2026-12-14). 41 items named after 義美
+products and 16 healthy everyday items, each with a source
+([`2026-12-14-imei-name-sources.md`](2026-12-14-imei-name-sources.md)). The owner also
+removed 5 unhealthy items of the first template (donut, castella, pineapple-bun,
+red-bean-bun, frozen-waffles; sports-drink and instant-noodles were removed, then kept by
+the owner) and replaced the v1 frozen-name rule with the content guideline of design 6.3.1.
+The template has 177 items after it.
 
 ## PR T4 — emergency packs (release C or a later web release)
 
@@ -1345,7 +1355,11 @@ Design 10.11, 10.12.
 - **JSONB is new to this server.** The fakes cannot show how Prisma writes `Json`; only the
   cloud spec of L1.7 can.
 - **The template must not grow the main bundle.** Measure in T1a before and after.
-- **Never change the names of today's 84 template items** (the plan said 85; 84 is the count the tests pin). Since PR T1a the fill reads a frozen copy, `data/catalogNameFillPairs.ts`, and `template.test.ts` checks the v1 name pairs.
+- **Never change the data of a migration.** The one-time name fill reads a frozen copy,
+  `data/catalogNameFillPairs.ts` (since PR T1a), and `catalogNameFill.test.ts` checks it
+  against the migration. The template rows themselves MAY change or go (owner, 2026-12-14,
+  design 6.3.1). Until 2026-12-14 the 84 v1 item names were frozen too, and `template.test.ts`
+  checked the v1 name pairs; that test was removed in PR T1b.
 - **The household pin holds only for queries.** `suggest_names` must not be a GraphQL
   mutation through `runQuery`.
 - **A built-in key is never removed.** Retire it. The frozen key list test catches a removal.

@@ -16,7 +16,7 @@ Related designs:
 - Catalog names: `docs/features/items/2026-11-28-catalog-name-i18n-design.md`, as built in
   `docs/features/items/2026-12-06-catalog-names-as-built.md`.
 - Catalog templates: [`2026-12-10-catalog-templates-design.md`](2026-12-10-catalog-templates-design.md),
-  sections 6 (template data, 6.2 the v1 frozen names, 6.4 `templateMatch`), 8 (Missing
+  sections 6 (template data, 6.2 the frozen fill copy, 6.3.1 the content guideline, 6.4 `templateMatch`), 8 (Missing
   names) and 9 (name suggestions, `suggest_names`).
 - Client API level: `docs/global/pwa/2026-12-10-client-version-check-design.md`.
 
@@ -416,13 +416,14 @@ export interface TemplateItem {          // the same for TemplateTag, TemplateTa
 The romanizations above come from the research notes in `imei-names-differ.tsv`. The
 content PR checks each one again against the dictionary and records the entry URL.
 
-### 11.3 The v1 frozen names (design 6.2)
+### 11.3 The v1 names (design 6.2 and 6.3.1)
 
-The rule is "never change the names of today's 85 items in place". The test
-(`template.test.ts`, "keeps every v1 tag type, tag and item name pair") checks the `en | tw`
-pair only. Adding a `taigi` name or aliases to a v1 row does NOT change that pair, so it is
-allowed. The frozen fill (`catalogNameFillPairs.ts`, `catalogNameFillSql()`, Dexie v23
-`fillMissingName`) stays EN and TW only and is not changed.
+Since 2026-12-14 the template may change or remove any row, also a v1 row (owner decision,
+catalog templates design 6.3.1). So a v1 row may get a `taigi` name, aliases, or a new TW
+name. The frozen fill (`catalogNameFillPairs.ts`, `catalogNameFillSql()`, Dexie v23
+`fillMissingName`) stays EN and TW only and is never changed: it is migration data.
+(Until 2026-12-14 the rule was "never change the names of today's 85 items in place", and
+`template.test.ts` checked the `en | tw` pairs.)
 
 ### 11.4 What a household gets from the template
 

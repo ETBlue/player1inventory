@@ -10,7 +10,10 @@
 //
 // Template v2 (`data/template/`) adds rows and drops stores (design 6.6.2),
 // and it loads on demand. So the fill no longer reads the template: it reads
-// this copy. NEVER edit it. A new template row is not a fill pair.
+// this copy. NEVER edit it: it is the data of a migration that already ran.
+// A new, changed or removed template row does not change a fill pair. Since
+// 2026-12-14 the template may change or remove a v1 row (design 6.3);
+// `lib/catalogNameFill.test.ts` checks a removed row still fills.
 //
 // Each list is sorted by its EN name (code-point order), as the fill wants.
 

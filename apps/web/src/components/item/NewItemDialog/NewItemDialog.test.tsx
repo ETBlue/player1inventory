@@ -627,6 +627,11 @@ describe('NewItemDialog - the list waits while an IME composes (search gaps)', (
     await createItem({ name: 'Eggs', names: { en: 'Eggs' }, tagIds: [] })
   })
 
+  // The household row "Milk", not a template row: template rows read
+  // "EN · TW", and the template has "UHT Milk" and "Black Soy Milk"
+  // since plan PR T1b
+  const householdMilk = /^Milk(?!.*·)/
+
   it('user sees the matches stay while an IME composes, and filter on the picked characters', async () => {
     renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
     await screen.findByRole('option', { name: /Eggs/ })
@@ -641,7 +646,9 @@ describe('NewItemDialog - the list waits while an IME composes (search gaps)', (
     // Then the field shows it, and the list does not empty out under it:
     // both items stay, and no Create row for the half-composed text
     expect(box).toHaveValue('ㄋㄧㄡ')
-    expect(screen.getByRole('option', { name: /Milk/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole('option', { name: householdMilk }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('option', { name: /Eggs/ })).toBeInTheDocument()
     expect(
       screen.queryByRole('option', { name: /Create/ }),
@@ -657,7 +664,9 @@ describe('NewItemDialog - the list waits while an IME composes (search gaps)', (
         screen.queryByRole('option', { name: /Eggs/ }),
       ).not.toBeInTheDocument(),
     )
-    expect(screen.getByRole('option', { name: /Milk/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole('option', { name: householdMilk }),
+    ).toBeInTheDocument()
   })
 })
 

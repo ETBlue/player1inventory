@@ -1,12 +1,12 @@
 import { icons } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
+import { templateMatchKey } from '@/lib/templateMatch'
 import {
   BUILT_IN_NUTRIENTS,
   checkLinks,
   linkHost,
   NAME_LANGUAGES,
 } from '@/types'
-import { FILL_ITEMS, FILL_TAG_TYPES, FILL_TAGS } from '../catalogNameFillPairs'
 import { templateUnits } from '../units'
 import {
   emergencySources,
@@ -22,7 +22,9 @@ import {
 // content rules (catalog templates design
 // docs/global/catalog-templates/2026-12-10-catalog-templates-design.md,
 // sections 6.2, 6.3, 6.6 and 10.3; emergency supplies addendum 4.7; plan PR
-// T1a, tasks T1a.4 and T1a.7).
+// T1a, tasks T1a.4 and T1a.7). Since 2026-12-14 the template may change or
+// remove any row (design 6.3, the content guideline). The one-time name fill
+// keeps its own frozen copy, checked in `lib/catalogNameFill.test.ts`.
 
 const kinds = {
   tagTypes: templateTagTypes,
@@ -42,31 +44,11 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 27 tags, 125 items and 47 stores', () => {
+  it('has 2 tag types, 27 tags, 177 items and 47 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(27)
-    expect(templateItems).toHaveLength(125)
+    expect(templateItems).toHaveLength(177)
     expect(templateVendors).toHaveLength(47)
-  })
-
-  // Design 6.2: never change the names of the v1 rows in place. The one-time
-  // fill keeps their names (`catalogNameFillPairs.ts`); a household that took
-  // a v1 row matches the v2 row by name. (The v1 stores are not all kept:
-  // design 6.6.2 left five out.)
-  it('keeps every v1 tag type, tag and item name pair', () => {
-    const pairsOf = (rows: readonly { names: { en: string; tw: string } }[]) =>
-      new Set(rows.map((row) => `${row.names.en} | ${row.names.tw}`))
-    for (const [list, rows] of [
-      [FILL_TAG_TYPES, templateTagTypes],
-      [FILL_TAGS, templateTags],
-      [FILL_ITEMS, templateItems],
-    ] as const) {
-      const now = pairsOf(rows)
-      const lost = list
-        .map(([en, tw]) => `${en} | ${tw}`)
-        .filter((pair) => !now.has(pair))
-      expect(lost).toEqual([])
-    }
   })
 
   it('gives every row both names, not blank', () => {
@@ -96,6 +78,43 @@ describe('template data', () => {
       })
     }
   }
+
+  // Design 6.4: "Add from template" and "Missing names" match a household row
+  // to a template row by `templateMatchKey` of ANY name, in ANY language. Two
+  // items that share a key in any pair of names (EN of one, TW of the other
+  // too) would match one household row to both. Plan PR T1b (義美 names).
+  it('has no two items that share a match key in any of their names', () => {
+    const owners = new Map<string, string>()
+    const shared: string[] = []
+    for (const item of templateItems) {
+      const keys = new Set(
+        NAME_LANGUAGES.map((lang) => templateMatchKey(item.names[lang])),
+      )
+      for (const key of keys) {
+        const owner = owners.get(key)
+        if (owner !== undefined) shared.push(`${key}: ${owner}, ${item.key}`)
+        else owners.set(key, item.key)
+      }
+    }
+    expect(shared).toEqual([])
+  })
+
+  // An item named like a tag, a tag type or a store reads as that row in a
+  // list and a search. Plan PR T1b.
+  it('gives no item the name of a tag, a tag type or a store', () => {
+    const others = new Set(
+      [...templateTagTypes, ...templateTags, ...templateVendors].flatMap(
+        (row) =>
+          NAME_LANGUAGES.map((lang) => templateMatchKey(row.names[lang])),
+      ),
+    )
+    const clashes = templateItems.flatMap((item) =>
+      NAME_LANGUAGES.filter((lang) =>
+        others.has(templateMatchKey(item.names[lang])),
+      ).map((lang) => `${item.key} ${lang}`),
+    )
+    expect(clashes).toEqual([])
+  })
 
   it('names a real tag in every tagKeys entry', () => {
     const tagKeys = new Set(templateTags.map((tag) => tag.key))

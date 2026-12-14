@@ -1,9 +1,11 @@
 // Produce: vegetables, fruits and mushrooms (catalog templates plan PR T1a,
 // task T1a.6: the first content batch, for the owner's review, Q28).
 //
-// The first 29 rows are template v1 rows: never change their keys or names
-// in place. The rest are new in template v2. Generic foods only, no brands
-// (design 6.1); TW names as Taiwan shops write them (design 6.3).
+// The first 29 rows came from template v1. Any row may be changed or removed
+// (catalog templates design 6.3, the content guideline). The one-time name fill
+// keeps its own frozen copy (`data/catalogNameFillPairs.ts`), so it does not
+// depend on these rows.
+// Generic foods only, no brands (design 6.1).
 
 import type { TemplateItem } from '../types'
 
@@ -639,5 +641,34 @@ export const produceItems: TemplateItem[] = [
     packageUnit: 'box',
     targetUnit: 'package',
     consumeAmount: 0.5,
+  },
+  // Healthy everyday items (2026-12-14, plan PR T1b). Sources in
+  // docs/global/catalog-templates/2026-12-14-imei-name-sources.md.
+  {
+    key: 'chinese-yam',
+    names: { en: 'Chinese Yam', tw: '山藥' },
+    tagKeys: ['refrigerated', 'vegetables'],
+    shopping: 'food',
+    packageUnit: 'piece-tiao',
+    targetUnit: 'package',
+    consumeAmount: 0.5,
+  },
+  {
+    key: 'amaranth',
+    names: { en: 'Amaranth', tw: '莧菜' },
+    tagKeys: ['refrigerated', 'vegetables'],
+    shopping: 'food',
+    packageUnit: 'bunch-ba',
+    targetUnit: 'package',
+    consumeAmount: 1,
+  },
+  {
+    key: 'chinese-kale',
+    names: { en: 'Chinese Kale', tw: '芥藍菜' },
+    tagKeys: ['refrigerated', 'vegetables'],
+    shopping: 'food',
+    packageUnit: 'bunch-ba',
+    targetUnit: 'package',
+    consumeAmount: 1,
   },
 ]
