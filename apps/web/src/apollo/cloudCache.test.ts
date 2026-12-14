@@ -2,8 +2,10 @@ import { gql, type InMemoryCache } from '@apollo/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   AllCartsDocument,
+  type AllCartsQuery,
   SetCartDescriptionDocument,
   VendorCartDocument,
+  type VendorCartQuery,
 } from '@/generated/graphql'
 import { createCache } from './cloudCache'
 
@@ -61,7 +63,7 @@ function restoredFrom(old: InMemoryCache): InMemoryCache {
 }
 
 const allCartsIn = (cache: InMemoryCache) =>
-  cache.readQuery({ query: AllCartsDocument })?.allCarts
+  cache.readQuery<AllCartsQuery>({ query: AllCartsDocument })?.allCarts
 
 describe('a saved cache from before cart descriptions', () => {
   it('user offline still sees the carts the old app saved', () => {
@@ -81,8 +83,10 @@ describe('a saved cache from before cart descriptions', () => {
     // Then both give the cart, with no description and no links
     expect(allCartsIn(cache)).toEqual([expected])
     expect(
-      cache.readQuery({ query: VendorCartDocument, variables: CART_VARS })
-        ?.vendorCart,
+      cache.readQuery<VendorCartQuery>({
+        query: VendorCartDocument,
+        variables: CART_VARS,
+      })?.vendorCart,
     ).toEqual(expected)
   })
 
@@ -135,10 +139,10 @@ describe('the links of a cart after SetCartDescription', () => {
     expect(allCartsIn(cache)?.[0]?.links).toHaveLength(2)
 
     // When the answer of the write comes in
-    cache.writeQuery({
+    cache.write({
       query: SetCartDescriptionDocument,
       dataId: 'ROOT_MUTATION',
-      data: {
+      result: {
         setCartDescription: { ...OLD_CART, description: null, links },
       },
       variables: { locationId: HOME, vendorId: COSTCO },
