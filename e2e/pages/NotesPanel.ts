@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { withSteps } from './step'
 
 // The notes button and panel of a location page (notes plan PR 7).
 // apps/web/src/components/notes/: NotesButton (aria-label "Notes",
@@ -9,7 +10,9 @@ import { expect, type Locator, type Page } from '@playwright/test'
 // for screen readers only). The panel has no heading row and no close
 // button: the notes button toggles it, and Escape closes it.
 export class NotesPanel {
-  constructor(readonly page: Page) {}
+  constructor(readonly page: Page) {
+    withSteps(this)
+  }
 
   /** The page's notes button (the location note's button), new, empty or not. */
   button(): Locator {
