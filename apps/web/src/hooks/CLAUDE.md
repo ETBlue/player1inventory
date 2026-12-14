@@ -168,8 +168,8 @@ reference docs. Pages are in `apps/design/src/content/docs/`:
   - `useLocationNotesQuery`, `useSetLocationNoteMutation` (Pantry, Shopping, Cooking)
   - `useNotesDeletedWithQuery` (a delete confirm)
 - **A `MockedProvider` mock must carry every selected field**, or Apollo writes the result as
-  incomplete: `names` and the unit maps (`cloudNames()`), `description`, `links` (items and
-  vendors), and `hasOwner` + `pendingTransfer` (`GetHousehold`). Start from
+  incomplete: `names` and the unit maps (`cloudNames()`), `description`, `links` (items,
+  vendors and carts), and `hasOwner` + `pendingTransfer` (`GetHousehold`). Start from
   `src/test/cloudFixtures.ts`.
 - **A `MockedProvider` test of a hook that uses `useApolloClient` must unmock
   `@apollo/client/react`.** `setup.ts` stubs the client, and the stub's `query` never reaches the

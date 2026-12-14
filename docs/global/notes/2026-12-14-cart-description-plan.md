@@ -52,6 +52,20 @@ UI) before and after screenshots in the scratchpad, with full paths.
 - Task 1.7: root `CLAUDE.md` was cut after the plan was written, so the detail went into the
   as-built docs, with one or two lines in the root file.
 
+## What the plan got wrong (PR 2, found while building)
+
+- Task 2.2: "as the vendor hook does" is wrong. No vendor helper maps the server's link
+  reasons to `LinksInvalidError`, so `useShoppingCart.ts` has its own function.
+- Task 2.2 did not name `lib/deserialization.ts`. `deserializeCart` must turn the server's
+  `description: null` and the link fields into the local shape.
+- Task 2.4 did not name `lib/linkBackup.ts` (the count of dropped links) and
+  `lib/descriptionBackup.ts` (the length check).
+- Task 2.4 missed that a cloud `replace` skipped every stored cart: the carts went to
+  `bulkCreateShoppingCarts`. They now go to `bulkUpsertShoppingCarts`.
+- Task 2.4 listed four `bulkPut`s to merge. `clear` needs no merge, because its table is empty.
+- No task named the cloud cache saved on the device (`apollo/cloudCache.ts`). Its old cart rows
+  have neither field, so the new queries found no carts in it.
+
 ## PR 1: server (release 1)
 
 ### Task 1.1 The link entity `cart`

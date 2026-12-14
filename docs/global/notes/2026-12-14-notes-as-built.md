@@ -79,9 +79,9 @@ tokens** (`apps/web/src/design-tokens/CLAUDE.md`; guarded in
 
 ## Cart description
 
-Added by the cart description plan, PR 1 (server only; design
-`docs/global/notes/2026-12-14-cart-description-design.md`, plan
-`docs/global/notes/2026-12-14-cart-description-plan.md`). A cart (one vendor at one location)
+Added by the cart description plan, PR 1 (server) and PR 2 (web data; no UI yet). Design:
+`docs/global/notes/2026-12-14-cart-description-design.md`. Plan:
+`docs/global/notes/2026-12-14-cart-description-plan.md`. A cart (one vendor at one location)
 has its own long-lasting `description` (the branch and its address) and `links`. They are
 columns of `Cart` (`description TEXT`, `links JSONB NOT NULL DEFAULT '[]'`, migration
 `20261220000000_add_cart_description`). The "no vendor" cart has neither.
@@ -102,14 +102,30 @@ columns of `Cart` (`description TEXT`, `links JSONB NOT NULL DEFAULT '[]'`, migr
   has nothing to store (for example only `description: ""`) writes nothing and does not
   create the row. A call that stores a value creates the row (decision Q2).
 - **Live kind** is `CART`. The web needs no new `QUERIES_BY_KIND` entry.
+- **Web hooks (plan PR 2), both modes.** `useSetCartDescription` saves, and `useCartsOfVendor`
+  reads one vendor's carts at every location (`hooks/useShoppingCart.ts`). The permission is
+  `canEditCartDescription(locationId)` (`hooks/usePermissions.ts`), the web copy of step 2. The
+  local writer is `setCartDescription` (`db/operations.ts`). It follows the same row rule: a
+  save with nothing to store makes no row.
+- **The saved cloud cache (plan PR 2).** An older app saved cart rows with neither field. In
+  `createCache()` (`apollo/cloudCache.ts`) a missing `description` reads as `null` and missing
+  `links` as `[]`. Without this, Apollo gives nothing for `AllCarts` and `VendorCart`, and the
+  carts look empty offline. Tests: `apollo/cloudCache.test.ts`.
 - **Backups (plan PR 2).** The export writes `description` (`null` for none) and `links`
   (`[]` for none) on every cart row, in both modes. A row with no such key (a file from
   before the feature) keeps the stored value on `replace`, for each key alone; `null` and
   `[]` clear. `skip` keeps the text of a cart that exists. On `replace` the web sends every
   cart to `bulkUpsertShoppingCarts`, because `bulkCreateShoppingCarts` skips a stored cart.
+  So a cloud `replace` now also writes the file's `lastPurchasedAt` over the stored date. A row
+  with no date keeps the stored one.
   A description over 1000 refuses the file; a broken link is dropped and counted. The
   "no vendor" cart's two fields are ignored. Code: `cartTextOf` (`lib/cartBackup.ts`) and
   `importLocalCarts` (`lib/importData.ts`), tests `lib/importData.carts.test.ts`.
+- **Known gap: a second tab during a cloud `clear` or `skip` import** (found by reading the
+  code, not tested). A second open tab can run `bootstrapCarts` before the import sends its
+  carts. The empty cart it makes then counts as a stored cart, and `bulkCreateShoppingCarts`
+  skips it. So the description, links and `lastPurchasedAt` of that cart in the file are lost,
+  with no message. `replace` does not have this gap.
 - **Checkout does not touch them.** `checkout` updates `lastPurchasedAt` only. Emptying the
   cart or checking out never clears the description or the links.
 - **Known gap (design R1, decided in task 1.3).** No foreign key ties `Cart` to `Vendor`, and
@@ -126,5 +142,7 @@ columns of `Cart` (`description TEXT`, `links JSONB NOT NULL DEFAULT '[]'`, migr
   not needed for the type to hold: the `Cart.links` field resolver (`storedLinksOf`) answers
   `[]` for a missing value too, so removing it keeps the tests green.
 - Tests: `cart-description.resolver.test.ts`, `cart-live-publish.resolver.test.ts`,
-  `import-cart-location.resolver.test.ts`, `authz.test.ts`; cloud E2E in
-  `e2e/tests/links-api.spec.ts`.
+  `import-cart-location.resolver.test.ts`, `authz.test.ts`; web:
+  `operations.cartDescription.test.ts`, `useCartDescription.test.tsx`,
+  `useCartDescription.cloud.test.tsx`, `usePermissions.test.tsx`; cloud E2E in
+  `e2e/tests/links-api.spec.ts` and `e2e/tests/settings/import-strategies.spec.ts` (`replace`).

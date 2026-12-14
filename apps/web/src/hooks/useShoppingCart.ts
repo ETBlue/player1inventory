@@ -717,11 +717,10 @@ const LINK_REASONS: readonly LinkProblemReason[] = [
 /**
  * The error a cloud cart description write rejects with: the server's two
  * refusals become the local error classes, so a component catches the same
- * class in both modes. It reads `extensions.reason`, never the message. The
- * server sends the position of a broken link as `extensions.index` and not
- * its text, so the error has an empty `url`. Exported for the tests.
+ * class in both modes. It reads `extensions.reason`, never the message, and the
+ * position of a broken link from `extensions.index`.
  */
-export function cartDescriptionWriteError(err: unknown): unknown {
+function cartDescriptionWriteError(err: unknown): unknown {
   if (hasGraphQLErrorReason(err, 'TEXT_TOO_LONG')) {
     return new TextTooLongError(TEXT_MAX_LENGTH + 1)
   }
