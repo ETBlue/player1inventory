@@ -620,6 +620,14 @@ than trusting a number here — it said **four** when there were seven.
   and `(<target>, "field", "lang", "text")`. No backfill: the old key allowed one row per
   slot. So the fourth `migrate deploy` now applies twenty-one migrations. Applied to the
   local E2E database (Postgres 17.12, the same as Neon).
+  **Thirty** entries since the cart description plan PR 1 (2026-12-14,
+  `20261220000000_add_cart_description`, in the `last` group too): `"Cart"."description"`
+  is nullable text, `"Cart"."links"` is JSONB NOT NULL DEFAULT '[]'. No backfill. So the
+  fourth `migrate deploy` now applies twenty-two migrations. The Cart read of `'no-vendor'`
+  in `verify-migration.ts` runs before that deploy, so it got a `select` (the new Prisma
+  client asks for the new columns and would stop with P2022). `assertCartDescription`
+  checks the columns and that every old cart row reads NULL and `[]`. **Not yet run against
+  the test database.**
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after
