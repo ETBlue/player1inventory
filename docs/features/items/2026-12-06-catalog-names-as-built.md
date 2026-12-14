@@ -79,3 +79,40 @@ server **3270 / 98**, `scripts/spec` **80**, server bundle **300.0 KiB**, cloud 
 **49 of 53**, migration folders **24**, Dexie version **23** (unchanged; PR 6 has no migration
 and no server change).
 
+## Catalog names: root `CLAUDE.md` text of 2026-12-14
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made
+> shorter. The rules stay in the root `CLAUDE.md` in short form. This is the newest full text; the sections above are older.
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+> **Full text** (status of each PR, the parts table, counts): 
+> `docs/features/items/2026-12-06-catalog-names-as-built.md`. Design:
+> `docs/features/items/2026-11-28-catalog-name-i18n-design.md`. Web detail:
+> `apps/web/src/db/CLAUDE.md` and `apps/web/src/hooks/CLAUDE.md`, *Catalog names*.
+
+All six PRs are deployed (the last ones in release #476).
+
+- Names live in one `names` JSON map per row (`{ en?, tw? }`) on `Item`, `Tag`, `TagType`,
+  `Vendor`, `Recipe`, `Shelf`, plus `packageUnitNames` and `measurementUnitNames` on `Item`.
+- EVERY catalog writer runs its input through `namesForWrite` or `unitNamesForWrite`
+  (`apps/server/src/lib/catalogNames.ts`) and spreads the answer into the Prisma `data`.
+- The old `name`, `packageUnit` and `measurementUnit` columns are a mirror for old web
+  bundles. **Never write a map without its mirror.** A write with ONLY the old field writes
+  the trimmed value it sent.
+- A refused `names` in an import refuses the whole batch.
+- **Descriptions** (notes plan PR 1, design `docs/global/notes/2026-12-07-notes-design.md`):
+  `description` on `Household`, `Location`, `Item`, `Vendor`, `Recipe`, `Shelf`, `Tag`,
+  `TagType`. Every writer spreads `descriptionForWrite({ description })`
+  (`apps/server/src/lib/longText.ts`) next to `namesForWrite`: absent keeps, blank clears,
+  over 1000 code points is `BAD_USER_INPUT`, reason `TEXT_TOO_LONG`. The text rule,
+  `cleanText`, is in `@p1i/types`. The role check is the mutation's own.
+- **The item description has one name, `description`** (since notes PR 8). `Item.note`,
+  its GraphQL field and the `note` item inputs are gone (migration
+  `20261213000000_drop_item_note`). The item writers pass `descriptionForWrite` two
+  options: `stored` (D5: an old text over 1000 is checked only when it changed) and, in the
+  item imports, `checkLength: false`. The web still reads an old backup FILE's item `note`
+  as the description (`lib/descriptionBackup.ts`).
+- Web: show `useDisplayName()` / `useUnitName()`, never `row.name`. The guard
+  `lib/catalogNameReads.guard.test.ts` fails on a new raw read. Send a map only from
+  `newNames`; never send a stored map.

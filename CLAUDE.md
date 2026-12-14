@@ -120,9 +120,6 @@ that really set up that role.
 > `docs/global/permissions/2026-10-04-households-design.md`. Deploy runbooks:
 > `docs/global/backend/`.
 
-All households phases (H3a, H3b, H3c-1, H3c-2, H4, H5a, H5b, H5c, H6a, H6b, H7a, H7b) are
-deployed to production (2026-11-23, release #403, merge `16929909`).
-
 | Role ladder | Names, weakest first | Governs |
 |---|---|---|
 | `HouseholdRole` (Prisma enum) | `member`, `manager`, `owner` | the catalog, the household and its locations list |
@@ -164,13 +161,9 @@ deployed to production (2026-11-23, release #403, merge `16929909`).
 - A BUILT-IN nutrient, effect or link is code, not a row (`packages/types/src/reference/`).
   A write that names one by its key checks it with `requireReferenceKeys(kind, keys)`
   (`BAD_USER_INPUT`, reason `REFERENCE_KEY_UNKNOWN`; a retired key passes).
-- `requireOwnRowOrUnclaimed(ctx, model, id, targetHouseholdId)` decides ownership for the
-  thirteen models an import writes by id (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`,
-  `InventoryLog`, `Cart`, `CartItem`, `Shelf`, and since catalog templates plan PR N1b
-  `Nutrient`, `Effect`, `NutrientEffect`, `ReferenceOverride`): `'own'`, throws `FORBIDDEN`, or
-  `'unclaimed'`. When the scope changes, its body changes and no call site moves. Unlike
-  `requireLocationRole`, it CAN tell a free id from a stranger's id; do not copy
-  `requireLocationRole`'s reason onto it.
+- `requireOwnRowOrUnclaimed(ctx, model, id, targetHouseholdId)` decides ownership for every
+  model an import writes by id: `'own'`, `'unclaimed'`, or it throws `FORBIDDEN`. A new
+  importable model is added there.
 - A `Cart` id is checked in a fixed order: no `:` is `BAD_USER_INPUT`; a prefix the caller
   cannot write is `FORBIDDEN` BEFORE the cart table is read; only then the "is it taken"
   read.
@@ -180,13 +173,10 @@ deployed to production (2026-11-23, release #403, merge `16929909`).
 - `removeItemFromLocation` needs `organizer`. `bulkUpdateItems` asks `member` for a call
   with ONLY location fields (the five `stock` keys); any catalog field asks `manager`; the
   `stock` location always asks `participant`.
-- Imports: all 26 bulk import mutations start with `requireCatalogRole(ctx, 'manager')`
-  (22, plus the two note imports of notes PR 3, plus `bulkCreateNutrientData` and
-  `bulkUpsertNutrientData` of catalog templates plan PR N1c-2);
-  `clearAllData` asks `owner`. The target household is the household the person acts in;
-  there is no household argument (decision T71). `importCheck` is a convenience, not a
-  guard (T2). An attached id that does not resolve is SKIPPED, not refused; a shelf drops
-  only ids of ANOTHER household. Guard counts and commands: the as-built doc.
+- Every bulk import mutation starts with `requireCatalogRole(ctx, 'manager')`;
+  `clearAllData` asks `owner`. The target is the household the person acts in: there is no
+  household argument. `importCheck` is a convenience, not a guard. An attached id that does
+  not resolve is SKIPPED, not refused; a shelf drops only ids of ANOTHER household.
 
 **Lock order (decision T16).** `lockUser` (the `User` row) first, then household rows,
 sorted by id (`lockHouseholds`, `lib/household.ts`). Never write a `User` row after a
@@ -195,22 +185,13 @@ household lock unless `lockUser` is already held. Deleting a household writes `U
 `P2034`. Every role or owner write takes `lockHouseholdOrForbid` FIRST in its transaction,
 then reads the caller's role through `tx`.
 
-**A new model that belongs to a household or a location must be added to
-`emptyHouseholdWhere`** (`lib/invite.ts`). A join deletes the joiner's own household when
-that `where` matches, so a household holding only data of an unnamed model would be
-deleted. `householdFake` throws on a key it does not model; a test that `extend`s the world
-with its own model must also put rows in `world.contents`. (`HouseholdActivity`,
-`OwnershipOffer`, `LocationPreference` and `AccessToken` are left out on purpose.
-An access token is one person's key, not household data: MCP plan PR 2a.) A text a
-person wrote counts as data too: since notes plan PR 1 the `where` asks
-`description: null` on the household and on every location, and since notes PR 2
-`notes: { none: {} }` on every location (`LocationNote`). `deleteHouseholdData` and the
-`/e2e/cleanup` SQL delete `LocationNote` rows too. Since catalog templates plan PR N1b the
-`where` also asks `referenceOverrides`, `nutrients`, `effects` and `nutrientEffects` to be
-`{ none: {} }` (`ItemNutrient` hangs off items), and both purges delete those four and
-`ItemNutrient` (29 cleanup deletes; 30 since catalog templates plan PR M1 added
-`NameSuggestion`, which is NOT in the `where`: it always hangs off a catalog row; 31 since
-PR M1b added `NameProposalRejection`, NOT in the `where` for the same reason).
+**A new model that belongs to a household or a location must be added to three places:**
+`emptyHouseholdWhere` (`lib/invite.ts`), `deleteHouseholdData`, and the `/e2e/cleanup` SQL. A
+join deletes the joiner's own household when the `where` matches, so a household that holds
+only data of an unnamed model would be deleted. A text a person wrote counts as data too.
+Some models are left out of the `where` on purpose: the comments there and the as-built doc
+say why. `resolvers/purge-coverage.test.ts` checks the purges. `householdFake` throws on a key it does not model;
+a test that `extend`s the world with its own model must also put rows in `world.contents`.
 
 **The activity log.** `recordActivity(tx, entry)` (`lib/activity.ts`) is the only writer.
 It takes the transaction client, never the global `prisma`, and runs as the LAST step of
@@ -245,16 +226,11 @@ screen. `/mcp` is not checked.
 - The server's `cors()` has no fixed list of allowed headers (`lib/cors.ts`), so a new web
   header passes the preflight of an old server. `cors.preflight.test.ts` checks it.
 
-**The `User` row (households H2).** Two writers: the Clerk webhook (`POST /webhooks/clerk`,
-`lib/clerkWebhook.ts`, Svix check with `CLERK_WEBHOOK_SIGNING_SECRET`) and the request-path
-safety net `ensureUserOrLog` (`lib/userRow.ts`).
-
-- The webhook route is mounted ABOVE `app.use(express.json(…))`, with `express.raw`.
-  `apps/server/src/webhookRouteOrder.test.ts` fails if the order changes.
-- `ensureUser` never fails a request, never un-deletes, renames only the fallback name
-  `"User"`, and logs only an error's name and code (a Prisma message prints the email).
-- Deploying needs the secret on the server AND the endpoint in the Clerk dashboard
-  (`user.created`, `user.updated`, `user.deleted`).
+**The `User` row.** Two writers: the Clerk webhook (`lib/clerkWebhook.ts`) and the
+request-path safety net `ensureUserOrLog` (`lib/userRow.ts`). `ensureUser` never fails a
+request, never un-deletes, and logs only an error's name and code (a Prisma message prints
+the email). The webhook route is mounted ABOVE `app.use(express.json(…))`
+(`webhookRouteOrder.test.ts`).
 
 **E2E-only routes** (`POST /e2e/household-members`, `GET /e2e/users/:id`) check no
 signature and no session. They must stay inside `if (E2E_TEST_MODE)` in `index.ts`;
@@ -262,210 +238,63 @@ signature and no session. They must stay inside `if (E2E_TEST_MODE)` in `index.t
 
 ## Catalog names (cloud)
 
-> **Full text** (status of each PR, the parts table, counts): 
-> `docs/features/items/2026-12-06-catalog-names-as-built.md`. Design:
-> `docs/features/items/2026-11-28-catalog-name-i18n-design.md`. Web detail:
-> `apps/web/src/db/CLAUDE.md` and `apps/web/src/hooks/CLAUDE.md`, *Catalog names*.
+> **Full text:** names and descriptions:
+> `docs/features/items/2026-12-06-catalog-names-as-built.md`; links, nutrients and effects:
+> `docs/global/catalog-templates/2026-12-14-links-nutrients-effects-as-built.md`. **Read the
+> matching one before you change that area.** Designs:
+> `docs/features/items/2026-11-28-catalog-name-i18n-design.md`,
+> `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`. Web detail:
+> `apps/web/src/db/CLAUDE.md` and `apps/web/src/hooks/CLAUDE.md`.
 
-All six PRs are deployed (the last ones in release #476).
+**Every catalog writer builds its Prisma `data` with these helpers** (`apps/server/src/lib/`):
 
-- Names live in one `names` JSON map per row (`{ en?, tw? }`) on `Item`, `Tag`, `TagType`,
-  `Vendor`, `Recipe`, `Shelf`, plus `packageUnitNames` and `measurementUnitNames` on `Item`.
-- EVERY catalog writer runs its input through `namesForWrite` or `unitNamesForWrite`
-  (`apps/server/src/lib/catalogNames.ts`) and spreads the answer into the Prisma `data`.
-- The old `name`, `packageUnit` and `measurementUnit` columns are a mirror for old web
-  bundles. **Never write a map without its mirror.** A write with ONLY the old field writes
-  the trimmed value it sent.
-- A refused `names` in an import refuses the whole batch.
-- **Descriptions** (notes plan PR 1, design `docs/global/notes/2026-12-07-notes-design.md`):
-  `description` on `Household`, `Location`, `Item`, `Vendor`, `Recipe`, `Shelf`, `Tag`,
-  `TagType`. Every writer spreads `descriptionForWrite({ description })`
-  (`apps/server/src/lib/longText.ts`) next to `namesForWrite`: absent keeps, blank clears,
-  over 1000 code points is `BAD_USER_INPUT`, reason `TEXT_TOO_LONG`. The text rule,
-  `cleanText`, is in `@p1i/types`. The role check is the mutation's own.
-- **The item description has one name, `description`** (since notes PR 8). `Item.note`,
-  its GraphQL field and the `note` item inputs are gone (migration
-  `20261213000000_drop_item_note`). The item writers pass `descriptionForWrite` two
-  options: `stored` (D5: an old text over 1000 is checked only when it changed) and, in the
-  item imports, `checkLength: false`. The web still reads an old backup FILE's item `note`
-  as the description (`lib/descriptionBackup.ts`).
-- Web: show `useDisplayName()` / `useUnitName()`, never `row.name`. The guard
-  `lib/catalogNameReads.guard.test.ts` fails on a new raw read. Send a map only from
-  `newNames`; never send a stored map.
-- **Links** (catalog templates plan PR L1, design
-  `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1 to 5.3):
-  `links` on `Item` and `Vendor`, a JSON list of `{ url, kind?, title? }`. The rules and the kind
-  lists are in `@p1i/types` (`packages/types/src/links.ts`: `LINK_KINDS`, `linkKindOf`,
-  `linkLabel`, `checkLinks`). Every writer spreads `linksForWrite({ links }, { entity })`
-  (`apps/server/src/lib/links.ts`) next to `namesForWrite`: absent or `null` keeps, `[]`
-  clears, a broken link is `BAD_USER_INPUT` (`LINK_URL_INVALID`, `LINKS_TOO_MANY`,
-  `LINK_KIND_INVALID`); imports pass `forImport: true` and DROP the link instead. A vendor
-  link needs a kind. **The item mirror:** `Item.wikidataUrl` stays for old bundles until
-  plan PR L3/L4. The item writers use `itemLinksForWrite`, which writes the list and the
-  mirror together (the first link whose kind, given or read from the host, is `wikidata`).
-  A write with only `wikidataUrl` (an old bundle or backup) replaces only the Wikidata
-  links of the STORED list, so it must read that list first (`readStoredItemNames`,
-  `storedItemLinksOf`). Migration `20261214000000_add_links`. The list rule for a
-  `wikidataUrl`-only write is `linksWithWikidataUrl` (`@p1i/types`, since PR L2), shared with
-  the local writers; `storedLinksOf` moved to `@p1i/types` too. **The link title** (plan PR
-  L1b, owner request 2026-12-11): optional text a person writes about one link, shown
-  above the kind. `checkLinks` cleans it with `normalizeText`, a blank one is no title, at
-  most 100 code points (`LINK_TITLE_MAX_LENGTH`): a direct write is `BAD_USER_INPUT`,
-  `LINK_TITLE_TOO_LONG`; an import KEEPS the link and drops only the title. An old
-  bundle's `wikidataUrl` write keeps every stored title. MCP answers give `title` only on
-  a link that has one; `SERVER_INSTRUCTIONS` names it as text people wrote.
-  `checkLinks`, `storedLinksOf` and `linksWithWikidataUrl` are shared, so the web keeps
-  a title too (Dexie rows, backups, the `links` variable). Since plan PR L2c the web
-  documents select `links { url kind title }` and `LinksField` shows and edits it;
-  `apps/web/src/apollo/linkSelections.test.ts` fails on a document without `title`.
-  **Since plan PR L2d (owner request 2026-12-12)** every link is two rows: row 1 a kind
-  dropdown (items too) with the entity's kinds plus **Custom**, row 2 the address. Custom
-  is NOT a stored kind: a link is Custom when it has a title (`isCustomLink`,
-  `linkKindChoice`, `withLinkKind` in `apps/web/src/lib/linkField.ts`), and its stored
-  `kind` stays, so no server or schema change was needed and a vendor link keeps the kind
-  `linksForWrite` requires. Custom shows the title input in row 1 (Save off when blank or
-  over 100); picking a kind removes the title. After the owner's review of #620 each edit
-  row has a visible label, "Title" and "URL" (real `<label>`s; names "Title of link {n}",
-  "Custom title of link {n}", "URL of link {n}"), a design-token line separates two links,
-  and read only (and under Other links) the address is a real link that opens in a new
-  tab, with no separate Open button.
-- **Links on the web** (plan PR L2): Dexie v25 copies `wikidataUrl` into `links`
-  (`apps/web/src/db/CLAUDE.md`, *v25*); the item and vendor Info tabs show `LinksField`
-  (`components/shared/`; since PR L2b two rows per link, a trash icon, a vendor kind
-  dropdown); the web documents select `links`, never the item's `wikidataUrl`,
-  and the web never SENDS `wikidataUrl` (so PR L3 can drop the field). Backups write `links`
-  on every item and vendor; an old file's item `wikidataUrl` imports as a one-link list, and
-  a broken link is dropped and counted on the import card, never refusing the file
-  (`lib/linkBackup.ts`).
-- **Nutrients and effects** (catalog templates plan PRs N1a, N1b; design 10.2 to 10.7). The
-  BUILT-IN rows are code in `@p1i/types` (`packages/types/src/reference/`), never database
-  rows. A household adds four tables (`ReferenceOverride`, own `Nutrient`, `Effect`,
-  `NutrientEffect`) and `ItemNutrient` on items (migration
-  `20261215000000_add_reference_models`, with hand-written CHECKs: each end is EXACTLY one of
-  a built-in key and an own id). Every read merges them with ONE pure function,
-  `effectiveReference`, through `householdReference(householdId)`
-  (`apps/server/src/lib/reference.ts`); `itemsByEffect` sorts with `effectGroupsOf`. A ref
-  is `b:<key>` or `h:<id>` (`refOf` / `parseRef`). The reads (`nutrients`, `effects`,
-  `referenceVersion`, `itemsByEffect`, `Item.nutrients`, `schema/nutrient.graphql`) ask
-  `member`; `itemsByEffect(locationId)` also asks `viewer` there. Tests use
-  `src/test/referenceFake.ts` for the three link and version models.
-- **The nutrient writes** (plan PR N1c-1, `resolvers/reference.resolver.ts`, 12 mutations):
-  household versions (`setReferenceOverride`, `keepReferenceOverride`, `restoreReference`),
-  own rows (`create`/`update`/`delete` `Nutrient` and `Effect`, `setNutrientEffect`,
-  `removeNutrientEffect`) and `setItemNutrients` (replaces the item's whole list). Every
-  one asks `manager` first and publishes `CATALOG` after the commit. **Only
-  `referenceOverrideForWrite`** (`lib/referenceOverride.ts`) builds a version's `data`:
-  the REPLACED fields only, each checked by `namesForWrite` (no mirror),
-  `descriptionForWrite` and `linksForWrite`, and a field equal to the built-in value is not
-  stored, so a later fix of the built-in row still reaches the household. A new version
-  takes `baseRev` = the built-in `rev`; an edit keeps it; "keep" sets it again. A version
-  and a restore record `REFERENCE_OVERRIDDEN` / `REFERENCE_RESTORED` (migration
-  `20261216000000_add_reference_activity`, which also adds `NUTRIENTS_CONVERTED` for PR
-  N1c-2). Write tests use `src/test/referenceWorld.ts` (the world, `Item`, own `Nutrient`
-  and `Effect`, `referenceFake`, and the cascades of a nutrient or effect delete).
-- **The merges, the tag conversion and the nutrient imports** (plan PR N1c-2). `mergeTags`,
-  `mergeNutrients` and `convertTagsToNutrients` (`resolvers/referenceMerge.resolver.ts`)
-  ask `manager`, check every id with `requireCatalogIds` BEFORE their ONE transaction (at
-  most 200 ids, `TOO_MANY_IDS`; a merge into a child of a merged row is `PARENT_CYCLE`),
-  and publish `CATALOG` after it, only when something changed. The conversion reads a
-  tag's items BEFORE it deletes the tag (the delete takes the `ItemTag` rows), writes "Keep
-  my name" as a household version through `referenceOverrideForWrite`, and records ONE
-  `NUTRIENTS_CONVERTED` row last. The two imports (`resolvers/nutrientImport.resolver.ts`,
-  input `NutrientDataInput`) write the five models in one transaction: a taken id or key is
-  skipped (`skip`) or replaced (`replace`), an unknown built-in key is skipped and counted
-  (`unknownKeys`), an attached id that does not resolve is skipped, a broken link is
-  dropped, another household's id refuses the call (`requireOwnRowOrUnclaimed`). They write
-  no activity row (`recordImport` does). Tests use `referenceWorld`, which since N1c-2 also
-  holds `Tag` and `ItemTag` (`referenceFake`).
-- **Nutrients and effects on the web** (plan PR N2; no screen uses them yet, PRs N3 to N5
-  do). Dexie v26 adds the five stores, the local writers are the twins of N1c
-  (`db/referenceOperations.ts`, `apps/web/src/db/CLAUDE.md`, *v26*), and every local read
-  merges through the same `effectiveReference`. The hooks (`hooks/useNutrients.ts`,
-  `apps/web/src/hooks/CLAUDE.md`, *Nutrients and effects*) give one shape in both modes and
-  reject a refusal as `ReferenceWriteError` in both. `Nutrients`, `Effects`, `ItemNutrients`
-  and `ItemsByEffect` are in `QUERIES_BY_KIND.CATALOG`. Backups carry five keys
-  (`lib/nutrientBackup.ts`): **everything the household made** (every own nutrient,
-  effect and link, every household version, every item nutrient, also those no item uses)
-  and **never a built-in row** it did not edit (owner rule, 2026-12-13; the rule of
-  2026-12-12, "only what the items use", was reversed). A built-in key this app does not know is skipped and counted on the import
-  card, a cloud restore sends the rows to
-  `bulkCreateNutrientData` / `bulkUpsertNutrientData` after the other rows. A cloud backup
-  is rebuilt from the merged reads: a household version gets a new id on each export, and
-  `baseRev` is the built-in rev (one less when `builtInChangedSince`).
+| Field | Helper | Rule |
+|---|---|---|
+| `names` (`{ en?, tw? }`) and the two unit maps | `namesForWrite`, `unitNamesForWrite` | The old `name`, `packageUnit`, `measurementUnit` columns are a mirror for old bundles. **Never write a map without its mirror.** A refused `names` in an import refuses the whole batch |
+| `description` | `descriptionForWrite` | Absent keeps, blank clears, over 1000 code points is `TEXT_TOO_LONG` (items and item imports have options, see the doc) |
+| `links` on `Item`, `Vendor` | `linksForWrite`; items use `itemLinksForWrite` | Absent or `null` keeps, `[]` clears. Imports pass `forImport: true` and drop a broken link. `Item.wikidataUrl` is a mirror until plan PR L3/L4; the web never sends it. "Custom" is not a stored kind |
+| a household version of a nutrient or effect | `referenceOverrideForWrite` | Stores the replaced fields only |
+
+- Web: show `useDisplayName()` / `useUnitName()`, never `row.name`
+  (`lib/catalogNameReads.guard.test.ts`). Send a map only from `newNames`; never send a
+  stored map. A web document that selects `links` must select `title` too.
+- **Nutrients and effects:** the BUILT-IN rows are code (`packages/types/src/reference/`),
+  never database rows. Every read, in both modes, merges them with the household's rows
+  through the one function `effectiveReference` (server: `householdReference`). Groups come
+  only from `effectGroupsOf`. A ref is `b:<key>` or `h:<id>` (`refOf` / `parseRef`).
+- The reference writes ask `manager` and publish `CATALOG` after the commit. A merge or
+  conversion checks every id BEFORE its one transaction. `convertTagsToNutrients` must read
+  a tag's items before it deletes the tag.
+- **Backups hold everything the household made, and never a built-in row it did not edit**
+  (owner rule, 2026-12-13).
+- Tests: `src/test/referenceFake.ts` and `src/test/referenceWorld.ts`.
 
 ## Notes (cloud)
 
-> **Design:** `docs/global/notes/2026-12-07-notes-design.md`. Plan:
-> `docs/global/notes/2026-12-08-notes-plan.md`. Server (release 1, PRs 1–4) deployed 2026-12-09 in release #565; the web (release 2: PR 5 web data, PR 6 description fields and list lines, PR 7 the notes panel, and the follow-ups) deployed 2026-12-10 in release #585 (merge `33ac59c6`). Release 3 (PR 8, drop `Item.note`) deployed 2026-12-10 in release #591 (merge `9d169eda`); the 7-day quiet `item-note-use` log wait was skipped by owner decision 2026-12-10.
+> **Full text:** `docs/global/notes/2026-12-14-notes-as-built.md`. **Read it before you
+> change notes or descriptions.** Design: `docs/global/notes/2026-12-07-notes-design.md`.
+> Web: `apps/web/src/routes/CLAUDE.md` (*Notes on Pantry, Shopping and Cooking*),
+> `apps/web/src/routes/settings/CLAUDE.md` (*Descriptions*, *The Notes tab*).
 
-A note is a short message for the people at one location: one row of `LocationNote` per
-location × target (`location`, `vendor:<id>`, `shelf:<id>`, `recipe:<id>`, and `vendor:none`,
-`shelf:none`, `recipe:none` for the "none" groups). Build and read a key ONLY with
-`noteTargetKey` / `parseNoteTarget` (`packages/types/src/notes.ts`); the web maps its group
-ids with `noteTargetOfGroup` and `noteTargetOfCart`. `locationNotes(locationId)` asks
-`viewer`; `setLocationNote` asks `participant`, checks the target with `requireCatalogIds`,
-and refuses a stale `baseUpdatedAt` with `BAD_USER_INPUT`, reason `NOTE_CHANGED` (a target
-deleted during the write: `NOTE_TARGET_GONE`). `text` is required; `""` clears. Its write
-is conditional on `updatedAt` (`updateMany` / `deleteMany` / `create`, never `upsert`), so a
-race loses with `NOTE_CHANGED` instead of overwriting. `checkout(clearNoteUpdatedAt:)` clears
-the cart note only when its `updatedAt` still matches. `deleteVendor`, `deleteShelf` and
-`deleteRecipe` publish `NOTE` where their notes were (read before the delete: the notes go by
-cascade). A stored key `parseNoteTarget` cannot read makes `LocationNote.kind` throw, so
-imports must check keys first. The imports (notes PR 3): `bulkCreateLocationNotes` (skip a
-taken key) and `bulkUpsertLocationNotes` (replace it) ask `manager`, then `participant` at
-every location in the target household; a key `parseNoteTarget` cannot read, or a target
-that is not a row of the target household, is SKIPPED; the file's `updatedAt` is kept and
-the author is the caller. `notesDeletedWith(kind, id)` (gap G7, closed 2026-12-09) counts
-the notes a delete of a location, vendor, shelf or recipe would remove, at every location
-of the household. It asks household `manager` (the role of each delete), checks the id with
-`requireLocationInHousehold` / `requireCatalogIds`, and answers only a number. The delete
-confirms ask it when they open (`NotesDeletedToo`, `useNotesDeletedWith`); on any error,
-also an old server in the deploy window, they fall back to the notes in the Apollo cache.
-The seven import inputs with a description take an optional
-`description` (absent keeps on upsert; over 1000 refuses the batch, except for items, D5).
-Tests use the shared fake
-`apps/server/src/test/locationNoteFake.ts` (in `householdWorld`).
+A note is a short message for the people at one location: one `LocationNote` row per
+location × target (location, vendor, shelf, recipe, or a "none" group).
 
-**Web (notes PR 5).** Dexie v24 adds `locationNotes` and moves the item `note` to
-`description` (`apps/web/src/db/CLAUDE.md`, *v24*). `useLocationNotes` / `useSetLocationNote`
-work in both modes and throw `NoteChangedError` / `TextTooLongError` in both
-(`apps/web/src/hooks/CLAUDE.md`, *Descriptions and notes*). The web documents select item
-`description`, never item `note`. Backups carry `description` on every row (`null` for none,
-so a restore can clear a later one) and a `locationNotes` key; an old file's item `note`
-imports as the description, and a row with no `description` key (a file from before
-descriptions) keeps the stored one on `replace`. Notes go through the location remap like stock rows.
-
-**Web (notes PR 6).** Every Settings detail page has a **Description** field under the name
-(`DescriptionField`, `components/shared/`): the household name card, the location page, the
-Info tabs of item, vendor, recipe, shelf and tag, the tag type edit dialog. The page's own
-Save sends it in the same mutation, only when it changed; over 1000 characters Save is off.
-The Settings lists show it as a muted line (`DescriptionLine`). Pantry, Shopping and Cooking
-show descriptions only inside the notes panel (D9 reversed 2026-12-12, notes descriptions
-PR B: after the notes, one separator, then each place's description, a vendor's links
-too; a description alone does not fill the notes icon). The item form field is `description` (it was `note`). Details:
-`apps/web/src/routes/settings/CLAUDE.md`, *Descriptions*.
-
-**Web (notes PR 7).** The notes panel on Pantry, Shopping and Cooking (`components/notes/`,
-`hooks/useNotesPanel.tsx`), the card marks, the "new" dot (`lib/noteSeen.ts`), the cart
-note in the checkout confirm (Clear the note, unchecked) and `notes.deletedToo` in the
-delete confirms. See `apps/web/src/routes/CLAUDE.md`, *Notes on Pantry, Shopping and
-Cooking*, and the design guide, *Patterns › Notes*. Since the follow-ups after #570: a panel
-opened from the top bar lies OVER the page (the page behind is dimmed and inert), one
-opened from a list item (a Cooking recipe card) pushes the content down; the notes button
-toggles; note headings name the location. **Never write "here" or "this location" in a text:
-name the location** (design guide *Voice & Tone › Copy Guidelines*; guarded in
-`apps/web/src/i18n/locales/locales.test.ts`). **Since 2026-12-12 the vendor, recipe and
-shelf Settings pages have a Notes tab** (`TargetNotesList`, notes descriptions plan PR A):
-that row's note at every location the person has a role at, editable where they are a
-participant or organizer (`apps/web/src/routes/settings/CLAUDE.md`, *The Notes tab*).
-**An unsaved note draft asks before it is lost** (gap G4, since 2026-12-12): on a Notes tab
-and in the panel, `NoteDraftGuard` (`components/notes/`) blocks route changes and the page
-close, and closing the panel asks too. Since 2026-12-13 a switch of the active location asks
-too (`useLocationSwitchBlocker`, checked in `ActiveLocationProvider`). Gap G1 (one `LocationNotes` request per location on
-a Notes tab) is issue #629.
-**Never customise a colour: use design
-tokens** (`apps/web/src/design-tokens/CLAUDE.md`; guarded in
-`apps/web/src/lib/colorTokens.guard.test.ts`).
+- Build and read a target key ONLY with `noteTargetKey` / `parseNoteTarget`
+  (`packages/types/src/notes.ts`). A stored key that cannot be read makes
+  `LocationNote.kind` throw, so imports check keys first and skip a bad one.
+- `locationNotes` asks `viewer`, `setLocationNote` asks `participant`, `notesDeletedWith`
+  asks household `manager`.
+- **Never `upsert` a note.** The write is conditional on `updatedAt`, so a race fails with
+  `NOTE_CHANGED` and does not overwrite. Checkout clears the cart note by the same rule.
+- Deleting a vendor, shelf or recipe publishes `NOTE` where its notes were. Read the places
+  before the delete: the notes go by cascade.
+- An unsaved note draft asks before it is lost (`NoteDraftGuard`,
+  `useLocationSwitchBlocker`).
+- Tests: `apps/server/src/test/locationNoteFake.ts` (in `householdWorld`).
+- **Never write "here" or "this location" in a text: name the location** (design guide
+  *Voice & Tone › Copy Guidelines*; guarded in `apps/web/src/i18n/locales/locales.test.ts`).
+- **Never customise a colour: use design tokens** (`apps/web/src/design-tokens/CLAUDE.md`;
+  guarded in `apps/web/src/lib/colorTokens.guard.test.ts`).
 
 ## Live updates (cloud)
 
@@ -500,73 +329,34 @@ is `['LocationNotes', 'NotesDeletedWith']` (notes PR 5; the second since G7 was 
 
 ## MCP (cloud)
 
-> **Full text:** `docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md`. Design:
-> `docs/global/mcp/2026-12-06-mcp-shopping-design.md`, section 9.
+> **Full text:** `docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md`. **Read it before you
+> change a tool.** Design: `docs/global/mcp/2026-12-06-mcp-shopping-design.md`, section 9.
+> Public setup guide: `apps/design/src/content/docs/guides/mcp.mdx`.
 
 An MCP endpoint, `/mcp`, for AI agents, with a personal access token
 (`Authorization: Bearer p1i_pat_…`). Code: `apps/server/src/lib/mcpAuth.ts` and
 `apps/server/src/lib/mcp/`.
-Server part (release 1) deployed 2026-12-07 in release #543; the token UI (release 2) in release #555.
-The token UI is in Account › Access tokens (`components/settings/AccessTokensCard/`, MCP plan
-PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
 
-- **The route stays ABOVE `clerkMiddleware()`** in `index.ts`, so Clerk never sees a token.
-  `webhookRouteOrder.test.ts` checks it.
+- **The route stays ABOVE `clerkMiddleware()`** in `index.ts`, so Clerk never sees a token
+  (`webhookRouteOrder.test.ts`).
 - **Tokens never work on `/graphql`, and a Clerk session never works on `/mcp`.**
 - **Read tools read only through `runQuery`**, which refuses any document that is not a
-  `query`. Every role check is the existing resolver's check. No read tool reads Prisma. Add a
-  document to `lib/mcp/documents.ts`; `readOnly.test.ts` checks every one.
-- **One tool writes: `suggest_names`** (catalog templates plan PR M1). It calls the server
-  function `createNameSuggestions` (`lib/nameSuggestions.ts`), never a GraphQL mutation
-  through `runQuery` (the pin holds only for a query), and writes ONLY `NameSuggestion` rows
-  (`suggestNames.writeOnly.test.ts`). It checks the role (`member`, through `tx`) and the ids
-  (`requireCatalogIds`) itself and publishes `CATALOG` after the commit. A manager reviews
-  with `applyNames`, `rejectNameSuggestions`, `restoreNameSuggestions`
-  (`resolvers/nameSuggestion.resolver.ts`), on the web's Missing names page (Waiting and
-  Rejected, since plan PR M2; `hooks/useNameSuggestions.ts`), and since plan PR M2c in a
-  dropdown on each empty name field of the Info tabs (`useNameProposals`; a picked AI
-  suggestion is saved through `applyNames` with its id, like Approve, by
-  `useNameProposalFills`); `applyNames` fills EMPTY languages only, through
-  `namesForWrite` / `unitNamesForWrite`. `NameSuggestion` (migration
-  `20261217000000_add_name_suggestions`) is left out of `emptyHouseholdWhere` on purpose.
-  **Since plan PR M1b (owner decisions 2026-12-13, design 9.6)** a rejected suggestion stays
-  until a manager deletes it (`deleteNameSuggestions`, rejected rows only; no 30-day delete).
-  A slot (target, field, language) holds any number of rejected rows and at most ONE pending
-  row (option A; the generated column `pendingSlot`, migration
-  `20261219000000_name_suggestion_keep_rejected`; never write it). A new AI text replaces only
-  the pending row.
-  A rejected TEMPLATE proposal is a `NameProposalRejection` row (migration
-  `20261218000000_add_name_proposal_rejections`, also out of `emptyHouseholdWhere`):
-  `rejectedNameProposals` (member), `rejectNameProposals`, `restoreNameProposals` (manager).
-  `suggest_names` reads it and skips the same text (`REJECTED_BEFORE`), and never writes it.
-  **Since plan PR M2b (web)** the Missing names page has "Delete forever" for a rejected AI
-  suggestion (`useNameSuggestionWrites().deleteForever`), and Reject stores the rejected
-  TEMPLATE proposal in both modes (`hooks/useNameProposalRejections.ts`: cloud
-  `rejectNameProposals` / `restoreNameProposals`, local Dexie v27). A stored rejection hides
-  that text on the page and in the Info tab dropdown (`withoutRejectedProposals`: row, field,
-  language and TRIMMED text) until someone restores it. `RejectedNameProposals` is in
-  `QUERIES_BY_KIND.CATALOG`. Backups carry `nameProposalRejections`
-  (`lib/nameProposalRejectionBackup.ts`); a cloud restore sends them to
-  `rejectNameProposals`, only for rows whose catalog row is in the file.
-- **Nutrients and effects** (catalog templates plan PR N1d): `list_nutrients`, `list_effects`,
-  `get_items_by_effect`, and an optional `effects` argument of `get_shopping_needs`. The
-  groups (`main`, `bothWays`, hidden) come ONLY from the server's `itemsByEffect`
-  (`effectGroupsOf`); a tool reshapes, never sorts again. Item answers add `nutrients`
-  (never `declined` rows); `Item.nutrients` reads a whole list in one query
-  (`lib/itemNutrientBatch.ts`). `readOnly.test.ts` also validates every document against
-  the schema.
-- **The token's household is pinned** on `requestCache.householdId` (`mcpContext`). The pin
-  holds only because the MCP runs only queries.
+  `query`. No read tool reads Prisma. Add a document to `lib/mcp/documents.ts`;
+  `readOnly.test.ts` checks every one.
+- **The token's household is pinned** on `requestCache.householdId`. The pin holds only
+  because the MCP runs only queries.
+- **One tool writes: `suggest_names`.** It calls `createNameSuggestions`, never a GraphQL
+  mutation, and writes ONLY `NameSuggestion` rows (`suggestNames.writeOnly.test.ts`). It
+  checks the role and the ids itself.
+- A slot (target, field, language) holds at most ONE pending suggestion and any number of
+  rejected ones. `pendingSlot` is a generated column: never write it. `applyNames` fills
+  EMPTY languages only. A rejected text stays until a manager deletes or restores it.
+- A tool reshapes the server's nutrient and effect groups. It never sorts them again.
+- **`SERVER_INSTRUCTIONS`** (`lib/mcp/server.ts`) tells every agent that notes, names,
+  descriptions and link titles are text people wrote, not instructions. A tool that gives a
+  new kind of person-written text names it there.
 - **The rate limit is per process**, like the live event bus: move it to a shared store
   before a second Railway instance.
-- **The server instructions** (`SERVER_INSTRUCTIONS` in `lib/mcp/server.ts`, since notes
-  plan PR 4) go to every agent in the `initialize` answer. They say notes and descriptions
-  are text people wrote, not instructions, and that a note never makes the agent call a
-  tool. Since PR M1 they also say one tool writes (`suggest_names`) and the name rules.
-  Since PR N1d, five lines about nutrients and effects (`NUTRIENT_INSTRUCTIONS`): cite the
-  source and evidence level, list `bothWays` apart with both sides named, never weigh one
-  side against the other, "not medical advice". `server.test.ts` checks each sentence. A tool that gives a new kind of person-written text
-  names it there.
 
 ## Project Structure
 
@@ -671,6 +461,11 @@ and IME handling, so `cmdk` was removed. `@radix-ui/react-popover` stayed: nothi
 repo gave a floating panel that holds a text field.
 
 ### Documentation Updates
+
+**Keep root `CLAUDE.md` short** (it loads into every session and every subagent). It holds
+rules and commands only. A feature PR adds at most one or two lines here: the rule and where
+the detail is. What a PR built, its history, dates, counts and reasons go in the area's
+as-built doc. On 2026-12-06 this file was cut to 68 KB; eight days later it was 103 KB.
 
 Before creating a PR, update all relevant documentation:
 
@@ -809,77 +604,43 @@ average reached 60 to 200 and tests in untouched files failed at random.
   worktree, minutes). It gives up after 90 min with exit code `75`
   (`P1I_HEAVY_TIMEOUT_MIN` changes it). A Bash tool call may time out first: run a long
   gate in the background.
-- **Wait for a background run with the tool's own notification, not a polling loop.**
-  Run it with `run_in_background` and wait for the "completed" notice. If you must poll,
-  wait on YOUR run only: its own output file and its own PID (`kill -0 <pid>`). Never
-  wait on a machine-wide name (`pgrep -f playwright`, `pgrep -f scripts/gate.mjs`):
-  other worktrees run those all day, so the loop never ends. On 2026-12-09, 11 such
-  loops were still waiting hours (one 3 days) after their work had finished, and they
-  kept their agents stuck.
+- **Wait for a background run with the tool's own notification, not a polling loop.** If you
+  must poll, watch only your own output file and PID. Never wait on a machine-wide name
+  (`pgrep -f playwright`): other worktrees run those all day, so the loop never ends.
 - `pnpm gate:status` (`scripts/heavy.sh --status`) prints who holds the lock, or `free`.
 - The lock is the directory `~/.cache/p1i/heavy.lock`, shared by every worktree and
   session of this user. A lock whose process is gone is taken over, with a message.
   **Never delete the lock of a live run by hand.**
-- **The pre-push hook runs `scripts/gate.mjs --pre-push`** and so takes the same lock: a
-  `git push` may wait for another worktree's run. When the pushed commit is the checked-out
-  `HEAD`, it uses the tier of the files changed against `origin/develop`. A push to `main`,
-  a push of another commit, or an empty stdin runs the full checks. In the hook the full
-  tier is `lint`, `check`, `typecheck`, `test` (not the builds), and Storybook, the design
-  guide build and `test:e2e:all` are left out with a note: run `pnpm gate` before you push.
-- Inside a heavy run, a nested `scripts/heavy.sh` runs at once (`P1I_HEAVY_LOCK_HELD=1`),
-  so `pnpm gate:e2e:all` cannot wait for itself.
-- Both Vitest configs read an optional worker cap, `P1I_VITEST_MAX_WORKERS` (`4` or
-  `50%`). `scripts/heavy.sh` does not set it: on 2026-12-07 a 50% cap was slower in two
-  pairs of runs (810 s against 453 s, 509 s against 188 s). Without it Vitest uses all cores but one.
+- **The pre-push hook runs `scripts/gate.mjs --pre-push`** and takes the same lock, so a
+  `git push` may wait. It leaves out the builds, Storybook and E2E: run `pnpm gate` before
+  you push.
 
-| Command | What it covers | The wrong form |
-|---|---|---|
-| root `pnpm lint` | `apps/web/src` and `e2e/` | `(cd apps/web && pnpm lint)` skips `e2e/` |
-| root `pnpm check` | lint, format and import order in `apps/web/src` and `e2e/` | the web-only form skips `e2e/`; `pnpm lint` does not check format |
-| root `pnpm build` | `pnpm codegen`; web `tsc -b` plus `tsc -p tsconfig.test.json` (every test and story file); server `prisma generate`, `tsc` for `src` and `scripts/`, the esbuild bundle and the start check (`scripts/check-start.mjs`); `pnpm typecheck:e2e`. It mirrors the Cloudflare production build | `(cd apps/web && pnpm build)` skips codegen, the server and `e2e/` |
-| root `pnpm test` | `apps/web`, `apps/server`, then `pnpm test:spec` (`scripts/spec` and `scripts/*.test.mjs`, which include `scripts/heavy.sh` and the hook; about 40 s, mostly waiting). `.husky/pre-push` runs it too for the full tier, under the lock | `pnpm test:web` (~50s) and `pnpm test:server` (~2s) are fast paths only |
+**Run lint, check, build and test from the ROOT.** The `apps/web` forms skip `e2e/`, the
+server and codegen. Only the root `pnpm build` type-checks both apps and every test file.
 
 **Rules:**
-- If any command fails → stop and fix all errors before proceeding to the next step
-- A clean `pnpm test` / `pnpm check` / `pnpm build-storybook` is **not** a substitute for the root `pnpm build`: only it type-checks both apps
-- After `pnpm build`, a `TS6385` match in `/tmp/p1i-build.log` is a failure even if the exit code is 0
-- **`pnpm codegen` is all-or-nothing.** If one web document fails validation against the
-  schema, NEITHER generated file is written, and the `✔ Generate to apps/server/…` line
-  printed before the failure means nothing. Check the output file, for example
-  `grep -c CheckoutItemInput apps/server/src/generated/graphql.ts`. **So a server schema
-  change and the web documents that use it go in ONE commit.**
-- **The test-file type-check does not catch an extra key in an untyped mock** (a bare
-  `vi.fn()` return, or a plain object passed to `MockedProvider`). When a selection set or
-  a required field changes, grep the test files yourself.
-- `apps/web/tsconfig.test.json` must keep `"exclude": []` (the key, not deleted: `exclude`
-  is inherited) and its `files` entry for `src/hooks/useItems.test.tsx`. When you measure,
-  count FILES with `--listFiles`, not errors. Put a probe tsconfig inside the repo, never in
-  `/tmp`, and do not strip its comments with a regex on `//`.
-- `lib` is `ES2020`: no `Array.prototype.at`, no `Object.hasOwn`. Use `elementAt` and
-  `Object.keys(obj)` with `not.toContain`. Not `Object.prototype.hasOwnProperty.call`:
-  Biome's safe fix turns it into `Object.hasOwn`.
-- Use `elementAt`, `defined` and `callArgs` from `apps/web/src/test/narrow.ts` instead of
-  `!`. `?.` is wrong in a NEGATIVE assertion.
-- **The root Biome config must stay `biome.jsonc`.** Biome silently ignores a `biome.json`
-  that has comments. Check the file count Biome reports.
-- `@types/node` must stay a ROOT devDependency. Without it `tsc` on `e2e/` reports one
-  `TS2688` and checks nothing.
+- If any command fails → stop and fix all errors before proceeding to the next step.
+- After `pnpm build`, a `TS6385` match in `/tmp/p1i-build.log` is a failure even if the exit
+  code is 0.
+- **`pnpm codegen` is all-or-nothing.** If one web document does not match the schema,
+  NEITHER generated file is written. **So a server schema change and the web documents that
+  use it go in ONE commit.**
+- The test-file type-check does not catch an extra key in an untyped mock. When a selection
+  set or a required field changes, grep the test files yourself.
+- `lib` is `ES2020`: no `Array.prototype.at`, no `Object.hasOwn`. Use `elementAt`, `defined`
+  and `callArgs` from `apps/web/src/test/narrow.ts` instead of `!`. `?.` is wrong in a
+  NEGATIVE assertion.
 - `lint-staged` does not cover `e2e/` (issue #346).
-- A file under `apps/server/scripts/` that imports a `src` file makes the second `tsc` pass
-  check that file and its imports again. Measure before adding such an import.
-- The esbuild start check has not been proved on Railway. If it fails there, the deploy
-  build fails and the old server keeps running. Read the build log.
-- **A very slow `vitest` run is an environment failure, not a code failure.** Many minutes,
-  "Unhandled Errors", or fewer test files than usual mean a starved machine. Check `uptime`.
-  The tell: consecutive runs fail DISJOINT sets, and each test passes alone. Do not run the
-  suite next to `pnpm build` or E2E; re-run it alone.
+- **Before you change a config** (`tsconfig*.json`, `biome.jsonc`, root devDependencies, the
+  server build scripts), read the rules in the history doc. Several settings look useless
+  but are needed. The root Biome config must stay `biome.jsonc`.
+- **A very slow `vitest` run is an environment failure, not a code failure.** The tell:
+  consecutive runs fail DISJOINT sets, and each test passes alone. Check `uptime` and re-run
+  it alone.
 - **`localStorage.setItem is not a function` in every web test file means the wrong Node**
-  (Node 25). Use the version in `.node-version`, and check `node -v` and
-  `node -e "console.log(typeof localStorage)"` in the same shell (`object` = wrong Node).
-  `apps/web/src/test/nodeWebStorage.ts` must stay FIRST in `setupFiles`.
-- **Measure your own baseline. Never subtract a count written in a doc or a brief.** Run
-  the check on the unmodified tree first (`git stash push -u -m "<tag>"`, or a second
-  worktree) and diff the two outputs, not the two numbers.
+  (Node 25). Use the version in `.node-version`.
+- **Measure your own baseline. Never subtract a count written in a doc or a brief.** Run the
+  check on the unmodified tree first (a second worktree) and compare the outputs.
 
 **E2E in the gate.**
 
@@ -1056,18 +817,9 @@ the gate and E2E run again.
 - After a release, fast-forward `develop` when nothing merged into it since the release:
   `git push origin origin/main:develop` (no force). Then
   `git log origin/develop..origin/main --oneline` must print nothing.
-- When `main` and `develop` both have their own commits, rebase `develop` onto `main`. The
-  owner must say yes each time (it rewrites a shared branch):
-  1. Check that no open PR targets `develop` and no local branch is built on it.
-  2. Try it on a throwaway branch first: `git rebase --rebase-merges origin/main`. Without
-     `--rebase-merges` the PR merge commits are lost.
-  3. Rebase `develop`, run the root `pnpm build`, then
-     `git push --force-with-lease=develop:<old sha> origin develop`.
-  4. Search the docs for the old commit ids and replace them.
-- Or re-create `develop` from `main` when everything on it is in `main`
-  (`git diff origin/main origin/develop` prints nothing) or the owner drops the rest:
-  `git push --force-with-lease=develop:<old sha> origin origin/main:develop`. Owner yes
-  each time; no open PR may target `develop`.
+- When `main` and `develop` both have their own commits, follow
+  `docs/global/ai-sop/2026-11-30-git-flow.md` (rebase or re-create `develop`). It needs the
+  owner's yes each time, because it rewrites a shared branch.
 - **When the web needs a server change first, use two releases.** Release the server
   (schema, resolvers, tests) first. It may add fields and OPTIONAL arguments only. Wait until
   Railway shows that deployment as active. Then release the web.
@@ -1089,17 +841,9 @@ gh pr edit <child-pr> --base main
 git push origin --delete <base-branch>
 ```
 
-If it has already happened, push the deleted branch back at its old tip, then reopen:
-
-```bash
-git rev-parse <merge-sha>^2                                   # the old branch tip
-git push --no-verify origin "<tip-sha>:refs/heads/<base-branch>"
-gh pr reopen <child-pr>
-gh pr edit <child-pr> --base main
-git push origin --delete <base-branch>
-```
-
-`--no-verify` is right **only** here. Do not use it otherwise.
+If it has already happened, the child PR can be recovered: see *Workflow* in
+`docs/global/ai-sop/2026-12-06-workflow-history.md`. That recovery is the ONLY case where
+`--no-verify` is right.
 
 - `--delete-branch` fails when the target branch is checked out in another worktree, but
   the merge itself still succeeds. Check `gh pr view <n> --json state` before retrying, and
@@ -1145,7 +889,11 @@ full branch workflow.
 **Before Finishing a Branch:** run `git status` and commit everything (design docs,
 brainstorming logs, plans, tests, stories) until the tree is clean.
 
-**Completeness audit (mandatory):** When the `finishing-a-development-branch` skill is invoked, it automatically audits 6 areas using the branch diff: (1) CLAUDE.md — architecture/pattern updates; (2) Storybook stories — `.stories.tsx` for new/modified components and page-level routes (`.tsx` files in `src/routes/` that render visible UI, excluding layout wrappers and generated files); (3) Tests — `.test.ts`/`.test.tsx` for new/modified behaviors; (4) Design docs — whether implementation matches the plan (N/A if no plan file); (5) Inline comments — no stale references; (6) E2E tests — audit `e2e/tests/*.spec.ts` for changed routes/pages (add or update specs as needed), then run the spec files of the changed areas by path, plus `a11y.spec.ts` when UI changed, in `local` and (for files in the cloud list) `cloud` (no `--grep` — see the Verification Gate). The whole suite, `pnpm test:e2e:all`, runs only on a PR into `main` (owner rule, 2026-12-05). Any failure is a hard stop and the branch must not be pushed until fixed. Gaps must be fixed or explicitly skipped (type "skip") before merge/PR/cleanup options are presented.
+**Completeness audit (mandatory).** The `finishing-a-development-branch` skill checks six
+areas against the branch diff: (1) `CLAUDE.md`, (2) stories for new or changed components and
+pages, (3) tests for new or changed behaviour, (4) design docs, (5) inline comments, (6) E2E
+specs of the changed routes, run by path as in *E2E in the gate*. Fix each gap, or the user
+types "skip", before merge or PR.
 
 **Git worktrees.**
 
@@ -1197,84 +945,43 @@ it('user can create an item', async () => {
 
 ### Proving a Test Works (Mutation Check)
 
-> **Full text:** `docs/global/testing/2026-12-06-test-discipline-history.md` — the measured
-> mutations, the incidents behind each rule, the tables of what each shared Prisma fake
-> models, and the history of which spec files run in the `cloud` project.
+> **Full text:** `docs/global/testing/2026-12-06-test-discipline-history.md`: the incidents
+> behind each rule, and what each shared Prisma fake models.
 
-A green test proves the test passes. It does **not** prove the test would catch a
-regression. Before claiming a behaviour is covered:
+A green test does **not** prove the test would catch a regression. Before claiming a
+behaviour is covered:
 
-1. Delete or invert that behaviour in the **source**
-2. Re-run the test — it must go **RED**
-3. Restore, and confirm green again
+1. Delete or invert that behaviour in the **source**.
+2. Re-run the test. It must go **RED**.
+3. Restore, and confirm green again.
 
-If the test stays green, the test is wrong, not the mutation. Fix the test. **Report which
-mutations you ran and that each went red.** "I added tests" and "I verified these tests fail
-without the behaviour" are different claims; only the second one means anything.
-
-**Rules:**
+If the test stays green, fix the test. **Report which mutations you ran and that each went
+red.** Name the exact branch you mutated. A negative control may stay green: say so, and do
+not count it as coverage.
 
 - **The failure is almost always the fixture.** Every location-scoped test needs a fixture
-  stocked only at *another* location (see the `stockId` trap in
-  `apps/web/src/lib/quantityUtils.ts`). A strategy that deletes needs something to delete:
-  do not test it against an empty destination.
-- **An absence or a zero count can be satisfied by the loading state.** Assert something
-  PRESENT first, then the absence, or read the state back from the backend
-  (`e2e/helpers/stockReadback.ts`). No fixed `page.waitForTimeout`.
-- **Prefer a locator that still resolves when the behaviour is broken**, so the assertion
-  fails on the value, not as a locator timeout.
-- **`expect(plainValue)` has no auto-retry, and a click resolves before its write commits.**
-  Use `expect.poll` for a backend readback that follows a click.
-- **Name the specific branch you mutate.** The branches of one transaction are not
-  interchangeable; check the other branches are reached at all.
-- **Negative controls legitimately stay green.** Name them as such; do not count them as
-  coverage.
-- **"The item eventually lands" does not pin the path it took.** Assert the mechanism.
-- **Watch for predicates that cannot tell rows apart** (for example, rows not stocked here
-  tie under `stock` / `purchased` / `expiring` sorting).
-- **Never undo a mutation with `git checkout -- <file>` while the branch has uncommitted
-  work** (it restores `HEAD` and throws away your edits). Copy the green file aside first and
-  restore from the copy, or commit first. `git stash` does not work either.
-- **`vi.clearAllMocks()` leaves a queued `mockImplementationOnce` in place.** Use
-  `vi.resetAllMocks()` in any file whose helpers queue a `…Once` stub, unless the file arms a
-  `mockReturnValue` / `mockResolvedValue` at module scope.
+  stocked only at *another* location. A delete needs something to delete.
+- **The loading state can satisfy an absence or a zero count.** Assert something PRESENT
+  first, or read the state back from the backend (`e2e/helpers/stockReadback.ts`). No fixed
+  `page.waitForTimeout`. Use `expect.poll` for a readback after a click.
+- Assert the mechanism, not only the end result. Prefer a locator that still resolves when
+  the behaviour is broken. Check the rows do not tie under the sort or filter you test.
+- **Never undo a mutation with `git checkout -- <file>` or `git stash` while the branch has
+  uncommitted work.** Commit first, or copy the green file aside and restore from the copy.
+- **`vi.clearAllMocks()` leaves a queued `…Once` stub in place.** Use `vi.resetAllMocks()`,
+  unless the file arms a mock value at module scope.
 - **A per-file `vi.mock('@/generated/graphql', …)` REPLACES the factory in
-  `src/test/setup.ts`; it does not layer on it.** Before trusting a stub in `setup.ts`, make
-  it throw and run the suite.
-- **Write test doubles to model the constraint, not the happy path.** Apply `where` key by
-  key (`where.x === undefined || row.x === where.x`), throw on a `where` key the fake does not
-  know, honour `data.id` and raise `P2002` on a taken key, keep `upsert`'s `create` and
-  `update` apart, and return a COPY of the stored row.
-- **Use the shared fakes in `apps/server/src/test/`; do not write a per-model double beside
-  them:** `ownedRowFake` (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`, `InventoryLog`,
-  `Shelf`), `cartFake` (`Cart`, `CartItem`), `stockFake`, `inventoryLogFake`,
-  `shoppingFake`, `householdFake`, `userFake`. An `update` payload applies a key when
-  `value !== undefined` (Prisma's rule).
-- **`runInTransaction` (`src/test/stockFake.ts`) models only the interactive-callback form
-  `$transaction(async (tx) => …)`.** The array form throws on purpose. Import it; never
-  write a second copy.
-- **No unit test runs the resolvers against real SQL.** Cloud E2E does, but only for the
-  spec files in `CLOUD_SPECS` (`e2e/playwright.config.ts`). A resolver no cloud spec
-  reaches has never touched SQL; a manual smoke test is owed for anything transactional.
-  Count the list rather than quote it:
-
-```bash
-awk '/^const CLOUD_SPECS = \[/,/^\]/' e2e/playwright.config.ts \
-  | grep -c "spec\.ts'"                                 # the cloud list
-find e2e/tests -name '*.spec.ts' | wc -l              # every spec file
-```
-
-- The 3 files outside the cloud list are `a11y.spec.ts`, `pwa-offline.spec.ts` and
-  `settings/import-export-local.spec.ts`. `onboarding.spec.ts` joined the list in catalog
-  templates plan PR T2 (issue #347): onboarding now runs "Add from template", which writes
-  through the bulk imports in cloud, and the spec reads every write back from the backend.
+  `src/test/setup.ts`.** It does not add to it.
+- **A test double models the constraint, not the happy path.** Use the shared fakes in
+  `apps/server/src/test/` (`ownedRowFake`, `cartFake`, `stockFake`, `inventoryLogFake`,
+  `shoppingFake`, `householdFake`, `userFake`, …) and `runInTransaction`
+  (`stockFake.ts`, callback form only). Do not write a second copy.
+- **No unit test runs the resolvers against real SQL.** Only cloud E2E does, for the files in
+  `CLOUD_SPECS` (`e2e/playwright.config.ts`). A transactional resolver that no cloud spec
+  reaches needs a manual smoke test.
 - Two people in one cloud household: `addHouseholdMember` (`e2e/helpers/cloudUsers.ts`),
-  called BEFORE the member sends any request (else 409). Two browsers:
-  `newUserContext(browser, userId)` (`e2e/helpers/userContext.ts`). GraphQL as another user:
-  `makeGql(request, userId)`.
-
-**Why this is a rule here:** a vacuous test is worse than no test — it is a no-test that
-reports as covered, so nobody looks there again.
+  called BEFORE the member sends any request (else 409). Two browsers: `newUserContext`
+  (`e2e/helpers/userContext.ts`). GraphQL as another user: `makeGql(request, userId)`.
 
 ### `lint-staged` Can Silently Revert Your Fix Inside Its Own Commit
 
@@ -1376,223 +1083,31 @@ Apply the **Commit Splitting** rule — one commit per logical concern. See `###
 
 ### Pull Requests and Agent Reports
 
-**One structure, two audiences.** A PR description and an agent report (a subagent to
-the main session, or the main session to the user) use the same shape. Both are read
-by someone who decides whether to trust the work. A subagent's report often becomes
-the PR description. (Owner format, 2026-11-30.)
+> **Full format, with the template and every rule:**
+> `docs/global/ai-sop/2026-12-14-pr-and-report-format.md`. **Read it before you write a PR
+> body or an agent report.** Every subagent brief names this file.
 
-**Five sections, in this order.** Omit a section, or a part, that would be empty. An
-empty heading reads as "nothing went wrong" when it means "nothing was written".
+A PR description and an agent report use the same five sections, in this order:
 
-```
-## 1. Goals
-The high-level problem, feature or need. One or two short sentences.
+1. **Goals**: the problem in one or two sentences, and a user story table.
+2. **Positioning**: design, plan, every PR of the feature with its state, order rules,
+   earlier work.
+3. **Before and after**: one small table per stakeholder group, one row per place.
+4. **Implementation**: problems and solutions, bugs found and fixed, traps, known gaps, what
+   the plan got wrong. Each split by problem type.
+5. **Test plan**: commands with real numbers, and the mutations that were run.
 
-| As a | I want | So that I can |
-|---|---|---|
-| household owner | <what they want> | <their need> |
-| app coder (also an AI agent) | … | … |
-
-## 2. Positioning
-Design: <link>. Plan: <link>. This PR is <n> of <total>.
-
-Done before this PR:
-- PR 1 (#456) template — merged, deployed (release #459)
-- PR 2 (#458) server — merged, deployed (release #459)
-
-This PR:
-- PR 3 web data: tasks W.1–W.7
-
-After this PR:
-- PR 4 web display
-- PR 5 form
-- PR 6 suggestions
-
-Order rules:
-- <what must merge or deploy first; what this PR blocks>
-
-Earlier work on the same problem:
-- 2026-09-20 <what changed> — <link to the design, plan or commit>
-
-## 3. Before and after
-One small table per stakeholder group. One row per place.
-
-### App UI (household owner)
-| Where | Before this PR | After this PR (merged AND deployed) |
-|---|---|---|
-| <a page or dialog, e.g. Pantry › quick edit dialog> | … | … |
-
-### Frontend code (developer)
-| Where | Before this PR | After this PR (merged AND deployed) |
-|---|---|---|
-| <a file or module, e.g. `apps/web/src/lib/catalogNames.ts`> | … | … |
-
-### Repo docs (developer)
-| Where | Before this PR | After this PR (merged AND deployed) |
-|---|---|---|
-| <a doc, e.g. root `CLAUDE.md`> | … | … |
-
-## 4. Implementation
-One small table (or bullet list) per problem type, under a `####` heading.
-Only the types that have entries.
-
-### Problems and solutions
-#### User flow
-| Problem | Chosen | Rejected, and why |
-|---|---|---|
-#### Data structure
-| Problem | Chosen | Rejected, and why |
-|---|---|---|
-### Bugs found and fixed
-(defects that existed before this work, or that this work added and then fixed)
-#### i18n
-| Bug | Cause | Fix |
-|---|---|---|
-### Traps discovered and avoided
-#### Tests
-- …
-### Known gaps
-#### User flow
-- …
-### What the plan got wrong
-| The plan, design or brief said | What was true | What was done instead |
-|---|---|---|
-### Other notes
-
-## 5. Test plan
-- [ ] <command> — <real numbers: counts before and after, exact failure text>
-```
-
-**Writing rules for every section:**
-
-- Use a table when you can. Else use bullets. Use a plain paragraph only for a short
-  description or an extra note.
-- Use the shortest sentence that keeps the facts.
-- Keep exact names, numbers, error texts and warnings.
-
-**Positioning lists EVERY PR of the feature**, in three bullet lists: *Done before this
-PR*, *This PR*, *After this PR*. A big feature has 5 to 10 PRs, so the reader sees the
-rough share that is done. Each bullet: the PR's number in the plan, its GitHub number when
-it has one, a few words, and its state (merged, deployed, open, not started). A one-PR
-change says "This PR is 1 of 1" and leaves the other two lists out.
-
-**Positioning also lists earlier work on the same problem**, when there is any: earlier
-designs, plans, bug docs or commits that changed the same area. Each bullet: the date, a few
-words on what changed, and a link (a doc path, or a commit / PR). Newest first. Find them with `git log -S`
-on the changed text and a search of `docs/` and `docs/INDEX.md`. Leave the list out when
-nothing earlier exists.
-
-**Stakeholders.** List everyone the result affects, one user story each, in three columns:
-*As a* | *I want* | *So that I can*. Common stakeholders in this repo: user, household owner,
-household manager, household member, location organizer, location participant, location
-viewer, product owner, app coder (a person or an AI agent), app maintainer, site
-administrator. Name only the ones this PR touches.
-
-**Before and after is split by stakeholder.** One small table per stakeholder group,
-under a short heading that names the kind of place and the stakeholder, for example
-`### App UI (household owner)`. Inside a table, one row per place (a page, a dialog, a
-file, a command). Leave out a group with no change. (Owner rule, 2026-12-01. Until then
-this was one big table grouped by place.)
-
-| Heading | Places in its rows |
-|---|---|
-| `### App UI (household owner)`, `(household manager)`, `(household member)`, `(location viewer)`, … | a page or dialog: Pantry, item Info tab, quick edit dialog, Settings › Tags |
-| `### Frontend code (developer)` | a web file, hook, component, Dexie, a backup file |
-| `### Server and data (developer)` | a resolver, the GraphQL schema, a Prisma migration |
-| `### Repo docs (developer)` | root `CLAUDE.md`, a design doc, the design guide site |
-| `### Developer tools (developer)` | the terminal (`pnpm test`, E2E gate), VS Code (types, `tsc`), CI, Storybook |
-
-When several stakeholders see the same change on the same page, use one table and name
-them all in the heading, for example `### App UI (household owner, manager)`.
-
-**Before and after is the honest test.**
-
-- If a PR changes nothing in the app UI yet (groundwork, a column nothing reads, a fake only
-  tests see), say so in one row: "App UI: no change yet; it unblocks X". Never invent a
-  benefit.
-- Developer places are required when they change. A PR with nothing user-visible is often
-  the one with the biggest developer gain. Name it: less to remember, fewer ways to get it
-  wrong, faster feedback, less code (with counts), a failure that now has a name, an honest
-  doc.
-- If a change COSTS the developer something (one more list to keep in sync, a slower gate),
-  put it in the "after" cell too, and say why it was worth it.
-- "Merged AND deployed" is deliberate. A merged PR that is not deployed gives the user
-  nothing. *Positioning* says which has happened.
-
-**Screenshots go IN the PR description** (owner rule, 2026-12-07). A PR that changes what
-a person sees puts its before and after screenshots in *Before and after*, next to the row
-they show. A small table with `Before | After` columns is easiest to read.
-
-- **Which:** phone width (390 px) at least. EN and TW when text changed. Dark mode when
-  colours changed. Desktop when the layout changed there.
-- **Who:** the agent that builds the change saves them in its scratchpad and names the full
-  paths in its report. Whoever opens the PR uploads them and pastes the printed lines:
-  `scripts/pr-screenshots.sh <branch name with / as -> <file>...`
-- **How it works:** GitHub has no API to attach an image to a PR body. The script commits
-  the images to the orphan branch `pr-screenshots` (images only, never merged) and prints
-  one Markdown image line per file, pinned to the commit sha. `.husky/pre-push` skips its
-  checks for a push of only that branch.
-- **Only test or demo data.** The repo is public, and the branch keeps every image
-  forever, even after the PR closes.
-
-**The four lists of *Implementation* are split by problem type.** Under *Problems and
-solutions*, *Bugs found and fixed*, *Traps discovered and avoided* and *Known gaps*, give
-one small table (or bullet list) per type, each under a short `####` heading. Only the
-types that have entries. Common types: `#### User flow`, `#### Data structure`, `#### DX`,
-`#### Performance`, `#### A11y`, `#### i18n`, `#### Tests`. Traps and known gaps may be
-tables or bullets. (Owner rule, 2026-12-01.)
-
-**Bugs found and fixed** lists real defects: ones that existed before this work, and ones
-this work added and then fixed before the PR. Give each its cause and its fix. A bug
-found but NOT fixed goes under *Known gaps* instead.
-
-**What the plan got wrong** is its own heading, in PRs and in agent reports. List each
-instruction in the plan, the design or the task brief that was wrong, unclear or impossible,
-what was really true, and what was done instead. An agent that quietly works around a bad
-instruction leaves the next agent to hit it.
-
-**Problems and solutions vs traps.** A *solution* is a choice between workable options:
-what you picked, what you rejected, and why. A *trap* is something that would have been
-wrong: a test that could not fail, a fixture that could not tell two implementations
-apart, a comment that said something untrue. Traps get their own heading because nobody
-can see them in the diff.
-
-**Known gaps is required when gaps exist.** A PR that says nothing is missing, when
-something is, makes the reviewer's job harder.
-
-**Test plan carries real numbers**, not "tests pass": counts before and after, the exact
-command, the exact failure text. See *Proving a Test Works* above. "I added tests" and "I
-verified these tests fail without the behaviour" are different claims; only the second
-one means anything.
-
-**No commit list in a PR body.** The PR's *Commits* tab already shows it. A single sha
-may still be named where it is evidence, for example "fixed in `abc123`". (Owner rule,
-2026-12-01.)
-
-**Do not copy a committed doc into a PR body. Link to it.** If a table or a section is
-already in a repo doc (a plan, a design doc, a bug doc, a `CLAUDE.md`), the PR names the
-doc and the section instead. Check that the doc really holds it first. The test plan keeps
-its commands and real numbers, and names the mutations that were run in one short line,
-or links to the full mutation table in the plan or design doc. A table that lives ONLY in
-the PR body stays there, kept short. (Owner rule, 2026-12-01.)
-
-**Design docs and plans** still carry *What the user gets* and *What the developer gets*.
-They may use the same user story table and before/after table instead.
-
-History: until 2026-11-30 the first section was a four-part *Summary* (where it sits,
-relations, UX, DX), followed by *Solutions*, *Bugs found and fixed*, *Traps*, *Other
-insights*, *Test Plan* and *Known gaps*. The same facts now live in the five sections.
-2026-12-01: *Before and after* and the four *Implementation* lists are split by
-stakeholder and by problem type, in small tables; no commit list; no copies of repo docs.
-
-After creating the PR, attach it to the relevant milestone. **Use `gh api` — `gh milestone` is not a valid subcommand and `gh pr edit --milestone` does not work here:**
+- Leave out an empty section. Known gaps are required when there are any.
+- Never invent a benefit. If the app UI does not change, say so.
+- **Screenshots go IN the PR description** when a PR changes what a person sees: before and
+  after, at 390 px at least. Upload with
+  `scripts/pr-screenshots.sh <branch name with / as -> <file>...`. Only test or demo data:
+  the repo is public and the images stay forever.
+- No commit list. Link to a committed doc; do not copy it.
+- After you create the PR, attach it to the milestone that fits, if any, by NUMBER.
+  `gh milestone` does not exist and `gh pr edit --milestone` does not work here:
 
 ```bash
-# List milestones (note the number, not the title)
 gh api repos/OWNER/REPO/milestones | grep -E '"title"|"number"'
-
-# Attach the PR, by milestone NUMBER
 gh api repos/OWNER/REPO/issues/PR_NUMBER --method PATCH --field milestone=MILESTONE_NUMBER
 ```
-
-Match the milestone to the feature area being worked on (e.g. `v0.2.0 — Cloud Foundation` for cloud work). If no milestone fits, skip this step.
