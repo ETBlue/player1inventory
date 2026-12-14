@@ -566,3 +566,93 @@ describe('permissionsFor — canReorderLocations', () => {
     expect(permissionsFor({ mode: 'local' }).canReorderLocations).toBe(true)
   })
 })
+
+// Cart description plan, task 2.3: the web copy of the server helper
+// `requireLocationOrganizerOrManager`. A location `organizer`, or a household
+// `manager` / `owner` with ANY role at that location (owner decision Q5).
+describe('usePermissions — canEditCartDescription', () => {
+  it('local mode may edit a cart description everywhere', () => {
+    localStorage.setItem('data-mode', 'local')
+    expect(render().canEditCartDescription('anything')).toBe(true)
+  })
+
+  it.each([
+    'owner',
+    'manager',
+    'member',
+  ] as const)('household %s who is an organizer of the location can edit its cart description', (role) => {
+    // Given an organizer of K
+    mockHousehold.mockReturnValue(household(role))
+    mockLocations.mockReturnValue(locations([...ROLE_ROWS]))
+
+    // Then the answer is yes, whatever the household role
+    expect(render().canEditCartDescription('K')).toBe(true)
+  })
+
+  it('household member who is only a participant or a viewer cannot edit a cart description', () => {
+    mockHousehold.mockReturnValue(household('member'))
+    mockLocations.mockReturnValue(locations([...ROLE_ROWS]))
+
+    const p = render()
+
+    expect(p.canEditCartDescription('P')).toBe(false)
+    expect(p.canEditCartDescription('V')).toBe(false)
+    expect(p.canEditCartDescription('X')).toBe(false)
+  })
+
+  it.each([
+    'owner',
+    'manager',
+  ] as const)('household %s with only a viewer role can edit a cart description', (role) => {
+    // Given the person is a viewer of V and a participant of P
+    mockHousehold.mockReturnValue(household(role))
+    mockLocations.mockReturnValue(locations([...ROLE_ROWS]))
+
+    const p = render()
+
+    // Then a manager or owner may edit at any location with a role
+    expect(p.canEditCartDescription('V')).toBe(true)
+    expect(p.canEditCartDescription('P')).toBe(true)
+  })
+
+  it.each([
+    'owner',
+    'manager',
+  ] as const)('household %s with no role at a location cannot edit its cart description (Q5)', (role) => {
+    // Given a role at K, P and V, and none at X
+    mockHousehold.mockReturnValue(household(role))
+    mockLocations.mockReturnValue(locations([...ROLE_ROWS]))
+
+    // Then X is refused although the same person has roles elsewhere
+    expect(render().canEditCartDescription('X')).toBe(false)
+  })
+
+  it('an organizer can edit while GetHousehold still loads, a manager cannot', () => {
+    // Given the location list has arrived but the household role has not
+    mockHousehold.mockReturnValue({ data: undefined, loading: true })
+    mockLocations.mockReturnValue(locations([...ROLE_ROWS]))
+
+    const p = render()
+
+    // Then the organizer right does not wait, the manager branch does
+    expect(p.canEditCartDescription('K')).toBe(true)
+    expect(p.canEditCartDescription('V')).toBe(false)
+  })
+
+  it('nobody can edit while the location list loads', () => {
+    mockHousehold.mockReturnValue(household('owner'))
+    mockLocations.mockReturnValue({ data: undefined, loading: true })
+
+    expect(render().canEditCartDescription('K')).toBe(false)
+  })
+
+  it('a manager with a role cannot edit when the household role is unknown', () => {
+    mockHousehold.mockReturnValue({ data: undefined, loading: false })
+    mockLocations.mockReturnValue(locations([...ROLE_ROWS]))
+
+    const p = render()
+
+    expect(p.canEditCartDescription('V')).toBe(false)
+    expect(p.canEditCartDescription('K')).toBe(true)
+  })
+})
