@@ -60,10 +60,12 @@ export const ITEMS = parse(`query McpItems {
 
 /**
  * Every cart and cart row at the locations the person holds a role on, with
- * who added each row and when (2026-12-07).
+ * who added each row and when (2026-12-07). Each cart also has its
+ * `description` and `links` (cart description plan PR 1, task 1.6; design 5.7).
+ * `get_carts` and `get_shopping_needs` both run this document.
  */
 export const CARTS = parse(`query McpCarts {
-  allCarts { id }
+  allCarts { id description links { url kind title } }
   allCartItems { id cartId itemId quantity addedAt updatedAt addedBy { ${PERSON} } }
 }`)
 

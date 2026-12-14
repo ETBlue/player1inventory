@@ -76,6 +76,43 @@ function data(): CartsData {
 }
 
 describe('get_carts', () => {
+  it('user sees the description and the links of a cart, with a title only on a link that has one', () => {
+    // Given a Costco cart with an address and two links, and a No vendor cart
+    const d = data()
+    d.carts.allCarts = [
+      {
+        id: 'loc_1:v:colon',
+        description: 'Neihu branch, 1 Main Rd',
+        links: [
+          { url: 'https://maps.example/costco', kind: 'other', title: 'Map' },
+          { url: 'https://costco.example/neihu', kind: null, title: null },
+        ],
+      },
+      { id: 'loc_1:no-vendor' },
+    ]
+    // When the agent reads the carts
+    const answer = shapeCarts(d, { locationId: 'loc_1' })
+    // Then the cart gives both, and only the first link has a title key
+    const costco = answer.carts.find((c) => c.vendor?.id === 'v:colon')
+    expect(costco?.description).toBe('Neihu branch, 1 Main Rd')
+    expect(costco?.links).toEqual([
+      { url: 'https://maps.example/costco', kind: 'other', title: 'Map' },
+      { url: 'https://costco.example/neihu', kind: 'other' },
+    ])
+    expect(Object.keys(costco?.links[1] ?? {})).not.toContain('title')
+    // And the No vendor cart has none
+    const none = answer.carts.find((c) => c.vendor === null)
+    expect(none?.description).toBeNull()
+    expect(none?.links).toEqual([])
+  })
+
+  it('keeps a cart that has a description but no line, like a cart with only a note', () => {
+    const d = data()
+    d.carts.allCarts = [{ id: 'loc_1:v2', description: 'Back door only' }]
+    const answer = shapeCarts(d, { locationId: 'loc_1' })
+    expect(answer.carts.map((c) => [c.vendor?.id, c.description, c.items.length])).toEqual([['v2', 'Back door only', 0]])
+  })
+
   it('lists only the rows being bought in the carts of the location', () => {
     expect(shapeCarts(data(), { locationId: 'loc_1' })).toEqual({
       household: { id: 'hh_a', name: 'The Lin home', description: null },
@@ -85,6 +122,8 @@ describe('get_carts', () => {
         {
           vendor: { id: 'v:colon', names: { en: 'Costco', tw: '好市多' }, description: null },
           note: null,
+          description: null,
+          links: [],
           items: [
             {
               itemId: 'milk',
@@ -105,6 +144,8 @@ describe('get_carts', () => {
         {
           vendor: null,
           note: null,
+          description: null,
+          links: [],
           items: [
             {
               itemId: 'rice',
@@ -326,6 +367,8 @@ describe('get_carts notes and descriptions', () => {
       {
         vendor: { id: 'v3', names: { en: 'Bakery' }, description: null },
         note: { text: 'Bread on Friday', updatedAt: '2026-12-08T10:00:00.000Z', updatedBy: { id: 'user_mia', name: 'Mia', deleted: false } },
+        description: null,
+        links: [],
         items: [],
       },
     ])

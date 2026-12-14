@@ -368,6 +368,35 @@ function withNotes(): ShoppingData {
 }
 
 describe('get_shopping_needs notes and descriptions', () => {
+  it('user sees the description and the links of the asked vendor cart, beside cartNote', () => {
+    // Given a saved Costco cart at the home with an address and a link
+    const d = withNotes()
+    d.carts.allCarts = d.carts.allCarts.map((c) =>
+      c.id === 'loc_home:costco'
+        ? { ...c, description: 'Neihu branch', links: [{ url: 'https://maps.example/c', kind: null, title: 'Map' }] }
+        : c,
+    )
+    // When the agent asks for the Costco needs
+    const answer = shapeShoppingNeeds(d, { vendorId: 'costco' }, NOW)
+    if (!('inThisCart' in answer)) throw new Error('expected the vendor answer')
+    // Then both show beside the note
+    expect(answer.cartDescription).toBe('Neihu branch')
+    expect(answer.cartLinks).toEqual([{ url: 'https://maps.example/c', kind: 'other', title: 'Map' }])
+    expect(answer.cartNote?.text).toBe('Use the member card')
+  })
+
+  it('gives null and [] when the vendor has no saved cart row here, and none without vendorId', () => {
+    const d = withNotes()
+    d.carts.allCarts = d.carts.allCarts.filter((c) => c.id !== 'loc_home:costco')
+    const answer = shapeShoppingNeeds(d, { vendorId: 'costco' }, NOW)
+    if (!('inThisCart' in answer)) throw new Error('expected the vendor answer')
+    expect(answer.cartDescription).toBeNull()
+    expect(answer.cartLinks).toEqual([])
+    const plain = shapeShoppingNeeds(withNotes(), {}, NOW)
+    expect(Object.keys(plain)).not.toContain('cartDescription')
+    expect(Object.keys(plain)).not.toContain('cartLinks')
+  })
+
   it('user sees the descriptions and the location note of THIS location, without vendorId', () => {
     const answer = shapeShoppingNeeds(withNotes(), {}, NOW)
     if (!('needs' in answer)) throw new Error('expected the needs answer')
