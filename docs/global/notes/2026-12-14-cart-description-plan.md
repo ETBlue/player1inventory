@@ -87,7 +87,10 @@ UI) before and after screenshots in the scratchpad, with full paths.
 - `LinksField` and `LinkList` did not accept the entity `cart`. `hasVendorKinds` in `lib/linkField.ts`
   now decides.
 - The name guard `catalogNameReads.guard.test.ts` counts `.name` reads: the allowed count changed
-  for `routes/shopping/$vendorId.tsx` (1 to 2) and `TargetNotesList.tsx` (3 to 2).
+  for `routes/shopping/$vendorId.tsx` (1 to 2) and `TargetNotesList.tsx` (3 to 2, and 3 again after the owner's review).
+- The owner's review of PR #657 (2026-12-15) changed two things of design 6.3 and 6.5: the order on the
+  vendor's Notes tab (all notes, one line, all descriptions; it was a note and a description per
+  location), and the TW Mandarin texts ("在My Home的Costco購物車說明", also for the notes).
 - The old `NoNote` story used a manager who is a viewer. Such a person may now add a description, so
   the empty line no longer showed. The story uses a `member`.
 - The plan had no task for the screenshots and the E2E spec. Decision: they became task 3.5, after the UI

@@ -382,6 +382,7 @@ Reference: [components-notes.md](../../../../docs/global/code-reference/componen
 | `NotesButton`, `NotesPanel` | the notes icon; the panel: `overlay` from a top bar, `inline` from a recipe card |
 | `NoteCard`, `NoteEditor` | one note and its editor. After a `NoteChangedError` the draft stays |
 | `NoteAbout` | a place's description and links, after the notes |
+| `NotesSeparator` | the line between the notes and the descriptions. The parent needs a side padding of 4 |
 | `NoteHeading` | the heading of a note. It names the location |
 | `NoteMark` | the small icon of a card that has a note |
 | `NoteDraftGuard` | asks before an unsaved draft is lost. Keep `shouldBlockFn` a module constant |

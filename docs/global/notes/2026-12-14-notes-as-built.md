@@ -158,12 +158,15 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
   block has its own React key. The "No vendor" cart has no block. The block does NOT fill the notes
   icon: only a note does (`hasNote`). A viewer sees the button when only the cart has a
   description. The checkout confirm never shows it, and checkout never clears it.
-- **The vendor Notes tab** (`TargetNotesList`, vendor target only). Under each location's note a row
-  has the cart block (`CartDescriptionBlock`): the text and links, headed "About Costco at My Home"
+- **The vendor Notes tab** (`TargetNotesList`, vendor target only). The order is the panel's
+  (owner, 2026-12-15): the notes of all locations, one `NotesSeparator`, then one cart block
+  (`CartDescriptionBlock`) per location. No separator when one of the two groups shows nothing. A
+  block has the text and links, headed "About Costco at My Home"
   (the `NoteAbout` look), with **Edit** when the person may edit and the text exists, or **Add a
-  description** (heading "Description of Costco at My Home") when it does not. A row shows when it
-  has a note, or a description, or the person may edit either, or when the read of its note or of
-  the carts failed. A shelf or recipe row reads no carts.
+  description** (heading "Description of Costco at My Home") when it does not. A note
+  block shows when there is a note, the person may write one, or its read failed; a cart block by
+  the same three rules, and only after the note read of its location has answered. A note never waits
+  for the carts. A shelf or recipe reads no carts.
 - **Who may edit:** `canEditCartDescription(location.id)` (`usePermissions`, the web copy of the
   server rule).
 - **When Edit and Add show.** Only when `useCartsOfVendor(...).answer` is `'answered'`. `answer`
@@ -174,10 +177,10 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
   (`hooks/useServerAnswered.ts`), also used by `useLocations`: a `ready` status counts only right
   after `loading` or `refetch`. After a failed first read, another answer that writes one `Cart`
   row makes Apollo report `ready` with the saved rows and no error; that must not count. Local mode
-  answers when Dexie answers. After `failed` there is no button. With saved text the row shows
+  answers when Dexie answers. After `failed` there is no button. With saved text the block shows
   the text and no message. With no saved text it shows "Could not load the description of Costco at
   My Home." The note still shows in both cases.
-- **Two drafts per row.** The draft keys are `note:<location id>` and `cart:<location id>`. Each
+- **Two drafts per location.** The draft keys are `note:<location id>` and `cart:<location id>`. Each
   reports to the list's draft guard, so clearing one does not forget the other. The location name
   is listed once in the leave dialog.
 - **The leave dialog** (`NoteDraftGuard`, prop `kind`: `notes` or `changes`). Only the vendor route
@@ -194,13 +197,17 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
   Nothing changed: Save just closes.
 - **Typing while a save runs.** The fields stay editable. If the draft changed meanwhile, the editor
   stays open after the save, and the next save sends only the newer change.
-- **i18n.** `notes.cartAbout`, `settings.notes.cartDescription`, `addCartDescription`,
+- **The delete confirm** of a vendor or a location does not name the descriptions (owner,
+  2026-12-15): a description is not an entity of its own.
+- **The headings.** `cartAboutOf` (`lib/noteAbout.ts`) builds the cart's block for both places. It
+  sets `heading` (`notes.cartAboutHeading`), so `NoteAbout` does not put the name into "About
+  {name}": TW Mandarin reads "在My Home的Costco購物車說明" (the owner's format, also used by the
+  notes: "在My Home的Costco購物車便條"). `placeName` (`notes.cartAbout`) names only the link list.
+- **i18n.** `notes.cartAbout`, `notes.cartAboutHeading`, `settings.notes.cartDescription`, `addCartDescription`,
   `addCartDescriptionFor` (the name of the Add button), `editCartDescription`, `cartLoadError`,
   `linkAddressMissing`, and the two `notes.unsavedChanges*` keys, in EN and TW.
 - **Known gaps** (design section 9):
   - Two people edit one description: the second save replaces the first, with no warning.
-  - The delete confirm of a vendor or a location does not say that cart descriptions go too
-    (`NotesDeletedToo` counts notes only).
   - In cloud mode, a Notes tab opened offline shows the saved text, but no Edit and no Add. If the
     server answered before the connection was lost, they still show; the save then fails with the
     offline message and the draft stays.

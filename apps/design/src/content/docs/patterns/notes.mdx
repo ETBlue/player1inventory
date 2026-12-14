@@ -61,6 +61,7 @@ settings link stays the last control of the row.
   | 3 | one full-width line (a design token colour, like the line between two links) |
   | 4 | **About My Home**: the location's description |
   | 5 | **About Costco** (or the shelf or recipe): its description, then a vendor's links |
+  | 6 | on a cart only: **About Costco at My Home**, the cart's own description and links |
 
   - The line shows only when there are notes AND descriptions. A viewer with no note sees
     only the descriptions, with no line above them. A participant always sees the note
@@ -82,7 +83,8 @@ settings link stays the last control of the row.
     group or cart cards, and not in the checkout confirm.
 - **The heading names the location**, as stored (no capital letters added): "Note for
   My Home", "Note for Costco at My Home", "Note for items with no vendor at My Home". TW:
-  「My Home的便條」, 「在My Home給Costco的便條」. Never "here" (see
+  Mandarin: 「My Home的便條」, 「在My Home的Costco購物車便條」 (see *The wording in TW
+  Mandarin* below). Never "here" (see
   *Voice & Tone › Copy Guidelines*). Only while the app does not know the active
   location yet, the heading leaves the location out ("Note for Costco").
 - A participant edits in place: ✎ (or **Add a note**), a text field with a counter, then
@@ -91,6 +93,23 @@ settings link stays the last control of the row.
   most. An empty text clears the note. **No text explains editing** (since 2026-12-09):
   the field and Save say it. The field keeps its name ("Add a note", "Edit note") for
   screen readers only, and has no placeholder.
+
+### The wording in TW Mandarin
+
+One format for a note and for a cart description (owner decision 2026-12-15): first the
+location, then the thing the text is about, then the kind of text.
+
+| What | TW Mandarin |
+|---|---|
+| the note of a vendor (the cart note) | 在My Home的Costco購物車便條 |
+| the note of the No vendor cart | 在My Home的未指定供應商購物車便條 |
+| the note of a shelf or a recipe | 在My Home的冰箱便條 |
+| the note of the Unsorted and Not added to recipe groups | 在My Home的未放上貨架品項便條, 在My Home的未加入食譜品項便條 |
+| the description of a cart (reading, adding and editing) | 在My Home的Costco購物車說明 |
+
+- The location's own note stays 「My Home的便條」, and the vendor's own description stays
+  「關於Costco」.
+- English keeps its texts: "Note for Costco at My Home", "About Costco at My Home".
 
 ### Where the panel opens
 
@@ -157,6 +176,10 @@ that row at **every location the person has a role at**, one card per location. 
 - A participant or organizer at a location gets ✎, or **Add a note** when that location
   has no note. It is the same editor as the panel, with the same "Someone changed this
   note" check.
+- **The order on a vendor's tab** is the order of the notes panel on Shopping (owner
+  decision 2026-12-15): the notes of ALL locations, then the same full-width line, then the
+  cart descriptions of ALL locations. Each group follows the order of the locations list. The
+  line shows only when both groups show something. Shelves and recipes have notes only.
 - A viewer at a location reads the note, with "You can read this note, but not change
   it." under it. A location where the person is a viewer and there is no note is not
   listed.
@@ -182,9 +205,11 @@ where it is. Design: `docs/global/notes/2026-12-14-cart-description-design.md`.
   checkout confirm, and checkout never clears it.
 - **On Shopping** it shows in the notes panel of the cart, right after the vendor's own
   description, under the heading "About Costco at My Home". The "No vendor" cart has none.
-- **It is edited on the vendor's Notes tab only**, under that location's note, with **Edit** (or
+- **It is edited on the vendor's Notes tab only**, after the notes of all locations, with **Edit** (or
   **Add a description** when there is none). A location organizer can edit it, and so can a
   household manager who has a role at that location. Everyone else with a role at the location
   can read it.
 - Leaving with an unsaved description asks first. The dialog says "Unsaved changes", because it
   may hold a description and not a note.
+- **The delete confirm of a vendor or a location does not name it** (owner decision 2026-12-15): a
+  description is not a thing of its own, it is a part of the vendor at that location.
