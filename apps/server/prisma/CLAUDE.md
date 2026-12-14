@@ -154,8 +154,7 @@ from day one. The text is copied as stored: an empty note stays `''`, and a note
 `seedItemDescriptionBackfill` (three items before the last deploy: a note, an empty note,
 no note; raw SQL) and `assertItemDescriptionBackfill` (fifth after the deploy: the eight
 columns, the three items, and every `"Item"` row has `"description" IS NOT DISTINCT FROM
-"note"`). **Not yet run against the test database** (the agent may not run `migrate
-reset`). Until notes PR 8, every item writer wrote both columns
+"note"`). **Verified on the test database, 2026-12-14.** Until notes PR 8, every item writer wrote both columns
 (`itemDescriptionForWrite`, `apps/server/src/lib/longText.ts`). Since notes PR 8 the
 `"note"` column is dropped in the same last deploy, so `assertItemDescriptionBackfill`
 compares each `"description"` with the `"note"` read just before that deploy
@@ -491,8 +490,7 @@ than trusting a number here — it said **four** when there were seven.
   `findMany` selects the snapshot's five columns. `assertCartItemTimes` runs fourth after
   the deploy, before `assertSharedCarts` writes any cart row: both columns on `"CartItem"`
   and not on `"Cart"`, nullable timestamps, no default, and every row from before the
-  deploy reads NULL in both. **Not yet run against the test database**: the agent that
-  wrote it may not run `migrate reset`. The SQL matches
+  deploy reads NULL in both. **Verified on the test database, 2026-12-14.** The SQL matches
   `prisma migrate diff --from-schema-datamodel <the schema before> --to-schema-datamodel
   prisma/schema.prisma --script` exactly. `pnpm --filter server e2e:db:migrate` applied it
   to the local E2E database, and the cart and MCP cloud specs ran on it.
@@ -505,8 +503,7 @@ than trusting a number here — it said **four** when there were seven.
   `seedBetweenDeploys`, `assertDropUserScope` and the `seed*` steps), and the new items are
   written with raw SQL. The SQL is the output of `prisma migrate diff
   --from-schema-datamodel <the schema before> --to-schema-datamodel prisma/schema.prisma
-  --script`, plus the backfill and the comments. **Not yet run against the test
-  database**: the agent that wrote it may not run `migrate reset`. `pnpm --filter server
+  --script`, plus the backfill and the comments. **Verified on the test database, 2026-12-14.** `pnpm --filter server
   e2e:db:migrate` applied it to the local E2E database.
   **Twenty-two** entries since notes plan PR 2, task 2.2 (2026-12-08,
   `20261212000000_add_location_notes`, in the `last` group too: one new, empty table,
@@ -519,8 +516,7 @@ than trusting a number here — it said **four** when there were seven.
   `("locationId", "targetKey")` and the three plain indexes, the `23505` and `23503`
   refusals, and the cascades (a vendor delete takes only its own note; shelf, recipe, then
   location take the rest). `assertHouseholdLock`'s copy of `deleteHouseholdData` gained the
-  `locationNote` line. **Not yet run against the test database**: the agent that wrote it
-  may not run `migrate reset`. `pnpm --filter server e2e:db:migrate` applied it to the local
+  `locationNote` line. **Verified on the test database, 2026-12-14.** `pnpm --filter server e2e:db:migrate` applied it to the local
   E2E database.
   **Twenty-three** entries since notes plan PR 8, task 8.2 (2026-12-10,
   `20261213000000_drop_item_note`, in the `last` group too: `ALTER TABLE "Item" DROP COLUMN
@@ -533,8 +529,7 @@ than trusting a number here — it said **four** when there were seven.
   last deploy; `assertItemNoteDropped` (fifth after the deploy) checks the column is gone,
   `"description"` is there and kept the seeded text, and `assertItemDescriptionBackfill`
   (sixth) compares every `"description"` with the saved `note`. The issue #335 block now
-  checks `wikidataUrl` only. **Not yet run against the test database**: the agent that
-  wrote it may not run `migrate reset`. `pnpm --filter server e2e:db:migrate` applied it to
+  checks `wikidataUrl` only. **Verified on the test database, 2026-12-14.** `pnpm --filter server e2e:db:migrate` applied it to
   the local E2E database (which every worktree shares: a worktree on an older `develop`
   gets `P2022` on `Item` reads in cloud E2E until it rebases).
   **Twenty-four** entries since catalog templates plan PR L1, task L1.2 (2026-12-10,
@@ -553,8 +548,7 @@ than trusting a number here — it said **four** when there were seven.
   it: both columns `jsonb`, `NOT NULL`, default `'[]'`; none on `"ItemStock"`; the four
   items; every `"Item"` row's list follows its `"wikidataUrl"`; every `"Vendor"` reads
   `'[]'`; a `NULL` is refused with `23502`. The URL is NOT checked for `https` in SQL (an
-  old web form took `http://`); a later write runs `linksForWrite`. **Not yet run against
-  the test database**: the agent that wrote it may not run `migrate reset`.
+  old web form took `http://`); a later write runs `linksForWrite`. **Verified on the test database, 2026-12-14.**
   `pnpm --filter server e2e:db:migrate` applied it to the local E2E database (real
   Postgres, the backfill and the guard included).
   **Twenty-five** entries since catalog templates plan PR N1b, task N1b.1 (2026-12-10,
@@ -577,8 +571,7 @@ than trusting a number here — it said **four** when there were seven.
   CHECK, a `23505` for a second link in each of the four shapes, for a second item link
   (built-in and own) and for a second household version, and the cascades (an own nutrient
   takes only its links; the household the rest). `assertHouseholdLock`'s copy of
-  `deleteHouseholdData` gained the five deletes. **Not yet run against the test
-  database**: the agent that wrote it may not run `migrate reset`. `pnpm --filter server
+  `deleteHouseholdData` gained the five deletes. **Verified on the test database, 2026-12-14.** `pnpm --filter server
   e2e:db:migrate` applied it to the local E2E database, and the same CHECKs and unique
   keys were tried there by hand with `psql` inside a rolled-back transaction (each refused
   as above; two links of different nutrients were accepted).
@@ -589,8 +582,7 @@ than trusting a number here — it said **four** when there were seven.
   transaction; the migration does not USE a new value in it. So the fourth `migrate
   deploy` now applies eighteen migrations. No new assertion in `verify-migration.ts`: an
   enum value has no data to check, and `nutrients-api.spec.ts` writes both new activity
-  rows on the local E2E database. **Not yet run against the test database** (no `migrate
-  reset` by an agent). `pnpm --filter server e2e:db:migrate` applied it to the local E2E
+  rows on the local E2E database. **Verified on the test database, 2026-12-14.** `pnpm --filter server e2e:db:migrate` applied it to the local E2E
   database.
   **Twenty-seven** entries since catalog templates plan PR M1 (2026-12-11,
   `20261217000000_add_name_suggestions`, in the `last` group too: three enums, one
@@ -632,8 +624,7 @@ than trusting a number here — it said **four** when there were seven.
   fourth `migrate deploy` now applies twenty-two migrations. The Cart read of `'no-vendor'`
   in `verify-migration.ts` runs before that deploy, so it got a `select` (the new Prisma
   client asks for the new columns and would stop with P2022). `assertCartDescription`
-  checks the columns and that every old cart row reads NULL and `[]`. **Not yet run against
-  the test database.**
+  checks the columns and that every old cart row reads NULL and `[]`. **Verified on the test database, 2026-12-14.**
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after
