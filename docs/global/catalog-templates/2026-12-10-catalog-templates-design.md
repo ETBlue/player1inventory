@@ -353,10 +353,18 @@ the onboarding and the "Add from template" pages, so the main bundle does not gr
 `lib/catalogNameFill.ts` and `lib/templateSuggestions.ts` read it today at module load; the
 plan must measure the bundle before and after and choose which readers may stay static.
 
-**Never change the names of today's 85 items in place.** The Postgres migration holds a
-frozen copy of the fill pairs (`catalogNameFillSql()`), and Dexie v23 uses
-`fillMissingName`. A changed name does not break them, but tests pin the counts. The plan
-adds new rows and keeps the old ones.
+**The template rows may change.** Any row, also one of the first template (v1), may be
+changed or removed under the content guideline (section 6.3.1). The rule that stays: **the
+data of a migration never changes.** The one-time name fill (the Postgres migration
+`20261130000000_add_catalog_names` and Dexie v23 `fillMissingName`) reads its own frozen
+copy, `apps/web/src/data/catalogNameFillPairs.ts` (132 pairs of 2026-11-29), never the live
+template. `lib/catalogNameFill.test.ts` checks that copy against the migration file, and
+checks that a name the template removed (甜甜圈 Donut) still fills.
+
+History: until 2026-12-14 the names of the 84 v1 items (the design first said 85) were
+frozen, and `template.test.ts` failed when a v1 name pair left the template. The owner
+dropped the rule on 2026-12-14 because the first template was a hand-made draft, and the
+template now changes often.
 
 ### 6.3 Content rules
 
@@ -372,6 +380,43 @@ adds new rows and keeps the old ones.
   verified.
 - The owner reviews the lists (items, stores, nutrients, effects) before they ship. The plan
   has a content task that writes them, and a review step; the code tasks do not wait for it.
+
+#### 6.3.1 The content guideline (owner, 2026-12-14)
+
+The owner's words (2026-12-14): "remove unhealthy items from existing template please.
+among the unhealthy items, seasoning like 果醬 肉鬆 are ok because they are not consumed in a
+large amount. Taiwanese traditional sweet drinks are ok since those are considered healthy
+in another way. but for food like 蜂蜜蛋糕 甜甜圈 that are consumed with high calories and
+have no other healthy composition... let's remove them. change the app's v1 rule, as we are
+changing existing template frequently. let's follow a general guideline instead of stick to
+the existing template which was a hand made draft"
+
+Every new, changed or kept template row follows these rules:
+
+1. **Everyday items.** An item is something a Taiwanese household really buys.
+2. **Healthier eating.** No item that is high in calories and has no other healthy part:
+   pastries, cakes, donuts, candy, sweet breads, sugary drinks that are not Taiwanese
+   traditional drinks, ice cream, instant noodles, deep-fried snacks, and frozen ready meals
+   high in fat. These are fine:
+   - seasonings and toppings eaten in small amounts (果醬, 肉鬆, 魚鬆, 海苔酥, 甜辣醬);
+   - Taiwanese traditional sweet drinks (桂圓紅棗茶, 杏仁茶, 黑糖薑茶, 仙草茶);
+   - refined staples that households buy every week (饅頭, 包子, 吐司).
+3. **TW names.** The everyday Taiwan word. Prefer 義美's wording when 義美 uses the right
+   characters. A Taigi-only word goes to the `taigi` language
+   ([Taigi names design](2026-12-14-taigi-names-and-aliases-design.md)). No brand or
+   product-line name.
+4. **EN names.** A plain, common grocery name. No parentheses.
+5. **Sources.** Every new or renamed name has a source (a product page, a 萌典 entry, a
+   government page or a Taiwanese retailer page), listed in a sources doc, for example
+   [`2026-12-14-imei-name-sources.md`](2026-12-14-imei-name-sources.md).
+6. **Changing or removing a row is allowed.** Before you do it, check `templateMatch`
+   (section 6.4), the packs (T4), recipes and tests that name the row. The frozen migration
+   data never changes (section 6.2).
+
+What a removed row means for a household that already has it: nothing changes in its data.
+The household row stays. "Add from template" no longer offers that row, and the "Missing
+names" page and the Info tab name dropdown no longer propose a name for it (the household
+row has no template row to match). The one-time fill still fills it, from the frozen copy.
 
 ### 6.4 Matching existing rows
 

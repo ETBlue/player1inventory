@@ -208,7 +208,9 @@ and `name: 'Y'`, units `bottle`, `顆`, `piece`, `''` and none, and a fresh data
 `data/catalogNameFillPairs.ts` holds the 132 name pairs of the template of 2026-11-29
 (2 tag types, 27 tags, 84 items, 19 stores). Template v2 (`data/template/`) adds rows,
 drops 5 of those stores and loads on demand, so the fill no longer reads it. Never edit the
-copy. `lib/catalogNameFill.test.ts` checks the printed lists against the migration
+copy: it is the data of a migration that already ran. Since 2026-12-14 the template may
+change or remove any row, also a v1 row (catalog templates design 6.3.1); a removed row
+still fills, and a test checks it (甜甜圈 Donut). `lib/catalogNameFill.test.ts` checks the printed lists against the migration
 `20261130000000_add_catalog_names` byte for byte.
 
 ### v24 — descriptions and location notes

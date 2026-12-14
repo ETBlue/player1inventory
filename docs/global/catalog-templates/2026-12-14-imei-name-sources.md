@@ -17,8 +17,9 @@ source.
   (錫蘭, 小寶吉, 知心, U鮮, IP, 黃金, W PROTEIN).
 - Where 義美 writes 酢, the TW name uses 醋 (米醋, 烏醋). The 酢 form is listed
   for the planned Taigi language.
-- No existing template item changed. The 8 names that differ are in the
-  second table, kept for the Taigi language PR.
+- No existing template item was renamed. The 8 names that differ are in the
+  table *Names that differ*, kept for the Taigi language PR. Seven existing
+  items were removed for health (see *Removed from the existing template*).
 - EN names are plain grocery names, with no parentheses (no existing template
   item name has them).
 - The 義美 template rows are in `apps/web/src/data/template/items/food.ts` (39
@@ -26,6 +27,56 @@ source.
   Protein, Collagen, with the other supplements). 20 rows were removed on
   2026-12-14 (see *Removed*), and 16 healthy everyday items were added (see
   *Healthy everyday items*).
+
+## Owner decisions of 2026-12-14 (health rule, v1 rule)
+
+The owner's words: "remove unhealthy items from existing template please.
+among the unhealthy items, seasoning like 果醬 肉鬆 are ok because they are not
+consumed in a large amount. Taiwanese traditional sweet drinks are ok since
+those are considered healthy in another way. but for food like 蜂蜜蛋糕 甜甜圈
+that are consumed with high calories and have no other healthy composition...
+let's remove them. change the app's v1 rule, as we are changing existing
+template frequently. let's follow a general guideline instead of stick to the
+existing template which was a hand made draft"
+
+What was done:
+
+- 7 items of the first template were removed (next section).
+- The v1 frozen-name rule is gone. The template may change or remove any row.
+  The general guideline is now
+  [catalog templates design 6.3.1](2026-12-10-catalog-templates-design.md).
+  The one-time name fill keeps its own frozen copy and is not changed.
+
+## Removed from the existing template (owner, 2026-12-14)
+
+These 7 rows were in the template before this PR (all are v1 rows). They are
+high in calories and have no other healthy part. The frozen fill copy
+(`apps/web/src/data/catalogNameFillPairs.ts`) still holds their names, so the
+one-time name fill still works for an old household row.
+
+| id | EN | TW | Why |
+|---|---|---|---|
+| `donut` | Donut | 甜甜圈 | fried sweet pastry |
+| `castella` | Castella | 蜂蜜蛋糕 | cake |
+| `pineapple-bun` | Pineapple Bun | 菠蘿麵包 | sweet bread |
+| `red-bean-bun` | Red Bean Bun | 紅豆麵包 | sweet bread |
+| `frozen-waffles` | Frozen Waffles | 冷凍鬆餅 | sweet frozen pastry |
+| `sports-drink` | Sports Drink | 運動飲料 | sugary drink, not a Taiwanese traditional one |
+| `instant-noodles` | Instant Noodles | 泡麵 | fried, salty, no other healthy part |
+
+Kept on purpose: the seasonings and toppings eaten in small amounts
+(`strawberry-jam` 草莓果醬, `pork-floss` 肉鬆, `fish-floss` 魚鬆,
+`seaweed-crisp` 海苔酥, `sweet-chili-sauce` 甜辣醬) and the Taiwanese
+traditional sweet drinks (`longan-red-date-tea` 桂圓紅棗茶, `almond-tea` 杏仁茶,
+`brown-sugar-ginger-tea` 黑糖薑茶, `herbal-jelly-tea` 仙草茶).
+
+What referred to them: only the template file
+(`apps/web/src/data/template/items/food.ts`). No recipe, store, pack, onboarding
+default, story, test or E2E spec named these ids or names. (A vendor story
+has an unrelated demo item named "Frozen Waffles"; it does not read the
+template.) A household that already has one of these rows keeps it. "Add from
+template" no longer offers it, and the "Missing names" page and the Info tab
+dropdown no longer propose a template name for it.
 
 ## Dictionary
 
@@ -162,9 +213,10 @@ Seeds), 雞胸肉 (Chicken Breast), 瓶裝水 (Bottled Water), 麥茶 (Barley Te
 
 ## Names that differ from existing items (8): kept, for the Taigi language PR
 
-No existing item changed. Design 6.2 freezes the 84 v1 name pairs
-(`apps/web/src/data/catalogNameFillPairs.ts`, checked in `template.test.ts`).
-A later PR will add these words in a NEW language, with aliases.
+No existing item was renamed in this PR. When this table was written, design
+6.2 froze the 84 v1 name pairs. The owner dropped that rule on 2026-12-14
+(design 6.3.1), so the rows marked BLOCKED below may now be renamed in a later
+PR. A later PR will add these words in a NEW language, with aliases.
 
 | id | EN | TW (kept) | 義美 word | Source | Status | Note |
 |---|---|---|---|---|---|---|
