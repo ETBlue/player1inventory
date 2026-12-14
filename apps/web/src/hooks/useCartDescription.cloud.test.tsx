@@ -85,6 +85,7 @@ let allCartsReads = 0
 let vendorCartReads = 0
 let seedCache: ((cache: ReturnType<typeof createCache>) => unknown) | null =
   null
+let sharedCache: ReturnType<typeof createCache> | null = null
 let lastWriteVars: Record<string, unknown> | undefined
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -260,6 +261,52 @@ describe('useCartsOfVendor: the answer flag (cloud)', () => {
     await waitFor(() => expect(result.current.answer).toBe('failed'))
     expect(result.current.data).toHaveLength(1)
     expect(result.current.isError).toBe(false)
+  })
+
+  it('stays failed when another answer writes one cart, and is answered after a read that works', async () => {
+    // Given saved rows for two locations, and a first read that failed
+    seedCache = (cache) => {
+      sharedCache = cache
+      cache.writeQuery({
+        query: AllCartsDocument,
+        data: {
+          allCarts: [wireCart(HOME, COSTCO), wireCart(GARAGE, COSTCO)],
+        },
+      })
+    }
+    allCartsReads = 1
+    allCartsAnswer = 'fails'
+    const { result } = renderHook(
+      () => ({ carts: useCartsOfVendor(COSTCO), client: useApolloClient() }),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.carts.answer).toBe('failed'))
+
+    // When another answer (the cart page's) writes the Home cart
+    act(() => {
+      sharedCache?.writeQuery({
+        query: VendorCartDocument,
+        variables: { vendorId: COSTCO, locationId: HOME },
+        data: { vendorCart: wireCart(HOME, COSTCO, 'Main street') },
+      })
+    })
+
+    // Then the new text shows, but the Garage cart is still the saved one
+    await waitFor(() =>
+      expect(result.current.carts.data[0]?.description).toBe('Main street'),
+    )
+    expect(result.current.carts.data[1]).not.toHaveProperty('description')
+    expect(result.current.carts.answer).toBe('failed')
+
+    // When a later read of the carts works
+    allCartsAnswer = 'ok'
+    await act(async () => {
+      await result.current.client.refetchQueries({ include: ['AllCarts'] })
+    })
+
+    // Then the server has answered, and the Garage text shows
+    await waitFor(() => expect(result.current.carts.answer).toBe('answered'))
+    expect(result.current.carts.data[1]?.description).toBe('Garage branch')
   })
 })
 

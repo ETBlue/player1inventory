@@ -1,7 +1,6 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors'
 import { useApolloClient } from '@apollo/client/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
 import { useRefetchAfterWrite } from '@/apollo/refetchAfterWrite'
 import {
   abandonCart,
@@ -52,6 +51,7 @@ import {
 import { useActiveLocation } from './useActiveLocation'
 import { useCloudLocationKnown } from './useCloudLocationKnown'
 import { useDataMode } from './useDataMode'
+import { useServerAnswered } from './useServerAnswered'
 
 export function useCartItems(cartId: string | undefined) {
   const { mode } = useDataMode()
@@ -689,26 +689,18 @@ export function useCartsOfVendor(vendorId: string | undefined) {
     fetchPolicy: 'cache-and-network',
   })
 
-  // True from the first answer of the server in this mount, and it stays true:
-  // a later refetch (a live update, a save) or a failed refetch does not take
-  // the answer back. `isLoading` cannot say this: it is `false` as soon as
-  // saved cache rows show, while the network answer is still open.
-  const [cloudAnswered, setCloudAnswered] = useState(false)
-  if (
-    isCloud &&
-    !cloudAnswered &&
-    !!cloud.data &&
-    !cloud.loading &&
-    !cloud.error
-  ) {
-    setCloudAnswered(true)
-  }
+  // `isLoading` cannot say this: it is `false` as soon as saved cache rows
+  // show, while the network answer is still open. And "ready with no error" is
+  // not enough either: see `useServerAnswered`
+  const serverAnswered = useServerAnswered(cloud, isCloud)
 
   if (isCloud) {
     return {
-      answer: cloudAnswered
+      // No look at `cloud.error` here: after a failed read, a cache write by
+      // another answer clears it, and the server still has not answered
+      answer: serverAnswered
         ? ('answered' as const)
-        : cloud.error && !cloud.loading
+        : vendorId && !cloud.loading
           ? ('failed' as const)
           : ('waiting' as const),
       data:
