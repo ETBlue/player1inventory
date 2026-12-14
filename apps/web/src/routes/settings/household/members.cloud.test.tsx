@@ -1568,8 +1568,12 @@ describe('Members page — transfer ownership', () => {
     await waitFor(() =>
       expect(mia).toHaveTextContent('Waiting for Mia to accept'),
     )
+    // Cancel needs the caller's role (owner), which can answer one render
+    // after the offer text, so wait for it
     expect(
-      within(mia).getByRole('button', { name: 'Cancel the offer to Mia' }),
+      await within(mia).findByRole('button', {
+        name: 'Cancel the offer to Mia',
+      }),
     ).toBeInTheDocument()
     // And no role menu offers a transfer now (one at a time)
     const menu = await openRoleMenu(user, 'Milo')
@@ -1618,8 +1622,12 @@ describe('Members page — transfer ownership', () => {
     await waitFor(() =>
       expect(mona).toHaveTextContent('Waiting for Mona to accept'),
     )
+    // Cancel needs the caller's role (owner), which can answer one render
+    // after the offer text, so wait for it
     await user.click(
-      within(mona).getByRole('button', { name: 'Cancel the offer to Mona' }),
+      await within(mona).findByRole('button', {
+        name: 'Cancel the offer to Mona',
+      }),
     )
 
     // Then the offer is taken back, and every row offers a transfer again
