@@ -31,11 +31,11 @@ The owner's words are quoted verbatim.
 | 3 | Is Taigi a name language only, or also a language of the app's own texts? | "names only for now. but Taigi would be supported in a near future" | Names only now. The app's own texts stay EN and TW. The language code must also work for a Taigi app locale later. |
 | 4 | Which name shows when a row has several? | "be a settings user picks" | A user setting picks the name language that shows first, with fallbacks. |
 | 5 | How is a Taigi name written? | "han first, with romanization as alias" | The Taigi name is in Han characters. A romanization (Tâi-lô) is stored as an alias. |
-| 6 | Where do Taigi and Taiwanese Mandarin words come from? | "for more Taigi / TW Mandarin words, you can reference to an open source project 萌典 https://www.moedict.tw" | 萌典 is a reference for checking single words. The license check is in the design, section 11. |
+| 6 | Where do Taigi and Taiwanese Mandarin words come from? | "for more Taigi / TW Mandarin words, you can reference to an open source project 萌典 https://www.moedict.tw" | 萌典 is a reference for checking single words. The license check is in the design, section 12. |
 
 ## Decisions the design makes (waiting for the owner's review)
 
-These are not owner answers. They are the design's choices. Section 15 of the design lists
+These are not owner answers. They are the design's choices. Section 19 of the design lists
 the ones that need the owner.
 
 | Topic | Choice | Why, in short |
