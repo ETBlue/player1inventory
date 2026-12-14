@@ -74,6 +74,15 @@ export const foodItems: TemplateItem[] = [
     consumeAmount: 1,
   },
   {
+    key: 'instant-noodles',
+    names: { en: 'Instant Noodles', tw: '泡麵' },
+    tagKeys: ['room-temperature', 'grains'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 1,
+  },
+  {
     key: 'soy-sauce',
     names: { en: 'Soy Sauce', tw: '醬油' },
     tagKeys: ['room-temperature', 'seasonings'],
@@ -297,6 +306,15 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 946,
     targetUnit: 'measurement',
     consumeAmount: 200,
+  },
+  {
+    key: 'sports-drink',
+    names: { en: 'Sports Drink', tw: '運動飲料' },
+    tagKeys: ['room-temperature', 'drinks'],
+    shopping: 'food',
+    packageUnit: 'bottle',
+    targetUnit: 'package',
+    consumeAmount: 0.25,
   },
   // New in template v2 (2026-12-11). The first row with nutrient amounts:
   // raw, as sold (design 10.3.4). Cooked brown rice has 1.6 g fibre, so the
