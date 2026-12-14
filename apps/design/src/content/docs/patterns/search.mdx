@@ -17,7 +17,7 @@ request 2026-12-10.)
 | case and width | do not count. "MILK" finds Milk. A full-width query (ｍｉｌｋ, ２, typed by a Zhuyin keyboard in full-width mode) finds the half-width name, and the other way round |
 | spaces | spaces at the ends of the query do not count ("milk " finds Milk). Spaces inside it do |
 | "this name already exists" | compared the same way as the search: case, width and spaces at the ends do not count. So ｍｉｌｋ finds Milk, and **Create** is not offered for it (Add Item, Cooking, the search Create of every item list) |
-| the mark | where a page marks the match in a name (Cooking), it marks what the search found, in the name's own characters: ｍｉｌｋ marks "Milk" in "Iced Milk Tea" |
+| the mark | where a page marks the match in a name (Cooking), it marks what the search found, in the name's own characters: ｍｉｌｋ marks "Milk" in "Iced Milk Tea". A row found by its name in the other language shows its shown name with no mark |
 | when the list changes | after each key, with no delay. But NOT while an input method composes: the list waits for the picked characters, so it never empties out under half-composed symbols (ㄋㄧㄡ). This holds for every list that follows a text field: the search fields, the Add Item matches, the template name suggestions and the unit suggestions. The field itself shows every key |
 | Escape, with text | clears the text. The field keeps the focus, and a search row stays open. A dialog, a popover or Select mode around the field stays too |
 | Escape, with no text | is left to the page: a popover or dialog closes, Select mode ends |
