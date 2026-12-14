@@ -359,7 +359,8 @@ groups shows nothing. Each location has, after the notes:
   `NoteDraftGuard`, gap G4), so leaving the tab asks first.
 
 Which blocks show: a note block shows when there is a note, or the person may write one, or its
-read failed. A description block shows by the same three rules. The line "No location has a note
+read failed. A description block shows by the same three rules, and only after
+the note read of its own location has answered. A note never waits for the carts. The line "No location has a note
 for Costco yet." shows only when no block shows.
 
 **A limit to know:** `TargetNotesList` lists `useLocations()`, the switcher list: only
