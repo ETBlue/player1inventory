@@ -516,6 +516,27 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
         world.contents.rows.cartItems.push({ cartId: `${LOC_P}:v` })
       },
     ],
+    // Cart description PR 1, task 1.4 (design 5.4): the cart has no row and
+    // hh_p holds no vendor, so only the new `where` keys can keep it. This is
+    // the cart of a vendor id no row holds, as an import can bring.
+    [
+      'a cart description',
+      () =>
+        world.contents.rows.carts.push({
+          id: `${LOC_P}:ghost`,
+          locationId: LOC_P,
+          description: 'Buy the big one',
+        }),
+    ],
+    [
+      'cart links',
+      () =>
+        world.contents.rows.carts.push({
+          id: `${LOC_P}:ghost`,
+          locationId: LOC_P,
+          links: [{ url: 'https://example.com/list' }],
+        }),
+    ],
     [
       'a second member',
       () => world.households.state.householdMembers.push(householdMemberRow('hh_p', YUKI, 'member')),

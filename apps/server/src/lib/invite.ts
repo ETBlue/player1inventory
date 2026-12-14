@@ -117,8 +117,11 @@ export function alreadyMember(): GraphQLError {
  *   lives on a catalog row, and every catalog relation above is `none`.
  * - `locations: { every: ... }` — every location has no description, no
  *   note (`notes`, notes plan PR 2), no stock row (`itemStocks`), no log
- *   (`inventoryLogs`), and only carts with no row (`carts: { every: { items:
- *   { none } } }`).
+ *   (`inventoryLogs`), and only carts with no row, no description and no
+ *   links (`carts: { every: { items: { none }, description: null, links:
+ *   { equals: [] } } }`, cart description PR 1, design 5.4). Cart text
+ *   is data a person wrote. The "no vendor" cart has none, but a cart row of
+ *   a vendor this household does not hold (an import can bring one) may.
  *
  * NOT checked, on purpose, so they do not keep a household: the locations
  * themselves (first sign-in makes "Home"), the person's own location roles,
@@ -213,7 +216,13 @@ export function emptyHouseholdWhere(
         notes: { none: {} },
         itemStocks: { none: {} },
         inventoryLogs: { none: {} },
-        carts: { every: { items: { none: {} } } },
+        // Cart description PR 1 (design 5.4): a cart description and cart
+        // links are text a person wrote. The "no vendor" cart has neither, so
+        // a household with no vendor passes. A cart row of a vendor this
+        // household does not hold (an import can bring one) is checked here.
+        carts: {
+          every: { items: { none: {} }, description: null, links: { equals: [] } },
+        },
       },
     },
   }
