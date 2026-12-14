@@ -2069,7 +2069,7 @@ async function assertHouseholdLock(): Promise<void> {
   // The statements are clearAllData's, in its order, with the same Prisma
   // calls (src/resolvers/import.resolver.ts, `clearAllData`, the body of its
   // `prisma.$transaction`). Since households H6 task J.4 the deletes (fifteen
-  // since notes plan PR 2)
+  // since notes plan PR 2, and more since: names, rejections, reference rows)
   // live in `deleteHouseholdData` (src/lib/household.ts), which clearAllData
   // calls; the copy below is of that function's body, unchanged. Each line
   // below names the source line it mirrors.
@@ -2094,6 +2094,9 @@ async function assertHouseholdLock(): Promise<void> {
         await tx.cartItem.deleteMany({ where: { cart: { location: { householdId } } } })
         // `await tx.cart.deleteMany({ where: { location: { householdId } } })`
         await tx.cart.deleteMany({ where: { location: { householdId } } })
+        // The name suggestions and the rejected proposals (catalog templates plan PR M1, M1b)
+        await tx.nameSuggestion.deleteMany({ where: { householdId } })
+        await tx.nameProposalRejection.deleteMany({ where: { householdId } })
         // `await tx.recipeItem.deleteMany({ where: { recipe: { householdId } } })`
         await tx.recipeItem.deleteMany({ where: { recipe: { householdId } } })
         // `await tx.recipe.deleteMany({ where: { householdId } })`
@@ -2183,6 +2186,7 @@ const DROP_ITEM_NOTE_MIGRATION = '20261213000000_drop_item_note'
 const LINKS_MIGRATION = '20261214000000_add_links'
 const REFERENCE_MODELS_MIGRATION = '20261215000000_add_reference_models'
 const NAME_SUGGESTIONS_MIGRATION = '20261217000000_add_name_suggestions'
+const NAME_SUGGESTION_KEEP_REJECTED_MIGRATION = '20261219000000_name_suggestion_keep_rejected'
 const CART_DESCRIPTION_MIGRATION = '20261220000000_add_cart_description'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
@@ -5093,7 +5097,12 @@ async function assertReferenceModels(): Promise<void> {
 // One new, empty table, three enums, one activity action and one hand-written
 // CHECK. The fake models the CHECK and the unique keys
 // (src/test/nameSuggestionFake.ts); only this block proves the SQL does the
-// same. Every row it writes has an id starting with "ns-", and it deletes them
+// same. The unique keys are the FINAL ones of
+// 20261219000000_name_suggestion_keep_rejected (one pending row per slot, any
+// number of rejected rows, the same text once per slot), because the whole
+// "last" group is deployed before this block runs. The first version of this
+// block (2026-12-11) expected the old key and stopped on the first run
+// (2026-12-14). Every row it writes has an id starting with "ns-", and it deletes them
 // at the end. Written on 2026-12-11 and NOT run when it was written: no
 // subagent may reach a database. The main session runs it with the owner's
 // consent.
@@ -5102,7 +5111,7 @@ async function assertNameSuggestions(): Promise<void> {
 
   // ── 1. The table and its three enums ──
   const columns = await columnNamesOf('NameSuggestion')
-  for (const column of ['id', 'householdId', 'itemId', 'nutrientId', 'effectId', 'field', 'lang', 'text', 'source', 'suggestedById', 'state', 'rejectedAt']) {
+  for (const column of ['id', 'householdId', 'itemId', 'nutrientId', 'effectId', 'field', 'lang', 'text', 'source', 'suggestedById', 'state', 'rejectedAt', 'pendingSlot']) {
     assert(columns.has(column), `"NameSuggestion"."${column}" exists (read: ${[...columns].sort().join(', ') || 'no table'})`)
   }
   const enums = await prisma.$queryRaw<{ name: string; value: string }[]>`
@@ -5159,7 +5168,18 @@ async function assertNameSuggestions(): Promise<void> {
     `the CHECK is named "NameSuggestion_one_target" (read: ${checks.map((c) => c.name).join(', ') || 'none'})`,
   )
 
-  // ── 4. The unique key: one suggestion per target, field and language ──
+  // ── 4. The unique keys: one PENDING row per slot, the same text once ──
+  //
+  // A slot is a target, a field and a language. Since
+  // 20261219000000_name_suggestion_keep_rejected there are two keys per target
+  // column, and the script reads the final rule only (the whole "last" group
+  // is deployed before this block):
+  //   (<target>, "field", "lang", "pendingSlot"): "pendingSlot" is TRUE for a
+  //     pending row and NULL for a rejected one. NULLs are distinct in a
+  //     unique index, so there is at most ONE pending row per slot and any
+  //     number of rejected rows;
+  //   (<target>, "field", "lang", "text"): the same text once per slot, in
+  //     any state.
   await prisma.$executeRaw`
     INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","updatedAt") VALUES
       ('ns-1','ns-house','ns-item','names','tw','牛奶','mcp','ns-user',NOW()),
@@ -5171,13 +5191,82 @@ async function assertNameSuggestions(): Promise<void> {
     INSERT INTO "NameSuggestion" ("id","householdId","nutrientId","field","lang","text","source","suggestedById","updatedAt")
     VALUES ('ns-5','ns-house','ns-nut','names','tw','組織胺','mcp','ns-user',NOW())
   `
-  const sameKey = await postgresCodeOf(() => prisma.$executeRaw`
-    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","state","rejectedAt","updatedAt")
-    VALUES ('ns-dup','ns-house','ns-item','names','tw','鮮奶','api','ns-user-2','rejected',NOW(),NOW())
+  // ns-1 is the pending row of the slot (ns-item, names, tw).
+  const secondPending = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","updatedAt")
+    VALUES ('ns-dup','ns-house','ns-item','names','tw','鮮奶','api','ns-user-2',NOW())
   `)
   assert(
-    sameKey === '23505',
-    `a second suggestion for the same item, field and language is refused with 23505, even with another text, source, person and state (read: ${sameKey ?? 'no error'})`,
+    secondPending === '23505',
+    `a second PENDING suggestion for the same item, field and language is refused with 23505, even with another text, source and person (read: ${secondPending ?? 'no error'})`,
+  )
+  // Rejected rows of the same slot are kept, one per text.
+  const firstRejected = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","state","rejectedAt","updatedAt")
+    VALUES ('ns-rej-1','ns-house','ns-item','names','tw','鮮奶','api','ns-user-2','rejected',NOW(),NOW())
+  `)
+  assert(
+    firstRejected === undefined,
+    `a REJECTED suggestion with another text is accepted in a slot that already has a pending one (read: ${firstRejected ?? 'no error'})`,
+  )
+  const secondRejected = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","state","rejectedAt","updatedAt")
+    VALUES ('ns-rej-2','ns-house','ns-item','names','tw','全脂奶','api','ns-user-2','rejected',NOW(),NOW())
+  `)
+  assert(
+    secondRejected === undefined,
+    `a second REJECTED suggestion with a third text is accepted in the same slot, so the rejected rows pile up (read: ${secondRejected ?? 'no error'})`,
+  )
+  // The text key. A rejected row has "pendingSlot" NULL, so only the text key
+  // can refuse these two.
+  const sameTextAsRejected = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","state","rejectedAt","updatedAt")
+    VALUES ('ns-rej-3','ns-house','ns-item','names','tw','鮮奶','api','ns-user-2','rejected',NOW(),NOW())
+  `)
+  assert(
+    sameTextAsRejected === '23505',
+    `the same text again in the same slot is refused with 23505 when the new row is rejected too (read: ${sameTextAsRejected ?? 'no error'})`,
+  )
+  const sameTextAsPending = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","state","rejectedAt","updatedAt")
+    VALUES ('ns-rej-4','ns-house','ns-item','names','tw','牛奶','api','ns-user-2','rejected',NOW(),NOW())
+  `)
+  assert(
+    sameTextAsPending === '23505',
+    `a rejected row with the text of the pending row of its slot is refused with 23505 (read: ${sameTextAsPending ?? 'no error'})`,
+  )
+  // The same text in another language or on another item is a different slot.
+  const otherSlot = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","state","rejectedAt","updatedAt")
+    VALUES ('ns-rej-5','ns-house','ns-item-2','names','tw','鮮奶','api','ns-user-2','rejected',NOW(),NOW())
+  `)
+  assert(
+    otherSlot === undefined,
+    `the same text on another item is another slot and is accepted (read: ${otherSlot ?? 'no error'})`,
+  )
+  // "pendingSlot" follows "state" by itself.
+  const slotRows = await prisma.$queryRaw<{ id: string; pendingSlot: boolean | null }[]>`
+    SELECT "id", "pendingSlot" FROM "NameSuggestion" WHERE "id" IN ('ns-1','ns-rej-1') ORDER BY "id"
+  `
+  assert(
+    slotRows.length === 2 && slotRows[0]?.id === 'ns-1' && slotRows[0]?.pendingSlot === true && slotRows[1]?.pendingSlot === null,
+    `"pendingSlot" is true for a pending row and NULL for a rejected one (read: ${JSON.stringify(slotRows)})`,
+  )
+  const generated = await prisma.$queryRaw<{ is_generated: string }[]>`
+    SELECT is_generated::text AS is_generated FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name::text = 'NameSuggestion' AND column_name::text = 'pendingSlot'
+  `
+  assert(
+    generated[0]?.is_generated === 'ALWAYS',
+    `"NameSuggestion"."pendingSlot" is a generated column (read: ${generated[0]?.is_generated ?? 'column missing'})`,
+  )
+  const writeSlot = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "NameSuggestion" ("id","householdId","itemId","field","lang","text","source","suggestedById","pendingSlot","updatedAt")
+    VALUES ('ns-slot','ns-house','ns-item','names','en','Fresh milk','mcp','ns-user',TRUE,NOW())
+  `)
+  assert(
+    writeSlot === '428C9',
+    `writing "pendingSlot" by hand is refused with 428C9 (generated_always) (read: ${writeSlot ?? 'no error'})`,
   )
 
   // ── 5. The cascades: an item takes its suggestions; the household the rest ──
@@ -5186,7 +5275,7 @@ async function assertNameSuggestions(): Promise<void> {
     SELECT "id" FROM "NameSuggestion" WHERE "id" LIKE 'ns-%' ORDER BY 1
   `
   assert(
-    afterItem.map((r) => r.id).join(',') === 'ns-4,ns-5',
+    afterItem.map((r) => r.id).join(',') === 'ns-4,ns-5,ns-rej-5',
     `deleting an item deletes its suggestions only (read: ${afterItem.map((r) => r.id).join(',') || 'none'})`,
   )
   await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'ns-house'`
@@ -5412,7 +5501,9 @@ async function main(): Promise<void> {
   // add_reference_activity (catalog templates plan PR N1c-1).
   await assertReferenceActivity()
 
-  console.log(`Asserting, after ${NAME_SUGGESTIONS_MIGRATION}...`)
+  // Reads the rule of NAME_SUGGESTIONS_MIGRATION as KEEP_REJECTED_MIGRATION
+  // changed it: both are in the "last" group, so only the final rule exists.
+  console.log(`Asserting, after ${NAME_SUGGESTIONS_MIGRATION} and ${NAME_SUGGESTION_KEEP_REJECTED_MIGRATION}...`)
   await assertNameSuggestions()
 
   // ══════════════════════════════════════════════════════════════════════
