@@ -50,8 +50,9 @@ import { type VendorQueryRow, vendorsWithDescription } from './listVendors.js'
 //   own `description` (that shop at this location: the branch and its
 //   address; null when none) and `links` (`title` only on a link that has
 //   one, as for items). The No vendor cart has neither (null and `[]`): it
-//   is not a shop. A cart with a description or links but no line is kept
-//   with `items: []`, like a cart with only a note.
+//   is not a shop. A cart with only a description or links (no line, no
+//   note) is NOT listed: a description lasts, so it would be listed for
+//   ever. Its address is in `get_shopping_needs` with `vendorId`.
 // - `quantity` is the cart amount in packages, so `unit` is the package unit.
 // - `vendor: null` is the "No vendor" cart.
 // - `packageSize` = how big one package is (`amountPerPackage` in the
@@ -142,9 +143,9 @@ export function shapeCarts(data: CartsData, input: GetCartsInput): GetCartsAnswe
     // The No vendor cart is not a shop: it has no description and no links.
     const description = parsed.vendorId === null ? null : (cart.description ?? null)
     const links = parsed.vendorId === null ? [] : linkAnswers(cart.links)
-    // A cart with no line is kept only for its note (trap T14), its
-    // description or its links.
-    if (lines.length === 0 && note === null && description === null && links.length === 0) continue
+    // A cart with no line is kept only for its note (trap T14). A description
+    // or links alone do not keep it.
+    if (lines.length === 0 && note === null) continue
     carts.push({ vendor: vendorOf(parsed.vendorId), note, description, links, items: lines })
   }
   // A cart note of a vendor with no cart row at this location: the cart is

@@ -106,11 +106,17 @@ describe('get_carts', () => {
     expect(none?.links).toEqual([])
   })
 
-  it('keeps a cart that has a description but no line, like a cart with only a note', () => {
+  it('does not list a cart that has only a description and links, no line and no note', () => {
+    // Given v2 has a description and a link but no line, and Costco has a line
     const d = data()
-    d.carts.allCarts = [{ id: 'loc_1:v2', description: 'Back door only' }]
+    d.carts.allCarts = [
+      { id: 'loc_1:v:colon' },
+      { id: 'loc_1:v2', description: 'Back door only', links: [{ url: 'https://x.example/a', kind: null }] },
+    ]
+    // When the agent reads the carts
     const answer = shapeCarts(d, { locationId: 'loc_1' })
-    expect(answer.carts.map((c) => [c.vendor?.id, c.description, c.items.length])).toEqual([['v2', 'Back door only', 0]])
+    // Then only the cart with a line is there
+    expect(answer.carts.map((c) => c.vendor?.id)).toEqual(['v:colon'])
   })
 
   it('lists only the rows being bought in the carts of the location', () => {
