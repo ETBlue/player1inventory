@@ -7,7 +7,6 @@ import {
   linkHost,
   NAME_LANGUAGES,
 } from '@/types'
-import { FILL_ITEMS, FILL_TAG_TYPES, FILL_TAGS } from '../catalogNameFillPairs'
 import { templateUnits } from '../units'
 import {
   emergencySources,
@@ -23,7 +22,9 @@ import {
 // content rules (catalog templates design
 // docs/global/catalog-templates/2026-12-10-catalog-templates-design.md,
 // sections 6.2, 6.3, 6.6 and 10.3; emergency supplies addendum 4.7; plan PR
-// T1a, tasks T1a.4 and T1a.7).
+// T1a, tasks T1a.4 and T1a.7). Since 2026-12-14 the template may change or
+// remove any row (design 6.3, the content guideline). The one-time name fill
+// keeps its own frozen copy, checked in `lib/catalogNameFill.test.ts`.
 
 const kinds = {
   tagTypes: templateTagTypes,
@@ -43,31 +44,11 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 27 tags, 182 items and 47 stores', () => {
+  it('has 2 tag types, 27 tags, 175 items and 47 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(27)
-    expect(templateItems).toHaveLength(182)
+    expect(templateItems).toHaveLength(175)
     expect(templateVendors).toHaveLength(47)
-  })
-
-  // Design 6.2: never change the names of the v1 rows in place. The one-time
-  // fill keeps their names (`catalogNameFillPairs.ts`); a household that took
-  // a v1 row matches the v2 row by name. (The v1 stores are not all kept:
-  // design 6.6.2 left five out.)
-  it('keeps every v1 tag type, tag and item name pair', () => {
-    const pairsOf = (rows: readonly { names: { en: string; tw: string } }[]) =>
-      new Set(rows.map((row) => `${row.names.en} | ${row.names.tw}`))
-    for (const [list, rows] of [
-      [FILL_TAG_TYPES, templateTagTypes],
-      [FILL_TAGS, templateTags],
-      [FILL_ITEMS, templateItems],
-    ] as const) {
-      const now = pairsOf(rows)
-      const lost = list
-        .map(([en, tw]) => `${en} | ${tw}`)
-        .filter((pair) => !now.has(pair))
-      expect(lost).toEqual([])
-    }
   })
 
   it('gives every row both names, not blank', () => {

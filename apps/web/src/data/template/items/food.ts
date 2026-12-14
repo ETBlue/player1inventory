@@ -1,8 +1,10 @@
 // Food other than produce: eggs, tofu, meat, grains, seasonings, drinks,
 // snacks, sweets, bread and prepared food (catalog templates plan PR T1a).
 //
-// Template v1 rows: never change their keys or names in place (the one-time
-// name fill keeps a frozen copy, `data/catalogNameFillPairs.ts`).
+// Any row may be changed or removed
+// (catalog templates design 6.3, the content guideline). The one-time name fill
+// keeps its own frozen copy (`data/catalogNameFillPairs.ts`), so it does not
+// depend on these rows.
 
 import type { TemplateItem } from '../types'
 
@@ -68,15 +70,6 @@ export const foodItems: TemplateItem[] = [
     tagKeys: ['refrigerated', 'produce'],
     shopping: 'food',
     packageUnit: 'box',
-    targetUnit: 'package',
-    consumeAmount: 1,
-  },
-  {
-    key: 'instant-noodles',
-    names: { en: 'Instant Noodles', tw: '泡麵' },
-    tagKeys: ['room-temperature', 'grains'],
-    shopping: 'food',
-    packageUnit: 'pack',
     targetUnit: 'package',
     consumeAmount: 1,
   },
@@ -163,59 +156,12 @@ export const foodItems: TemplateItem[] = [
     consumeAmount: 1,
   },
   {
-    key: 'pineapple-bun',
-    names: { en: 'Pineapple Bun', tw: '菠蘿麵包' },
-    tagKeys: ['room-temperature', 'bakery'],
-    shopping: 'bread',
-    packageUnit: 'piece-ge',
-    targetUnit: 'package',
-    consumeAmount: 1,
-  },
-  {
-    key: 'red-bean-bun',
-    names: { en: 'Red Bean Bun', tw: '紅豆麵包' },
-    tagKeys: ['room-temperature', 'bakery'],
-    shopping: 'bread',
-    packageUnit: 'piece-ge',
-    targetUnit: 'package',
-    consumeAmount: 1,
-  },
-  {
     key: 'scallion-bun',
     names: { en: 'Scallion Bun', tw: '蔥花麵包' },
     tagKeys: ['room-temperature', 'bakery'],
     shopping: 'bread',
     packageUnit: 'piece-ge',
     targetUnit: 'package',
-    consumeAmount: 1,
-  },
-  {
-    key: 'donut',
-    names: { en: 'Donut', tw: '甜甜圈' },
-    tagKeys: ['room-temperature', 'bakery'],
-    shopping: 'bread',
-    packageUnit: 'piece-ge',
-    targetUnit: 'package',
-    consumeAmount: 1,
-  },
-  {
-    key: 'castella',
-    names: { en: 'Castella', tw: '蜂蜜蛋糕' },
-    tagKeys: ['room-temperature', 'sweets'],
-    shopping: 'food',
-    packageUnit: 'box',
-    targetUnit: 'package',
-    consumeAmount: 0.25,
-  },
-  {
-    key: 'frozen-waffles',
-    names: { en: 'Frozen Waffles', tw: '冷凍鬆餅' },
-    tagKeys: ['frozen', 'bakery'],
-    shopping: 'bread',
-    packageUnit: 'box',
-    measurementUnit: 'slice',
-    amountPerPackage: 4,
-    targetUnit: 'measurement',
     consumeAmount: 1,
   },
   {
@@ -351,15 +297,6 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 946,
     targetUnit: 'measurement',
     consumeAmount: 200,
-  },
-  {
-    key: 'sports-drink',
-    names: { en: 'Sports Drink', tw: '運動飲料' },
-    tagKeys: ['room-temperature', 'drinks'],
-    shopping: 'food',
-    packageUnit: 'bottle',
-    targetUnit: 'package',
-    consumeAmount: 0.25,
   },
   // New in template v2 (2026-12-11). The first row with nutrient amounts:
   // raw, as sold (design 10.3.4). Cooked brown rice has 1.6 g fibre, so the

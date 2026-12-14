@@ -1,6 +1,9 @@
 // Cleaning, kitchen and household supplies (catalog templates plan PR T1a).
 //
-// Template v1 rows: never change their keys or names in place.
+// Any row may be changed or removed
+// (catalog templates design 6.3, the content guideline). The one-time name fill
+// keeps its own frozen copy (`data/catalogNameFillPairs.ts`), so it does not
+// depend on these rows.
 
 import type { TemplateItem } from '../types'
 
