@@ -701,8 +701,8 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
       const id = cartIdFor(locationId, vendorId)
       const stored = await prisma.cart.findUnique({ where: { id } })
       const storedValues = {
-        description: (stored as { description?: string | null } | null)?.description ?? null,
-        links: storedLinksOf((stored as { links?: unknown } | null)?.links),
+        description: stored?.description ?? null,
+        links: storedLinksOf(stored?.links),
       }
       // 5. Nothing changes when every cleaned value equals the stored one. A
       // missing row counts as no description and no links, so a call that
@@ -723,8 +723,8 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
       // the call named, so `lastPurchasedAt` and the cart items stay.
       // KNOWN GAP (design section 9): no foreign key ties `Cart` to `Vendor`,
       // and `deleteVendor` is not one transaction (it deletes the carts, then
-      // the vendor), so a vendor deleted between step 3 and this write leaves
-      // a cart row for a vendor that is gone. A lock here would not close it.
+      // the vendor), so a cart row written after `deleteVendor` read its list of
+      // carts stays behind for a vendor that is gone. A lock here would not close it.
       const saved = await prisma.cart.upsert({
         where: { id },
         create: { id, locationId, ...data },

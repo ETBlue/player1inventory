@@ -930,9 +930,9 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
           (cart) => {
             if (rows && !noneOf(rows, c.cartItems, (item) => item.cartId === cart.id)) return false
             // `description: null`: a row with no key reads as NULL.
-            if ('description' in cartEvery && (cart.description ?? null) !== null) return false
+            if (cartEvery.description !== undefined && (cart.description ?? null) !== null) return false
             // `links: { equals: [] }`: a row with no key has the default `[]`.
-            if ('links' in cartEvery && (cart.links ?? []).length !== 0) return false
+            if (cartEvery.links !== undefined && (cart.links ?? []).length !== 0) return false
             return true
           },
         )

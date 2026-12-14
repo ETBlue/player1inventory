@@ -1508,6 +1508,21 @@ describe('householdFake: household.deleteMany and the "is it empty" where (house
     expect(await idsWhere(withContents(linked), where)).toEqual([OURS])
   })
 
+  it('locations.every.carts.every ignores a description or links filter that is undefined (Prisma does)', async () => {
+    // Given a cart with a description and links, at SHED
+    const c = emptyContents()
+    c.carts = [{ id: 'cart-d', locationId: SHED, description: 'text', links: [{ url: 'https://example.com' }] }]
+    const fake = withContents(c)
+    // When the filter names the two keys with undefined values
+    const where = {
+      locations: {
+        every: { carts: { every: { items: { none: {} }, description: undefined, links: undefined } } },
+      },
+    }
+    // Then neither key is checked, so the cart does not keep the household
+    expect(await idsWhere(fake, where)).toEqual([OURS, THEIRS])
+  })
+
   it('a household with no locations passes locations.every (Prisma: every of nothing is true)', async () => {
     const c = emptyContents()
     c.itemStocks = [{ locationId: SHED }]

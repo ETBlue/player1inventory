@@ -1253,6 +1253,32 @@ async function importLocationNotes(
   return results
 }
 
+/**
+ * The `description` and `links` part of the Prisma `data` of one imported cart
+ * (cart description design 2026-12-14, 5.6).
+ *
+ * A "no vendor" cart has no text: its `description` and `links` are ignored,
+ * not refused, even when the text is too long or a link is broken (decision
+ * Q1). The vendor part of the id is read with `parseCartId`, which gives
+ * `null` for `no-vendor`.
+ *
+ * Call it for EVERY row before the first write. A description over 1000
+ * characters throws `TEXT_TOO_LONG` and refuses the whole batch. A broken link
+ * is dropped (`forImport`) and the row is written. A key the row does not
+ * send gives no key, so an upsert keeps the stored value.
+ */
+function cartTextForWrite(cart: {
+  id: string
+  description?: string | null
+  links?: Parameters<typeof linksForWrite>[0]['links']
+}) {
+  if (parseCartId(cart.id).vendorId === null) return {}
+  return {
+    ...descriptionForWrite({ description: cart.description }),
+    ...linksForWrite({ links: cart.links }, { entity: 'cart', forImport: true }),
+  }
+}
+
 // ── Households H3a, task 3.7: the catalog part only ──
 //
 // The six catalog models (`Item`, `Tag`, `TagType`, `Vendor`, `Recipe`,
@@ -1307,32 +1333,6 @@ async function importLocationNotes(
 // No row goes to a fallback location any more (decisions T10 and T11): a
 // log with no location and a cart id with no location prefix are refused
 // with BAD_USER_INPUT.
-/**
- * The `description` and `links` part of the Prisma `data` of one imported cart
- * (cart description design 2026-12-14, 5.6).
- *
- * A "no vendor" cart has no text: its `description` and `links` are ignored,
- * not refused, even when the text is too long or a link is broken (decision
- * Q1). The vendor part of the id is read with `parseCartId`, which gives
- * `null` for `no-vendor`.
- *
- * Call it for EVERY row before the first write. A description over 1000
- * characters throws `TEXT_TOO_LONG` and refuses the whole batch. A broken link
- * is dropped (`forImport`) and the row is written. A key the row does not
- * send gives no key, so an upsert keeps the stored value.
- */
-function cartTextForWrite(cart: {
-  id: string
-  description?: string | null
-  links?: Parameters<typeof linksForWrite>[0]['links']
-}) {
-  if (parseCartId(cart.id).vendorId === null) return {}
-  return {
-    ...descriptionForWrite({ description: cart.description }),
-    ...linksForWrite({ links: cart.links }, { entity: 'cart', forImport: true }),
-  }
-}
-
 export const importResolvers: Pick<Resolvers, 'Mutation'> = {
   Mutation: {
     // -------------------------------------------------------------------------
