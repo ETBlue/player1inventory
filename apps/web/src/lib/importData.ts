@@ -246,10 +246,9 @@ async function withStoredDescriptions<T extends { id: string }>(
   rows: T[],
   item = false,
 ): Promise<T[]> {
-  const missing = rows.filter(
-    (_row, i) =>
-      !hasDescriptionKey(fileRows[i] as Record<string, unknown>, item),
-  )
+  const hasNoKey = (_row: T, i: number) =>
+    !hasDescriptionKey(fileRows[i] as Record<string, unknown>, item)
+  const missing = rows.filter(hasNoKey)
   if (missing.length === 0) return rows
   const stored = await table.bulkGet(missing.map((row) => row.id))
   const byId = new Map<string, string>()
@@ -257,8 +256,10 @@ async function withStoredDescriptions<T extends { id: string }>(
     const text = (row as { description?: unknown } | undefined)?.description
     if (row && typeof text === 'string') byId.set(row.id, text)
   }
-  return rows.map((row) => {
-    const text = byId.get(row.id)
+  // Ask each row again, not only its id: a file can name one id twice, and a
+  // row with its own description must keep it.
+  return rows.map((row, i) => {
+    const text = hasNoKey(row, i) ? byId.get(row.id) : undefined
     return text === undefined ? row : { ...row, description: text }
   })
 }
@@ -2838,8 +2839,10 @@ export async function importLocalData(
       })),
       { allKeys: false },
     )
-    // Carts: upsert (never conflict — always go to toCreate) so a re-imported
-    // sentinel cart cannot collide with the bootstrap-created cart of the same id.
+    // Every cart of the file: a cart is never a conflict, so under `skip` they
+    // all are in `toCreate` (`replace` puts them in `toUpsert`, see
+    // `partitionPayload`). A cart the app already made has the same id, so
+    // `importLocalCarts` writes with `bulkPut`, and keeps the stored text.
     await importLocalCarts(
       toCreate.shoppingCarts as Array<Record<string, unknown>>,
       strategy,

@@ -111,7 +111,7 @@ export function checkBackupDescriptions(payload: ExportPayload): void {
       if (typeof value === 'string') cleanText(value)
     }
   }
-  for (const row of payload.shoppingCarts) {
+  for (const row of payload.shoppingCarts ?? []) {
     const value = cartTextOf(row as Record<string, unknown>).description
     if (typeof value === 'string') cleanText(value)
   }

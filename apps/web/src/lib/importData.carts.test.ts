@@ -224,6 +224,40 @@ describe('the local import of carts', () => {
     })
   })
 
+  it('a cart named twice in the file keeps the text of the row that has one, on replace', async () => {
+    // Given a file that names the cart twice: first with neither key, then
+    // with both. The later row is the one that is stored.
+    await importLocalData(
+      cartFile(
+        { id: HOME_CART },
+        { id: HOME_CART, description: 'From the file', links: FILE_LINKS },
+      ),
+      'replace',
+    )
+
+    // Then the stored text does not go over the text of the file
+    expect(await cart(HOME_CART)).toEqual({
+      id: HOME_CART,
+      description: 'From the file',
+      links: FILE_LINKS,
+    })
+  })
+
+  it('a cart named twice in the file keeps its stored text on skip', async () => {
+    await importLocalData(
+      cartFile(
+        { id: HOME_CART },
+        { id: HOME_CART, description: 'From the file', links: FILE_LINKS },
+      ),
+      'skip',
+    )
+    expect(await cart(HOME_CART)).toEqual({
+      id: HOME_CART,
+      description: 'Home branch',
+      links: HOME_LINKS,
+    })
+  })
+
   it('a cart whose location id changes on import keeps the text stored under the NEW id', async () => {
     // Given an old cloud file: its Home becomes the local 'My Home'
     const file = payloadOf({
@@ -297,6 +331,11 @@ describe('the local import of carts', () => {
 
 describe('checkBackupDescriptions — carts', () => {
   const long = 'x'.repeat(1001)
+
+  it('reads a file with no list of carts', () => {
+    const { shoppingCarts: _carts, ...file } = payloadOf({})
+    expect(() => checkBackupDescriptions(file as ExportPayload)).not.toThrow()
+  })
 
   it('reads an old cart id with no location: a vendor id is checked, no-vendor is not', () => {
     expect(() =>
