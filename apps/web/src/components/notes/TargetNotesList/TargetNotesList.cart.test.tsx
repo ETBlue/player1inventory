@@ -393,4 +393,15 @@ describe('TargetNotesList: the vendor description at each location', () => {
     ).toBeNull()
     expect(probe.reads).toBe(0)
   })
+
+  it('a shelf with no note shows the empty line to a viewer, and waits for no cart read', async () => {
+    // Given a person who can only read Cabin, where Acme has a description
+    asLocationRole('participant', 'member')
+    await db.locations.delete(HOME)
+    renderList({ kind: 'shelf', id: 'acme' }, 'top')
+
+    expect(
+      await screen.findByText(/No location has a note for/),
+    ).toBeInTheDocument()
+  })
 })

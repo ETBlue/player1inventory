@@ -1,3 +1,4 @@
+import { useApolloClient } from '@apollo/client/react'
 import { MockedProvider } from '@apollo/client/testing/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -229,7 +230,7 @@ describe('useCartsOfVendor: the answer flag (cloud)', () => {
       () => {
         const carts = useCartsOfVendor(COSTCO)
         seen.push(carts.answer)
-        return { carts, write: useSetCartDescription() }
+        return { carts, client: useApolloClient() }
       },
       { wrapper },
     )
@@ -237,17 +238,16 @@ describe('useCartsOfVendor: the answer flag (cloud)', () => {
     allCartsAnswer = 'fails'
     seen.length = 0
 
-    // When a save reads the carts again and that read fails
+    // When a live update reads the carts again and that read fails
     await act(async () => {
-      await result.current.write.mutateAsync({
-        locationId: HOME,
-        vendorId: COSTCO,
-        description: 'Main street',
-      })
+      await result.current.client
+        .refetchQueries({ include: ['AllCarts'] })
+        .catch(() => {})
     })
 
     // Then Edit does not go away: the flag never left `answered`
     expect(allCartsReads).toBe(2)
+    expect(seen.length).toBeGreaterThan(0)
     expect(new Set(seen)).toEqual(new Set(['answered']))
   })
 

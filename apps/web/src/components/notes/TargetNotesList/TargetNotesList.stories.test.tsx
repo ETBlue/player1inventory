@@ -57,7 +57,7 @@ describe('TargetNotesList stories smoke tests', () => {
       screen.getByText('The Neihu branch. Park on level 2.'),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', {
+      await screen.findByRole('button', {
         name: 'Add a description of Costco at the Cabin',
       }),
     ).toBeInTheDocument()
