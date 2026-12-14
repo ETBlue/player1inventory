@@ -319,6 +319,31 @@ const BULK_UPSERT_CARTS = `mutation M($carts: [ShoppingCartInput!]!) { bulkUpser
 const BULK_CREATE_ITEMS = `mutation M($rows: [CartItemInput!]!) { bulkCreateCartItems(cartItems: $rows) { id } }`
 const BULK_UPSERT_ITEMS = `mutation M($rows: [CartItemInput!]!) { bulkUpsertCartItems(cartItems: $rows) { id } }`
 
+const SET_DESCRIPTION = `mutation M($l: ID!, $v: ID!, $d: String) { setCartDescription(locationId: $l, vendorId: $v, description: $d) { id } }`
+
+describe('setCartDescription publishes CART once, after the write (cart description plan, task 1.3)', () => {
+  it('publishes at the location, with nothing still open', async () => {
+    // When ALICE, organizer at LOC_HOME, sets a description
+    const res = await run(SET_DESCRIPTION, { l: LOC_HOME, v: 'ven_1', d: 'Main street' }, ALICE)
+
+    // Then one CART event, for that location, and the row was already written
+    expect(res.errors).toBeUndefined()
+    expect(events()).toEqual([cart(LOC_HOME, 'hh_home')])
+    expect(seen[0]?.inTransaction).toBe(false)
+    expect(carts.state.carts.find((c) => c.id === HOME_VENDOR_CART)?.description).toBe('Main street')
+  })
+
+  it('publishes nothing when the same text is sent twice', async () => {
+    await run(SET_DESCRIPTION, { l: LOC_HOME, v: 'ven_1', d: 'Main street' }, ALICE)
+    seen = []
+
+    const res = await run(SET_DESCRIPTION, { l: LOC_HOME, v: 'ven_1', d: 'Main street' }, ALICE)
+
+    expect(res.errors).toBeUndefined()
+    expect(events()).toEqual([])
+  })
+})
+
 // ─── the four row mutations ──────────────────────────────────────────────────
 
 describe('the cart row mutations publish CART once, for the cart\'s location', () => {

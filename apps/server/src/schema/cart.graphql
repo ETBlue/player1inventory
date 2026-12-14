@@ -172,6 +172,14 @@ extend type Mutation {
   abandonCart(cartId: ID!): Cart!
 
   """
+  Set the description and links of one vendor's cart at one location (the branch).
+  Location `organizer`, or household `manager` with a role on the location. Absent
+  `description` keeps, blank clears; absent or null `links` keeps, [] clears. A
+  missing cart row is created, unless the call would only make an empty one.
+  """
+  setCartDescription(locationId: ID!, vendorId: ID!, description: String, links: [LinkInput!]): Cart!
+
+  """
   Make sure one location has its no-vendor cart and one cart per vendor, then
   return every cart at that location.
 
