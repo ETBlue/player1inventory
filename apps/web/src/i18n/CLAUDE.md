@@ -128,7 +128,8 @@ Rules from the sweep:
   The second review of #641 (2026-12-14) added 採用, 駁回 and the 「X失敗」 pattern, and
   applied them to the name suggestion, template and access token texts only. The third
   review (2026-12-14) applied the 「X失敗」 pattern to the 36 other failure messages of the
-  app, added 來自模版的品項 / 來自模版的供應商 (the item and vendor browser titles) and
+  app, added 來自模版的品項 / 來自模版的供應商 (`onboarding.itemsBrowser.title` and
+  `vendorsBrowser.title`; no screen shows these two keys yet) and
   婉拒 for declining an ownership offer (`ownership.decline`,
   `settings.household.activity.ownershipDeclined`). The Add from template counts say only
   「125 個品項」 and 「47 個供應商」 (EN "125 items", "47 vendors"): the page already says
