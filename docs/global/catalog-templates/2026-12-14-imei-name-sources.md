@@ -61,8 +61,6 @@ one-time name fill still works for an old household row.
 | `pineapple-bun` | Pineapple Bun | 菠蘿麵包 | sweet bread |
 | `red-bean-bun` | Red Bean Bun | 紅豆麵包 | sweet bread |
 | `frozen-waffles` | Frozen Waffles | 冷凍鬆餅 | sweet frozen pastry |
-| `sports-drink` | Sports Drink | 運動飲料 | sugary drink, not a Taiwanese traditional one |
-| `instant-noodles` | Instant Noodles | 泡麵 | fried, salty, no other healthy part |
 
 Kept on purpose: the seasonings and toppings eaten in small amounts
 (`strawberry-jam` 草莓果醬, `pork-floss` 肉鬆, `fish-floss` 魚鬆,
@@ -228,3 +226,12 @@ PR. A later PR will add these words in a NEW language, with aliases.
 | `almonds` | Almonds | 杏仁果 | 杏仁 | https://imec.imeifoods.com.tw/products/fish-and-almonds225g | kept, for the Taigi language PR | KEEP TEMPLATE. FLAG different products: 杏仁 also means apricot kernel (I-Mei 冰糖杏仁茶 uses that sense). 杏仁果 is the clear Taiwan word for almond nuts. Taigi: unsure. |
 | `jujube` | Jujube | 棗子 | 紅棗 | https://imec.imeifoods.com.tw/products/longan-red-date-drink | kept, for the Taigi language PR | NOT A RENAME. FLAG different products: template 棗子 is the fresh Taiwan jujube (Indian jujube); I-Mei 紅棗 is the dried red date, used only as a tea ingredient. Could be a new row (Dried Red Dates). |
 | `ginger` | Ginger | 薑 | 老薑 / 薑母 | https://imec.imeifoods.com.tw/products/imeipremium-fine-ginger-powder | kept, for the Taigi language PR | NOT A RENAME. I-Mei uses 老薑 (細老薑粉) and 薑母 (黑糖薑母片). 薑母 (old ginger) is a Taigi-flavoured word (kiunn-bó), not checked in MOE: unsure. Old ginger is a narrower product than the template 薑. |
+
+### Kept after all (owner, 2026-12-14)
+
+Owner: "keep 運動飲料 because there are compositions essential to human body (similar to 鹽糖, necessary when doing sports). keep 泡麵 because it's very widely used everyday items, even though it's unhealthy. remove the rest."
+
+| id | EN | TW | Why it stays |
+|---|---|---|---|
+| `sports-drink` | Sports Drink | 運動飲料 | salts and sugar the body needs during sports, like 鹽糖 |
+| `instant-noodles` | Instant Noodles | 泡麵 | a very common everyday item, even though it is unhealthy |

@@ -783,9 +783,10 @@ sets no fixed 90-day warning and no new `expirationThreshold`.
 **The 義美 batch and the health rule** (PR #643, 2026-12-14). 41 items named after 義美
 products and 16 healthy everyday items, each with a source
 ([`2026-12-14-imei-name-sources.md`](2026-12-14-imei-name-sources.md)). The owner also
-removed 7 unhealthy items of the first template (donut, castella, pineapple-bun,
-red-bean-bun, frozen-waffles, sports-drink, instant-noodles) and replaced the v1 frozen-name
-rule with the content guideline of design 6.3.1. The template has 175 items after it.
+removed 5 unhealthy items of the first template (donut, castella, pineapple-bun,
+red-bean-bun, frozen-waffles; sports-drink and instant-noodles were removed, then kept by
+the owner) and replaced the v1 frozen-name rule with the content guideline of design 6.3.1.
+The template has 177 items after it.
 
 ## PR T4 — emergency packs (release C or a later web release)
 

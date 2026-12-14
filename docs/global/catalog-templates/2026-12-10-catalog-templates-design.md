@@ -396,11 +396,19 @@ Every new, changed or kept template row follows these rules:
 1. **Everyday items.** An item is something a Taiwanese household really buys.
 2. **Healthier eating.** No item that is high in calories and has no other healthy part:
    pastries, cakes, donuts, candy, sweet breads, sugary drinks that are not Taiwanese
-   traditional drinks, ice cream, instant noodles, deep-fried snacks, and frozen ready meals
-   high in fat. These are fine:
+   traditional drinks, ice cream, deep-fried snacks, and frozen ready meals high in fat.
+   These are fine:
    - seasonings and toppings eaten in small amounts (果醬, 肉鬆, 魚鬆, 海苔酥, 甜辣醬);
    - Taiwanese traditional sweet drinks (桂圓紅棗茶, 杏仁茶, 黑糖薑茶, 仙草茶);
-   - refined staples that households buy every week (饅頭, 包子, 吐司).
+   - refined staples that households buy every week (饅頭, 包子, 吐司);
+   - a sports drink (運動飲料): it gives the salts and sugar the body needs during sports,
+     like 鹽糖;
+   - a very common everyday item even when it is unhealthy (泡麵).
+
+   The owner's words on the last two (2026-12-14): "keep 運動飲料 because there are
+   compositions essential to human body (similar to 鹽糖, necessary when doing sports). keep
+   泡麵 because it's very widely used everyday items, even though it's unhealthy. remove the
+   rest."
 3. **TW names.** The everyday Taiwan word. Prefer 義美's wording when 義美 uses the right
    characters. A Taigi-only word goes to the `taigi` language
    ([Taigi names design](2026-12-14-taigi-names-and-aliases-design.md)). No brand or
