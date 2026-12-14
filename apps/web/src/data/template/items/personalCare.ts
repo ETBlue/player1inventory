@@ -150,4 +150,28 @@ export const personalCareItems: TemplateItem[] = [
     targetUnit: 'package',
     consumeAmount: 0.1,
   },
+  // New in template v2 (2026-12-14, plan PR T1b): generic products named the
+  // way 義美 (I-Mei) names them, with brand and product-line names left out.
+  // Every row has its source page in
+  // docs/global/catalog-templates/2026-12-14-imei-name-sources.md.
+  {
+    key: 'whey-protein',
+    names: { en: 'Whey Protein', tw: '乳清蛋白' },
+    tagKeys: ['room-temperature', 'supplements'],
+    shopping: 'personal-care',
+    packageUnit: 'bag',
+    measurementUnit: 'g',
+    amountPerPackage: 300,
+    targetUnit: 'measurement',
+    consumeAmount: 30,
+  },
+  {
+    key: 'collagen',
+    names: { en: 'Collagen', tw: '膠原蛋白' },
+    tagKeys: ['room-temperature', 'supplements'],
+    shopping: 'personal-care',
+    packageUnit: 'box',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+  },
 ]

@@ -1,5 +1,6 @@
 import { icons } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
+import { templateMatchKey } from '@/lib/templateMatch'
 import {
   BUILT_IN_NUTRIENTS,
   checkLinks,
@@ -42,10 +43,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 27 tags, 125 items and 47 stores', () => {
+  it('has 2 tag types, 27 tags, 186 items and 47 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(27)
-    expect(templateItems).toHaveLength(125)
+    expect(templateItems).toHaveLength(186)
     expect(templateVendors).toHaveLength(47)
   })
 
@@ -96,6 +97,43 @@ describe('template data', () => {
       })
     }
   }
+
+  // Design 6.4: "Add from template" and "Missing names" match a household row
+  // to a template row by `templateMatchKey` of ANY name, in ANY language. Two
+  // items that share a key in any pair of names (EN of one, TW of the other
+  // too) would match one household row to both. Plan PR T1b (義美 names).
+  it('has no two items that share a match key in any of their names', () => {
+    const owners = new Map<string, string>()
+    const shared: string[] = []
+    for (const item of templateItems) {
+      const keys = new Set(
+        NAME_LANGUAGES.map((lang) => templateMatchKey(item.names[lang])),
+      )
+      for (const key of keys) {
+        const owner = owners.get(key)
+        if (owner !== undefined) shared.push(`${key}: ${owner}, ${item.key}`)
+        else owners.set(key, item.key)
+      }
+    }
+    expect(shared).toEqual([])
+  })
+
+  // An item named like a tag, a tag type or a store reads as that row in a
+  // list and a search. Plan PR T1b.
+  it('gives no item the name of a tag, a tag type or a store', () => {
+    const others = new Set(
+      [...templateTagTypes, ...templateTags, ...templateVendors].flatMap(
+        (row) =>
+          NAME_LANGUAGES.map((lang) => templateMatchKey(row.names[lang])),
+      ),
+    )
+    const clashes = templateItems.flatMap((item) =>
+      NAME_LANGUAGES.filter((lang) =>
+        others.has(templateMatchKey(item.names[lang])),
+      ).map((lang) => `${item.key} ${lang}`),
+    )
+    expect(clashes).toEqual([])
+  })
 
   it('names a real tag in every tagKeys entry', () => {
     const tagKeys = new Set(templateTags.map((tag) => tag.key))
