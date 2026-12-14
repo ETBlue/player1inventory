@@ -215,7 +215,7 @@ kinds were not to be mixed at one level.)
 - `className` goes on the heading: the space around it (`pb-2` before a grid, `mb-2` in
   lists of choices), or `text-foreground` inside a muted confirm text.
 - The heading shows its text as written, with no `uppercase`. It can hold a location
-  name ("At my Garage (only this location)"), and a location name shows as stored. A
+  name ("At my Garage only"), and a location name shows as stored. A
   tag type name in a heading goes in its own `<span className="capitalize">`.
 - The same component is used outside item forms too: the tag type groups of the item
   Tags tab (`TagTypeSection`) and the shelf filters page.
@@ -255,7 +255,7 @@ reader must see which one before they change a field.
 | The section's fields apply to | The heading says | Key |
 |---|---|---|
 | every location | "Stock Settings (applies to every location)" / 「庫存設定（套用到所有據點）」 | `common.headingEveryLocation`, with the plain heading as `heading` |
-| one location | "At My Home (only this location)" / 「在My Home（只套用到此據點）」 | `common.headingAtLocation`, with the location name as `location` |
+| one location | "At My Home only" / 「只套用到My Home」 | `common.headingAtLocation`, with the location name as `location` |
 
 - Put the scope in the heading. Do not add a separate description line under it:
   that line says the same thing twice, and a screen reader reads both.
@@ -272,10 +272,10 @@ reader must see which one before they change a field.
 | item page › Info tab | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
 | item page › Stock tab | none: the location pager above the form names the location |
 | Add Item dialog | "Item info (applies to every location)", "Stock Settings (applies to every location)", "Tags (applies to every location)" |
-| quick edit dialog | "At `{location}` (only this location)" over the stock numbers, then the folding "Stock settings (applies to every location)", and inside it the plain (not folding) "Advanced Stock Settings (applies to every location)" |
+| quick edit dialog | "At `{location}` only" over the stock numbers, then the folding "Stock settings (applies to every location)", and inside it the plain (not folding) "Advanced Stock Settings (applies to every location)" |
 | quick edit confirm | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
-| bulk edit dialog | "At `{location}` (only this location)", "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
-| bulk edit confirm | "Changes at `{location}` (only this location)" / 「在`{location}`的變更（只套用到此據點）」, "Changes for every location" / 「在所有據點的變更」 (one group for every setting that applies to every location), then "Items to change" / 「要變更的品項」 (owner text, 2026-12-06) |
+| bulk edit dialog | "At `{location}` only", "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
+| bulk edit confirm | "Changes at `{location}` only" / 「只套用到`{location}`的變更」, "Changes for every location" / 「在所有據點的變更」 (one group for every setting that applies to every location), then "Items to change" / 「要變更的品項」 (owner text, 2026-12-06) |
 
 
 ```tsx
