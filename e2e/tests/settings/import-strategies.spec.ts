@@ -507,3 +507,116 @@ test('user can replace the matching rows and keep everything else', async ({
   // pass's `itemStocks:0` key was free even before the fix.
   expect(names[COLLIDING_ITEM_ID]).toBe(COLLIDING_ITEM_BACKUP_NAME)
 })
+
+test.describe('cart descriptions', () => {
+  // Cloud only. A stored cart must reach `bulkUpsertShoppingCarts`:
+  // `bulkCreateShoppingCarts` skips it. Local mode has no such choice, and
+  // `lib/importData.carts.test.ts` tests it on IndexedDB.
+  test.skip(({ baseURL }) => !isCloud(baseURL), 'cloud only')
+
+  const COSTCO_ID = 'bbbbbbbb-0000-0000-0000-000000000011'
+  const ALDI_ID = 'bbbbbbbb-0000-0000-0000-000000000012'
+
+  type CartLink = { url: string; kind: string | null; title: string | null }
+  type CartText = { description: string | null; links: CartLink[] }
+
+  const textOf = (name: string): CartText => ({
+    description: `${name} branch`,
+    links: [
+      {
+        url: `https://${name.toLowerCase()}.example.com/`,
+        kind: 'website',
+        title: `${name} map`,
+      },
+    ],
+  })
+
+  // Three different texts, so each result below names where it came from
+  const IN_FILE = textOf('File')
+  const STORED_COSTCO = textOf('StoredCostco')
+  const STORED_ALDI = textOf('StoredAldi')
+
+  async function setCartText(
+    request: APIRequestContext,
+    locationId: string,
+    vendorId: string,
+    text: CartText,
+  ) {
+    await makeGql(request)(
+      `mutation ($locationId: ID!, $vendorId: ID!, $description: String, $links: [LinkInput!]) {
+        setCartDescription(locationId: $locationId, vendorId: $vendorId, description: $description, links: $links) { id }
+      }`,
+      { locationId, vendorId, ...text },
+    )
+  }
+
+  /** The text of one cart as the SERVER has it, or undefined for no cart. */
+  async function readCartText(
+    request: APIRequestContext,
+    cartId: string,
+  ): Promise<CartText | undefined> {
+    const { allCarts } = await makeGql(request)<{
+      allCarts: (CartText & { id: string })[]
+    }>(`query { allCarts { id description links { url kind title } } }`)
+    const cart = allCarts.find((row) => row.id === cartId)
+    return cart && { description: cart.description, links: cart.links }
+  }
+
+  test('user can replace with a backup and get its cart descriptions back', async ({
+    page,
+    request,
+    baseURL,
+  }, testInfo) => {
+    // Two page loads, an export and an import, as the tests above
+    test.setTimeout(60000)
+    const settings = new SettingsPage(page)
+
+    // Given two vendors, each with a cart at Home, and a backup of Costco's text
+    const { home } = await seedCloudFixture(request, {
+      ...destination(baseURL),
+      vendors: [
+        { id: COSTCO_ID, name: 'Costco' },
+        { id: ALDI_ID, name: 'Aldi' },
+      ],
+    })
+    const costcoCart = `${home}:${COSTCO_ID}`
+    const aldiCart = `${home}:${ALDI_ID}`
+    await setCartText(request, home, COSTCO_ID, IN_FILE)
+    await setCartText(request, home, ALDI_ID, STORED_ALDI)
+    await settings.navigateTo()
+    const downloadPath = await (await settings.triggerExport()).path()
+    const file = JSON.parse(fs.readFileSync(downloadPath, 'utf-8')) as {
+      shoppingCarts: (Partial<CartText> & { id: string })[]
+    }
+    expect(
+      file.shoppingCarts.find((cart) => cart.id === costcoCart),
+    ).toMatchObject({ description: IN_FILE.description })
+
+    // And Aldi's row is as in a file from before cart descriptions: no keys
+    const aldiRow = file.shoppingCarts.find((cart) => cart.id === aldiCart)
+    if (!aldiRow) throw new Error('The backup has no cart of Aldi')
+    delete aldiRow.description
+    delete aldiRow.links
+    const filePath = testInfo.outputPath('backup.json')
+    fs.writeFileSync(filePath, JSON.stringify(file))
+
+    // And Costco's text is changed after the backup
+    await setCartText(request, home, COSTCO_ID, STORED_COSTCO)
+    expect(await readCartText(request, costcoCart)).toEqual(STORED_COSTCO)
+
+    // When the user imports the file with "Replace matches"
+    await settings.triggerImport(filePath)
+    await expect(
+      settings
+        .getConflictDialog()
+        .getByRole('heading', { name: 'Conflicts detected' }),
+    ).toBeVisible()
+    await settings.chooseConflictStrategy('Replace matches')
+    await settings.waitForImportDone('cloud')
+
+    // Then Costco's cart has the text and links of the file
+    await expect.poll(() => readCartText(request, costcoCart)).toEqual(IN_FILE)
+    // And Aldi's cart, with no text keys in the file, keeps its stored ones
+    expect(await readCartText(request, aldiCart)).toEqual(STORED_ALDI)
+  })
+})
