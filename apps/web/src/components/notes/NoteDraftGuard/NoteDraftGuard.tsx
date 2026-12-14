@@ -8,12 +8,23 @@ import { useLocationSwitchBlocker } from '@/hooks/useActiveLocation'
 // changes, so an inline arrow would do it on every render
 const alwaysBlock = () => true
 
+/**
+ * What the unsaved drafts are: only notes, or also another text (a vendor's
+ * description at a location). It picks the words of the dialog.
+ */
+export type UnsavedDraftKind = 'notes' | 'changes'
+
 export interface NoteDraftGuardProps {
   /**
-   * The names of the locations whose note has an unsaved draft, in the order
+   * The names of the locations with an unsaved draft, in the order
    * the page shows them. Empty: nothing to lose, so nothing is blocked.
    */
   locations: string[]
+  /**
+   * `notes` (default): the dialog speaks of unsaved notes. `changes`: at
+   * least one draft is not a note, so it speaks of unsaved changes.
+   */
+  kind?: UnsavedDraftKind
   /**
    * The page asked to close something that holds the drafts (the notes
    * panel). The dialog opens; `onStay` or `onLeave` answers it. It does
@@ -56,6 +67,7 @@ export interface NoteDraftGuardProps {
  */
 export function NoteDraftGuard({
   locations,
+  kind = 'notes',
   leaveRequested = false,
   onStay,
   onLeave,
@@ -80,17 +92,20 @@ export function NoteDraftGuard({
   useLocationSwitchBlocker(dirty && blockLocationSwitch ? holdSwitch : null)
   const switchAsked = pendingSwitch !== null && dirty
 
+  const onlyNotes = kind === 'notes'
   const description =
     locations.length > 1
-      ? t('notes.unsavedMany', {
+      ? t(onlyNotes ? 'notes.unsavedMany' : 'notes.unsavedChangesMany', {
           locations: locations.join(t('notes.unsavedJoin')),
         })
-      : t('notes.unsavedOne', { location: locations[0] ?? '' })
+      : t(onlyNotes ? 'notes.unsavedOne' : 'notes.unsavedChangesOne', {
+          location: locations[0] ?? '',
+        })
 
   return (
     <UnsavedChangesDialog
       open={blocked || switchAsked || (leaveRequested && dirty)}
-      title={t('notes.unsavedTitle')}
+      title={t(onlyNotes ? 'notes.unsavedTitle' : 'common.unsavedTitle')}
       description={description}
       saveControl={null}
       onCancel={() => {

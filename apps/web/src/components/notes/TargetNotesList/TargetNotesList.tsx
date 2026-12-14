@@ -8,7 +8,10 @@ import {
 } from '@/components/notes/CartDescriptionEditor'
 import { NoteAbout } from '@/components/notes/NoteAbout'
 import { NoteCard } from '@/components/notes/NoteCard'
-import { useUnsavedDrafts } from '@/components/notes/NoteDraftGuard'
+import {
+  type UnsavedDraftKind,
+  useUnsavedDrafts,
+} from '@/components/notes/NoteDraftGuard'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Button } from '@/components/ui/button'
@@ -44,9 +47,10 @@ export interface TargetNotesListProps {
    * The names of the locations with an unsaved draft (the note, or the
    * vendor's description there), each name once, in list order (`[]` for
    * none). The Notes tab passes them to `NoteDraftGuard`, so
-   * leaving the tab asks first (gap G4).
+   * leaving the tab asks first (gap G4). `kind` is `changes` when at least
+   * one draft is a description, else `notes`.
    */
-  onUnsavedChange?: (locations: string[]) => void
+  onUnsavedChange?: (locations: string[], kind: UnsavedDraftKind) => void
 }
 
 /** What one location row shows, so the list knows when nothing shows. */
@@ -102,7 +106,7 @@ export function TargetNotesList({
   )
   const list: Location[] = locations ?? []
   const drafts = useUnsavedDrafts()
-  // One string, so the effect runs only when the set of names changes
+  // One string, so the effect runs only when the names or the kind change
   const unsavedNames = list
     .filter(
       (l) =>
@@ -110,11 +114,20 @@ export function TargetNotesList({
         drafts.keys.includes(cartDraftKey(l.id)),
     )
     .map((l) => l.name)
-  const unsavedSignature = JSON.stringify(unsavedNames)
+  const unsavedKind: UnsavedDraftKind = list.some((l) =>
+    drafts.keys.includes(cartDraftKey(l.id)),
+  )
+    ? 'changes'
+    : 'notes'
+  const unsavedSignature = JSON.stringify([unsavedNames, unsavedKind])
   const onUnsavedChangeRef = useRef(onUnsavedChange)
   onUnsavedChangeRef.current = onUnsavedChange
   useEffect(() => {
-    onUnsavedChangeRef.current?.(JSON.parse(unsavedSignature) as string[])
+    const [names, kind] = JSON.parse(unsavedSignature) as [
+      string[],
+      UnsavedDraftKind,
+    ]
+    onUnsavedChangeRef.current?.(names, kind)
   }, [unsavedSignature])
   const noLocations = !isLoading && locations !== undefined && list.length === 0
   const nothingShown =

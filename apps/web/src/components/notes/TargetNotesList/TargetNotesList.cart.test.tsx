@@ -275,17 +275,17 @@ describe('TargetNotesList: the vendor description at each location', () => {
     await user.click(await screen.findByRole('button', { name: edit('Cabin') }))
     const form = within(await editor('Cabin'))
     await user.type(form.getByLabelText('Description'), '!')
-    expect(onUnsavedChange).toHaveBeenLastCalledWith(['Cabin'])
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(['Cabin'], 'changes')
 
     // When the note draft is closed
     await user.click(card.getByRole('button', { name: 'Cancel' }))
 
     // Then the description draft is still unsaved
-    expect(onUnsavedChange).toHaveBeenLastCalledWith(['Cabin'])
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(['Cabin'], 'changes')
 
     // When it is closed too, nothing is unsaved
     await user.click(form.getByRole('button', { name: /^Cancel/ }))
-    expect(onUnsavedChange).toHaveBeenLastCalledWith([])
+    expect(onUnsavedChange).toHaveBeenLastCalledWith([], 'notes')
   })
 
   it('closing the description draft keeps the note draft unsaved', async () => {
@@ -300,7 +300,7 @@ describe('TargetNotesList: the vendor description at each location', () => {
     await user.type(form.getByLabelText('Description'), '!')
     await user.click(form.getByRole('button', { name: /^Cancel/ }))
 
-    expect(onUnsavedChange).toHaveBeenLastCalledWith(['Cabin'])
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(['Cabin'], 'notes')
     expect(card.getByLabelText('Add a note')).toHaveValue('Buy filters')
   })
 

@@ -1706,6 +1706,8 @@
     "unsavedTitle": "Unsaved note",
     "unsavedOne": "Your note at {{location}} is not saved. If you leave, it is lost.",
     "unsavedMany": "Your notes at {{locations}} are not saved. If you leave, they are lost.",
+    "unsavedChangesOne": "Your changes at {{location}} are not saved. If you leave, they are lost.",
+    "unsavedChangesMany": "Your changes at {{locations}} are not saved. If you leave, they are lost.",
     "unsavedJoin": ", "
   },
   "links": {
