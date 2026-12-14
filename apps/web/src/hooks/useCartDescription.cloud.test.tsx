@@ -1,7 +1,7 @@
 import { MockedProvider } from '@apollo/client/testing/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createCache } from '@/apollo/cloudCache'
 import {
@@ -82,16 +82,23 @@ let writeAnswer: 'ok' | 'tooLong' | 'badLink' = 'ok'
 let allCartsAnswer: 'ok' | 'fails' = 'ok'
 let allCartsReads = 0
 let vendorCartReads = 0
+let seedCache: ((cache: ReturnType<typeof createCache>) => unknown) | null =
+  null
 let lastWriteVars: Record<string, unknown> | undefined
 
 function wrapper({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
+  const [cache] = useState(() => {
+    const fresh = createCache()
+    seedCache?.(fresh)
+    return fresh
+  })
   return (
     <QueryClientProvider client={queryClient}>
       <MockedProvider
-        cache={createCache()}
+        cache={cache}
         mocks={[
           {
             request: { query: AllCartsDocument },
@@ -151,6 +158,7 @@ beforeEach(() => {
   allCartsReads = 0
   vendorCartReads = 0
   lastWriteVars = undefined
+  seedCache = null
 })
 
 afterEach(() => {
@@ -190,6 +198,68 @@ describe('useCartsOfVendor (cloud)', () => {
     expect(result.current.data).toEqual([])
     expect(result.current.isLoading).toBe(false)
     expect(allCartsReads).toBe(0)
+  })
+})
+
+describe('useCartsOfVendor: the answer flag (cloud)', () => {
+  const seed = (cache: ReturnType<typeof createCache>) =>
+    cache.writeQuery({
+      query: AllCartsDocument,
+      data: { allCarts: [wireCart(GARAGE, COSTCO)] },
+    })
+
+  it('is waiting while only saved rows show, though isLoading is false', async () => {
+    // Given saved rows with no description (an app update)
+    seedCache = seed
+    const { result } = renderHook(() => useCartsOfVendor(COSTCO), { wrapper })
+
+    // Then the rows show at once, and the flag says the server is not heard
+    expect(result.current.data).toHaveLength(1)
+    expect(result.current.isLoading).toBe(false)
+    expect(result.current.answer).toBe('waiting')
+
+    // And it is answered together with the server's rows
+    await waitFor(() => expect(result.current.answer).toBe('answered'))
+    expect(result.current.data).toHaveLength(2)
+  })
+
+  it('stays answered during and after a refetch that fails', async () => {
+    const seen: string[] = []
+    const { result } = renderHook(
+      () => {
+        const carts = useCartsOfVendor(COSTCO)
+        seen.push(carts.answer)
+        return { carts, write: useSetCartDescription() }
+      },
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.carts.answer).toBe('answered'))
+    allCartsAnswer = 'fails'
+    seen.length = 0
+
+    // When a save reads the carts again and that read fails
+    await act(async () => {
+      await result.current.write.mutateAsync({
+        locationId: HOME,
+        vendorId: COSTCO,
+        description: 'Main street',
+      })
+    })
+
+    // Then Edit does not go away: the flag never left `answered`
+    expect(allCartsReads).toBe(2)
+    expect(new Set(seen)).toEqual(new Set(['answered']))
+  })
+
+  it('is failed when the first read failed, also with saved rows', async () => {
+    seedCache = seed
+    allCartsReads = 1
+    allCartsAnswer = 'fails'
+    const { result } = renderHook(() => useCartsOfVendor(COSTCO), { wrapper })
+
+    await waitFor(() => expect(result.current.answer).toBe('failed'))
+    expect(result.current.data).toHaveLength(1)
+    expect(result.current.isError).toBe(false)
   })
 })
 

@@ -1,6 +1,7 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors'
 import { useApolloClient } from '@apollo/client/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useRefetchAfterWrite } from '@/apollo/refetchAfterWrite'
 import {
   abandonCart,
@@ -659,6 +660,17 @@ export function useAllActiveCarts() {
  * Cloud reads `AllCarts`, the same query as `useAllActiveCarts`, so Apollo
  * serves it from one cache entry. Local keys its read under `['cart', ...]`,
  * which every cart writer invalidates.
+ *
+ * `answer` says whether `data` can be trusted as the base of an edit:
+ *
+ * | `answer` | Cloud | Local |
+ * |---|---|---|
+ * | `waiting` | no answer from the server yet. `data` may hold saved cache rows | Dexie has not answered |
+ * | `answered` | the server answered at least once since this mount | Dexie answered |
+ * | `failed` | the first read failed. `data` may hold saved cache rows | the read failed |
+ *
+ * After an app update the saved cache can say "no description" for a cart that
+ * has one (`apollo/cloudCache.ts`). So offer no edit before `answered`.
  */
 export function useCartsOfVendor(vendorId: string | undefined) {
   const { mode } = useDataMode()
@@ -677,8 +689,28 @@ export function useCartsOfVendor(vendorId: string | undefined) {
     fetchPolicy: 'cache-and-network',
   })
 
+  // True from the first answer of the server in this mount, and it stays true:
+  // a later refetch (a live update, a save) or a failed refetch does not take
+  // the answer back. `isLoading` cannot say this: it is `false` as soon as
+  // saved cache rows show, while the network answer is still open.
+  const [cloudAnswered, setCloudAnswered] = useState(false)
+  if (
+    isCloud &&
+    !cloudAnswered &&
+    !!cloud.data &&
+    !cloud.loading &&
+    !cloud.error
+  ) {
+    setCloudAnswered(true)
+  }
+
   if (isCloud) {
     return {
+      answer: cloudAnswered
+        ? ('answered' as const)
+        : cloud.error && !cloud.loading
+          ? ('failed' as const)
+          : ('waiting' as const),
       data:
         cloud.data?.allCarts
           ?.filter((c) => parseCartId(c.id).vendorId === vendorId)
@@ -691,6 +723,12 @@ export function useCartsOfVendor(vendorId: string | undefined) {
   }
 
   return {
+    answer:
+      local.data !== undefined
+        ? ('answered' as const)
+        : local.isError
+          ? ('failed' as const)
+          : ('waiting' as const),
     data: local.data ?? [],
     // A disabled query (no vendor id) is pending forever: it is not loading.
     isLoading: !!vendorId && (local.isPending ?? false),

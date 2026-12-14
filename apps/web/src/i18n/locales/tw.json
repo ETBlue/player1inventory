@@ -711,7 +711,12 @@
       "heading": "{{name}}的便條",
       "none": "還沒有任何據點有給<name>{{name}}</name>的便條。",
       "noLocations": "便條屬於據點。你可以看你有角色的據點的便條。",
-      "loadError": "{{location}}的便條載入失敗。"
+      "loadError": "{{location}}的便條載入失敗。",
+      "cartDescription": "{{vendor}}在{{location}}的說明",
+      "addCartDescription": "新增說明",
+      "addCartDescriptionFor": "新增說明：{{vendor}}在{{location}}",
+      "editCartDescription": "編輯{{vendor}}在{{location}}的說明",
+      "cartLoadError": "{{vendor}}在{{location}}的說明載入失敗。"
     },
     "title": "設定",
     "household": {

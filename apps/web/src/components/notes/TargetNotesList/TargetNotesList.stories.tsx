@@ -6,7 +6,10 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
+  AllCartsDocument,
+  type AllCartsQuery,
   GetLocationsDocument,
+  type HouseholdRole,
   LocationNotesDocument,
   type LocationNotesQuery,
   type LocationRole,
@@ -18,12 +21,13 @@ import {
   ROLE_STORY_LOCATION,
 } from '@/test/cloudRoleStory'
 import { hoursAgo } from '@/test/noteFixtures'
+import { cartIdFor } from '@/types'
 import { TargetNotesList, type TargetNotesListProps } from '.'
 
 // The Notes tab of a vendor, shelf or recipe Settings page (notes
 // descriptions plan PR A, task A.1), in cloud mode. The roles come through
-// `GetLocations` (`myRole`) and the notes through `LocationNotes`, the way
-// the app reads them. Demo data only.
+// `GetLocations` (`myRole`), the notes through `LocationNotes` and the cart
+// descriptions (a vendor only) through `AllCarts`, the way the app reads them. Demo data only.
 
 const meta = {
   title: 'Components/Notes/TargetNotesList',
@@ -65,12 +69,38 @@ function wireNote(
   }
 }
 
+type WireCart = AllCartsQuery['allCarts'][number]
+
+function wireCart(
+  locationId: string,
+  vendorId: string,
+  description: string | null,
+  links: WireCart['links'] = [],
+): WireCart {
+  return {
+    __typename: 'Cart',
+    id: cartIdFor(locationId, vendorId),
+    lastPurchasedAt: null,
+    description,
+    links,
+  }
+}
+
+const MAP_LINK: WireCart['links'][number] = {
+  __typename: 'Link',
+  url: 'https://maps.example.com/costco-kitchen',
+  kind: 'website',
+  title: 'Map',
+}
+
 function mocks(
   roles: [id: string, name: string, role: LocationRole][],
   notes: WireNote[],
+  carts: WireCart[] = [],
+  householdRole: HouseholdRole = 'manager',
 ): NonNullable<MockedProviderProps['mocks']> {
   return [
-    ...cloudRoleBaseMocks('manager').filter(
+    ...cloudRoleBaseMocks(householdRole).filter(
       (m) => m.request.query !== GetLocationsDocument,
     ),
     {
@@ -92,6 +122,11 @@ function mocks(
           })),
         },
       },
+    },
+    {
+      request: { query: AllCartsDocument },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: { data: { allCarts: carts } },
     },
     ...roles.map(([id]) => ({
       request: { query: LocationNotesDocument, variables: { locationId: id } },
@@ -155,6 +190,42 @@ export const VendorParticipantAndViewer: Story = {
   ),
 }
 
+/**
+ * An organizer at both locations. The Kitchen has a description and a map
+ * link; the Cabin has none, so it offers Add a description.
+ */
+export const VendorCartDescriptions: Story = {
+  args: { target: { kind: 'vendor', id: 'v-costco' }, name: 'Costco' },
+  render: (args) => (
+    <Tab
+      {...args}
+      mocks={mocks(
+        [
+          [KITCHEN, 'Kitchen', 'organizer'],
+          [CABIN, 'the Cabin', 'organizer'],
+        ],
+        [
+          wireNote(
+            KITCHEN,
+            'VENDOR',
+            'v-costco',
+            'Bring the big bags.',
+            'Ana',
+            3,
+          ),
+        ],
+        [
+          wireCart(KITCHEN, 'v-costco', 'The Neihu branch. Park on level 2.', [
+            MAP_LINK,
+          ]),
+          wireCart(CABIN, 'v-costco', null),
+          wireCart(CABIN, 'v-other', 'Not this vendor.'),
+        ],
+      )}
+    />
+  ),
+}
+
 /** A shelf: the Kitchen has no note yet, so a participant gets Add a note. */
 export const ShelfAddANote: Story = {
   args: { target: { kind: 'shelf', id: 's-top' }, name: 'top shelf' },
@@ -194,11 +265,17 @@ export const RecipeViewer: Story = {
   ),
 }
 
-/** A viewer everywhere, and no note: the empty line. */
+/**
+ * A household member who is a viewer, with no note and no description: the
+ * empty line. (A manager would get Add a description.)
+ */
 export const NoNote: Story = {
   args: { target: { kind: 'vendor', id: 'v-costco' }, name: 'Costco' },
   render: (args) => (
-    <Tab {...args} mocks={mocks([[KITCHEN, 'Kitchen', 'viewer']], [])} />
+    <Tab
+      {...args}
+      mocks={mocks([[KITCHEN, 'Kitchen', 'viewer']], [], [], 'member')}
+    />
   ),
 }
 

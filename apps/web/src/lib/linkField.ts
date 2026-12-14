@@ -24,6 +24,7 @@
 import {
   checkLinks,
   isLinkUrl,
+  LINK_KIND_REQUIRED,
   LINK_KINDS,
   LINK_TITLE_MAX_LENGTH,
   type Link,
@@ -33,11 +34,20 @@ import {
   textLength,
 } from '@/types'
 
-export type LinkFieldEntity = Extract<LinkEntity, 'item' | 'vendor'>
+export type LinkFieldEntity = Extract<LinkEntity, 'item' | 'vendor' | 'cart'>
+
+/**
+ * True for the entities that use the vendor kinds (Website, Online shop, Store
+ * list): a vendor and a cart (one vendor at one location). Their links must
+ * store a kind. An item link may have none: it is read from the address.
+ */
+export function hasVendorKinds(entity: LinkFieldEntity): boolean {
+  return LINK_KIND_REQUIRED[entity]
+}
 
 /** True for a link the form cannot edit: shown under "Other links" and kept. */
 export function isOtherLink(link: Link, entity: LinkFieldEntity): boolean {
-  if (link.kind === undefined) return entity === 'vendor'
+  if (link.kind === undefined) return hasVendorKinds(entity)
   return !LINK_KINDS[entity].includes(link.kind)
 }
 
@@ -100,7 +110,7 @@ export function isCustomLink(link: Link): boolean {
 export function linkKindChoice(link: Link, entity: LinkFieldEntity): string {
   if (isCustomLink(link)) return CUSTOM_LINK_KIND
   if (link.kind !== undefined) return link.kind
-  if (entity === 'vendor') return ''
+  if (hasVendorKinds(entity)) return ''
   const url = link.url.trim()
   return isLinkUrl(url) ? linkKindOf(url) : ''
 }

@@ -108,9 +108,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   // Notes descriptions plan PR A: each Notes tab row names its location
   'components/notes/TargetNotesList/TargetNotesList.tsx': {
-    name: 3,
+    name: 2,
     reason:
-      'location.name, three times (the card heading, the load error, and the unsaved note dialog, gap G4): a location name, shown as stored (no names map)',
+      'location.name, twice (the texts of one row, and the unsaved note dialog, gap G4): a location name, shown as stored (no names map)',
   },
   // Follow-ups after #570: a note heading names its location
   'components/notes/NoteHeading/NoteHeading.tsx': {

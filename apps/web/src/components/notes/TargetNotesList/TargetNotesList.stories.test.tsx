@@ -14,6 +14,7 @@ vi.mock(
 
 const {
   VendorParticipantAndViewer,
+  VendorCartDescriptions,
   ShelfAddANote,
   RecipeViewer,
   NoNote,
@@ -40,6 +41,25 @@ describe('TargetNotesList stories smoke tests', () => {
     ).toBeNull()
     expect(
       screen.getByText('You can read this note, but not change it.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Not this vendor.')).toBeNull()
+  })
+
+  it('VendorCartDescriptions shows Edit at the Kitchen and Add a description at the Cabin', async () => {
+    onTestFinished(cloudRoleStorySetup())
+    render(<VendorCartDescriptions />)
+    expect(
+      await screen.findByRole('button', {
+        name: 'Edit the description of Costco at Kitchen',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('The Neihu branch. Park on level 2.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Add a description of Costco at the Cabin',
+      }),
     ).toBeInTheDocument()
     expect(screen.queryByText('Not this vendor.')).toBeNull()
   })

@@ -1,7 +1,11 @@
 import { ExternalLink } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isOtherLink, type LinkFieldEntity } from '@/lib/linkField'
+import {
+  hasVendorKinds,
+  isOtherLink,
+  type LinkFieldEntity,
+} from '@/lib/linkField'
 import { isLinkUrl, type Link, linkLabel, normalizeText } from '@/types'
 
 interface LinkListProps {
@@ -47,7 +51,7 @@ export function LinkList({
             ? title.replace(/\s+/g, ' ')
             : isOtherLink(link, entity)
               ? t('links.kinds.other')
-              : entity === 'vendor'
+              : hasVendorKinds(entity)
                 ? t(`links.kinds.${link.kind}`)
                 : linkLabel(link)
         return (
