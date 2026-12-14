@@ -393,7 +393,7 @@ src/
 ## Features
 
 > Feature documentation lives in sub-directory CLAUDE.md files co-located with the routes:
-> - `apps/web/src/routes/CLAUDE.md` — active-location scoping, filter pipeline, shopping, cooking, location notes (full text: `docs/global/code-reference/routes-*.md`)
+> - `apps/web/src/routes/CLAUDE.md` — active-location scoping, filter pipeline, shopping, cooking, location notes (full text of this file and the next two: `docs/global/code-reference/routes-*.md`)
 > - `apps/web/src/routes/items/CLAUDE.md` — item form, Stock-tab location pager, manual quantity input
 > - `apps/web/src/routes/settings/CLAUDE.md` — settings layout (`/settings`, `/settings/household`), the global Items tabs, cascade deletion
 > - `apps/web/src/routes/settings/household/locations/CLAUDE.md` — location management
