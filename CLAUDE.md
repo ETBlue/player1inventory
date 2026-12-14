@@ -393,7 +393,7 @@ src/
 ## Features
 
 > Feature documentation lives in sub-directory CLAUDE.md files co-located with the routes:
-> - `apps/web/src/routes/CLAUDE.md` — active-location scoping, filter pipeline, shopping, cooking, location notes
+> - `apps/web/src/routes/CLAUDE.md` — active-location scoping, filter pipeline, shopping, cooking, location notes (full text: `docs/global/code-reference/routes-*.md`)
 > - `apps/web/src/routes/items/CLAUDE.md` — item form, Stock-tab location pager, manual quantity input
 > - `apps/web/src/routes/settings/CLAUDE.md` — settings layout (`/settings`, `/settings/household`), the global Items tabs, cascade deletion
 > - `apps/web/src/routes/settings/household/locations/CLAUDE.md` — location management
@@ -1021,10 +1021,9 @@ caught across the unified-item-search PRs; see the test discipline history doc.)
 - **axe-playwright (`e2e/tests/a11y.spec.ts`):** runtime checks at WCAG AA (`wcag2a`,
   `wcag2aa`, `wcag21aa`, `wcag22aa`). Light pages, detail pages, dark mode (set through
   `page.addInitScript(() => localStorage.setItem('theme-preference', 'dark'))`), a mobile
-  viewport (390×844) and the offline banner. Measured 2026-10-31 with `--list`: **70 in
-  `pwa`; the same file collects 70 under `local` but runs 68**, because the 2
-  `offline banner a11y` tests run only in `pwa` (a describe-level `test.skip`; a body-level
-  skip runs too late for the top-level `beforeEach`). Run it by path:
+  viewport (390×844) and the offline banner. The 2 `offline banner a11y` tests run only in
+  `pwa` (a describe-level `test.skip`; a body-level skip runs too late for the top-level
+  `beforeEach`). Run it by path:
   `pnpm test:e2e a11y.spec.ts`.
 - When adding a new page/route, add a corresponding test to `e2e/tests/a11y.spec.ts` for both light and dark mode.
 - The rule set lives in `WCAG_AA_TAGS` in `e2e/helpers/axe.ts`. It feeds `AXE_RUN_OPTIONS`
