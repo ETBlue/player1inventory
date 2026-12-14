@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Link } from '@/types'
@@ -44,6 +44,18 @@ function setup({
     stored: (text: string | undefined, list: Link[]) =>
       view.rerender(ui(text, list)),
   }
+}
+
+/** The next save stays open until the returned function ends it. */
+function holdSave(onSave: ReturnType<typeof setup>['onSave']) {
+  let end = (_saved: boolean) => {}
+  onSave.mockImplementationOnce(
+    () =>
+      new Promise<boolean>((resolve) => {
+        end = resolve
+      }),
+  )
+  return (saved: boolean) => act(async () => end(saved))
 }
 
 const text = () => screen.getByLabelText('Description')
@@ -150,6 +162,70 @@ describe('CartDescriptionEditor', () => {
     await waitFor(() => expect(save()).toBeEnabled())
     expect(onClose).not.toHaveBeenCalled()
     expect(text()).toHaveValue('Main street!')
+  })
+
+  it('user keeps the text typed while a save runs, and a second save sends it', async () => {
+    // Given a save that is still running
+    const { user, onSave, onClose, onDirtyChange } = setup()
+    const finish = holdSave(onSave)
+    await user.type(text(), ' 1')
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    expect(onSave).toHaveBeenCalledTimes(1)
+
+    // When the user types more, and then the save ends
+    await user.type(text(), ', level 2')
+    await finish(true)
+
+    // Then the editor stays open with the newer text, still unsaved
+    await waitFor(() => expect(save()).toBeEnabled())
+    expect(onClose).not.toHaveBeenCalled()
+    expect(text()).toHaveValue('Main street 1, level 2')
+    expect(text()).toHaveFocus()
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+
+    // And a second save sends it, then the editor closes
+    await user.click(save())
+    expect(onSave.mock.calls).toEqual([
+      [{ description: 'Main street 1' }],
+      [{ description: 'Main street 1, level 2' }],
+    ])
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  it('user who changes a link while the text is saved sends only the links next', async () => {
+    // Given a running save of the text
+    const { user, onSave, onClose, onDirtyChange } = setup()
+    const finish = holdSave(onSave)
+    await user.type(text(), '!')
+    await user.click(save())
+    const url = screen.getByRole('textbox', { name: 'URL of link 1' })
+    await user.type(url, '/b')
+    await finish(true)
+    await waitFor(() => expect(save()).toBeEnabled())
+
+    // Then taking the link change back leaves nothing unsaved: the draft is
+    // compared with the saved text, not with the text at the start
+    await user.type(url, '{Backspace}{Backspace}')
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+
+    // And a new link change is saved alone
+    await user.type(url, '/c')
+    await user.click(save())
+    expect(onSave.mock.calls).toEqual([
+      [{ description: 'Main street!' }],
+      [{ links: [{ ...MAP, url: `${MAP.url}/c` }] }],
+    ])
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  it('the editor closes when only a space was typed while the save ran', async () => {
+    const { user, onSave, onClose } = setup()
+    const finish = holdSave(onSave)
+    await user.type(text(), '!')
+    await user.click(save())
+    await user.type(text(), ' ')
+    await finish(true)
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })
 
   it('a change of the stored values does not reset the draft, nor what is sent', async () => {
