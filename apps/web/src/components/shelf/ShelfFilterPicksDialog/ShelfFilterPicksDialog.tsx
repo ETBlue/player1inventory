@@ -5,6 +5,7 @@ import {
   ItemSettingsChangeLines,
   ItemSettingsChangeTables,
 } from '@/components/item/ItemSettingsChangeSummary'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -100,7 +101,10 @@ export function ShelfFilterPicksDialog({
 
   // Local picks: one entry per axis key (only unmet axes ever get a value).
   const [picks, setPicks] = useState<Record<string, string | undefined>>({})
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  // The form lock: from the press of Add until the save settles, the picks,
+  // the location table, Cancel, the close button and Escape are locked
+  // (design guide, *Patterns › Forms*, *While a save runs*)
+  const lock = useFormLock()
   const [error, setError] = useState<string | undefined>(undefined)
   // The Target and Refill typed in the location table. `null` until the plan
   // is first built; then the suggested values (`editsFromPlan`).
@@ -167,7 +171,6 @@ export function ShelfFilterPicksDialog({
     setEdits(null)
     setSeededFrom(null)
     setError(undefined)
-    setIsSubmitting(false)
   }, [open, axisSignature])
 
   const openAxes = axes.filter((axis) => axis.metBy === undefined)
@@ -219,9 +222,12 @@ export function ShelfFilterPicksDialog({
     onOpenChange(false)
   }
 
-  const handleConfirm = async () => {
-    if (!canConfirm || isSubmitting) return
-    setIsSubmitting(true)
+  // A second press while the lock runs is refused. The body catches a
+  // refusal itself, so `run` never rejects.
+  const handleConfirm = () => lock.run(confirm)
+
+  const confirm = async () => {
+    if (!canConfirm) return
     setError(undefined)
 
     const filterPicks: FilterPicks = {
@@ -251,204 +257,210 @@ export function ShelfFilterPicksDialog({
 
     try {
       await onConfirm(filterPicks, marksNotConsumable ? shownEdits : {})
-      setIsSubmitting(false)
       onOpenChange(false)
     } catch {
-      setIsSubmitting(false)
       setError(t('items.searchTail.filterPicks.error'))
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {t('items.searchTail.filterPicks.title', {
-              name: itemName,
-              shelf: shelfName,
-            })}
-          </DialogTitle>
-        </DialogHeader>
-        <DialogMain className="space-y-4">
-          {axes.map((axis) => {
-            const labelId = `${idPrefix}-${axis.key}-label`
-            const axisLabel =
-              axis.kind === 'tag'
-                ? axis.typeName
-                : axis.kind === 'vendor'
-                  ? t('items.searchTail.filterPicks.vendorAxis')
-                  : axis.kind === 'consumable'
-                    ? t('items.searchTail.filterPicks.consumableAxis')
-                    : t('items.searchTail.filterPicks.recipeAxis')
+    <FormLockProvider lock={lock}>
+      <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t('items.searchTail.filterPicks.title', {
+                name: itemName,
+                shelf: shelfName,
+              })}
+            </DialogTitle>
+          </DialogHeader>
+          <DialogMain className="space-y-4">
+            {axes.map((axis) => {
+              const labelId = `${idPrefix}-${axis.key}-label`
+              const axisLabel =
+                axis.kind === 'tag'
+                  ? axis.typeName
+                  : axis.kind === 'vendor'
+                    ? t('items.searchTail.filterPicks.vendorAxis')
+                    : axis.kind === 'consumable'
+                      ? t('items.searchTail.filterPicks.consumableAxis')
+                      : t('items.searchTail.filterPicks.recipeAxis')
 
-            // Hoisted above the metBy early return so the met line below gets
-            // the same name-casing treatment as the open-axis options: tags
-            // and recipes render title-case per the project's Name Display
-            // Convention, vendors render as-stored. The Consumable texts are
-            // sentences, so they keep their own casing too.
-            const nameClassName =
-              axis.kind === 'tag' || axis.kind === 'recipe'
-                ? 'capitalize'
-                : 'normal-case'
+              // Hoisted above the metBy early return so the met line below gets
+              // the same name-casing treatment as the open-axis options: tags
+              // and recipes render title-case per the project's Name Display
+              // Convention, vendors render as-stored. The Consumable texts are
+              // sentences, so they keep their own casing too.
+              const nameClassName =
+                axis.kind === 'tag' || axis.kind === 'recipe'
+                  ? 'capitalize'
+                  : 'normal-case'
 
-            // A Consumable option has no name of its own (`''`): its text is
-            // translated here. The met line names the value, the radio the
-            // action.
-            const metName = (option: FilterAxis['options'][number]) =>
-              axis.kind === 'consumable'
-                ? t(
-                    option.id === 'consumable'
-                      ? 'itemFilters.consumable.consumable'
-                      : 'itemFilters.consumable.notConsumable',
-                  )
-                : option.name
-            const optionName = (option: FilterAxis['options'][number]) =>
-              axis.kind === 'consumable'
-                ? t(
-                    option.id === 'consumable'
-                      ? 'items.searchTail.filterPicks.markConsumable'
-                      : 'items.searchTail.filterPicks.markNotConsumable',
-                  )
-                : option.name
+              // A Consumable option has no name of its own (`''`): its text is
+              // translated here. The met line names the value, the radio the
+              // action.
+              const metName = (option: FilterAxis['options'][number]) =>
+                axis.kind === 'consumable'
+                  ? t(
+                      option.id === 'consumable'
+                        ? 'itemFilters.consumable.consumable'
+                        : 'itemFilters.consumable.notConsumable',
+                    )
+                  : option.name
+              const optionName = (option: FilterAxis['options'][number]) =>
+                axis.kind === 'consumable'
+                  ? t(
+                      option.id === 'consumable'
+                        ? 'items.searchTail.filterPicks.markConsumable'
+                        : 'items.searchTail.filterPicks.markNotConsumable',
+                    )
+                  : option.name
 
-            if (axis.metBy !== undefined) {
-              const metOption = axis.options.find((o) => o.id === axis.metBy)
+              if (axis.metBy !== undefined) {
+                const metOption = axis.options.find((o) => o.id === axis.metBy)
+                return (
+                  <div key={axis.key} className="space-y-2">
+                    <Label id={labelId}>{axisLabel}</Label>
+                    <p
+                      className={`flex items-center gap-1.5 text-sm text-foreground-muted ${nameClassName}`}
+                    >
+                      {/* Decorative — the visible text already carries the
+                        "already satisfied" meaning via "Already set:". */}
+                      <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                      {t('items.searchTail.filterPicks.met', {
+                        name: metOption ? metName(metOption) : '',
+                      })}
+                    </p>
+                  </div>
+                )
+              }
+
+              // The summary under "Mark as not consumable", named by its radio.
+              const summaryId = `${idPrefix}-${axis.key}-summary`
+              const showSummary =
+                axis.kind === 'consumable' && marksNotConsumable
+              // A plan with no recipe and no stock row to convert has nothing
+              // to say: no `<p>`, and the radio names nothing (B.6 review)
+              const summaryIsEmpty =
+                !!plan &&
+                plan.removedFromRecipes === 0 &&
+                plan.conversions.length === 0
+              const describesSummary = showSummary && !summaryIsEmpty
+
               return (
                 <div key={axis.key} className="space-y-2">
                   <Label id={labelId}>{axisLabel}</Label>
-                  <p
-                    className={`flex items-center gap-1.5 text-sm text-foreground-muted ${nameClassName}`}
+                  <RadioGroup
+                    aria-labelledby={labelId}
+                    value={picks[axis.key] ?? ''}
+                    onValueChange={(value) =>
+                      setPicks((prev) => ({ ...prev, [axis.key]: value }))
+                    }
                   >
-                    {/* Decorative — the visible text already carries the
-                        "already satisfied" meaning via "Already set:". */}
-                    <Check aria-hidden="true" className="size-3.5 shrink-0" />
-                    {t('items.searchTail.filterPicks.met', {
-                      name: metOption ? metName(metOption) : '',
-                    })}
-                  </p>
-                </div>
-              )
-            }
-
-            // The summary under "Mark as not consumable", named by its radio.
-            const summaryId = `${idPrefix}-${axis.key}-summary`
-            const showSummary = axis.kind === 'consumable' && marksNotConsumable
-            // A plan with no recipe and no stock row to convert has nothing
-            // to say: no `<p>`, and the radio names nothing (B.6 review)
-            const summaryIsEmpty =
-              !!plan &&
-              plan.removedFromRecipes === 0 &&
-              plan.conversions.length === 0
-            const describesSummary = showSummary && !summaryIsEmpty
-
-            return (
-              <div key={axis.key} className="space-y-2">
-                <Label id={labelId}>{axisLabel}</Label>
-                <RadioGroup
-                  aria-labelledby={labelId}
-                  value={picks[axis.key] ?? ''}
-                  onValueChange={(value) =>
-                    setPicks((prev) => ({ ...prev, [axis.key]: value }))
-                  }
-                >
-                  {axis.options.map((option) => {
-                    const optionId = `${idPrefix}-${axis.key}-${option.id}`
-                    return (
-                      // A child tag is indented under the tag the rule names,
-                      // 24px per level: the radio (16px) plus the gap (8px), so
-                      // a child's radio sits under its parent's name.
-                      <div
-                        key={option.id}
-                        className="flex items-center gap-2"
-                        style={
-                          option.depth > 0
-                            ? { marginLeft: option.depth * 24 }
-                            : undefined
-                        }
-                      >
-                        <RadioGroupItem
-                          value={option.id}
-                          id={optionId}
-                          {...(describesSummary
-                            ? { 'aria-describedby': summaryId }
-                            : {})}
-                        />
-                        <Label
-                          htmlFor={optionId}
-                          className={`font-normal cursor-pointer ${nameClassName}`}
+                    {axis.options.map((option) => {
+                      const optionId = `${idPrefix}-${axis.key}-${option.id}`
+                      return (
+                        // A child tag is indented under the tag the rule names,
+                        // 24px per level: the radio (16px) plus the gap (8px), so
+                        // a child's radio sits under its parent's name.
+                        <div
+                          key={option.id}
+                          className="flex items-center gap-2"
+                          style={
+                            option.depth > 0
+                              ? { marginLeft: option.depth * 24 }
+                              : undefined
+                          }
                         >
-                          {optionName(option)}
-                        </Label>
-                      </div>
-                    )
-                  })}
-                </RadioGroup>
-                {showSummary &&
-                  (plan ? (
-                    summaryIsEmpty ? null : (
-                      <>
-                        {/* Spans in a <p>: the markup
+                          <RadioGroupItem
+                            value={option.id}
+                            id={optionId}
+                            {...(describesSummary
+                              ? { 'aria-describedby': summaryId }
+                              : {})}
+                          />
+                          <Label
+                            htmlFor={optionId}
+                            className={`font-normal cursor-pointer ${nameClassName}`}
+                          >
+                            {optionName(option)}
+                          </Label>
+                        </div>
+                      )
+                    })}
+                  </RadioGroup>
+                  {showSummary &&
+                    (plan ? (
+                      summaryIsEmpty ? null : (
+                        <>
+                          {/* Spans in a <p>: the markup
                           `ItemSettingsChangeLines` was written for (it sits
                           inside an AlertDialogDescription elsewhere). */}
-                        <p
-                          id={summaryId}
-                          className="text-sm text-foreground-muted"
-                        >
-                          <ItemSettingsChangeLines
+                          <p
+                            id={summaryId}
+                            className="text-sm text-foreground-muted"
+                          >
+                            <ItemSettingsChangeLines
+                              plan={plan}
+                              fromConsumeAmount={0}
+                              toConsumeAmount={0}
+                              switchedToUnit={switchedToUnit}
+                            />
+                          </p>
+                          <ItemSettingsChangeTables
                             plan={plan}
-                            fromConsumeAmount={0}
-                            toConsumeAmount={0}
-                            switchedToUnit={switchedToUnit}
+                            edits={shownEdits}
+                            onEditsChange={setEdits}
+                            errors={editState?.errors ?? {}}
+                            lockedLocationIds={
+                              editState?.lockedLocationIds ?? []
+                            }
+                            {...(editState?.lockedReason
+                              ? {
+                                  lockedNoteKey:
+                                    CONVERSION_LOCK_NOTE_KEY[
+                                      editState.lockedReason
+                                    ],
+                                }
+                              : {})}
                           />
-                        </p>
-                        <ItemSettingsChangeTables
-                          plan={plan}
-                          edits={shownEdits}
-                          onEditsChange={setEdits}
-                          errors={editState?.errors ?? {}}
-                          lockedLocationIds={editState?.lockedLocationIds ?? []}
-                          {...(editState?.lockedReason
-                            ? {
-                                lockedNoteKey:
-                                  CONVERSION_LOCK_NOTE_KEY[
-                                    editState.lockedReason
-                                  ],
-                              }
-                            : {})}
-                        />
-                      </>
-                    )
-                  ) : (
-                    <p id={summaryId} className="text-sm text-foreground-muted">
-                      {consumablePlan === 'failed'
-                        ? t('items.detail.readsFailed')
-                        : t('common.loadingData')}
-                    </p>
-                  ))}
-              </div>
-            )
-          })}
+                        </>
+                      )
+                    ) : (
+                      <p
+                        id={summaryId}
+                        className="text-sm text-foreground-muted"
+                      >
+                        {consumablePlan === 'failed'
+                          ? t('items.detail.readsFailed')
+                          : t('common.loadingData')}
+                      </p>
+                    ))}
+                </div>
+              )
+            })}
 
-          {error && (
-            <p role="alert" className="text-sm text-status-error-foreground">
-              {error}
-            </p>
-          )}
-        </DialogMain>
-        <DialogFooter>
-          <Button variant="neutral-outline" onClick={handleClose}>
-            {t('items.searchTail.filterPicks.cancel')}
-          </Button>
-          <Button
-            onClick={handleConfirm}
-            disabled={!canConfirm || isSubmitting}
-            isLoading={isSubmitting}
-          >
-            {t('items.searchTail.filterPicks.confirm')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            {error && (
+              <p role="alert" className="text-sm text-status-error-foreground">
+                {error}
+              </p>
+            )}
+          </DialogMain>
+          <DialogFooter>
+            <Button variant="neutral-outline" onClick={handleClose}>
+              {t('items.searchTail.filterPicks.cancel')}
+            </Button>
+            <Button
+              onClick={handleConfirm}
+              disabled={!canConfirm || lock.locked}
+              isLoading={lock.locked}
+            >
+              {t('items.searchTail.filterPicks.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </FormLockProvider>
   )
 }
