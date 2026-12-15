@@ -203,7 +203,7 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
   sets `heading` (`notes.cartAboutHeading`), so `NoteAbout` does not put the name into "About
   {name}": TW Mandarin reads "關於在My Home的Costco購物車" (owner, 2026-12-15, round 3; the notes keep "在My Home的Costco購物車便條"). ONE key, `notes.cartAboutHeading`, is the title in the panel, the tab's read-only block, the Add row and the editor (`settings.notes.cartDescription` was removed). `placeName` (`notes.cartAbout`) names only the link list.
 - **i18n.** `notes.cartAbout`, `notes.cartAboutHeading`, `addCartDescription`,
-  `addCartDescriptionFor` (the name of the Add button), `editCartDescription`, `cartLoadError`,
+  `addCartDescriptionFor` (the name of the Add button), `saveCartDescription` and `cancelCartDescription` (the names of Save and Cancel; the visible word comes first), `editCartDescription`, `cartLoadError`,
   `linkAddressMissing`, and the two `notes.unsavedChanges*` keys, in EN and TW.
 - **Known gaps** (design section 9):
   - Two people edit one description: the second save replaces the first, with no warning.

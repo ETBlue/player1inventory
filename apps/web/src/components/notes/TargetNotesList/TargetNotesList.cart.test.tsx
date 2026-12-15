@@ -508,13 +508,13 @@ describe('TargetNotesList: the vendor description at each location', () => {
       ).toBeInTheDocument()
       expect(
         screen.getByRole('button', {
-          name: '新增說明：關於在Home的Acme購物車',
+          name: '新增說明：在Home的Acme購物車說明',
         }),
       ).toHaveTextContent('新增說明')
 
       // When the user edits the Cabin description, the editor has the same name
       await user.click(
-        screen.getByRole('button', { name: '編輯關於在Cabin的Acme購物車' }),
+        screen.getByRole('button', { name: '編輯在Cabin的Acme購物車說明' }),
       )
       expect(
         await screen.findByRole('form', { name: '關於在Cabin的Acme購物車' }),
@@ -545,7 +545,7 @@ describe('TargetNotesList: the vendor description at each location', () => {
       probe.read = 'fails'
       renderList()
       expect(
-        await screen.findByText('關於在Cabin的Acme購物車載入失敗。'),
+        await screen.findByText('在Cabin的Acme購物車說明載入失敗。'),
       ).toBeInTheDocument()
     })
   })

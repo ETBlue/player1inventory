@@ -91,7 +91,7 @@ const linksDiffer = (draft: readonly Link[], base: readonly Link[]) =>
  * - Save is off over 1000 characters or with a broken link, like the vendor
  *   Info tab. It is also off for a link with a title and no address, and a
  *   line says so (the vendor Info tab drops such a link). Enter in a link and Ctrl+Enter or ⌘+Enter in the text save too.
- * - The form, Save and Cancel are named by the heading, so two open editors
+ * - The form is named by the heading, Save and Cancel by their own names with vendor and location, so two open editors
  *   can be told apart.
  */
 export function CartDescriptionEditor({
@@ -202,19 +202,23 @@ export function CartDescriptionEditor({
       </div>
       <div className="flex justify-end gap-2">
         <Button
-          id={`${id}-cancel`}
           type="button"
           variant="neutral-outline"
-          aria-labelledby={`${id}-cancel ${headingId}`}
+          aria-label={t('settings.notes.cancelCartDescription', {
+            vendor,
+            location,
+          })}
           onClick={onClose}
           disabled={saving}
         >
           {t('common.cancel')}
         </Button>
         <Button
-          id={`${id}-save`}
           type="submit"
-          aria-labelledby={`${id}-save ${headingId}`}
+          aria-label={t('settings.notes.saveCartDescription', {
+            vendor,
+            location,
+          })}
           disabled={!canSave}
           isLoading={saving}
         >

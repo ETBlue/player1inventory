@@ -716,6 +716,8 @@
       "addCartDescription": "Add a description",
       "addCartDescriptionFor": "Add a description of {{vendor}} at {{location}}",
       "editCartDescription": "Edit the description of {{vendor}} at {{location}}",
+      "saveCartDescription": "Save the description of {{vendor}} at {{location}}",
+      "cancelCartDescription": "Cancel the description of {{vendor}} at {{location}}",
       "cartLoadError": "Could not load the description of {{vendor}} at {{location}}.",
       "linkAddressMissing": "Link {{n}} has a title but no address. Type the address, or remove the link."
     },
