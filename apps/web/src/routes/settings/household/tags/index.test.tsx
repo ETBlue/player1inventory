@@ -139,13 +139,13 @@ describe('TagSettings — tag type creation (cloud mode bug)', () => {
     localStorage.clear()
   })
 
-  it('mutate is called with onSuccess when adding a tag type (regression guard)', async () => {
+  it('the page waits for the save before it closes the dialog when adding a tag type (regression guard)', async () => {
     // Given cloud mode where createTagType.mutate is spied on
     setupDefaultMocks()
-    const mutateSpy = vi.fn()
+    const mutateSpy = vi.fn().mockResolvedValue(undefined)
     vi.spyOn(useTagsModule, 'useCreateTagType').mockReturnValue({
-      mutate: mutateSpy,
-      mutateAsync: vi.fn(),
+      mutate: vi.fn(),
+      mutateAsync: mutateSpy,
       isPending: false,
     })
 
@@ -162,21 +162,21 @@ describe('TagSettings — tag type creation (cloud mode bug)', () => {
     await user.type(input, 'Produce')
     await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
-    // Then mutate is called with an onSuccess callback (not fire-and-forget)
+    // Then the page sends the save through `mutateAsync`, so the form lock
+    // lasts until the save has settled (not fire-and-forget)
     expect(mutateSpy).toHaveBeenCalledOnce()
     expect(mutateSpy).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Produce' }),
-      expect.objectContaining({ onSuccess: expect.any(Function) }),
     )
   })
 
   it('pressing Enter in the tag type name input triggers the mutation (not a page reload)', async () => {
     // Given the tags page with a mutateSpy on createTagType
     setupDefaultMocks()
-    const mutateSpy = vi.fn()
+    const mutateSpy = vi.fn().mockResolvedValue(undefined)
     vi.spyOn(useTagsModule, 'useCreateTagType').mockReturnValue({
-      mutate: mutateSpy,
-      mutateAsync: vi.fn(),
+      mutate: vi.fn(),
+      mutateAsync: mutateSpy,
       isPending: false,
     })
 
@@ -197,17 +197,16 @@ describe('TagSettings — tag type creation (cloud mode bug)', () => {
     expect(mutateSpy).toHaveBeenCalledOnce()
     expect(mutateSpy).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Dairy' }),
-      expect.objectContaining({ onSuccess: expect.any(Function) }),
     )
   })
 
   it('user sees Cancel on the left and Save on the right in the footer of the New Tag Type dialog, and Cancel closes it', async () => {
     // Given the tags page
     setupDefaultMocks()
-    const mutateSpy = vi.fn()
+    const mutateSpy = vi.fn().mockResolvedValue(undefined)
     vi.spyOn(useTagsModule, 'useCreateTagType').mockReturnValue({
-      mutate: mutateSpy,
-      mutateAsync: vi.fn(),
+      mutate: vi.fn(),
+      mutateAsync: mutateSpy,
       isPending: false,
     })
     const user = userEvent.setup()
@@ -229,32 +228,24 @@ describe('TagSettings — tag type creation (cloud mode bug)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(mutateSpy).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Dairy' }),
-      expect.anything(),
     )
 
-    // When the user presses Cancel, the dialog closes
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    // And the good save closes the dialog
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('form resets only after mutate calls onSuccess (dialog closes on success)', async () => {
-    // Given cloud mode where mutate captures the onSuccess callback
+  it('dialog closes only after the save has settled', async () => {
+    // Given a save that has not settled
     setupDefaultMocks()
-    let capturedOnSuccess: (() => void) | undefined
+    let finish: (() => void) | undefined
     vi.spyOn(useTagsModule, 'useCreateTagType').mockReturnValue({
-      // The cloud branch of `useCreateTagType` (hooks/useTags.ts:93) types
-      // `mutate` as `(input, options?) => Promise<void>`, so the mock needs
-      // the same parameter list and an async body. `tags/index.tsx:511`
-      // ignores the returned promise.
-      mutate: vi.fn(
-        async (
-          _input: { name: string; color?: TagColor },
-          options?: { onSuccess?: () => void },
-        ) => {
-          capturedOnSuccess = options?.onSuccess
-        },
+      mutate: vi.fn(),
+      mutateAsync: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve
+          }),
       ),
-      mutateAsync: vi.fn(),
       isPending: false,
     })
 
@@ -267,15 +258,14 @@ describe('TagSettings — tag type creation (cloud mode bug)', () => {
     // When user opens the dialog, types a tag type name, and submits
     await user.click(screen.getByRole('button', { name: /new tag type/i }))
     const dialog = screen.getByRole('dialog')
-    const input = within(dialog).getByLabelText(/^name$/i)
-    await user.type(input, 'Produce')
+    await user.type(within(dialog).getByLabelText(/^name$/i), 'Produce')
     await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
 
-    // Then the dialog is still open (mutation still in flight)
+    // Then the dialog is still open (save still running)
     expect(screen.queryByRole('dialog')).toBeInTheDocument()
 
-    // When onSuccess fires
-    capturedOnSuccess?.()
+    // When the save settles
+    finish?.()
 
     // Then the dialog closes
     await waitFor(() => {
@@ -356,6 +346,91 @@ describe('TagSettings — tag creation dialog (cloud mode bug)', () => {
     expect(mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ id: existingTagType.id }),
     )
+  })
+
+  it('user cannot change the Add Tag dialog or press Cancel while the save runs', async () => {
+    // Given a create that has not settled
+    setupDefaultMocks()
+    vi.spyOn(useTagsModule, 'useCreateTag').mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: vi.fn(() => new Promise<never>(() => {})),
+      isPending: false,
+    })
+    const user = userEvent.setup()
+    const { TagSettings } = await import(
+      '@/routes/settings/household/tags/index'
+    )
+    render(<TagSettings />)
+    await user.click(screen.getByRole('button', { name: /^New Tag$/i }))
+    const dialog = screen.getByRole('dialog')
+    const name = within(dialog).getByLabelText(/^name$/i)
+    await user.type(name, 'Apples')
+
+    // When the user presses the footer Save
+    await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+
+    // Then the field is read only and Cancel and the close button are off
+    // (the lock is around the `Dialog`, and the portalled Save is inside it)
+    expect(name).toHaveAttribute('readonly')
+    expect(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    ).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeDisabled()
+  })
+
+  it('user cannot change the New Tag Type dialog or press Cancel while the save runs', async () => {
+    // Given a create that has not settled
+    setupDefaultMocks()
+    vi.spyOn(useTagsModule, 'useCreateTagType').mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: vi.fn(() => new Promise<never>(() => {})),
+      isPending: false,
+    })
+    const user = userEvent.setup()
+    const { TagSettings } = await import(
+      '@/routes/settings/household/tags/index'
+    )
+    render(<TagSettings />)
+    await user.click(screen.getByRole('button', { name: /new tag type/i }))
+    const dialog = screen.getByRole('dialog')
+    const name = within(dialog).getByLabelText(/^name$/i)
+    await user.type(name, 'Produce')
+
+    // When the user presses the footer Save
+    await user.click(within(dialog).getByRole('button', { name: /^save$/i }))
+
+    // Then the field is read only and Cancel and the close button are off
+    expect(name).toHaveAttribute('readonly')
+    expect(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    ).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeDisabled()
+  })
+
+  it('user sees the Edit Tag Type dialog close after a good save', async () => {
+    // Given the tags page and an update that works
+    setupDefaultMocks()
+    vi.spyOn(useTagsModule, 'useUpdateTagType').mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: vi.fn().mockResolvedValue(undefined),
+      isPending: false,
+    })
+    const user = userEvent.setup()
+    const { TagSettings } = await import(
+      '@/routes/settings/household/tags/index'
+    )
+    render(<TagSettings />)
+
+    // When the user renames the tag type and saves
+    await user.click(screen.getByRole('button', { name: /^Edit / }))
+    const dialog = screen.getByRole('dialog')
+    const name = within(dialog).getByLabelText(/^name$/i)
+    await user.clear(name)
+    await user.type(name, 'Fruit')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    // Then the dialog closes
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('user can submit the Add Tag form and the create is called with name and typeId', async () => {

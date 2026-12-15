@@ -2,6 +2,11 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
 import { DialogSaveButton } from '@/components/shared/DialogSaveButton'
+import {
+  type FormLock,
+  FormLockProvider,
+  useFormLock,
+} from '@/components/shared/FormLock'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import {
@@ -60,6 +65,11 @@ interface TagTypeInfoFormProps {
    * mode only.
    */
   readOnly?: boolean
+  /**
+   * The lock of the dialog around this form, so its close button, Escape and
+   * Cancel lock with the fields. Left out: the form owns its lock.
+   */
+  lock?: FormLock
 }
 
 export function TagTypeInfoForm({
@@ -70,11 +80,14 @@ export function TagTypeInfoForm({
   templateSuggestions = false,
   footerSlot,
   readOnly = false,
+  lock: lockProp,
 }: TagTypeInfoFormProps) {
   const { t } = useTranslation()
   // The footer Save is outside the <form>; the `form` attribute ties it back
   const formId = useId()
 
+  const ownLock = useFormLock()
+  const lock = lockProp ?? ownLock
   const language = useAppLanguage()
   // The whole name map (catalog names, plan task F.2). In edit mode the
   // app-language field and the "Other languages" fold both edit it. In
@@ -144,9 +157,7 @@ export function TagTypeInfoForm({
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (readOnly || blocked || !isDirty || isPending) return
+  const save = async () => {
     const descriptionSave = description.beginSave()
     const plan = proposalFills.plan({ names: normaliseNames(names) })
     try {
@@ -170,73 +181,86 @@ export function TagTypeInfoForm({
     }
   }
 
+  // The form lock: on from the press of Save until the save settles (design
+  // guide, *Patterns › Forms*, *While a save runs*). `isPending` turns on
+  // one task late and stays only as an extra guard.
+  const saveOff = blocked || !isDirty || !!isPending || lock.locked
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (readOnly || saveOff) return
+    void lock.run(save)
+  }
+
   return (
-    <form id={formId} className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
-      {readOnly && <ReadOnlyNote text={t('settings.catalogReadOnlyItem')} />}
-      <LocalizedNameField
-        id="tag-type-name"
-        label={t('settings.tags.tagType.nameLabel')}
-        value={names}
-        // `onChange`, the combobox props and the template list
-        {...nameSuggestions}
-        // Create mode shows the app-language field only (D3), until a pick
-        // turns the fold on (T12)
-        fold={tagType !== undefined || fill.picked}
-        foldOpen={fill.foldOpen}
-        onFoldOpenChange={fill.onFoldOpenChange}
-        description={fill.description}
-        autoFocus={!readOnly}
-        readOnly={readOnly}
-        // The other name wins over this placeholder (D5)
-        placeholder={t('settings.tags.tagType.namePlaceholder')}
-        inputClassName="capitalize"
-        error={nameError}
-      />
-
-      <div className="space-y-2">
-        <Label htmlFor="tag-type-color">
-          {t('settings.tags.tagType.colorLabel')}
-        </Label>
-        <ColorSelect
-          id="tag-type-color"
-          value={color}
-          onChange={setColor}
-          disabled={readOnly}
-        />
-      </div>
-
-      {tagType && (
-        <DescriptionField
-          id="tag-type-description"
-          value={description.value}
-          onChange={description.setValue}
+    <FormLockProvider lock={lock}>
+      <form id={formId} className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
+        {readOnly && <ReadOnlyNote text={t('settings.catalogReadOnlyItem')} />}
+        <LocalizedNameField
+          id="tag-type-name"
+          label={t('settings.tags.tagType.nameLabel')}
+          value={names}
+          // `onChange`, the combobox props and the template list
+          {...nameSuggestions}
+          // Create mode shows the app-language field only (D3), until a pick
+          // turns the fold on (T12)
+          fold={tagType !== undefined || fill.picked}
+          foldOpen={fill.foldOpen}
+          onFoldOpenChange={fill.onFoldOpenChange}
+          description={fill.description}
+          autoFocus={!readOnly}
           readOnly={readOnly}
-          // The note at the top of the form says who can change it
-          readOnlyHint={false}
+          // The other name wins over this placeholder (D5)
+          placeholder={t('settings.tags.tagType.namePlaceholder')}
+          inputClassName="capitalize"
+          error={nameError}
         />
-      )}
 
-      {readOnly ? null : footerSlot !== undefined ? (
-        // Save in the dialog footer, on the right of the dialog's Cancel.
-        // `type="submit"` for this form, so Save and Enter in a field both
-        // run `handleSubmit`. A read-only form has no Save (the dialog
-        // shows a lone Done)
-        <DialogSaveButton
-          footerSlot={footerSlot}
-          form={formId}
-          disabled={blocked || !isDirty || !!isPending}
-          isLoading={!!isPending}
-        />
-      ) : (
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={blocked || !isDirty || !!isPending}
-          isLoading={!!isPending}
-        >
-          {t('common.save')}
-        </Button>
-      )}
-    </form>
+        <div className="space-y-2">
+          <Label htmlFor="tag-type-color">
+            {t('settings.tags.tagType.colorLabel')}
+          </Label>
+          <ColorSelect
+            id="tag-type-color"
+            value={color}
+            onChange={setColor}
+            disabled={readOnly}
+          />
+        </div>
+
+        {tagType && (
+          <DescriptionField
+            id="tag-type-description"
+            value={description.value}
+            onChange={description.setValue}
+            readOnly={readOnly}
+            // The note at the top of the form says who can change it
+            readOnlyHint={false}
+          />
+        )}
+
+        {readOnly ? null : footerSlot !== undefined ? (
+          // Save in the dialog footer, on the right of the dialog's Cancel.
+          // `type="submit"` for this form, so Save and Enter in a field both
+          // run `handleSubmit`. A read-only form has no Save (the dialog
+          // shows a lone Done)
+          <DialogSaveButton
+            footerSlot={footerSlot}
+            form={formId}
+            disabled={saveOff}
+            isLoading={lock.locked}
+          />
+        ) : (
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={saveOff}
+            isLoading={lock.locked}
+          >
+            {t('common.save')}
+          </Button>
+        )}
+      </form>
+    </FormLockProvider>
   )
 }
