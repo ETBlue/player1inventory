@@ -168,6 +168,38 @@ describe('Settings › Nutrients', () => {
     )
   })
 
+  it('user can rename a household version and keep its own description', async () => {
+    // Given a household version of calcium with its own description
+    await db.referenceOverrides.add({
+      id: 'o2',
+      kind: 'nutrient',
+      key: 'calcium',
+      data: { description: 'Our dietitian advice' },
+      hidden: false,
+      baseRev: 99,
+      updatedAt: new Date(),
+    })
+    renderAt('/settings/household/nutrients/b:calcium')
+    const user = userEvent.setup()
+
+    // When the user changes only the name and saves
+    const name = await screen.findByRole('textbox', { name: /^name$/i })
+    await user.clear(name)
+    await user.type(name, 'Calcium (ours)')
+    await user.click(screen.getByRole('button', { name: /^save$/i }))
+
+    // Then the stored version has the new name AND keeps its description
+    await waitFor(async () =>
+      expect(
+        (await db.referenceOverrides.get({ kind: 'nutrient', key: 'calcium' }))
+          ?.data,
+      ).toEqual({
+        names: { en: 'Calcium (ours)', tw: '鈣' },
+        description: 'Our dietitian advice',
+      }),
+    )
+  })
+
   it('user sees the count of changed built-in values next to Nutrients', async () => {
     // Given one household version whose built-in value changed
     await seedOldCalciumVersion()
