@@ -4,6 +4,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImportLocationDialog } from '@/components/settings/ImportLocationDialog'
 import { DeleteButton } from '@/components/shared/DeleteButton'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -145,14 +146,12 @@ function CopyTargetChoice({
   onSelect,
   newName,
   onNewName,
-  disabled,
 }: {
   options: CopyTargetOption[]
   selected: string
   onSelect: (value: string) => void
   newName: string
   onNewName: (value: string) => void
-  disabled: boolean
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -165,7 +164,6 @@ function CopyTargetChoice({
         aria-labelledby={`${id}-label`}
         value={selected}
         onValueChange={onSelect}
-        disabled={disabled}
         className="max-h-64 overflow-y-auto"
       >
         {options.map((option) => (
@@ -194,7 +192,6 @@ function CopyTargetChoice({
           aria-label={t('settings.postLoginMigration.newHouseholdName')}
           placeholder={t('settings.postLoginMigration.newHouseholdName')}
           value={newName}
-          disabled={disabled}
           onChange={(event) => onNewName(event.target.value)}
         />
       )}
@@ -354,8 +351,19 @@ function MigrationDialogs({
   const copyLabel = isHere
     ? t('settings.postLoginMigration.copyHere')
     : t('settings.postLoginMigration.moveAndCopy')
+  // The form lock of the two questions: from the press of the copy button
+  // until the move to the other household settles, the choice, the name
+  // field and every button are locked (design guide, *Patterns › Forms*,
+  // *While a save runs*). After a move that worked `moving` stays on while
+  // the page loads again, so the questions stay locked.
+  const lock = useFormLock()
+  const locked = lock.locked || moving
+  const questionLock = { ...lock, locked }
+  // `copyElsewhere` never rejects: a failed move shows `moveFailed`.
   function copyThere() {
-    if (elsewhere !== null) void copyElsewhere(elsewhere)
+    const target = elsewhere
+    if (target === null) return Promise.resolve()
+    return lock.run(() => copyElsewhere(target)).then(() => {})
   }
 
   // On the button while the page moves to another household for the copy
@@ -376,7 +384,6 @@ function MigrationDialogs({
         onSelect={setChoice}
         newName={newName}
         onNewName={setNewName}
-        disabled={moving}
       />
       {moveFailed && (
         <p
@@ -397,84 +404,90 @@ function MigrationDialogs({
           Don't copy removes the stored strategy. A person whose role cannot
           copy (a member; a manager with clear) gets no Copy into this household, only a
           sentence and one button that does the same as Don't copy. */}
-      <AlertDialog open={confirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{title}</AlertDialogTitle>
-          </AlertDialogHeader>
-          {canCopy ? (
-            <AlertDialogDescription>{copyDescription()}</AlertDialogDescription>
-          ) : (
-            <AlertDialogDescription>
-              {waitingStrategy === 'clear' && household?.role === 'manager'
-                ? t('settings.postLoginMigration.cannotCopyClear')
-                : t('settings.postLoginMigration.cannotCopyMember')}
-            </AlertDialogDescription>
-          )}
-          {canCopy && choiceBlock}
-          {/* With no copy, Done is the one button: on the right (design
-              guide, *Components › Dialog*). */}
-          <AlertDialogFooter className={canCopy ? undefined : 'justify-end'}>
+      <FormLockProvider lock={questionLock}>
+        <AlertDialog open={confirming}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{title}</AlertDialogTitle>
+            </AlertDialogHeader>
             {canCopy ? (
-              <>
-                <AlertDialogCancel onClick={declineCopy} disabled={moving}>
-                  {t('settings.postLoginMigration.dontCopy')}
-                </AlertDialogCancel>
-                {waitingStrategy === 'clear' && selectedOption !== undefined ? (
-                  // A stored `clear` copy deletes the household's catalog
-                  // and every location first, the same as Clear household.
-                  // So Copy into this household opens `DeleteButton`'s typed-name confirm,
-                  // which works only when the household name is typed
-                  // EXACTLY (owner decision O40, households H6 task K.0).
-                  // `canCopyInto` lets only the owner copy with `clear`.
-                  // For another household the name is typed BEFORE the page
-                  // moves there, because after the reload the copy runs at
-                  // once (task L.5). "A new household" has nothing to
-                  // delete, so it asks no name.
-                  <DeleteButton
-                    trigger={
-                      <>
-                        <Trash2 />
-                        {copyLabel}
-                      </>
-                    }
-                    buttonVariant="destructive"
-                    disabled={moving}
-                    dialogTitle={t(
-                      'settings.postLoginMigration.clearConfirmTitle',
-                      { household: selectedOption.name },
-                    )}
-                    dialogDescription={t(
-                      'settings.postLoginMigration.clearConfirmDescription',
-                      { household: selectedOption.name },
-                    )}
-                    confirmLabel={copyLabel}
-                    confirmName={selectedOption.name}
-                    confirmNameLabel={t('settings.household.danger.typeName', {
-                      name: selectedOption.name,
-                    })}
-                    // `confirmCopy` only starts the copy. The progress and
-                    // error dialogs below show the rest.
-                    onDelete={isHere ? confirmCopy : copyThere}
-                  />
-                ) : (
-                  <AlertDialogAction
-                    onClick={isHere ? confirmCopy : copyThere}
-                    disabled={moving}
-                  >
-                    {moving && movingSpinner}
-                    {copyLabel}
-                  </AlertDialogAction>
-                )}
-              </>
+              <AlertDialogDescription>
+                {copyDescription()}
+              </AlertDialogDescription>
             ) : (
-              <AlertDialogAction onClick={declineCopy}>
-                {t('common.done')}
-              </AlertDialogAction>
+              <AlertDialogDescription>
+                {waitingStrategy === 'clear' && household?.role === 'manager'
+                  ? t('settings.postLoginMigration.cannotCopyClear')
+                  : t('settings.postLoginMigration.cannotCopyMember')}
+              </AlertDialogDescription>
             )}
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            {canCopy && choiceBlock}
+            {/* With no copy, Done is the one button: on the right (design
+              guide, *Components › Dialog*). */}
+            <AlertDialogFooter className={canCopy ? undefined : 'justify-end'}>
+              {canCopy ? (
+                <>
+                  <AlertDialogCancel onClick={declineCopy}>
+                    {t('settings.postLoginMigration.dontCopy')}
+                  </AlertDialogCancel>
+                  {waitingStrategy === 'clear' &&
+                  selectedOption !== undefined ? (
+                    // A stored `clear` copy deletes the household's catalog
+                    // and every location first, the same as Clear household.
+                    // So Copy into this household opens `DeleteButton`'s typed-name confirm,
+                    // which works only when the household name is typed
+                    // EXACTLY (owner decision O40, households H6 task K.0).
+                    // `canCopyInto` lets only the owner copy with `clear`.
+                    // For another household the name is typed BEFORE the page
+                    // moves there, because after the reload the copy runs at
+                    // once (task L.5). "A new household" has nothing to
+                    // delete, so it asks no name.
+                    <DeleteButton
+                      trigger={
+                        <>
+                          <Trash2 />
+                          {copyLabel}
+                        </>
+                      }
+                      buttonVariant="destructive"
+                      dialogTitle={t(
+                        'settings.postLoginMigration.clearConfirmTitle',
+                        { household: selectedOption.name },
+                      )}
+                      dialogDescription={t(
+                        'settings.postLoginMigration.clearConfirmDescription',
+                        { household: selectedOption.name },
+                      )}
+                      confirmLabel={copyLabel}
+                      confirmName={selectedOption.name}
+                      confirmNameLabel={t(
+                        'settings.household.danger.typeName',
+                        {
+                          name: selectedOption.name,
+                        },
+                      )}
+                      // `confirmCopy` only starts the copy. The progress and
+                      // error dialogs below show the rest.
+                      onDelete={isHere ? confirmCopy : copyThere}
+                    />
+                  ) : (
+                    <AlertDialogAction
+                      onClick={isHere ? confirmCopy : copyThere}
+                    >
+                      {locked && movingSpinner}
+                      {copyLabel}
+                    </AlertDialogAction>
+                  )}
+                </>
+              ) : (
+                <AlertDialogAction onClick={declineCopy}>
+                  {t('common.done')}
+                </AlertDialogAction>
+              )}
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </FormLockProvider>
 
       {/* The copy is running (issue #402). One dialog for every copy path,
           with a spinner, and the batches sent once `importCloudData` has
@@ -534,41 +547,42 @@ function MigrationDialogs({
           the sentence and one Done button, which does the same as Don't
           copy. The server still checks the role; a refusal shows the error
           dialog below. */}
-      <AlertDialog open={prompting}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{title}</AlertDialogTitle>
-          </AlertDialogHeader>
-          <AlertDialogDescription>
-            {canPromptCopy
-              ? copyDescription()
-              : t('settings.postLoginMigration.cannotCopyMember')}
-          </AlertDialogDescription>
-          {canPromptCopy && choiceBlock}
-          <AlertDialogFooter
-            className={canPromptCopy ? undefined : 'justify-end'}
-          >
-            {canPromptCopy ? (
-              <>
-                <AlertDialogCancel onClick={dismiss} disabled={moving}>
-                  {t('settings.postLoginMigration.dontCopy')}
-                </AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={isHere ? () => importData('append') : copyThere}
-                  disabled={moving}
-                >
-                  {moving && movingSpinner}
-                  {copyLabel}
+      <FormLockProvider lock={questionLock}>
+        <AlertDialog open={prompting}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{title}</AlertDialogTitle>
+            </AlertDialogHeader>
+            <AlertDialogDescription>
+              {canPromptCopy
+                ? copyDescription()
+                : t('settings.postLoginMigration.cannotCopyMember')}
+            </AlertDialogDescription>
+            {canPromptCopy && choiceBlock}
+            <AlertDialogFooter
+              className={canPromptCopy ? undefined : 'justify-end'}
+            >
+              {canPromptCopy ? (
+                <>
+                  <AlertDialogCancel onClick={dismiss}>
+                    {t('settings.postLoginMigration.dontCopy')}
+                  </AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={isHere ? () => importData('append') : copyThere}
+                  >
+                    {locked && movingSpinner}
+                    {copyLabel}
+                  </AlertDialogAction>
+                </>
+              ) : (
+                <AlertDialogAction onClick={dismiss}>
+                  {t('common.done')}
                 </AlertDialogAction>
-              </>
-            ) : (
-              <AlertDialogAction onClick={dismiss}>
-                {t('common.done')}
-              </AlertDialogAction>
-            )}
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+              )}
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </FormLockProvider>
 
       {/* The copy failed.
           Both failing paths land here — the auto-import after a stored
