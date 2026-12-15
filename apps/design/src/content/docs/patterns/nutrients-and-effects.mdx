@@ -1,0 +1,51 @@
+---
+title: Nutrients and Effects
+description: The origin marks, household versions and the caution line of Settings › Nutrients and Settings › Effects.
+---
+
+Nutrients and effects are built into the app, with cited sources. A household can
+replace a built-in value with its **household version**, and can add its **own**
+rows. Design: `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`,
+sections 10.2, 10.9 and 10.12.
+
+## Origin marks
+
+Every nutrient, effect and nutrient → effect link shows where its value comes from.
+The mark is a badge with a word, never only a colour.
+
+| Mark | When | Badge |
+|---|---|---|
+| **Built in** | the app's value, nobody changed it | neutral outline |
+| **Household version** | the household replaced the built-in value | secondary outline |
+| **Own** | the household made the row | primary outline |
+| **The built-in value changed** | the app changed its value after the household made its version | warning |
+
+- The list pages show the marks after the name. The sidebar link and the phone card
+  of Nutrients and Effects show the number of rows with **The built-in value
+  changed**, like the Missing names count.
+- An evidence level is a badge with its word too: "authorised claim", "systematic
+  review", "mixed or weak evidence", "added by the household". A direction shows
+  the arrow AND the word ("↓ lowers").
+
+## A built-in value is never edited in place
+
+- A built-in row shows read only, with **Make a household version** for an owner or
+  manager. The form then opens with the built-in values; Save stores only what
+  differs.
+- A household version shows both values side by side ("Built-in now" and "Your
+  household version"), with the fields that differ marked, and **Restore the
+  built-in value**. Restore always asks first, and the confirm shows both values.
+- When the built-in value changed, the page says which fields differ now and offers
+  **Keep the household version** and **Use the built-in value**. Nothing changes
+  without a person's choice.
+
+## The caution line
+
+Shown under the Effects list, on the effect and nutrient link tabs, and later on the
+item Nutrients tab and under an active effect filter (key `effects.caution`):
+
+> Effects are what the linked sources report. Study results may not apply to you.
+> This is not medical advice. Ask a doctor or a dietitian about your own health.
+
+No text says "cures", "treats", "prevents" or "anti-inflammatory food". An effect is
+named as a body function or a marker ("Inflammatory markers") and a direction.
