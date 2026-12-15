@@ -130,6 +130,12 @@ describe('NoHouseholdScreen', () => {
         to: '/',
       }),
     )
+    // And the form stays locked while the page loads, so a second press
+    // cannot make a second household
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled(),
+    )
+    expect(submitButton()).toBeDisabled()
   })
 
   it('user can create a household with a name of their own, sent trimmed', async () => {
@@ -176,6 +182,48 @@ describe('NoHouseholdScreen', () => {
       }),
     )
     expect(toastError).not.toHaveBeenCalled()
+  })
+
+  it('user sees the name read only while the create waits', async () => {
+    // Given a create that does not end yet
+    renderScreen([{ ...createSuccess('Beach'), delay: Infinity }])
+    const user = await openDialog()
+    const field = screen.getByLabelText('Household name')
+    await user.type(field, 'Beach')
+
+    // When they press Create
+    await user.click(submitButton())
+
+    // Then the name is read only, Cancel and the close button are off, and
+    // Create spins
+    expect(field).toHaveAttribute('readonly')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+    expect(submitButton().querySelector('.animate-spin')).not.toBeNull()
+    // And typing and Escape do nothing
+    await user.type(field, 'X')
+    expect(field).toHaveValue('Beach')
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('user whose create is refused can fix the name and create again', async () => {
+    // Given a create that the server refuses after a moment
+    renderScreen([{ ...createRefusal('BAD_USER_INPUT'), delay: 50 }])
+    const user = await openDialog()
+    const field = screen.getByLabelText('Household name')
+    await user.click(submitButton())
+    expect(field).toHaveAttribute('readonly')
+
+    // When the refusal arrives
+    expect(
+      await screen.findByText('Enter a name of 1 to 100 characters.'),
+    ).toBeInTheDocument()
+
+    // Then the name is editable again
+    await waitFor(() => expect(field).not.toHaveAttribute('readonly'))
+    await user.type(field, 'Beach')
+    expect(field).toHaveValue('Beach')
   })
 
   it('user sees the name rule when the server refuses the name', async () => {
@@ -435,6 +483,11 @@ describe('NoHouseholdScreen', () => {
       // the page to /sign-in
       await waitFor(() => expect(calls).toEqual(['clearCache', 'signOut']))
       expect(localStorage.getItem(DATA_MODE_STORAGE_KEY)).toBe('cloud')
+      // And the actions stay off while the page moves to /sign-in
+      await waitFor(() => expect(accountButton()).toBeDisabled())
+      expect(
+        screen.getByRole('button', { name: 'Switch to offline mode' }),
+      ).toBeDisabled()
     })
 
     it('does not sign out when the cache could not be cleared', async () => {
@@ -453,6 +506,24 @@ describe('NoHouseholdScreen', () => {
       expect(signOutMock).not.toHaveBeenCalled()
       // The person can try again
       expect(accountButton()).toBeEnabled()
+    })
+
+    it('user sees every action off while the sign-out runs', async () => {
+      // Given a sign-out that has not finished
+      signOutMock.mockImplementation(() => new Promise<void>(() => {}))
+      renderScreen([])
+
+      // When they press the account action
+      await userEvent.setup().click(accountButton())
+
+      // Then the other two actions are off too, and the button spins
+      expect(
+        screen.getByRole('button', { name: 'Create a household' }),
+      ).toBeDisabled()
+      expect(
+        screen.getByRole('button', { name: 'Switch to offline mode' }),
+      ).toBeDisabled()
+      expect(accountButton().querySelector('.animate-spin')).not.toBeNull()
     })
 
     it('ignores a second press while the sign-out runs', async () => {
