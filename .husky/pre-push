@@ -44,6 +44,9 @@ fi
 # gate.mjs runs every heavy step through scripts/heavy.sh (the machine-wide
 # lock), so a push may wait while another worktree runs its tests.
 #
+# A feature branch push uses the same FOCUSED tier as `pnpm gate` (owner rule,
+# 2026-12-15: the full checks run only for a push to main).
+#
 # Which files: the branch against its merge base with origin/develop, plus
 # uncommitted edits. That is only right when the pushed commit IS the checked
 # out HEAD (the checks run on the working tree). Otherwise, or with no stdin,
