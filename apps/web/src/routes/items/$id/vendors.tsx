@@ -58,11 +58,10 @@ function VendorsTab() {
     { canEdit: canEditCatalog },
   )
   // The form lock (design guide, *Patterns › Forms*, *While a save runs*):
-  // from the press of Save, the badges and Save are off. `isPending` stays
-  // as an extra guard; the lock starts the moment Save is pressed. Back, the
-  // page tabs and the sidebar are not part of the form (owner, design D2).
-  // "New …" stays on, as before: it creates the row at once, and a row
-  // created while the Save runs stays selected after it (`draft.reset(sent)`).
+  // from the press of Save, the badges, "New …" and Save are off (owner,
+  // 2026-12-15). `isPending` stays as an extra guard; the lock starts the
+  // moment Save is pressed. Back, the page tabs and the sidebar are not part
+  // of the form (owner, design D2).
   const lock = useFormLock()
   const saving = lock.locked || updateItem.isPending
 
@@ -72,7 +71,8 @@ function VendorsTab() {
   const write = async (): Promise<boolean> => {
     if (!item) return false
     // The list on screen now. Kept, so the end of the Save takes out of the
-    // draft only what was sent: a row created while the Save runs stays.
+    // draft only what was sent. (Since the form lock no row can be created
+    // while the Save runs; `reset(sent)` is kept as the safe rule.)
     const sent = draft.shown
     try {
       // Cloud: a vendor list is configuration, so no location is resolved
@@ -140,89 +140,89 @@ function VendorsTab() {
   const sortedVendors = sortRowsByName(vendors ?? [], language)
 
   return (
-    <div className="p-4 space-y-6 max-w-2xl mx-auto">
-      {/* The lock reaches the portalled Save through the provider */}
-      <FormLockProvider lock={lock}>
+    // The lock reaches every part inside, also the portalled Save
+    <FormLockProvider lock={lock}>
+      <div className="p-4 space-y-6 max-w-2xl mx-auto">
         <TopBarSaveButton
           saveSlot={saveSlot}
           onClick={save}
           disabled={!canSave}
           isLoading={saving}
         />
-      </FormLockProvider>
-      <div className="flex flex-wrap gap-2">
-        {sortedVendors.map((vendor) => {
-          const isAssigned = draft.shown.includes(vendor.id)
+        <div className="flex flex-wrap gap-2">
+          {sortedVendors.map((vendor) => {
+            const isAssigned = draft.shown.includes(vendor.id)
 
-          return (
-            <Badge
-              key={vendor.id}
-              role="button"
-              aria-pressed={isAssigned}
-              aria-disabled={!canEditCatalog || saving || undefined}
-              // Reached by Tab and pressed with Enter or Space (owner answer
-              // 8A). A read-only badge is not in the Tab order.
-              tabIndex={canEditCatalog ? 0 : undefined}
-              variant={isAssigned ? 'neutral' : 'neutral-outline'}
-              className={`${canEditCatalog ? 'cursor-pointer' : 'cursor-default'} normal-case`}
-              onClick={() => toggleVendor(vendor.id)}
-              onKeyDown={
-                canEditCatalog
-                  ? pressOnEnterOrSpace(() => toggleVendor(vendor.id))
-                  : undefined
-              }
+            return (
+              <Badge
+                key={vendor.id}
+                role="button"
+                aria-pressed={isAssigned}
+                aria-disabled={!canEditCatalog || saving || undefined}
+                // Reached by Tab and pressed with Enter or Space (owner answer
+                // 8A). A read-only badge is not in the Tab order.
+                tabIndex={canEditCatalog ? 0 : undefined}
+                variant={isAssigned ? 'neutral' : 'neutral-outline'}
+                className={`${canEditCatalog ? 'cursor-pointer' : 'cursor-default'} normal-case`}
+                onClick={() => toggleVendor(vendor.id)}
+                onKeyDown={
+                  canEditCatalog
+                    ? pressOnEnterOrSpace(() => toggleVendor(vendor.id))
+                    : undefined
+                }
+              >
+                {displayName(vendor)}
+                {isAssigned && <X className="ml-1 h-3 w-3" />}
+              </Badge>
+            )
+          })}
+
+          {canEditCatalog && (
+            <Button
+              variant="neutral-ghost"
+              size="sm"
+              className="px-0 py-0 gap-1 text-xs -my-1"
+              onClick={() => setShowDialog(true)}
             >
-              {displayName(vendor)}
-              {isAssigned && <X className="ml-1 h-3 w-3" />}
-            </Badge>
-          )
-        })}
+              <Plus />
+              {t('items.vendors.newVendor.button')}
+            </Button>
+          )}
+        </div>
 
-        {canEditCatalog && (
-          <Button
-            variant="neutral-ghost"
-            size="sm"
-            className="px-0 py-0 gap-1 text-xs -my-1"
-            onClick={() => setShowDialog(true)}
-          >
-            <Plus />
-            {t('items.vendors.newVendor.button')}
-          </Button>
+        {draft.shown.length === 0 && (
+          <EmptyState
+            title={t('items.vendors.assignEmpty.title')}
+            description={t('items.vendors.assignEmpty.description')}
+          />
         )}
-      </div>
 
-      {draft.shown.length === 0 && (
-        <EmptyState
-          title={t('items.vendors.assignEmpty.title')}
-          description={t('items.vendors.assignEmpty.description')}
+        <AddNameDialog
+          open={showDialog}
+          title={t('items.vendors.newVendor.dialogTitle')}
+          submitLabel={t('items.vendors.newVendor.submitLabel')}
+          name={newVendorName}
+          placeholder={t('items.vendors.newVendor.placeholder')}
+          isPending={createVendor.isPending}
+          onNameChange={setNewVendorName}
+          onAdd={handleAddVendor}
+          // Template names while typing; not for a household member (P.2)
+          templateSuggestions={
+            canEditCatalog
+              ? {
+                  kind: 'vendor',
+                  names: newVendorNames,
+                  onNamesChange: setNewVendorNames,
+                }
+              : undefined
+          }
+          onClose={() => {
+            setNewVendorName('')
+            setNewVendorNames({})
+            setShowDialog(false)
+          }}
         />
-      )}
-
-      <AddNameDialog
-        open={showDialog}
-        title={t('items.vendors.newVendor.dialogTitle')}
-        submitLabel={t('items.vendors.newVendor.submitLabel')}
-        name={newVendorName}
-        placeholder={t('items.vendors.newVendor.placeholder')}
-        isPending={createVendor.isPending}
-        onNameChange={setNewVendorName}
-        onAdd={handleAddVendor}
-        // Template names while typing; not for a household member (P.2)
-        templateSuggestions={
-          canEditCatalog
-            ? {
-                kind: 'vendor',
-                names: newVendorNames,
-                onNamesChange: setNewVendorNames,
-              }
-            : undefined
-        }
-        onClose={() => {
-          setNewVendorName('')
-          setNewVendorNames({})
-          setShowDialog(false)
-        }}
-      />
-    </div>
+      </div>
+    </FormLockProvider>
   )
 }

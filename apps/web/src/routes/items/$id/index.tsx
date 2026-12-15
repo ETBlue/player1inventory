@@ -10,7 +10,7 @@ import {
   ItemSettingsChangeTables,
 } from '@/components/item/ItemSettingsChangeSummary'
 import { DeleteButton } from '@/components/shared/DeleteButton'
-import { useFormLock } from '@/components/shared/FormLock'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import {
   AlertDialog,
@@ -636,23 +636,27 @@ function ItemInfoTab() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Delete is part of the form: it is off while a save runs
+          (design guide, *Patterns › Forms*, *While a save runs*) */}
       {canEditCatalog && (
-        <div className="max-w-2xl mx-auto">
-          <DeleteButton
-            trigger={
-              <>
-                <Trash2 />
-                {t('common.delete')}
-              </>
-            }
-            buttonClassName="w-full max-w-2xl mt-4"
-            dialogTitle={t('items.detail.deleteDialog.title')}
-            dialogDescription={t('items.detail.deleteDialog.description', {
-              name: displayName(item),
-            })}
-            onDelete={handleDelete}
-          />
-        </div>
+        <FormLockProvider lock={lock}>
+          <div className="max-w-2xl mx-auto">
+            <DeleteButton
+              trigger={
+                <>
+                  <Trash2 />
+                  {t('common.delete')}
+                </>
+              }
+              buttonClassName="w-full max-w-2xl mt-4"
+              dialogTitle={t('items.detail.deleteDialog.title')}
+              dialogDescription={t('items.detail.deleteDialog.description', {
+                name: displayName(item),
+              })}
+              onDelete={handleDelete}
+            />
+          </div>
+        </FormLockProvider>
       )}
     </div>
   )

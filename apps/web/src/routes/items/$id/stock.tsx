@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
@@ -10,7 +10,7 @@ import { LocationPager } from '@/components/item/LocationPager'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { EmptyState } from '@/components/shared/EmptyState'
-import { useFormLock } from '@/components/shared/FormLock'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
@@ -158,6 +158,7 @@ function StockFormPanel({
   locationId,
   locationName,
   readOnly,
+  footer,
 }: {
   item: PantryItem
   locationId?: string
@@ -165,14 +166,19 @@ function StockFormPanel({
   locationName: string
   /** A location `viewer` of this page's location (households H5 task F.6). */
   readOnly: boolean
+  /**
+   * Below the form, inside its lock: "Remove from {location}", which is off
+   * while a save runs (controller ruling 2026-12-15: only navigation stays on)
+   */
+  footer?: ReactNode
 }) {
   const { t } = useTranslation()
   const updateItem = useUpdateItem()
   const { registerDirtyState, registerSaveControl, saveSlot } = useItemLayout()
   const [savedAt, setSavedAt] = useState(0)
   // The form lock (design guide, *Patterns › Forms*, *While a save runs*).
-  // It covers this location's form and its Save only. The location pager
-  // is outside it: it is navigation between locations, like the page tabs
+  // It covers this location's form, its Save and "Remove from …". The
+  // location pager is outside it: it is navigation between locations, like the page tabs
   // (owner, form lock design D2), and the dirty guard already asks before
   // a page turn drops the edits.
   const lock = useFormLock()
@@ -214,19 +220,22 @@ function StockFormPanel({
   }
 
   return (
-    <ItemForm
-      initialValues={itemToFormValues(item)}
-      sections={['stock']}
-      onSubmit={handleSubmit}
-      onDirtyChange={registerDirtyState}
-      onSaveControlChange={registerSaveControl}
-      savedAt={savedAt}
-      isPending={updateItem.isPending}
-      lock={lock}
-      readOnly={readOnly}
-      submitSlot={saveSlot}
-      stockLocationName={locationName}
-    />
+    <FormLockProvider lock={lock}>
+      <ItemForm
+        initialValues={itemToFormValues(item)}
+        sections={['stock']}
+        onSubmit={handleSubmit}
+        onDirtyChange={registerDirtyState}
+        onSaveControlChange={registerSaveControl}
+        savedAt={savedAt}
+        isPending={updateItem.isPending}
+        lock={lock}
+        readOnly={readOnly}
+        submitSlot={saveSlot}
+        stockLocationName={locationName}
+      />
+      {footer}
+    </FormLockProvider>
   )
 }
 
@@ -439,25 +448,25 @@ function StockTab({ itemId }: { itemId: string }) {
           />
         )}
         {stock ? (
-          <>
-            <StockFormPanel
-              key={viewed.id}
-              item={withLocationStock(item, stock)}
-              locationId={viewed.id}
-              locationName={viewed.name}
-              readOnly={!canEditHere}
-            />
-            {isOrganizerAt(viewed.id) && (
-              <div className="max-w-2xl mx-auto">
-                <RemoveFromLocationButton
-                  itemId={itemId}
-                  itemName={displayName(item)}
-                  location={viewed}
-                  onRemove={handleRemove}
-                />
-              </div>
-            )}
-          </>
+          <StockFormPanel
+            key={viewed.id}
+            item={withLocationStock(item, stock)}
+            locationId={viewed.id}
+            locationName={viewed.name}
+            readOnly={!canEditHere}
+            footer={
+              isOrganizerAt(viewed.id) && (
+                <div className="max-w-2xl mx-auto">
+                  <RemoveFromLocationButton
+                    itemId={itemId}
+                    itemName={displayName(item)}
+                    location={viewed}
+                    onRemove={handleRemove}
+                  />
+                </div>
+              )
+            }
+          />
         ) : (
           <div className="max-w-2xl mx-auto">
             <EmptyState

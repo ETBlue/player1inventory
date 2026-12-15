@@ -50,8 +50,10 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
   its fields and the portalled Save. The page runs the write through `lock.run`, because
   only the page knows when the write starts: on Info it starts at Save, or at Confirm in the
   converted amounts dialog, never when Save only opens that dialog (trap T10 of
-  `docs/global/design-system/2026-12-15-form-lock-design.md`). The Stock tab's location
-  pager is outside the lock: it is navigation, like the page tabs (design D2). A read-only form (`readOnly`)
+  `docs/global/design-system/2026-12-15-form-lock-design.md`). Delete on Info and "Remove
+  from {location}" on Stock are inside the lock (Stock renders Remove through
+  `StockFormPanel`'s `footer`, so the lock stays per location page). Only navigation stays
+  on: the sidebar, Back, the page tabs and the Stock tab's location pager (design D2). A read-only form (`readOnly`)
   renders no Save, in the slot or in the form. While the slot is `null` (the first render,
   before the top bar's ref is set) there is no Save. Tags, Vendors and Recipes are not
   `ItemForm`s: they render `TopBarSaveButton` (`components/shared/TopBarSaveButton/`; `components/item/` until 2026-12-07) into the
@@ -151,16 +153,17 @@ function `cleanUpRelationDraft`:
 **Save** sends `shown` in ONE write: `useUpdateItem` with `tagIds` or `vendorIds` (no stock
 field, so it works in a household with no location), or `useSetItemRecipes` for Recipes.
 The tab keeps the list it sent, and on success calls `draft.reset(sent)`, which takes out of
-the draft only the ids in that list. So a row created with "New …" WHILE a Save runs stays
-selected and Save stays on (fixed in `919255b6`; before, the end of the Save emptied the
+the draft only the ids in that list (`919255b6`; before, the end of the Save emptied the
 whole draft). Then the toast `items.detail.saved` shows and the page stays. A failed Save
 shows `showSaveError(err, { catalog: true })` (a `FORBIDDEN` shows
 `settings.catalogReadOnlyItem`) and keeps the draft. While a Save runs the badges are
 `aria-disabled` and a press is ignored (owner answer 9A), so the list sent is the list on
 screen. Since the form lock (form lock plan, task 3) each tab owns a `useFormLock()` and
-runs its write through `lock.run`, so the badges and Save are off from the press, not one
-task later (`isPending` stays as an extra guard). "New …" stays on during a Save, on
-purpose (the rule above). Tests: `$id/formLock.test.tsx`.
+runs its write through `lock.run`, and the provider wraps the whole tab. So the badges,
+"New …" and Save are off from the press, not one task later (`isPending` stays as an extra
+guard). The rule: design guide, *Patterns › Forms*, *While a save runs*. Tests:
+`$id/formLock.test.tsx`, and the "cannot create … while a Save runs" tests in
+`$id/relationSave.cloud.test.tsx`.
 
 **The Save button and the guard.** `useRelationTabSave({ dirty, isPending, canEdit, save })`
 (`hooks/useRelationTabSave.ts`) registers the dirty state (`false` on unmount), the

@@ -164,6 +164,8 @@ describe('Item page tabs - the form lock (local)', { timeout: 15_000 }, () => {
       )
       expect(screen.getByRole('switch', { name: /consumable/i })).toBeDisabled()
       expect(spins(saveButton())).toBe(true)
+      // And Delete is off too: only navigation stays on
+      expect(screen.getByRole('button', { name: /^delete$/i })).toBeDisabled()
       // And typing and a second Enter change nothing
       await user.type(name, 'Y{Enter}')
       expect(name).toHaveValue('MilkX')
@@ -309,6 +311,10 @@ describe('Item page tabs - the form lock (local)', { timeout: 15_000 }, () => {
       expect(buttons.length).toBeGreaterThan(2)
       for (const button of buttons) expect(button).toBeDisabled()
       expect(spins(saveButton())).toBe(true)
+      // And "Remove from …" is off too: only navigation stays on
+      expect(
+        screen.getByRole('button', { name: /remove from/i }),
+      ).toBeDisabled()
       // And typing and a second Enter change nothing
       await user.type(packed, '9{Enter}')
       expect(packed).toHaveValue(5)
@@ -418,16 +424,16 @@ describe('Item page tabs - the form lock (local)', { timeout: 15_000 }, () => {
       // When the user presses Save
       await user.click(saveButton())
 
-      // Then every badge is off and Save spins
+      // Then every badge and New are off, and Save spins
       const secondBadge = screen.getByRole('button', {
         name: new RegExp(`^${second}$`, 'i'),
       })
       expect(firstBadge).toHaveAttribute('aria-disabled', 'true')
       expect(secondBadge).toHaveAttribute('aria-disabled', 'true')
       expect(spins(saveButton())).toBe(true)
-      // And New stays on: it creates the row at once, and a row created
-      // during the Save stays selected after it (relations Save design)
-      expect(screen.getByRole('button', { name: newButton })).toBeEnabled()
+      // New is off only through the lock (`isPending` does not reach it),
+      // so this line fails when the Save does not run through `lock.run`
+      expect(screen.getByRole('button', { name: newButton })).toBeDisabled()
       // And a press changes nothing, and a second Save sends nothing
       await user.click(secondBadge)
       expect(secondBadge).toHaveAttribute('aria-pressed', 'false')

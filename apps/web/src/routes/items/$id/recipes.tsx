@@ -67,11 +67,10 @@ function RecipesTab() {
     { canEdit: canEditCatalog, canAdd: consumable },
   )
   // The form lock (design guide, *Patterns › Forms*, *While a save runs*):
-  // from the press of Save, the badges and Save are off. `isPending` stays
-  // as an extra guard; the lock starts the moment Save is pressed. Back, the
-  // page tabs and the sidebar are not part of the form (owner, design D2).
-  // "New …" stays on, as before: it creates the row at once, and a row
-  // created while the Save runs stays selected after it (`draft.reset(sent)`).
+  // from the press of Save, the badges, "New …" and Save are off (owner,
+  // 2026-12-15). `isPending` stays as an extra guard; the lock starts the
+  // moment Save is pressed. Back, the page tabs and the sidebar are not part
+  // of the form (owner, design D2).
   const lock = useFormLock()
   const saving = lock.locked || setItemRecipes.isPending
 
@@ -81,7 +80,8 @@ function RecipesTab() {
   const write = async (): Promise<boolean> => {
     if (!item) return false
     // The list on screen now. Kept, so the end of the Save takes out of the
-    // draft only what was sent: a row created while the Save runs stays.
+    // draft only what was sent. (Since the form lock no row can be created
+    // while the Save runs; `reset(sent)` is kept as the safe rule.)
     const sent = draft.shown
     try {
       // The FULL list on screen, in one write. The server (or the local
@@ -150,92 +150,92 @@ function RecipesTab() {
   const sortedRecipes = sortRowsByName(recipes, language)
 
   return (
-    <div className="p-4 space-y-6 max-w-2xl mx-auto">
-      {/* The lock reaches the portalled Save through the provider */}
-      <FormLockProvider lock={lock}>
+    // The lock reaches every part inside, also the portalled Save
+    <FormLockProvider lock={lock}>
+      <div className="p-4 space-y-6 max-w-2xl mx-auto">
         <TopBarSaveButton
           saveSlot={saveSlot}
           onClick={save}
           disabled={!canSave}
           isLoading={saving}
         />
-      </FormLockProvider>
-      <div className="flex flex-wrap gap-2">
-        {sortedRecipes.map((recipe) => {
-          const isAssigned = draft.shown.includes(recipe.id)
-          // A non-consumable item can only leave a recipe. A recipe the
-          // person pressed off can also be pressed back (undo the remove),
-          // by mouse and by keyboard alike.
-          const canPress =
-            canEditCatalog &&
-            (consumable || isAssigned || draft.removed.includes(recipe.id))
+        <div className="flex flex-wrap gap-2">
+          {sortedRecipes.map((recipe) => {
+            const isAssigned = draft.shown.includes(recipe.id)
+            // A non-consumable item can only leave a recipe. A recipe the
+            // person pressed off can also be pressed back (undo the remove),
+            // by mouse and by keyboard alike.
+            const canPress =
+              canEditCatalog &&
+              (consumable || isAssigned || draft.removed.includes(recipe.id))
 
-          return (
-            <Badge
-              key={recipe.id}
-              role="button"
-              aria-pressed={isAssigned}
-              aria-disabled={!canPress || saving || undefined}
-              aria-describedby={consumable ? undefined : notConsumableNoteId}
-              // Reached by Tab and pressed with Enter or Space (owner answer
-              // 8A). A badge that cannot be pressed is not in the Tab order.
-              tabIndex={canPress ? 0 : undefined}
-              variant={isAssigned ? 'neutral' : 'neutral-outline'}
-              className={`${canPress ? 'cursor-pointer' : 'cursor-default'} ${canPress || isAssigned ? '' : 'opacity-disabled'} capitalize`}
-              onClick={() => toggleRecipe(recipe.id)}
-              onKeyDown={
-                canPress
-                  ? pressOnEnterOrSpace(() => toggleRecipe(recipe.id))
-                  : undefined
-              }
+            return (
+              <Badge
+                key={recipe.id}
+                role="button"
+                aria-pressed={isAssigned}
+                aria-disabled={!canPress || saving || undefined}
+                aria-describedby={consumable ? undefined : notConsumableNoteId}
+                // Reached by Tab and pressed with Enter or Space (owner answer
+                // 8A). A badge that cannot be pressed is not in the Tab order.
+                tabIndex={canPress ? 0 : undefined}
+                variant={isAssigned ? 'neutral' : 'neutral-outline'}
+                className={`${canPress ? 'cursor-pointer' : 'cursor-default'} ${canPress || isAssigned ? '' : 'opacity-disabled'} capitalize`}
+                onClick={() => toggleRecipe(recipe.id)}
+                onKeyDown={
+                  canPress
+                    ? pressOnEnterOrSpace(() => toggleRecipe(recipe.id))
+                    : undefined
+                }
+              >
+                {displayName(recipe)}
+                {isAssigned && <X className="ml-1 h-3 w-3" />}
+              </Badge>
+            )
+          })}
+
+          {canEditCatalog && consumable && (
+            <Button
+              variant="neutral-ghost"
+              size="sm"
+              className="px-0 py-0 gap-1 text-xs -my-1"
+              onClick={() => setShowDialog(true)}
             >
-              {displayName(recipe)}
-              {isAssigned && <X className="ml-1 h-3 w-3" />}
-            </Badge>
-          )
-        })}
+              <Plus />
+              {t('items.recipes.newRecipe.button')}
+            </Button>
+          )}
+        </div>
 
-        {canEditCatalog && consumable && (
-          <Button
-            variant="neutral-ghost"
-            size="sm"
-            className="px-0 py-0 gap-1 text-xs -my-1"
-            onClick={() => setShowDialog(true)}
-          >
-            <Plus />
-            {t('items.recipes.newRecipe.button')}
-          </Button>
+        {!consumable && (
+          <p id={notConsumableNoteId} className="text-sm text-foreground-muted">
+            {t('items.recipes.notConsumable')}
+          </p>
         )}
-      </div>
 
-      {!consumable && (
-        <p id={notConsumableNoteId} className="text-sm text-foreground-muted">
-          {t('items.recipes.notConsumable')}
-        </p>
-      )}
+        {draft.shown.length === 0 && (
+          <EmptyState
+            title={t('items.recipes.assignEmpty.title')}
+            description={t('items.recipes.assignEmpty.description')}
+          />
+        )}
 
-      {draft.shown.length === 0 && (
-        <EmptyState
-          title={t('items.recipes.assignEmpty.title')}
-          description={t('items.recipes.assignEmpty.description')}
+        <AddNameDialog
+          open={showDialog}
+          title={t('items.recipes.newRecipe.dialogTitle')}
+          submitLabel={t('items.recipes.newRecipe.submitLabel')}
+          name={newRecipeName}
+          placeholder={t('items.recipes.newRecipe.placeholder')}
+          inputClassName="capitalize"
+          isPending={createRecipe.isPending}
+          onNameChange={setNewRecipeName}
+          onAdd={handleAddRecipe}
+          onClose={() => {
+            setNewRecipeName('')
+            setShowDialog(false)
+          }}
         />
-      )}
-
-      <AddNameDialog
-        open={showDialog}
-        title={t('items.recipes.newRecipe.dialogTitle')}
-        submitLabel={t('items.recipes.newRecipe.submitLabel')}
-        name={newRecipeName}
-        placeholder={t('items.recipes.newRecipe.placeholder')}
-        inputClassName="capitalize"
-        isPending={createRecipe.isPending}
-        onNameChange={setNewRecipeName}
-        onAdd={handleAddRecipe}
-        onClose={() => {
-          setNewRecipeName('')
-          setShowDialog(false)
-        }}
-      />
-    </div>
+      </div>
+    </FormLockProvider>
   )
 }

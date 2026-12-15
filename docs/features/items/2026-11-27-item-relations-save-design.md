@@ -497,6 +497,10 @@ What differs from this design and the plan:
   dropped it: the new badge showed as not selected and was never saved. Each tab now keeps
   the list it sends, and `reset(sent)` takes out of the draft only the ids in that list
   (`919255b6`; the cloud tests "… created during a Save stay selected" were red before it).
+  **Changed 2026-12-15 (form lock, owner):** "New …" is now OFF while a Save runs, like every
+  control of the form (design guide, *Patterns › Forms*, *While a save runs*). So no row can
+  be created during a Save any more. `reset(sent)` stays as the safe rule. The three cloud
+  tests now check that "New …" is off during a Save.
 - **`showSaveError`'s catalog text is opt-in**, `{ catalog: true }`, not the default (owner
   answer 6, as-built note). Location writes also get `FORBIDDEN`, where the catalog text
   would be wrong.
