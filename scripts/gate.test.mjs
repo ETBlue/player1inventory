@@ -31,43 +31,57 @@ describe('gate: the path rules', () => {
     assert.equal(globToRegExp('codegen.*').test('codegenXts'), false, 'a dot is a dot')
   })
 
-  // Every shared path must run the full gate. One row per kind on the list.
-  const SHARED = [
-    'pnpm-lock.yaml',
-    'package.json',
-    'apps/web/package.json',
-    'apps/design/package.json',
-    'packages/types/src/locationRoles.ts',
-    'apps/server/src/schema/item.graphql',
-    'apps/server/prisma/schema.prisma',
-    'apps/server/prisma/migrations/2026_x/migration.sql',
-    'apps/web/src/test/setup.ts',
-    'apps/web/src/i18n/locales/tw.json',
-    'apps/web/vite.config.ts',
-    'apps/web/vitest.config.ts',
-    'apps/server/vitest.config.ts',
-    'apps/web/tsconfig.test.json',
-    'e2e/tsconfig.json',
-    'biome.jsonc',
-    'apps/web/biome.json',
-    'codegen.ts',
-    '.husky/pre-push',
-    'apps/web/src/generated/graphql.ts',
-    'apps/server/src/generated/graphql.ts',
-    'apps/web/src/routeTree.gen.ts',
-    'apps/web/src/apollo/operations/item.graphql',
-    'apps/web/.storybook/preview.tsx',
-    'pnpm-workspace.yaml',
-  ]
-  for (const path of SHARED) {
-    it(`a shared path runs the full gate: ${path}`, () => {
+  // The root dependencies and tools still run the full gate, for any base.
+  const FULL = ['pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.npmrc', '.node-version', 'tsconfig.json']
+  for (const path of FULL) {
+    it(`a root dependency or tool runs the full gate: ${path}`, () => {
       assert.deepEqual(classify(path).areas, ['full'])
       assert.equal(decide([path]).tier, 'full')
     })
   }
 
+  // Owner rule, 2026-12-15: the full gate runs only for a PR into main. With the
+  // default base a shared path runs FOCUSED checks. One row per kind of path.
+  const FOCUSED = [
+    ['packages/types/src/locationRoles.ts', ['web', 'server', 'e2e']],
+    ['packages/types/package.json', ['web', 'server', 'e2e']],
+    ['apps/server/src/schema/item.graphql', ['codegen', 'web', 'server', 'e2e']],
+    ['codegen.ts', ['codegen', 'web', 'server', 'e2e']],
+    ['apps/web/src/apollo/operations/item.graphql', ['codegen', 'web']],
+    ['apps/web/src/generated/graphql.ts', ['codegen', 'web']],
+    ['apps/server/src/generated/graphql.ts', ['codegen', 'server']],
+    ['apps/server/prisma/schema.prisma', ['server']],
+    ['apps/server/prisma/migrations/2026_x/migration.sql', ['server']],
+    ['apps/web/src/i18n/locales/tw.json', ['web']],
+    ['apps/web/src/test/cloudFixtures.ts', ['web']],
+    ['apps/web/src/test/setup.ts', ['web', 'web-all']],
+    ['apps/web/src/routeTree.gen.ts', ['web']],
+    ['apps/web/.storybook/preview.tsx', ['web', 'web-all', 'web-ui']],
+    ['apps/web/package.json', ['web', 'web-all', 'web-ui', 'web-build']],
+    ['apps/web/vite.config.ts', ['web', 'web-all', 'web-ui', 'web-build']],
+    ['apps/web/vitest.config.ts', ['web', 'web-all', 'web-ui', 'web-build']],
+    ['apps/web/tsconfig.test.json', ['web']],
+    ['apps/web/index.html', ['web-build']],
+    ['apps/server/package.json', ['server']],
+    ['apps/server/vitest.config.ts', ['server']],
+    ['apps/design/package.json', ['design']],
+    ['e2e/tsconfig.json', ['e2e']],
+    ['biome.jsonc', ['docs']],
+    ['apps/web/biome.json', ['docs']],
+    ['.husky/pre-push', ['scripts']],
+    ['.gitignore', ['docs']],
+  ]
+  for (const [path, areas] of FOCUSED) {
+    it(`a shared path runs focused checks for develop: ${path}`, () => {
+      assert.deepEqual(classify(path).areas, areas)
+      assert.notEqual(decide([path]).tier, 'full')
+      assert.equal(decide([path], { base: 'origin/main' }).tier, 'full + e2e:all', 'main: always full')
+      assert.equal(decide([path], { full: true }).tier, 'full', '--full: always full')
+    })
+  }
+
   it('an unknown path runs the full gate (fail-safe)', () => {
-    for (const path of ['Dockerfile', 'apps/web/scripts/x.ts', 'something/new.txt', '.gitignore']) {
+    for (const path of ['Dockerfile', 'apps/web/scripts/x.ts', 'something/new.txt']) {
       const c = classify(path)
       assert.deepEqual(c.areas, ['full'], path)
       assert.match(c.why, /fail-safe/)
@@ -191,6 +205,47 @@ describe('gate: decide()', () => {
     assert.ok(d.steps.every((s) => !s.heavy))
   })
 
+  it('a shared package: both sides, vitest related gets the package file from apps/web', () => {
+    const d = decide(['packages/types/src/locationRoles.ts'])
+    assert.equal(d.tier, 'web + server + e2e')
+    assert.deepEqual(names(d), [
+      'lint', 'check', 'e2e typecheck', 'server tests', 'server build', 'web typecheck', 'web related tests',
+    ])
+    assert.ok(d.steps.at(-1).cmd.includes('../../packages/types/src/locationRoles.ts'))
+  })
+
+  it('the GraphQL schema: codegen first, then both sides; no web tests without a web file', () => {
+    const d = decide(['apps/server/src/schema/item.graphql'])
+    assert.deepEqual(names(d), [
+      'lint', 'check', 'codegen', 'e2e typecheck', 'server tests', 'server build', 'web typecheck',
+    ])
+    assert.equal(heavyOf(d).codegen, false)
+    assert.ok(d.notes.some((n) => n.includes('no web source file changed')))
+  })
+
+  it('the translations: web type-check and vitest related, and a11y.spec.ts is suggested', () => {
+    const d = decide(['apps/web/src/i18n/locales/tw.json'], { specFiles: ['e2e/tests/a11y.spec.ts'] })
+    assert.equal(d.tier, 'web')
+    assert.deepEqual(names(d), ['lint', 'check', 'web typecheck', 'web related tests'])
+    assert.ok(d.steps.at(-1).cmd.includes('src/i18n/locales/tw.json'))
+    assert.deepEqual(d.e2eSpecs, ['e2e/tests/a11y.spec.ts'])
+  })
+
+  it('the web test setup: the whole web suite, not vitest related', () => {
+    const d = decide(['apps/web/src/test/setup.ts'])
+    assert.deepEqual(cmds(d), ['pnpm lint', 'pnpm check', 'pnpm --filter web typecheck', 'pnpm --filter web test'])
+  })
+
+  it('a web build config: web type-check, the whole web suite, Storybook and the web build', () => {
+    const d = decide(['apps/web/vite.config.ts'])
+    assert.deepEqual(cmds(d), [
+      'pnpm lint', 'pnpm check', 'pnpm --filter web typecheck', 'pnpm --filter web test',
+      'pnpm storybook:build', 'pnpm --filter web build',
+    ])
+    const p = decide(['apps/web/vite.config.ts'], { prePush: true })
+    assert.equal(cmds(p).some((c) => c.includes('storybook') || c.endsWith('web build')), false)
+  })
+
   it('full: build (watching for TS6385), Storybook, test, all under the lock', () => {
     const d = decide(['pnpm-lock.yaml', 'apps/web/src/lib/a.ts'])
     assert.equal(d.tier, 'full')
@@ -301,7 +356,7 @@ describe('gate: changedFiles()', () => {
   it('reads commits, uncommitted edits and untracked files; a rename shows both paths', () => {
     const files = changedFiles('develop', repo, cleanEnv())
     assert.deepEqual(files, ['README.md', 'docs/a.ts', 'new.md', 'packages/types/a.ts'])
-    assert.equal(decide(files).tier, 'full', 'the old path of the rename is shared')
+    assert.ok(decide(files).areas.includes('server'), 'the old path of the rename is shared')
   })
 
   it('returns null for a base git cannot find', () => {

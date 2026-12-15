@@ -190,10 +190,18 @@ describe('.husky/pre-push', () => {
     assert.match(out, /RAN CHECKS --filter server build lock=yes held=1/)
   })
 
-  it('a push of HEAD with a shared file runs the full checks', () => {
+  it('a push of HEAD with a root dependency file runs the full checks', () => {
     const out = runHookWith(headPush(), { P1I_GATE_FILES: 'pnpm-lock.yaml' })
     assert.match(out, /tier: full/)
     assert.deepEqual(ranArgs(out), ['lint', 'check', 'typecheck', 'test'])
+  })
+
+  it('a push of HEAD with a shared file (the translations) runs focused checks, not the full ones', () => {
+    const out = runHookWith(headPush(), { P1I_GATE_FILES: 'apps/web/src/i18n/locales/tw.json' })
+    assert.match(out, /tier: web\n/)
+    assert.match(out, /RAN CHECKS --filter web typecheck lock=yes/)
+    assert.match(out, /RAN CHECKS --filter web exec vitest related --run --passWithNoTests src\/i18n\/locales\/tw\.json/)
+    assert.doesNotMatch(out, /RAN CHECKS (typecheck|test) /)
   })
 
   it('a push to main runs the full checks and reminds about e2e:all', () => {

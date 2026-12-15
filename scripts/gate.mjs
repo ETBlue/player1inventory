@@ -4,17 +4,24 @@
 //
 //   pnpm gate                   decide, print the plan, then run it
 //   pnpm gate --plan            print the plan only, run nothing
-//   pnpm gate --full            run the full gate, whatever changed
+//   pnpm gate --full            run the full gate, whatever changed (a PR into
+//                               main only: never for a PR into develop)
 //   pnpm gate --base origin/main  compare with another base. A base named
 //                               `main` always means the full gate plus
 //                               `pnpm test:e2e:all` (a release PR).
 //   --pre-push                  used by .husky/pre-push: the full tier runs the
 //                               old hook checks (typecheck, lint, test), and the
-//                               Storybook, design guide and E2E builds are left
-//                               out (they are printed as a reminder instead).
+//                               Storybook, web, design guide and E2E builds are
+//                               left out (they are printed as a reminder instead).
 //
-// Owner rule, 2026-12-07: pick the checks by the files that changed, never by
-// the size of the PR. Root CLAUDE.md -> Verification Gate has the short table;
+// Owner rules: pick the checks by the files that changed, never by the size of
+// the PR (2026-12-07). The full gate runs only for a PR into main (2026-12-15):
+// with the default base (origin/develop) a shared path (packages/, the schema,
+// a GraphQL document, prisma/, the translations, the test setup, one app's
+// config) runs FOCUSED checks on each side it touches. Only the root
+// dependencies and tools (root package.json, the lockfile, the workspace, the
+// Node and pnpm setup, a root tsconfig) and a path no rule knows still run the
+// full tier. Root CLAUDE.md -> Verification Gate has the short table;
 // docs/global/ai-sop/2026-12-06-verification-gate-history.md has the reasons
 // and the measurements.
 //
@@ -48,31 +55,44 @@ const HEAVY = join(SCRIPT_DIR, 'heavy.sh')
 // THE PATH RULES. Edit here. The FIRST rule that matches a path wins.
 //
 // Areas:
-//   full    the full gate (shared code: a change here can break anything)
-//   docs    text only: Biome lint and check
-//   design  the design guide build (pnpm design:build)
-//   web     web type-check + `vitest related` for the changed web files
-//   web-ui  also build Storybook
-//   server  server tests + server build (type-check, esbuild bundle, start check)
-//   e2e     the e2e/ type-check; print the changed spec files
-//   scripts the node --test script tests (pnpm test:spec)
+//   full      the full gate. Only the root dependencies and tools, a path no
+//             rule knows, --full, and a base named main.
+//   docs      text only: Biome lint and check
+//   design    the design guide build (pnpm design:build)
+//   codegen   `pnpm codegen` first (the schema or a GraphQL document changed)
+//   web       web type-check + `vitest related` for the changed web and
+//             packages/ files
+//   web-all   the whole web suite instead of `vitest related`
+//   web-ui    also build Storybook
+//   web-build also build the web app (pnpm --filter web build)
+//   server    server tests + server build (type-check, esbuild bundle, start check)
+//   e2e       the e2e/ type-check; print the changed spec files
+//   scripts   the node --test script tests (pnpm test:spec)
 //
 // Patterns: `**` is any number of folders (also none), `*` is any text inside
 // one folder name, `{a,b}` is a or b. A pattern always matches the WHOLE path.
 // ---------------------------------------------------------------------------
 export const RULES = [
-  // Shared config and dependencies. A package.json or tsconfig anywhere.
-  ['**/package.json', ['full'], 'a package.json (dependencies, scripts)'],
+  // Dependencies and tools of the whole repo: a change here can break anything.
+  ['package.json', ['full'], 'the root package.json (tools, scripts)'],
   ['pnpm-lock.yaml', ['full'], 'the lockfile'],
   ['pnpm-workspace.yaml', ['full'], 'the workspace list'],
   ['{.npmrc,.node-version}', ['full'], 'the pnpm or Node setup'],
-  ['**/tsconfig*.json', ['full'], 'a TypeScript config'],
-  ['**/{vite,vitest}.config.*', ['full'], 'a Vite or Vitest config'],
-  ['{biome.jsonc,**/biome.json}', ['full'], 'a Biome config'],
-  ['codegen.*', ['full'], 'the GraphQL codegen config'],
-  ['.husky/**', ['full'], 'a git hook'],
-  ['commitlint.config.*', ['full'], 'the commit message config'],
-  ['railway.toml', ['full'], 'the server deploy config'],
+  ['tsconfig*.json', ['full'], 'the root TypeScript config'],
+
+  // The config of ONE app: that app's checks, with its whole test suite.
+  ['apps/web/{package.json,vite.config.*,vitest.config.*}', ['web', 'web-all', 'web-ui', 'web-build'], 'a web dependency or build config'],
+  ['apps/web/tsconfig*.json', ['web'], 'a web TypeScript config (the web type-check)'],
+  ['apps/server/{package.json,vitest.config.*,tsconfig*.json}', ['server'], 'a server dependency or config'],
+  ['apps/design/{package.json,tsconfig*.json,astro.config.*}', ['design'], 'a design guide config'],
+  ['packages/*/{package.json,tsconfig*.json}', ['web', 'server', 'e2e'], 'a shared package config'],
+  ['e2e/tsconfig*.json', ['e2e'], 'the E2E TypeScript config'],
+  ['{biome.jsonc,**/biome.json}', ['docs'], 'a Biome config (lint and check run anyway)'],
+  ['codegen.*', ['codegen', 'web', 'server', 'e2e'], 'the GraphQL codegen config'],
+  ['.husky/**', ['scripts'], 'a git hook (scripts/pre-push.test.mjs tests it)'],
+  ['commitlint.config.*', ['docs'], 'the commit message config'],
+  ['railway.toml', ['server'], 'the server deploy config'],
+  ['{.gitignore,.claude/**,**/.env.example,apps/web/components.json}', ['docs'], 'a repo setting no check reads'],
 
   // The design guide. Its .md/.mdx pages are built, so they are not "docs".
   ['apps/design/**', ['design'], 'the design guide'],
@@ -81,17 +101,20 @@ export const RULES = [
   ['**/*.md', ['docs'], 'a Markdown file'],
   ['docs/**', ['docs'], 'the docs folder'],
 
-  // Shared code and generated code.
-  ['packages/**', ['full'], 'a shared package (web and server both use it)'],
-  ['apps/server/src/schema/**', ['full'], 'the GraphQL schema (codegen for web and server)'],
-  ['apps/server/prisma/**', ['full'], 'the Prisma schema or a migration'],
-  ['apps/{web,server}/src/generated/**', ['full'], 'a generated file'],
-  ['apps/web/src/routeTree.gen.ts', ['full'], 'the generated route tree'],
-  ['apps/web/src/apollo/operations/**', ['full'], 'a GraphQL document (codegen)'],
-  ['apps/web/src/test/**', ['full'], 'the web test setup (every web test uses it)'],
-  ['apps/web/src/i18n/**', ['full'], 'the translations (most components use them)'],
-  ['apps/web/.storybook/**', ['full'], 'the Storybook config (the story smoke tests use it)'],
-  ['apps/web/{index.html,public/**}', ['full'], 'the web entry page or a PWA asset'],
+  // Shared code and generated code: focused checks on both sides (owner rule,
+  // 2026-12-15: the full gate runs only for a PR into main).
+  ['packages/**', ['web', 'server', 'e2e'], 'a shared package (web and server both use it)'],
+  ['apps/server/src/schema/**', ['codegen', 'web', 'server', 'e2e'], 'the GraphQL schema (codegen for web and server)'],
+  ['apps/server/prisma/**', ['server'], 'the Prisma schema or a migration'],
+  ['apps/web/src/generated/**', ['codegen', 'web'], 'a generated web file'],
+  ['apps/server/src/generated/**', ['codegen', 'server'], 'a generated server file'],
+  ['apps/web/src/routeTree.gen.ts', ['web'], 'the generated route tree'],
+  ['apps/web/src/apollo/operations/**', ['codegen', 'web'], 'a GraphQL document (codegen)'],
+  ['apps/web/src/test/{setup,nodeWebStorage}.ts', ['web', 'web-all'], 'a web test setup file (every web test runs it)'],
+  ['apps/web/src/test/**', ['web'], 'a web test helper'],
+  ['apps/web/src/i18n/**', ['web'], 'the translations'],
+  ['apps/web/.storybook/**', ['web', 'web-all', 'web-ui'], 'the Storybook config (the story smoke tests use it)'],
+  ['apps/web/{index.html,public/**}', ['web-build'], 'the web entry page or a PWA asset'],
 
   // E2E and the repo scripts.
   ['e2e/**', ['e2e'], 'an E2E file'],
@@ -111,6 +134,7 @@ export const RULES = [
   // Server source.
   ['apps/server/{src,scripts}/**', ['server'], 'server source'],
 ]
+
 
 // A tiny glob: see the comment above RULES.
 export function globToRegExp(glob) {
@@ -151,7 +175,9 @@ export function classify(path) {
 
 export const isMainBase = (base) => /(^|\/)main$/.test(base ?? '')
 
-const AREA_ORDER = ['full', 'docs', 'design', 'web', 'web-ui', 'server', 'e2e', 'scripts']
+const AREA_ORDER = [
+  'full', 'docs', 'design', 'codegen', 'web', 'web-all', 'web-ui', 'web-build', 'server', 'e2e', 'scripts',
+]
 
 // Spec words too common to point at one area.
 const STOP_WORDS = new Set([
@@ -190,9 +216,12 @@ export function e2eSpecsFor(files, areaSet, specFiles) {
     const name = spec.replace(/^e2e\/tests\//, '').replace(/\.spec\.ts$/, '')
     if (wordsOf(name).some((w) => words.has(w))) out.add(spec)
   }
-  // UI changed: a component, page or style, or a shared web file (for example
-  // the translations, which change the text on every page).
-  const ui = areaSet.has('web-ui') || files.some((f) => f.startsWith('apps/web/') && classify(f).areas.includes('full'))
+  // UI changed: a component, page or style, the translations (they change
+  // the text on every page), the entry page or a PWA asset.
+  const ui =
+    areaSet.has('web-ui') ||
+    areaSet.has('web-build') ||
+    files.some((f) => f.startsWith('apps/web/src/i18n/'))
   if (ui) out.add('e2e/tests/a11y.spec.ts')
   return [...out].sort()
 }
@@ -246,6 +275,7 @@ export function decide(files, options = {}) {
     steps.push(heavy('storybook build', ['pnpm', 'storybook:build']))
     steps.push(heavy('test', ['pnpm', 'test']))
   } else {
+    if (areaSet.has('codegen')) steps.push(light('codegen', ['pnpm', 'codegen']))
     if (areaSet.has('scripts')) steps.push(light('script tests', ['pnpm', 'test:spec']))
     if (areaSet.has('e2e')) steps.push(heavy('e2e typecheck', ['pnpm', 'typecheck:e2e']))
     if (areaSet.has('server')) {
@@ -254,10 +284,16 @@ export function decide(files, options = {}) {
     }
     if (areaSet.has('web')) {
       steps.push(heavy('web typecheck', ['pnpm', '--filter', 'web', 'typecheck']))
-      const webFiles = files
-        .filter((f) => f.startsWith('apps/web/src/') && existing(f))
-        .map((f) => f.slice('apps/web/'.length))
-      if (webFiles.length === 0) {
+      // `vitest related` runs from apps/web, so a packages/ file is ../../packages/…
+      const related = files.filter((f) => /^(apps\/web\/src|packages\/[^/]+\/src)\//.test(f))
+      const webFiles = related
+        .filter((f) => existing(f))
+        .map((f) => (f.startsWith('apps/web/') ? f.slice('apps/web/'.length) : `../../${f}`))
+      if (areaSet.has('web-all')) {
+        steps.push(heavy('web tests', ['pnpm', '--filter', 'web', 'test']))
+      } else if (related.length === 0) {
+        notes.push('no web source file changed: the web type-check only, no web tests')
+      } else if (webFiles.length === 0) {
         notes.push('only deleted web files: the whole web suite runs')
         steps.push(heavy('web tests', ['pnpm', '--filter', 'web', 'test']))
       } else {
@@ -276,6 +312,10 @@ export function decide(files, options = {}) {
       if (prePush) skipped.push('pnpm gate:storybook')
       else steps.push(heavy('storybook build', ['pnpm', 'storybook:build']))
     }
+    if (areaSet.has('web-build')) {
+      if (prePush) skipped.push('pnpm --filter web build (through scripts/heavy.sh)')
+      else steps.push(heavy('web build', ['pnpm', '--filter', 'web', 'build']))
+    }
   }
   if (areaSet.has('design')) {
     if (prePush) skipped.push('pnpm design:build (through scripts/heavy.sh)')
@@ -290,7 +330,7 @@ export function decide(files, options = {}) {
   }
 
   const e2eSpecs =
-    main || !(areaSet.has('web') || areaSet.has('server') || areaSet.has('e2e') || isFull)
+    main || !['web', 'web-build', 'server', 'e2e', 'full'].some((a) => areaSet.has(a))
       ? []
       : e2eSpecsFor(files, areaSet, specFiles)
   const tier = isFull ? (main ? 'full + e2e:all' : 'full') : areas.join(' + ') || 'docs'
