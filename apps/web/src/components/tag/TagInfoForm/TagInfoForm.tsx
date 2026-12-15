@@ -239,9 +239,17 @@ export function TagInfoForm({
 
   // The one save, for Save and for the unsaved-changes dialog. Answers
   // whether it worked (`false` also for a press the lock refused).
-  const submit = async (): Promise<boolean> => {
+  // `afterSave` (the form's own Save) runs inside the lock, after the whole
+  // save, and only for a good one (design guide, forms: "While a save runs").
+  const submit = async (afterSave?: () => void): Promise<boolean> => {
     if (!canSave) return false
-    return (await lock.run(save)) ?? false
+    return (
+      (await lock.run(async () => {
+        const ok = await save()
+        if (ok) afterSave?.()
+        return ok
+      })) ?? false
+    )
   }
 
   const save = async (): Promise<boolean> => {
@@ -286,7 +294,6 @@ export function TagInfoForm({
       showSaveError(err, { catalog: true })
       setCommittedNames(plan.maps.names)
       return false
-    } finally {
     }
   }
 
@@ -294,9 +301,7 @@ export function TagInfoForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    void submit().then((saved) => {
-      if (saved) onSaved?.()
-    })
+    void submit(onSaved)
   }
 
   return (

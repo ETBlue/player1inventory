@@ -190,9 +190,17 @@ export function VendorInfoForm({
 
   // The one save, for Save and for the unsaved-changes dialog. Answers
   // whether it worked (`false` also for a press the lock refused).
-  const submit = async (): Promise<boolean> => {
+  // `afterSave` (the form's own Save) runs inside the lock, after the whole
+  // save, and only for a good one (design guide, forms: "While a save runs").
+  const submit = async (afterSave?: () => void): Promise<boolean> => {
     if (!canSave) return false
-    return (await lock.run(save)) ?? false
+    return (
+      (await lock.run(async () => {
+        const ok = await save()
+        if (ok) afterSave?.()
+        return ok
+      })) ?? false
+    )
   }
 
   const save = async (): Promise<boolean> => {
@@ -234,7 +242,6 @@ export function VendorInfoForm({
       showSaveError(err, { catalog: true })
       setSaved(plan.maps.names)
       return false
-    } finally {
     }
   }
 
@@ -247,9 +254,7 @@ export function VendorInfoForm({
         className="space-y-4 max-w-2xl"
         onSubmit={(e) => {
           e.preventDefault()
-          void submit().then((ok) => {
-            if (ok) onSaved?.()
-          })
+          void submit(onSaved)
         }}
       >
         {/* No `capitalize`: vendor names keep their own casing */}

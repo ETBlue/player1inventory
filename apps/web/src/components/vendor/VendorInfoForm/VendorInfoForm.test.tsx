@@ -4,6 +4,31 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Vendor } from '@/types'
 import { VendorInfoForm } from '.'
 
+// Wraps the real lock to tell whether a `run` is still active. This is the
+// only way to see the lock's unlock before React draws it.
+const runState = vi.hoisted(() => ({ active: 0 }))
+vi.mock('@/components/shared/FormLock', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/components/shared/FormLock')>()
+  return {
+    ...actual,
+    useFormLock: () => {
+      const lock = actual.useFormLock()
+      return {
+        ...lock,
+        run: async <T,>(save: () => Promise<T>) => {
+          runState.active += 1
+          try {
+            return await lock.run(save)
+          } finally {
+            runState.active -= 1
+          }
+        },
+      }
+    },
+  }
+})
+
 const mockVendor: Vendor = {
   id: 'vendor-1',
   name: 'Costco',
@@ -398,6 +423,49 @@ describe('VendorInfoForm — form lock', () => {
     // Then the text is kept and the field is editable again
     await waitFor(() => expect(name).not.toHaveAttribute('readonly'))
     expect((name as HTMLInputElement).value).toContain('X')
+  })
+
+  it('user sees onSaved run before the lock ends, and not after a refused save', async () => {
+    // Given an onSaved that records whether the lock's run is still active
+    // (a save left pending by an earlier test must not count)
+    runState.active = 0
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    let runActiveInOnSaved: boolean | undefined
+    const onSaved = vi.fn(() => {
+      runActiveInOnSaved = runState.active > 0
+    })
+    render(
+      <VendorInfoForm vendor={mockVendor} onSave={onSave} onSaved={onSaved} />,
+    )
+    await user.type(screen.getByLabelText('Name'), 'X')
+
+    // When the user presses Save and it works
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then onSaved ran while the lock was still on
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(runActiveInOnSaved).toBe(true)
+  })
+
+  it('user does not see onSaved run after a refused save', async () => {
+    // Given a save that is refused
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockRejectedValue(new Error('refused'))
+    const onSaved = vi.fn()
+    render(
+      <VendorInfoForm vendor={mockVendor} onSave={onSave} onSaved={onSaved} />,
+    )
+    await user.type(screen.getByLabelText('Name'), 'X')
+
+    // When the user presses Save
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then onSaved is not called
+    await waitFor(() =>
+      expect(screen.getByLabelText('Name')).not.toHaveAttribute('readonly'),
+    )
+    expect(onSaved).not.toHaveBeenCalled()
   })
 
   it('user sees the field read only when the Save button is outside the form', async () => {
