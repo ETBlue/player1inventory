@@ -946,9 +946,11 @@ describe('NewItemDialog - the form lock', () => {
   it('user sees the fields read only while the save waits', async () => {
     // Given a tag type, a typed name, and a create that does not end yet
     await createTagType({ name: 'Storage', names: { en: 'Storage' } })
-    const add = vi
-      .spyOn(db.items, 'add')
-      .mockImplementationOnce(() => new Promise<string>(() => {}))
+    const add = vi.spyOn(db.items, 'add').mockImplementationOnce(
+      // Dexie's `add` answers its own promise type; a plain one that
+      // never settles is enough here
+      () => new Promise<string>(() => {}) as ReturnType<typeof db.items.add>,
+    )
     const user = userEvent.setup()
     const onOpenChange = vi.fn()
     renderDialog(<NewItemDialog open={true} onOpenChange={onOpenChange} />)
@@ -986,7 +988,7 @@ describe('NewItemDialog - the form lock', () => {
       () =>
         new Promise<string>((_resolve, reject) => {
           refuse = reject
-        }),
+        }) as ReturnType<typeof db.items.add>,
     )
     const user = userEvent.setup()
     const onOpenChange = vi.fn()
