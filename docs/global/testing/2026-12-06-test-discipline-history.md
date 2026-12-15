@@ -967,3 +967,24 @@ await new Promise<void>((resolve, reject) => {
   `WCAG_AA_TAGS`.**
 - `a11y.spec.ts` does not run in `cloud`. Cloud-only scans use `e2e/helpers/axe.ts`
   directly; dialog scans use `checkDialogA11y`.
+
+## lint-staged can silently revert your fix: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+`.husky` runs `lint-staged`, which runs `pnpm --filter web check --write --unsafe` on every
+staged `.ts`/`.tsx` file. **That rewrites your code after you staged it and before it is
+committed.** It once removed a needed `useEffect` dependency from the commit that claimed to
+add it. **After committing, verify with `git show`, not `git status`:**
+
+```bash
+git show <sha> -- path/to/file.ts | grep 'the line you added'
+```
+
+The fix there was to read the value inside the effect body, so Biome no longer wants to
+remove it. This failure looks exactly like an agent claiming a change it never made. It is
+not. (Full story: the test discipline history doc.)

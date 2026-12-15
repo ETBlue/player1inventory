@@ -674,3 +674,106 @@ When you detect or perform a CSS variable rename:
 
 Use Grep to find all references:
 ```bash
+
+## Coding tasks: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+For any **non-trivial** coding task (feature, bug fix, refactoring, test, etc.), always use a subagent — never implement directly in the main conversation. Trivial edits (rename a variable, fix a typo, add one line) may be done in the main session. See global `~/.claude/CLAUDE.md` for the full subagent policy.
+
+**Pass the report structure down.** Every subagent brief must tell the subagent to
+report in the shape described under *Pull Requests and Agent Reports* below. A
+subagent's report is what the main session repeats to the user, and what later
+becomes the PR description — so a report missing its traps or its known gaps loses
+them for good. The brief should also ask, explicitly, what the plan got wrong: an
+agent that silently works around a bad instruction leaves the next one to hit it.
+A brief for a UI change also asks for before and after screenshots, saved in the
+scratchpad, with full paths in the report (see *Screenshots go IN the PR description*).
+The brief must also say: run heavy commands (full test suite, build, Storybook build,
+type-check, E2E) only through the lock (`pnpm gate:*`, see *Verification Gate*).
+Briefs tell the agent to finish with the focused `pnpm gate` (never `--full` for a `develop`
+PR, not a hand-written list of commands).
+
+**Subagent brief checklist.** Every brief says:
+
+1. The four *Owner rules* above, and plain English (`~/.claude/CLAUDE.md`).
+2. Report in the format of `docs/global/ai-sop/2026-12-14-pr-and-report-format.md`, with
+   "What the plan got wrong". Commit early.
+3. Touch no database, except E2E and `pnpm --filter server e2e:db:migrate`.
+4. The production database URL never appears in a chat; the owner runs production scripts
+   in their own terminal. Mask Prisma output with
+   `sed -E 's#postgres(ql)?://[^ "]*#<url>#g; s#[A-Za-z0-9.-]*neon\.tech[^ "]*#<host>#g'`.
+5. A PR body draft goes in a scratchpad file named for that PR, never `pr-body.md`.
+6. Milestone: `gh api repos/ETBlue/player1inventory/issues/<n> --method PATCH --field milestone=1`.
+7. After pasting screenshots, check that every image name appears as `](http` in the PR
+   body. Demo data only; give full paths.
+8. In zsh, pass several E2E spec paths as an array.
+9. Wait only on your own runs, through the tool's completion notice; never `pgrep -f`.
+   No new third-party package.
+
+## Documentation updates: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+**Keep root `CLAUDE.md` short** (it loads into every session and every subagent). It holds
+rules and commands only. A feature PR adds at most one or two lines here: the rule and where
+the detail is. What a PR built, its history, dates, counts and reasons go in the area's
+as-built doc. On 2026-12-06 this file was cut to 68 KB; eight days later it was 103 KB.
+The same holds for every sub-directory `CLAUDE.md`.
+
+**The design guide (`apps/design/src/content/docs/`) is the single source of truth for design
+rules** (owner rule, 2026-12-14): what the user sees and why. Write a design rule there only.
+Code notes link to its page and section, and do not repeat it.
+
+Before creating a PR, update all relevant documentation:
+
+1. **CLAUDE.md** - Update if architecture, commands, or patterns change
+2. **Design docs** (`docs/global/<area>/` or `docs/features/<area>/`) - Update if implementation diverges from plan
+3. **Inline comments** - Ensure code comments reflect the changes
+4. **Brainstorming logs** (same folder as the design doc for that topic) - Create when brainstorming leads to decisions
+5. **`docs/INDEX.md`** - Update the status column when creating new plans (🔲 Pending) or completing implementations (✅)
+
+## Pull requests and agent reports: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+> **Full format, with the template and every rule:**
+> `docs/global/ai-sop/2026-12-14-pr-and-report-format.md`. **Read it before you write a PR
+> body or an agent report.** Every subagent brief names this file.
+
+A PR description and an agent report use the same five sections, in this order:
+
+1. **Goals**: the problem in one or two sentences, and a user story table.
+2. **Positioning**: design, plan, every PR of the feature with its state, order rules,
+   earlier work.
+3. **Before and after**: one small table per stakeholder group, one row per place.
+4. **Implementation**: problems and solutions, bugs found and fixed, traps, known gaps, what
+   the plan got wrong. Each split by problem type.
+5. **Test plan**: commands with real numbers, and the mutations that were run.
+
+- Leave out an empty section. Known gaps are required when there are any.
+- Never invent a benefit. If the app UI does not change, say so.
+- **Screenshots go IN the PR description** when a PR changes what a person sees: before and
+  after, at 390 px at least. Upload with
+  `scripts/pr-screenshots.sh <branch name with / as -> <file>...`. Only test or demo data:
+  the repo is public and the images stay forever.
+- No commit list. Link to a committed doc; do not copy it.
+- After you create the PR, attach it to the milestone that fits, if any, by NUMBER.
+  `gh milestone` does not exist and `gh pr edit --milestone` does not work here:
+
+```bash
+gh api repos/OWNER/REPO/milestones | grep -E '"title"|"number"'
+gh api repos/OWNER/REPO/issues/PR_NUMBER --method PATCH --field milestone=MILESTONE_NUMBER
+```
