@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { SectionHeading } from '@/components/shared/SectionHeading'
 import { StoredTagTypeMenu, TagTypeMenu } from '@/components/tag/TagTypeMenu'
@@ -259,14 +260,16 @@ export function NewItemDialog({
   const [tagsCreateError, setTagsCreateError] = useState<string | undefined>(
     undefined,
   )
-  // A Create is running. A ref, not the `submitting` state: two presses
-  // before React renders again both read the same state value (T17)
-  const running = useRef(false)
+  // The form lock (design guide, *Patterns › Forms*, *While a save runs*).
+  // From the press of Create, or the pick of an item, until the save
+  // settles, every field is read only, every button and tag menu is off,
+  // and Escape and the close button do nothing. The lock holds a ref, so
+  // two presses before React renders again still run one save (T17).
+  const lock = useFormLock()
   const noteId = useId()
   const tagsLoadingId = useId()
   // Index of the keyboard-highlighted option in the combined options list.
   const [activeIndex, setActiveIndex] = useState(0)
-  const [submitting, setSubmitting] = useState(false)
   // The message for a failed save, shown inline like `ShelfFilterPicksDialog`
   // does. The dialog stays open, so the person can try again.
   const [saveError, setSaveError] = useState<string | undefined>(undefined)
@@ -500,6 +503,8 @@ export function NewItemDialog({
   // The tags that are on: the stored tags, and the selected "new" ones
   const shownIds = [...shownTagIds, ...selectedTagKeys.map(newTagId)]
   const toggleBadge = (id: string) => {
+    // A menu left open while a save runs changes nothing
+    if (lock.locked) return
     if (!id.startsWith('template:')) {
       toggleTag(id)
       return
@@ -688,18 +693,16 @@ export function NewItemDialog({
   // The Create button, which Enter in a Stock Settings field presses
   const createButtonRef = useRef<HTMLButtonElement>(null)
 
-  const handleCreate = async () => {
-    if (!trimmed || running.current || fieldsInvalid || waitingForTags) return
-    running.current = true
-    setSubmitting(true)
-    setSaveError(undefined)
-    setTagsCreateError(undefined)
-    try {
+  // A second press or Enter while the lock runs is refused. The close, the
+  // navigation and `onSuccess` run inside the lock, in `createWithTags`. A
+  // failure is caught there, so the run never rejects.
+  const handleCreate = () => {
+    if (!trimmed || fieldsInvalid || waitingForTags) return
+    return lock.run(async () => {
+      setSaveError(undefined)
+      setTagsCreateError(undefined)
       await createWithTags()
-    } finally {
-      running.current = false
-      setSubmitting(false)
-    }
+    })
   }
 
   const createWithTags = async () => {
@@ -790,57 +793,56 @@ export function NewItemDialog({
     }
   }
 
-  const handleSelectExisting = async (item: PantryItem) => {
-    // Copy-on-add. No-op-safe: if the item is already stocked here, the
-    // operation returns the existing row without resetting quantities.
-    // Both modes: Dexie writes the row locally, `addItemToLocation` does the
-    // same copy-on-add server-side in cloud (hooks/useItems.ts).
-    if (submitting) return
-    setSubmitting(true)
-    setSaveError(undefined)
-    let stock: Awaited<ReturnType<typeof addItemToLocation.mutateAsync>>
-    try {
-      // The resolved ItemStock carries the real, freshly copied stock fields.
-      // Merge those in rather than spreading the stale pre-add `item` (whose
-      // stock fields reflect the zeroed pre-add join when it wasn't
-      // previously stocked at the active location) — otherwise callers like
-      // the recipe items dialog read defaults (e.g. consumeAmount: 1) instead
-      // of the item's real copied values (PR D review 3.5).
-      stock = await addItemToLocation.mutateAsync({ itemId: item.id })
-    } catch {
-      // A failed save: say so and keep the dialog open.
-      setSaveError(
-        t('items.detail.locationPager.addFailed', {
-          name: displayName(item),
-          location: activeLocation?.name ?? '',
-        }),
-      )
-      return
-    } finally {
-      setSubmitting(false)
-    }
-    handleClose()
-    if (onSuccess) {
-      const {
-        id,
-        itemId: _itemId,
-        createdAt: _createdAt,
-        updatedAt: _updatedAt,
-        locationId,
-        ...stockFields
-      } = stock
-      onSuccess({
-        ...item,
-        ...stockFields,
-        stockId: id,
-        locationId,
-      })
-    }
-    // No navigation by default — the item now appears in the pantry list.
-  }
+  // Copy-on-add. No-op-safe: if the item is already stocked here, the
+  // operation returns the existing row without resetting quantities.
+  // Both modes: Dexie writes the row locally, `addItemToLocation` does the
+  // same copy-on-add server-side in cloud (hooks/useItems.ts).
+  // It runs through the form lock, like Create; a failure is caught here.
+  const handleSelectExisting = (item: PantryItem) =>
+    lock.run(async () => {
+      setSaveError(undefined)
+      let stock: Awaited<ReturnType<typeof addItemToLocation.mutateAsync>>
+      try {
+        // The resolved ItemStock carries the real, freshly copied stock fields.
+        // Merge those in rather than spreading the stale pre-add `item` (whose
+        // stock fields reflect the zeroed pre-add join when it wasn't
+        // previously stocked at the active location) — otherwise callers like
+        // the recipe items dialog read defaults (e.g. consumeAmount: 1) instead
+        // of the item's real copied values (PR D review 3.5).
+        stock = await addItemToLocation.mutateAsync({ itemId: item.id })
+      } catch {
+        // A failed save: say so and keep the dialog open.
+        setSaveError(
+          t('items.detail.locationPager.addFailed', {
+            name: displayName(item),
+            location: activeLocation?.name ?? '',
+          }),
+        )
+        return
+      }
+      handleClose()
+      if (onSuccess) {
+        const {
+          id,
+          itemId: _itemId,
+          createdAt: _createdAt,
+          updatedAt: _updatedAt,
+          locationId,
+          ...stockFields
+        } = stock
+        onSuccess({
+          ...item,
+          ...stockFields,
+          stockId: id,
+          locationId,
+        })
+      }
+      // No navigation by default — the item now appears in the pantry list.
+    })
 
   const handleSelectOption = (opt: Option) => {
-    if (!isSelectable(opt)) return
+    // While a save runs, no pick, no template fill and no second save
+    if (!isSelectable(opt) || lock.locked) return
     if (opt.kind === 'template') {
       fillFromTemplate(opt.entry)
       return
@@ -895,417 +897,422 @@ export function NewItemDialog({
     options.length > 0 ? `${listboxId}-opt-${activeIndex}` : undefined
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      {/* A height limit in `%` and its own scroll, so Create stays on screen
+    <FormLockProvider lock={lock}>
+      <Dialog
+        open={open}
+        onOpenChange={(v) => !v && !lock.locked && handleClose()}
+      >
+        {/* A height limit in `%` and its own scroll, so Create stays on screen
           on a phone (design T21). A fixed element's `%` height is a share of
           the viewport; a viewport unit is not allowed outside `Layout`
           (`lib/pageHeightRule.test.ts`). The footer is outside the scroll. */}
-      <DialogContent className="flex flex-col max-h-[calc(100%-2rem)]">
-        <DialogHeader>
-          <DialogTitle>{t('items.addDialog.title')}</DialogTitle>
-          {/* Where the item will go (search Create design, D1). The name
+        <DialogContent className="flex flex-col max-h-[calc(100%-2rem)]">
+          <DialogHeader>
+            <DialogTitle>{t('items.addDialog.title')}</DialogTitle>
+            {/* Where the item will go (search Create design, D1). The name
               keeps its own casing class: a tag or recipe name is shown in
               title case, a vendor or shelf name as stored. */}
-          {context?.note && (
-            <DialogDescription>
-              {context.note.text}{' '}
-              <span className={context.note.targetClassName}>
-                {context.note.target}
-              </span>
-            </DialogDescription>
-          )}
-        </DialogHeader>
-        {/* Enter in a Stock Settings field presses Create (design guide,
+            {context?.note && (
+              <DialogDescription>
+                {context.note.text}{' '}
+                <span className={context.note.targetClassName}>
+                  {context.note.target}
+                </span>
+              </DialogDescription>
+            )}
+          </DialogHeader>
+          {/* Enter in a Stock Settings field presses Create (design guide,
             *Patterns › Forms*, *Enter submits the form*). The name field
             handles its own Enter (it picks a match or creates), so its Enter
             never reaches this handler. */}
-        <DialogMain
-          className="m-0 px-4 py-3 space-y-4 overflow-y-auto min-h-0 flex-1"
-          onKeyDown={pressOnEnter(createButtonRef)}
-        >
-          {/* Every section of this dialog writes the `Item`, so each
+          <DialogMain
+            className="m-0 px-4 py-3 space-y-4 overflow-y-auto min-h-0 flex-1"
+            onKeyDown={pressOnEnter(createButtonRef)}
+          >
+            {/* Every section of this dialog writes the `Item`, so each
               heading says it applies to every location (owner request
               2026-12-06; design guide *Forms › Section headings*). */}
-          {showSections && (
-            // The first heading of the dialog: no line above it
-            <SectionHeading lineAbove={false} className="pt-2">
-              {t('common.headingEveryLocation', {
-                heading: t('items.addDialog.infoHeading'),
-              })}
-            </SectionHeading>
-          )}
-          <div className="space-y-2">
-            {/* Before a pick: the app-language field only, no fold (catalog
+            {showSections && (
+              // The first heading of the dialog: no line above it
+              <SectionHeading lineAbove={false} className="pt-2">
+                {t('common.headingEveryLocation', {
+                  heading: t('items.addDialog.infoHeading'),
+                })}
+              </SectionHeading>
+            )}
+            <div className="space-y-2">
+              {/* Before a pick: the app-language field only, no fold (catalog
                 names, plan task F.2; decision D3). After a pick: the whole
                 map, with the fold open (B6, T12); editing the name keeps the
                 other language (T23). No "Was" line: the text before a pick
                 is a search (T2). Not required: the field is a search too,
                 and an empty search shows the whole catalog. The list of
                 matches sits in the `suggestions` slot, right under it. */}
-            <LocalizedNameField
-              id={inputId}
-              ref={inputRef}
-              label={t('common.nameLabel')}
-              value={picked ? names : withNameFieldText({}, language, name)}
-              onChange={(next) => {
-                if (picked) setNames(next)
-                setName(nameFieldText(next, language))
-                setSaveError(undefined)
-              }}
-              required={false}
-              fold={picked}
-              foldOpen={nameFoldOpen}
-              onFoldOpenChange={setNameFoldOpen}
-              autoFocus
-              inputClassName="capitalize"
-              placeholder={t('items.addDialog.searchPlaceholder')}
-              onKeyDown={handleKeyDown}
-              inputProps={{
-                role: 'combobox',
-                'aria-expanded': options.length > 0,
-                'aria-controls': listboxId,
-                'aria-autocomplete': 'list',
-                ...compositionProps,
-                ...(activeOptionId
-                  ? { 'aria-activedescendant': activeOptionId }
-                  : {}),
-              }}
-              suggestions={
-                /* Listbox of matches. Focus stays on the combobox input above;
+              <LocalizedNameField
+                id={inputId}
+                ref={inputRef}
+                label={t('common.nameLabel')}
+                value={picked ? names : withNameFieldText({}, language, name)}
+                onChange={(next) => {
+                  if (picked) setNames(next)
+                  setName(nameFieldText(next, language))
+                  setSaveError(undefined)
+                }}
+                required={false}
+                fold={picked}
+                foldOpen={nameFoldOpen}
+                onFoldOpenChange={setNameFoldOpen}
+                autoFocus
+                inputClassName="capitalize"
+                placeholder={t('items.addDialog.searchPlaceholder')}
+                onKeyDown={handleKeyDown}
+                inputProps={{
+                  role: 'combobox',
+                  'aria-expanded': options.length > 0,
+                  'aria-controls': listboxId,
+                  'aria-autocomplete': 'list',
+                  ...compositionProps,
+                  ...(activeOptionId
+                    ? { 'aria-activedescendant': activeOptionId }
+                    : {}),
+                }}
+                suggestions={
+                  /* Listbox of matches. Focus stays on the combobox input above;
                 options are virtually highlighted via aria-activedescendant, and
                 all keyboard interaction is handled by the input's onKeyDown. */
-                <div
-                  id={listboxId}
-                  role="listbox"
-                  aria-label={t('items.addDialog.title')}
-                  className="max-h-64 overflow-y-auto rounded-sm border border-accessory divide-y divide-accessory-default"
-                >
-                  {options.length === 0 && (
-                    <div className="px-3 py-2 text-sm text-foreground-muted">
-                      {t('items.addDialog.noResults')}
-                    </div>
-                  )}
-                  {options.map((opt, index) => {
-                    // Template rows are drawn in their own group below
-                    if (opt.kind === 'template') return null
-                    const id = `${listboxId}-opt-${index}`
-                    const active = index === activeIndex
-                    if (opt.kind === 'create') {
+                  <div
+                    id={listboxId}
+                    role="listbox"
+                    aria-label={t('items.addDialog.title')}
+                    className="max-h-64 overflow-y-auto rounded-sm border border-accessory divide-y divide-accessory-default"
+                  >
+                    {options.length === 0 && (
+                      <div className="px-3 py-2 text-sm text-foreground-muted">
+                        {t('items.addDialog.noResults')}
+                      </div>
+                    )}
+                    {options.map((opt, index) => {
+                      // Template rows are drawn in their own group below
+                      if (opt.kind === 'template') return null
+                      const id = `${listboxId}-opt-${index}`
+                      const active = index === activeIndex
+                      if (opt.kind === 'create') {
+                        return (
+                          // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
+                          // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
+                          <div
+                            key="__create__"
+                            id={id}
+                            role="option"
+                            aria-selected={active}
+                            className={cn(
+                              'flex items-center gap-2 px-3 py-2 text-sm cursor-pointer text-importance-primary-foreground',
+                              active && 'bg-background-elevated',
+                            )}
+                            onMouseEnter={() => {
+                              if (isSelectable(opt)) setActiveIndex(index)
+                            }}
+                            onClick={() => handleSelectOption(opt)}
+                          >
+                            <Plus className="h-4 w-4 shrink-0" />
+                            <span className="truncate">
+                              {t('items.addDialog.createOption', {
+                                name: opt.name,
+                              })}
+                            </span>
+                          </div>
+                        )
+                      }
+                      // With a context an existing item cannot be picked (D7)
+                      const stocked = createOnly || !!opt.item.stockId
                       return (
                         // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
                         // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
                         <div
-                          key="__create__"
+                          key={opt.item.id}
                           id={id}
                           role="option"
                           aria-selected={active}
+                          aria-disabled={stocked}
                           className={cn(
-                            'flex items-center gap-2 px-3 py-2 text-sm cursor-pointer text-importance-primary-foreground',
-                            active && 'bg-background-elevated',
+                            'flex items-center justify-between gap-2 px-3 py-2 text-sm capitalize',
+                            stocked
+                              ? 'text-foreground-muted cursor-not-allowed'
+                              : 'cursor-pointer',
+                            active && !stocked && 'bg-background-elevated',
                           )}
                           onMouseEnter={() => {
                             if (isSelectable(opt)) setActiveIndex(index)
                           }}
                           onClick={() => handleSelectOption(opt)}
                         >
-                          <Plus className="h-4 w-4 shrink-0" />
                           <span className="truncate">
-                            {t('items.addDialog.createOption', {
-                              name: opt.name,
-                            })}
+                            {displayName(opt.item)}
                           </span>
+                          {stocked && (
+                            <span className="flex items-center gap-1 text-xs normal-case shrink-0">
+                              <Check className="h-3 w-3" />
+                              {createOnly
+                                ? t('items.addDialog.alreadyInCatalog')
+                                : t('items.addDialog.alreadyStocked', {
+                                    location: locationName,
+                                  })}
+                            </span>
+                          )}
                         </div>
                       )
-                    }
-                    // With a context an existing item cannot be picked (D7)
-                    const stocked = createOnly || !!opt.item.stockId
-                    return (
-                      // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
-                      // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
+                    })}
+                    {templateRows.length > 0 && (
+                      // biome-ignore lint/a11y/useSemanticElements: an ARIA group of options inside a listbox; a fieldset is not allowed there
                       <div
-                        key={opt.item.id}
-                        id={id}
-                        role="option"
-                        aria-selected={active}
-                        aria-disabled={stocked}
-                        className={cn(
-                          'flex items-center justify-between gap-2 px-3 py-2 text-sm capitalize',
-                          stocked
-                            ? 'text-foreground-muted cursor-not-allowed'
-                            : 'cursor-pointer',
-                          active && !stocked && 'bg-background-elevated',
-                        )}
-                        onMouseEnter={() => {
-                          if (isSelectable(opt)) setActiveIndex(index)
-                        }}
-                        onClick={() => handleSelectOption(opt)}
+                        role="group"
+                        aria-label={t('common.templateSuggestions')}
+                        className="divide-y divide-accessory-default"
                       >
-                        <span className="truncate">
-                          {displayName(opt.item)}
-                        </span>
-                        {stocked && (
-                          <span className="flex items-center gap-1 text-xs normal-case shrink-0">
-                            <Check className="h-3 w-3" />
-                            {createOnly
-                              ? t('items.addDialog.alreadyInCatalog')
-                              : t('items.addDialog.alreadyStocked', {
-                                  location: locationName,
-                                })}
-                          </span>
-                        )}
+                        <div
+                          aria-hidden="true"
+                          className="px-3 py-1 text-xs text-foreground-muted"
+                        >
+                          {t('common.templateSuggestions')}
+                        </div>
+                        {options.map((opt, index) => {
+                          if (opt.kind !== 'template') return null
+                          const active = index === activeIndex
+                          return (
+                            // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
+                            // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
+                            <div
+                              key={`template-${opt.entry.key}`}
+                              id={`${listboxId}-opt-${index}`}
+                              role="option"
+                              aria-selected={active}
+                              className={cn(
+                                'px-3 py-2 text-sm cursor-pointer capitalize',
+                                active && 'bg-background-elevated',
+                              )}
+                              onMouseEnter={() => setActiveIndex(index)}
+                              onClick={() => handleSelectOption(opt)}
+                            >
+                              {suggestionText(opt.entry.names, language)}
+                            </div>
+                          )
+                        })}
                       </div>
-                    )
-                  })}
-                  {templateRows.length > 0 && (
-                    // biome-ignore lint/a11y/useSemanticElements: an ARIA group of options inside a listbox; a fieldset is not allowed there
-                    <div
-                      role="group"
-                      aria-label={t('common.templateSuggestions')}
-                      className="divide-y divide-accessory-default"
-                    >
-                      <div
-                        aria-hidden="true"
-                        className="px-3 py-1 text-xs text-foreground-muted"
-                      >
-                        {t('common.templateSuggestions')}
-                      </div>
-                      {options.map((opt, index) => {
-                        if (opt.kind !== 'template') return null
-                        const active = index === activeIndex
-                        return (
-                          // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
-                          // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
-                          <div
-                            key={`template-${opt.entry.key}`}
-                            id={`${listboxId}-opt-${index}`}
-                            role="option"
-                            aria-selected={active}
-                            className={cn(
-                              'px-3 py-2 text-sm cursor-pointer capitalize',
-                              active && 'bg-background-elevated',
-                            )}
-                            onMouseEnter={() => setActiveIndex(index)}
-                            onClick={() => handleSelectOption(opt)}
-                          >
-                            {suggestionText(opt.entry.names, language)}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              }
-            />
-            {showCreateReadOnly && (
-              <p className="text-sm text-foreground-muted">
-                {t('items.createReadOnly')}
-              </p>
-            )}
-            {createOnly && hasExactMatch && (
-              <p className="text-sm text-foreground-muted">
-                {t('items.addDialog.alreadyExists')}
-              </p>
-            )}
-            {alreadyStockedExactMatch && (
-              <p className="text-sm text-foreground-muted">
-                {t('items.addDialog.alreadyStockedHere', {
-                  name: displayName(alreadyStockedExactMatch),
-                  location: activeLocation?.name ?? '',
-                })}
-              </p>
-            )}
-          </div>
-          {showSections && (
-            <>
-              <SectionHeading>
-                {t('common.headingEveryLocation', {
-                  heading: t('items.form.stockSettingsHeading'),
-                })}
-              </SectionHeading>
-              {/* The Info tab's fields (B2), each with its fold (T26) */}
-              <StockSettingsFields
-                ids={{
-                  consumable: 'new-item-consumable',
-                  packageUnit: 'new-item-package-unit',
-                  consumeAmount: 'new-item-consume-amount',
-                }}
-                consumable={consumable}
-                onConsumableChange={handleConsumableChange}
-                packageUnitNames={packageUnitNames}
-                onPackageUnitNamesChange={setPackageUnitNames}
-                consumeAmount={consumeAmount}
-                consumeAmountStep={consumeAmountStep({
-                  targetUnit,
-                  amountPerPackage,
-                })}
-                onConsumeAmountStep={(next) => {
-                  setConsumeAmount(next)
-                  setConsumeDraft(undefined)
-                }}
-                consumeAmountInputProps={consumeAmountInputProps}
-                consumeAmountUnit={
-                  targetUnit === 'measurement'
-                    ? unitName(measurementUnitNames) || defaultPackageUnit
-                    : unitName(packageUnitNames) || defaultPackageUnit
+                    )}
+                  </div>
                 }
-                consumeAmountError={consumeAmountError}
-                readOnly={false}
-                consumableDisabled={fixedConsumable !== undefined}
-                consumableNote={context?.consumableNote}
-                was={{
-                  packageUnit: was('packageUnitNames'),
-                  consumeAmount: was('consumeAmount'),
-                }}
               />
-              {/* Hidden for a non-consumable item, like on the Info tab */}
-              {consumable && (
-                <MeasurementFields
+              {showCreateReadOnly && (
+                <p className="text-sm text-foreground-muted">
+                  {t('items.createReadOnly')}
+                </p>
+              )}
+              {createOnly && hasExactMatch && (
+                <p className="text-sm text-foreground-muted">
+                  {t('items.addDialog.alreadyExists')}
+                </p>
+              )}
+              {alreadyStockedExactMatch && (
+                <p className="text-sm text-foreground-muted">
+                  {t('items.addDialog.alreadyStockedHere', {
+                    name: displayName(alreadyStockedExactMatch),
+                    location: activeLocation?.name ?? '',
+                  })}
+                </p>
+              )}
+            </div>
+            {showSections && (
+              <>
+                <SectionHeading>
+                  {t('common.headingEveryLocation', {
+                    heading: t('items.form.stockSettingsHeading'),
+                  })}
+                </SectionHeading>
+                {/* The Info tab's fields (B2), each with its fold (T26) */}
+                <StockSettingsFields
                   ids={{
-                    targetUnit: 'new-item-target-unit',
-                    measurementUnit: 'new-item-measurement-unit',
-                    amountPerPackage: 'new-item-amount-per-package',
+                    consumable: 'new-item-consumable',
+                    packageUnit: 'new-item-package-unit',
+                    consumeAmount: 'new-item-consume-amount',
                   }}
-                  targetUnit={targetUnit}
-                  // A plain setter: a new item has no stock to convert
-                  onTargetUnitChange={(checked) =>
-                    setTargetUnit(checked ? 'measurement' : 'package')
+                  consumable={consumable}
+                  onConsumableChange={handleConsumableChange}
+                  packageUnitNames={packageUnitNames}
+                  onPackageUnitNamesChange={setPackageUnitNames}
+                  consumeAmount={consumeAmount}
+                  consumeAmountStep={consumeAmountStep({
+                    targetUnit,
+                    amountPerPackage,
+                  })}
+                  onConsumeAmountStep={(next) => {
+                    setConsumeAmount(next)
+                    setConsumeDraft(undefined)
+                  }}
+                  consumeAmountInputProps={consumeAmountInputProps}
+                  consumeAmountUnit={
+                    targetUnit === 'measurement'
+                      ? unitName(measurementUnitNames) || defaultPackageUnit
+                      : unitName(packageUnitNames) || defaultPackageUnit
                   }
-                  measurementUnitNames={measurementUnitNames}
-                  onMeasurementUnitNamesChange={setMeasurementUnitNames}
-                  amountPerPackage={amountPerPackage}
-                  onAmountPerPackageChange={setAmountPerPackage}
-                  measurementUnitError={measurementUnitError}
-                  amountPerPackageError={amountPerPackageError}
+                  consumeAmountError={consumeAmountError}
                   readOnly={false}
+                  consumableDisabled={fixedConsumable !== undefined}
+                  consumableNote={context?.consumableNote}
                   was={{
-                    measurementUnit: was('measurementUnitNames'),
-                    amountPerPackage: was('amountPerPackage'),
+                    packageUnit: was('packageUnitNames'),
+                    consumeAmount: was('consumeAmount'),
                   }}
                 />
-              )}
-              {showTagsSection && (
-                <>
-                  <SectionHeading>
-                    {t('common.headingEveryLocation', {
-                      heading: t('items.addDialog.tagsHeading'),
-                    })}
-                  </SectionHeading>
-                  {tagsFailed ? (
-                    <p className="text-sm text-foreground-muted">
-                      {t('items.addDialog.tagsLoadFailed')}
-                    </p>
-                  ) : waitingForTags ? (
-                    <p
-                      id={tagsLoadingId}
-                      className="text-sm text-foreground-muted"
-                    >
-                      {t('items.addDialog.tagsLoading')}
-                    </p>
-                  ) : (
-                    <>
-                      {/* One dropdown menu per tag type (design B14), so
+                {/* Hidden for a non-consumable item, like on the Info tab */}
+                {consumable && (
+                  <MeasurementFields
+                    ids={{
+                      targetUnit: 'new-item-target-unit',
+                      measurementUnit: 'new-item-measurement-unit',
+                      amountPerPackage: 'new-item-amount-per-package',
+                    }}
+                    targetUnit={targetUnit}
+                    // A plain setter: a new item has no stock to convert
+                    onTargetUnitChange={(checked) =>
+                      setTargetUnit(checked ? 'measurement' : 'package')
+                    }
+                    measurementUnitNames={measurementUnitNames}
+                    onMeasurementUnitNamesChange={setMeasurementUnitNames}
+                    amountPerPackage={amountPerPackage}
+                    onAmountPerPackageChange={setAmountPerPackage}
+                    measurementUnitError={measurementUnitError}
+                    amountPerPackageError={amountPerPackageError}
+                    readOnly={false}
+                    was={{
+                      measurementUnit: was('measurementUnitNames'),
+                      amountPerPackage: was('amountPerPackage'),
+                    }}
+                  />
+                )}
+                {showTagsSection && (
+                  <>
+                    <SectionHeading>
+                      {t('common.headingEveryLocation', {
+                        heading: t('items.addDialog.tagsHeading'),
+                      })}
+                    </SectionHeading>
+                    {tagsFailed ? (
+                      <p className="text-sm text-foreground-muted">
+                        {t('items.addDialog.tagsLoadFailed')}
+                      </p>
+                    ) : waitingForTags ? (
+                      <p
+                        id={tagsLoadingId}
+                        className="text-sm text-foreground-muted"
+                      >
+                        {t('items.addDialog.tagsLoading')}
+                      </p>
+                    ) : (
+                      <>
+                        {/* One dropdown menu per tag type (design B14), so
                           the dialog stays short. The item Tags tab keeps
                           its badges. */}
-                      <div className="space-y-2">
-                        {sortedTagTypes.map((tagType) => (
-                          <StoredTagTypeMenu
-                            key={tagType.id}
-                            tagType={tagType}
-                            plannedRows={plannedRowsOf({ id: tagType.id })}
-                            shownIds={shownIds}
-                            onToggle={toggleBadge}
-                            describedBy={createsTags ? noteId : undefined}
-                            lockedIds={lockedTagIds}
-                          />
-                        ))}
-                        {/* A tag type the household lacks: a new row,
+                        <div className="space-y-2">
+                          {sortedTagTypes.map((tagType) => (
+                            <StoredTagTypeMenu
+                              key={tagType.id}
+                              tagType={tagType}
+                              plannedRows={plannedRowsOf({ id: tagType.id })}
+                              shownIds={shownIds}
+                              onToggle={toggleBadge}
+                              describedBy={createsTags ? noteId : undefined}
+                              lockedIds={lockedTagIds}
+                            />
+                          ))}
+                          {/* A tag type the household lacks: a new row,
                             drawn from the plan (it has no id to read tags
                             with) */}
-                        {displayPlan.tagTypes.map((type) => (
-                          <TagTypeMenu
-                            key={newTagId(type.key)}
-                            heading={{ names: type.names, isNew: true }}
-                            rows={mergePlannedRows(
-                              [],
-                              plannedRowsOf({ key: type.key }),
-                            )}
-                            shownIds={shownIds}
-                            onToggle={toggleBadge}
-                            describedBy={createsTags ? noteId : undefined}
-                          />
-                        ))}
-                      </div>
-                      {/* What Create adds (B4). Not a live region: it
+                          {displayPlan.tagTypes.map((type) => (
+                            <TagTypeMenu
+                              key={newTagId(type.key)}
+                              heading={{ names: type.names, isNew: true }}
+                              rows={mergePlannedRows(
+                                [],
+                                plannedRowsOf({ key: type.key }),
+                              )}
+                              shownIds={shownIds}
+                              onToggle={toggleBadge}
+                              describedBy={createsTags ? noteId : undefined}
+                            />
+                          ))}
+                        </div>
+                        {/* What Create adds (B4). Not a live region: it
                           changes on every toggle, and each "new" menu item
                           names it in `aria-describedby` (section 9). */}
-                      {createsTags && (
-                        <p
-                          id={noteId}
-                          className="text-sm text-foreground-muted"
-                        >
-                          {t('items.addDialog.newRowsNote')}
-                          {noteChosen.length > 0 && (
-                            <span className="block">
-                              {t('items.addDialog.newTags', {
-                                count: noteChosen.length,
-                                names: nameList(noteChosen),
-                              })}
-                            </span>
-                          )}
-                          {noteParents.length > 0 && (
-                            <span className="block">
-                              {t('items.addDialog.newParentTags', {
-                                count: noteParents.length,
-                                names: nameList(noteParents),
-                              })}
-                            </span>
-                          )}
-                          {createPlan.tagTypes.length > 0 && (
-                            <span className="block">
-                              {t('items.addDialog.newTagTypes', {
-                                count: createPlan.tagTypes.length,
-                                names: nameList(createPlan.tagTypes),
-                              })}
-                            </span>
-                          )}
-                        </p>
-                      )}
-                    </>
-                  )}
-                </>
-              )}
-            </>
-          )}
-        </DialogMain>
-        {/* Outside the scrolling body, right above the buttons, so a failed
+                        {createsTags && (
+                          <p
+                            id={noteId}
+                            className="text-sm text-foreground-muted"
+                          >
+                            {t('items.addDialog.newRowsNote')}
+                            {noteChosen.length > 0 && (
+                              <span className="block">
+                                {t('items.addDialog.newTags', {
+                                  count: noteChosen.length,
+                                  names: nameList(noteChosen),
+                                })}
+                              </span>
+                            )}
+                            {noteParents.length > 0 && (
+                              <span className="block">
+                                {t('items.addDialog.newParentTags', {
+                                  count: noteParents.length,
+                                  names: nameList(noteParents),
+                                })}
+                              </span>
+                            )}
+                            {createPlan.tagTypes.length > 0 && (
+                              <span className="block">
+                                {t('items.addDialog.newTagTypes', {
+                                  count: createPlan.tagTypes.length,
+                                  names: nameList(createPlan.tagTypes),
+                                })}
+                              </span>
+                            )}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </DialogMain>
+          {/* Outside the scrolling body, right above the buttons, so a failed
             save is seen also when the body is scrolled (design T21) */}
-        {(tagsCreateError ?? saveError) && (
-          <p
-            role="alert"
-            className="mx-4 mt-3 text-sm text-status-error-foreground"
-          >
-            {tagsCreateError ?? saveError}
-          </p>
-        )}
-        <DialogFooter>
-          <Button variant="neutral-outline" onClick={handleClose}>
-            {t('common.cancel')}
-          </Button>
-          {showCreate && (
-            <Button
-              ref={createButtonRef}
-              onClick={handleCreate}
-              disabled={
-                !trimmed || submitting || fieldsInvalid || waitingForTags
-              }
-              aria-describedby={waitingForTags ? tagsLoadingId : undefined}
-              isLoading={submitting}
+          {(tagsCreateError ?? saveError) && (
+            <p
+              role="alert"
+              className="mx-4 mt-3 text-sm text-status-error-foreground"
             >
-              {t('items.addDialog.createButton', { name: trimmed })}
-            </Button>
+              {tagsCreateError ?? saveError}
+            </p>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <DialogFooter>
+            <Button variant="neutral-outline" onClick={handleClose}>
+              {t('common.cancel')}
+            </Button>
+            {showCreate && (
+              <Button
+                ref={createButtonRef}
+                onClick={handleCreate}
+                disabled={
+                  !trimmed || lock.locked || fieldsInvalid || waitingForTags
+                }
+                aria-describedby={waitingForTags ? tagsLoadingId : undefined}
+                isLoading={lock.locked}
+              >
+                {t('items.addDialog.createButton', { name: trimmed })}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </FormLockProvider>
   )
 }
