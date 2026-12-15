@@ -135,3 +135,42 @@ Entity names are displayed in title case using Tailwind's `capitalize` class (`t
 **Vendor, location and household names are excluded** — all three are user-specified and may use intentional casing (e.g. "iHerb", "7-Eleven", "my Garage", "the Lin home"). Their displays render names as stored. Vendor badges (in `ItemCard` and the item vendors tab) explicitly add `normal-case` to override the Badge component's built-in `capitalize`. Location names carry no `capitalize` anywhere — `LocationSwitcher` (both variants and its dropdown), `LocationList` (row label and drag overlay), and the location page's heading and `LocationNameField` (since 2026-12-07) all render them as stored. Household names (cloud only, since households H3a task 3.13) carry none either: `HouseholdLabel` (the sidebar 🏠 link, the household sidebar heading, the mobile settings accordion trigger) and `HouseholdNameCard` render them as stored. The household page title is "General" since 2026-11-23, not the name. Three tests check that no ancestor has `capitalize` (`Sidebar.cloud.test.tsx`: the 🏠 link; `routes/settings/household/index.cloud.test.tsx`: the sidebar heading and, since 2026-11-23, the name card's text for a manager instead of the page title).
 
 **Already covered by Badge base class:** tag badges and recipe badges. Vendor badges override with `normal-case`.
+
+## Catalog names: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+> **Full text:** names and descriptions:
+> `docs/features/items/2026-12-06-catalog-names-as-built.md`; links, nutrients and effects:
+> `docs/global/catalog-templates/2026-12-14-links-nutrients-effects-as-built.md`. **Read the
+> matching one before you change that area.** Designs:
+> `docs/features/items/2026-11-28-catalog-name-i18n-design.md`,
+> `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`. Web detail:
+> `apps/web/src/db/CLAUDE.md` and `apps/web/src/hooks/CLAUDE.md`.
+
+**Every catalog writer builds its Prisma `data` with these helpers** (`apps/server/src/lib/`):
+
+| Field | Helper | Rule |
+|---|---|---|
+| `names` (`{ en?, tw? }`) and the two unit maps | `namesForWrite`, `unitNamesForWrite` | The old `name`, `packageUnit`, `measurementUnit` columns are a mirror for old bundles. **Never write a map without its mirror.** A refused `names` in an import refuses the whole batch |
+| `description` on `Item`, `Vendor`, `Cart`, … | `descriptionForWrite` | Absent keeps, blank clears, over 1000 code points is `TEXT_TOO_LONG` (items and item imports have options, see the doc) |
+| `links` on `Item`, `Vendor`, `Cart` | `linksForWrite`; items use `itemLinksForWrite` | Absent or `null` keeps, `[]` clears. Imports pass `forImport: true` and drop a broken link. `Item.wikidataUrl` is a mirror until plan PR L3/L4; the web never sends it. "Custom" is not a stored kind |
+| a household version of a nutrient or effect | `referenceOverrideForWrite` | Stores the replaced fields only |
+
+- Web: show `useDisplayName()` / `useUnitName()`, never `row.name`
+  (`lib/catalogNameReads.guard.test.ts`). Send a map only from `newNames`; never send a
+  stored map. A web document that selects `links` must select `title` too.
+- **Nutrients and effects:** the BUILT-IN rows are code (`packages/types/src/reference/`),
+  never database rows. Every read, in both modes, merges them with the household's rows
+  through the one function `effectiveReference` (server: `householdReference`). Groups come
+  only from `effectGroupsOf`. A ref is `b:<key>` or `h:<id>` (`refOf` / `parseRef`).
+- The reference writes ask `manager` and publish `CATALOG` after the commit. A merge or
+  conversion checks every id BEFORE its one transaction. `convertTagsToNutrients` must read
+  a tag's items before it deletes the tag.
+- **Backups hold everything the household made, and never a built-in row it did not edit**
+  (owner rule, 2026-12-13).
+- Tests: `src/test/referenceFake.ts` and `src/test/referenceWorld.ts`.

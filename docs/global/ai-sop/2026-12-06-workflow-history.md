@@ -550,3 +550,127 @@ types "skip", before merge or PR.
 **Git worktrees.**
 
 ```bash
+
+## Third-party libraries: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+**Do not add a third-party library unless it is really necessary** (owner rule,
+2026-12-05). Every new package is more code to download, more updates to follow, and one
+more way to do a thing the app already does.
+
+Before you add a package to any `package.json`:
+
+1. **Look for what the repo already has.** Check `apps/web/src/components/ui/`,
+   `components/shared/`, `lib/` and `hooks/`, and the packages already in `package.json`.
+2. **Prefer a small change to existing code** over a new package that does the same job.
+3. **Add a package only when** writing it yourself would be large or risky (for example
+   focus and position handling of a floating panel, a date library, a parser), and nothing
+   in the repo does it.
+4. **Say why in the PR.** Name the package and its version, what it does that the repo
+   cannot, and what you checked first. A subagent must not add a package without saying
+   so in its report; the main session asks the owner when in doubt.
+
+Example: the entity switcher (2026-12-05) first added `cmdk` for its search list. The repo
+already had `components/shared/SuggestionList`, a tested combobox with the same keyboard
+and IME handling, so `cmdk` was removed. `@radix-ui/react-popover` stayed: nothing in the
+repo gave a floating panel that holds a text field.
+
+## Bug fixes: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+When the user reports a bug (post-implementation or otherwise), treat it as **substantive** unless it is clearly a typo or cosmetic-only change. Required sequence — no shortcuts:
+
+1. **Create a branch** (`fix/<slug>`) — unless already inside a feature branch/worktree, in which case the bug fix belongs to that branch
+2. **Dispatch an `Explore` subagent** to investigate — it returns a concise summary: symptom, root cause, affected files
+3. **Write a bug doc stub** before starting the fix:
+   - Single feature area → `docs/features/<area>/YYYY-MM-DD-bug-<slug>.md`
+   - Multiple feature areas → `docs/global/bugs/YYYY-MM-DD-bug-<slug>.md`
+   - Fields: bug description, root cause, fix applied (*TBD*), test added (*TBD*), PR/commit (*TBD*)
+4. **Dispatch an implementation subagent** — given the root cause summary and bug doc stub as context; it writes a failing test and implements the fix (TDD)
+5. **Fill in the bug doc** — update fix applied, test added, and PR/commit reference
+6. **Commit in order:**
+   - Commit 1: fix code + tests
+   - Commit 2: completed bug doc
+7. **Create a PR** — only if this is a standalone fix branch; skip if already inside a feature worktree/branch
+
+This applies even when the fix seems obvious. The test serves as a regression guard and the doc enables future tracing. Confirm the test actually *is* a guard — see **Proving a Test Works (Mutation Check)** below.
+
+## Commit splitting: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+Every time the agent commits — whether triggered by "commit my changes", at the end of a task, or any other moment — split the diff into logical groups and make **one commit per group**.
+
+**Grouping algorithm:**
+
+1. Run `git diff HEAD` to survey all pending changes (staged and unstaged combined)
+2. Identify distinct logical concerns — each purpose becomes one commit:
+   - Bug fix → one commit
+   - New feature (code + its tests + its stories) → one commit
+   - Config or docs update → one commit
+   - Refactor → one commit
+3. Tests and stories for a feature travel in the **same commit** as the feature code — do not split by file type or layer
+4. **Best-effort when inseparable:** if changes genuinely span concerns (e.g. a refactor that also fixes an incidental bug in a touched file), combine them into one commit whose message explains the mix — e.g. `refactor(items): extract helper — also fixes off-by-one in quantity calc`
+
+**When uncertain:** lean toward more commits rather than fewer. A commit that does one thing is always better than one that does several.
+
+**Large refactors:** size alone is not a reason to split. A refactor touching 30 files for one purpose is still one commit.
+
+**Mid-task atomicity:** Do not apply this rule within a TDD red/green cycle — those commits are intentionally atomic and should not be split.
+
+## Human code changes: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+When the user asks the AI agent to commit code they wrote manually (e.g. "commit my changes", "commit this"):
+
+1. Run `git diff HEAD` to review exactly what changed (staged and unstaged combined)
+2. For each modified component or behavior: check if tests exist and are up to date — add or update tests as needed
+3. For each modified component: check if Storybook stories exist and are up to date — add or update stories as needed
+4. Update `CLAUDE.md` and inline comments if architecture or patterns changed
+5. Apply the **Commit Splitting** rule — survey all staged changes and split into one commit per logical concern. Tests and stories for a feature go in the same commit as the feature code.
+
+Human code changes receive the same completeness audit as agent-authored changes. There is no "just commit it" shortcut.
+
+**Exceptions:** Changes to non-code files only (docs, config, assets) do not require a test/Storybook audit.
+
+## CSS variable renames: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+When you detect or perform a CSS variable rename:
+
+1. **Search the entire project** for all occurrences of the obsolete CSS variable
+2. **Replace all instances** with the new variable name
+3. **Check all file types**:
+   - CSS files (`.css`)
+   - TypeScript/TSX files (`.ts`, `.tsx`)
+   - Test files (`.test.ts`, `.test.tsx`)
+   - Storybook files (`.stories.tsx`)
+   - Current documentation (`.md`) - CLAUDE.md, README.md, etc.
+   - **Do NOT update** historical docs in `docs/global/` or `docs/features/`
+
+Use Grep to find all references:
+```bash

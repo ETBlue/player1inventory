@@ -220,3 +220,40 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
 - Tests: `TargetNotesList.cart.test.tsx`, `TargetNotesList.cart.cloud.test.tsx`,
   `CartDescriptionEditor.test.tsx`, `useNotesPanel.test.tsx`, `routes/shopping/notes.test.tsx`,
   `$vendorId.checkout.test.tsx`; E2E `e2e/tests/cart-description.spec.ts` (`local` and `cloud`).
+
+## Notes: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+> **Full text:** `docs/global/notes/2026-12-14-notes-as-built.md`. **Read it before you
+> change notes or descriptions.** Design: `docs/global/notes/2026-12-07-notes-design.md`.
+> Web: `apps/web/src/routes/CLAUDE.md` (*Notes on Pantry, Shopping and Cooking*),
+> `apps/web/src/routes/settings/CLAUDE.md` (*Descriptions*, *The Notes tab*).
+
+A note is a short message for the people at one location: one `LocationNote` row per
+location × target (location, vendor, shelf, recipe, or a "none" group).
+
+- Build and read a target key ONLY with `noteTargetKey` / `parseNoteTarget`
+  (`packages/types/src/notes.ts`). A stored key that cannot be read makes
+  `LocationNote.kind` throw, so imports check keys first and skip a bad one.
+- `locationNotes` asks `viewer`, `setLocationNote` asks `participant`, `notesDeletedWith`
+  asks household `manager`.
+- **Never `upsert` a note.** The write is conditional on `updatedAt`, so a race fails with
+  `NOTE_CHANGED` and does not overwrite. Checkout clears the cart note by the same rule.
+- Deleting a vendor, shelf or recipe publishes `NOTE` where its notes were. Read the places
+  before the delete: the notes go by cascade.
+- An unsaved note draft asks before it is lost (`NoteDraftGuard`,
+  `useLocationSwitchBlocker`).
+- Tests: `apps/server/src/test/locationNoteFake.ts` (in `householdWorld`).
+- A cart (one vendor at one location) has its own `description` and `links`: the branch and its
+  address. `setCartDescription` asks location `organizer`, or household `manager` with a role
+  there (`requireLocationOrganizerOrManager`). Checkout never clears them. Detail: the notes
+  as-built doc, *Cart description*. Web: Edit and Add wait for `useCartsOfVendor().answer === 'answered'`.
+- **Never write "here" or "this location" in a text: name the location** (design guide
+  *Voice & Tone › Copy Guidelines*; guarded in `apps/web/src/i18n/locales/locales.test.ts`).
+- **Never customise a colour: use design tokens** (`apps/web/src/design-tokens/CLAUDE.md`;
+  guarded in `apps/web/src/lib/colorTokens.guard.test.ts`).

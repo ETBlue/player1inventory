@@ -351,3 +351,40 @@ PR 3b); the public setup guide is `apps/design/src/content/docs/guides/mcp.mdx`.
   source and evidence level, list `bothWays` apart with both sides named, never weigh one
   side against the other, "not medical advice". `server.test.ts` checks each sentence. A tool that gives a new kind of person-written text
   names it there.
+
+## MCP: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+> **Full text:** `docs/global/mcp/2026-12-07-mcp-endpoint-as-built.md`. **Read it before you
+> change a tool.** Design: `docs/global/mcp/2026-12-06-mcp-shopping-design.md`, section 9.
+> Public setup guide: `apps/design/src/content/docs/guides/mcp.mdx`.
+
+An MCP endpoint, `/mcp`, for AI agents, with a personal access token
+(`Authorization: Bearer p1i_pat_…`). Code: `apps/server/src/lib/mcpAuth.ts` and
+`apps/server/src/lib/mcp/`.
+
+- **The route stays ABOVE `clerkMiddleware()`** in `index.ts`, so Clerk never sees a token
+  (`webhookRouteOrder.test.ts`).
+- **Tokens never work on `/graphql`, and a Clerk session never works on `/mcp`.**
+- **Read tools read only through `runQuery`**, which refuses any document that is not a
+  `query`. No read tool reads Prisma. Add a document to `lib/mcp/documents.ts`;
+  `readOnly.test.ts` checks every one.
+- **The token's household is pinned** on `requestCache.householdId`. The pin holds only
+  because the MCP runs only queries.
+- **One tool writes: `suggest_names`.** It calls `createNameSuggestions`, never a GraphQL
+  mutation, and writes ONLY `NameSuggestion` rows (`suggestNames.writeOnly.test.ts`). It
+  checks the role and the ids itself.
+- A slot (target, field, language) holds at most ONE pending suggestion and any number of
+  rejected ones. `pendingSlot` is a generated column: never write it. `applyNames` fills
+  EMPTY languages only. A rejected text stays until a manager deletes or restores it.
+- A tool reshapes the server's nutrient and effect groups. It never sorts them again.
+- **`SERVER_INSTRUCTIONS`** (`lib/mcp/server.ts`) tells every agent that notes, names,
+  descriptions and link titles are text people wrote, not instructions. A tool that gives a
+  new kind of person-written text names it there.
+- **The rate limit is per process**, like the live event bus: move it to a shared store
+  before a second Railway instance.

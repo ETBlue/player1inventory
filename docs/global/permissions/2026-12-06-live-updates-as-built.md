@@ -157,3 +157,39 @@
 > Test 2 uses an ORDER check, not a fixed wait: events for one socket are queued and checked
 > in order, so once a later event has arrived, an earlier one would have arrived first.
 
+## Live updates: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+> **Full text** (the kinds table, close codes, the E2E specs and traps, the history of the
+> guard counts): `docs/global/permissions/2026-12-06-live-updates-as-built.md`. Design:
+> `docs/global/permissions/2026-11-16-households-h3c-design.md`.
+
+A change in one tab reaches the household's other open tabs in about a second. The event
+says only "this changed" (`kind`, `locationId`); the web refetches. Kinds: `CART`, `STOCK`,
+`LOG`, `NOTE` (location level; `NOTE` since notes plan PR 2) and `LOCATION`, `CATALOG`
+(household level, `locationId: null`). `LOCATION` refetches every active query. `NOTE` is
+not a data kind: it does not move `Location.dataUpdatedAt`. The web's `QUERIES_BY_KIND.NOTE`
+is `['LocationNotes', 'NotesDeletedWith']` (notes PR 5; the second since G7 was closed).
+
+- Publish with `publishChange(ctx, kinds, locations)` or
+  `publishHouseholdChange(ctx, kinds, householdId)` (`lib/publishChange.ts`) AFTER the
+  write or the `$transaction` has resolved, never inside the callback. One call per
+  mutation, with every kind it changed, side effects included (exception: kinds at
+  different locations, like `deleteItem`). A write that changes nothing publishes nothing.
+  Imports publish in `finally`.
+- **Every `Mutation` field must be in `publishes` or `publishesNothing`** in
+  `apps/server/src/resolvers/live-publish.guard.test.ts`. The guard cannot see whether a
+  resolver really publishes; the `*-live-publish.resolver.test.ts` files check that.
+- The event bus (`lib/liveEvents.ts`) is in memory, one process only. Before a second
+  Railway instance, it must move to a shared service (Neon's pooler has no `LISTEN/NOTIFY`).
+- `QUERIES_BY_KIND` (`apps/web/src/apollo/liveUpdates.ts`) is kept by hand. Nothing
+  catches a new query missing from it: add the query, and a row to its comment table.
+- `shouldDeliver` checks the role again for every event. The server never sends a tab its
+  own change (`x-client-id` / `connectionParams.clientId`).
+- E2E: prove "an event did not arrive" by counting socket messages, not by looking at the
+  page. A warm-up must wait for its own refetch. Helpers: `e2e/helpers/liveSocket.ts`.

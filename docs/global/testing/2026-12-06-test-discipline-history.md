@@ -940,3 +940,30 @@ await new Promise<void>((resolve, reject) => {
 **`afterEach` teardown** — always clear IndexedDB, localStorage, and sessionStorage. See the root `e2e/tests/shopping.spec.ts` or `e2e/tests/cooking.spec.ts` for the canonical teardown block. **The cloud cleanup is NOT in `afterEach`** (since E2E speed plan task S.3): each cloud test calls `cleanupCloudData` once, in `beforeEach`, with every user it uses. See `e2e/CLAUDE.md`, *Every cloud spec uses `cleanupCloudData`*.
 
 **Test naming** — same "user can ..." convention with Given-When-Then comments as unit tests.
+
+## A11y testing: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. Counts and dates were true when written: measure again before
+> you quote them. "Above" and "below" may point inside the old root `CLAUDE.md`.
+
+
+> History of the WCAG filter fix (2026-10-11) and the rule-set measurements: the test
+> discipline history doc.
+
+- **Biome lint (`pnpm lint`):** 37 a11y rules in `apps/web/biome.json`.
+- **axe-playwright (`e2e/tests/a11y.spec.ts`):** runtime checks at WCAG AA (`wcag2a`,
+  `wcag2aa`, `wcag21aa`, `wcag22aa`). Light pages, detail pages, dark mode (set through
+  `page.addInitScript(() => localStorage.setItem('theme-preference', 'dark'))`), a mobile
+  viewport (390×844) and the offline banner. The 2 `offline banner a11y` tests run only in
+  `pwa` (a describe-level `test.skip`; a body-level skip runs too late for the top-level
+  `beforeEach`). Run it by path:
+  `pnpm test:e2e a11y.spec.ts`.
+- When adding a new page/route, add a corresponding test to `e2e/tests/a11y.spec.ts` for both light and dark mode.
+- The rule set lives in `WCAG_AA_TAGS` in `e2e/helpers/axe.ts`. It feeds `AXE_RUN_OPTIONS`
+  (bare, for `getViolations`) and `AXE_OPTIONS` (nested as `axeOptions`, for `checkA11y`;
+  at the top level axe-playwright drops it). **To widen the gate, add `'best-practice'` to
+  `WCAG_AA_TAGS`.**
+- `a11y.spec.ts` does not run in `cloud`. Cloud-only scans use `e2e/helpers/axe.ts`
+  directly; dialog scans use `checkDialogA11y`.
