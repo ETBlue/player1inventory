@@ -550,6 +550,30 @@ types "skip", before merge or PR.
 **Git worktrees.**
 
 ```bash
+# Create worktree in .worktrees/ directory
+# Use dashes instead of slashes in the directory name (e.g. feature-xxx, not feature/xxx)
+git worktree add .worktrees/<feature-xxx> -b <branch-name>
+```
+
+- The `EnterWorktree` tool runs `pnpm install` and `pnpm codegen` and copies the `.env`
+  files (the `WorktreeCreate` hook). Prefer `EnterWorktree name:` (creation mode).
+- **Verify the base ref right after creating a worktree:** `git log --oneline -1` must match
+  the merge you expect. If it is behind: `git fetch origin develop && git rebase origin/develop`.
+- **A manual `git worktree add` (or `EnterWorktree path:` on an existing worktree) skips the
+  hook. Copy both env files:**
+
+```bash
+cp apps/web/.env.local .worktrees/<name>/apps/web/.env.local
+cp apps/server/.env    .worktrees/<name>/apps/server/.env
+```
+
+- **Exclude `.worktrees/` from every repo-wide file walk** (it holds other branches' files).
+  Prefer `git ls-files`; otherwise exclude `.worktrees/`, `node_modules`, `storybook-static`
+  and `.git`. After a bulk edit, check `git status` in each worktree and `git diff -U0`.
+- **Only one E2E suite can run per machine** — the ports are shared across all worktrees.
+  Start E2E with `pnpm gate:e2e` so it waits for the heavy-run lock. See `e2e/CLAUDE.md`.
+- `.worktrees/` must be in `.gitignore`. Cleanup: `git worktree remove .worktrees/<feature-xxx>`.
+- Git worktrees are not supported in GitHub Desktop.
 
 ## Third-party libraries: root `CLAUDE.md` text of 2026-12-15
 
@@ -674,6 +698,11 @@ When you detect or perform a CSS variable rename:
 
 Use Grep to find all references:
 ```bash
+# Example: search for old variable name
+grep --pattern="--old-var-name" --glob="**/*.{css,ts,tsx,md}"
+```
+
+This ensures the design token system remains consistent across the entire codebase.
 
 ## Coding tasks: root `CLAUDE.md` text of 2026-12-15
 
@@ -777,3 +806,73 @@ A PR description and an agent report use the same five sections, in this order:
 gh api repos/OWNER/REPO/milestones | grep -E '"title"|"number"'
 gh api repos/OWNER/REPO/issues/PR_NUMBER --method PATCH --field milestone=MILESTONE_NUMBER
 ```
+
+## Commands: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter. The rules stay in the root `CLAUDE.md` in short form, with a link here.
+
+The full list of `pnpm` scripts. The root keeps only the ones an agent needs often.
+
+```bash
+pnpm dev          # Start development server (Vite)
+pnpm build        # Build for production
+pnpm test         # Run ALL tests — web + server (Vitest)
+pnpm test:web     # Run web tests only
+pnpm test:server  # Run server tests only
+pnpm test:watch   # Run web tests in watch mode
+pnpm test:ui      # Run web tests with UI browser interface
+pnpm test:e2e      # Run E2E tests with Playwright (headless) — ONE project at a time, or narrowed by path
+pnpm test:e2e:all  # THE RELEASE GATE (PRs into main only) — runs local, cloud (local Postgres), cloud-neon (9 files on Neon) and pwa, one after another
+pnpm test:e2e:all:neon # The checkpoint gate — local, the WHOLE cloud list on Neon, and pwa
+pnpm test:e2e:ui   # Run E2E tests with Playwright UI (interactive)
+pnpm test:e2e:debug # Debug E2E tests step-by-step
+pnpm lint         # Lint with Biome — apps/web/src AND e2e/
+pnpm lint:e2e     # Lint e2e/ only (biome lint ./e2e, root biome.jsonc)
+pnpm format       # Format with Biome — apps/web/src AND e2e/
+pnpm format:e2e   # Format e2e/ only (biome format ./e2e --write, root biome.jsonc)
+pnpm check        # Run all Biome checks — apps/web/src AND e2e/
+pnpm check:e2e    # Biome check on e2e/ only (biome check ./e2e, root biome.jsonc)
+pnpm typecheck    # tsc for apps/web, apps/server and e2e/
+pnpm typecheck:e2e      # tsc -p e2e/tsconfig.json (also the last step of pnpm build)
+pnpm storybook         # Start Storybook dev server
+pnpm storybook:build   # Build Storybook to apps/web/storybook-static/
+pnpm design            # Start design guide dev server (Astro/Starlight)
+pnpm design:build      # Build design guide to apps/design/dist/
+pnpm design:preview    # Preview built design guide locally
+pnpm spec:build        # Build the living spec sites from the test reports on disk (spec-dist/, spec-dist-dev/)
+pnpm spec:publish      # Run all tests, build, and upload both spec sites to Cloudflare Pages
+pnpm test:spec         # Test the scripts in scripts/spec/ and scripts/ (node --test), incl. .husky/pre-push
+pnpm gate              # THE gate: checks picked by the changed files (--plan, --full, --base)
+pnpm gate:test         # Heavy runs through the machine-wide lock (scripts/heavy.sh):
+pnpm gate:build        #   gate:test, gate:build, gate:storybook, gate:typecheck,
+pnpm gate:e2e <args>   #   gate:e2e, gate:e2e:all, gate:e2e:all:neon
+pnpm gate:status       # Who holds the heavy-run lock, or "free"
+```
+
+## After every merge to develop: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter. The rules stay in the root `CLAUDE.md` in short form, with a link here.
+
+**After every merge to `develop`: update the local `develop` checkout** (owner rule,
+2026-12-07). Do it at once, without asking, in the main checkout (not a worktree), after the
+`git merge --ff-only origin/develop`:
+
+```bash
+pnpm install --frozen-lockfile          # when a package.json or pnpm-lock.yaml changed; always is fine
+pnpm codegen                            # GraphQL types for web and server
+pnpm --filter server exec prisma generate
+pnpm --filter server e2e:db:migrate     # the local E2E database
+pnpm --filter server exec prisma migrate deploy   # the database in apps/server/.env
+```
+
+- The owner said yes, once for all merges to `develop`, to `prisma migrate deploy` on
+  the database in `apps/server/.env` (a remote Neon database). This covers ONLY
+  `migrate deploy` in this step. `migrate reset`, `migrate dev`, `db push`, and any
+  other write to a remote database still need the owner's yes each time.
+- Filter the Prisma output: `| grep -viE "postgres(ql)?://|neon\.tech"`. Never show a
+  connection string or a host.
+- Finish with `prisma migrate status` ("Database schema is up to date!") and a clean
+  `git status`. Tell the owner what ran, in one short table. Several PRs merged in a row:
+  run it once, after the last one.
