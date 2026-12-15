@@ -312,7 +312,7 @@
     "addItem": "加入品項",
     "group": {
       "noVendor": "未指定供應商",
-      "noRecipe": "空食譜",
+      "noRecipe": "無食譜",
       "noShelf": "未分類貨架"
     },
     "bulkEdit": {
@@ -1675,7 +1675,7 @@
     "shelf": "在<location>{{location}}</location>的<name>{{shelf}}</name>便條",
     "noShelf": "在<location>{{location}}</location>的未分類貨架便條",
     "recipe": "在<location>{{location}}</location>的<name>{{recipe}}</name>便條",
-    "noRecipe": "在<location>{{location}}</location>的空食譜便條",
+    "noRecipe": "在<location>{{location}}</location>的無食譜便條",
     "unnamed": {
       "location": "據點便條",
       "vendor": "<name>{{vendor}}</name>購物車便條",
@@ -1683,7 +1683,7 @@
       "shelf": "<name>{{shelf}}</name>便條",
       "noShelf": "未分類貨架便條",
       "recipe": "<name>{{recipe}}</name>便條",
-      "noRecipe": "空食譜便條"
+      "noRecipe": "無食譜便條"
     },
     "byWhen": "{{name}}，<when>{{time}}</when>",
     "when": "<when>{{time}}</when>更新",

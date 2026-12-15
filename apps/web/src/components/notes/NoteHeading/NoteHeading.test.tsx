@@ -39,8 +39,8 @@ const CASES: Case[] = [
   [
     { kind: 'recipe', id: null },
     undefined,
-    '在My Home的空食譜便條',
-    '空食譜便條',
+    '在My Home的無食譜便條',
+    '無食譜便條',
   ],
 ]
 

@@ -63,7 +63,7 @@ describe('pantry views in a TW app', () => {
     await createMilk()
     await renderWithRouter(<RecipeDetailView recipeId="unsorted" />)
     expect(
-      await screen.findByRole('heading', { level: 1, name: '空食譜' }),
+      await screen.findByRole('heading', { level: 1, name: '無食譜' }),
     ).toBeInTheDocument()
   })
 
