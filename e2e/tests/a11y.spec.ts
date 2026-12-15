@@ -536,6 +536,42 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
+// Settings > Nutrients and Settings > Effects (catalog templates plan PR
+// N3, design 10.9), at phone width, light and dark: the two lists, one
+// nutrient page (built in, with its limits), and the Nutrients tab of one
+// effect (the link list under the caution line). Each scan waits for a row
+// of the page first, so it never scans the loading state.
+const REFERENCE_PAGES = [
+  { path: '/settings/household/nutrients', ready: 'Calcium' },
+  {
+    path: '/settings/household/nutrients/b:calcium',
+    ready: 'Make a household version',
+  },
+  { path: '/settings/household/effects', ready: 'Inflammatory markers' },
+  {
+    path: '/settings/household/effects/b:inflammation/nutrients',
+    ready: 'Nutrients that lower it',
+  },
+] as const
+for (const theme of ['light', 'dark'] as const) {
+  for (const { path, ready } of REFERENCE_PAGES) {
+    test(`user can view ${path} without accessibility violations (${theme})`, async ({
+      page,
+    }) => {
+      await page.addInitScript((dark) => {
+        localStorage.setItem('e2e-skip-onboarding', 'true')
+        if (dark) localStorage.setItem('theme-preference', 'dark')
+      }, theme === 'dark')
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(path)
+      await expect(page.getByText(ready, { exact: true }).first()).toBeVisible()
+
+      await injectAxe(page)
+      await checkA11y(page, undefined, AXE_OPTIONS)
+    })
+  }
+}
+
 // Settings > Recipes list (/settings/household/recipes)
 test('user can view settings recipes list without accessibility violations', async ({
   page,
