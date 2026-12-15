@@ -37,7 +37,7 @@ Read the guide page before you build or change UI. Paths are under
 
 | Topic | Page, *section* |
 |---|---|
-| when Save is on, the unsaved changes dialog, Save in the top bar | `patterns/forms.mdx` |
+| when Save is on, the lock while a save runs, the unsaved changes dialog, Save in the top bar | `patterns/forms.mdx` |
 | Enter, Escape, IME keys | `patterns/forms.mdx`, *Enter submits the form*; `accessibility/keyboard-navigation.mdx` |
 | section headings, and which locations a section applies to | `patterns/forms.mdx`, *Section headings* |
 | order of the stock fields | `patterns/forms.mdx`, *The order of the stock fields* |
@@ -242,6 +242,7 @@ Reference: [components-shared-layout.md](../../../../docs/global/code-reference/
 | `SectionHeading` | a form section heading. The first one passes `lineAbove={false}` |
 | `LayoutInnerPages` | a detail page: top bar, optional tabs row, scroll area |
 | `DetailTabs`, `DetailTab` | the tabs row of a detail page |
+| `FormLock` (`useFormLock`, `FormLockProvider`, `useFormLocked`) | lock a form while its save runs. Run the save through `lock.run`; the work after a good save goes inside it |
 | `DialogSaveButton` | Save of a form inside a dialog, in the footer |
 | `TopBarSaveButton` | Save in the top bar. A form with more than one text field must pass `form` |
 | `UnsavedChangesDialog` | leave with edits: Cancel, Discard, Save |
