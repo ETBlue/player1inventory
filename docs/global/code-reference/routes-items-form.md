@@ -44,7 +44,14 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
   `<button type="submit" form={formId}>` (`formId` from `useId()`). So the button is OUTSIDE
   the `<form>` in the DOM, and the HTML `form` attribute is what makes a click, and Enter in a
   field, submit it. Disabled state, the spinner (`isPending`), validation, the toast, the
-  unsaved-changes dialog and the unit-switch dialog are unchanged. A read-only form (`readOnly`)
+  unsaved-changes dialog and the unit-switch dialog are unchanged. **The form lock** (design
+  guide, *Patterns › Forms*, *While a save runs*): the Info and Stock tabs own a
+  `useFormLock()` and pass it to `ItemForm` as `lock`; `ItemForm` puts the provider around
+  its fields and the portalled Save. The page runs the write through `lock.run`, because
+  only the page knows when the write starts: on Info it starts at Save, or at Confirm in the
+  converted amounts dialog, never when Save only opens that dialog (trap T10 of
+  `docs/global/design-system/2026-12-15-form-lock-design.md`). The Stock tab's location
+  pager is outside the lock: it is navigation, like the page tabs (design D2). A read-only form (`readOnly`)
   renders no Save, in the slot or in the form. While the slot is `null` (the first render,
   before the top bar's ref is set) there is no Save. Tags, Vendors and Recipes are not
   `ItemForm`s: they render `TopBarSaveButton` (`components/shared/TopBarSaveButton/`; `components/item/` until 2026-12-07) into the
@@ -150,7 +157,10 @@ whole draft). Then the toast `items.detail.saved` shows and the page stays. A fa
 shows `showSaveError(err, { catalog: true })` (a `FORBIDDEN` shows
 `settings.catalogReadOnlyItem`) and keeps the draft. While a Save runs the badges are
 `aria-disabled` and a press is ignored (owner answer 9A), so the list sent is the list on
-screen.
+screen. Since the form lock (form lock plan, task 3) each tab owns a `useFormLock()` and
+runs its write through `lock.run`, so the badges and Save are off from the press, not one
+task later (`isPending` stays as an extra guard). "New …" stays on during a Save, on
+purpose (the rule above). Tests: `$id/formLock.test.tsx`.
 
 **The Save button and the guard.** `useRelationTabSave({ dirty, isPending, canEdit, save })`
 (`hooks/useRelationTabSave.ts`) registers the dirty state (`false` on unmount), the
