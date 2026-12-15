@@ -194,6 +194,10 @@ calls the route, and asserts every returned count is at least 1, then reads the 
 and asserts empty. It is cloud-only and has no browser: it is in the `cloud` project's
 `testMatch` and the `local` project's `testIgnore`, like `location-scoped-writes.spec.ts`.
 
+**The seed test has a 90 s time limit** (`test.setTimeout(90_000)`, since 2026-12-15). Its seed
+is many requests, one after another. On the local database it takes under a second. On Neon
+(`cloud-neon`) it took about 35 s and failed twice at the default 30 s, in the release 2 gate.
+
 **The route now returns per-model deleted counts** (31 keys on 2026-12-14; the list below is
 older and stops at 24. The current list is `CLEANUP_MODEL_KEYS` in `apps/server/src/lib/e2eCleanup.ts`). `prisma.deleteMany` already returns
 `{ count }`; `index.ts` used to throw those away and answer `{ ok: true }`. It now answers
