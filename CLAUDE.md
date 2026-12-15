@@ -295,7 +295,7 @@ location × target (location, vendor, shelf, recipe, or a "none" group).
 - A cart (one vendor at one location) has its own `description` and `links`: the branch and its
   address. `setCartDescription` asks location `organizer`, or household `manager` with a role
   there (`requireLocationOrganizerOrManager`). Checkout never clears them. Detail: the notes
-  as-built doc, *Cart description*.
+  as-built doc, *Cart description*. Web: Edit and Add wait for `useCartsOfVendor().answer === 'answered'`.
 - **Never write "here" or "this location" in a text: name the location** (design guide
   *Voice & Tone › Copy Guidelines*; guarded in `apps/web/src/i18n/locales/locales.test.ts`).
 - **Never customise a colour: use design tokens** (`apps/web/src/design-tokens/CLAUDE.md`;

@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/select'
 import {
   CUSTOM_LINK_KIND,
+  hasVendorKinds,
   isCustomLink,
   isOtherLink,
   type LinkFieldEntity,
@@ -49,7 +50,7 @@ const TITLE_COUNT_FROM = 80
 interface LinksFieldProps {
   /** The id of the field's legend; each URL input gets `${id}-<n>`. */
   id: string
-  /** `item`: the source kinds (else read from the address). `vendor`: the vendor kinds. */
+  /** `item`: the source kinds (else read from the address). `vendor` and `cart`: the vendor kinds. */
   entity: LinkFieldEntity
   value: readonly Link[]
   onChange: (links: Link[]) => void
@@ -59,7 +60,7 @@ interface LinksFieldProps {
 }
 
 /**
- * The links of an item or a vendor (catalog templates design 2026-12-10,
+ * The links of an item, a vendor or a cart (catalog templates design 2026-12-10,
  * 5.1; plan task L2.4). Every link is exactly two rows (owner request
  * 2026-12-12, plan PR L2d; L2b made the two rows, L2c added a title row
  * above them, L2d puts the title into row 1):
@@ -72,7 +73,7 @@ interface LinksFieldProps {
  *      A link with no stored kind shows the kind read from the address, and
  *      "New link" until the address is a full `https://` address. A pick of
  *      the kind the address gives stores no kind (`withLinkKind`).
- *    - **vendor**: Website, Online shop, Store list. Not a group of buttons:
+ *    - **vendor** and **cart**: Website, Online shop, Store list. Not a group of buttons:
  *      a tap on the wrong button changed the kind, and nobody saw it.
  *    - **Custom**: a one-line title input shows in row 1, after the
  *      dropdown. A Custom link is a link with a title (`isCustomLink`): no
@@ -151,7 +152,7 @@ export function LinksField({
     const next = value.length
     onChange([
       ...value,
-      entity === 'vendor' ? { url: '', kind: 'website' } : { url: '' },
+      hasVendorKinds(entity) ? { url: '', kind: 'website' } : { url: '' },
     ])
     requestAnimationFrame(() => inputRefs.current.get(next)?.focus())
   }
@@ -160,7 +161,8 @@ export function LinksField({
   // "Custom" are translated; a source kind is a proper name ("Wikidata")
   const kindName = (kind: string) => {
     if (kind === CUSTOM_LINK_KIND) return t('links.kinds.custom')
-    if (entity === 'vendor' || kind === 'other') return t(`links.kinds.${kind}`)
+    if (hasVendorKinds(entity) || kind === 'other')
+      return t(`links.kinds.${kind}`)
     return linkLabel({ url: '', kind })
   }
 
@@ -223,7 +225,7 @@ export function LinksField({
                       className="min-w-0 truncate text-sm text-foreground-muted"
                       data-link-kind
                     >
-                      {entity === 'vendor'
+                      {hasVendorKinds(entity)
                         ? t(`links.kinds.${link.kind}`)
                         : isLinkUrl(url)
                           ? linkLabel(link)

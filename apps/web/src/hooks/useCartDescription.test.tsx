@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { createVendor } from '@/db/operations'
 import {
@@ -78,6 +78,25 @@ describe('useCartsOfVendor (local)', () => {
     })
     expect(result.current.data).toEqual([])
     expect(result.current.isLoading).toBe(false)
+    expect(result.current.answer).toBe('waiting')
+  })
+
+  it('answer is waiting until Dexie answered, then answered', async () => {
+    const { result } = renderHook(() => useCartsOfVendor(costco), {
+      wrapper: wrapper(),
+    })
+    expect(result.current.answer).toBe('waiting')
+    await waitFor(() => expect(result.current.answer).toBe('answered'))
+    expect(result.current.data).toHaveLength(2)
+  })
+
+  it('answer is failed when the read failed', async () => {
+    vi.spyOn(db.shoppingCarts, 'toArray').mockRejectedValue(new Error('no'))
+    const { result } = renderHook(() => useCartsOfVendor(costco), {
+      wrapper: wrapper(),
+    })
+    await waitFor(() => expect(result.current.answer).toBe('failed'))
+    vi.restoreAllMocks()
   })
 })
 

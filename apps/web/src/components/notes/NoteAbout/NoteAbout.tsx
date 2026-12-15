@@ -20,7 +20,8 @@ export interface NoteAboutProps {
  * What the household wrote about one place of the notes panel (notes
  * descriptions design P1 to P6, and the owner's order of 2026-12-12): a
  * heading "About Costco", the place's description, and for a vendor
- * its links (`LinkList`). The panel lists these blocks AFTER all the notes,
+ * its links (`LinkList`). A cart brings its own whole heading
+ * (`about.heading`, `cartAboutOf`). The panel lists these blocks AFTER all the notes,
  * under one separator, so a description is never taken for a note.
  *
  * - Nothing at all when there is no description and no link (P5).
@@ -60,21 +61,23 @@ export function NoteAbout({ about, kind }: NoteAboutProps) {
       data-note-about={kind}
     >
       <h3 id={headingId} className="text-sm font-medium">
-        <Trans
-          i18nKey="notes.about.heading"
-          values={{ name: about.placeName }}
-          components={{
-            name: (
-              <span
-                className={
-                  kind === 'shelf' || kind === 'recipe'
-                    ? 'capitalize'
-                    : undefined
-                }
-              />
-            ),
-          }}
-        />
+        {about.heading ?? (
+          <Trans
+            i18nKey="notes.about.heading"
+            values={{ name: about.placeName }}
+            components={{
+              name: (
+                <span
+                  className={
+                    kind === 'shelf' || kind === 'recipe'
+                      ? 'capitalize'
+                      : undefined
+                  }
+                />
+              ),
+            }}
+          />
+        )}
       </h3>
       {description !== null && (
         <div>

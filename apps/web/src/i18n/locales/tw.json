@@ -312,8 +312,8 @@
     "addItem": "加入品項",
     "group": {
       "noVendor": "未指定供應商",
-      "noRecipe": "未加入食譜",
-      "noShelf": "未放上貨架"
+      "noRecipe": "無食譜",
+      "noShelf": "未分類貨架"
     },
     "bulkEdit": {
       "mixed": "不一致",
@@ -709,9 +709,17 @@
     "catalogReadOnlyItem": "只有家庭擁有者或管理者可以修改這個項目。",
     "notes": {
       "heading": "{{name}}的便條",
-      "none": "還沒有任何據點有給<name>{{name}}</name>的便條。",
+      "none": "還沒有任何據點有<name>{{name}}</name>的便條。",
+      "noneVendor": "還沒有任何據點有<name>{{name}}</name>的購物車便條。",
       "noLocations": "便條屬於據點。你可以看你有角色的據點的便條。",
-      "loadError": "{{location}}的便條載入失敗。"
+      "loadError": "{{location}}的便條載入失敗。",
+      "addCartDescription": "新增說明",
+      "addCartDescriptionFor": "新增說明：在{{location}}的{{vendor}}購物車說明",
+      "editCartDescription": "編輯在{{location}}的{{vendor}}購物車說明",
+      "saveCartDescription": "存檔：在{{location}}的{{vendor}}購物車說明",
+      "cancelCartDescription": "取消：在{{location}}的{{vendor}}購物車說明",
+      "cartLoadError": "在{{location}}的{{vendor}}購物車說明載入失敗。",
+      "linkAddressMissing": "連結 {{n}} 有標題，但沒有網址。請輸入網址，或移除這個連結。"
     },
     "title": "設定",
     "household": {
@@ -1094,7 +1102,7 @@
       "filterCount_one": "{{count}} 個篩選條件",
       "filterCount_other": "{{count}} 個篩選條件",
       "deleteTitle": "要刪除「{{name}}」嗎？",
-      "deleteDescription": "品項會移到「未放上貨架」。",
+      "deleteDescription": "品項會移到「未分類貨架」。",
       "deleteButton": "刪除貨架",
       "deleteLabel": "刪除 {{name}}",
       "addLabel": "新增貨架",
@@ -1663,20 +1671,20 @@
     "buttonForEmpty": "{{name}}的便條（空白）",
     "heading": "便條",
     "location": "<location>{{location}}</location>的便條",
-    "vendor": "在<location>{{location}}</location>給<name>{{vendor}}</name>的便條",
-    "noVendor": "在<location>{{location}}</location>給未指定供應商品項的便條",
-    "shelf": "在<location>{{location}}</location>給<name>{{shelf}}</name>的便條",
-    "noShelf": "在<location>{{location}}</location>給未放上貨架品項的便條",
-    "recipe": "在<location>{{location}}</location>給<name>{{recipe}}</name>的便條",
-    "noRecipe": "在<location>{{location}}</location>給未加入食譜品項的便條",
+    "vendor": "在<location>{{location}}</location>的<name>{{vendor}}</name>購物車便條",
+    "noVendor": "在<location>{{location}}</location>的未指定供應商購物車便條",
+    "shelf": "在<location>{{location}}</location>的<name>{{shelf}}</name>便條",
+    "noShelf": "在<location>{{location}}</location>的未分類貨架便條",
+    "recipe": "在<location>{{location}}</location>的<name>{{recipe}}</name>便條",
+    "noRecipe": "在<location>{{location}}</location>的無食譜便條",
     "unnamed": {
       "location": "據點便條",
-      "vendor": "給<name>{{vendor}}</name>的便條",
-      "noVendor": "給未指定供應商品項的便條",
-      "shelf": "給<name>{{shelf}}</name>的便條",
-      "noShelf": "給未放上貨架品項的便條",
-      "recipe": "給<name>{{recipe}}</name>的便條",
-      "noRecipe": "給未加入食譜品項的便條"
+      "vendor": "<name>{{vendor}}</name>購物車便條",
+      "noVendor": "未指定供應商購物車便條",
+      "shelf": "<name>{{shelf}}</name>便條",
+      "noShelf": "未分類貨架便條",
+      "recipe": "<name>{{recipe}}</name>便條",
+      "noRecipe": "無食譜便條"
     },
     "byWhen": "{{name}}，<when>{{time}}</when>",
     "when": "<when>{{time}}</when>更新",
@@ -1691,6 +1699,8 @@
     "deletedToo": "它的便條也會一起刪除。",
     "count": "{{count}} / 1000",
     "tooLong": "最多 1000 個字，請縮短後再儲存。",
+    "cartAbout": "{{location}}的{{vendor}}購物車",
+    "cartAboutHeading": "關於在{{location}}的{{vendor}}購物車",
     "about": {
       "heading": "關於<name>{{name}}</name>",
       "showMore": "顯示更多",
@@ -1700,6 +1710,8 @@
     "unsavedTitle": "便條還沒存檔",
     "unsavedOne": "您在{{location}}寫的便條還沒存檔。離開的話，寫的內容會不見。",
     "unsavedMany": "您在{{locations}}寫的便條還沒存檔。離開的話，寫的內容會不見。",
+    "unsavedChangesOne": "您在{{location}}改的內容還沒存檔。離開的話，改的內容會不見。",
+    "unsavedChangesMany": "您在{{locations}}改的內容還沒存檔。離開的話，改的內容會不見。",
     "unsavedJoin": "、"
   },
   "links": {

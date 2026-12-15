@@ -3,7 +3,13 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './NoteDraftGuard.stories'
 
-const { OneLocation, TwoLocations, NoDraft } = composeStories(stories)
+const {
+  OneLocation,
+  TwoLocations,
+  DescriptionDraft,
+  DescriptionDraftsAtTwoLocations,
+  NoDraft,
+} = composeStories(stories)
 
 describe('NoteDraftGuard stories', () => {
   it('OneLocation names the location, with Cancel and Discard and no Save', async () => {
@@ -28,6 +34,24 @@ describe('NoteDraftGuard stories', () => {
     })
     expect(dialog).toHaveTextContent(
       'Your notes at My Home, Cabin are not saved.',
+    )
+  })
+
+  it('DescriptionDraft speaks of changes, not of a note', async () => {
+    render(<DescriptionDraft />)
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Unsaved changes' }),
+    ).toHaveTextContent(
+      'Your changes at My Home are not saved. If you leave, they are lost.',
+    )
+  })
+
+  it('DescriptionDraftsAtTwoLocations names both locations', async () => {
+    render(<DescriptionDraftsAtTwoLocations />)
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Unsaved changes' }),
+    ).toHaveTextContent(
+      'Your changes at My Home, Cabin are not saved. If you leave, they are lost.',
     )
   })
 

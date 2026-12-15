@@ -328,7 +328,7 @@ change.
 
 - `NotesPlace.about` takes one block or a list (`NoteAboutContent | NoteAboutContent[]`,
   `hooks/useNotesPanel.tsx`). The cart page passes `[vendorAbout, cartAbout]`.
-- `cartAbout` is `aboutOf(cart, t('notes.cartAbout', { vendor, location }))`, for example
+- `cartAbout` is `cartAboutOf(cart, { vendor, location }, t)`, for example
   "Costco at Home". Name the location; never "here" (`locales.test.ts` guards it).
 - `hasAboutContent` over every block decides whether a viewer sees the button. The icon
   still fills only for a note (P8).
@@ -338,19 +338,30 @@ change.
 
 ### 6.3 The Notes tab on the vendor page (`TargetNotesList`)
 
-Only for `target.kind === 'vendor'`. Each location row shows, under that location's note:
+Only for `target.kind === 'vendor'`. **The order is the order of the Shopping notes panel** (owner,
+2026-12-15, changed in the review of PR #657): all notes, one per location in list order; one
+separator; all cart descriptions, one per location in list order. No separator when one of the two
+groups shows nothing. Each location has, after the notes:
 
 - the **cart description** block: the text and links, read only (the `NoteAbout` look),
-  headed "Costco at Home";
+  headed "About Costco at Home" (as built: its own whole heading, `notes.cartAboutHeading`, section 6.5);
 - an **Edit** button when `canEditCartDescription(location.id)`; it opens an editor with
   `DescriptionField` and `LinksField` (entity `cart`), Save and Cancel. Save is off over 1000
-  characters or with a broken link, like the vendor Info tab;
-- **Add a description** when the row has none and the person may edit.
+  characters or with a broken link, like the vendor Info tab. As built, Save is also off for a link
+  with a title and no address, and a line says so. Text typed while a save runs is kept: the editor
+  then stays open;
+- **Add a description** when the location has none and the person may edit.
+- **As built:** Edit and Add show only after the server has answered the read of the carts
+  (`useCartsOfVendor().answer`), and after a failed read there is no button. If there is
+  saved text, it shows the text and no message. If there is none, it says "Could not load the
+  description of ...". Detail: the notes as-built doc, *Cart description*.
 - An unsaved description draft joins the same draft list (`useUnsavedDrafts`,
   `NoteDraftGuard`, gap G4), so leaving the tab asks first.
 
-Which rows show (today: a viewer row with no note is hidden): a row shows when it has a
-note OR a cart description, or when the person may edit either.
+Which blocks show: a note block shows when there is a note, or the person may write one, or its
+read failed. A description block shows by the same three rules, and only after
+the note read of its own location has answered. A note never waits for the carts. The line "No location has a note
+for Costco yet." shows only when no block shows.
 
 **A limit to know:** `TargetNotesList` lists `useLocations()`, the switcher list: only
 locations where the person has a role. A household manager with no role at a location does
@@ -372,10 +383,22 @@ New keys (final wording in the PR, both files):
 
 | Key | EN | TW |
 |---|---|---|
-| `notes.cartAbout` | `{{vendor}} at {{location}}` | `{{location}}的{{vendor}}` |
-| `settings.notes.cartDescription` | `Description of {{vendor}} at {{location}}` | `{{vendor}}在{{location}}的說明` |
+| `notes.cartAbout` | `{{vendor}} at {{location}}` | `{{location}}的{{vendor}}購物車` (names the list of links) |
+| `notes.cartAboutHeading` | `About {{vendor}} at {{location}}` | `關於在{{location}}的{{vendor}}購物車` (the ONE title: panel, tab view, Add row and editor; owner, 2026-12-15, round 3) |
 | `settings.notes.addCartDescription` | `Add a description` | `新增說明` |
-| `settings.notes.editCartDescription` | `Edit the description of {{vendor}} at {{location}}` | `編輯{{vendor}}在{{location}}的說明` |
+| `settings.notes.editCartDescription` | `Edit the description of {{vendor}} at {{location}}` | `編輯在{{location}}的{{vendor}}購物車說明` |
+
+**The TW Mandarin format** is the owner's (2026-12-15): "在My Home的Costco購物車便條" for the note, "關於在My Home的Costco購物車" for the description title. The notes got
+the same format: `notes.vendor`, `noVendor`, `shelf`, `noShelf`, `recipe`, `noRecipe` and their
+`notes.unnamed.*` twins. The empty line of a vendor's tab has its own key,
+`settings.notes.noneVendor`, because only a vendor has a cart. The EN texts did not change. The read-only block has its own whole heading,
+`notes.cartAboutHeading`, because "關於{{name}}" around the place does not give this sentence.
+
+As built, three more keys under `settings.notes`: `addCartDescriptionFor` (the name of the Add
+button, with vendor and location), `cartLoadError` and `linkAddressMissing`. The leave dialog got `notes.unsavedChangesOne`
+and `notes.unsavedChangesMany` ("Your changes at {{location}} are not saved. If you leave, they are
+lost."), and `NoteDraftGuard` the prop `kind`: with a description draft it uses the title "Unsaved
+changes" (`common.unsavedTitle`) and these texts. Notes-only drafts keep the old texts.
 
 ## 7. Releases
 
@@ -401,6 +424,9 @@ The owner answered on 2026-12-14: "Q1: no, Q2: yes, Q3: no, Q4: as your proposal
 | Q4 | Which link kinds for a cart? | **The vendor's** (website, online shop, store list) plus Custom. A map link is a Custom link titled "Map". No new `map` kind |
 | Q5 | May a household manager with NO role at a location edit that location's cart description? | **No**: a manager needs some role there (`viewer` at least). The reads of carts need `viewer`, and the Notes tab lists only locations with a role. So a manager never writes what they cannot see |
 
+**Delete confirm (owner, 2026-12-15).** The delete confirm of a vendor or a location does not name the
+cart descriptions, because a description is not an entity of its own.
+
 ## 9. Risks and known gaps
 
 | # | Risk or gap | What is done |
@@ -410,3 +436,8 @@ The owner answered on 2026-12-14: "Q1: no, Q2: yes, Q3: no, Q4: as your proposal
 | R3 | A manager with no location role cannot see that location's row on the Notes tab (6.3) | Q5 |
 | R4 | The local import's `bulkPut` replaces whole cart rows (6.4) | plan task 2.4 merges the stored fields first; a test with an old file |
 | G1 | The existing address notes stay notes until the owner moves them (C6) | by hand |
+| G2 | Two people edit the same description: the second save replaces the first, with no warning. Decision in PR 3: accept this, as for a vendor's description. The server has no `updatedAt` check for it | known gap |
+| G4 | In cloud mode, a Notes tab opened offline shows the saved text, but no Edit and no Add. Decision in PR 3: both wait for the server's first answer, because the saved text can be old. If the server answered before the connection was lost, Edit and Add still show; the save then fails with "You are offline. Changes cannot be saved right now." and the draft stays | known gap |
+| G5 | An open "Add a description" editor closes without a question when a live update takes away the person's right to edit. They could not save any more. "Add a note" does the same | known gap |
+| G6 | After a failed read with saved text, no line says why Edit is missing | known gap |
+| G7 | The note editor (`NoteEditor`) loses text typed while its save runs. This is older than PR 3. The description editor keeps it | known gap |

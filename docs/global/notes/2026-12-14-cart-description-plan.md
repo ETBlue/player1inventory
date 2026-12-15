@@ -1,8 +1,8 @@
 # Plan: a description and links on each cart
 
 Date: 2026-12-14. Status: 🔄 PR 1 (server) #651 deployed in release #654 (merge `a954b0267`, 2026-12-14), and Railway
-shows it as active, so PRs 2 and 3 may be released when they are ready. PR 2 (web data) #656 is built and waits for
-review (2026-12-15). PR 3 (web UI) is not started. The owner answered Q1–Q5 on 2026-12-14, all as proposed
+shows it as active, so PRs 2 and 3 may be released when they are ready. PR 2 (web data) #656 is MERGED (`a176c80ac`,
+2026-12-15). PR 3 (web UI) is built and waits for review (2026-12-15). The owner answered Q1–Q5 on 2026-12-14, all as proposed
 (design, section 8), so the tasks below stand as written.
 Design: [`2026-12-14-cart-description-design.md`](2026-12-14-cart-description-design.md).
 Brainstorming log: [`2026-12-14-brainstorming-cart-description.md`](2026-12-14-brainstorming-cart-description.md).
@@ -66,6 +66,36 @@ UI) before and after screenshots in the scratchpad, with full paths.
 - Task 2.4 listed four `bulkPut`s to merge. `clear` needs no merge, because its table is empty.
 - No task named the cloud cache saved on the device (`apollo/cloudCache.ts`). Its old cart rows
   have neither field, so the new queries found no carts in it.
+
+## What the plan got wrong (PR 3, found while building)
+
+- Task 3.3 (i18n) came after 3.1 and 3.2, but those tasks need the keys first. It was folded into
+  them: each key landed with the code that uses it.
+- Design 6.5 lists three `settings.notes.*` keys. Six were needed: also `addCartDescriptionFor` (the
+  name of the Add button), `cartLoadError` and `linkAddressMissing`. Two `notes.unsavedChanges*` keys were added too.
+- Design 6.3 heads the block "Costco at Home". It reads "About Costco at Home": it is the existing
+  `NoteAbout` heading with the name "Costco at Home". Decision: keep that heading, because the
+  design asks for "the `NoteAbout` look".
+- The leave dialog said "Your note at My Home is not saved" also for a description. A new prop
+  `kind` on `NoteDraftGuard` and the "Unsaved changes" texts fixed it. Decision: when any unsaved draft is a
+  description, the dialog says "Unsaved changes"; drafts that are only notes keep the old text. Not in
+  the plan.
+- `isLoading` of `useCartsOfVendor` cannot tell whether the server answered. A new field `answer`
+  was needed, and its first rule was wrong: after a failed first read, a cache write by another
+  answer gave `ready` with no error. The `useLocations` rule moved into the shared hook
+  `useServerAnswered`.
+- `LinksField` and `LinkList` did not accept the entity `cart`. `hasVendorKinds` in `lib/linkField.ts`
+  now decides.
+- The name guard `catalogNameReads.guard.test.ts` counts `.name` reads: the allowed count changed
+  for `routes/shopping/$vendorId.tsx` (1 to 2) and `TargetNotesList.tsx` (3 to 2, and 3 again after the owner's review).
+- The owner's review of PR #657 (2026-12-15) changed two things of design 6.3 and 6.5: the order on the
+  vendor's Notes tab (all notes, one line, all descriptions; it was a note and a description per
+  location), and the TW Mandarin texts ("在My Home的Costco購物車說明", also for the notes).
+- The old `NoNote` story used a manager who is a viewer. Such a person may now add a description, so
+  the empty line no longer showed. The story uses a `member`.
+- The plan had no task for the screenshots and the E2E spec. Decision: they became task 3.5, after the UI
+  tasks and before the docs task. The spec is in the
+  cloud list (`CLOUD_SPECS`), not in the Neon list.
 
 ## PR 1: server (release 1)
 

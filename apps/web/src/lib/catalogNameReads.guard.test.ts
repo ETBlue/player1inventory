@@ -110,7 +110,7 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   'components/notes/TargetNotesList/TargetNotesList.tsx': {
     name: 3,
     reason:
-      'location.name, three times (the card heading, the load error, and the unsaved note dialog, gap G4): a location name, shown as stored (no names map)',
+      'location.name, three times (the note, the cart description, and the unsaved note dialog, gap G4): a location name, shown as stored (no names map)',
   },
   // Follow-ups after #570: a note heading names its location
   'components/notes/NoteHeading/NoteHeading.tsx': {
@@ -241,7 +241,11 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   // A log snapshot stores the whole map: `namesOrLegacy(x.names, x.name)`.
   'routes/cooking.tsx': { name: 1, reason: 'log snapshot map' },
-  'routes/shopping/$vendorId.tsx': { name: 1, reason: 'log snapshot map' },
+  'routes/shopping/$vendorId.tsx': {
+    name: 2,
+    reason:
+      'log snapshot map; and activeLocation.name, a location name shown as stored, in the cart description heading',
+  },
 }
 
 function sourceFiles(): string[] {

@@ -199,6 +199,7 @@ The location list hooks are in `useLocations.ts`. The item hooks are in `useItem
 | Hook | What it gives; main trap |
 |---|---|
 | `useLocations` | the caller's locations; `isFromServer` is true once the server answered in this mount |
+| `useServerAnswered` | `true` once the server answered a `cache-and-network` query in this mount; shared by `useLocations` and `useCartsOfVendor` |
 | `useCreateLocation`, `useUpdateLocation`, `useDeleteLocation` | location writes. The cloud update throws on an `order` change |
 | `useReorderLocations` | reorder; the server refuses a list that is not the full set |
 | `useHouseholdLocations` | the list of Settings › Locations only; `myRole: null` means "No access" |

@@ -6,15 +6,17 @@ import {
 } from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { db, ensureDefaultLocationRow } from '@/db'
 import {
   createItem,
   createLocation,
   createVendor,
+  setCartDescription,
   setLocationNote,
   updateLocation,
 } from '@/db/operations'
+import i18n from '@/i18n'
 import { routeTree } from '@/routeTree.gen'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 import { DEFAULT_LOCATION_ID } from '@/types'
@@ -201,6 +203,116 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
     expect(within(links).getByText('Online shop')).toBeInTheDocument()
     // And never Aldi's
     expect(within(panel).queryByText('Closed on Sundays.')).toBeNull()
+  })
+
+  it("user sees the vendor description first, then the cart's description and link, and not another location's", async () => {
+    // Given Costco with a description, and a cart description at My Home and
+    // another one at Cabin
+    const costco = await createVendor('Costco')
+    await db.vendors.update(costco.id, { description: 'Bring the card.' })
+    await setCartDescription(HOME, costco.id, {
+      description: 'The Neihu branch.',
+      links: [
+        { url: 'https://maps.example.com/neihu', kind: 'custom', title: 'Map' },
+      ],
+    })
+    await setCartDescription(cabinId, costco.id, {
+      description: 'The Cabin branch.',
+    })
+    await stockItem('Milk', [costco.id])
+    renderAt(`/shopping/${costco.id}`)
+
+    // When the user opens the notes on the Costco cart
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^Notes/ }, APP_LOAD_WAIT),
+    )
+    const panel = screen.getByRole('region', { name: 'Notes' })
+    const cartCard = await within(panel).findByRole('region', {
+      name: 'About Costco at My Home',
+    })
+
+    // Then the vendor card comes first, and the cart card has its text and link
+    const order = Array.from(panel.querySelectorAll('h3')).map(
+      (h) => h.textContent,
+    )
+    expect(order.slice(-2)).toEqual(['About Costco', 'About Costco at My Home'])
+    expect(cartCard).toHaveTextContent('The Neihu branch.')
+    expect(
+      within(
+        within(cartCard).getByRole('list', {
+          name: 'Links of Costco at My Home',
+        }),
+      ).getByText('Map'),
+    ).toBeInTheDocument()
+    // And never the other location's text
+    expect(within(panel).queryByText('The Cabin branch.')).toBeNull()
+  })
+
+  it('user sees the cart note and the cart description in one TW Mandarin format', async () => {
+    // Given the app in TW Mandarin, and Costco with both descriptions
+    onTestFinished(async () => {
+      await i18n.changeLanguage('en')
+    })
+    await i18n.changeLanguage('tw')
+    const costco = await createVendor('Costco')
+    await db.vendors.update(costco.id, { description: 'Bring the card.' })
+    await setCartDescription(HOME, costco.id, {
+      description: 'The Neihu branch.',
+      links: [{ url: 'https://maps.example.com/neihu', kind: 'website' }],
+    })
+    await stockItem('Milk', [costco.id])
+    renderAt(`/shopping/${costco.id}`)
+
+    // When the user opens the notes on the Costco cart
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^便條/ }, APP_LOAD_WAIT),
+    )
+    const panel = screen.getByRole('region', { name: '便條' })
+    const cartBlock = await within(panel).findByRole('region', {
+      name: '關於在My Home的Costco購物車',
+    })
+
+    // Then the vendor's own block has its own title, and the cart's has the same one as the Notes tab
+    expect(
+      Array.from(panel.querySelectorAll('h3')).map((h) => h.textContent),
+    ).toEqual([
+      'My Home的便條',
+      '在My Home的Costco購物車便條',
+      '關於Costco',
+      '關於在My Home的Costco購物車',
+    ])
+    expect(
+      within(cartBlock).getByRole('list', {
+        name: 'My Home的Costco購物車的連結',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('user sees no cart description on the No vendor cart', async () => {
+    // Given a cart description for a vendor, and an item with no vendor
+    const costco = await createVendor('Costco')
+    await setCartDescription(HOME, costco.id, {
+      description: 'The Neihu branch.',
+    })
+    await stockItem('Rice')
+    renderAt('/shopping/no-vendor')
+
+    // When the user opens the notes
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /^Notes/ }, APP_LOAD_WAIT),
+    )
+    const panel = screen.getByRole('region', { name: 'Notes' })
+    expect(
+      within(panel).getByRole('heading', {
+        name: 'Note for items with no vendor at My Home',
+      }),
+    ).toBeInTheDocument()
+
+    // Then no cart description shows
+    expect(within(panel).queryByText('The Neihu branch.')).toBeNull()
   })
 
   it('user sees no vendor description on the No vendor cart', async () => {

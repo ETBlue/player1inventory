@@ -122,7 +122,11 @@ describe('household settings pages in a TW app', () => {
       consumeAmount: 1,
     })
     renderAt('/settings/household/shelves')
-    expect(await screen.findByText('未放上貨架')).toBeInTheDocument()
+    expect(await screen.findByText('未分類貨架')).toBeInTheDocument()
+    // The delete confirm of a shelf names the same group
+    expect(i18n.t('settings.shelves.deleteDescription')).toBe(
+      `品項會移到「${i18n.t('pantry.group.noShelf')}」。`,
+    )
     expect(screen.queryByText('尚未建立貨架')).not.toBeInTheDocument()
   })
 
