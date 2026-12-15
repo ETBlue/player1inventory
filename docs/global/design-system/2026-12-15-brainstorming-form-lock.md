@@ -64,6 +64,15 @@ The owner answered "yes" to this design:
 | Release | One PR into `develop`. Focused `pnpm gate`, plus the E2E spec files of the changed forms by path, plus `a11y.spec.ts`. No full gate (owner rule: the full gate is only for a PR into `main`) |
 | Scope | All 36 forms, also the 8 that already lock. They move to the shared lock, so all forms behave the same |
 
+### Q3. Questions after the first design draft (2026-12-15)
+
+| Question | Answer |
+|---|---|
+| The Edit tag type dialog does not close after a good save. Close it? | Owner: yes, close it after a good save, like every other dialog |
+| Lock only the form, or also the sidebar, Back and the page tabs? | Owner: the form only. The sidebar, Back and the page tabs still work |
+| Lists that save on each press with no Save button (settings Items tabs, shelf Filters page, Pantry steppers)? | Owner: out of scope. Only forms with a Save button lock |
+| How does "dimmed" look? | Main session (not the owner): the read-only text must still pass WCAG AA contrast, because axe checks read-only fields. Do not dim the text with opacity. Dim the field's surface or border with an existing design token. No new colour and no customised colour. The design picks `bg-background-base` and `border-accessory-muted` |
+
 ## Final decision
 
 Build one shared form lock (React context), turned on by the form at the press of

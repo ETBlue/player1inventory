@@ -34,11 +34,18 @@ Code comments link to that section and do not repeat it.
 
 - A screen reader says "read only" for a locked text field (the native `readonly`
   attribute). Buttons are `disabled`.
-- Dimmed uses the existing token `opacity-disabled` (`--opacity-disabled`, 50%). No new
-  colour and no opacity number in a component (`apps/web/src/design-tokens/CLAUDE.md`).
-  See open question Q3.
-- The lock covers ONLY the form that saves. The sidebar, the top bar's Back and the tabs
-  outside the form are not locked. See open question Q2.
+- **Dimmed never touches the text.** The read-only text must still pass WCAG AA contrast
+  (axe checks read-only fields, it skips only disabled ones). So the text keeps
+  `text-foreground` and no opacity. Only the field's surface and border change, with
+  existing tokens: the surface goes from `bg-background-surface` to `bg-background-base`
+  (the page background), and the border from `border-accessory` to
+  `border-accessory-muted`. No new colour and no customised colour
+  (`apps/web/src/design-tokens/CLAUDE.md`). Decision D4 below; task 1 checks that the
+  change is visible.
+- The lock covers ONLY the form that saves. The sidebar, the top bar's Back and the page
+  tabs still work (owner, D2).
+- Only forms with a Save button lock. Lists that save on each press have no Save and are
+  out of scope (owner, D3).
 - The unsaved changes dialog runs the page's own save. Its Save, Discard and Cancel are
   inside the page's lock, so they lock too. This is what the guide says today
   ("every button is disabled").
@@ -86,7 +93,7 @@ const locked = useFormLocked() // false outside a provider
 
 | Part | File | When locked |
 |---|---|---|
-| `Input` | `components/ui/input.tsx` | `readOnly`, plus a dimmed look (`opacity-disabled`) through a `data-locked` attribute. Its own `readOnly` prop still wins when the caller sets it |
+| `Input` | `components/ui/input.tsx` | `readOnly`, plus the dimmed look through a `data-locked` attribute: `data-[locked]:bg-background-base data-[locked]:border-accessory-muted`. The text colour does not change. Its own `readOnly` prop still wins when the caller sets it |
 | text areas | `DescriptionField`, `NoteEditor`, `NewAccessTokenDialog` (the three raw `<textarea>`s) | the same as `Input`. NOT through `DescriptionField`'s `readOnly` prop (trap T2) |
 | `Button` | `components/ui/button.tsx` | `disabled`. Save passes `isLoading={lock.locked}` itself |
 | `Switch`, `Checkbox`, `RadioGroup` | `components/ui/` | `disabled` |
@@ -144,7 +151,7 @@ their own rows.
 | 14 | Tag › Info | `components/tag/TagInfoForm/TagInfoForm.tsx`, `routes/settings/household/tags/$id/index.tsx` | own `saving`; fields editable | lock; `saving` goes |
 | 15 | Add tag dialog | `TagInfoForm` in `routes/settings/household/tags/index.tsx:700` | the same | lock |
 | 16 | New tag type dialog | `components/tag/TagTypeInfoForm/TagTypeInfoForm.tsx` in `tags/index.tsx:653` | page `isPending` (late); fields editable | lock |
-| 17 | Edit tag type dialog | `components/tag/EditTagTypeDialog/EditTagTypeDialog.tsx` | the same. **The dialog does not close after a good save** (`tags/index.tsx:755-774`: `onSave` never calls `onClose`) | lock; see Q1 |
+| 17 | Edit tag type dialog | `components/tag/EditTagTypeDialog/EditTagTypeDialog.tsx` | the same. **The dialog does not close after a good save** (`tags/index.tsx:755-774`: `onSave` never calls `onClose`) | lock; close after a good save, like every other dialog (owner, D1) |
 | 18 | Recipe › Info | `components/recipe/RecipeInfoForm/RecipeInfoForm.tsx` | own `saving`; fields editable | lock; `saving` goes |
 | 19 | New recipe dialog | `components/recipe/NewRecipeDialog/NewRecipeDialog.tsx` | `createRecipe.isPending` (late) | lock |
 | 20 | Shelf › Info | `routes/settings/household/shelves/$shelfId/index.tsx` | Fields editable. After the save the field is set back to what was sent (`:181`), so text typed meanwhile is lost | lock |
@@ -174,7 +181,7 @@ their own rows.
 
 Save-on-press lists are not forms with a Save: the settings Items tabs of a tag, vendor,
 recipe and shelf, the shelf Filters page (already off while `updateShelf.isPending`),
-the Pantry steppers and the Shopping cart rows. They are out of scope (Q2).
+the Pantry steppers and the Shopping cart rows. They are out of scope (owner, D3).
 
 ## 6. Docs to change
 
@@ -199,16 +206,40 @@ the Pantry steppers and the Shopping cart rows. They are out of scope (Q2).
 | T3 | `mutation.isPending` turns on one task late. Never start the lock from it |
 | T4 | `<fieldset disabled>` does not reach a portalled Save or an `aria-disabled` badge. Use the context |
 | T5 | Radix Select: it is not known whether a `disabled` root also stops a `pointerdown` that opens it on touch. Check in a browser (task 1) |
-| T6 | Dimmed text at 50% may fail axe `color-contrast` for a read-only field (axe skips `disabled`, not `readonly`). `a11y.spec.ts` scans pages at rest, so it will not see it. Measure one locked field in task 1 (Q3) |
+| T6 | axe checks `color-contrast` on a read-only field (it skips only `disabled`). So the text is never dimmed with opacity (D4). `a11y.spec.ts` scans pages at rest and will not see a locked field: task 1 runs axe on the locked story |
 | T7 | `CartDescriptionEditor.test.tsx:225-288` has three tests of the "keep typing during a save" behaviour. They are replaced, not deleted silently |
 | T8 | `lint-staged` rewrites staged files. Check each commit with `git show` (root `CLAUDE.md`) |
 | T9 | A dialog that the parent closes after a good save: the close comes from the parent setting `open` to false, not from `onOpenChange`, so the lock's guard does not block it |
 | T10 | A form whose save opens a second dialog first (the item unit switch, the quick and bulk edit conversion step): the lock starts when the save itself starts, in the second dialog, not when the first button opens it |
 
-## 8. Open questions for the owner
+## 8. Decisions after the design (2026-12-15)
 
-| # | Question | Default if no answer |
+The owner answered the open questions of the first draft. D4 is the main session's
+decision.
+
+| # | Question | Answer |
 |---|---|---|
-| Q1 | The Edit tag type dialog does not close after a good save. The rule says a dialog closes. Close it? | yes, close it (the comment in `TagTypeInfoForm` already says "The dialog may be closed by then") |
-| Q2 | The lock covers only the form. Should the sidebar, Back and the page tabs also be off while a save runs? Save-on-press lists (settings Items tabs, Pantry steppers) are not forms: leave them? | form only; lists left as they are |
-| Q3 | Dimmed = the existing `--opacity-disabled` (50%), or a new token (for example `--opacity-locked`, 70%) so the text stays readable? | `--opacity-disabled` |
+| D1 | The Edit tag type dialog does not close after a good save. Close it? | Yes, close it after a good save, like every other dialog (owner) |
+| D2 | Lock only the form, or also the sidebar, Back and the page tabs? | The form only. The sidebar, Back and the page tabs still work (owner) |
+| D3 | Lists that save on each press (settings Items tabs, shelf Filters page, Pantry steppers)? | Out of scope. Only forms with a Save button lock (owner) |
+| D4 | How does "dimmed" look? | The read-only text must still pass WCAG AA. No opacity on the text. Dim the surface and the border with existing tokens: `bg-background-base` and `border-accessory-muted` (main session) |
+
+No question is open. Task 1 of the plan checks that D4's tokens look different enough
+from a normal field, in light and dark mode and inside a dialog.
+
+## 9. What the inventory got wrong
+
+The first inventory (read from code before this design, 2026-12-15) was checked line by
+line against `develop` `8289a449e`.
+
+| Inventory said | The code shows |
+|---|---|
+| `QuickUpdateDialog` locks everything | Its fields lock, but Escape, ✕ and a click outside still close the dialog during a save that has no confirm step |
+| The item Tags, Vendors and Recipes tabs lock | They do, but they start from `isPending`, which turns on one task late |
+| `MissingNameLine` locks | It locks with `disabled`, so the focus is lost |
+| `forms.mdx:200` talks about a running save | Line 200 is about section headings. The lines are 16, 21-28, 45, 98-103 and 127 |
+| `AddNameDialog` has 6 callers | 6 uses in 5 files (`tags.tsx` has two) |
+| `CartDescriptionEditor.test.tsx:223-283` | The three tests are at lines 225-288 |
+| The shared fields are text input, textarea, switch, select, checkbox, button | There is no shared textarea: three raw `<textarea>`s. Also needed: `RadioGroup`, the raw ✕ in `DialogHeader`, `AlertDialogCancel`, a wrapper for `Select` (a plain re-export today), pressable badges and the raw button of `LocationPager` |
+| 2 forms unclear (`ImportLocationDialog`, `TemplatePreview`) | Neither needs a change: no save waits inside them |
+| 36 forms | Split into rows, 38: 8 already lock, 28 need the lock, 2 are not changed |

@@ -9,7 +9,7 @@ text fields read only and dimmed, other controls disabled, Cancel, ✕ and Escap
 nothing. The rule is written in the design guide and applied to all forms.
 
 **Design:** [form lock design](2026-12-15-form-lock-design.md). Read it first: section 5
-is the list of forms, section 7 the traps, section 8 the open questions.
+is the list of forms, section 7 the traps, section 8 the decisions D1-D4.
 **Brainstorming:** [form lock brainstorming](2026-12-15-brainstorming-form-lock.md).
 
 **Architecture:** one React context, `FormLock`. A form calls `useFormLock()`, wraps
@@ -163,7 +163,7 @@ press; write it in the report.
 
 | Part | Change |
 |---|---|
-| `Input` | `const locked = useFormLocked()`; `readOnly={props.readOnly \|\| locked}`; `data-locked={locked \|\| undefined}`; class `data-[locked]:opacity-disabled` |
+| `Input` | `const locked = useFormLocked()`; `readOnly={props.readOnly \|\| locked}`; `data-locked={locked \|\| undefined}`; classes `data-[locked]:bg-background-base data-[locked]:border-accessory-muted` (design D4). Never an opacity on the text |
 | `DescriptionField` | the same on its `<textarea>`. Do NOT set its `readOnly` prop (design trap T2) |
 | `Button` | `disabled={isLoading \|\| disabled \|\| locked}` |
 | `Switch`, `Checkbox`, `RadioGroup` | `disabled={props.disabled \|\| locked}` |
@@ -179,9 +179,14 @@ Colours and opacity only through tokens (`apps/web/src/design-tokens/CLAUDE.md`;
   form and try to open the Select with a mouse and with touch emulation. Write the
   answer in the report. If it still opens, block `onPointerDown` on the trigger too.
 
-- [ ] **Step 6: measure the dimmed contrast (trap T6).** Run axe on the locked story
-  (Storybook a11y panel). Write the result in the report. If it fails, keep 50% and
-  raise it as design Q3; do not add a token without the owner.
+- [ ] **Step 6: check the dimmed look (design D4, trap T6).** Run axe on the locked story
+  (Storybook a11y panel): the text must pass WCAG AA. Then look at the locked field in
+  light and dark mode, on a page and inside a dialog: `bg-background-base` must look
+  different from `bg-background-surface`, and the field must still look like a field.
+  **Question for this task:** if `bg-background-base` and `border-accessory-muted` do
+  not fit (for example the base and surface colours look the same in one theme, or in a
+  dialog), no other existing token may fit either. Then stop and ask the main session.
+  Do not add a new token or a customised colour.
 
 - [ ] **Step 7: run the tests, they pass.** Run the existing `ui/*.stories.test.tsx` and
   `DescriptionField` tests too.
@@ -234,8 +239,9 @@ in task 6.
   `footerSlot`) must be inside the provider in the React tree. Test it.
 - [ ] Step 4: `useRegisterSaveControl` and `UnsavedChangesDialog`: the dialog's Save runs
   the same save through `lock.run`, so its three buttons lock. Add one test on one page.
-- [ ] Step 5: Edit tag type dialog (Q1): if the owner said yes, close the dialog after a
-  good save, with a test. If there is no answer yet, ask the main session; do not guess.
+- [ ] Step 5: Edit tag type dialog (design D1, owner): close the dialog after a good
+  save, like every other dialog. Test: a good save closes it; a refused save keeps it
+  open with the text. Mutation: remove the close, the test goes red.
 - [ ] Step 6: the old text-loss spots (shelf `:181`, location `:206-211`, household card
   `:70`) cannot happen while locked. Do not change their reset code unless a test shows
   a need.
@@ -383,10 +389,17 @@ are cloud only: check with `--list`).
 - [ ] Step 7: `git status` clean. PR into `develop`, body from the PR format doc, in a
   scratchpad file named for this PR.
 
-## Open questions (from the design, section 8)
+## Decisions (design section 8)
 
-| # | Question | Needed by |
-|---|---|---|
-| Q1 | Close the Edit tag type dialog after a good save? | task 2 |
-| Q2 | Lock only the form, or also the sidebar, Back and tabs? Leave save-on-press lists out? | task 1 |
-| Q3 | Dimmed with `--opacity-disabled` (50%), or a new token? | task 1 |
+- D1: the Edit tag type dialog closes after a good save (task 2).
+- D2: the lock covers the form only. The sidebar, Back and the page tabs still work.
+  Do not lock them (task 1).
+- D3: lists that save on each press with no Save button stay out of scope. Do not
+  change them (task 7 lists them as out of scope).
+- D4: no opacity on locked text. Surface `bg-background-base`, border
+  `border-accessory-muted`.
+
+## Open question
+
+- Task 1, step 6: if the D4 tokens do not look different enough in one theme or inside
+  a dialog, no other existing token may fit. Ask the main session before any new token.
