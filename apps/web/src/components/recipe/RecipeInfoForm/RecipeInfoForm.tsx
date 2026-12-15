@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { Button } from '@/components/ui/button'
@@ -131,20 +132,23 @@ export function RecipeInfoForm({
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
 
-  // True from the moment this form starts a save until `onSave` settles.
-  // `isPending` alone turns on one task late (TanStack Query tells React
-  // in a `setTimeout`), and the baseline moves at once. In between, Save
-  // was off and not spinning, so it looked done before the write started
+  // The form lock: on from the press of Save until the save settles (design
+  // guide, *Patterns › Forms*, *While a save runs*). `isPending` alone turns
+  // on one task late
   // (docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md).
-  const [saving, setSaving] = useState(false)
-  const busy = !!isPending || saving
+  const lock = useFormLock()
+  const busy = !!isPending || lock.locked
   const canSave =
     !readOnly && !nameError && !description.tooLong && isDirty && !busy
 
   // The one save, for Save and for the unsaved-changes dialog. Answers
-  // whether it worked.
+  // whether it worked (`false` also for a press the lock refused).
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
+    return (await lock.run(save)) ?? false
+  }
+
+  const save = async (): Promise<boolean> => {
     const trimmed = normaliseNames(names)
     const plan = proposalFills.plan({ names: trimmed })
     const previousNames = committedNames
@@ -156,14 +160,12 @@ export function RecipeInfoForm({
     // Advance the committed baseline so isDirty → false → onDirtyChange(false)
     setNames(trimmed)
     setCommittedNames(trimmed)
-    setSaving(true)
     try {
       await result
     } catch {
       // A failed save: put the baseline back, so the edit is unsaved again
       setCommittedNames(previousNames)
       descriptionSave.revert()
-      setSaving(false)
       return false
     }
     try {
@@ -178,7 +180,6 @@ export function RecipeInfoForm({
       setCommittedNames(plan.maps.names)
       return false
     } finally {
-      setSaving(false)
     }
   }
 
@@ -192,48 +193,50 @@ export function RecipeInfoForm({
   }
 
   return (
-    <form id={formId} className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
-      <LocalizedNameField
-        id="recipe-name"
-        label={t('common.nameLabel')}
-        value={names}
-        onChange={setNames}
-        autoFocus={!readOnly}
-        readOnly={readOnly}
-        inputClassName="capitalize"
-        error={nameError}
-        proposals={nameProposals.names}
-        onProposalPick={proposalFills.onPick('names')}
-      />
-      <DescriptionField
-        id="recipe-description"
-        value={description.value}
-        onChange={description.setValue}
-        readOnly={readOnly}
-        // The page's read-only note says who can change it
-        readOnlyHint={false}
-      />
-      {!readOnly && saveSlot !== undefined && (
-        <TopBarSaveButton
-          saveSlot={saveSlot}
-          // `type="submit"` for this form: Save and Enter both run
-          // `handleSubmit`. Enter needs a submit button tied to the form,
-          // and this form has more than one text field (the fold)
-          form={formId}
-          disabled={!canSave}
-          isLoading={busy}
+    <FormLockProvider lock={lock}>
+      <form id={formId} className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
+        <LocalizedNameField
+          id="recipe-name"
+          label={t('common.nameLabel')}
+          value={names}
+          onChange={setNames}
+          autoFocus={!readOnly}
+          readOnly={readOnly}
+          inputClassName="capitalize"
+          error={nameError}
+          proposals={nameProposals.names}
+          onProposalPick={proposalFills.onPick('names')}
         />
-      )}
-      {!readOnly && saveSlot === undefined && (
-        <Button
-          type="submit"
-          disabled={!canSave}
-          isLoading={busy}
-          className="w-full"
-        >
-          {t('common.save')}
-        </Button>
-      )}
-    </form>
+        <DescriptionField
+          id="recipe-description"
+          value={description.value}
+          onChange={description.setValue}
+          readOnly={readOnly}
+          // The page's read-only note says who can change it
+          readOnlyHint={false}
+        />
+        {!readOnly && saveSlot !== undefined && (
+          <TopBarSaveButton
+            saveSlot={saveSlot}
+            // `type="submit"` for this form: Save and Enter both run
+            // `handleSubmit`. Enter needs a submit button tied to the form,
+            // and this form has more than one text field (the fold)
+            form={formId}
+            disabled={!canSave}
+            isLoading={lock.locked}
+          />
+        )}
+        {!readOnly && saveSlot === undefined && (
+          <Button
+            type="submit"
+            disabled={!canSave}
+            isLoading={lock.locked}
+            className="w-full"
+          >
+            {t('common.save')}
+          </Button>
+        )}
+      </form>
+    </FormLockProvider>
   )
 }
