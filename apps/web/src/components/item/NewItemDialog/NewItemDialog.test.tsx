@@ -1015,6 +1015,7 @@ describe('NewItemDialog - the form lock', () => {
     await vi.waitFor(async () =>
       expect((await db.items.toArray()).map((i) => i.name)).toEqual(['Milks']),
     )
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    // The dialog closes after the create, a few steps after the write
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 })
