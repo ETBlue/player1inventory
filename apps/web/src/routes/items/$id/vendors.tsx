@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -56,9 +57,19 @@ function VendorsTab() {
     vendors?.map((vendor) => vendor.id),
     { canEdit: canEditCatalog },
   )
-  const saving = updateItem.isPending
+  // The form lock (design guide, *Patterns › Forms*, *While a save runs*):
+  // from the press of Save, the badges and Save are off. `isPending` stays
+  // as an extra guard; the lock starts the moment Save is pressed. Back, the
+  // page tabs and the sidebar are not part of the form (owner, design D2).
+  // "New …" stays on, as before: it creates the row at once, and a row
+  // created while the Save runs stays selected after it (`draft.reset(sent)`).
+  const lock = useFormLock()
+  const saving = lock.locked || updateItem.isPending
 
-  const save = async (): Promise<boolean> => {
+  // A second press while the lock runs is refused: `undefined`, not saved
+  const save = async (): Promise<boolean> => (await lock.run(write)) ?? false
+
+  const write = async (): Promise<boolean> => {
     if (!item) return false
     // The list on screen now. Kept, so the end of the Save takes out of the
     // draft only what was sent: a row created while the Save runs stays.
@@ -130,12 +141,15 @@ function VendorsTab() {
 
   return (
     <div className="p-4 space-y-6 max-w-2xl mx-auto">
-      <TopBarSaveButton
-        saveSlot={saveSlot}
-        onClick={save}
-        disabled={!canSave}
-        isLoading={saving}
-      />
+      {/* The lock reaches the portalled Save through the provider */}
+      <FormLockProvider lock={lock}>
+        <TopBarSaveButton
+          saveSlot={saveSlot}
+          onClick={save}
+          disabled={!canSave}
+          isLoading={saving}
+        />
+      </FormLockProvider>
       <div className="flex flex-wrap gap-2">
         {sortedVendors.map((vendor) => {
           const isAssigned = draft.shown.includes(vendor.id)

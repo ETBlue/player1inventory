@@ -10,6 +10,7 @@ import { LocationPager } from '@/components/item/LocationPager'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { useFormLock } from '@/components/shared/FormLock'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { UnsavedChangesDialog } from '@/components/shared/UnsavedChangesDialog'
@@ -169,12 +170,22 @@ function StockFormPanel({
   const updateItem = useUpdateItem()
   const { registerDirtyState, registerSaveControl, saveSlot } = useItemLayout()
   const [savedAt, setSavedAt] = useState(0)
+  // The form lock (design guide, *Patterns › Forms*, *While a save runs*).
+  // It covers this location's form and its Save only. The location pager
+  // is outside it: it is navigation between locations, like the page tabs
+  // (owner, form lock design D2), and the dirty guard already asks before
+  // a page turn drops the edits.
+  const lock = useFormLock()
 
   const id = item.id
 
   // Answers whether the save worked: the unsaved-changes dialog's Save
   // (tabs, Back and the location pager) leaves only on `true`.
-  const handleSubmit = async (values: ItemFormValues): Promise<boolean> => {
+  const handleSubmit = async (values: ItemFormValues): Promise<boolean> =>
+    // A second press while the lock runs is refused: `undefined`, not saved
+    (await lock.run(() => write(values))) ?? false
+
+  const write = async (values: ItemFormValues): Promise<boolean> => {
     // Cast to Partial<StockFields> — the wider ItemUpdatePayload type is
     // compatible at runtime; the cast is needed because exactOptionalPropertyTypes
     // disallows undefined on Partial<StockFields>. updateItem routes these stock
@@ -211,6 +222,7 @@ function StockFormPanel({
       onSaveControlChange={registerSaveControl}
       savedAt={savedAt}
       isPending={updateItem.isPending}
+      lock={lock}
       readOnly={readOnly}
       submitSlot={saveSlot}
       stockLocationName={locationName}

@@ -4,6 +4,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { useTagsWithDepth } from '@/hooks/useTags'
 import { type Tag, TagColor } from '@/types'
 import {
@@ -90,6 +91,43 @@ describe('TagTypeBadges', () => {
     expect(props.onToggle).toHaveBeenCalledTimes(3)
     expect(props.onToggle).toHaveBeenNthCalledWith(1, 'plant')
     expect(props.onToggle).toHaveBeenNthCalledWith(3, 'plant')
+  })
+
+  it('user cannot press a badge while the form around it saves', async () => {
+    // Given the badges inside a form whose save never settles
+    const user = userEvent.setup()
+    const onToggle = vi.fn()
+    function Form() {
+      const lock = useFormLock()
+      return (
+        <FormLockProvider lock={lock}>
+          <button
+            type="button"
+            onClick={() => void lock.run(() => new Promise(() => {}))}
+          >
+            Save
+          </button>
+          <TagTypeBadges
+            heading={{ names: { en: 'Diet' }, color: TagColor.green }}
+            rows={[{ id: 'plant', names: { en: 'Plant' }, depth: 0 }]}
+            shownIds={[]}
+            onToggle={onToggle}
+          />
+        </FormLockProvider>
+      )
+    }
+    render(<Form />)
+
+    // When the user saves, then presses the badge by click and by Enter
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const plant = screen.getByRole('button', { name: 'Plant' })
+    await user.click(plant)
+    plant.focus()
+    await user.keyboard('{Enter}')
+
+    // Then the badge is aria-disabled and no press reaches the form
+    expect(plant).toHaveAttribute('aria-disabled', 'true')
+    expect(onToggle).not.toHaveBeenCalled()
   })
 
   it('a read-only badge is aria-disabled and not in the Tab order', () => {
