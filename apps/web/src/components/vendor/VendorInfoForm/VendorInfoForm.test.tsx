@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Vendor } from '@/types'
@@ -351,5 +351,72 @@ describe('VendorInfoForm — links', () => {
       screen.getByRole('link', { name: /^https:\/\/www\.costco\.com\.tw\// }),
     ).toHaveAttribute('target', '_blank')
     expect(screen.queryByRole('button', { name: 'Add link' })).toBeNull()
+  })
+})
+
+// The form lock (design guide, *Patterns › Forms*, *While a save runs*)
+describe('VendorInfoForm — form lock', () => {
+  it('user cannot change the fields or save again while a save runs', async () => {
+    // Given a save that has not finished
+    const user = userEvent.setup()
+    let finish: () => void = () => {}
+    const onSave = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+    )
+    render(<VendorInfoForm vendor={mockVendor} onSave={onSave} />)
+    const name = screen.getByLabelText('Name')
+    await user.type(name, 'X')
+
+    // When the user presses Save
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the name field is read only: typing and a second Enter do nothing
+    expect(name).toHaveAttribute('readonly')
+    await user.type(name, 'Y{Enter}')
+    expect((name as HTMLInputElement).value).not.toContain('Y')
+    expect(onSave).toHaveBeenCalledTimes(1)
+
+    // And the field is editable again once the save has settled
+    finish()
+    await waitFor(() => expect(name).not.toHaveAttribute('readonly'))
+  })
+
+  it('user can type again after a refused save', async () => {
+    // Given a save that is refused
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockRejectedValue(new Error('refused'))
+    render(<VendorInfoForm vendor={mockVendor} onSave={onSave} />)
+    const name = screen.getByLabelText('Name')
+    await user.type(name, 'X')
+
+    // When the user presses Save
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the text is kept and the field is editable again
+    await waitFor(() => expect(name).not.toHaveAttribute('readonly'))
+    expect((name as HTMLInputElement).value).toContain('X')
+  })
+
+  it('user sees the field read only when the Save button is outside the form', async () => {
+    // Given a Save button portalled out of the form
+    const user = userEvent.setup()
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    const onSave = vi.fn(() => new Promise<void>(() => {}))
+    render(
+      <VendorInfoForm vendor={mockVendor} onSave={onSave} saveSlot={slot} />,
+    )
+    const name = screen.getByLabelText('Name')
+    await user.type(name, 'X')
+
+    // When the user presses that Save
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    // Then the lock reaches the fields: the portal is inside the provider
+    expect(name).toHaveAttribute('readonly')
+    slot.remove()
   })
 })

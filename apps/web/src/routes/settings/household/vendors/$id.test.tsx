@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -214,6 +214,45 @@ describe('Vendor Detail - Info Tab', () => {
         screen.queryByRole('heading', { name: /vendors/i }),
       ).not.toBeInTheDocument()
       expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
+    })
+
+    it('user cannot press Cancel, Discard or Save in the unsaved changes dialog while its Save runs', async () => {
+      // Given a save that never settles
+      vi.spyOn(useVendorsModule, 'useUpdateVendor').mockReturnValue({
+        mutate: vi.fn(async (_args: UpdateVendorArgs) => {}),
+        mutateAsync: vi.fn(
+          (_args: UpdateVendorArgs) => new Promise<undefined>(() => {}),
+        ),
+        isPending: false,
+      })
+      const vendor = await createVendor('Test Vendor')
+      renderInfoTab(vendor.id)
+      const user = userEvent.setup()
+      const nameInput = await screen.findByLabelText(/^name$/i)
+      await user.clear(nameInput)
+      await user.type(nameInput, 'New Name')
+
+      // When the user opens the unsaved changes dialog and presses its Save
+      const itemsTab = screen
+        .getAllByRole('link')
+        .find((link) => link.getAttribute('href')?.includes('/items'))
+      if (!itemsTab) throw new Error('Items tab not found')
+      await user.click(itemsTab)
+      const dialog = await screen.findByRole('alertdialog')
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+      // Then all three buttons of the dialog are disabled, and the name
+      // field behind it is read only (one lock for the form and the dialog)
+      expect(
+        within(dialog).getByRole('button', { name: 'Cancel' }),
+      ).toBeDisabled()
+      expect(
+        within(dialog).getByRole('button', { name: 'Discard' }),
+      ).toBeDisabled()
+      expect(
+        within(dialog).getByRole('button', { name: 'Save' }),
+      ).toBeDisabled()
+      expect(screen.getByLabelText(/^name$/i)).toHaveAttribute('readonly')
     })
 
     it('user sees Save off after a save, before the vendor list is read again', async () => {

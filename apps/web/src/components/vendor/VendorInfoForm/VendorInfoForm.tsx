@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LinksField } from '@/components/shared/LinksField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
@@ -173,13 +174,12 @@ export function VendorInfoForm({
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
 
-  // True from the moment this form starts a save until `onSave` settles.
-  // `isPending` alone turns on one task late (TanStack Query tells React
-  // in a `setTimeout`), and the baseline moves at once. In between, Save
-  // was off and not spinning, so it looked done before the write started
+  // The form lock: on from the press of Save until the save settles (design
+  // guide, *Patterns › Forms*, *While a save runs*). `isPending` alone turns
+  // on one task late
   // (docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md).
-  const [saving, setSaving] = useState(false)
-  const busy = !!isPending || saving
+  const lock = useFormLock()
+  const busy = !!isPending || lock.locked
   const canSave =
     !readOnly &&
     !nameError &&
@@ -189,9 +189,13 @@ export function VendorInfoForm({
     !busy
 
   // The one save, for Save and for the unsaved-changes dialog. Answers
-  // whether it worked.
+  // whether it worked (`false` also for a press the lock refused).
   const submit = async (): Promise<boolean> => {
     if (!canSave) return false
+    return (await lock.run(save)) ?? false
+  }
+
+  const save = async (): Promise<boolean> => {
     const trimmed = normaliseNames(names)
     const plan = proposalFills.plan({ names: trimmed })
     const previous = saved
@@ -208,7 +212,6 @@ export function VendorInfoForm({
     setSaved(trimmed)
     setLinks(linksToSave)
     setSavedLinks(linksToSave)
-    setSaving(true)
     try {
       await result
     } catch {
@@ -216,7 +219,6 @@ export function VendorInfoForm({
       setSaved(previous)
       setSavedLinks(previousLinks)
       descriptionSave.revert()
-      setSaving(false)
       return false
     }
     try {
@@ -233,74 +235,75 @@ export function VendorInfoForm({
       setSaved(plan.maps.names)
       return false
     } finally {
-      setSaving(false)
     }
   }
 
   useRegisterSaveControl(onSaveControlChange, canSave, submit)
 
   return (
-    <form
-      id={formId}
-      className="space-y-4 max-w-2xl"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void submit().then((ok) => {
-          if (ok) onSaved?.()
-        })
-      }}
-    >
-      {/* No `capitalize`: vendor names keep their own casing */}
-      <LocalizedNameField
-        id="vendor-name"
-        label={t('common.nameLabel')}
-        value={names}
-        autoFocus={!readOnly}
-        readOnly={readOnly}
-        error={nameError}
-        description={fill.description}
-        foldOpen={fill.foldOpen}
-        onFoldOpenChange={fill.onFoldOpenChange}
-        // `onChange`, the combobox props and the template list
-        {...nameSuggestions}
-      />
-      <DescriptionField
-        id="vendor-description"
-        value={description.value}
-        onChange={description.setValue}
-        readOnly={readOnly}
-        // The page's read-only note says who can change it
-        readOnlyHint={false}
-      />
-      {/* Each link with its kind: website, online shop or store list */}
-      <LinksField
-        id="vendor-links"
-        entity="vendor"
-        value={links}
-        onChange={setLinks}
-        readOnly={readOnly}
-      />
-      {!readOnly && saveSlot !== undefined && (
-        <TopBarSaveButton
-          saveSlot={saveSlot}
-          // `type="submit"` for this form: Save and Enter both run
-          // the submit handler. Enter needs a submit button tied to the form,
-          // and this form has more than one text field (the fold)
-          form={formId}
-          disabled={!canSave}
-          isLoading={busy}
+    <FormLockProvider lock={lock}>
+      <form
+        id={formId}
+        className="space-y-4 max-w-2xl"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit().then((ok) => {
+            if (ok) onSaved?.()
+          })
+        }}
+      >
+        {/* No `capitalize`: vendor names keep their own casing */}
+        <LocalizedNameField
+          id="vendor-name"
+          label={t('common.nameLabel')}
+          value={names}
+          autoFocus={!readOnly}
+          readOnly={readOnly}
+          error={nameError}
+          description={fill.description}
+          foldOpen={fill.foldOpen}
+          onFoldOpenChange={fill.onFoldOpenChange}
+          // `onChange`, the combobox props and the template list
+          {...nameSuggestions}
         />
-      )}
-      {!readOnly && saveSlot === undefined && (
-        <Button
-          type="submit"
-          disabled={!canSave}
-          isLoading={busy}
-          className="w-full"
-        >
-          {t('common.save')}
-        </Button>
-      )}
-    </form>
+        <DescriptionField
+          id="vendor-description"
+          value={description.value}
+          onChange={description.setValue}
+          readOnly={readOnly}
+          // The page's read-only note says who can change it
+          readOnlyHint={false}
+        />
+        {/* Each link with its kind: website, online shop or store list */}
+        <LinksField
+          id="vendor-links"
+          entity="vendor"
+          value={links}
+          onChange={setLinks}
+          readOnly={readOnly}
+        />
+        {!readOnly && saveSlot !== undefined && (
+          <TopBarSaveButton
+            saveSlot={saveSlot}
+            // `type="submit"` for this form: Save and Enter both run
+            // the submit handler. Enter needs a submit button tied to the form,
+            // and this form has more than one text field (the fold)
+            form={formId}
+            disabled={!canSave}
+            isLoading={lock.locked}
+          />
+        )}
+        {!readOnly && saveSlot === undefined && (
+          <Button
+            type="submit"
+            disabled={!canSave}
+            isLoading={lock.locked}
+            className="w-full"
+          >
+            {t('common.save')}
+          </Button>
+        )}
+      </form>
+    </FormLockProvider>
   )
 }
