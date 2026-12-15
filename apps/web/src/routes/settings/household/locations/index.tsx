@@ -60,17 +60,18 @@ export function LocationSettingsPage() {
   const [addOpen, setAddOpen] = useState(false)
   const [addName, setAddName] = useState('')
 
-  const handleAdd = () => {
+  // Awaited, so `AddNameDialog` stays locked until the create settles. A
+  // refusal shows the toast and keeps the dialog open with the name.
+  const handleAdd = async () => {
     if (!addName.trim()) return
-    createLocation.mutate(addName.trim(), {
-      onSuccess: () => {
-        setAddName('')
-        setAddOpen(false)
-      },
-      // The dialog stays open with the name. Before, nothing on screen said
-      // the location was not created.
-      onError: (err) => showSaveError(err),
-    })
+    try {
+      await createLocation.mutateAsync(addName.trim())
+    } catch (err) {
+      showSaveError(err)
+      return
+    }
+    setAddName('')
+    setAddOpen(false)
   }
 
   // A failed delete must say so: no role, a local Dexie error, or a network
