@@ -348,8 +348,8 @@ groups shows nothing. Each location has, after the notes:
 - an **Edit** button when `canEditCartDescription(location.id)`; it opens an editor with
   `DescriptionField` and `LinksField` (entity `cart`), Save and Cancel. Save is off over 1000
   characters or with a broken link, like the vendor Info tab. As built, Save is also off for a link
-  with a title and no address, and a line says so. Text typed while a save runs is kept: the editor
-  then stays open;
+  with a title and no address, and a line says so. Since the form lock (2026-12-15) the editor is
+  locked while a save runs, and a good save always closes it;
 - **Add a description** when the location has none and the person may edit.
 - **As built:** Edit and Add show only after the server has answered the read of the carts
   (`useCartsOfVendor().answer`), and after a failed read there is no button. If there is
@@ -440,4 +440,4 @@ cart descriptions, because a description is not an entity of its own.
 | G4 | In cloud mode, a Notes tab opened offline shows the saved text, but no Edit and no Add. Decision in PR 3: both wait for the server's first answer, because the saved text can be old. If the server answered before the connection was lost, Edit and Add still show; the save then fails with "You are offline. Changes cannot be saved right now." and the draft stays | known gap |
 | G5 | An open "Add a description" editor closes without a question when a live update takes away the person's right to edit. They could not save any more. "Add a note" does the same | known gap |
 | G6 | After a failed read with saved text, no line says why Edit is missing | known gap |
-| G7 | The note editor (`NoteEditor`) loses text typed while its save runs. This is older than PR 3. The description editor keeps it | known gap |
+| G7 | The note editor (`NoteEditor`) loses text typed while its save runs. This is older than PR 3. The description editor keeps it | closed 2026-12-15 by the form lock: both editors are read only while a save runs |
