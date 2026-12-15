@@ -1,6 +1,6 @@
 # Design: lock the form while a save runs
 
-Date: 2026-12-15. Branch: `feature/form-lock`. Status: ✅ Implemented (PR open into `develop`).
+Date: 2026-12-15. Branch: `feature/form-lock`. Status: ✅ Deployed (#659, merge `674d787fd`; release #661 (merge `82bccae30`, 2026-12-15)).
 Brainstorming: [form lock brainstorming](2026-12-15-brainstorming-form-lock.md).
 Plan: [form lock plan](2026-12-15-form-lock-plan.md).
 
