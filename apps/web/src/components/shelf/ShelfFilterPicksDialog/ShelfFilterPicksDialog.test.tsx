@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/i18n'
@@ -575,6 +575,84 @@ describe('ShelfFilterPicksDialog consumable axis', () => {
     })
     expect(radio).not.toHaveAttribute('aria-describedby')
     expect(within(dialog).getByRole('button', { name: 'Add' })).toBeEnabled()
+  })
+
+  it('user sees the picks and the table locked while the add waits', async () => {
+    // Given the dialog with the location table, and a save that waits
+    const onConfirm = vi.fn(() => new Promise<void>(() => {}))
+    const onOpenChange = vi.fn()
+    const { dialog } = renderDialog({
+      axes: [notConsumableAxis, recipeAxis],
+      onConfirm,
+      onOpenChange,
+    })
+    const user = userEvent.setup()
+    await user.click(within(dialog).getByRole('radio', { name: 'Pancakes' }))
+
+    // When the user presses Add
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    // Then the table fields are read only, the picks, Cancel and the close
+    // button are off, and Add spins
+    const field = within(dialog).getByRole('spinbutton', {
+      name: 'New target quantity at Office',
+    })
+    expect(field).toHaveAttribute('readonly')
+    expect(
+      within(dialog).getByRole('radio', { name: 'Waffles' }),
+    ).toBeDisabled()
+    expect(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    ).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeDisabled()
+    const add = within(dialog).getByRole('button', { name: 'Add' })
+    expect(add.querySelector('.animate-spin')).not.toBeNull()
+    // And typing and Escape do nothing
+    await user.type(field, '9')
+    expect(field).toHaveValue(2)
+    await user.keyboard('{Escape}')
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('user whose add is refused can change a pick and add again', async () => {
+    // Given a save that will be refused, then one that works
+    let refuse: (err: unknown) => void = () => {}
+    const onConfirm = vi
+      .fn<() => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            refuse = reject
+          }),
+      )
+      .mockResolvedValueOnce(undefined)
+    const onOpenChange = vi.fn()
+    const { dialog } = renderDialog({
+      axes: [notConsumableAxis, recipeAxis],
+      onConfirm,
+      onOpenChange,
+    })
+    const user = userEvent.setup()
+    await user.click(within(dialog).getByRole('radio', { name: 'Pancakes' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+    const waffles = within(dialog).getByRole('radio', { name: 'Waffles' })
+    expect(waffles).toBeDisabled()
+
+    // When the save is refused
+    await act(async () => {
+      refuse(new Error('refused'))
+    })
+
+    // Then the error shows, and the picks work again
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    expect(waffles).toBeEnabled()
+    // And the user can change a pick and add again: the dialog closes
+    await user.click(waffles)
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+    expect(onConfirm).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 
   it('user can edit a Target, and the edited number is sent', async () => {

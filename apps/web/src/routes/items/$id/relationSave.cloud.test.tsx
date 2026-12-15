@@ -254,14 +254,14 @@ describe('Item Tags tab - the Save (cloud)', () => {
     expect(rejections.list).toEqual([])
   })
 
-  // "New Tag" stays on while a Save runs. A tag created during the Save is
-  // not in the list the Save sent, so the end of the Save must not take it
-  // out of the draft.
-  it('user sees a tag created during a Save stay selected after the Save', async () => {
+  // "New Tag" is off while a Save runs, like every control of the form
+  // (owner, 2026-12-15; design guide, *Patterns › Forms*, *While a save
+  // runs*). Before the form lock it stayed on, and a tag created during
+  // the Save stayed selected after it.
+  it('user cannot create a tag while a Save runs, and can again after it', async () => {
     const user = userEvent.setup()
-    // Given a server that holds the write, and creates "dairy"
+    // Given a server that holds the write
     const write = holdMutation('useUpdateItemMutation')
-    cloudServer.results.useCreateTagMutation = () => ({ createTag: DAIRY })
     renderPage()
 
     // When the user presses "fresh" and Save
@@ -271,27 +271,21 @@ describe('Item Tags tab - the Save (cloud)', () => {
       expect(cloudServer.calls.useUpdateItemMutation).toHaveLength(1),
     )
 
-    // And adds a tag named "dairy" before the Save is answered
-    cloudServer.queries.useGetTagsQuery = { tags: [FROZEN, FRESH, DRY, DAIRY] }
-    await user.click(screen.getByRole('button', { name: /new tag$/i }))
-    await user.type(screen.getByLabelText(/name/i), 'dairy')
-    await user.click(screen.getByRole('button', { name: /^add tag$/i }))
-    expect(
-      await screen.findByRole('button', { name: 'dairy', pressed: true }),
-    ).toBeInTheDocument()
+    // Then "New Tag" is off, and a press opens no dialog
+    const newButton = screen.getByRole('button', { name: /new tag$/i })
+    expect(newButton).toBeDisabled()
+    await user.click(newButton)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     // When the server answers the Save
     write.release()
     expect(await screen.findByText('Saved')).toBeInTheDocument()
 
-    // Then "dairy" is still selected, and Save is on to give it to the item
-    await waitFor(() => expect(saveButton()).toBeEnabled())
-    expect(
-      screen.getByRole('button', { name: 'dairy', pressed: true }),
-    ).toBeInTheDocument()
-    expect(cloudServer.calls.useUpdateItemMutation).toEqual([
-      { id: 'item-flour', input: { tagIds: ['tag-frozen', 'tag-fresh'] } },
-    ])
+    // Then "New Tag" is on again, and nothing was created
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /new tag$/i })).toBeEnabled(),
+    )
+    expect(cloudServer.calls.useCreateTagMutation ?? []).toEqual([])
     await rejections.settle()
     expect(rejections.list).toEqual([])
   })
@@ -518,14 +512,14 @@ describe('Item Vendors tab - the Save (cloud)', () => {
     expect(rejections.list).toEqual([])
   })
 
-  // "New Vendor" stays on while a Save runs. A vendor created during the
-  // Save is not in the list the Save sent, so the end of the Save must not
-  // take it out of the draft.
-  it('user sees a vendor created during a Save stay selected after the Save', async () => {
+  // "New Vendor" is off while a Save runs, like every control of the form
+  // (owner, 2026-12-15; design guide, *Patterns › Forms*, *While a save
+  // runs*). Before the form lock it stayed on, and a vendor created during
+  // the Save stayed selected after it.
+  it('user cannot create a vendor while a Save runs, and can again after it', async () => {
     const user = userEvent.setup()
-    // Given a server that holds the write, and creates "Aldi"
+    // Given a server that holds the write
     const write = holdMutation('useUpdateItemMutation')
-    cloudServer.results.useCreateVendorMutation = () => ({ createVendor: ALDI })
     renderPage()
 
     // When the user presses "Lidl" and Save
@@ -535,32 +529,21 @@ describe('Item Vendors tab - the Save (cloud)', () => {
       expect(cloudServer.calls.useUpdateItemMutation).toHaveLength(1),
     )
 
-    // And adds a vendor named "Aldi" before the Save is answered
-    cloudServer.queries.useGetVendorsQuery = {
-      vendors: [COSTCO, LIDL, IHERB, ALDI],
-    }
-    await user.click(screen.getByRole('button', { name: /new vendor/i }))
-    await user.type(screen.getByLabelText(/name/i), 'Aldi')
-    await user.click(screen.getByRole('button', { name: /add vendor/i }))
-    expect(
-      await screen.findByRole('button', { name: 'Aldi', pressed: true }),
-    ).toBeInTheDocument()
+    // Then "New Vendor" is off, and a press opens no dialog
+    const newButton = screen.getByRole('button', { name: /new vendor/i })
+    expect(newButton).toBeDisabled()
+    await user.click(newButton)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     // When the server answers the Save
     write.release()
     expect(await screen.findByText('Saved')).toBeInTheDocument()
 
-    // Then "Aldi" is still selected, and Save is on to give it to the item
-    await waitFor(() => expect(saveButton()).toBeEnabled())
-    expect(
-      screen.getByRole('button', { name: 'Aldi', pressed: true }),
-    ).toBeInTheDocument()
-    expect(cloudServer.calls.useUpdateItemMutation).toEqual([
-      {
-        id: 'item-rice',
-        input: { vendorIds: ['vendor-costco', 'vendor-lidl'] },
-      },
-    ])
+    // Then "New Vendor" is on again, and nothing was created
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /new vendor/i })).toBeEnabled(),
+    )
+    expect(cloudServer.calls.useCreateVendorMutation ?? []).toEqual([])
     await rejections.settle()
     expect(rejections.list).toEqual([])
   })
@@ -853,36 +836,14 @@ describe('Item Recipes tab - the Save (cloud)', () => {
     expect(rejections.list).toEqual([])
   })
 
-  // "New Recipe" stays on while a Save runs. A recipe created during the
-  // Save is not in the list the Save sent, so the end of the Save must not
-  // take it out of the draft.
-  it('user sees a recipe created during a Save stay selected after the Save', async () => {
+  // "New Recipe" is off while a Save runs, like every control of the form
+  // (owner, 2026-12-15; design guide, *Patterns › Forms*, *While a save
+  // runs*). Before the form lock it stayed on, and a recipe created during
+  // the Save stayed selected after it.
+  it('user cannot create a recipe while a Save runs, and can again after it', async () => {
     const user = userEvent.setup()
-    // Given a server that holds the write, and creates "Omelette"
+    // Given a server that holds the write
     const write = holdMutation('useSetItemRecipesMutation')
-    cloudServer.results.useCreateRecipeMutation = () => ({
-      createRecipe: OMELETTE,
-    })
-    // The write's answer has no "Omelette": it was created after the list
-    // was sent
-    cloudServer.results.useSetItemRecipesMutation = () => {
-      const recipes = [BREAD, CAKE, SOUP, OMELETTE].map((recipe) =>
-        recipe.id === 'recipe-soup'
-          ? {
-              ...recipe,
-              items: [
-                {
-                  __typename: 'RecipeItem' as const,
-                  itemId: 'item-eggs',
-                  defaultAmount: 1,
-                },
-              ],
-            }
-          : recipe,
-      )
-      cloudServer.queries.useGetRecipesQuery = { recipes }
-      return { setItemRecipes: recipes }
-    }
     renderPage()
 
     // When the user presses "Soup" and Save
@@ -892,32 +853,21 @@ describe('Item Recipes tab - the Save (cloud)', () => {
       expect(cloudServer.calls.useSetItemRecipesMutation).toHaveLength(1),
     )
 
-    // And adds a recipe named "Omelette" before the Save is answered
-    cloudServer.queries.useGetRecipesQuery = {
-      recipes: [BREAD, CAKE, SOUP, OMELETTE],
-    }
-    await user.click(screen.getByRole('button', { name: /new recipe/i }))
-    await user.type(screen.getByLabelText(/name/i), 'Omelette')
-    await user.click(screen.getByRole('button', { name: /add recipe/i }))
-    expect(
-      await screen.findByRole('button', { name: 'Omelette', pressed: true }),
-    ).toBeInTheDocument()
+    // Then "New Recipe" is off, and a press opens no dialog
+    const newButton = screen.getByRole('button', { name: /new recipe/i })
+    expect(newButton).toBeDisabled()
+    await user.click(newButton)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     // When the server answers the Save
     write.release()
     expect(await screen.findByText('Saved')).toBeInTheDocument()
 
-    // Then "Omelette" is still selected, and Save is on to give it the item
-    await waitFor(() => expect(saveButton()).toBeEnabled())
-    expect(
-      screen.getByRole('button', { name: 'Omelette', pressed: true }),
-    ).toBeInTheDocument()
-    expect(cloudServer.calls.useSetItemRecipesMutation).toEqual([
-      {
-        itemId: 'item-eggs',
-        recipeIds: ['recipe-bread', 'recipe-cake', 'recipe-soup'],
-      },
-    ])
+    // Then "New Recipe" is on again, and nothing was created
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /new recipe/i })).toBeEnabled(),
+    )
+    expect(cloudServer.calls.useCreateRecipeMutation ?? []).toEqual([])
     await rejections.settle()
     expect(rejections.list).toEqual([])
   })

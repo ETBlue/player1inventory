@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -60,6 +61,15 @@ export function CreateHouseholdDialog({
 }: CreateHouseholdDialogProps) {
   const { t } = useTranslation()
   const { createAndSwitch, isPending } = useCreateAnotherHousehold()
+  // The form lock: from the press of Create until the create settles, the
+  // name is read only, Cancel, the close button and Escape do nothing
+  // (design guide, *Patterns › Forms*, *While a save runs*).
+  const lock = useFormLock()
+  // After a create that worked, `isPending` stays on while the page loads
+  // the new household: the form stays locked, so a second press cannot make
+  // a second one.
+  const locked = lock.locked || isPending
+  const shownLock = { ...lock, locked }
   const [name, setName] = useState('')
   const [error, setError] = useState<'name' | 'other' | null>(null)
   const inputId = useId()
@@ -90,90 +100,95 @@ export function CreateHouseholdDialog({
         ? t('createHouseholdDialog.error')
         : undefined
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (tooLong || isPending) return
-    setError(null)
-    try {
-      // Trimmed here, and again in the hook, which sends `""` as `null`.
-      await createAndSwitch(name.trim())
-    } catch (err) {
-      if (err instanceof OfflineWriteError) return
-      setError(hasGraphQLErrorCode(err, 'BAD_USER_INPUT') ? 'name' : 'other')
-    }
+    // A second press or Enter while the lock runs is refused. The body
+    // catches a refusal itself, so `run` never rejects.
+    void lock.run(async () => {
+      setError(null)
+      try {
+        // Trimmed here, and again in the hook, which sends `""` as `null`.
+        await createAndSwitch(name.trim())
+      } catch (err) {
+        if (err instanceof OfflineWriteError) return
+        setError(hasGraphQLErrorCode(err, 'BAD_USER_INPUT') ? 'name' : 'other')
+      }
+    })
   }
 
   return (
-    <Dialog
-      open={open}
-      // While the create runs, the dialog stays open: the result is a page
-      // load, or an error that must be shown here.
-      onOpenChange={(next) => {
-        if (!isPending) onOpenChange(next)
-      }}
-    >
-      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>{t('createHouseholdDialog.title')}</DialogTitle>
-          </DialogHeader>
-          <DialogMain>
-            <div className="space-y-2 text-left">
-              <Label htmlFor={inputId}>
-                {t('createHouseholdDialog.nameLabel')}
-              </Label>
-              <Input
-                ref={inputRef}
-                id={inputId}
-                value={name}
-                autoFocus
-                maxLength={HOUSEHOLD_NAME_MAX_LENGTH}
-                aria-invalid={tooLong || error === 'name' ? true : undefined}
-                aria-describedby={errorId}
-                className={
-                  tooLong || error === 'name'
-                    ? 'border-importance-destructive-foreground'
-                    : undefined
-                }
-                onChange={(e) => {
-                  setName(e.target.value)
-                  setError(null)
-                }}
-              />
-              {/* The hint is the dialog's description, so Radix links it to
+    <FormLockProvider lock={shownLock}>
+      <Dialog
+        open={open}
+        // While the create runs, the dialog stays open: the result is a page
+        // load, or an error that must be shown here.
+        onOpenChange={(next) => {
+          if (!locked) onOpenChange(next)
+        }}
+      >
+        <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+          <form onSubmit={handleSubmit}>
+            <DialogHeader>
+              <DialogTitle>{t('createHouseholdDialog.title')}</DialogTitle>
+            </DialogHeader>
+            <DialogMain>
+              <div className="space-y-2 text-left">
+                <Label htmlFor={inputId}>
+                  {t('createHouseholdDialog.nameLabel')}
+                </Label>
+                <Input
+                  ref={inputRef}
+                  id={inputId}
+                  value={name}
+                  autoFocus
+                  maxLength={HOUSEHOLD_NAME_MAX_LENGTH}
+                  aria-invalid={tooLong || error === 'name' ? true : undefined}
+                  aria-describedby={errorId}
+                  className={
+                    tooLong || error === 'name'
+                      ? 'border-importance-destructive-foreground'
+                      : undefined
+                  }
+                  onChange={(e) => {
+                    setName(e.target.value)
+                    setError(null)
+                  }}
+                />
+                {/* The hint is the dialog's description, so Radix links it to
                   the dialog (`aria-describedby`). */}
-              <DialogDescription>
-                {t('createHouseholdDialog.nameHint')}
-              </DialogDescription>
-              {/* Stays mounted, empty when there is no error: a live region
+                <DialogDescription>
+                  {t('createHouseholdDialog.nameHint')}
+                </DialogDescription>
+                {/* Stays mounted, empty when there is no error: a live region
                   that appears already filled may not be read. */}
-              <output
-                id={errorId}
-                className="block text-sm text-importance-destructive-foreground"
+                <output
+                  id={errorId}
+                  className="block text-sm text-importance-destructive-foreground"
+                >
+                  {message}
+                </output>
+              </div>
+            </DialogMain>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="neutral-outline"
+                onClick={() => onOpenChange(false)}
               >
-                {message}
-              </output>
-            </div>
-          </DialogMain>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="neutral-outline"
-              disabled={isPending}
-              onClick={() => onOpenChange(false)}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button
-              type="submit"
-              disabled={tooLong || isPending}
-              isLoading={isPending}
-            >
-              {t('createHouseholdDialog.create')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                type="submit"
+                disabled={tooLong || locked}
+                isLoading={locked}
+              >
+                {t('createHouseholdDialog.create')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </FormLockProvider>
   )
 }

@@ -10,6 +10,7 @@ import {
   ItemSettingsChangeTables,
 } from '@/components/item/ItemSettingsChangeSummary'
 import { DeleteButton } from '@/components/shared/DeleteButton'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import {
   AlertDialog,
@@ -257,8 +258,12 @@ function ItemInfoTab() {
   // Missing names page saves it (owner decision 2026-12-13). The item's own
   // write leaves that language out; `applyNames` runs after it
   const proposalFills = useNameProposalFills({ kind: 'item', targetId: id })
-  // Save keeps spinning while `applyNames` runs after the item's own write
-  const [applyingNames, setApplyingNames] = useState(false)
+  // The form lock (design guide, *Patterns › Forms*, *While a save runs*).
+  // It covers the item's own write AND `applyNames` after it, so Save spins
+  // until both are done. It starts when the write starts: at Save, or at
+  // the converted amounts dialog's Confirm, never when Save only opens that
+  // dialog (form lock design, trap T10).
+  const lock = useFormLock()
   const deleteItem = useDeleteItem()
   const { registerDirtyState, registerSaveControl, saveSlot } = useItemLayout()
   const { goBack } = useAppNavigation()
@@ -334,32 +339,31 @@ function ItemInfoTab() {
   const doSave = async (
     values: ItemFormValues,
     fills: NameFill[],
-  ): Promise<boolean> => {
-    try {
-      await persistInfo(values)
-    } catch (err) {
-      showSaveError(err)
-      return false
-    }
-    if (!(await applyNameFills(fills))) return false
-    finishSave()
-    return true
-  }
+  ): Promise<boolean> =>
+    // A second press while the lock runs is refused: `undefined`, not saved
+    (await lock.run(async () => {
+      try {
+        await persistInfo(values)
+      } catch (err) {
+        showSaveError(err)
+        return false
+      }
+      if (!(await applyNameFills(fills))) return false
+      finishSave()
+      return true
+    })) ?? false
 
   // The picked AI names (plan PR M2c). A failure shows one message and the
   // form stays dirty, so Save can be pressed again; the item's other fields
   // were saved and a second save sends them unchanged
   const applyNameFills = async (fills: NameFill[]): Promise<boolean> => {
     if (fills.length === 0) return true
-    setApplyingNames(true)
     try {
       await proposalFills.apply(fills)
       return true
     } catch (err) {
       showSaveError(err, { catalog: true })
       return false
-    } finally {
-      setApplyingNames(false)
     }
   }
 
@@ -456,39 +460,45 @@ function ItemInfoTab() {
     // A failure is caught and shown: this runs straight off the dialog's
     // button. The dialog has already closed (`AlertDialogAction` closes it on
     // click), and nothing was written, because it is one transaction. The form
-    // stays dirty, so Save opens the dialog again.
-    try {
-      await applyUnitSwitch.mutateAsync({
-        itemId: id,
-        updates: buildInfoUpdates(
-          pending.values,
-          language,
-          formValues.links,
-        ) as Partial<Item>,
-        newNames: infoNameMaps(pending.values),
-        // The numbers the person accepted or typed in the dialog (C29).
-        stockConversions: conversionsWithEdits(pending, pending.edits).map(
-          (conversion) => ({
-            locationId: conversion.locationId,
-            quantities: conversion.after as Partial<StockFields>,
-          }),
-        ),
-        recipeUpdates,
-      })
-    } catch (err) {
-      showSaveError(err)
-      answer?.(false)
-      return
-    }
+    // stays dirty, so Save opens the dialog again. The form is locked from
+    // here (trap T10), and the answer is given inside the lock.
+    const saved = await lock.run(async () => {
+      try {
+        await applyUnitSwitch.mutateAsync({
+          itemId: id,
+          updates: buildInfoUpdates(
+            pending.values,
+            language,
+            formValues.links,
+          ) as Partial<Item>,
+          newNames: infoNameMaps(pending.values),
+          // The numbers the person accepted or typed in the dialog (C29).
+          stockConversions: conversionsWithEdits(pending, pending.edits).map(
+            (conversion) => ({
+              locationId: conversion.locationId,
+              quantities: conversion.after as Partial<StockFields>,
+            }),
+          ),
+          recipeUpdates,
+        })
+      } catch (err) {
+        showSaveError(err)
+        answer?.(false)
+        return false
+      }
 
-    const fills = pending.fills
-    setPending(null)
-    if (!(await applyNameFills(fills))) {
-      answer?.(false)
-      return
-    }
-    finishSave()
-    answer?.(true)
+      const fills = pending.fills
+      setPending(null)
+      if (!(await applyNameFills(fills))) {
+        answer?.(false)
+        return false
+      }
+      finishSave()
+      answer?.(true)
+      return true
+    })
+    // Refused because a save already runs: not saved
+    if (saved === undefined) answer?.(false)
   }
 
   const handleCancelAdjustments = () => {
@@ -552,7 +562,8 @@ function ItemInfoTab() {
         onDirtyChange={registerDirtyState}
         onSaveControlChange={registerSaveControl}
         savedAt={savedAt}
-        isPending={updateItem.isPending || applyingNames}
+        isPending={updateItem.isPending}
+        lock={lock}
         submitBlocked={readsMissing}
         readOnly={!canEditCatalog}
         // Template names while typing, not for a household member (P.2)
@@ -625,23 +636,27 @@ function ItemInfoTab() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Delete is part of the form: it is off while a save runs
+          (design guide, *Patterns › Forms*, *While a save runs*) */}
       {canEditCatalog && (
-        <div className="max-w-2xl mx-auto">
-          <DeleteButton
-            trigger={
-              <>
-                <Trash2 />
-                {t('common.delete')}
-              </>
-            }
-            buttonClassName="w-full max-w-2xl mt-4"
-            dialogTitle={t('items.detail.deleteDialog.title')}
-            dialogDescription={t('items.detail.deleteDialog.description', {
-              name: displayName(item),
-            })}
-            onDelete={handleDelete}
-          />
-        </div>
+        <FormLockProvider lock={lock}>
+          <div className="max-w-2xl mx-auto">
+            <DeleteButton
+              trigger={
+                <>
+                  <Trash2 />
+                  {t('common.delete')}
+                </>
+              }
+              buttonClassName="w-full max-w-2xl mt-4"
+              dialogTitle={t('items.detail.deleteDialog.title')}
+              dialogDescription={t('items.detail.deleteDialog.description', {
+                name: displayName(item),
+              })}
+              onDelete={handleDelete}
+            />
+          </div>
+        </FormLockProvider>
       )}
     </div>
   )

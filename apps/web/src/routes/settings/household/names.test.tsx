@@ -16,7 +16,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -437,5 +437,85 @@ describe('the Missing names page by household role', APP_TEST_TIMEOUT, () => {
         'Only a household owner or manager can add or change these.',
       ),
     ).toBeNull()
+  })
+})
+
+// The page's form lock (form lock plan, task 5): from the press of Approve
+// until the write settles, every field of the list is read only (it keeps
+// the focus) and every button of the list is off. The filters stay free.
+describe('the Missing names page while a write runs', APP_TEST_TIMEOUT, () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('user sees every field read only while an approve waits', async () => {
+    const user = userEvent.setup()
+    // Given a vendor write that does not end yet
+    const update = vi
+      .spyOn(db.vendors, 'update')
+      .mockImplementationOnce(
+        () =>
+          new Promise<number>(() => {}) as ReturnType<typeof db.vendors.update>,
+      )
+    renderPage()
+    const costco = await findField('TW name of Costco')
+    const milk = await findField('TW name of Milk')
+
+    // When the user approves the TW name of Costco
+    await user.click(
+      screen.getByRole('button', { name: 'Approve the TW name of Costco' }),
+    )
+
+    // Then the fields are read only, the list buttons are off, and the
+    // filters still work
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(costco).toHaveAttribute('readonly')
+    expect(milk).toHaveAttribute('readonly')
+    // (read only, not disabled: a disabled field drops the focus)
+    expect(costco).toBeEnabled()
+    expect(
+      screen.getByRole('button', { name: 'Approve the TW name of Milk' }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Approve all shown' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Rejected' })).toBeEnabled()
+    // And typing does nothing
+    await user.type(milk, 'X')
+    expect(milk).toHaveValue('牛奶')
+  })
+
+  it('user whose approve is refused can edit the name and approve again', async () => {
+    const user = userEvent.setup()
+    // Given a vendor write that will be refused
+    let refuse: (err: unknown) => void = () => {}
+    vi.spyOn(db.vendors, 'update').mockImplementationOnce(
+      () =>
+        new Promise<number>((_resolve, reject) => {
+          refuse = reject
+        }) as ReturnType<typeof db.vendors.update>,
+    )
+    renderPage()
+    const costco = await findField('TW name of Costco')
+    await user.click(
+      screen.getByRole('button', { name: 'Approve the TW name of Costco' }),
+    )
+    await waitFor(() => expect(costco).toHaveAttribute('readonly'))
+
+    // When the write is refused
+    await act(async () => {
+      refuse(new Error('refused'))
+    })
+
+    // Then the field is editable again, and a second approve saves
+    await waitFor(() => expect(costco).not.toHaveAttribute('readonly'))
+    await user.clear(costco)
+    await user.type(costco, '好市多量販')
+    await user.click(
+      screen.getByRole('button', { name: 'Approve the TW name of Costco' }),
+    )
+    await waitFor(async () =>
+      expect((await db.vendors.get(ids.costco))?.names?.tw).toBe('好市多量販'),
+    )
   })
 })

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -926,5 +927,133 @@ describe('NewItemDialog - the Add Item sections (F.9)', () => {
     const create = screen.getByRole('button', { name: 'Create "Tea"' })
     expect(body).not.toContainElement(create)
     expect(dialog).toContainElement(create)
+  })
+})
+
+describe('NewItemDialog - the form lock', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.tags.clear()
+    await db.tagTypes.clear()
+    locationsGate.hang = false
+    mockNavigate.mockClear()
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('user sees the fields read only while the save waits', async () => {
+    // Given a tag type, a typed name, and a create that does not end yet
+    await createTagType({ name: 'Storage', names: { en: 'Storage' } })
+    const add = vi.spyOn(db.items, 'add').mockImplementationOnce(
+      // Dexie's `add` answers its own promise type; a plain one that
+      // never settles is enough here
+      () => new Promise<string>(() => {}) as ReturnType<typeof db.items.add>,
+    )
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    renderDialog(<NewItemDialog open={true} onOpenChange={onOpenChange} />)
+    const name = await screen.findByRole('combobox', { name: /^name$/i })
+    await user.type(name, 'Milk')
+    await screen.findByRole('button', { name: 'Storage: None' })
+
+    // When the user presses Create
+    await user.click(screen.getByRole('button', { name: 'Create "Milk"' }))
+
+    // Then the fields are read only, the other controls are off, and
+    // Create spins
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1))
+    expect(name).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Package Unit')).toHaveAttribute('readonly')
+    expect(screen.getByRole('switch', { name: 'Consumable' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Storage: None' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+    const create = screen.getByRole('button', { name: 'Create "Milk"' })
+    expect(create.querySelector('.animate-spin')).not.toBeNull()
+    // And typing, a second Enter and Escape do nothing
+    await user.type(name, 'X{Enter}')
+    expect(name).toHaveValue('Milk')
+    expect(add).toHaveBeenCalledTimes(1)
+    await user.keyboard('{Escape}')
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('user sees every list row disabled while the save waits', async () => {
+    // Given an item not stocked here, a name that lists it and the Create
+    // row, and a create that does not end yet
+    await createItem({ name: 'Milk Tea', tagIds: [] }, 'loc-other')
+    await db.itemStocks.where('locationId').equals(DEFAULT_LOCATION_ID).delete()
+    vi.spyOn(db.items, 'add').mockImplementationOnce(
+      () => new Promise<string>(() => {}) as ReturnType<typeof db.items.add>,
+    )
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'Milk',
+    )
+    const milkTea = await screen.findByRole('option', { name: /milk tea/i })
+    expect(milkTea).toHaveAttribute('aria-disabled', 'false')
+
+    // When the user presses Create
+    await user.click(screen.getByRole('button', { name: 'Create "Milk"' }))
+
+    // Then every row looks and acts disabled
+    const rows = await screen.findAllByRole('option')
+    // (the item row, the Create row and any template rows)
+    expect(rows).toContain(milkTea)
+    expect(rows.length).toBeGreaterThan(1)
+    for (const row of rows) {
+      expect(row).toHaveAttribute('aria-disabled', 'true')
+      expect(row).toHaveClass('cursor-not-allowed')
+      expect(row).not.toHaveClass('cursor-pointer')
+    }
+    // And a hover does not move the highlight
+    // (Milk Tea, the first row, holds it)
+    expect(milkTea).toHaveAttribute('aria-selected', 'true')
+    const createRow = screen.getByRole('option', { name: /create "milk"/i })
+    await user.hover(createRow)
+    expect(createRow).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('user whose save is refused can fix the text and save again', async () => {
+    // Given a typed name, and a create that will be refused
+    let refuse: (err: unknown) => void = () => {}
+    vi.spyOn(db.items, 'add').mockImplementationOnce(
+      () =>
+        new Promise<string>((_resolve, reject) => {
+          refuse = reject
+        }) as ReturnType<typeof db.items.add>,
+    )
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    renderDialog(<NewItemDialog open={true} onOpenChange={onOpenChange} />)
+    const name = await screen.findByRole('combobox', { name: /^name$/i })
+    await user.type(name, 'Milk')
+    await user.click(screen.getByRole('button', { name: 'Create "Milk"' }))
+    await waitFor(() => expect(name).toHaveAttribute('readonly'))
+
+    // When the create is refused
+    await act(async () => {
+      refuse(new Error('refused'))
+    })
+
+    // Then the dialog says so, and the name is kept and editable again
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not create Milk. Please try again.',
+    )
+    expect(name).toHaveValue('Milk')
+    expect(name).not.toHaveAttribute('readonly')
+    // And the user can fix the name and create again
+    await user.type(name, 's')
+    await user.click(screen.getByRole('button', { name: 'Create "Milks"' }))
+    await vi.waitFor(async () =>
+      expect((await db.items.toArray()).map((i) => i.name)).toEqual(['Milks']),
+    )
+    // The dialog closes after the create, a few steps after the write
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 })

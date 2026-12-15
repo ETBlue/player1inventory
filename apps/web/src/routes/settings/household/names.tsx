@@ -6,6 +6,7 @@ import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { MissingNameLine } from '@/components/settings/MissingNameLine'
 import { RejectedSuggestionLine } from '@/components/settings/RejectedSuggestionLine'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { SectionHeading } from '@/components/shared/SectionHeading'
@@ -120,7 +121,12 @@ export function MissingNamesPage() {
   // once, before the list is read again. Only the Waiting list reads it: a
   // rejected one must show in Rejected (which is read again after the write)
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set())
-  const [busy, setBusy] = useState(false)
+  // The page's form lock: from the press of Approve, Reject, Restore or
+  // Delete forever until the write settles, every field of the list is read
+  // only and every button of the list is off (design guide, *Patterns ›
+  // Forms*, *While a save runs*). The filters above the list stay free.
+  const lock = useFormLock()
+  const busy = lock.locked
   const [status, setStatus] = useState('')
 
   const readOnly = !canEditCatalog
@@ -190,14 +196,15 @@ export function MissingNamesPage() {
     if (parts.length > 0) setStatus(parts.join(' '))
   }
 
-  /** Saves the lines (`useApproveMissingNames`). Never rejects. */
+  /**
+   * Saves the lines (`useApproveMissingNames`). Never rejects. Run it
+   * inside `lock.run`.
+   */
   const approveLines = async (lines: MissingName[]) => {
-    setBusy(true)
     setStatus('')
     const result = await approveMany(
       lines.map((line) => ({ line, text: textOf(line) })),
     )
-    setBusy(false)
     if (result.error !== undefined) {
       showSaveError(result.error, { catalog: true })
     } else {
@@ -217,23 +224,33 @@ export function MissingNamesPage() {
       (line.proposal !== undefined && !hidden.has(line.key)),
   )
 
-  const handleApproveAll = async () => {
-    const batch = approveBatch(ready, mode)
-    const result = await approveLines(batch)
-    const done = result.saved + result.skipped
-    // Only a full batch leaves more for the next click; a failure says why
-    sayDone(
-      result.saved,
-      done === batch.length ? ready.length - batch.length : 0,
-      result.skipped,
-    )
-  }
+  const handleApproveAll = () =>
+    lock.run(async () => {
+      const batch = approveBatch(ready, mode)
+      const result = await approveLines(batch)
+      const done = result.saved + result.skipped
+      // Only a full batch leaves more for the next click; a failure says why
+      sayDone(
+        result.saved,
+        done === batch.length ? ready.length - batch.length : 0,
+        result.skipped,
+      )
+    })
+
+  const handleApprove = (line: MissingName) =>
+    lock.run(async () => {
+      const result = await approveLines([line])
+      sayDone(result.saved, 0, result.skipped)
+    })
 
   /**
    * Reject: stores the template proposals of these lines (both modes) and,
    * in cloud, rejects their stored suggestions, one call each.
    */
-  const rejectLines = async (lines: MissingName[]) => {
+  const rejectLines = (lines: MissingName[]) =>
+    lock.run(() => sendRejection(lines))
+
+  const sendRejection = async (lines: MissingName[]) => {
     const keys = lines.map((line) => line.key)
     const ids = lines.flatMap((line) =>
       line.suggestion ? [line.suggestion.id] : [],
@@ -269,7 +286,6 @@ export function MissingNamesPage() {
     if (sendIds.length === 0 && proposals.length === 0) return
     setStatus('')
     setGone((before) => new Set([...before, ...sendIds]))
-    setBusy(true)
     const [aiResult, proposalResult] = await Promise.allSettled([
       sendIds.length > 0 ? reject(sendIds) : Promise.resolve(0),
       proposals.length > 0
@@ -297,12 +313,13 @@ export function MissingNamesPage() {
     // Stored: the line stays hidden. The read of the rejections hides it for
     // good (a local live read can arrive a moment after the write); Restore
     // takes the line out of `hidden` again
-    setBusy(false)
   }
 
-  const handleRestore = async (row: RejectedSuggestion | RejectedProposal) => {
+  const handleRestore = (row: RejectedSuggestion | RejectedProposal) =>
+    lock.run(() => restoreRow(row))
+
+  const restoreRow = async (row: RejectedSuggestion | RejectedProposal) => {
     setStatus('')
-    setBusy(true)
     try {
       if ('suggestion' in row) {
         const count = await restore([row.suggestion.id])
@@ -336,8 +353,6 @@ export function MissingNamesPage() {
       })
     } catch (err) {
       showSaveError(err, { catalog: true })
-    } finally {
-      setBusy(false)
     }
   }
 
@@ -346,16 +361,13 @@ export function MissingNamesPage() {
    * rejects: `DeleteButton` shows `common.deleteFailed`.
    */
   const handleDeleteForever = async (row: RejectedSuggestion) => {
-    setStatus('')
-    setBusy(true)
-    try {
+    await lock.run(async () => {
+      setStatus('')
       const count = await deleteForever([row.suggestion.id])
       setStatus(
         t(count === 0 ? 'missingNames.deleteSkipped' : 'missingNames.deleted'),
       )
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   const suggestionIdentity = (line: MissingName) =>
@@ -474,14 +486,10 @@ export function MissingNamesPage() {
                 value={textOf(line)}
                 onChange={(value) => handleChange(line, value)}
                 newSuggestion={isNewSuggestion(line)}
-                onApprove={async () => {
-                  const result = await approveLines([line])
-                  sayDone(result.saved, 0, result.skipped)
-                }}
+                onApprove={() => handleApprove(line)}
                 onReject={() => rejectLines([line])}
                 rejected={hidden.has(line.key)}
                 readOnly={readOnly}
-                busy={busy}
               />
             ))}
           </ul>
@@ -557,27 +565,29 @@ export function MissingNamesPage() {
             {t('missingNames.suggestionsLoadError')}
           </p>
         )}
-        {!readOnly && !showRejected && shown.length > 0 && (
-          <div className="flex flex-wrap gap-2 px-4">
-            <Button
-              size="sm"
-              disabled={busy || ready.length === 0}
-              onClick={handleApproveAll}
-            >
-              {t('missingNames.approveAll')}
-            </Button>
-            <Button
-              size="sm"
-              variant="neutral-outline"
-              disabled={busy || withProposal.length === 0}
-              onClick={() => rejectLines(withProposal)}
-            >
-              {t('missingNames.rejectAll')}
-            </Button>
-          </div>
-        )}
-        <output className="block px-4 text-sm empty:hidden">{status}</output>
-        {body}
+        <FormLockProvider lock={lock}>
+          {!readOnly && !showRejected && shown.length > 0 && (
+            <div className="flex flex-wrap gap-2 px-4">
+              <Button
+                size="sm"
+                disabled={busy || ready.length === 0}
+                onClick={handleApproveAll}
+              >
+                {t('missingNames.approveAll')}
+              </Button>
+              <Button
+                size="sm"
+                variant="neutral-outline"
+                disabled={busy || withProposal.length === 0}
+                onClick={() => rejectLines(withProposal)}
+              >
+                {t('missingNames.rejectAll')}
+              </Button>
+            </div>
+          )}
+          <output className="block px-4 text-sm empty:hidden">{status}</output>
+          {body}
+        </FormLockProvider>
       </div>
     </div>
   )

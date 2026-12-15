@@ -2,6 +2,11 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
 import { DialogSaveButton } from '@/components/shared/DialogSaveButton'
+import {
+  type FormLock,
+  FormLockProvider,
+  useFormLock,
+} from '@/components/shared/FormLock'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
   useNameTemplateFill,
@@ -114,6 +119,11 @@ interface TagInfoFormProps {
    */
   footerSlot?: HTMLElement | null
   /**
+   * The lock of the dialog around this form, so its close button, Escape and
+   * Cancel lock with the fields. Left out on a page: the form owns its lock.
+   */
+  lock?: FormLock
+  /**
    * Show the Description field (notes plan PR 6, design D6). The tag's
    * detail page passes it; the Add Tag dialog does not (a description is
    * edited on the detail page only).
@@ -137,6 +147,7 @@ export function TagInfoForm({
   saveSlot,
   footerSlot,
   showDescription = false,
+  lock: lockProp,
 }: TagInfoFormProps) {
   const { t } = useTranslation()
   const formId = useId()
@@ -215,20 +226,33 @@ export function TagInfoForm({
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
 
-  // True from the moment this form starts a save until `onSave` settles.
-  // `isPending` alone turns on one task late (TanStack Query tells React
-  // in a `setTimeout`), and the baseline moves at once. In between, Save
-  // was off and not spinning, so it looked done before the write started
+  // The form lock: on from the press of Save until the save settles (design
+  // guide, *Patterns › Forms*, *While a save runs*). `isPending` alone turns
+  // on one task late
   // (docs/global/bugs/2026-12-07-bug-save-looks-done-before-it-starts.md).
-  const [saving, setSaving] = useState(false)
-  const busy = !!isPending || saving
+  // A dialog passes the lock it put around its `Dialog`.
+  const ownLock = useFormLock()
+  const lock = lockProp ?? ownLock
+  const busy = !!isPending || lock.locked
   const canSave =
     !readOnly && !nameError && !description.tooLong && isDirty && !busy
 
   // The one save, for Save and for the unsaved-changes dialog. Answers
-  // whether it worked.
-  const submit = async (): Promise<boolean> => {
+  // whether it worked (`false` also for a press the lock refused).
+  // `afterSave` (the form's own Save) runs inside the lock, after the whole
+  // save, and only for a good one (design guide, forms: "While a save runs").
+  const submit = async (afterSave?: () => void): Promise<boolean> => {
     if (!canSave) return false
+    return (
+      (await lock.run(async () => {
+        const ok = await save()
+        if (ok) afterSave?.()
+        return ok
+      })) ?? false
+    )
+  }
+
+  const save = async (): Promise<boolean> => {
     const trimmed = normaliseNames(names)
     const plan = proposalFills.plan({ names: trimmed })
     const resolvedParentId = parentId === NO_PARENT ? undefined : parentId
@@ -247,7 +271,6 @@ export function TagInfoForm({
     setCommittedNames(trimmed)
     setCommittedTypeId(typeId)
     setCommittedParentId(parentId)
-    setSaving(true)
     try {
       await result
     } catch {
@@ -256,7 +279,6 @@ export function TagInfoForm({
       setCommittedTypeId(previousTypeId)
       setCommittedParentId(previousParentId)
       descriptionSave.revert()
-      setSaving(false)
       return false
     }
     try {
@@ -272,8 +294,6 @@ export function TagInfoForm({
       showSaveError(err, { catalog: true })
       setCommittedNames(plan.maps.names)
       return false
-    } finally {
-      setSaving(false)
     }
   }
 
@@ -281,125 +301,131 @@ export function TagInfoForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    void submit().then((saved) => {
-      if (saved) onSaved?.()
-    })
+    void submit(onSaved)
   }
 
   return (
-    <form id={formId} className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
-      <LocalizedNameField
-        id="tag-name"
-        label={t('settings.tags.tag.nameLabel')}
-        value={names}
-        // A create form turns the fold on after a pick (T12)
-        fold={fold || fill.picked}
-        foldOpen={fill.foldOpen}
-        onFoldOpenChange={fill.onFoldOpenChange}
-        description={fill.description}
-        autoFocus={!readOnly}
-        readOnly={readOnly}
-        inputClassName="capitalize"
-        error={nameError}
-        // `onChange`, the combobox props and the template list
-        {...nameSuggestions}
-      />
-
-      <div className="space-y-2">
-        <Label htmlFor="tag-type">{t('settings.tags.tag.typeLabel')}</Label>
-        <Select
-          value={typeId}
-          onValueChange={(newTypeId) => {
-            setTypeId(newTypeId)
-            // Changing type invalidates the current parent (different type's tags),
-            // so reset to no parent
-            setParentId(NO_PARENT)
-          }}
-          disabled={readOnly || (typeReadonly ?? false)}
-        >
-          <SelectTrigger id="tag-type" className="capitalize">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {sortRowsByName(tagTypes, language).map((type) => (
-              <SelectItem key={type.id} value={type.id} className="capitalize">
-                {displayName(type)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="tag-parent">{t('settings.tags.tag.parentLabel')}</Label>
-        <Select
-          value={parentId}
-          onValueChange={setParentId}
-          disabled={readOnly}
-        >
-          <SelectTrigger id="tag-parent" className="capitalize">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_PARENT}>
-              {t('settings.tags.tag.parentNone')}
-            </SelectItem>
-            {parentOptions.map((option) => (
-              <SelectItem
-                key={option.id}
-                value={option.id}
-                className="capitalize"
-                style={{ marginLeft: `${option.depth}rem` }}
-              >
-                {displayName(option)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {showDescription && (
-        <DescriptionField
-          id="tag-description"
-          value={description.value}
-          onChange={description.setValue}
+    <FormLockProvider lock={lock}>
+      <form id={formId} className="space-y-4 max-w-2xl" onSubmit={handleSubmit}>
+        <LocalizedNameField
+          id="tag-name"
+          label={t('settings.tags.tag.nameLabel')}
+          value={names}
+          // A create form turns the fold on after a pick (T12)
+          fold={fold || fill.picked}
+          foldOpen={fill.foldOpen}
+          onFoldOpenChange={fill.onFoldOpenChange}
+          description={fill.description}
+          autoFocus={!readOnly}
           readOnly={readOnly}
-          // The page's read-only note says who can change it
-          readOnlyHint={false}
+          inputClassName="capitalize"
+          error={nameError}
+          // `onChange`, the combobox props and the template list
+          {...nameSuggestions}
         />
-      )}
 
-      {!readOnly && saveSlot !== undefined && (
-        <TopBarSaveButton
-          saveSlot={saveSlot}
-          // `type="submit"` for this form: Save and Enter both run
-          // `handleSubmit`. Enter needs a submit button tied to the form,
-          // and this form has more than one text field (the fold)
-          form={formId}
-          disabled={!canSave}
-          isLoading={busy}
-        />
-      )}
-      {!readOnly && saveSlot === undefined && footerSlot !== undefined && (
-        <DialogSaveButton
-          footerSlot={footerSlot}
-          // `type="submit"` for this form: Save and Enter both run
-          // `handleSubmit`
-          form={formId}
-          disabled={!canSave}
-          isLoading={busy}
-        />
-      )}
-      {!readOnly && saveSlot === undefined && footerSlot === undefined && (
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={!canSave}
-          isLoading={busy}
-        >
-          {t('common.save')}
-        </Button>
-      )}
-    </form>
+        <div className="space-y-2">
+          <Label htmlFor="tag-type">{t('settings.tags.tag.typeLabel')}</Label>
+          <Select
+            value={typeId}
+            onValueChange={(newTypeId) => {
+              setTypeId(newTypeId)
+              // Changing type invalidates the current parent (different type's tags),
+              // so reset to no parent
+              setParentId(NO_PARENT)
+            }}
+            disabled={readOnly || (typeReadonly ?? false)}
+          >
+            <SelectTrigger id="tag-type" className="capitalize">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {sortRowsByName(tagTypes, language).map((type) => (
+                <SelectItem
+                  key={type.id}
+                  value={type.id}
+                  className="capitalize"
+                >
+                  {displayName(type)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="tag-parent">
+            {t('settings.tags.tag.parentLabel')}
+          </Label>
+          <Select
+            value={parentId}
+            onValueChange={setParentId}
+            disabled={readOnly}
+          >
+            <SelectTrigger id="tag-parent" className="capitalize">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_PARENT}>
+                {t('settings.tags.tag.parentNone')}
+              </SelectItem>
+              {parentOptions.map((option) => (
+                <SelectItem
+                  key={option.id}
+                  value={option.id}
+                  className="capitalize"
+                  style={{ marginLeft: `${option.depth}rem` }}
+                >
+                  {displayName(option)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {showDescription && (
+          <DescriptionField
+            id="tag-description"
+            value={description.value}
+            onChange={description.setValue}
+            readOnly={readOnly}
+            // The page's read-only note says who can change it
+            readOnlyHint={false}
+          />
+        )}
+
+        {!readOnly && saveSlot !== undefined && (
+          <TopBarSaveButton
+            saveSlot={saveSlot}
+            // `type="submit"` for this form: Save and Enter both run
+            // `handleSubmit`. Enter needs a submit button tied to the form,
+            // and this form has more than one text field (the fold)
+            form={formId}
+            disabled={!canSave}
+            isLoading={lock.locked}
+          />
+        )}
+        {!readOnly && saveSlot === undefined && footerSlot !== undefined && (
+          <DialogSaveButton
+            footerSlot={footerSlot}
+            // `type="submit"` for this form: Save and Enter both run
+            // `handleSubmit`
+            form={formId}
+            disabled={!canSave}
+            isLoading={lock.locked}
+          />
+        )}
+        {!readOnly && saveSlot === undefined && footerSlot === undefined && (
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={!canSave}
+            isLoading={lock.locked}
+          >
+            {t('common.save')}
+          </Button>
+        )}
+      </form>
+    </FormLockProvider>
   )
 }

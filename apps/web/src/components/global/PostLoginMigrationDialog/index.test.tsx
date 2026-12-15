@@ -1352,6 +1352,44 @@ describe('PostLoginMigrationDialog — the copy can go into another household', 
     ).toBeEnabled()
   })
 
+  it('user sees the question locked while the page moves to a new household', async () => {
+    // Given the plain question, and a create that does not end yet
+    localStorage.removeItem('migration-prompted')
+    await db.items.put(makeItem({ id: 'item-1', name: 'Milk' }))
+    setHousehold('owner')
+    choices(['hh-1', 'Our Home', 'owner'])
+    householdServer.create.mockImplementationOnce(() => new Promise(() => {}))
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(
+      await screen.findByRole('radio', { name: 'A new household' }),
+    )
+    const name = screen.getByRole('textbox', {
+      name: 'Name of the new household',
+    })
+    await user.type(name, 'Camp')
+
+    // When the user presses Move there and copy
+    await user.click(
+      screen.getByRole('button', { name: 'Move there and copy' }),
+    )
+
+    // Then the name is read only (not disabled, so it keeps the focus), the
+    // choice and both buttons are off
+    expect(name).toHaveAttribute('readonly')
+    expect(name).toBeEnabled()
+    expect(
+      screen.getByRole('radio', { name: 'Our Home (Owner)' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: "Don't copy" })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Move there and copy' }),
+    ).toBeDisabled()
+    // And typing does nothing
+    await user.type(name, 'X')
+    expect(name).toHaveValue('Camp')
+  })
+
   it('household names render as stored, with no capitalize', async () => {
     // Given a household name with intentional casing
     storedCopy('skip')

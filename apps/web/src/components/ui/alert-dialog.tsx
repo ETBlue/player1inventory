@@ -1,6 +1,7 @@
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog'
 import type { VariantProps } from 'class-variance-authority'
 import * as React from 'react'
+import { useFormLocked } from '@/components/shared/FormLock'
 import { buttonVariants } from '@/components/ui/button'
 import { ignoreEscapeWhileComposing } from '@/lib/submitShortcut'
 import { cn } from '@/lib/utils'
@@ -30,25 +31,34 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, onEscapeKeyDown, ...props }, ref) => (
-  <AlertDialogPortal>
-    <AlertDialogOverlay />
-    <AlertDialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        `fixed left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%] z-50
+>(({ className, onEscapeKeyDown, ...props }, ref) => {
+  // While the form saves, Escape does nothing (design guide, *Patterns ›
+  // Forms*, *While a save runs*). An alert dialog never closes on a click
+  // outside.
+  const locked = useFormLocked()
+  return (
+    <AlertDialogPortal>
+      <AlertDialogOverlay />
+      <AlertDialogPrimitive.Content
+        ref={ref}
+        className={cn(
+          `fixed left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%] z-50
         w-full max-w-lg
         grid gap-4 p-6
         bg-background-surface shadow-lg`,
-        className,
-      )}
-      {...props}
-      // An Escape that ends an IME composition is the IME's: the layer stays
-      // open (Radix hears Escape before the focused field does)
-      onEscapeKeyDown={ignoreEscapeWhileComposing(onEscapeKeyDown)}
-    />
-  </AlertDialogPortal>
-))
+          className,
+        )}
+        {...props}
+        // An Escape that ends an IME composition is the IME's: the layer stays
+        // open (Radix hears Escape before the focused field does)
+        onEscapeKeyDown={ignoreEscapeWhileComposing((event) => {
+          if (locked) event.preventDefault()
+          onEscapeKeyDown?.(event)
+        })}
+      />
+    </AlertDialogPortal>
+  )
+})
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName
 
 const AlertDialogHeader = ({
@@ -99,25 +109,33 @@ const AlertDialogAction = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Action>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Action> &
     VariantProps<typeof buttonVariants>
->(({ className, variant, size, ...props }, ref) => (
-  <AlertDialogPrimitive.Action
-    ref={ref}
-    className={cn(buttonVariants({ variant, size }), className)}
-    {...props}
-  />
-))
+>(({ className, variant, size, disabled, ...props }, ref) => {
+  const locked = useFormLocked()
+  return (
+    <AlertDialogPrimitive.Action
+      ref={ref}
+      className={cn(buttonVariants({ variant, size }), className)}
+      disabled={disabled || locked}
+      {...props}
+    />
+  )
+})
 AlertDialogAction.displayName = AlertDialogPrimitive.Action.displayName
 
 const AlertDialogCancel = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Cancel>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Cancel>
->(({ className, ...props }, ref) => (
-  <AlertDialogPrimitive.Cancel
-    ref={ref}
-    className={cn(buttonVariants({ variant: 'neutral-outline' }), className)}
-    {...props}
-  />
-))
+>(({ className, disabled, ...props }, ref) => {
+  const locked = useFormLocked()
+  return (
+    <AlertDialogPrimitive.Cancel
+      ref={ref}
+      className={cn(buttonVariants({ variant: 'neutral-outline' }), className)}
+      disabled={disabled || locked}
+      {...props}
+    />
+  )
+})
 AlertDialogCancel.displayName = AlertDialogPrimitive.Cancel.displayName
 
 export {

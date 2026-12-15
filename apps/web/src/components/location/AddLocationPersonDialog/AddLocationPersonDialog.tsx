@@ -1,6 +1,6 @@
-import { Loader2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -34,11 +34,14 @@ export interface AddLocationPersonDialogProps {
   candidates: AddLocationPersonCandidate[]
   /** The roles the caller may give, strongest first. Not empty. */
   roles: LocationRole[]
-  /** The page sends the write, reports a failure, and closes on success. */
-  onAdd: (userId: string, role: LocationRole) => void
+  /**
+   * The page sends the write, reports a failure, and closes on success.
+   * Return the promise of the write: the dialog is locked until it settles
+   * (design guide, *Patterns › Forms*, *While a save runs*). It must not
+   * reject: catch a refusal and show the toast.
+   */
+  onAdd: (userId: string, role: LocationRole) => unknown
   onClose: () => void
-  /** An add is running: Add stays off, so it cannot be sent twice. */
-  isPending?: boolean
 }
 
 /**
@@ -53,7 +56,6 @@ export function AddLocationPersonDialog({
   roles,
   onAdd,
   onClose,
-  isPending = false,
 }: AddLocationPersonDialogProps) {
   const { t } = useTranslation()
   const personId = useId()
@@ -62,71 +64,80 @@ export function AddLocationPersonDialog({
   const [role, setRole] = useState<LocationRole | undefined>(
     roles.includes('participant') ? 'participant' : roles[0],
   )
-  const canSubmit = userId !== '' && role !== undefined && !isPending
+  // The form lock: from the press of Add until the write settles, the two
+  // choices, Cancel, the close button and Escape are locked. A second press
+  // is refused.
+  const lock = useFormLock()
+  const canSubmit = userId !== '' && role !== undefined && !lock.locked
 
   return (
-    <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>{t('settings.locations.people.add')}</DialogTitle>
-        </DialogHeader>
-        <DialogMain className="space-y-4">
-          <div className="space-y-2">
-            <Label id={personId}>
-              {t('settings.locations.people.addPerson')}
-            </Label>
-            <Select value={userId} onValueChange={setUserId}>
-              <SelectTrigger aria-labelledby={personId}>
-                <SelectValue
-                  placeholder={t('settings.locations.people.choosePerson')}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {candidates.map((c) => (
-                  <SelectItem key={c.userId} value={c.userId}>
-                    {c.displayName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label id={roleId}>{t('settings.locations.people.addRole')}</Label>
-            <Select
-              value={role ?? ''}
-              onValueChange={(next) => setRole(next as LocationRole)}
+    <FormLockProvider lock={lock}>
+      <Dialog open onOpenChange={(next) => !next && onClose()}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{t('settings.locations.people.add')}</DialogTitle>
+          </DialogHeader>
+          <DialogMain className="space-y-4">
+            <div className="space-y-2">
+              <Label id={personId}>
+                {t('settings.locations.people.addPerson')}
+              </Label>
+              <Select value={userId} onValueChange={setUserId}>
+                <SelectTrigger aria-labelledby={personId}>
+                  <SelectValue
+                    placeholder={t('settings.locations.people.choosePerson')}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {candidates.map((c) => (
+                    <SelectItem key={c.userId} value={c.userId}>
+                      {c.displayName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label id={roleId}>
+                {t('settings.locations.people.addRole')}
+              </Label>
+              <Select
+                value={role ?? ''}
+                onValueChange={(next) => setRole(next as LocationRole)}
+              >
+                <SelectTrigger aria-labelledby={roleId}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {roles.map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {t(`roles.location.${r}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </DialogMain>
+          <DialogFooter>
+            <Button type="button" variant="neutral-outline" onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="button"
+              disabled={!canSubmit}
+              isLoading={lock.locked}
+              onClick={() => {
+                if (!canSubmit || !role) return
+                void lock.run(async () => {
+                  await onAdd(userId, role)
+                })
+              }}
             >
-              <SelectTrigger aria-labelledby={roleId}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {roles.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {t(`roles.location.${r}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </DialogMain>
-        <DialogFooter>
-          <Button type="button" variant="neutral-outline" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            type="button"
-            disabled={!canSubmit}
-            onClick={() => {
-              if (canSubmit && role) onAdd(userId, role)
-            }}
-          >
-            {isPending && (
-              <Loader2 className="animate-spin [transform-box:fill-box]" />
-            )}
-            {t('settings.locations.people.add')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+              {t('settings.locations.people.add')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </FormLockProvider>
   )
 }

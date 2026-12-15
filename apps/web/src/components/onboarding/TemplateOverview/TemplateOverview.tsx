@@ -126,7 +126,11 @@ export function TemplateOverview({
           onClick={onConfirm}
           disabled={isConfirmDisabled || isLoading}
         >
-          {isLoading ? <Loader2 className="animate-spin" /> : <Check />}
+          {isLoading ? (
+            <Loader2 className="animate-spin [transform-box:fill-box]" />
+          ) : (
+            <Check />
+          )}
           {confirmLabel ?? t('onboarding.templateOverview.confirm')}
         </Button>
       </div>

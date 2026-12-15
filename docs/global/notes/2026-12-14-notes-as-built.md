@@ -195,8 +195,10 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
   with a broken link. A link with a title and no address is also a change: Save is off and a line
   says that the address is missing (only this editor; the vendor and item forms drop the row).
   Nothing changed: Save just closes.
-- **Typing while a save runs.** The fields stay editable. If the draft changed meanwhile, the editor
-  stays open after the save, and the next save sends only the newer change.
+- **While a save runs** (form lock, 2026-12-15). The editor is locked: the fields are read only and
+  the buttons are off (design guide *Patterns › Forms*, *While a save runs*). A good save always
+  closes the editor. Before the lock, the fields stayed editable, and the editor compared the draft
+  after the save and stayed open when it had changed. That code is gone.
 - **The delete confirm** of a vendor or a location does not name the descriptions (owner,
   2026-12-15): a description is not an entity of its own.
 - **The headings.** `cartAboutOf` (`lib/noteAbout.ts`) builds the cart's block for both places. It
@@ -213,7 +215,8 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
   - An open "Add a description" editor closes without a question when a live update takes away the
     person's right to edit. They could not save any more. "Add a note" does the same.
   - After a failed read with saved text, no line says why Edit is missing.
-  - The note editor (`NoteEditor`) loses text typed while its save runs. This is older than PR 3.
+  - ~~The note editor (`NoteEditor`) loses text typed while its save runs.~~ Closed 2026-12-15 by
+    the form lock: nothing can be typed while a save runs.
 - Tests: `TargetNotesList.cart.test.tsx`, `TargetNotesList.cart.cloud.test.tsx`,
   `CartDescriptionEditor.test.tsx`, `useNotesPanel.test.tsx`, `routes/shopping/notes.test.tsx`,
   `$vendorId.checkout.test.tsx`; E2E `e2e/tests/cart-description.spec.ts` (`local` and `cloud`).

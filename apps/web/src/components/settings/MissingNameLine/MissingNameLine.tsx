@@ -35,8 +35,6 @@ interface MissingNameLineProps {
   newSuggestion?: boolean | undefined
   /** A household `member`: no field, no buttons (design 8). */
   readOnly: boolean
-  /** A write runs: every control is off. */
-  busy: boolean
 }
 
 function sameText(a: string, b: string): boolean {
@@ -63,6 +61,9 @@ function sameText(a: string, b: string): boolean {
  *
  * Item, tag, recipe, shelf and unit names are shown with `capitalize`; a
  * vendor name is shown as stored (the Name Display Convention).
+ *
+ * While a write of the page runs, the page's form lock makes the field read
+ * only and the buttons off (`FormLockProvider` in `names.tsx`).
  */
 export function MissingNameLine({
   line,
@@ -74,7 +75,6 @@ export function MissingNameLine({
   rejected,
   newSuggestion = false,
   readOnly,
-  busy,
 }: MissingNameLineProps) {
   const { t } = useTranslation()
   const aiLineId = useId()
@@ -180,7 +180,6 @@ export function MissingNameLine({
                 <Button
                   size="xs"
                   variant="neutral-outline"
-                  disabled={busy}
                   aria-label={t(
                     isAi(proposal)
                       ? 'missingNames.useAiLabel'
@@ -206,14 +205,13 @@ export function MissingNameLine({
               aria-label={fieldLabel}
               aria-describedby={showNew ? aiLineId : undefined}
               value={value}
-              disabled={busy}
               onChange={(e) => onChange(e.target.value)}
             />
           </div>
           <div className="flex gap-2">
             <Button
               size="sm"
-              disabled={busy || value.trim() === ''}
+              disabled={value.trim() === ''}
               aria-label={t('missingNames.approveLabel', { language, name })}
               onClick={onApprove}
             >
@@ -223,7 +221,6 @@ export function MissingNameLine({
               <Button
                 size="sm"
                 variant="neutral-outline"
-                disabled={busy}
                 aria-label={t('missingNames.rejectLabel', { language, name })}
                 onClick={onReject}
               >

@@ -91,7 +91,7 @@ type OnboardingStep =
 
 **Step components** (`src/components/onboarding/`):
 - `OnboardingWelcome` — language selector + "Choose from a template" / "Start from scratch" buttons
-- `TemplateOverview` — shows item/vendor counts, links to browsers, Confirm button (inline loading + error state)
+- `TemplateOverview` — shows item/vendor counts, links to browsers, Confirm button (inline loading + error state) **The form lock** (form lock plan task 5, 2026-12-15): the onboarding page owns the lock and wraps the overview in `FormLockProvider`; Confirm runs `setupMutation.mutateAsync` through `lock.run` and navigates to the pantry inside it (the `isSuccess` effect is gone). The two rows, Back and the stock box are off while it runs. Tests `routes/onboarding.lock.test.tsx`.
 - `TemplateItemsBrowser` — tag filters, togglable search, select-all, `TemplateItemRow` list
 - `TemplateVendorsBrowser` — always-visible search, select-all, `TemplateVendorRow` list
 

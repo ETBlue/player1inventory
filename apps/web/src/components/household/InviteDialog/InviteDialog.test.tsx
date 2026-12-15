@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { InviteDialog } from '.'
@@ -123,5 +123,65 @@ describe('InviteDialog', () => {
     const footer = done.parentElement as HTMLElement
     expect(within(footer).getAllByRole('button')).toEqual([done])
     expect(footer).toHaveClass('justify-end')
+  })
+
+  it('user sees the choices locked while the invite is created', async () => {
+    // Given a create that does not end yet
+    const onClose = vi.fn()
+    const onCreate = vi.fn(() => new Promise<never>(() => {}))
+    renderForm({
+      locations: [{ id: 'loc-1', name: 'Home' }],
+      onCreate,
+      onClose,
+    })
+    const user = userEvent.setup()
+
+    // When the user presses Create invite link
+    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
+
+    // Then both choices, Cancel and the close button are off, and the
+    // button spins
+    expect(
+      screen.getByRole('combobox', { name: 'Household role' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: 'Home' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+    const create = screen.getByRole('button', { name: 'Create invite link' })
+    expect(create.querySelector('.animate-spin')).not.toBeNull()
+    // And Escape does nothing
+    await user.keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onCreate).toHaveBeenCalledTimes(1)
+  })
+
+  it('user whose invite is refused can change a choice and try again', async () => {
+    // Given a create that will be refused
+    let refuse: (err: unknown) => void = () => {}
+    const onCreate = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          refuse = reject
+        }),
+    )
+    renderForm({ locations: [{ id: 'loc-1', name: 'Home' }], onCreate })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
+    const home = screen.getByRole('combobox', { name: 'Home' })
+    expect(home).toBeDisabled()
+
+    // When the create is refused
+    await act(async () => {
+      refuse(new Error('refused'))
+    })
+
+    // Then the choices work again
+    expect(home).toBeEnabled()
+    await user.click(home)
+    await user.click(screen.getByRole('option', { name: 'Viewer' }))
+    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
+    expect(onCreate).toHaveBeenLastCalledWith('member', [
+      { locationId: 'loc-1', role: 'viewer' },
+    ])
   })
 })

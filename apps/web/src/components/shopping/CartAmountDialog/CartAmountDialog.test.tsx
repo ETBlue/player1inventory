@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -338,5 +339,69 @@ describe('CartAmountDialog', () => {
     await user.keyboard('{Enter}')
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit).toHaveBeenCalledWith(3)
+  })
+})
+
+describe('CartAmountDialog — the form lock', () => {
+  it('user sees the fields read only while the save waits', async () => {
+    // Given a typed amount, and a save that does not end yet
+    const onSubmit = vi.fn(() => new Promise<void>(() => {}))
+    const { user, field, save, onClose } = setup({ onSubmit })
+    await user.clear(field)
+    await user.type(field, '9')
+
+    // When the user presses Save
+    await user.click(save)
+
+    // Then the amount is read only (not disabled), the buttons are off, and
+    // Save spins
+    expect(field).toHaveAttribute('readonly')
+    expect(field).not.toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Increase amount' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+    expect(save.querySelector('.animate-spin')).not.toBeNull()
+    // And typing, a second Enter and Escape do nothing
+    await user.type(field, '1{Enter}')
+    expect(field).toHaveValue(9)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    await user.keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('user whose save is refused can fix the text and save again', async () => {
+    // Given a typed amount, and a save that will be refused
+    let refuse: (err: unknown) => void = () => {}
+    const onSubmit = vi
+      .fn<(amount: number) => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            refuse = reject
+          }),
+      )
+      .mockResolvedValueOnce(undefined)
+    const { user, field, save } = setup({ onSubmit })
+    await user.clear(field)
+    await user.type(field, '9')
+    await user.click(save)
+    expect(field).toHaveAttribute('readonly')
+
+    // When the save is refused
+    await act(async () => {
+      refuse(new Error('refused'))
+    })
+
+    // Then the amount is kept and editable again
+    expect(field).toHaveValue(9)
+    expect(field).not.toHaveAttribute('readonly')
+    // And the user can fix it and save again
+    await user.clear(field)
+    await user.type(field, '8')
+    await user.click(save)
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+    expect(onSubmit).toHaveBeenLastCalledWith(8)
   })
 })

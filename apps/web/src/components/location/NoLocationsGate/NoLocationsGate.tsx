@@ -39,17 +39,18 @@ export function NoLocationsGate({ children }: { children: ReactNode }) {
     mode === 'cloud' && locations !== undefined && locations.length === 0
   if (!hasNoLocations) return <>{children}</>
 
-  const handleAdd = () => {
+  // Awaited, so `AddNameDialog` stays locked until the create settles. A
+  // refusal shows the toast and keeps the dialog open with the name.
+  const handleAdd = async () => {
     if (!addName.trim()) return
-    createLocation.mutate(addName.trim(), {
-      onSuccess: () => {
-        setAddName('')
-        setAddOpen(false)
-      },
-      // The dialog stays open with the name. Before, nothing on screen said
-      // the location was not created.
-      onError: (err) => showSaveError(err),
-    })
+    try {
+      await createLocation.mutateAsync(addName.trim())
+    } catch (err) {
+      showSaveError(err)
+      return
+    }
+    setAddName('')
+    setAddOpen(false)
   }
 
   return (

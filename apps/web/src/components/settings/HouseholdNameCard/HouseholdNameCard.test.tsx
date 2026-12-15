@@ -277,6 +277,39 @@ describe('HouseholdNameCard - description (notes plan PR 6)', () => {
   const descriptionField = () =>
     screen.getByRole('textbox', { name: 'Description' })
 
+  it('household owner cannot type in the name or description while the rename runs', async () => {
+    // Given a rename that has not finished
+    mockRename.mockReturnValue(new Promise(() => {}))
+    render(<HouseholdNameCard />)
+    const user = userEvent.setup()
+    await user.type(nameField(), 'X')
+
+    // When the owner presses Save
+    await user.click(saveButton())
+
+    // Then both fields are read only, and a second Enter sends nothing
+    expect(nameField()).toHaveAttribute('readonly')
+    expect(
+      screen.getByRole('textbox', { name: 'Description' }),
+    ).toHaveAttribute('readonly')
+    await user.type(nameField(), 'Y{Enter}')
+    expect(nameField()).toHaveValue('Our HomeX')
+    expect(mockRename).toHaveBeenCalledTimes(1)
+  })
+
+  it('household owner can type again after a refused rename', async () => {
+    // Given a rename the server refuses
+    mockRename.mockRejectedValue(new Error('refused'))
+    render(<HouseholdNameCard />)
+
+    // When the owner saves
+    await renameTo('The Lab')
+
+    // Then the text stays and the field is editable again
+    await waitFor(() => expect(nameField()).not.toHaveAttribute('readonly'))
+    expect(nameField()).toHaveValue('The Lab')
+  })
+
   it('household owner can save a description with the same Save', async () => {
     const user = userEvent.setup()
     render(<HouseholdNameCard />)

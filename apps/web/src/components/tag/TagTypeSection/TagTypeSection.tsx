@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useFormLocked } from '@/components/shared/FormLock'
 import { SectionHeading } from '@/components/shared/SectionHeading'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -118,6 +119,7 @@ export interface TagTypeBadgesProps {
   /**
    * A Save is running. The badges are aria-disabled and a press does
    * nothing, so the list sent is the list on screen (owner answer 9A).
+   * Inside a `FormLockProvider` the form lock does the same by itself.
    */
   saving?: boolean | undefined
   /** The id of the note that a "new" badge names in `aria-describedby` */
@@ -138,6 +140,13 @@ export function TagTypeBadges({
 }: TagTypeBadgesProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  // The form around the badges saves (design guide, *Patterns › Forms*,
+  // *While a save runs*): no press, like `saving`
+  const formLocked = useFormLocked()
+  const off = saving || formLocked
+  const press = (tagId: string) => {
+    if (!off) onToggle(tagId)
+  }
   const newMark = (
     <>
       {' '}
@@ -187,7 +196,7 @@ export function TagTypeBadges({
               <Badge
                 role="button"
                 aria-pressed={isSelected}
-                aria-disabled={readOnly || saving || undefined}
+                aria-disabled={readOnly || off || undefined}
                 aria-describedby={tag.isNew ? describedBy : undefined}
                 // Reached by Tab and pressed with Enter or Space (owner
                 // answer 8A). A read-only badge is not in the Tab order.
@@ -196,11 +205,11 @@ export function TagTypeBadges({
                   isSelected ? heading.color : `${heading.color}-inverse`
                 }
                 className={`${readOnly ? 'cursor-default' : 'cursor-pointer'} z-10 relative`}
-                onClick={() => onToggle(tag.id)}
+                onClick={() => press(tag.id)}
                 onKeyDown={
                   readOnly
                     ? undefined
-                    : pressOnEnterOrSpace(() => onToggle(tag.id))
+                    : pressOnEnterOrSpace(() => press(tag.id))
                 }
               >
                 {displayName(tag)}

@@ -446,6 +446,66 @@ describe('DeleteButton — typed-name confirm', () => {
     )
   })
 
+  it('user sees the name read only while the delete waits', async () => {
+    const user = userEvent.setup()
+    // Given the typed name, and a delete that does not end yet
+    const onDelete = vi.fn(() => new Promise<void>(() => {}))
+    renderTyped(onDelete)
+    const { dialog, field, confirm } = await openDialog(user)
+    await user.type(field, NAME)
+
+    // When the user confirms
+    await user.click(confirm)
+
+    // Then the name is read only and Cancel is off
+    expect(field).toHaveAttribute('readonly')
+    expect(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    ).toBeDisabled()
+    // And typing and Escape do nothing
+    await user.type(field, 'X')
+    expect(field).toHaveValue(NAME)
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(onDelete).toHaveBeenCalledTimes(1)
+  })
+
+  it('user whose delete is refused can edit the name again and retry', async () => {
+    const user = userEvent.setup()
+    // Given a delete that will be refused, then one that works
+    let refuse: (err: unknown) => void = () => {}
+    const onDelete = vi
+      .fn<() => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            refuse = reject
+          }),
+      )
+      .mockResolvedValueOnce(undefined)
+    renderTyped(onDelete)
+    const { field, confirm } = await openDialog(user)
+    await user.type(field, NAME)
+    await user.click(confirm)
+    expect(field).toHaveAttribute('readonly')
+
+    // When the delete is refused
+    await act(async () => {
+      refuse(new Error('FORBIDDEN'))
+    })
+
+    // Then the name can be edited again
+    expect(field).not.toHaveAttribute('readonly')
+    await user.type(field, 'X')
+    expect(field).toHaveValue(`${NAME}X`)
+    // And after fixing it the user can confirm again: the dialog closes
+    await user.type(field, '{Backspace}{Enter}')
+    expect(onDelete).toHaveBeenCalledTimes(2)
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+  })
+
   it('user sees the spaces of the name as stored, so a name with double spaces can be typed', async () => {
     // Given a stored name with two spaces inside and one at the end. The
     // server trims only the ends of a household name, and an imported

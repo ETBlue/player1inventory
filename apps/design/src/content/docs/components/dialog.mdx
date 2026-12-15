@@ -43,13 +43,17 @@ in the footer.
 | **A copy button is next to what it copies.** | In the same row as the read-only field, on its right, `neutral-outline`, with a `Copy` icon. Its visible text is only **Copy** / 「複製」 (`common.copy`): the row already shows what is copied. Its `aria-label` names it ("Copy token", "Copy server URL", "Copy link"), so a screen reader and a test can tell the buttons apart. Its own `<output>` status line ("Token copied.") sits under the field. A copy button is never in the footer. |
 | **Not full width on a phone.** | Footer buttons keep their own width at 390 px. A footer with three or more buttons adds `flex-wrap`, so a long label goes to a second line instead of out of the dialog. |
 
+While a form dialog saves, the whole dialog locks: its fields, Cancel, the ✕,
+Escape and a click outside ([While a save runs](/patterns/forms/#while-a-save-runs)).
+
 ```tsx
-// A form dialog
+// A form dialog. `lock` is the form's lock: while a save runs the whole
+// dialog locks, Cancel, ✕ and Escape too (Patterns › Forms, While a save runs)
 <DialogFooter>
   <Button type="button" variant="neutral-outline" onClick={onClose}>
     {t('common.cancel')}
   </Button>
-  <Button type="submit" disabled={!canCreate} isLoading={busy}>
+  <Button type="submit" disabled={!canCreate || lock.locked} isLoading={lock.locked}>
     {t('settings.account.tokens.dialog.create')}
   </Button>
 </DialogFooter>

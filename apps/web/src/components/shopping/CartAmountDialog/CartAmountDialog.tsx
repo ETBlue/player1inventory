@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemStockSummary } from '@/components/item/ItemStockSummary'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -56,7 +57,10 @@ export function CartAmountDialog({
 }: CartAmountDialogProps) {
   const { t } = useTranslation()
   const [text, setText] = useState(String(initialAmount))
-  const [isPending, setIsPending] = useState(false)
+  // The form lock (design guide, *Patterns › Forms*, *While a save runs*):
+  // from the press of Save until the save settles, the amount is read only,
+  // every button is off, and Escape and the close button do nothing
+  const lock = useFormLock()
   const [saveFailed, setSaveFailed] = useState(false)
   // What the live region says after a + or − press. Empty until then, so
   // opening the dialog announces nothing extra.
@@ -70,158 +74,159 @@ export function CartAmountDialog({
   const packageUnit = packageUnitOf(item)
 
   const isUnchanged = amount === initialAmount
-  const saveDisabled = amount === null || isUnchanged || isPending
+  const saveDisabled = amount === null || isUnchanged || lock.locked
 
-  async function handleSave() {
+  // A second press or Enter while the lock runs is refused. A failure is
+  // caught here, so the run never rejects.
+  function handleSave() {
     if (amount === null) return
-    setIsPending(true)
-    setSaveFailed(false)
-    try {
-      await onSubmit(amount)
-      // The parent closes the dialog on success.
-    } catch {
-      setSaveFailed(true)
-    } finally {
-      setIsPending(false)
-    }
+    return lock.run(async () => {
+      setSaveFailed(false)
+      try {
+        await onSubmit(amount)
+        // The parent closes the dialog on success.
+      } catch {
+        setSaveFailed(true)
+      }
+    })
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        // No close while a save runs: the result would land on a closed
-        // dialog, and a failure would be shown nowhere.
-        if (!open && !isPending) onClose()
-      }}
-    >
-      <DialogContent
-        // Focus the `+` button when the dialog opens, not the number field
-        // (owner request 2026-11-30). The next most common step is "one
-        // more", and a focused field opens the keyboard on a phone. Radix
-        // would focus the first focusable element, so we stop that and focus
-        // the button ourselves.
-        onOpenAutoFocus={(e) => {
-          e.preventDefault()
-          increaseRef.current?.focus()
+    <FormLockProvider lock={lock}>
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          // No close while a save runs: the result would land on a closed
+          // dialog, and a failure would be shown nowhere.
+          if (!open && !lock.locked) onClose()
         }}
       >
-        <DialogHeader>
-          {/* A generic title (owner request 2026-11-26). The item name is in
+        <DialogContent
+          // Focus the `+` button when the dialog opens, not the number field
+          // (owner request 2026-11-30). The next most common step is "one
+          // more", and a focused field opens the keyboard on a phone. Radix
+          // would focus the first focusable element, so we stop that and focus
+          // the button ourselves.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault()
+            increaseRef.current?.focus()
+          }}
+        >
+          <DialogHeader>
+            {/* A generic title (owner request 2026-11-26). The item name is in
               the body, and the body's first row is the description, so a
               screen reader still hears which item this is. */}
-          <DialogTitle>{t('shopping.amountDialog.titleEdit')}</DialogTitle>
-        </DialogHeader>
+            <DialogTitle>{t('shopping.amountDialog.titleEdit')}</DialogTitle>
+          </DialogHeader>
 
-        <DialogMain>
-          {/* The same name, "x / y unit" text and bar as the item card
+          <DialogMain>
+            {/* The same name, "x / y unit" text and bar as the item card
               (`ItemStockSummary`). Radix renders the description as a <p>,
               which cannot hold the <div>s inside, so `asChild` puts it on a
               <div>. The bars are aria-hidden, so the description reads the
               name and the numbers. */}
-          <DialogDescription asChild className="mb-4 text-foreground">
+            <DialogDescription asChild className="mb-4 text-foreground">
+              <div>
+                <ItemStockSummary item={item} nameAs="span" />
+              </div>
+            </DialogDescription>
             <div>
-              <ItemStockSummary item={item} nameAs="span" />
-            </div>
-          </DialogDescription>
-          <div>
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="text-sm text-foreground-muted shrink-0"
-              >
-                {t('shopping.amountDialog.buy')}
-              </span>
-              <QuantityStepper
-                value={amount ?? 0}
-                onStep={(next) => {
-                  setText(String(next))
-                  setStepAnnouncement(
-                    t('shopping.amountDialog.amountAnnounce', {
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="text-sm text-foreground-muted shrink-0"
+                >
+                  {t('shopping.amountDialog.buy')}
+                </span>
+                <QuantityStepper
+                  value={amount ?? 0}
+                  onStep={(next) => {
+                    setText(String(next))
+                    setStepAnnouncement(
+                      t('shopping.amountDialog.amountAnnounce', {
+                        unit: packageUnit,
+                        amount: next,
+                      }),
+                    )
+                  }}
+                  step={1}
+                  decreaseLabel={t('shopping.amountDialog.decrease')}
+                  increaseLabel={t('shopping.amountDialog.increase')}
+                  increaseButtonRef={increaseRef}
+                  inputProps={{
+                    step: 1,
+                    inputMode: 'numeric',
+                    // Just wide enough for a 4-digit amount. The class must
+                    // repeat the stepper's own default, because this one
+                    // replaces it.
+                    className: 'h-7 w-20 rounded-none text-right',
+                    'aria-label': t('shopping.amountDialog.amountLabel', {
                       unit: packageUnit,
-                      amount: next,
                     }),
-                  )
-                }}
-                step={1}
-                decreaseLabel={t('shopping.amountDialog.decrease')}
-                increaseLabel={t('shopping.amountDialog.increase')}
-                disabled={isPending}
-                increaseButtonRef={increaseRef}
-                inputProps={{
-                  step: 1,
-                  inputMode: 'numeric',
-                  // Just wide enough for a 4-digit amount. The class must
-                  // repeat the stepper's own default, because this one
-                  // replaces it.
-                  className: 'h-7 w-20 rounded-none text-right',
-                  'aria-label': t('shopping.amountDialog.amountLabel', {
-                    unit: packageUnit,
-                  }),
-                  'aria-describedby': amount === 0 ? zeroNoteId : undefined,
-                  value: text,
-                  onChange: (e) => setText(e.target.value),
-                  // Enter in the field saves, like pressing Save
-                  onKeyDown: (e) => {
-                    if (e.key !== 'Enter') return
-                    // The Enter that ends an IME composition is the IME's
-                    // (Safari: keyCode 229), not a Save
-                    if (e.nativeEvent.isComposing || e.keyCode === 229) return
-                    e.preventDefault()
-                    if (!saveDisabled) void handleSave()
-                  },
-                }}
-              />
-              <span
-                aria-hidden="true"
-                className="text-sm text-foreground-muted min-w-0 truncate"
-              >
-                {packageUnit}
-              </span>
-            </div>
-            {/* The focus is on + when the dialog opens, not on the field, so
+                    'aria-describedby': amount === 0 ? zeroNoteId : undefined,
+                    value: text,
+                    onChange: (e) => setText(e.target.value),
+                    // Enter in the field saves, like pressing Save
+                    onKeyDown: (e) => {
+                      if (e.key !== 'Enter') return
+                      // The Enter that ends an IME composition is the IME's
+                      // (Safari: keyCode 229), not a Save
+                      if (e.nativeEvent.isComposing || e.keyCode === 229) return
+                      e.preventDefault()
+                      if (!saveDisabled) void handleSave()
+                    },
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="text-sm text-foreground-muted min-w-0 truncate"
+                >
+                  {packageUnit}
+                </span>
+              </div>
+              {/* The focus is on + when the dialog opens, not on the field, so
                 a screen reader does not read the field's new value after a
                 press. This polite live region says it (review 2026-11-30).
                 A live region, not `aria-describedby` on the button: screen
                 readers do not reliably read a description again when it
                 changes. Visually hidden: the field already shows the number. */}
-            <output aria-live="polite" className="sr-only">
-              {stepAnnouncement}
-            </output>
-            {amount === 0 && (
-              <p id={zeroNoteId} className="mt-2 text-sm text-foreground-muted">
-                {t('shopping.amountDialog.zeroNote')}
+              <output aria-live="polite" className="sr-only">
+                {stepAnnouncement}
+              </output>
+              {amount === 0 && (
+                <p
+                  id={zeroNoteId}
+                  className="mt-2 text-sm text-foreground-muted"
+                >
+                  {t('shopping.amountDialog.zeroNote')}
+                </p>
+              )}
+            </div>
+            {saveFailed && (
+              <p
+                role="alert"
+                className="mt-4 text-sm text-status-error-foreground"
+              >
+                {t('common.saveFailed')}
               </p>
             )}
-          </div>
-          {saveFailed && (
-            <p
-              role="alert"
-              className="mt-4 text-sm text-status-error-foreground"
-            >
-              {t('common.saveFailed')}
-            </p>
-          )}
-        </DialogMain>
+          </DialogMain>
 
-        <DialogFooter>
-          <Button
-            variant="neutral-outline"
-            onClick={onClose}
-            disabled={isPending}
-          >
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            isLoading={isPending}
-            disabled={saveDisabled}
-            onClick={handleSave}
-          >
-            {t('common.save')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <DialogFooter>
+            <Button variant="neutral-outline" onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              isLoading={lock.locked}
+              disabled={saveDisabled}
+              onClick={handleSave}
+            >
+              {t('common.save')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </FormLockProvider>
   )
 }
