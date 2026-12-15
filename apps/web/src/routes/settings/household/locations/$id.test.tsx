@@ -237,6 +237,36 @@ describe('location page — local mode', () => {
     }
   })
 
+  it('user cannot type in the name or description while the save runs, but can still press Back', async () => {
+    // Given a location, and a write that has not finished
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const field = await nameField()
+    const update = vi
+      .spyOn(db.locations, 'update')
+      .mockImplementation(() => new Promise(() => {}))
+    const user = userEvent.setup()
+    await user.type(field, 'X')
+
+    // When the user presses Save
+    await user.click(await saveButton())
+
+    // Then both fields are read only, and a second Enter saves nothing
+    const description = within(await main()).getByRole('textbox', {
+      name: 'Description',
+    })
+    expect(field).toHaveAttribute('readonly')
+    expect(description).toHaveAttribute('readonly')
+    await user.type(field, 'Y{Enter}')
+    expect(field).toHaveValue('OfficeX')
+    expect(update).toHaveBeenCalledTimes(1)
+
+    // And Back is not part of the form: it still works (owner, design D2)
+    expect(
+      screen.getByRole('button', { name: 'Back to locations' }),
+    ).toBeEnabled()
+  })
+
   it('user who presses Back with an unsaved name is asked first', async () => {
     // Given the page of "Office", with the name changed and not saved
     const office = await createLocation('Office')
