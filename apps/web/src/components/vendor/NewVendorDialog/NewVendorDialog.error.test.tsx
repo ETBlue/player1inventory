@@ -1,6 +1,6 @@
 import { CombinedGraphQLErrors } from '@apollo/client/errors'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NewVendorDialog } from './NewVendorDialog'
@@ -81,5 +81,67 @@ describe('NewVendorDialog when creating fails', () => {
         'Could not add Lidl. Please try again.',
       ),
     )
+  })
+})
+
+describe('NewVendorDialog while the create runs', () => {
+  beforeEach(() => {
+    toastError.mockReset()
+    mutateAsync.mockReset()
+  })
+
+  it('user sees the name read only while the create waits', async () => {
+    // Given a create that waits
+    mutateAsync.mockImplementation(() => new Promise(() => {}))
+
+    // When the user submits a name
+    const { onOpenChange } = await submit('Lidl')
+
+    // Then the name is read only, Cancel and the close button are off, and
+    // the create button spins
+    const input = screen.getByRole('textbox')
+    expect(input).toHaveAttribute('readonly')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+    const create = screen.getByRole('button', { name: /new vendor/i })
+    expect(create.querySelector('.animate-spin')).not.toBeNull()
+    // And typing, a second Enter and Escape do nothing
+    const user = userEvent.setup()
+    await user.type(input, 'X{Enter}')
+    expect(input).toHaveValue('Lidl')
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+    await user.keyboard('{Escape}')
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('user whose create is refused can fix the name and create again', async () => {
+    // Given a create that will be refused, then one that works
+    let refuse!: (err: unknown) => void
+    const first = new Promise((_, reject) => {
+      refuse = reject
+    })
+    mutateAsync
+      .mockImplementationOnce(() => first)
+      .mockResolvedValueOnce({ id: 'v1', name: 'Lidl!' })
+    const { onOpenChange } = await submit('Lidl')
+    const input = screen.getByRole('textbox')
+    expect(input).toHaveAttribute('readonly')
+
+    // When the create is refused
+    await act(async () => {
+      refuse(new Error('network down'))
+      await first.catch(() => {})
+    })
+
+    // Then the name is editable again, with the typed text
+    expect(input).not.toHaveAttribute('readonly')
+    expect(input).toHaveValue('Lidl')
+    // And the user can fix it and create again: the dialog closes
+    const user = userEvent.setup()
+    await user.type(input, '!')
+    await user.click(screen.getByRole('button', { name: /new vendor/i }))
+    expect(mutateAsync).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 })

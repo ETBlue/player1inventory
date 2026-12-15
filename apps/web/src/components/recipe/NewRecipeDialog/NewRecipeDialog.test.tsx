@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Toaster } from '@/components/ui/sonner'
@@ -151,6 +151,91 @@ describe('NewRecipeDialog', () => {
       expect(rejections.list).toEqual([])
     } finally {
       rejections.stop()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('user sees the name read only while the create waits', async () => {
+    try {
+      // Given a create that does not end yet
+      const add = vi
+        .spyOn(db.recipes, 'add')
+        .mockImplementationOnce(
+          () =>
+            new Promise<string>(() => {}) as ReturnType<typeof db.recipes.add>,
+        )
+      const user = userEvent.setup()
+      const onOpenChange = vi.fn()
+      renderWithClient(
+        <NewRecipeDialog open={true} onOpenChange={onOpenChange} />,
+      )
+      const input = screen.getByRole('textbox')
+      await user.type(input, 'Pasta')
+
+      // When the user presses the create button
+      await user.click(screen.getByRole('button', { name: /new recipe/i }))
+
+      // Then the name is read only, Cancel and the close button are off,
+      // and the create button spins
+      await waitFor(() => expect(add).toHaveBeenCalledTimes(1))
+      expect(input).toHaveAttribute('readonly')
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+      const create = screen.getByRole('button', { name: /new recipe/i })
+      expect(create.querySelector('.animate-spin')).not.toBeNull()
+      // And typing, a second Enter and Escape do nothing
+      await user.type(input, 'X{Enter}')
+      expect(input).toHaveValue('Pasta')
+      expect(add).toHaveBeenCalledTimes(1)
+      await user.keyboard('{Escape}')
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('user whose create is refused can fix the name and create again', async () => {
+    try {
+      // Given a create that will be refused
+      let refuse: (err: unknown) => void = () => {}
+      vi.spyOn(db.recipes, 'add').mockImplementationOnce(
+        () =>
+          new Promise<string>((_resolve, reject) => {
+            refuse = reject
+          }) as ReturnType<typeof db.recipes.add>,
+      )
+      const user = userEvent.setup()
+      const onSuccess = vi.fn()
+      renderWithClient(
+        <NewRecipeDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          onSuccess={onSuccess}
+        />,
+      )
+      const input = screen.getByRole('textbox')
+      await user.type(input, 'Pasta')
+      await user.click(screen.getByRole('button', { name: /new recipe/i }))
+      await waitFor(() => expect(input).toHaveAttribute('readonly'))
+
+      // When the create is refused
+      await act(async () => {
+        refuse(new Error('refused'))
+      })
+
+      // Then the name is kept and editable again
+      await waitFor(() => expect(input).not.toHaveAttribute('readonly'))
+      expect(input).toHaveValue('Pasta')
+      // And the user can fix the name and create again
+      await user.type(input, 's')
+      await user.click(screen.getByRole('button', { name: /new recipe/i }))
+      await waitFor(() =>
+        expect(onSuccess).toHaveBeenCalledWith(
+          expect.objectContaining({ name: 'Pastas' }),
+        ),
+      )
+    } finally {
       vi.restoreAllMocks()
     }
   })
