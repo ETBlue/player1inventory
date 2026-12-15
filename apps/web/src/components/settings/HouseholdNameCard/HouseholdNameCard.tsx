@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
 import { DescriptionField } from '@/components/shared/DescriptionField'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -97,6 +98,10 @@ export function HouseholdNameCard() {
 function HouseholdNameForm({ household }: { household: CloudHousehold }) {
   const { t } = useTranslation()
   const rename = useRenameHousehold()
+  // On from the press of Save until the rename has settled (design guide,
+  // *Patterns › Forms*, *While a save runs*). `isPending` turns on one task
+  // late and stays only as an extra guard
+  const lock = useFormLock()
   const [name, setName] = useState(household.name)
   // Follows a newer stored text while it has no unsaved edit
   const description = useDescriptionDraft(household.description ?? undefined)
@@ -122,60 +127,66 @@ function HouseholdNameForm({ household }: { household: CloudHousehold }) {
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (blocked || !isDirty || rename.isPending) return
+    if (blocked || !isDirty || rename.isPending || lock.locked) return
     // Sent only when it changed, so a rename alone keeps the stored text.
     // A blank field clears it (the server reads blank as "none").
-    const descriptionSave = description.beginSave()
-    rename.mutate(trimmed, {
-      ...descriptionSave.patch,
-      onSuccess: () => {
-        toast.success(t('settings.household.name.saved'))
-      },
-      onError: (err) => {
-        // The description is an unsaved change again
-        descriptionSave.revert()
-        // Offline, `offlineWriteLink` has already shown "You are offline".
-        // One toast is enough.
-        if (err instanceof OfflineWriteError) return
-        if (hasGraphQLErrorCode(err, 'FORBIDDEN')) {
-          toast.error(t('settings.household.name.forbiddenError'))
-        } else if (hasGraphQLErrorCode(err, 'BAD_USER_INPUT')) {
-          toast.error(
-            t('settings.household.name.invalidError', {
-              max: HOUSEHOLD_NAME_MAX_LENGTH,
-            }),
-          )
-        } else {
-          toast.error(t('settings.household.name.saveError'))
-        }
-      },
+    // `mutate` answers after its own callbacks, and never rejects: the toast
+    // is shown from `onError`
+    void lock.run(() => {
+      const descriptionSave = description.beginSave()
+      return rename.mutate(trimmed, {
+        ...descriptionSave.patch,
+        onSuccess: () => {
+          toast.success(t('settings.household.name.saved'))
+        },
+        onError: (err) => {
+          // The description is an unsaved change again
+          descriptionSave.revert()
+          // Offline, `offlineWriteLink` has already shown "You are offline".
+          // One toast is enough.
+          if (err instanceof OfflineWriteError) return
+          if (hasGraphQLErrorCode(err, 'FORBIDDEN')) {
+            toast.error(t('settings.household.name.forbiddenError'))
+          } else if (hasGraphQLErrorCode(err, 'BAD_USER_INPUT')) {
+            toast.error(
+              t('settings.household.name.invalidError', {
+                max: HOUSEHOLD_NAME_MAX_LENGTH,
+              }),
+            )
+          } else {
+            toast.error(t('settings.household.name.saveError'))
+          }
+        },
+      })
     })
   }
 
   return (
-    <form className="space-y-3" onSubmit={onSubmit}>
-      <Input
-        aria-labelledby="household-name-title"
-        value={name}
-        maxLength={HOUSEHOLD_NAME_MAX_LENGTH}
-        onChange={(e) => setName(e.target.value)}
-        error={nameError}
-      />
-      <DescriptionField
-        id="household-description"
-        value={description.value}
-        onChange={description.setValue}
-      />
-      {/* One Save for both fields, at the end of the form */}
-      <div className="flex justify-end">
-        <Button
-          type="submit"
-          disabled={blocked || !isDirty || rename.isPending}
-          isLoading={rename.isPending}
-        >
-          {t('common.save')}
-        </Button>
-      </div>
-    </form>
+    <FormLockProvider lock={lock}>
+      <form className="space-y-3" onSubmit={onSubmit}>
+        <Input
+          aria-labelledby="household-name-title"
+          value={name}
+          maxLength={HOUSEHOLD_NAME_MAX_LENGTH}
+          onChange={(e) => setName(e.target.value)}
+          error={nameError}
+        />
+        <DescriptionField
+          id="household-description"
+          value={description.value}
+          onChange={description.setValue}
+        />
+        {/* One Save for both fields, at the end of the form */}
+        <div className="flex justify-end">
+          <Button
+            type="submit"
+            disabled={blocked || !isDirty || rename.isPending || lock.locked}
+            isLoading={lock.locked}
+          >
+            {t('common.save')}
+          </Button>
+        </div>
+      </form>
+    </FormLockProvider>
   )
 }
