@@ -733,13 +733,15 @@ export function TagSettings() {
                       // language, catalog names F.2), the type and the parent
                       .mutateAsync(data)
                       .then(
-                        () => setAddTagDialog(null),
+                        () => {},
                         (err: unknown) => {
                           showSaveError(err)
                           throw err
                         },
                       )
                   }
+                  // Closes after the whole save worked (the picked name too)
+                  onSaved={() => setAddTagDialog(null)}
                   isPending={createTag.isPending}
                   // Save goes into the footer, after Cancel (design guide,
                   // *Components › Dialog*). Until 2026-12-09 it was a

@@ -70,6 +70,12 @@ interface TagTypeInfoFormProps {
    * Cancel lock with the fields. Left out: the form owns its lock.
    */
   lock?: FormLock
+  /**
+   * Called after the whole save worked: the caller's `onSave` AND the picked
+   * name suggestion (`applyNames`). A dialog closes here, so a failed
+   * `applyNames` keeps it open with the text. It runs inside the lock.
+   */
+  onSaved?: () => void
 }
 
 export function TagTypeInfoForm({
@@ -81,6 +87,7 @@ export function TagTypeInfoForm({
   footerSlot,
   readOnly = false,
   lock: lockProp,
+  onSaved,
 }: TagTypeInfoFormProps) {
   const { t } = useTranslation()
   // The footer Save is outside the <form>; the `form` attribute ties it back
@@ -157,7 +164,7 @@ export function TagTypeInfoForm({
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
 
-  const save = async () => {
+  const save = async (): Promise<boolean> => {
     const descriptionSave = description.beginSave()
     const plan = proposalFills.plan({ names: normaliseNames(names) })
     try {
@@ -169,16 +176,18 @@ export function TagTypeInfoForm({
     } catch {
       // A failed save: the description is unsaved again
       descriptionSave.revert()
-      return
+      return false
     }
     try {
       // A picked AI suggestion is written by `applyNames`, after the
       // dialog's own write, which left that language out (plan PR M2c).
-      // The dialog may be closed by then: a failure is a toast
+      // The dialog is still open: a failure is a toast and it stays open
       await proposalFills.apply(plan.fills)
     } catch (err) {
       showSaveError(err, { catalog: true })
+      return false
     }
+    return true
   }
 
   // The form lock: on from the press of Save until the save settles (design
@@ -189,7 +198,9 @@ export function TagTypeInfoForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (readOnly || saveOff) return
-    void lock.run(save)
+    void lock.run(async () => {
+      if (await save()) onSaved?.()
+    })
   }
 
   return (

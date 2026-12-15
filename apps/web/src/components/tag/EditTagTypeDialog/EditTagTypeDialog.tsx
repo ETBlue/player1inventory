@@ -68,13 +68,11 @@ export function EditTagTypeDialog({
             {tagType && (
               <TagTypeInfoForm
                 tagType={tagType}
+                onSave={onSave}
                 // A good save closes the dialog, like every other dialog (owner,
-                // form lock design D1). A refused save throws, so the dialog
-                // stays open with the text.
-                onSave={async (data) => {
-                  await onSave(data)
-                  onClose()
-                }}
+                // form lock design D1), after the picked name is applied too. A
+                // refused save keeps it open with the text.
+                onSaved={onClose}
                 lock={lock}
                 templateSuggestions={templateSuggestions}
                 // Save goes into the footer, after Cancel (the dialog button
