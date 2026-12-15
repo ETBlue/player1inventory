@@ -306,6 +306,39 @@ describe('Shelf Settings - Info Tab', () => {
       expect(screen.getByLabelText('Shelf name')).toBeInTheDocument()
     })
 
+    it('user cannot type in the name field or save again while the save runs', async () => {
+      // Given a save that has not settled
+      const mutateAsync = vi.fn(() => new Promise(() => {}))
+      vi.spyOn(useShelvesModule, 'useUpdateShelfMutation').mockReturnValue({
+        mutateAsync,
+        isPending: false,
+      } as unknown as ReturnType<
+        typeof useShelvesModule.useUpdateShelfMutation
+      >)
+      const shelf = await createShelf({
+        name: 'Fridge',
+        type: 'selection',
+        order: 0,
+        itemIds: [],
+      })
+      renderInfoTab(shelf.id)
+      const user = userEvent.setup()
+      await waitFor(() =>
+        expect(screen.getByLabelText('Shelf name')).toHaveValue('Fridge'),
+      )
+      const name = screen.getByLabelText('Shelf name')
+      await user.type(name, 'X')
+
+      // When the user presses Save in the top bar
+      await user.click(screen.getByRole('button', { name: /save/i }))
+
+      // Then the field is read only, and Enter does not save again
+      expect(name).toHaveAttribute('readonly')
+      await user.type(name, 'Y{Enter}')
+      expect(name).toHaveValue('FridgeX')
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+
     // Issue #540: the page stays after Save. Here the mutation writes
     // nothing, so the shelf still holds the old name, as in cloud for a
     // moment after the save resolves.
