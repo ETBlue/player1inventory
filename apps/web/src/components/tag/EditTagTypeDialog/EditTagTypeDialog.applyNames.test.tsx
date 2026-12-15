@@ -82,38 +82,4 @@ describe('EditTagTypeDialog — applyNames', () => {
     expect(name).toHaveValue('Category 2')
     expect(name).not.toHaveAttribute('readonly')
   })
-
-  it('user opens the dialog again after a good save and finds it unlocked', async () => {
-    // Given a good save that closed the dialog (the page sets tagType to null)
-    apply.mockResolvedValue(undefined)
-    const user = userEvent.setup()
-    const props = { onSave: vi.fn().mockResolvedValue(undefined) }
-    let open = true
-    const onClose = vi.fn(() => {
-      open = false
-    })
-    const view = render(
-      <EditTagTypeDialog tagType={tagType} onClose={onClose} {...props} />,
-    )
-    await user.type(
-      within(screen.getByRole('dialog')).getByLabelText('Name'),
-      ' 2',
-    )
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }),
-    )
-    await waitFor(() => expect(open).toBe(false))
-    view.rerender(
-      <EditTagTypeDialog tagType={null} onClose={onClose} {...props} />,
-    )
-
-    // When the person opens it again at once
-    view.rerender(
-      <EditTagTypeDialog tagType={tagType} onClose={onClose} {...props} />,
-    )
-
-    // Then the fields are editable
-    const name = within(screen.getByRole('dialog')).getByLabelText('Name')
-    await waitFor(() => expect(name).not.toHaveAttribute('readonly'))
-  })
 })

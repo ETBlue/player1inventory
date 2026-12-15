@@ -664,10 +664,10 @@ export function TagSettings() {
                   // field, so the typed name is stored under the app language
                   // (catalog names task F.2, owner decision 2026-12-01), not
                   // guessed from the text.
-                  // The form lock covers the whole save, so the work after a
-                  // good save is inside this promise
+                  // The dialog stays open with the name when it fails. The form
+                  // closes it (`onSaved`) after the whole save worked.
                   return createTagType.mutateAsync(data).then(
-                    () => setNewTagTypeDialog(false),
+                    () => {},
                     // The dialog stays open with the name. Before, a failed
                     // save showed nothing.
                     (err: unknown) => {
@@ -676,6 +676,7 @@ export function TagSettings() {
                     },
                   )
                 }}
+                onSaved={() => setNewTagTypeDialog(false)}
                 lock={newTagTypeLock}
                 isPending={createTagType.isPending}
                 // Save goes into the footer, after Cancel (design guide,
