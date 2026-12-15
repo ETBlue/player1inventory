@@ -107,6 +107,16 @@ export interface Permissions {
    * one person and no owner.
    */
   canTransferOwnership: boolean
+  /**
+   * Cloud: may write the description and links of the cart (one vendor at
+   * that location). The web copy of `requireLocationOrganizerOrManager` on
+   * the server: location role `organizer`, OR household role `manager` /
+   * `owner` with ANY role at that location (cart description design, owner
+   * decision Q5). A manager with no role there is refused: the cart reads
+   * need `viewer`. An organizer does not wait for the household role; the
+   * manager branch needs both roles to be known. Local: `true`.
+   */
+  canEditCartDescription(locationId: string): boolean
 }
 
 const LOCAL: Permissions = {
@@ -131,6 +141,8 @@ const LOCAL: Permissions = {
   canRemoveAllItems: () => false,
   // Local mode has one person and no owner (households H6b).
   canTransferOwnership: false,
+  // Local mode has one person who may write everything.
+  canEditCartDescription: () => true,
 }
 
 /**
@@ -251,5 +263,9 @@ export function permissionsFor({
     canPurgeHousehold: !isLoading && householdRole === 'owner',
     canRemoveAllItems: (id) => atLeast(id, 'organizer'),
     canTransferOwnership: !isLoading && householdRole === 'owner',
+    // An organizer needs no household role. The manager branch needs the
+    // household role AND some role at this location (Q5).
+    canEditCartDescription: (id) =>
+      atLeast(id, 'organizer') || (canManage && roleAt(id) !== null),
   }
 }

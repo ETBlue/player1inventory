@@ -201,6 +201,11 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
   test('user data seeded across every model is gone after a cleanup, and every model reports what it deleted', async ({
     request,
   }) => {
+    // The seed below is many requests, one after another. On local Postgres
+    // the test takes under a second. On Neon (cloud-neon) it took about 35 s
+    // on 2026-12-15 and failed at the default 30 s twice, so this one test
+    // gets more time.
+    test.setTimeout(90_000)
     const gql = makeGql(request)
 
     // ── Given one row of every model the route deletes ───────────────────────

@@ -2,9 +2,17 @@ import * as SelectPrimitive from '@radix-ui/react-select'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import * as React from 'react'
 
+import { useFormLocked } from '@/components/shared/FormLock'
 import { cn } from '@/lib/utils'
 
-const Select = SelectPrimitive.Root
+/** The Radix root, off while the form around it saves. */
+function Select({
+  disabled,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  const locked = useFormLocked()
+  return <SelectPrimitive.Root disabled={disabled || locked} {...props} />
+}
 
 const SelectGroup = SelectPrimitive.Group
 

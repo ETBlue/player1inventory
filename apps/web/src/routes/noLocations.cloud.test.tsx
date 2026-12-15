@@ -46,10 +46,11 @@ vi.mock('@/hooks/useLocations', async (importOriginal) => {
             isLoading: false,
             isError: false,
           },
+    // `mutateAsync`: the dialog awaits the create, so it stays locked
+    // until the create settles (form lock plan, task 3)
     useCreateLocation: () => ({
-      mutate: (name: string, options?: { onSuccess?: () => void }) => {
+      mutateAsync: async (name: string) => {
         createLocation(name)
-        options?.onSuccess?.()
       },
       isPending: false,
     }),
@@ -131,7 +132,7 @@ describe.each(pages)('the $page page with no locations', ({ path, page }) => {
     await user.type(within(dialog).getByRole('textbox'), 'Kitchen')
     await user.click(within(dialog).getByRole('button', { name: 'Add' }))
     expect(createLocation).toHaveBeenCalledWith('Kitchen')
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })
 

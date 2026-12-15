@@ -16,6 +16,7 @@ import { NoteHeading } from '@/components/notes/NoteHeading'
 import { NotesButton } from '@/components/notes/NotesButton'
 import { NotesPanel } from '@/components/notes/NotesPanel'
 import {
+  aboutBlocks,
   aboutOf,
   hasAboutContent,
   type NoteAboutContent,
@@ -38,9 +39,11 @@ export interface NotesPlace {
   /**
    * The place's description and, for a vendor, its links (notes
    * descriptions design P1 to P4, P9). The page fills it from the row it
-   * already reads (`aboutOf(row, name)`); none for a "none" group.
+   * already reads (`aboutOf(row, name)`); none for a "none" group. A list
+   * gives several blocks for one place, in order (the Shopping cart page:
+   * the vendor's, then the cart's; cart description design 6.2).
    */
-  about?: NoteAboutContent | undefined
+  about?: NoteAboutContent | (NoteAboutContent | undefined)[] | undefined
 }
 
 export interface NotesPanelOptions {
@@ -123,7 +126,9 @@ export function useNotesPanel(
     .map((e) => e.note)
     .filter((n): n is PlaceNote => n !== undefined)
   const isNew = shown.some((n) => isNoteUnseen(activeLocationId, n))
-  const hasAbout = places.some((place) => hasAboutContent(place.about))
+  const hasAbout = places.some((place) =>
+    aboutBlocks(place.about).some(hasAboutContent),
+  )
   // One string for "which note versions are shown", for the effect below
   const shownSignature = entries
     .map((e) => (e.note ? `${e.key}@${e.note.updatedAt.toISOString()}` : ''))

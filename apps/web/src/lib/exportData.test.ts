@@ -686,6 +686,67 @@ describe('fetchCloudPayload — item description and links (issue #335, catalog 
   })
 })
 
+describe('fetchCloudPayload — cart description and links (cart description plan task 2.4)', () => {
+  it('user can export a cloud backup with description and links on every cart', async () => {
+    // Given a cart with both, one with neither, and the No vendor cart
+    const client = makeRealCloudClient({
+      ...EMPTY_CLOUD_ANSWERS,
+      ShoppingCarts: {
+        allCarts: [
+          {
+            __typename: 'Cart',
+            id: 'loc-home:vendor-1',
+            lastPurchasedAt: null,
+            description: 'Home branch',
+            links: [
+              {
+                __typename: 'Link',
+                url: 'https://maps.example.com/home',
+                kind: 'website',
+                title: 'Map',
+              },
+              {
+                __typename: 'Link',
+                url: 'https://shop.example.com/',
+                kind: 'online-shop',
+                title: null,
+              },
+            ],
+          },
+          ...['loc-home:vendor-2', 'loc-home:no-vendor'].map((id) => ({
+            __typename: 'Cart',
+            id,
+            lastPurchasedAt: null,
+            description: null,
+            links: [],
+          })),
+        ],
+      },
+    })
+
+    // When the cloud export payload is fetched
+    const payload = await fetchCloudPayload(client)
+
+    // Then every row has both keys: `null` and `[]` mean "none"
+    expect(payload.shoppingCarts).toEqual([
+      {
+        id: 'loc-home:vendor-1',
+        description: 'Home branch',
+        links: [
+          {
+            url: 'https://maps.example.com/home',
+            kind: 'website',
+            title: 'Map',
+          },
+          { url: 'https://shop.example.com/', kind: 'online-shop' },
+        ],
+      },
+      { id: 'loc-home:vendor-2', description: null, links: [] },
+      { id: 'loc-home:no-vendor', description: null, links: [] },
+    ])
+  })
+})
+
 describe('fetchCloudPayload — location notes (notes plan PR 5)', () => {
   const location = (id: string, order: number) => ({
     __typename: 'Location',

@@ -251,6 +251,10 @@ const CLOUD_SPECS = [
   // descriptions plan PR A (2026-12-12). Runs in local too; its role and
   // live tests are cloud only.
   '**/settings/notes-tabs.spec.ts',
+  // The description and links of a cart (vendor at a location), cart
+  // description plan PR 3 (2026-12-15). Runs in local too; its viewer test is
+  // cloud only.
+  '**/cart-description.spec.ts',
   // The client version check (2026-12-10): the server refuses a level below
   // E2E_MIN_CLIENT_API_LEVEL, and the page shows the new-version screen.
   // Cloud only: local mode sends no GraphQL request.

@@ -1,6 +1,4 @@
-import { NetworkStatus } from '@apollo/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
 import {
   createLocation,
   deleteLocation,
@@ -27,6 +25,7 @@ import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
 import { expectLocationLoss } from '@/lib/seenLocations'
 import type { Location } from '@/types'
 import { useDataMode } from './useDataMode'
+import { useServerAnswered } from './useServerAnswered'
 
 export function useLocations() {
   const { mode } = useDataMode()
@@ -67,43 +66,8 @@ export function useLocations() {
   // mount (households H5c task H.7, decision T45). Until then `data` can be
   // only the cache restored from IndexedDB, which can name a location the
   // person lost since their last visit. `ActiveLocationProvider` counts a
-  // list as "seen" only when this is `true`.
-  //
-  // The rule: a `ready` status that comes right after `loading` or `refetch`
-  // in this mount. That is the end of a network read of `GetLocations`, and
-  // it answered.
-  //
-  // `ready` alone is not enough (measured on Apollo 4.1.6, review of H.7):
-  // - with `cache-and-network` the first status is `loading` over the
-  //   restored cache, and a FAILED first leg (offline) gives `error` (1 → 8)
-  //   with the cached list still in `data`;
-  // - after that `error`, a cache write by ANOTHER answer (for example
-  //   `GetHouseholdLocations` writing `Location.myRole`) makes Apollo read
-  //   the cache again (`reobserveCacheFirst`) and give `ready` (8 → 7) with
-  //   the RESTORED list. That write is server data for the entity's fields,
-  //   not for the `locations` list.
-  // So a `ready` that follows `error` (or follows `ready`) does not count.
-  //
-  // If React ever skipped the render with `refetch` and went straight from
-  // `error` to `ready`, the read would not count. That only costs a toast,
-  // never shows a wrong one. The flag never goes back to `false`: a later
-  // failed refetch keeps a list the server already sent.
-  //
-  // Refs written during render: `serverAnsweredRef` only goes from `false` to
-  // `true`, and both refs record statuses Apollo really gave.
-  const serverAnsweredRef = useRef(false)
-  const lastStatusRef = useRef<NetworkStatus | undefined>(undefined)
-  if (isCloud) {
-    const before = lastStatusRef.current
-    if (
-      !!cloud.data &&
-      cloud.networkStatus === NetworkStatus.ready &&
-      (before === NetworkStatus.loading || before === NetworkStatus.refetch)
-    ) {
-      serverAnsweredRef.current = true
-    }
-    lastStatusRef.current = cloud.networkStatus
-  }
+  // list as "seen" only when this is `true`. The rule: `useServerAnswered`.
+  const serverAnswered = useServerAnswered(cloud, isCloud)
 
   if (isCloud) {
     return {
@@ -129,7 +93,7 @@ export function useLocations() {
       // still holds the cached locations; calling that an error would let a
       // consumer put an error state in front of a list the user can read.
       isError: !!cloud.error && !cloud.data,
-      isFromServer: serverAnsweredRef.current,
+      isFromServer: serverAnswered,
     }
   }
 

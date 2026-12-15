@@ -1,5 +1,6 @@
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,7 +48,7 @@ interface UnsavedChangesDialogProps {
  * - Save (`primary`) runs the form's own save and leaves only when it worked.
  *   It is disabled while the form cannot be saved (a field error, a save
  *   running). While the save runs it shows a spinner, every button is
- *   disabled and the dialog cannot be closed, so a Discard cannot race the
+ *   disabled (the shared form lock) and the dialog cannot be closed, so a Discard cannot race the
  *   save. A failed save leaves the dialog open; the page has already shown
  *   its error toast.
  *
@@ -64,71 +65,76 @@ export function UnsavedChangesDialog({
   description,
 }: UnsavedChangesDialogProps) {
   const { t } = useTranslation()
-  const [saving, setSaving] = useState(false)
+  // The shared form lock (design guide, *Patterns › Forms*, *While a save
+  // runs*): Cancel, Discard and Save are disabled, and Escape, a click
+  // outside do nothing, from the press of Save until the save settles
+  const lock = useFormLock()
   // The latest `onLeave`, read after the save resolves: the render that
   // started the save may be several renders old by then.
   const onLeaveRef = useRef(onLeave)
   onLeaveRef.current = onLeave
 
-  const handleSave = async () => {
-    if (!saveControl || saving) return
-    setSaving(true)
-    let saved = false
-    try {
-      saved = await saveControl.save()
-    } catch {
-      // `save` must not reject; if it does, treat it as a failed save.
-      saved = false
-    } finally {
-      setSaving(false)
-    }
-    if (saved) onLeaveRef.current()
+  const handleSave = () => {
+    if (!saveControl) return
+    // The work after a good save is inside `run`: a second press is refused
+    // and must not leave twice
+    void lock.run(async () => {
+      let saved = false
+      try {
+        saved = await saveControl.save()
+      } catch {
+        // `save` must not reject; if it does, treat it as a failed save.
+        saved = false
+      }
+      if (saved) onLeaveRef.current()
+    })
   }
 
   return (
-    <AlertDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next && !saving) onCancel()
-      }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {title ?? t('common.unsavedTitle')}
-          </AlertDialogTitle>
-        </AlertDialogHeader>
-        <AlertDialogDescription>
-          {description ?? t('common.unsavedDescription')}
-        </AlertDialogDescription>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={saving}>
-            {t('common.cancel')}
-          </AlertDialogCancel>
-          <div className="flex gap-2">
-            <AlertDialogAction
-              variant="destructive-outline"
-              disabled={saving}
-              onClick={onLeave}
-            >
-              {t('common.discard')}
-            </AlertDialogAction>
-            {saveControl && (
-              // A plain button, not `AlertDialogAction`: an action closes the
-              // dialog on click, and a failed save must keep it open.
-              <Button
-                type="button"
-                variant="primary"
-                disabled={!saveControl.canSave}
-                isLoading={saving}
-                onClick={handleSave}
+    <FormLockProvider lock={lock}>
+      <AlertDialog
+        open={open}
+        onOpenChange={(next) => {
+          // While the save runs, Escape is stopped by the dialog itself (the
+          // form lock), so no `locked` check is needed here
+          if (!next) onCancel()
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {title ?? t('common.unsavedTitle')}
+            </AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogDescription>
+            {description ?? t('common.unsavedDescription')}
+          </AlertDialogDescription>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <div className="flex gap-2">
+              <AlertDialogAction
+                variant="destructive-outline"
+                onClick={onLeave}
               >
-                {t('common.save')}
-              </Button>
-            )}
-          </div>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+                {t('common.discard')}
+              </AlertDialogAction>
+              {saveControl && (
+                // A plain button, not `AlertDialogAction`: an action closes the
+                // dialog on click, and a failed save must keep it open.
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={!saveControl.canSave || lock.locked}
+                  isLoading={lock.locked}
+                  onClick={handleSave}
+                >
+                  {t('common.save')}
+                </Button>
+              )}
+            </div>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </FormLockProvider>
   )
 }

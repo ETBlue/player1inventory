@@ -63,9 +63,9 @@ export class NotesPanel {
   }
 
   /**
-   * Every heading and the separator of an open panel, in the order they
-   * show: a heading's text, or "---" for the separator
-   * (NotesPanel.tsx, `data-notes-separator`).
+   * Every heading and the separator of an open panel (or a Notes tab), in the
+   * order they show: a heading's text, or "---" for the separator
+   * (NotesSeparator.tsx, `data-notes-separator`).
    */
   async order(region: Locator): Promise<string[]> {
     return region

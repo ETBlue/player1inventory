@@ -2,6 +2,7 @@ import { Loader2, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -78,7 +79,13 @@ export function DeleteButton({
   const { t } = useTranslation()
   const fieldId = useId()
   const [open, setOpen] = useState(false)
+  // The plain confirm: the dialog closes on the press, the trigger page
+  // shows the rest
   const [isDeleting, setIsDeleting] = useState(false)
+  // The typed-name confirm stays open while the delete runs, so it is a
+  // form with a lock: the name is read only, Cancel and Escape do nothing
+  // (design guide, *Patterns › Forms*, *While a save runs*)
+  const lock = useFormLock()
   const [typed, setTyped] = useState('')
   const [failed, setFailed] = useState(false)
   const typedMode = confirmName !== undefined
@@ -87,7 +94,7 @@ export function DeleteButton({
 
   const changeOpen = (next: boolean) => {
     // A running typed-name delete keeps the dialog open (Escape included).
-    if (!next && typedMode && isDeleting) return
+    if (!next && typedMode && lock.locked) return
     setOpen(next)
     if (!next) {
       setTyped('')
@@ -95,22 +102,23 @@ export function DeleteButton({
     }
   }
 
-  // The typed-name confirm. A second press while one runs does nothing.
-  const handleTypedConfirm = async () => {
-    if (!nameMatches || isDeleting) return
-    setIsDeleting(true)
-    setFailed(false)
-    try {
-      await onDelete()
-      setIsDeleting(false)
-      setOpen(false)
-      setTyped('')
-    } catch {
-      // Shown in the dialog. The dialog stays open with the name typed.
-      setIsDeleting(false)
-      setFailed(true)
-    }
+  // The typed-name confirm. A second press while one runs is refused by the
+  // lock. The body catches a refusal itself, so `run` never rejects.
+  const handleTypedConfirm = () => {
+    if (!nameMatches) return
+    void lock.run(async () => {
+      setFailed(false)
+      try {
+        await onDelete()
+        setOpen(false)
+        setTyped('')
+      } catch {
+        // Shown in the dialog. The dialog stays open with the name typed.
+        setFailed(true)
+      }
+    })
   }
+  const deleting = isDeleting || lock.locked
 
   const handleConfirm = async () => {
     setIsDeleting(true)
@@ -140,83 +148,85 @@ export function DeleteButton({
         {trigger}
       </Button>
 
-      <AlertDialog open={open} onOpenChange={changeOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {dialogTitle ?? t('common.deleteConfirmTitle')}
-            </AlertDialogTitle>
-          </AlertDialogHeader>
-          <AlertDialogDescription>
-            {dialogDescription ?? t('common.deleteConfirmDescription')}
-          </AlertDialogDescription>
-          {typedMode && (
-            <div className="space-y-1">
-              {/* The name as stored: no `capitalize` (Name Display Convention).
+      <FormLockProvider lock={lock}>
+        <AlertDialog open={open} onOpenChange={changeOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {dialogTitle ?? t('common.deleteConfirmTitle')}
+              </AlertDialogTitle>
+            </AlertDialogHeader>
+            <AlertDialogDescription>
+              {dialogDescription ?? t('common.deleteConfirmDescription')}
+            </AlertDialogDescription>
+            {typedMode && (
+              <div className="space-y-1">
+                {/* The name as stored: no `capitalize` (Name Display Convention).
                   `whitespace-pre-wrap` shows every space of the name, because
                   the match is exact: HTML would show "a  b " as "a b". */}
-              <label
-                htmlFor={fieldId}
-                className="block whitespace-pre-wrap text-sm"
-              >
-                {confirmNameLabel}
-              </label>
-              <Input
-                id={fieldId}
-                value={typed}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(e) => setTyped(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter') return
-                  // The Enter that ends an IME composition is the IME's
-                  // (Safari: keyCode 229). The field can already hold the
-                  // whole name then, so without this it would purge
-                  if (e.nativeEvent.isComposing || e.keyCode === 229) return
+                <label
+                  htmlFor={fieldId}
+                  className="block whitespace-pre-wrap text-sm"
+                >
+                  {confirmNameLabel}
+                </label>
+                <Input
+                  id={fieldId}
+                  value={typed}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => setTyped(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return
+                    // The Enter that ends an IME composition is the IME's
+                    // (Safari: keyCode 229). The field can already hold the
+                    // whole name then, so without this it would purge
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return
+                    e.preventDefault()
+                    handleTypedConfirm()
+                  }}
+                />
+                {failed && (
+                  <p
+                    role="alert"
+                    className="text-sm text-importance-destructive-foreground"
+                  >
+                    {t('common.deleteFailed')}
+                  </p>
+                )}
+              </div>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting}>
+                {t('common.cancel')}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                onClick={(e) => {
+                  if (!typedMode) {
+                    handleConfirm()
+                    return
+                  }
+                  // Radix closes the dialog on click; this mode keeps it open
+                  // until the delete resolves.
                   e.preventDefault()
                   handleTypedConfirm()
                 }}
-              />
-              {failed && (
-                <p
-                  role="alert"
-                  className="text-sm text-importance-destructive-foreground"
-                >
-                  {t('common.deleteFailed')}
-                </p>
-              )}
-            </div>
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>
-              {t('common.cancel')}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={(e) => {
-                if (!typedMode) {
-                  handleConfirm()
-                  return
-                }
-                // Radix closes the dialog on click; this mode keeps it open
-                // until the delete resolves.
-                e.preventDefault()
-                handleTypedConfirm()
-              }}
-              disabled={isDeleting || !nameMatches}
-            >
-              {isDeleting ? (
-                <Loader2 className="animate-spin [transform-box:fill-box]" />
-              ) : (
-                confirmIcon
-              )}
-              {isDeleting
-                ? t('common.deleting')
-                : (confirmLabel ?? t('common.delete'))}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+                disabled={deleting || !nameMatches}
+              >
+                {deleting ? (
+                  <Loader2 className="animate-spin [transform-box:fill-box]" />
+                ) : (
+                  confirmIcon
+                )}
+                {deleting
+                  ? t('common.deleting')
+                  : (confirmLabel ?? t('common.delete'))}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </FormLockProvider>
     </>
   )
 }

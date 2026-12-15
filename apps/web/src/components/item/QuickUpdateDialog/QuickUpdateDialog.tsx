@@ -15,6 +15,7 @@ import {
 } from '@/components/item/StockNumberGrid'
 import { StockProgressRow } from '@/components/item/StockProgressRow'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import {
   SECTION_SPACE_ABOVE,
@@ -218,7 +219,13 @@ export function QuickUpdateDialog({
   } | null>(null)
   const groupIdBase = useId()
 
-  const [isPending, setIsPending] = useState(false)
+  // The form lock (design guide, *Patterns › Forms*, *While a save runs*).
+  // From the press of Update or Apply until the save settles, every field
+  // is read only, every button is off, and Escape, the close button and a
+  // click outside do nothing. The provider wraps both dialogs, so the
+  // confirm and its converted amounts share the one lock.
+  const lock = useFormLock()
+  const locked = lock.locked
   // Shown inline when a save fails, the same way `ShelfFilterPicksDialog`
   // does. The dialog stays open with the numbers kept, so the person can try
   // again.
@@ -630,7 +637,7 @@ export function QuickUpdateDialog({
 
   // Unpack: open one package → unpacked. Mirrors item info tab exactly.
   // Unpack disabled: mirrors item info tab (packedQuantity < 1)
-  const unpackDisabled = localPacked < 1 || isPending
+  const unpackDisabled = localPacked < 1 || locked
 
   function handleUnpack() {
     const next = computeUnpack(liveItem, {
@@ -643,7 +650,7 @@ export function QuickUpdateDialog({
 
   // Pack: consolidate unpacked → packed. Mirrors item info tab exactly.
   const packDisabled =
-    isPending ||
+    locked ||
     (localTargetUnit === 'package'
       ? localUnpacked < 1
       : localTargetUnit === 'measurement'
@@ -682,33 +689,36 @@ export function QuickUpdateDialog({
     }
   }
 
-  async function save(
+  // A second press while the lock runs is refused: `lock.run` answers at
+  // once and runs nothing. The save never rejects: a failure is caught here.
+  function save(
     stock: QuickUpdateStockValues,
     settings?: QuickUpdateSettingsChange,
   ) {
-    setIsPending(true)
-    setSaveFailed(false)
-    try {
-      if (settings) {
-        await onSubmit(stock, settings)
-      } else {
-        await onSubmit(stock)
+    return lock.run(async () => {
+      setSaveFailed(false)
+      try {
+        if (settings) {
+          await onSubmit(stock, settings)
+        } else {
+          await onSubmit(stock)
+        }
+        // onClose() is called by the parent on success — don't call it here
+      } catch {
+        // Keep the dialog open and say why. Until 2026-11-19 this showed
+        // nothing, so the dialog looked frozen
+        // (docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md).
+        setSaveFailed(true)
+      } finally {
+        // The confirm closes after the save, whether it worked or not.
+        // After a failure the settings may already be saved (the unit
+        // switch went through, the stock write failed), so a confirm left
+        // open would ask about a change that is no longer pending. The next
+        // Update compares with the stored row again and builds a NEW plan
+        // (plan decision 6).
+        setConfirm(null)
       }
-      // onClose() is called by the parent on success — don't call it here
-    } catch {
-      // Keep the dialog open and say why. Until 2026-11-19 this showed
-      // nothing, so the dialog looked frozen
-      // (docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md).
-      setSaveFailed(true)
-    } finally {
-      setIsPending(false)
-      // The confirm closes after the save, whether it worked or not. After a
-      // failure the settings may already be saved (the unit switch went
-      // through, the stock write failed), so a confirm left open would ask
-      // about a change that is no longer pending. The next Update compares
-      // with the stored row again and builds a NEW plan (plan decision 6).
-      setConfirm(null)
-    }
+    })
   }
 
   async function handleSubmit() {
@@ -795,8 +805,13 @@ export function QuickUpdateDialog({
   }
 
   return (
-    <>
-      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <FormLockProvider lock={lock}>
+      {/* While locked, `DialogContent` refuses Escape and a click outside,
+          and the close button is off. The guard here is a second check. */}
+      <Dialog
+        open={isOpen}
+        onOpenChange={(open) => !open && !locked && onClose()}
+      >
         {/* A phone (decision Q1): the dialog is never taller than the
           screen, the body scrolls, and the footer stays outside the scroll
           area, so Cancel and Update are always on screen. The same layout
@@ -877,7 +892,6 @@ export function QuickUpdateDialog({
                         ? t('pantry.quickUpdate.increasePacked')
                         : t('pantry.quickUpdate.increaseAmount')
                     }
-                    disabled={isPending}
                     inputProps={{
                       'aria-label': packedAriaLabel,
                       value: localPacked,
@@ -937,7 +951,6 @@ export function QuickUpdateDialog({
                       round={(n) => roundToStep(n, step)}
                       decreaseLabel={t('pantry.quickUpdate.decreaseUnpacked')}
                       increaseLabel={t('pantry.quickUpdate.increaseUnpacked')}
-                      disabled={isPending}
                       inputProps={{
                         step,
                         'aria-label': unpackedAriaLabel,
@@ -1001,7 +1014,6 @@ export function QuickUpdateDialog({
                       type="date"
                       value={localDueDate}
                       onChange={(e) => setLocalDueDate(e.target.value)}
-                      disabled={isPending}
                     />
                   }
                   end={
@@ -1047,8 +1059,8 @@ export function QuickUpdateDialog({
                     setLocalPacked(fillToFullState.packedQuantity)
                     setLocalUnpacked(fillToFullState.unpackedQuantity)
                   }}
-                  clearDisabled={isPending || isAtZero}
-                  fillDisabled={isPending || isAtFull}
+                  clearDisabled={locked || isAtZero}
+                  fillDisabled={locked || isAtFull}
                   clearLabel={t('common.clear')}
                   fillLabel={t('common.fillToFull')}
                 />
@@ -1075,7 +1087,6 @@ export function QuickUpdateDialog({
                     round={normalizeTarget}
                     decreaseLabel={t('pantry.quickUpdate.decreaseTarget')}
                     increaseLabel={t('pantry.quickUpdate.increaseTarget')}
-                    disabled={isPending}
                     inputProps={{
                       step: targetStep,
                       'aria-label': targetAriaLabel,
@@ -1123,7 +1134,6 @@ export function QuickUpdateDialog({
                     round={normalizeRefill}
                     decreaseLabel={t('pantry.quickUpdate.decreaseRefill')}
                     increaseLabel={t('pantry.quickUpdate.increaseRefill')}
-                    disabled={isPending}
                     inputProps={{
                       step: refillStep,
                       'aria-label': refillAriaLabel,
@@ -1164,7 +1174,6 @@ export function QuickUpdateDialog({
               locationName={settingsAccess.locationName}
               checked={localActive}
               onCheckedChange={setLocalActive}
-              disabled={isPending}
               className="mt-4"
             />
 
@@ -1268,7 +1277,7 @@ export function QuickUpdateDialog({
                         ? t('validation.positiveNumber')
                         : undefined
                     }
-                    readOnly={!settingsAccess.canEdit || isPending}
+                    readOnly={!settingsAccess.canEdit || locked}
                     size="sm"
                   />
 
@@ -1304,7 +1313,7 @@ export function QuickUpdateDialog({
                         onAmountPerPackageChange={handleAmountPerPackageChange}
                         measurementUnitError={measurementUnitError}
                         amountPerPackageError={amountPerPackageError}
-                        readOnly={!settingsAccess.canEdit || isPending}
+                        readOnly={!settingsAccess.canEdit || locked}
                       />
                       <ExpirationFields
                         ids={{
@@ -1318,7 +1327,7 @@ export function QuickUpdateDialog({
                         onEstimatedDueDaysChange={setLocalDueDays}
                         expirationThreshold={localThreshold}
                         onExpirationThresholdChange={setLocalThreshold}
-                        readOnly={!settingsAccess.canEdit || isPending}
+                        readOnly={!settingsAccess.canEdit || locked}
                       />
                     </>
                   )}
@@ -1337,17 +1346,13 @@ export function QuickUpdateDialog({
           </DialogMain>
 
           <DialogFooter>
-            <Button
-              variant="neutral-outline"
-              onClick={onClose}
-              disabled={isPending}
-            >
+            <Button variant="neutral-outline" onClick={onClose}>
               {t('common.cancel')}
             </Button>
             <Button
               ref={updateButtonRef}
-              isLoading={isPending}
-              disabled={isPending || isUntouched || settingsBlocked}
+              isLoading={locked}
+              disabled={locked || isUntouched || settingsBlocked}
               onClick={handleSubmit}
             >
               {t('pantry.quickUpdate.submit')}
@@ -1363,12 +1368,12 @@ export function QuickUpdateDialog({
       <AlertDialog
         open={isOpen && confirm !== null}
         onOpenChange={(open) => {
-          if (!open && !isPending) setConfirm(null)
+          if (!open && !locked) setConfirm(null)
         }}
       >
         <AlertDialogContent
           onEscapeKeyDown={(e) => {
-            if (isPending) e.preventDefault()
+            if (locked) e.preventDefault()
           }}
           onCloseAutoFocus={(e) => {
             // After a successful save the parent closes both dialogs, and
@@ -1472,15 +1477,15 @@ export function QuickUpdateDialog({
           <AlertDialogFooter>
             {/* The only AlertDialogCancel, so Radix focuses it when the
               confirm opens: Enter right away cancels, never applies. */}
-            <AlertDialogCancel disabled={isPending}>
+            <AlertDialogCancel disabled={locked}>
               {t('common.cancel')}
             </AlertDialogCancel>
             {/* A plain Button, not AlertDialogAction: an action closes the
               confirm on click, before the save ends, so there would be no
               spinner and Cancel would stay on. */}
             <Button
-              isLoading={isPending}
-              disabled={isPending || applyBlocked}
+              isLoading={locked}
+              disabled={locked || applyBlocked}
               onClick={handleApply}
             >
               {t('pantry.quickUpdate.settings.apply')}
@@ -1488,6 +1493,6 @@ export function QuickUpdateDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </FormLockProvider>
   )
 }

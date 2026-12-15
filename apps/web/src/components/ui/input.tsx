@@ -1,5 +1,6 @@
 import * as React from 'react'
 
+import { useFormLocked } from '@/components/shared/FormLock'
 import { cn } from '@/lib/utils'
 
 interface InputProps extends React.ComponentProps<'input'> {
@@ -7,7 +8,10 @@ interface InputProps extends React.ComponentProps<'input'> {
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, error, ...props }, ref) => {
+  ({ className, type, error, readOnly, ...props }, ref) => {
+    // While the form saves the field is read only, not disabled: it keeps
+    // the focus (design guide, *Patterns › Forms*, *While a save runs*)
+    const locked = useFormLocked()
     return (
       <div className="w-full">
         <input
@@ -20,9 +24,14 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             border border-accessory bg-background-surface
             rounded-sm`,
             error && 'border-importance-destructive-foreground',
+            // Dimmed: only the surface and the border. The text keeps its
+            // colour and no opacity, so it still passes WCAG AA
+            'data-[locked]:bg-background-base data-[locked]:border-accessory-muted',
             className,
           )}
           ref={ref}
+          readOnly={readOnly || locked}
+          data-locked={locked || undefined}
           {...props}
         />
         {error && (

@@ -1,6 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { NoteDraftGuard } from '@/components/notes/NoteDraftGuard'
+import {
+  NoteDraftGuard,
+  type UnsavedDraftKind,
+} from '@/components/notes/NoteDraftGuard'
 import { TargetNotesList } from '@/components/notes/TargetNotesList'
 import { useDisplayName } from '@/hooks/useDisplayName'
 import { useVendors } from '@/hooks/useVendors'
@@ -18,8 +21,12 @@ export const Route = createFileRoute('/settings/household/vendors/$id/notes')({
  */
 function VendorNotesTab() {
   const displayName = useDisplayName()
-  // The locations with an unsaved note draft: leaving the tab asks first
-  const [unsaved, setUnsaved] = useState<string[]>([])
+  // The locations with an unsaved draft (a note or a description): leaving
+  // the tab asks first
+  const [unsaved, setUnsaved] = useState<{
+    locations: string[]
+    kind: UnsavedDraftKind
+  }>({ locations: [], kind: 'notes' })
   const { id } = Route.useParams()
   const { data: vendors = [] } = useVendors()
   const vendor = vendors.find((v) => v.id === id)
@@ -30,9 +37,9 @@ function VendorNotesTab() {
         <TargetNotesList
           target={{ kind: 'vendor', id }}
           name={displayName(vendor)}
-          onUnsavedChange={setUnsaved}
+          onUnsavedChange={(locations, kind) => setUnsaved({ locations, kind })}
         />
-        <NoteDraftGuard locations={unsaved} />
+        <NoteDraftGuard locations={unsaved.locations} kind={unsaved.kind} />
       </div>
     </div>
   )

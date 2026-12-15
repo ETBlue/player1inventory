@@ -295,7 +295,7 @@ location × target (location, vendor, shelf, recipe, or a "none" group).
 - A cart (one vendor at one location) has its own `description` and `links`: the branch and its
   address. `setCartDescription` asks location `organizer`, or household `manager` with a role
   there (`requireLocationOrganizerOrManager`). Checkout never clears them. Detail: the notes
-  as-built doc, *Cart description*.
+  as-built doc, *Cart description*. Web: Edit and Add wait for `useCartsOfVendor().answer === 'answered'`.
 - **Never write "here" or "this location" in a text: name the location** (design guide
   *Voice & Tone › Copy Guidelines*; guarded in `apps/web/src/i18n/locales/locales.test.ts`).
 - **Never customise a colour: use design tokens** (`apps/web/src/design-tokens/CLAUDE.md`;
@@ -428,6 +428,23 @@ Entity names are displayed in title case using Tailwind's `capitalize` class (`t
 
 ## AI Agent SOP
 
+### Owner rules for every session and subagent
+
+Cloud agents and other machines do not have `~/.claude/CLAUDE.md`, so these live here too.
+Every subagent brief passes them down.
+
+1. **Full gate only for a PR into `main`.** A `develop` PR runs focused checks (`pnpm gate`).
+   Never `pnpm gate --full` for a `develop` PR.
+2. **Report only high-level decisions to the owner:** what people see, what data is kept,
+   scope, release order. Leave out task-level rulings (task order, internal keys, how a test
+   was run). This overrides any skill step that says to list every ruling.
+3. **Never write "Chinese" for the app's `tw` texts.** Say "TW Mandarin" or "Taiwanese
+   Mandarin" ("TW" for short). Several languages use Han characters, and Mandarin in China
+   uses simplified characters. This holds in chat, PRs, docs, commits and briefs.
+4. **Keep command output small.** Send long output to a file in the scratchpad; print only
+   the exit code and a summary line; on a failure grep the error lines. Read only the lines
+   you need. `git diff --stat` unless a review needs the text. Ask subagents for short reports.
+
 ### Coding Tasks
 
 For any **non-trivial** coding task (feature, bug fix, refactoring, test, etc.), always use a subagent — never implement directly in the main conversation. Trivial edits (rename a variable, fix a typo, add one line) may be done in the main session. See global `~/.claude/CLAUDE.md` for the full subagent policy.
@@ -442,7 +459,25 @@ A brief for a UI change also asks for before and after screenshots, saved in the
 scratchpad, with full paths in the report (see *Screenshots go IN the PR description*).
 The brief must also say: run heavy commands (full test suite, build, Storybook build,
 type-check, E2E) only through the lock (`pnpm gate:*`, see *Verification Gate*).
-Briefs tell the agent to finish with `pnpm gate` (not a hand-written list of commands).
+Briefs tell the agent to finish with the focused `pnpm gate` (never `--full` for a `develop`
+PR, not a hand-written list of commands).
+
+**Subagent brief checklist.** Every brief says:
+
+1. The four *Owner rules* above, and plain English (`~/.claude/CLAUDE.md`).
+2. Report in the format of `docs/global/ai-sop/2026-12-14-pr-and-report-format.md`, with
+   "What the plan got wrong". Commit early.
+3. Touch no database, except E2E and `pnpm --filter server e2e:db:migrate`.
+4. The production database URL never appears in a chat; the owner runs production scripts
+   in their own terminal. Mask Prisma output with
+   `sed -E 's#postgres(ql)?://[^ "]*#<url>#g; s#[A-Za-z0-9.-]*neon\.tech[^ "]*#<host>#g'`.
+5. A PR body draft goes in a scratchpad file named for that PR, never `pr-body.md`.
+6. Milestone: `gh api repos/ETBlue/player1inventory/issues/<n> --method PATCH --field milestone=1`.
+7. After pasting screenshots, check that every image name appears as `](http` in the PR
+   body. Demo data only; give full paths.
+8. In zsh, pass several E2E spec paths as an array.
+9. Wait only on your own runs, through the tool's completion notice; never `pgrep -f`.
+   No new third-party package.
 
 ### Third-Party Libraries
 
@@ -556,27 +591,31 @@ After each implementation phase (each numbered step in an implementation plan), 
 files changed, never by the size of the PR, prints the plan, then runs it. It stops at
 the first failed step and names it. Every heavy step goes through the lock (below).
 
+**A PR into `develop` runs focused checks: `pnpm gate`. The full gate (`pnpm gate --full`,
+`--base origin/main`) is ONLY for a PR into `main`** (owner rule, 2026-12-15).
+
 ```bash
 pnpm gate                     # files changed against origin/develop: decide, print the plan, run it
 pnpm gate --plan              # print the plan only
-pnpm gate --full              # the full gate, whatever changed
+pnpm gate --full              # the full gate, whatever changed (a PR into main only)
 pnpm gate --base origin/main  # a release PR: ALWAYS the full gate + pnpm test:e2e:all
 ```
 
 | What changed | Checks (`pnpm lint` and `pnpm check` always run) |
 |---|---|
-| Only docs (`*.md`, `docs/**`) | nothing more. `apps/design/**`: `pnpm design:build` |
-| Web files only | web type-check (incl. `tsconfig.test.json`), `vitest related --run <changed files>` plus the 3 tests that read source files as text, `build-storybook` when a `.tsx`/`.css` changed, the design guide build when a file it imports changed |
-| Server files only | server tests, server build (type-check, esbuild bundle, start check) |
-| `e2e/**` only | `pnpm typecheck:e2e` |
-| `scripts/**` only | `pnpm test:spec` |
-| Anything shared, or a path no rule knows | the FULL gate (the block below) |
+| Docs, Biome config, `.gitignore`, `.claude/**` | nothing more. `apps/design/**`: `pnpm design:build` |
+| Web files | web type-check (incl. `tsconfig.test.json`), `vitest related --run <changed files>` plus the tests that read source files as text, `build-storybook` when a `.tsx`/`.css` changed, the design guide build when a file it imports changed |
+| Server files, `prisma/**` | server tests, server build (type-check, esbuild bundle, start check) |
+| `packages/**` | web type-check + `vitest related`, server tests + build, `pnpm typecheck:e2e` |
+| GraphQL schema, documents, `codegen.ts` | `pnpm codegen` first, then the checks of each side |
+| Translations, web test helpers | web type-check + `vitest related` |
+| `src/test/setup.ts`, a web build config, `.storybook/**` | the whole web suite (+ Storybook, web build for a build config) |
+| `e2e/**` | `pnpm typecheck:e2e` |
+| `scripts/**`, `.husky/**` | `pnpm test:spec` |
+| Root `package.json`, lockfile, workspace, Node/pnpm setup, a path no rule knows | the FULL gate (the block below) |
 
-- **Shared means:** `packages/**`, the GraphQL schema and documents, `apps/server/prisma/**`,
-  any `package.json`, `pnpm-lock.yaml`, `apps/web/src/test/**`, `apps/web/src/i18n/**`,
-  generated files, and every config (`tsconfig*.json`, `vite`/`vitest` configs, Biome,
-  `codegen.ts`, `.husky/**`, `.storybook/**`). The list is the `RULES` table at the top of
-  `scripts/gate.mjs`. Edit it there. Mixed changes run the union of their tiers.
+- The list is the `RULES` table at the top of `scripts/gate.mjs`. Edit it there. Mixed
+  changes run the union of their tiers.
 - Changed files = the branch commits (`<base>...HEAD`) + uncommitted edits + untracked
   files. A rename counts both paths.
 - **E2E is still yours to run.** The script prints a list of spec files (the changed ones,
@@ -818,6 +857,9 @@ the gate and E2E run again.
 
 **`develop` and `main`.**
 
+- **Merge a finished PR into `develop` without asking.** Wait for the owner's "merge" only
+  when the PR has screenshots or content the owner must review. Every release into `main`
+  needs the owner's OK each time.
 - **Every PR targets `develop`. `develop` goes into `main` in batch releases.** A merge to
   `main` deploys to production (Cloudflare Pages builds the web; Railway deploys the server
   and runs `prisma migrate deploy`). A merge to `develop` deploys nothing. A release is a PR

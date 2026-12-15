@@ -261,10 +261,13 @@ export function parseWireDate(raw: unknown): Date | undefined {
 }
 
 // Converts lastPurchasedAt to a Date, tolerating both wire formats. See
-// `parseWireDate` above.
+// `parseWireDate` above. A server `description: null` becomes no description,
+// and the links lose `__typename` and `kind: null`, so a cloud cart has the
+// same shape as a local one (cart description design 6.1).
 export function deserializeCart(raw: Record<string, unknown>): ShoppingCart {
   return {
-    ...raw,
+    ...withWireDescription(raw),
+    ...withWireLinks(raw),
     lastPurchasedAt: parseWireDate(raw.lastPurchasedAt),
   } as ShoppingCart
 }

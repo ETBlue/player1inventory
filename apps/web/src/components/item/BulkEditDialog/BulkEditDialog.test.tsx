@@ -1257,3 +1257,76 @@ describe('BulkEditDialog amounts', () => {
     expect(queryUnpackedField()).toBeEnabled()
   })
 })
+
+describe('BulkEditDialog — the form lock', () => {
+  // While the confirm is open, Radix hides the main dialog from the
+  // accessibility tree, so these queries pass `hidden: true`
+  const hiddenRefill = () =>
+    screen.getByRole('spinbutton', { name: /refill threshold/i, hidden: true })
+
+  it('user sees the fields read only while the save waits', async () => {
+    // Given a changed Refill, and a save that does not end yet
+    const user = userEvent.setup()
+    const onSave = vi.fn(() => new Promise<void>(() => {}))
+    const { onClose } = renderDialog({ items: DIFFERENT, onSave })
+    await user.type(refillField(), '4')
+
+    // When the user presses Update, then Apply
+    await pressUpdateAndApply(user)
+
+    // Then the fields of the dialog are read only (not disabled), the close
+    // button is off, and Apply spins
+    expect(hiddenRefill()).toHaveAttribute('readonly')
+    expect(hiddenRefill()).not.toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Close', hidden: true }),
+    ).toBeDisabled()
+    const confirm = screen.getByRole('alertdialog')
+    const apply = within(confirm).getByRole('button', { name: 'Apply' })
+    expect(apply.querySelector('.animate-spin')).not.toBeNull()
+    expect(
+      within(confirm).getByRole('button', { name: 'Cancel' }),
+    ).toBeDisabled()
+    // And Escape does nothing
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+
+  it('user whose save is refused can fix the text and save again', async () => {
+    // Given a changed Refill, and a save that will be refused
+    const user = userEvent.setup()
+    let refuse: (err: unknown) => void = () => {}
+    const onSave = vi
+      .fn<(input: BulkUpdateItemsBatchInput) => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            refuse = reject
+          }),
+      )
+      .mockResolvedValueOnce(undefined)
+    renderDialog({ items: DIFFERENT, onSave })
+    await user.type(refillField(), '4')
+    await pressUpdateAndApply(user)
+    expect(hiddenRefill()).toHaveAttribute('readonly')
+
+    // When the save is refused
+    await act(async () => {
+      refuse(new Error('refused'))
+    })
+
+    // Then Refill is kept and editable again
+    expect(refillField()).toHaveValue(4)
+    expect(refillField()).not.toHaveAttribute('readonly')
+    // And the user can fix it and save again
+    await user.clear(refillField())
+    await user.type(refillField(), '5')
+    await pressUpdateAndApply(user)
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2))
+    expect(callArgs(vi.mocked(onSave).mock, 1)[0].stock).toStrictEqual({
+      refillThreshold: 5,
+    })
+  })
+})

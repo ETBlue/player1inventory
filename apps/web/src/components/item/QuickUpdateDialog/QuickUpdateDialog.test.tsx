@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -2457,5 +2458,123 @@ describe('QuickUpdateDialog — the editable confirm table', () => {
       ),
     ).not.toBeInTheDocument()
     expect(applyButton()).toBeDisabled()
+  })
+  it('user sees the converted amounts read only while Apply waits', async () => {
+    // Given a save that does not end yet
+    const user = userEvent.setup()
+    const onSubmit = vi.fn(() => new Promise<void>(() => {}))
+    renderDialog(item, onSubmit, accessFor())
+    await turnOffAndConfirm(user)
+    await user.clear(garageTarget())
+    await user.type(garageTarget(), '5')
+
+    // When the user presses Apply
+    await user.click(applyButton())
+
+    // Then the converted amount is read only, and typing does nothing
+    expect(garageTarget()).toHaveAttribute('readonly')
+    await user.type(garageTarget(), '9')
+    expect(garageTarget()).toHaveValue(5)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('QuickUpdateDialog — the form lock', () => {
+  function deferred() {
+    let resolve!: () => void
+    let reject!: (err: unknown) => void
+    const promise = new Promise<void>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+
+  const renderWithClose = (
+    onSubmit: (updates: QuickUpdatePayload) => Promise<void>,
+    onClose = vi.fn(),
+  ) =>
+    render(
+      <QuickUpdateDialog
+        item={makeItem({ consumeAmount: 1 })}
+        isOpen={true}
+        onClose={onClose}
+        onSubmit={onSubmit}
+        settingsAccess={EDITABLE_SETTINGS}
+      />,
+    )
+
+  it('user sees the fields read only while the save waits', async () => {
+    // Given a save that does not end yet
+    const user = userEvent.setup()
+    const onSubmit = vi.fn(() => new Promise<void>(() => {}))
+    renderWithClose(onSubmit)
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+
+    // When the user presses Update
+    await user.click(updateButton())
+
+    // Then the numbers are read only, the buttons are off, and Update spins
+    expect(packedInput()).toHaveAttribute('readonly')
+    expect(packedInput()).not.toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Increase packed' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+    expect(updateButton().querySelector('.animate-spin')).not.toBeNull()
+    // And typing does nothing
+    await user.type(packedInput(), '7')
+    expect(packedInput()).toHaveValue(2)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it('user sees Escape not close the dialog while the save waits', async () => {
+    // Given a stock change, and a save that does not end yet
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithClose(
+      vi.fn(() => new Promise<void>(() => {})),
+      onClose,
+    )
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+    await user.click(updateButton())
+
+    // When the user presses Escape
+    await user.keyboard('{Escape}')
+
+    // Then the dialog stays open
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('user whose save is refused can fix the text and save again', async () => {
+    // Given a stock change, and a save that will be refused
+    const user = userEvent.setup()
+    const first = deferred()
+    const onSubmit = vi
+      .fn<(updates: QuickUpdatePayload) => Promise<void>>()
+      .mockImplementationOnce(() => first.promise)
+      .mockResolvedValueOnce(undefined)
+    renderWithClose(onSubmit)
+    await user.click(screen.getByRole('button', { name: 'Increase packed' }))
+    await user.click(updateButton())
+    expect(packedInput()).toHaveAttribute('readonly')
+
+    // When the save is refused
+    await act(async () => {
+      first.reject(new Error('refused'))
+      await first.promise.catch(() => {})
+    })
+
+    // Then the number is kept and editable again
+    expect(packedInput()).toHaveValue(2)
+    expect(packedInput()).not.toHaveAttribute('readonly')
+    // And the user can fix it and save again
+    await user.clear(packedInput())
+    await user.type(packedInput(), '3')
+    await user.click(updateButton())
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+    expect(elementAt(onSubmit.mock.calls, 1)[0].packedQuantity).toBe(3)
   })
 })

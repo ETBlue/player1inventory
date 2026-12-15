@@ -12,6 +12,11 @@ import {
   DescriptionField,
   descriptionTooLong,
 } from '@/components/shared/DescriptionField'
+import {
+  type FormLock,
+  FormLockProvider,
+  useFormLock,
+} from '@/components/shared/FormLock'
 import { LinksField } from '@/components/shared/LinksField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { SectionHeading } from '@/components/shared/SectionHeading'
@@ -220,6 +225,16 @@ interface ItemFormProps {
         field: MissingNameField,
       ) => (lang: NameLanguage, proposal: NameProposal) => void)
     | undefined
+  /**
+   * The form lock (design guide, *Patterns › Forms*, *While a save runs*).
+   * The page owns it and runs its write through `lock.run`, because only
+   * the page knows when the save really starts: the Info tab's Save may
+   * first open the converted amounts dialog, and the lock starts only at
+   * its Confirm (form lock design, trap T10). The form puts the provider
+   * around its fields and its Save (also the portalled one), and Save
+   * spins and is off while locked. Left out: the form never locks.
+   */
+  lock?: FormLock | undefined
 }
 
 export function ItemForm({
@@ -238,8 +253,12 @@ export function ItemForm({
   templateSuggestions = false,
   nameProposals,
   onNameProposalPick,
+  lock,
 }: ItemFormProps) {
   const { t } = useTranslation()
+  // A form with no lock from the page gets one that never runs
+  const ownLock = useFormLock()
+  const formLock = lock ?? ownLock
   const stockLocation = stockLocationName || t('common.currentLocation')
   const { unit: unitName, defaultPackageUnit } = useUnitName()
   const language = useAppLanguage()
@@ -739,6 +758,7 @@ export function ItemForm({
     hasFieldError ||
     (onDirtyChange !== undefined && !isDirty) ||
     !!isPending ||
+    formLock.locked ||
     submitBlocked
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -758,175 +778,176 @@ export function ItemForm({
   })
 
   return (
-    <form
-      id={formId}
-      onSubmit={handleSubmit}
-      className="space-y-4 max-w-2xl mx-auto"
-      noValidate
-    >
-      {showInfo && (
-        <div className="space-y-2">
-          {/* The app-language name, then the other languages in a fold
+    <FormLockProvider lock={formLock}>
+      <form
+        id={formId}
+        onSubmit={handleSubmit}
+        className="space-y-4 max-w-2xl mx-auto"
+        noValidate
+      >
+        {showInfo && (
+          <div className="space-y-2">
+            {/* The app-language name, then the other languages in a fold
               (catalog names, plan task F.2) */}
-          <LocalizedNameField
-            id="name"
-            label={t('common.nameLabel')}
-            value={names}
-            description={was('names')}
-            foldOpen={nameFoldOpen}
-            onFoldOpenChange={setNameFoldOpen}
-            readOnly={readOnly}
-            autoFocus
-            inputClassName="capitalize"
-            error={nameError}
-            // `onChange`, the combobox props and the template list
-            {...nameSuggestions}
-          />
+            <LocalizedNameField
+              id="name"
+              label={t('common.nameLabel')}
+              value={names}
+              description={was('names')}
+              foldOpen={nameFoldOpen}
+              onFoldOpenChange={setNameFoldOpen}
+              readOnly={readOnly}
+              autoFocus
+              inputClassName="capitalize"
+              error={nameError}
+              // `onChange`, the combobox props and the template list
+              {...nameSuggestions}
+            />
 
-          {/* The description (notes design D5, D6): over 1000 characters
+            {/* The description (notes design D5, D6): over 1000 characters
               shows the error and turns Save off (`descriptionError` below).
               An old note longer than 1000 is kept until the person changes
               something: the same rule, so Save stays off until it is
               shortened. */}
-          <DescriptionField
-            id="description"
-            value={description}
-            onChange={setDescription}
-            readOnly={readOnly}
-            readOnlyHint={false}
-          />
+            <DescriptionField
+              id="description"
+              value={description}
+              onChange={setDescription}
+              readOnly={readOnly}
+              readOnlyHint={false}
+            />
 
-          {/* The links (catalog templates plan task L2.4), after the
+            {/* The links (catalog templates plan task L2.4), after the
               description: the source of a name or a nutrient amount. The
               kind is read from each address */}
-          <LinksField
-            id="links"
-            entity="item"
-            value={links}
-            onChange={setLinks}
-            readOnly={readOnly}
-          />
+            <LinksField
+              id="links"
+              entity="item"
+              value={links}
+              onChange={setLinks}
+              readOnly={readOnly}
+            />
 
-          {/* Stock SETTINGS — global to the item. How it is packaged,
+            {/* Stock SETTINGS — global to the item. How it is packaged,
               measured, expires and is consumed does not vary by location, so
               it lives on the Info tab; the Stock tab holds only the
               per-location numbers. The heading says so (owner request
               2026-12-06), like the bulk edit and quick edit dialogs. */}
-          <SectionHeading as="h2">
-            {t('common.headingEveryLocation', {
-              heading: t('items.form.stockSettingsHeading'),
-            })}
-          </SectionHeading>
+            <SectionHeading as="h2">
+              {t('common.headingEveryLocation', {
+                heading: t('items.form.stockSettingsHeading'),
+              })}
+            </SectionHeading>
 
-          <StockSettingsFields
-            ids={{
-              consumable: 'consumable',
-              packageUnit: 'packageUnit',
-              consumeAmount: 'consumeAmount',
-            }}
-            consumable={consumable}
-            onConsumableChange={handleConsumableChange}
-            // The whole package unit map, in a `LocalizedNameField` with
-            // unit suggestions (catalog names, plan task F.3)
-            packageUnitNames={packageUnitNames}
-            onPackageUnitNamesChange={setPackageUnitNames}
-            packageUnitProposals={nameProposals?.packageUnitNames}
-            packageUnitProposalPick={onNameProposalPick?.('packageUnitNames')}
-            consumeAmount={consumeAmount}
-            // From the LIVE form state, so the step follows "Track in
-            // measurement" and "Amount per Package" before Save (owner
-            // decision P3).
-            consumeAmountStep={consumeAmountStep({
-              targetUnit,
-              amountPerPackage,
-            })}
-            // A stepped value drops the field's draft by itself: a draft
-            // describes one number (see `numericInputProps`).
-            onConsumeAmountStep={setConsumeAmount}
-            consumeAmountInputProps={numericInputProps(
-              'consumeAmount',
-              consumeAmount,
-              setConsumeAmount,
-            )}
-            // With no unit: the translated default ("pack" / 包), never
-            // `UnitInline`'s hard-coded 'pack' (catalog names, D.5).
-            consumeAmountUnit={
-              targetUnit === 'measurement'
-                ? measurementUnitLabel
-                : packageUnitLabel
-            }
-            consumeAmountError={consumeAmountError}
-            readOnly={readOnly}
-            // The same size as this tab's other steppers.
-            size="default"
-            // "Was: …" after a template pick (task F.8)
-            was={{
-              packageUnit: was('packageUnitNames'),
-              consumeAmount: was('consumeAmount'),
-            }}
-          />
+            <StockSettingsFields
+              ids={{
+                consumable: 'consumable',
+                packageUnit: 'packageUnit',
+                consumeAmount: 'consumeAmount',
+              }}
+              consumable={consumable}
+              onConsumableChange={handleConsumableChange}
+              // The whole package unit map, in a `LocalizedNameField` with
+              // unit suggestions (catalog names, plan task F.3)
+              packageUnitNames={packageUnitNames}
+              onPackageUnitNamesChange={setPackageUnitNames}
+              packageUnitProposals={nameProposals?.packageUnitNames}
+              packageUnitProposalPick={onNameProposalPick?.('packageUnitNames')}
+              consumeAmount={consumeAmount}
+              // From the LIVE form state, so the step follows "Track in
+              // measurement" and "Amount per Package" before Save (owner
+              // decision P3).
+              consumeAmountStep={consumeAmountStep({
+                targetUnit,
+                amountPerPackage,
+              })}
+              // A stepped value drops the field's draft by itself: a draft
+              // describes one number (see `numericInputProps`).
+              onConsumeAmountStep={setConsumeAmount}
+              consumeAmountInputProps={numericInputProps(
+                'consumeAmount',
+                consumeAmount,
+                setConsumeAmount,
+              )}
+              // With no unit: the translated default ("pack" / 包), never
+              // `UnitInline`'s hard-coded 'pack' (catalog names, D.5).
+              consumeAmountUnit={
+                targetUnit === 'measurement'
+                  ? measurementUnitLabel
+                  : packageUnitLabel
+              }
+              consumeAmountError={consumeAmountError}
+              readOnly={readOnly}
+              // The same size as this tab's other steppers.
+              size="default"
+              // "Was: …" after a template pick (task F.8)
+              was={{
+                packageUnit: was('packageUnitNames'),
+                consumeAmount: was('consumeAmount'),
+              }}
+            />
 
-          {/* A non-consumable item has no measurement unit, opened packs or
+            {/* A non-consumable item has no measurement unit, opened packs or
               expiry. The values stay in the form and are saved unchanged. */}
-          {consumable && (
-            <>
-              <SectionHeading as="h2">
-                {t('common.headingEveryLocation', {
-                  heading: t('items.form.advancedStockSettingsHeading'),
-                })}
-              </SectionHeading>
+            {consumable && (
+              <>
+                <SectionHeading as="h2">
+                  {t('common.headingEveryLocation', {
+                    heading: t('items.form.advancedStockSettingsHeading'),
+                  })}
+                </SectionHeading>
 
-              <MeasurementFields
-                ids={{
-                  targetUnit: 'targetUnit',
-                  measurementUnit: 'measurementUnit',
-                  amountPerPackage: 'amountPerPackage',
-                }}
-                targetUnit={targetUnit}
-                onTargetUnitChange={handleTargetUnitChange}
-                measurementUnitNames={measurementUnitNames}
-                onMeasurementUnitNamesChange={setMeasurementUnitNames}
-                measurementUnitProposals={nameProposals?.measurementUnitNames}
-                measurementUnitProposalPick={onNameProposalPick?.(
-                  'measurementUnitNames',
-                )}
-                amountPerPackage={amountPerPackage}
-                onAmountPerPackageChange={setAmountPerPackage}
-                measurementUnitError={measurementUnitError}
-                amountPerPackageError={amountPerPackageError}
-                readOnly={readOnly}
-                // "Was: …" after a template pick (task F.8)
-                was={{
-                  measurementUnit: was('measurementUnitNames'),
-                  amountPerPackage: was('amountPerPackage'),
-                }}
-              />
+                <MeasurementFields
+                  ids={{
+                    targetUnit: 'targetUnit',
+                    measurementUnit: 'measurementUnit',
+                    amountPerPackage: 'amountPerPackage',
+                  }}
+                  targetUnit={targetUnit}
+                  onTargetUnitChange={handleTargetUnitChange}
+                  measurementUnitNames={measurementUnitNames}
+                  onMeasurementUnitNamesChange={setMeasurementUnitNames}
+                  measurementUnitProposals={nameProposals?.measurementUnitNames}
+                  measurementUnitProposalPick={onNameProposalPick?.(
+                    'measurementUnitNames',
+                  )}
+                  amountPerPackage={amountPerPackage}
+                  onAmountPerPackageChange={setAmountPerPackage}
+                  measurementUnitError={measurementUnitError}
+                  amountPerPackageError={amountPerPackageError}
+                  readOnly={readOnly}
+                  // "Was: …" after a template pick (task F.8)
+                  was={{
+                    measurementUnit: was('measurementUnitNames'),
+                    amountPerPackage: was('amountPerPackage'),
+                  }}
+                />
 
-              <ExpirationFields
-                ids={{
-                  expirationMode: 'expirationMode',
-                  estimatedDueDays: 'expirationDueDays',
-                  expirationThreshold: 'expirationThreshold',
-                }}
-                expirationMode={expirationMode}
-                onExpirationModeChange={setExpirationMode}
-                estimatedDueDays={estimatedDueDays}
-                onEstimatedDueDaysChange={setEstimatedDueDays}
-                expirationThreshold={expirationThreshold}
-                onExpirationThresholdChange={setExpirationThreshold}
-                readOnly={readOnly}
-              />
-            </>
-          )}
-        </div>
-      )}
+                <ExpirationFields
+                  ids={{
+                    expirationMode: 'expirationMode',
+                    estimatedDueDays: 'expirationDueDays',
+                    expirationThreshold: 'expirationThreshold',
+                  }}
+                  expirationMode={expirationMode}
+                  onExpirationModeChange={setExpirationMode}
+                  estimatedDueDays={estimatedDueDays}
+                  onEstimatedDueDaysChange={setEstimatedDueDays}
+                  expirationThreshold={expirationThreshold}
+                  onExpirationThresholdChange={setExpirationThreshold}
+                  readOnly={readOnly}
+                />
+              </>
+            )}
+          </div>
+        )}
 
-      {showStock && (
-        <div className="space-y-2">
-          {/* No "At {location}" heading here (owner request 2026-12-06): on
+        {showStock && (
+          <div className="space-y-2">
+            {/* No "At {location}" heading here (owner request 2026-12-06): on
               the Stock tab the location pager right above the form already
               names the location, so the heading said it twice. */}
-          {/* Row order (designer ruling, 2026-09-22): Packed → Unpacked →
+            {/* Row order (designer ruling, 2026-09-22): Packed → Unpacked →
               Expires on (date mode only) → progress bar → Target Quantity →
               Refill When Below → Active here. Active here is the last row,
               below Refill, in both places (since 2026-12-04; from 2026-11-27
@@ -939,323 +960,326 @@ export function ItemForm({
               `QuickUpdateDialog` uses the same order on purpose. Reasoning:
               `docs/features/pantry/2026-08-27-brainstorming-quick-update-stock-settings.md`
               (addendum 2026-09-22). */}
-          <div>
-            {/* A non-consumable item shows this one field as "Amount": whole
+            <div>
+              {/* A non-consumable item shows this one field as "Amount": whole
                 pieces of the package unit. It still edits `packedQuantity`;
                 the Stock tab saves `unpackedQuantity: 0` for it. */}
-            <Label htmlFor="packedQuantity">
-              {consumable
-                ? t('items.form.packedQuantity.label')
-                : t('items.form.amount.label')}{' '}
-              <UnitInline unit={packageUnitLabel} />
-            </Label>
-            <div className="grid grid-cols-[auto_8rem] gap-2">
-              <QuantityStepper
-                value={packedQuantity}
-                onStep={setPackedQuantity}
-                step={1}
-                decreaseLabel={
-                  consumable
-                    ? t('items.form.packedQuantity.decrease')
-                    : t('items.form.amount.decrease')
-                }
-                increaseLabel={
-                  consumable
-                    ? t('items.form.packedQuantity.increase')
-                    : t('items.form.amount.increase')
-                }
-                disabled={isPending}
-                readOnly={readOnly}
-                size="default"
-                inputProps={{
-                  id: 'packedQuantity',
-                  step: 1,
-                  ...numericInputProps(
-                    'packedQuantity',
-                    packedQuantity,
-                    setPackedQuantity,
-                    consumable ? undefined : (n) => Math.floor(n),
-                  ),
-                }}
-              />
-              {consumable && (
-                <Button
-                  type="button"
-                  variant="neutral-outline"
-                  disabled={readOnly || packedQuantity < 1}
-                  onClick={() => {
-                    const next = computeUnpack(
-                      {
-                        targetUnit,
-                        consumeAmount,
-                        ...(amountPerPackage
-                          ? { amountPerPackage: Number(amountPerPackage) }
-                          : {}),
-                      },
-                      { packedQuantity, unpackedQuantity },
-                    )
-                    setPackedQuantity(next.packedQuantity)
-                    setUnpackedQuantity(next.unpackedQuantity)
-                  }}
-                >
-                  <PackageOpen />
-                  {t('items.form.unpack')}
-                </Button>
-              )}
-            </div>
-            <p className="text-xs text-foreground-muted">
-              {consumable
-                ? t('items.form.packedQuantity.hint')
-                : t('items.form.amount.hint')}
-            </p>
-          </div>
-
-          {/* A non-consumable item counts whole packs only: no opened packs. */}
-          {consumable && (
-            <div>
-              <Label htmlFor="unpackedQuantity">
-                {t('items.form.unpackedQuantity.label')}{' '}
-                <UnitInline
-                  unit={
-                    targetUnit === 'measurement'
-                      ? measurementUnitLabel
-                      : packageUnitLabel
-                  }
-                />
+              <Label htmlFor="packedQuantity">
+                {consumable
+                  ? t('items.form.packedQuantity.label')
+                  : t('items.form.amount.label')}{' '}
+                <UnitInline unit={packageUnitLabel} />
               </Label>
               <div className="grid grid-cols-[auto_8rem] gap-2">
                 <QuantityStepper
-                  value={unpackedQuantity}
-                  onStep={setUnpackedQuantity}
-                  step={stepperStep}
-                  round={(n) => roundToStep(n, stepperStep)}
-                  decreaseLabel={t('items.form.unpackedQuantity.decrease')}
-                  increaseLabel={t('items.form.unpackedQuantity.increase')}
+                  value={packedQuantity}
+                  onStep={setPackedQuantity}
+                  step={1}
+                  decreaseLabel={
+                    consumable
+                      ? t('items.form.packedQuantity.decrease')
+                      : t('items.form.amount.decrease')
+                  }
+                  increaseLabel={
+                    consumable
+                      ? t('items.form.packedQuantity.increase')
+                      : t('items.form.amount.increase')
+                  }
                   disabled={isPending}
                   readOnly={readOnly}
                   size="default"
                   inputProps={{
-                    id: 'unpackedQuantity',
-                    step: quantityStep,
+                    id: 'packedQuantity',
+                    step: 1,
                     ...numericInputProps(
-                      'unpackedQuantity',
-                      unpackedQuantity,
-                      setUnpackedQuantity,
-                      // roundToStep returns the value untouched when the step is
-                      // <= 0, so an unset consume amount rounds nothing.
-                      (n) => roundToStep(n, consumeAmount),
+                      'packedQuantity',
+                      packedQuantity,
+                      setPackedQuantity,
+                      consumable ? undefined : (n) => Math.floor(n),
                     ),
                   }}
                 />
-                <Button
-                  type="button"
-                  variant="neutral-outline"
-                  disabled={
-                    readOnly ||
-                    (targetUnit === 'package'
-                      ? unpackedQuantity < 1
-                      : targetUnit === 'measurement'
-                        ? !amountPerPackage ||
-                          unpackedQuantity < Number(amountPerPackage)
-                        : true)
-                  }
-                  onClick={() => {
-                    const next = computePack(
-                      {
-                        targetUnit,
-                        consumeAmount,
-                        ...(amountPerPackage
-                          ? { amountPerPackage: Number(amountPerPackage) }
-                          : {}),
-                      },
-                      { packedQuantity, unpackedQuantity },
-                    )
-                    setPackedQuantity(next.packedQuantity)
-                    setUnpackedQuantity(next.unpackedQuantity)
-                  }}
-                >
-                  <Package />
-                  {t('items.form.pack')}
-                </Button>
+                {consumable && (
+                  <Button
+                    type="button"
+                    variant="neutral-outline"
+                    disabled={readOnly || packedQuantity < 1}
+                    onClick={() => {
+                      const next = computeUnpack(
+                        {
+                          targetUnit,
+                          consumeAmount,
+                          ...(amountPerPackage
+                            ? { amountPerPackage: Number(amountPerPackage) }
+                            : {}),
+                        },
+                        { packedQuantity, unpackedQuantity },
+                      )
+                      setPackedQuantity(next.packedQuantity)
+                      setUnpackedQuantity(next.unpackedQuantity)
+                    }}
+                  >
+                    <PackageOpen />
+                    {t('items.form.unpack')}
+                  </Button>
+                )}
               </div>
               <p className="text-xs text-foreground-muted">
-                {t('items.form.unpackedQuantity.hint')}
+                {consumable
+                  ? t('items.form.packedQuantity.hint')
+                  : t('items.form.amount.hint')}
               </p>
             </div>
-          )}
 
-          {/* The due date is the one expiration field that is genuinely
+            {/* A non-consumable item counts whole packs only: no opened packs. */}
+            {consumable && (
+              <div>
+                <Label htmlFor="unpackedQuantity">
+                  {t('items.form.unpackedQuantity.label')}{' '}
+                  <UnitInline
+                    unit={
+                      targetUnit === 'measurement'
+                        ? measurementUnitLabel
+                        : packageUnitLabel
+                    }
+                  />
+                </Label>
+                <div className="grid grid-cols-[auto_8rem] gap-2">
+                  <QuantityStepper
+                    value={unpackedQuantity}
+                    onStep={setUnpackedQuantity}
+                    step={stepperStep}
+                    round={(n) => roundToStep(n, stepperStep)}
+                    decreaseLabel={t('items.form.unpackedQuantity.decrease')}
+                    increaseLabel={t('items.form.unpackedQuantity.increase')}
+                    disabled={isPending}
+                    readOnly={readOnly}
+                    size="default"
+                    inputProps={{
+                      id: 'unpackedQuantity',
+                      step: quantityStep,
+                      ...numericInputProps(
+                        'unpackedQuantity',
+                        unpackedQuantity,
+                        setUnpackedQuantity,
+                        // roundToStep returns the value untouched when the step is
+                        // <= 0, so an unset consume amount rounds nothing.
+                        (n) => roundToStep(n, consumeAmount),
+                      ),
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="neutral-outline"
+                    disabled={
+                      readOnly ||
+                      (targetUnit === 'package'
+                        ? unpackedQuantity < 1
+                        : targetUnit === 'measurement'
+                          ? !amountPerPackage ||
+                            unpackedQuantity < Number(amountPerPackage)
+                          : true)
+                    }
+                    onClick={() => {
+                      const next = computePack(
+                        {
+                          targetUnit,
+                          consumeAmount,
+                          ...(amountPerPackage
+                            ? { amountPerPackage: Number(amountPerPackage) }
+                            : {}),
+                        },
+                        { packedQuantity, unpackedQuantity },
+                      )
+                      setPackedQuantity(next.packedQuantity)
+                      setUnpackedQuantity(next.unpackedQuantity)
+                    }}
+                  >
+                    <Package />
+                    {t('items.form.pack')}
+                  </Button>
+                </div>
+                <p className="text-xs text-foreground-muted">
+                  {t('items.form.unpackedQuantity.hint')}
+                </p>
+              </div>
+            )}
+
+            {/* The due date is the one expiration field that is genuinely
               per-location — "when THIS one expires". The mode that gates it is
               global and edited on the Info tab. */}
-          {consumable && expirationMode === 'date' && (
+            {consumable && expirationMode === 'date' && (
+              <div>
+                <Label htmlFor="expirationDueDate">
+                  {t('common.expiresOn')}
+                </Label>
+                <Input
+                  id="expirationDueDate"
+                  type="date"
+                  value={dueDate}
+                  readOnly={readOnly}
+                  onChange={(e) => setDueDate(e.target.value)}
+                />
+                <p className="text-xs text-foreground-muted">
+                  {t('common.expiresOnHint', { location: stockLocation })}
+                </p>
+              </div>
+            )}
+
+            <StockProgressRow
+              // Matches the `size="default"` on this tab's four QuantitySteppers,
+              // so the Clear/Fill arrows are the same h-8 square as the `+`/`−`
+              // buttons above and below them.
+              size="default"
+              quantityLabel={progressQuantityLabel}
+              unitLabel={progressUnitLabel}
+              current={currentStockQuantity}
+              // In the bar's unit: whole pieces for a non-consumable item.
+              target={preview.target}
+              status={stockStatus}
+              // The form's own value. The Stock tab does not show the switch,
+              // so here it is the saved value; with both sections it follows
+              // the switch before Save.
+              consumable={consumable}
+              targetUnit={targetUnit}
+              packed={displayPackedQuantity}
+              unpacked={unpackedQuantity}
+              {...(measurementUnit ? { measurementUnit } : {})}
+              {...(amountPerPackage
+                ? { amountPerPackage: Number(amountPerPackage) }
+                : {})}
+              // From live form state, so the tick moves before the form is
+              // saved (whole pieces for a non-consumable item).
+              refillThreshold={preview.refillThreshold}
+              onClear={() => {
+                setPackedQuantity(0)
+                setUnpackedQuantity(0)
+              }}
+              onFill={() => {
+                setPackedQuantity(fillToFullState.packedQuantity)
+                setUnpackedQuantity(fillToFullState.unpackedQuantity)
+              }}
+              clearDisabled={readOnly || isPending || isStockAtZero}
+              fillDisabled={readOnly || isPending || isStockAtFull}
+              clearLabel={t('common.clear')}
+              fillLabel={t('common.fillToFull')}
+            />
+
             <div>
-              <Label htmlFor="expirationDueDate">{t('common.expiresOn')}</Label>
-              <Input
-                id="expirationDueDate"
-                type="date"
-                value={dueDate}
+              <Label htmlFor="targetQuantity">
+                {t('items.form.targetQuantity.label')}{' '}
+                <UnitInline unit={stockUnit} />
+              </Label>
+              <QuantityStepper
+                value={targetQuantity}
+                onStep={setTargetQuantity}
+                step={targetStepperStep}
+                round={normalizeTarget}
+                decreaseLabel={t('items.form.targetQuantity.decrease')}
+                increaseLabel={t('items.form.targetQuantity.increase')}
+                disabled={isPending}
                 readOnly={readOnly}
-                onChange={(e) => setDueDate(e.target.value)}
+                size="default"
+                inputProps={{
+                  id: 'targetQuantity',
+                  step: targetStepValue,
+                  ...numericInputProps(
+                    'targetQuantity',
+                    targetQuantity,
+                    setTargetQuantity,
+                    consumable ? undefined : normalizeTarget,
+                  ),
+                }}
               />
               <p className="text-xs text-foreground-muted">
-                {t('common.expiresOnHint', { location: stockLocation })}
+                {t('items.form.targetQuantity.hint')}
               </p>
             </div>
-          )}
 
-          <StockProgressRow
-            // Matches the `size="default"` on this tab's four QuantitySteppers,
-            // so the Clear/Fill arrows are the same h-8 square as the `+`/`−`
-            // buttons above and below them.
-            size="default"
-            quantityLabel={progressQuantityLabel}
-            unitLabel={progressUnitLabel}
-            current={currentStockQuantity}
-            // In the bar's unit: whole pieces for a non-consumable item.
-            target={preview.target}
-            status={stockStatus}
-            // The form's own value. The Stock tab does not show the switch,
-            // so here it is the saved value; with both sections it follows
-            // the switch before Save.
-            consumable={consumable}
-            targetUnit={targetUnit}
-            packed={displayPackedQuantity}
-            unpacked={unpackedQuantity}
-            {...(measurementUnit ? { measurementUnit } : {})}
-            {...(amountPerPackage
-              ? { amountPerPackage: Number(amountPerPackage) }
-              : {})}
-            // From live form state, so the tick moves before the form is
-            // saved (whole pieces for a non-consumable item).
-            refillThreshold={preview.refillThreshold}
-            onClear={() => {
-              setPackedQuantity(0)
-              setUnpackedQuantity(0)
-            }}
-            onFill={() => {
-              setPackedQuantity(fillToFullState.packedQuantity)
-              setUnpackedQuantity(fillToFullState.unpackedQuantity)
-            }}
-            clearDisabled={readOnly || isPending || isStockAtZero}
-            fillDisabled={readOnly || isPending || isStockAtFull}
-            clearLabel={t('common.clear')}
-            fillLabel={t('common.fillToFull')}
-          />
+            <div>
+              <Label htmlFor="refillThreshold">
+                {t('items.form.refillThreshold.label')}{' '}
+                <UnitInline unit={stockUnit} />
+              </Label>
+              <QuantityStepper
+                value={refillThreshold}
+                onStep={setRefillThreshold}
+                step={refillStepperStep}
+                round={normalizeRefill}
+                decreaseLabel={t('items.form.refillThreshold.decrease')}
+                increaseLabel={t('items.form.refillThreshold.increase')}
+                disabled={isPending}
+                readOnly={readOnly}
+                size="default"
+                inputProps={{
+                  id: 'refillThreshold',
+                  step: refillStepValue,
+                  ...numericInputProps(
+                    'refillThreshold',
+                    refillThreshold,
+                    setRefillThreshold,
+                    consumable ? undefined : normalizeRefill,
+                  ),
+                }}
+              />
+              <p className="text-xs text-foreground-muted">
+                {t('items.form.refillThreshold.hint')}
+              </p>
+            </div>
 
-          <div>
-            <Label htmlFor="targetQuantity">
-              {t('items.form.targetQuantity.label')}{' '}
-              <UnitInline unit={stockUnit} />
-            </Label>
-            <QuantityStepper
-              value={targetQuantity}
-              onStep={setTargetQuantity}
-              step={targetStepperStep}
-              round={normalizeTarget}
-              decreaseLabel={t('items.form.targetQuantity.decrease')}
-              increaseLabel={t('items.form.targetQuantity.increase')}
-              disabled={isPending}
-              readOnly={readOnly}
-              size="default"
-              inputProps={{
-                id: 'targetQuantity',
-                step: targetStepValue,
-                ...numericInputProps(
-                  'targetQuantity',
-                  targetQuantity,
-                  setTargetQuantity,
-                  consumable ? undefined : normalizeTarget,
-                ),
-              }}
-            />
-            <p className="text-xs text-foreground-muted">
-              {t('items.form.targetQuantity.hint')}
-            </p>
-          </div>
-
-          <div>
-            <Label htmlFor="refillThreshold">
-              {t('items.form.refillThreshold.label')}{' '}
-              <UnitInline unit={stockUnit} />
-            </Label>
-            <QuantityStepper
-              value={refillThreshold}
-              onStep={setRefillThreshold}
-              step={refillStepperStep}
-              round={normalizeRefill}
-              decreaseLabel={t('items.form.refillThreshold.decrease')}
-              increaseLabel={t('items.form.refillThreshold.increase')}
-              disabled={isPending}
-              readOnly={readOnly}
-              size="default"
-              inputProps={{
-                id: 'refillThreshold',
-                step: refillStepValue,
-                ...numericInputProps(
-                  'refillThreshold',
-                  refillThreshold,
-                  setRefillThreshold,
-                  consumable ? undefined : normalizeRefill,
-                ),
-              }}
-            />
-            <p className="text-xs text-foreground-muted">
-              {t('items.form.refillThreshold.hint')}
-            </p>
-          </div>
-
-          {/* The "Active here" switch, below Refill since 2026-12-04, the
+            {/* The "Active here" switch, below Refill since 2026-12-04, the
               same control and place as in the quick edit dialog
               (`ActiveHereSwitch`). Off: the item shows as inactive at this
               location. Target and Refill stay editable and keep their values
               (owner answer 2). A location viewer sees it disabled. */}
-          <ActiveHereSwitch
-            id="isActive"
-            locationName={stockLocation}
-            checked={isActive}
-            onCheckedChange={setIsActive}
-            disabled={readOnly}
-            showHint
-          />
-        </div>
-      )}
+            <ActiveHereSwitch
+              id="isActive"
+              locationName={stockLocation}
+              checked={isActive}
+              onCheckedChange={setIsActive}
+              disabled={readOnly}
+              showHint
+            />
+          </div>
+        )}
 
-      {!readOnly && submitSlot === undefined && (
-        <div className="space-y-2">
-          <Button
-            type="submit"
-            disabled={isSubmitDisabled}
-            isLoading={!!isPending}
-            className="w-full"
-          >
-            {submitLabel ?? t('common.save')}
-          </Button>
-        </div>
-      )}
-      {/* In the top bar: an icon with a name below lg, the text from lg up
+        {!readOnly && submitSlot === undefined && (
+          <div className="space-y-2">
+            <Button
+              type="submit"
+              disabled={isSubmitDisabled}
+              isLoading={!!isPending || formLock.locked}
+              className="w-full"
+            >
+              {submitLabel ?? t('common.save')}
+            </Button>
+          </div>
+        )}
+        {/* In the top bar: an icon with a name below lg, the text from lg up
           (the top bar rule since 2026-12-05, design
           docs/features/items/2026-12-05-bulk-select-all-checkbox-design.md;
           until then a visible label). `Check`, like Done on the cart and
           cooking pages. The icon size has the back button's height (h-8). */}
-      {!readOnly &&
-        submitSlot &&
-        createPortal(
-          <Button
-            type="submit"
-            form={formId}
-            disabled={isSubmitDisabled}
-            isLoading={!!isPending}
-            size="icon"
-            className="shrink-0 lg:w-auto lg:px-3"
-            icon={<Check />}
-            aria-label={submitLabel ?? t('common.save')}
-          >
-            <span className="hidden lg:inline">
-              {submitLabel ?? t('common.save')}
-            </span>
-          </Button>,
-          submitSlot,
-        )}
-    </form>
+        {!readOnly &&
+          submitSlot &&
+          createPortal(
+            <Button
+              type="submit"
+              form={formId}
+              disabled={isSubmitDisabled}
+              isLoading={!!isPending || formLock.locked}
+              size="icon"
+              className="shrink-0 lg:w-auto lg:px-3"
+              icon={<Check />}
+              aria-label={submitLabel ?? t('common.save')}
+            >
+              <span className="hidden lg:inline">
+                {submitLabel ?? t('common.save')}
+              </span>
+            </Button>,
+            submitSlot,
+          )}
+      </form>
+    </FormLockProvider>
   )
 }

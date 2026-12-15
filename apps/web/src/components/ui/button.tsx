@@ -3,6 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { Loader2 } from 'lucide-react'
 import * as React from 'react'
 
+import { useFormLocked } from '@/components/shared/FormLock'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
@@ -95,11 +96,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const Comp = asChild ? Slot : 'button'
+    // Every button is off while the form around it saves
+    const locked = useFormLocked()
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
-        disabled={isLoading || disabled}
+        disabled={isLoading || disabled || locked}
         {...props}
       >
         {asChild ? (

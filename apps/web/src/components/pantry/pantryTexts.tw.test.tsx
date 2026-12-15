@@ -63,7 +63,7 @@ describe('pantry views in a TW app', () => {
     await createMilk()
     await renderWithRouter(<RecipeDetailView recipeId="unsorted" />)
     expect(
-      await screen.findByRole('heading', { level: 1, name: '未加入食譜' }),
+      await screen.findByRole('heading', { level: 1, name: '無食譜' }),
     ).toBeInTheDocument()
   })
 
@@ -71,7 +71,7 @@ describe('pantry views in a TW app', () => {
     await createMilk()
     await renderWithRouter(<ShelfDetailView shelfId="unsorted" />)
     expect(
-      await screen.findByRole('heading', { level: 1, name: '未放上貨架' }),
+      await screen.findByRole('heading', { level: 1, name: '未分類貨架' }),
     ).toBeInTheDocument()
   })
 

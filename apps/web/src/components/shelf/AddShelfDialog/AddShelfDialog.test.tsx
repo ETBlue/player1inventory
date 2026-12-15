@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -164,5 +164,97 @@ describe('AddShelfDialog consumable rule', () => {
         screen.getByRole('button', { name: 'Not consumable' }),
       ).toHaveFocus(),
     )
+  })
+})
+
+describe('AddShelfDialog while the create runs', () => {
+  beforeEach(async () => {
+    await Promise.all([
+      db.recipes.clear(),
+      db.items.clear(),
+      db.tags.clear(),
+      db.tagTypes.clear(),
+      db.vendors.clear(),
+    ])
+  })
+
+  const renderDialog = (
+    onSubmit: () => Promise<void>,
+    onOpenChange = vi.fn(),
+  ) => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AddShelfDialog open onOpenChange={onOpenChange} onSubmit={onSubmit} />
+      </QueryClientProvider>,
+    )
+    return onOpenChange
+  }
+
+  it('user sees the shelf form locked while the create waits', async () => {
+    // Given a typed name, and a create that does not end yet
+    const onSubmit = vi.fn(() => new Promise<void>(() => {}))
+    const onOpenChange = renderDialog(onSubmit)
+    const user = userEvent.setup()
+    const name = screen.getByRole('textbox', { name: 'Name' })
+    await user.type(name, 'Cleaning')
+
+    // When the user presses Create Shelf
+    await user.click(screen.getByRole('button', { name: 'Create Shelf' }))
+
+    // Then the name is read only, the type and the filter menus are off,
+    // Cancel and the close button are off, and Create Shelf spins
+    expect(name).toHaveAttribute('readonly')
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio).toBeDisabled()
+    }
+    expect(screen.getByRole('button', { name: 'Consumable' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+    const create = screen.getByRole('button', { name: 'Create Shelf' })
+    expect(create.querySelector('.animate-spin')).not.toBeNull()
+    // And typing, a second Enter and Escape do nothing
+    await user.type(name, 'X{Enter}')
+    expect(name).toHaveValue('Cleaning')
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    await user.keyboard('{Escape}')
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('user whose create is refused can fix the name and create again', async () => {
+    // Given a create that will be refused, then one that works
+    let refuse: (err: unknown) => void = () => {}
+    const onSubmit = vi
+      .fn<() => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            refuse = reject
+          }),
+      )
+      .mockResolvedValueOnce(undefined)
+    const onOpenChange = renderDialog(onSubmit)
+    const user = userEvent.setup()
+    const name = screen.getByRole('textbox', { name: 'Name' })
+    await user.type(name, 'Cleaning')
+    await user.click(screen.getByRole('button', { name: 'Create Shelf' }))
+    expect(name).toHaveAttribute('readonly')
+
+    // When the create is refused
+    await act(async () => {
+      refuse(new Error('refused'))
+    })
+
+    // Then the name is kept and editable again
+    expect(name).not.toHaveAttribute('readonly')
+    expect(name).toHaveValue('Cleaning')
+    // And the user can fix it and create again: the dialog closes
+    await user.type(name, '!')
+    await user.click(screen.getByRole('button', { name: 'Create Shelf' }))
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 })

@@ -1740,6 +1740,18 @@ export async function getAllCarts(
   )
 }
 
+/**
+ * The carts of one vendor, one per location, from the rows that exist. Filters
+ * by `parseCartId`, never by a text prefix.
+ */
+export async function getCartsOfVendor(
+  vendorId: string,
+): Promise<ShoppingCart[]> {
+  return (await db.shoppingCarts.toArray()).filter(
+    (c) => parseCartId(c.id).vendorId === vendorId,
+  )
+}
+
 export async function getLastPurchasedByVendor(
   locationId: string = DEFAULT_LOCATION_ID,
 ): Promise<Map<string | null, Date | null>> {
@@ -1913,6 +1925,59 @@ export async function bootstrapCarts(
       await db.shoppingCarts.put({ id: cartId })
     }
   }
+}
+
+/**
+ * Saves the description and links of one cart (a vendor at a location). The
+ * local twin of the server's `setCartDescription` (design 6.1).
+ *
+ * | Input | Stored |
+ * |---|---|
+ * | `description` absent | kept |
+ * | `description` blank | the key is deleted |
+ * | `description` over 1000 code points | throws `TextTooLongError` |
+ * | `links` absent or `null` | kept |
+ * | `links` `[]` | cleared |
+ * | a broken link | throws `LinksInvalidError` |
+ *
+ * A missing cart row is created, but not when there is nothing to store (no text
+ * and no link): then no row is written, as on the server (design 5.3 step 5).
+ * A missing vendor throws, and so does the "no vendor" cart: it never has a
+ * description (decision Q1). Nothing is written when a check fails. Returns the
+ * saved row.
+ */
+export async function setCartDescription(
+  locationId: string,
+  vendorId: string,
+  input: {
+    description?: string | null
+    links?: readonly LinkInputLike[] | null
+  },
+): Promise<ShoppingCart> {
+  const cartId = cartIdFor(locationId, vendorId)
+  return db.transaction('rw', [db.shoppingCarts, db.vendors], async () => {
+    if (!(await db.vendors.get(vendorId))) {
+      throw new Error(`Vendor not found: ${vendorId}`)
+    }
+    // Check before any write: a refusal leaves the row as it was.
+    const text =
+      input.description === undefined ? undefined : cleanText(input.description)
+    const links =
+      input.links === undefined || input.links === null
+        ? undefined
+        : linksForLocalWrite(input.links, 'cart')
+    const stored = await db.shoppingCarts.get(cartId)
+    if (!stored && !text && !links?.length) return { id: cartId }
+    const { description: kept, ...rest } = stored ?? { id: cartId }
+    const description = text === undefined ? kept : (text ?? undefined)
+    const next: ShoppingCart = {
+      ...rest,
+      ...(description === undefined ? {} : { description }),
+      ...(links === undefined ? {} : { links }),
+    }
+    await db.shoppingCarts.put(next)
+    return next
+  })
 }
 
 // Migration helper: move color from Tags to TagTypes

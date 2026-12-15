@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { TagTypeSection } from '@/components/tag/TagTypeSection'
 import { Button } from '@/components/ui/button'
@@ -62,12 +63,22 @@ function TagsTab() {
     allTags?.map((tag) => tag.id),
     { canEdit: canEditCatalog },
   )
-  const saving = updateItem.isPending
+  // The form lock (design guide, *Patterns › Forms*, *While a save runs*):
+  // from the press of Save, the badges, "New …" and Save are off (owner,
+  // 2026-12-15). `isPending` stays as an extra guard; the lock starts the
+  // moment Save is pressed. Back, the page tabs and the sidebar are not part
+  // of the form (owner, design D2).
+  const lock = useFormLock()
+  const saving = lock.locked || updateItem.isPending
 
-  const save = async (): Promise<boolean> => {
+  // A second press while the lock runs is refused: `undefined`, not saved
+  const save = async (): Promise<boolean> => (await lock.run(write)) ?? false
+
+  const write = async (): Promise<boolean> => {
     if (!item) return false
     // The list on screen now. Kept, so the end of the Save takes out of the
-    // draft only what was sent: a row created while the Save runs stays.
+    // draft only what was sent. (Since the form lock no row can be created
+    // while the Save runs; `reset(sent)` is kept as the safe rule.)
     const sent = draft.shown
     try {
       // Cloud: a tag list is configuration, so no location is resolved and
@@ -127,116 +138,123 @@ function TagsTab() {
   if (!item) return null
 
   return (
-    <div className="p-4 space-y-6 max-w-2xl mx-auto">
-      <TopBarSaveButton
-        saveSlot={saveSlot}
-        onClick={save}
-        disabled={!canSave}
-        isLoading={saving}
-      />
-      {tagTypes.length === 0 ? (
-        <div className="flex flex-col items-center gap-4">
-          <EmptyState
-            title={t('items.tags.empty.title')}
-            description={t('items.tags.empty.description')}
-          />
-          {canEditCatalog && (
-            <Button
-              variant="neutral-outline"
-              onClick={() => setNewTagTypeOpen(true)}
-            >
-              {t('items.tags.newTagType.button')}
-            </Button>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {sortRowsByName(tagTypes, language).map((tagType, index) => (
-            <TagTypeSection
-              key={tagType.id}
-              tagType={tagType}
-              // The first tag type has nothing above it: no line
-              lineAbove={index > 0}
-              shownIds={draft.shown}
-              onToggle={toggleTag}
-              onAddTag={canEditCatalog ? setAddTagDialog : undefined}
-              readOnly={!canEditCatalog}
-              saving={saving}
-            />
-          ))}
-          {draft.shown.length === 0 && (
+    // The lock reaches every part inside, also the portalled Save
+    <FormLockProvider lock={lock}>
+      <div className="p-4 space-y-6 max-w-2xl mx-auto">
+        <TopBarSaveButton
+          saveSlot={saveSlot}
+          onClick={save}
+          disabled={!canSave}
+          isLoading={saving}
+        />
+        {tagTypes.length === 0 ? (
+          <div className="flex flex-col items-center gap-4">
             <EmptyState
-              title={t('items.tags.assignEmpty.title')}
-              description={t('items.tags.assignEmpty.description')}
+              title={t('items.tags.empty.title')}
+              description={t('items.tags.empty.description')}
             />
-          )}
-        </div>
-      )}
-      <AddNameDialog
-        open={!!addTagDialog}
-        title={t('items.tags.newTag.dialogTitle')}
-        submitLabel={t('items.tags.newTag.submitLabel')}
-        name={newTagName}
-        placeholder={t('items.tags.newTag.placeholder')}
-        inputClassName="capitalize"
-        isPending={createTag.isPending}
-        onNameChange={setNewTagName}
-        onAdd={handleAddTag}
-        // Template names while typing; not for a household member (P.2)
-        templateSuggestions={
-          canEditCatalog
-            ? {
-                kind: 'tag',
-                names: newTagNames,
-                onNamesChange: setNewTagNames,
-              }
-            : undefined
-        }
-        onClose={() => {
-          setNewTagNames({})
-          setAddTagDialog(null)
-        }}
-      />
-      <AddNameDialog
-        open={newTagTypeOpen}
-        title={t('items.tags.newTagType.dialogTitle')}
-        submitLabel={t('common.add')}
-        name={newTagTypeName}
-        inputClassName="capitalize"
-        isPending={createTagType.isPending}
-        onNameChange={setNewTagTypeName}
-        templateSuggestions={
-          canEditCatalog
-            ? {
-                kind: 'tagType',
-                names: newTagTypeNames,
-                onNamesChange: setNewTagTypeNames,
-              }
-            : undefined
-        }
-        onAdd={async () => {
-          if (!newTagTypeName.trim()) return
-          try {
-            await createTagType.mutateAsync({
-              name: newTagTypeName.trim(),
-              // Stored under the app language (catalog names, plan task F.2)
-              names: namesForCreate(newTagTypeName, language, newTagTypeNames),
-            })
-          } catch (err) {
-            // The dialog stays open with the name, so the user can try again
-            showSaveError(err, { catalog: true })
-            return
+            {canEditCatalog && (
+              <Button
+                variant="neutral-outline"
+                onClick={() => setNewTagTypeOpen(true)}
+              >
+                {t('items.tags.newTagType.button')}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {sortRowsByName(tagTypes, language).map((tagType, index) => (
+              <TagTypeSection
+                key={tagType.id}
+                tagType={tagType}
+                // The first tag type has nothing above it: no line
+                lineAbove={index > 0}
+                shownIds={draft.shown}
+                onToggle={toggleTag}
+                onAddTag={canEditCatalog ? setAddTagDialog : undefined}
+                readOnly={!canEditCatalog}
+                saving={saving}
+              />
+            ))}
+            {draft.shown.length === 0 && (
+              <EmptyState
+                title={t('items.tags.assignEmpty.title')}
+                description={t('items.tags.assignEmpty.description')}
+              />
+            )}
+          </div>
+        )}
+        <AddNameDialog
+          open={!!addTagDialog}
+          title={t('items.tags.newTag.dialogTitle')}
+          submitLabel={t('items.tags.newTag.submitLabel')}
+          name={newTagName}
+          placeholder={t('items.tags.newTag.placeholder')}
+          inputClassName="capitalize"
+          isPending={createTag.isPending}
+          onNameChange={setNewTagName}
+          onAdd={handleAddTag}
+          // Template names while typing; not for a household member (P.2)
+          templateSuggestions={
+            canEditCatalog
+              ? {
+                  kind: 'tag',
+                  names: newTagNames,
+                  onNamesChange: setNewTagNames,
+                }
+              : undefined
           }
-          setNewTagTypeName('')
-          setNewTagTypeNames({})
-          setNewTagTypeOpen(false)
-        }}
-        onClose={() => {
-          setNewTagTypeName('')
-          setNewTagTypeNames({})
-          setNewTagTypeOpen(false)
-        }}
-      />
-    </div>
+          onClose={() => {
+            setNewTagNames({})
+            setAddTagDialog(null)
+          }}
+        />
+        <AddNameDialog
+          open={newTagTypeOpen}
+          title={t('items.tags.newTagType.dialogTitle')}
+          submitLabel={t('common.add')}
+          name={newTagTypeName}
+          inputClassName="capitalize"
+          isPending={createTagType.isPending}
+          onNameChange={setNewTagTypeName}
+          templateSuggestions={
+            canEditCatalog
+              ? {
+                  kind: 'tagType',
+                  names: newTagTypeNames,
+                  onNamesChange: setNewTagTypeNames,
+                }
+              : undefined
+          }
+          onAdd={async () => {
+            if (!newTagTypeName.trim()) return
+            try {
+              await createTagType.mutateAsync({
+                name: newTagTypeName.trim(),
+                // Stored under the app language (catalog names, plan task F.2)
+                names: namesForCreate(
+                  newTagTypeName,
+                  language,
+                  newTagTypeNames,
+                ),
+              })
+            } catch (err) {
+              // The dialog stays open with the name, so the user can try again
+              showSaveError(err, { catalog: true })
+              return
+            }
+            setNewTagTypeName('')
+            setNewTagTypeNames({})
+            setNewTagTypeOpen(false)
+          }}
+          onClose={() => {
+            setNewTagTypeName('')
+            setNewTagTypeNames({})
+            setNewTagTypeOpen(false)
+          }}
+        />
+      </div>
+    </FormLockProvider>
   )
 }

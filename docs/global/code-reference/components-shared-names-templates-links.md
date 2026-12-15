@@ -92,7 +92,7 @@ replaces that for a field outside the form (the location page passes its `save`)
 
 **`LinksField`** (`src/components/shared/LinksField/`, catalog templates plan PR L2; design
 `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 5.1) — the links of
-an item or a vendor. Props: `id` (the legend's id), `entity` (`'item' | 'vendor'`), `value`
+an item, a vendor or a cart. Props: `id` (the legend's id), `entity` (`'item' | 'vendor' | 'cart'`; a cart uses the vendor kinds, `hasVendorKinds`), `value`
 (`Link[]`), `onChange`, `readOnly?`, `className?`. It holds no state; the rules are pure
 functions in `lib/linkField.ts` (`linkRowError`, `linksHaveError`, `isOtherLink`,
 `sameLinks`, which compares the cleaned title since plan PR L2c, `linksForSave`,
@@ -113,8 +113,8 @@ functions in `lib/linkField.ts` (`linkRowError`, `linksHaveError`, `isOtherLink`
 | title length | `linkTitleLength` (cleaned, code points); a stored line break stays until the person edits the field (an `<input>` shows none) |
 | read only | row 1's text is `LinkTitleText` (`data-link-title`, `whitespace-pre-wrap`), and the address's `aria-describedby`; an item's kind is `linkLabel`, a vendor's is translated. Row 2 is `LinkAddress` (`data-link-address`, `break-all`; `links.opensNewTab`), so its name is "{url} (opens in a new tab)". An address that is not `https://` (hand-edited data) is plain text |
 
-Enter in an address submits the form around it. Used by `ItemForm` (the Info section) and
-`VendorInfoForm`. Stories `ItemEmpty`, `ItemTwoLinks`, `ItemCustomTitle`, `TitleNearLimit`,
+Enter in an address submits the form around it. Used by `ItemForm` (the Info section),
+`VendorInfoForm` and `CartDescriptionEditor`. Stories `ItemEmpty`, `ItemTwoLinks`, `ItemCustomTitle`, `TitleNearLimit`,
 `ItemWithErrors`, `VendorCustomBlank`, `VendorThreeKinds`, `VendorOtherLinks`, `ReadOnly`
 (with a Custom link); tests
 `LinksField.test.tsx`, `lib/linkField.test.ts`.

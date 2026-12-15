@@ -105,6 +105,8 @@ link can match something else.
 - A note saves on its own. The unsaved draft is guarded by `NoteDraftGuard`, not by the layout's
   guard.
 - On a shelf the tab is outside the type branches, so every shelf type has it.
+- On a vendor the cart descriptions of all locations come after all notes. Edit and Add show only when
+  `useCartsOfVendor().answer` is `'answered'`. Detail: the notes as-built doc, *Cart description*.
 
 ### The entity switcher in the title of a detail page
 

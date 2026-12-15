@@ -1,9 +1,10 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { OnboardingWelcome } from '@/components/onboarding/OnboardingWelcome'
 import { TemplateItemsBrowser } from '@/components/onboarding/TemplateItemsBrowser'
 import { TemplateOverview } from '@/components/onboarding/TemplateOverview'
 import { TemplateVendorsBrowser } from '@/components/onboarding/TemplateVendorsBrowser'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { TemplateStockBox } from '@/components/template/TemplateStockBox'
 import { useOnboardingSetup } from '@/hooks'
 import { useTemplateStockTarget } from '@/hooks/useAddFromTemplate'
@@ -33,6 +34,11 @@ function OnboardingPage() {
     new Set(),
   )
   const setupMutation = useOnboardingSetup()
+  // The form lock of the overview: from the press of Confirm until the
+  // import settles, every button and the stock box are off (design guide,
+  // *Patterns › Forms*, *While a save runs*). It starts on the press, not
+  // on `setupMutation.isPending`, which turns on one task late.
+  const lock = useFormLock()
   // The stock box (design 7.3.1): on by default in onboarding; it waits for
   // the cloud location list and never writes at the `'local'` sentinel
   const stockTarget = useTemplateStockTarget()
@@ -47,16 +53,28 @@ function OnboardingPage() {
     setCurrentStep(step)
   }
 
-  // Auto-navigate to pantry when import completes.
-  // Set onboarding-dismissed so the root redirect guard doesn't bounce us
-  // back to /onboarding before the invalidated queries finish refetching.
-  // Once the refetch resolves, isEmpty will be false and the guard stays idle.
-  useEffect(() => {
-    if (setupMutation.isSuccess) {
-      localStorage.setItem('onboarding-dismissed', 'true')
-      navigate({ to: '/', search: {} })
-    }
-  }, [setupMutation.isSuccess, navigate])
+  // A second press while the lock runs is refused. A failed import shows
+  // `setupMutation.isError` on the overview, so the refusal is caught here.
+  const confirm = () =>
+    lock
+      .run(async () => {
+        await setupMutation.mutateAsync({
+          itemKeys: [...selectedItemKeys],
+          vendorKeys: [...selectedVendorKeys],
+          stockAt:
+            stockOn && stockTarget.state === 'ready'
+              ? stockTarget.locationId
+              : undefined,
+        })
+        // Go to the pantry when the import completes, inside the lock.
+        // Set onboarding-dismissed so the root redirect guard doesn't bounce
+        // us back to /onboarding before the invalidated queries finish
+        // refetching. Once the refetch resolves, isEmpty will be false and
+        // the guard stays idle.
+        localStorage.setItem('onboarding-dismissed', 'true')
+        navigate({ to: '/', search: {} })
+      })
+      .catch(() => {})
 
   return (
     <div className="min-h-[100cqh]">
@@ -72,34 +90,29 @@ function OnboardingPage() {
         />
       )}
       {currentStep.type === 'template-overview' && (
-        <TemplateOverview
-          selectedItemCount={selectedItemKeys.size}
-          selectedVendorCount={selectedVendorKeys.size}
-          totalItemCount={template?.templateItems.length ?? 0}
-          totalVendorCount={template?.templateVendors.length ?? 0}
-          onEditItems={() => handleNavigate({ type: 'items-browser' })}
-          onEditVendors={() => handleNavigate({ type: 'vendors-browser' })}
-          onBack={() => handleNavigate({ type: 'welcome' })}
-          onConfirm={() => {
-            setupMutation.mutate({
-              itemKeys: [...selectedItemKeys],
-              vendorKeys: [...selectedVendorKeys],
-              stockAt:
-                stockOn && stockTarget.state === 'ready'
-                  ? stockTarget.locationId
-                  : undefined,
-            })
-          }}
-          confirmDisabled={stockTarget.state === 'waiting'}
-          isLoading={setupMutation.isPending}
-          error={setupMutation.isError ? (setupMutation.error as Error) : null}
-        >
-          <TemplateStockBox
-            target={stockTarget}
-            checked={stockOn}
-            onCheckedChange={setStockOn}
-          />
-        </TemplateOverview>
+        <FormLockProvider lock={lock}>
+          <TemplateOverview
+            selectedItemCount={selectedItemKeys.size}
+            selectedVendorCount={selectedVendorKeys.size}
+            totalItemCount={template?.templateItems.length ?? 0}
+            totalVendorCount={template?.templateVendors.length ?? 0}
+            onEditItems={() => handleNavigate({ type: 'items-browser' })}
+            onEditVendors={() => handleNavigate({ type: 'vendors-browser' })}
+            onBack={() => handleNavigate({ type: 'welcome' })}
+            onConfirm={confirm}
+            confirmDisabled={stockTarget.state === 'waiting'}
+            isLoading={lock.locked}
+            error={
+              setupMutation.isError ? (setupMutation.error as Error) : null
+            }
+          >
+            <TemplateStockBox
+              target={stockTarget}
+              checked={stockOn}
+              onCheckedChange={setStockOn}
+            />
+          </TemplateOverview>
+        </FormLockProvider>
       )}
       {currentStep.type === 'items-browser' && (
         <TemplateItemsBrowser

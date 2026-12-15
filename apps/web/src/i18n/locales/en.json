@@ -710,8 +710,16 @@
     "notes": {
       "heading": "Notes for {{name}}",
       "none": "No location has a note for <name>{{name}}</name> yet.",
+      "noneVendor": "No location has a note for <name>{{name}}</name> yet.",
       "noLocations": "Notes belong to locations. You can read the notes of the locations where you have a role.",
-      "loadError": "Could not load the note of {{location}}."
+      "loadError": "Could not load the note of {{location}}.",
+      "addCartDescription": "Add a description",
+      "addCartDescriptionFor": "Add a description of {{vendor}} at {{location}}",
+      "editCartDescription": "Edit the description of {{vendor}} at {{location}}",
+      "saveCartDescription": "Save the description of {{vendor}} at {{location}}",
+      "cancelCartDescription": "Cancel the description of {{vendor}} at {{location}}",
+      "cartLoadError": "Could not load the description of {{vendor}} at {{location}}.",
+      "linkAddressMissing": "Link {{n}} has a title but no address. Type the address, or remove the link."
     },
     "title": "Settings",
     "household": {
@@ -1691,6 +1699,8 @@
     "deletedToo": "Its notes are deleted too.",
     "count": "{{count}} / 1000",
     "tooLong": "At most 1000 characters. Please shorten it to save.",
+    "cartAbout": "{{vendor}} at {{location}}",
+    "cartAboutHeading": "About {{vendor}} at {{location}}",
     "about": {
       "heading": "About <name>{{name}}</name>",
       "showMore": "Show more",
@@ -1700,6 +1710,8 @@
     "unsavedTitle": "Unsaved note",
     "unsavedOne": "Your note at {{location}} is not saved. If you leave, it is lost.",
     "unsavedMany": "Your notes at {{locations}} are not saved. If you leave, they are lost.",
+    "unsavedChangesOne": "Your changes at {{location}} are not saved. If you leave, they are lost.",
+    "unsavedChangesMany": "Your changes at {{locations}} are not saved. If you leave, they are lost.",
     "unsavedJoin": ", "
   },
   "links": {

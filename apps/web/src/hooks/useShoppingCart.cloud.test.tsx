@@ -62,6 +62,13 @@ type ServerCart = {
   __typename: 'Cart'
   id: string
   lastPurchasedAt: string | null
+  description: string | null
+  links: {
+    __typename: 'Link'
+    url: string
+    kind: string | null
+    title: string | null
+  }[]
 }
 
 const cart = (
@@ -72,6 +79,8 @@ const cart = (
   __typename: 'Cart',
   id: cartIdFor(locationId, vendorId),
   lastPurchasedAt,
+  description: null,
+  links: [],
 })
 
 // THE FIXTURE IS THE TEST. The SAME vendor has a cart at BOTH locations, with
@@ -109,7 +118,7 @@ const vendorCartMock = (locationId: string) => ({
     const found = carts.find((c) => c.id === id)
     if (found) return { data: { vendorCart: found } }
     // The resolver CREATES a missing cart, so the fake must too.
-    const created = { __typename: 'Cart' as const, id, lastPurchasedAt: null }
+    const created = { ...cart(locationId, null), id }
     carts = [...carts, created]
     return { data: { vendorCart: created } }
   },
@@ -139,7 +148,7 @@ const bootstrapMock = (locationId: string) => ({
     for (const vendorId of [null, VENDOR_COSTCO]) {
       const id = cartIdFor(locationId, vendorId)
       if (!carts.some((c) => c.id === id)) {
-        carts = [...carts, { __typename: 'Cart', id, lastPurchasedAt: null }]
+        carts = [...carts, { ...cart(locationId, vendorId), id }]
       }
     }
     return {
@@ -161,14 +170,7 @@ const createVendorMock = (locationId: string) => ({
   maxUsageCount: Number.POSITIVE_INFINITY,
   result: (vars: Record<string, unknown>) => {
     const id = 'vendor-new'
-    carts = [
-      ...carts,
-      {
-        __typename: 'Cart',
-        id: cartIdFor(locationId, id),
-        lastPurchasedAt: null,
-      },
-    ]
+    carts = [...carts, cart(locationId, id)]
     return {
       data: {
         createVendor: {

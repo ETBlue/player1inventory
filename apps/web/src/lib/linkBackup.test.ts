@@ -151,4 +151,26 @@ describe('countDroppedBackupLinks', () => {
       }),
     ).toBe(3)
   })
+
+  it('counts the dropped links of carts, not those of the No vendor cart', () => {
+    expect(
+      countDroppedBackupLinks({
+        shoppingCarts: [
+          {
+            id: 'local:vendor-1',
+            links: [
+              // Dropped: not https://, and no kind
+              { url: 'http://x.example.com/', kind: 'website' },
+              { url: 'https://y.example.com/' },
+              { url: 'https://z.example.com/', kind: 'website' },
+            ],
+          },
+          // A No vendor cart never has links: they are ignored, not dropped
+          { id: 'local:no-vendor', links: [{ url: 'ftp://x' }] },
+          { id: 'no-vendor', links: [{ url: 'ftp://x' }] },
+          { id: 'local:vendor-2' },
+        ],
+      }),
+    ).toBe(2)
+  })
 })

@@ -2,6 +2,12 @@ query VendorCart($vendorId: ID, $locationId: ID!) {
   vendorCart(vendorId: $vendorId, locationId: $locationId) {
     id
     lastPurchasedAt
+    description
+    links {
+      url
+      kind
+      title
+    }
   }
 }
 
@@ -9,6 +15,12 @@ query AllCarts {
   allCarts {
     id
     lastPurchasedAt
+    description
+    links {
+      url
+      kind
+      title
+    }
   }
 }
 
@@ -98,5 +110,31 @@ mutation BootstrapCarts($locationId: ID!) {
   bootstrapCarts(locationId: $locationId) {
     id
     lastPurchasedAt
+  }
+}
+
+# The branch of one vendor's cart at one location: its description and links
+# (cart description design, section 5.3). Absent `description` keeps, blank
+# clears; absent or null `links` keeps, `[]` clears.
+mutation SetCartDescription(
+  $locationId: ID!
+  $vendorId: ID!
+  $description: String
+  $links: [LinkInput!]
+) {
+  setCartDescription(
+    locationId: $locationId
+    vendorId: $vendorId
+    description: $description
+    links: $links
+  ) {
+    id
+    lastPurchasedAt
+    description
+    links {
+      url
+      kind
+      title
+    }
   }
 }

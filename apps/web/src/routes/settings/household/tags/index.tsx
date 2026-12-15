@@ -30,6 +30,7 @@ import { toast } from 'sonner'
 import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { EditTagTypeDialog } from '@/components/tag/EditTagTypeDialog'
@@ -458,6 +459,10 @@ export function TagSettings() {
     null,
   )
   const [addTagFooter, setAddTagFooter] = useState<HTMLElement | null>(null)
+  // One lock for each of the two dialogs: it goes around the `Dialog`, so
+  // Escape, the close button and Cancel lock with the fields
+  const newTagTypeLock = useFormLock()
+  const addTagLock = useFormLock()
   const [editTagType, setEditTagType] = useState<TagType | null>(null)
 
   // Drag and drop state
@@ -644,107 +649,121 @@ export function TagSettings() {
         </div>
       </div>
       {/* New Tag Type Dialog */}
-      <Dialog open={newTagTypeDialog} onOpenChange={setNewTagTypeDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('settings.tags.newTagType')}</DialogTitle>
-          </DialogHeader>
-          <DialogMain>
-            <TagTypeInfoForm
-              // Template names while typing; not for a household member (P.2)
-              templateSuggestions={canEditCatalog}
-              onSave={(data) => {
-                // `data` is `{ name, names, color }`. The map comes from the
-                // field, so the typed name is stored under the app language
-                // (catalog names task F.2, owner decision 2026-12-01), not
-                // guessed from the text.
-                createTagType.mutate(data, {
-                  onSuccess: () => setNewTagTypeDialog(false),
-                  // The dialog stays open with the name. Before, a failed
-                  // save showed nothing.
-                  onError: (err) => showSaveError(err),
-                })
-              }}
-              isPending={createTagType.isPending}
-              // Save goes into the footer, after Cancel (design guide,
-              // *Components › Dialog*)
-              footerSlot={newTagTypeFooter}
-            />
-          </DialogMain>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="neutral-outline"
-              onClick={() => setNewTagTypeDialog(false)}
-            >
-              {t('common.cancel')}
-            </Button>
-            <div ref={setNewTagTypeFooter} className="contents" />
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Add Tag Dialog — uses TagInfoForm with typeReadonly so type is pre-set */}
-      <Dialog
-        open={!!addTagDialog}
-        onOpenChange={(open) => {
-          if (!open) setAddTagDialog(null)
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('settings.tags.tag.addTitle')}</DialogTitle>
-          </DialogHeader>
-          <DialogMain>
-            {addTagDialog && (
-              <TagInfoForm
-                key={addTagDialog}
-                tag={{ id: '', name: '', typeId: addTagDialog }}
-                tagTypes={tagTypes}
-                parentOptions={tagsWithDepth.filter(
-                  (t) => t.typeId === addTagDialog,
-                )}
-                typeReadonly={true}
-                fold={false}
+      <FormLockProvider lock={newTagTypeLock}>
+        <Dialog open={newTagTypeDialog} onOpenChange={setNewTagTypeDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('settings.tags.newTagType')}</DialogTitle>
+            </DialogHeader>
+            <DialogMain>
+              <TagTypeInfoForm
                 // Template names while typing; not for a household member (P.2)
                 templateSuggestions={canEditCatalog}
-                // The dialog closes only once the tag is saved. Before, it
-                // closed at once and a failed save lost the name with no
-                // message. The error is passed on so `TagInfoForm` marks the
-                // edit as unsaved again; the form catches it.
-                onSave={(data) =>
-                  createTag
-                    // `data` holds the name, the map (stored under the app
-                    // language, catalog names F.2), the type and the parent
-                    .mutateAsync(data)
-                    .then(
-                      () => setAddTagDialog(null),
-                      (err: unknown) => {
-                        showSaveError(err)
-                        throw err
-                      },
-                    )
-                }
-                isPending={createTag.isPending}
+                onSave={(data) => {
+                  // `data` is `{ name, names, color }`. The map comes from the
+                  // field, so the typed name is stored under the app language
+                  // (catalog names task F.2, owner decision 2026-12-01), not
+                  // guessed from the text.
+                  // The dialog stays open with the name when it fails. The form
+                  // closes it (`onSaved`) after the whole save worked.
+                  return createTagType.mutateAsync(data).then(
+                    () => {},
+                    // The dialog stays open with the name. Before, a failed
+                    // save showed nothing.
+                    (err: unknown) => {
+                      showSaveError(err)
+                      throw err
+                    },
+                  )
+                }}
+                onSaved={() => setNewTagTypeDialog(false)}
+                lock={newTagTypeLock}
+                isPending={createTagType.isPending}
                 // Save goes into the footer, after Cancel (design guide,
-                // *Components › Dialog*). Until 2026-12-09 it was a
-                // full-width Save in the form, with no Cancel
-                footerSlot={addTagFooter}
+                // *Components › Dialog*)
+                footerSlot={newTagTypeFooter}
               />
-            )}
-          </DialogMain>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="neutral-outline"
-              onClick={() => setAddTagDialog(null)}
-            >
-              {t('common.cancel')}
-            </Button>
-            <div ref={setAddTagFooter} className="contents" />
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </DialogMain>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="neutral-outline"
+                onClick={() => setNewTagTypeDialog(false)}
+              >
+                {t('common.cancel')}
+              </Button>
+              <div ref={setNewTagTypeFooter} className="contents" />
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </FormLockProvider>
+
+      {/* Add Tag Dialog — uses TagInfoForm with typeReadonly so type is pre-set */}
+      <FormLockProvider lock={addTagLock}>
+        <Dialog
+          open={!!addTagDialog}
+          onOpenChange={(open) => {
+            if (!open) setAddTagDialog(null)
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('settings.tags.tag.addTitle')}</DialogTitle>
+            </DialogHeader>
+            <DialogMain>
+              {addTagDialog && (
+                <TagInfoForm
+                  key={addTagDialog}
+                  tag={{ id: '', name: '', typeId: addTagDialog }}
+                  tagTypes={tagTypes}
+                  parentOptions={tagsWithDepth.filter(
+                    (t) => t.typeId === addTagDialog,
+                  )}
+                  typeReadonly={true}
+                  lock={addTagLock}
+                  fold={false}
+                  // Template names while typing; not for a household member (P.2)
+                  templateSuggestions={canEditCatalog}
+                  // The dialog closes only once the tag is saved. Before, it
+                  // closed at once and a failed save lost the name with no
+                  // message. The error is passed on so `TagInfoForm` marks the
+                  // edit as unsaved again; the form catches it.
+                  onSave={(data) =>
+                    createTag
+                      // `data` holds the name, the map (stored under the app
+                      // language, catalog names F.2), the type and the parent
+                      .mutateAsync(data)
+                      .then(
+                        () => {},
+                        (err: unknown) => {
+                          showSaveError(err)
+                          throw err
+                        },
+                      )
+                  }
+                  // Closes after the whole save worked (the picked name too)
+                  onSaved={() => setAddTagDialog(null)}
+                  isPending={createTag.isPending}
+                  // Save goes into the footer, after Cancel (design guide,
+                  // *Components › Dialog*). Until 2026-12-09 it was a
+                  // full-width Save in the form, with no Cancel
+                  footerSlot={addTagFooter}
+                />
+              )}
+            </DialogMain>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="neutral-outline"
+                onClick={() => setAddTagDialog(null)}
+              >
+                {t('common.cancel')}
+              </Button>
+              <div ref={setAddTagFooter} className="contents" />
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </FormLockProvider>
 
       {/* Edit TagType Dialog */}
       <EditTagTypeDialog

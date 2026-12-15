@@ -13,7 +13,9 @@ Save (the submit button) is **disabled** while any of these is true:
 |------|-----|
 | A field has an error | The error shows next to the field, so the user sees what to fix. Save waits until it is fixed. |
 | Nothing changed (edit forms only) | There is nothing to save. A create form has no "unchanged" state. |
-| A save is running | The button shows a spinner. A second press cannot send a second save. |
+| A save is running | The button shows a spinner. A second press cannot send a second save. The whole form locks: [While a save runs](#while-a-save-runs). |
+
+`lock` is the form's lock ([While a save runs](#while-a-save-runs)).
 
 Show the field error as text under the field (the `error` prop of `Input`), not
 as a toast. A toast is for a save that the server or the database refused.
@@ -21,12 +23,72 @@ as a toast. A toast is for a save that the server or the database refused.
 ```tsx
 <Button
   type="submit"
-  disabled={!!nameError || !isDirty || isPending}
-  isLoading={isPending}
+  disabled={!!nameError || !isDirty || lock.locked}
+  isLoading={lock.locked}
 >
   {t('common.save')}
 </Button>
 ```
+
+## While a save runs
+
+**When the person presses Save, the form locks until the save is done.**
+Nothing typed during a save is lost, or marked as saved when it was not.
+(Owner rule 2026-12-15.)
+
+| Moment | What the person sees |
+|---|---|
+| Save is pressed (or Enter, or Ctrl+Enter / ⌘+Enter) | The form locks at once, in the same frame. Save shows its spinner |
+| While the save waits | Text fields (one-line and text areas) are **read only and dimmed**. The cursor and the focus stay where they were. Buttons, switches, select menus, dropdown menus, checkboxes, radio buttons and pressable badges are **disabled**. Cancel, the dialog's ✕, Escape and a click outside a dialog do nothing |
+| A good save | A dialog closes. A page shows the saved values and unlocks (Save is off again: nothing changed) |
+| A refused save | The form unlocks. The text stays as typed. The usual error toast shows. If the focus fell to the page body (a disabled button lost it), it goes back to the element that had it when Save was pressed (usually Save itself) |
+| Local mode | The same rule. The lock is only short |
+
+- **A text field is read only, not disabled.** A disabled field loses the
+  focus. After a refused save the person would have to find the field again.
+  A screen reader says "read only" for it (the native `readonly` attribute).
+- **Dimmed never touches the text.** The read-only text must still pass WCAG AA
+  contrast. So the text keeps its colour and no opacity. Only the field's
+  surface and border change: the surface from `bg-background-surface` to
+  `bg-background-base` (the page background), the border from
+  `border-accessory` to `border-accessory-muted`.
+- **The lock covers only the form that saves.** The sidebar, the top bar's Back
+  and the page tabs still work.
+- **Only forms with a Save button lock.** A list that saves on each press has no
+  Save, and no lock.
+- **The unsaved changes dialog is inside the page's lock.** Its Save, Discard
+  and Cancel lock too ([The unsaved changes dialog](#the-unsaved-changes-dialog)).
+- **The lock starts on the press, never on `mutation.isPending`.** `isPending`
+  turns on one task late, so for a few milliseconds Save looked done.
+
+In code, the form owns one lock (`apps/web/src/components/shared/FormLock`).
+The shared parts (`Input`, `DescriptionField`, `Button`, `Switch`, `Checkbox`,
+`RadioGroup`, `Select`, the dialogs and their ✕) read it from the provider, also
+inside a portal:
+
+```tsx
+const lock = useFormLock()
+
+const save = () =>
+  lock.run(async () => {
+    await mutation.mutateAsync(values)
+    onClose() // the work after a good save goes INSIDE run
+  })
+
+// For a dialog, the provider goes AROUND <Dialog>
+<FormLockProvider lock={lock}>
+  <form onSubmit={(e) => { e.preventDefault(); save().catch(showSaveError) }}>
+    …the fields…
+    <Button type="submit" disabled={!isDirty || lock.locked} isLoading={lock.locked}>
+      {t('common.save')}
+    </Button>
+  </form>
+</FormLockProvider>
+```
+
+A second press while the form is locked runs nothing: `lock.run` answers
+`undefined` at once. A refused save passes its error through, so the form shows
+its error toast as before.
 
 ## Enter submits the form
 
@@ -42,7 +104,8 @@ button. (Owner request 2026-12-10.)
 - **A submit does exactly what a press on the main button does.** It runs the
   same save, and it follows [When Save can be pressed](#when-save-can-be-pressed):
   while Save is off (nothing changed, a field has an error, over 1000
-  characters, a save is running), the key does nothing.
+  characters, a save is running), the key does nothing. A second Enter during
+  a save runs no second save ([While a save runs](#while-a-save-runs)).
 - **A key pressed while an input method composes belongs to the input
   method.** The Enter that picks Zhuyin or Pinyin characters never submits
   ([A key during an input method composition](/accessibility/keyboard-navigation/#a-key-during-an-input-method-composition)).
@@ -100,7 +163,8 @@ page), the app asks first. The dialog has three buttons, in this order:
 - **Save runs the same save as the page's own Save button.** It goes where the
   user pressed, not to the place the page's own Save goes after a save.
 - **While the save runs**, Save shows a spinner, every button is disabled, and the
-  dialog stays open.
+  dialog stays open: the dialog is inside the page's lock
+  ([While a save runs](#while-a-save-runs)).
 - **If the save fails**, the usual error toast shows and the dialog stays open. The
   user can try again, Discard, or Cancel.
 - **If the save needs to ask something first** (the item page's converted amounts
@@ -124,7 +188,7 @@ renamed a location in a dialog.)
 | Not in row 1 | list controls such as Sort by. They go in row 2: [Sort by in the second row](/patterns/list-toolbars/#sort-by-in-the-second-row). The tabs of a detail page also go in row 2: [Detail Page Top Bar](/patterns/detail-page-top-bar/) |
 | Order | Save is the last action of row 1. Only a settings button comes after it: [The settings button is always the right-most control](/patterns/list-toolbars/#the-settings-button-is-always-the-right-most-control). Tabs are never in row 1: they are row 2 ([Detail Page Top Bar](/patterns/detail-page-top-bar/)). Until 2026-12-07 the settings detail pages had their tab links in row 1, after Save |
 | Look | the filled primary button, a `Check` icon. On a phone the icon only, named "Save"; from `lg` up the icon and the text ([Top bar actions on a phone](/components/button/#top-bar-actions-on-a-phone)) |
-| Off (disabled) | the rule of [When Save can be pressed](#when-save-can-be-pressed): nothing changed, a field has an error, or a save runs (then it spins). "Nothing changed" compares what would be SAVED: a name is trimmed first, so typing a space after it is no change |
+| Off (disabled) | the rule of [When Save can be pressed](#when-save-can-be-pressed): nothing changed, a field has an error, or a save runs (then it spins, and the form locks: [While a save runs](#while-a-save-runs)). "Nothing changed" compares what would be SAVED: a name is trimmed first, so typing a space after it is no change |
 | Enter | Enter in a one-line field saves, the same as Save. In the Description, Ctrl+Enter or ⌘+Enter saves ([Enter submits the form](#enter-submits-the-form)) |
 | No right to change | no Save. Every field shows read only, the empty ones too ([Read only, never hidden](/patterns/permissions/#read-only-never-hidden)). Until 2026-12-09 the location page showed no field, only the name in the title |
 | After a Save | the page stays, and Save is off again until the next change |

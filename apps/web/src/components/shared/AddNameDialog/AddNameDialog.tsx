@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
   useNameTemplateFill,
@@ -53,7 +54,14 @@ interface AddNameDialogProps {
   inputClassName?: string
   isPending?: boolean
   onNameChange: (name: string) => void
-  onAdd: () => void
+  /**
+   * Creates the row. Return the promise of the create, and close the
+   * dialog inside it after a good create: the dialog is locked until it
+   * settles (design guide, *Patterns › Forms*, *While a save runs*). It must
+   * not reject: catch a refusal and show the toast, the dialog stays open
+   * with the name.
+   */
+  onAdd: () => unknown
   onClose: () => void
   /**
    * The template list under the name. Pass it only when
@@ -78,6 +86,15 @@ export function AddNameDialog({
 }: AddNameDialogProps) {
   const { t } = useTranslation()
   const language = useAppLanguage()
+  // The form lock: from the press of Add until the create settles, the
+  // name is read only, Cancel, the close button and Escape do nothing
+  const lock = useFormLock()
+  // A second press or Enter while the lock runs is refused
+  const add = () => {
+    void lock.run(async () => {
+      await onAdd()
+    })
+  }
   const nameError = !name.trim() ? t('validation.required') : undefined
   // A template was picked: the field edits the caller's whole map, with the
   // fold on (T12, T23). Before a pick: the typed text under the app
@@ -107,51 +124,53 @@ export function AddNameDialog({
       picked ? setNames(next) : onNameChange(nameFieldText(next, language)),
     onPick: templateSuggestions ? fill.onPick : undefined,
     // Enter adds, unless it picks a highlighted row
-    onKeyDown: (e) => e.key === 'Enter' && !nameError && !isPending && onAdd(),
+    onKeyDown: (e) => e.key === 'Enter' && !nameError && !isPending && add(),
   })
 
   return (
-    <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <DialogMain>
-          {/* One field in the app language, no fold (catalog names, plan
+    <FormLockProvider lock={lock}>
+      <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+          <DialogMain>
+            {/* One field in the app language, no fold (catalog names, plan
               task F.2; decision D3). The dialog keeps a plain string, so a
               location dialog works the same. A catalog caller turns the text
               into a map with `namesFromField(name, language)`, so the name
               is stored under the app language. After a template pick the
               fold turns on and the caller creates with the whole map
               (template fill form, task F.7). */}
-          <LocalizedNameField
-            id="entityName"
-            label={t('common.nameLabel')}
-            value={names}
-            fold={picked}
-            foldOpen={fill.foldOpen}
-            onFoldOpenChange={fill.onFoldOpenChange}
-            autoFocus
-            placeholder={placeholder}
-            inputClassName={inputClassName}
-            error={nameError}
-            // `onChange`, Enter to add, the combobox props and the list
-            {...nameSuggestions}
-          />
-        </DialogMain>
-        <DialogFooter>
-          <Button variant="neutral-outline" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            onClick={onAdd}
-            disabled={!!nameError || !!isPending}
-            isLoading={!!isPending}
-          >
-            {submitLabel}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            <LocalizedNameField
+              id="entityName"
+              label={t('common.nameLabel')}
+              value={names}
+              fold={picked}
+              foldOpen={fill.foldOpen}
+              onFoldOpenChange={fill.onFoldOpenChange}
+              autoFocus
+              placeholder={placeholder}
+              inputClassName={inputClassName}
+              error={nameError}
+              // `onChange`, Enter to add, the combobox props and the list
+              {...nameSuggestions}
+            />
+          </DialogMain>
+          <DialogFooter>
+            <Button variant="neutral-outline" onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              onClick={add}
+              disabled={!!nameError || !!isPending || lock.locked}
+              isLoading={!!isPending || lock.locked}
+            >
+              {submitLabel}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </FormLockProvider>
   )
 }

@@ -46,6 +46,14 @@ ps -o command -p <pid>    # the path names the worktree
   `e2e/playwright.config.ts`). Without it the socket goes to the dev server on `4000`, and the
   live-update specs fail as if the code were broken.
 
+### The Mac slept during the run
+
+- The signs: many tests of one project fail at the same time with connection errors, and the run
+  has a long gap with no output. Look for Sleep and Wake in that time: `pmset -g log`.
+- Start a long gate with `caffeinate -i`, for example `caffeinate -i pnpm gate:e2e:all`.
+- Seen on 2026-12-14 (release #654): 17 `cloud-neon` failures. The same commit passed all 50
+  without sleep.
+
 ## A filtered run starts only the servers that project needs
 
 | Command | Servers |
@@ -345,6 +353,13 @@ Full text: `e2e-page-objects-lint.md`.
   `click({ force: true })`.
 - Settings pages have no location switcher. Check it after `goto('/')`.
 - A task that adds a sidebar link updates the list in `settings-global-pages.spec.ts`.
+
+### A new built-in template item can break `location-switcher.spec.ts`
+
+- **A PR that adds built-in template items must also run `location-switcher.spec.ts`.** Its option
+  locators match by name, and the same list offers the template items.
+- #643 added "Plain Yogurt", so `/yogurt/i` matched two options. `/oats/i` and `/oat milk/i` can
+  break in the same way.
 
 ### An empty Pantry has two "Add item" buttons
 

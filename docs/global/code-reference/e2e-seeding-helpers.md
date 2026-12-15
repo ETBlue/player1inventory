@@ -142,7 +142,7 @@ run end to end, in either project:
 
 | File | What it covers | Projects |
 |---|---|---|
-| `settings/import-strategies.spec.ts` | `clear` and `replace` through `ImportCard`'s conflict dialog. 2 tests. `clear` is the only strategy that calls `clearAllData` (cloud) or the eleven `db.<table>.clear()` calls (local) | `local` **and** `cloud` |
+| `settings/import-strategies.spec.ts` | `clear` and `replace` through `ImportCard`'s conflict dialog. 3 tests. `clear` is the only strategy that calls `clearAllData` (cloud) or the eleven `db.<table>.clear()` calls (local). The third test runs in `cloud` only: `replace` brings back a cart's description and links, and a cart row with no such keys keeps the stored ones | `local` **and** `cloud` |
 | `settings/data-mode-migration.spec.ts` | `clear` through `DataModeCard`'s switch-to-cloud flow — no file, no conflict. 1 test, no page in `local` could ever run it | `cloud` only (also in `local`'s `testIgnore`) |
 
 Files 23, 24 and 25 arrived on 2026-10-12 with issue #323. All three already ran in `local`

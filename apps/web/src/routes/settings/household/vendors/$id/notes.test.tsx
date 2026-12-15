@@ -48,6 +48,7 @@ describe('vendor Notes tab', APP_TEST_TIMEOUT, () => {
       db.vendors.clear(),
       db.locations.clear(),
       db.locationNotes.clear(),
+      db.shoppingCarts.clear(),
     ])
     await ensureDefaultLocationRow()
     sessionStorage.clear()
@@ -252,6 +253,67 @@ describe('vendor Notes tab', APP_TEST_TIMEOUT, () => {
       expect(
         screen.queryByRole('alertdialog', { name: 'Unsaved changes' }),
       ).toBeNull()
+    })
+
+    it('user is asked before a tab click drops an unsaved vendor description', async () => {
+      // Given a description being written for this vendor at My Home
+      const vendor = await createVendor('Costco')
+      const router = renderAt(`/settings/household/vendors/${vendor.id}/notes`)
+      const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole(
+          'button',
+          { name: 'Add a description of Costco at My Home' },
+          APP_LOAD_WAIT,
+        ),
+      )
+      await user.type(screen.getByLabelText('Description'), 'Park on level 2')
+
+      // When the user clicks the Items tab
+      await user.click(
+        within(await tabRow()).getByRole('link', { name: 'Items' }),
+      )
+
+      // Then the dialog asks first, and Cancel keeps the draft
+      const dialog = await screen.findByRole('alertdialog', {
+        name: 'Unsaved changes',
+      })
+      expect(dialog).toHaveTextContent(
+        'Your changes at My Home are not saved. If you leave, they are lost.',
+      )
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      expect(router.state.location.pathname).toBe(
+        `/settings/household/vendors/${vendor.id}/notes`,
+      )
+      expect(screen.getByLabelText('Description')).toHaveValue(
+        'Park on level 2',
+      )
+    })
+
+    it('user with an unsaved note and an unsaved description is told about changes', async () => {
+      // Given both drafts at My Home
+      const vendor = await createVendor('Costco')
+      const { user, field } = await openEditor(vendor.id)
+      await user.type(field, 'Bring the big bag')
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Add a description of Costco at My Home',
+        }),
+      )
+      await user.type(screen.getByLabelText('Description'), 'Park on level 2')
+
+      // When the user clicks the Items tab
+      await user.click(
+        within(await tabRow()).getByRole('link', { name: 'Items' }),
+      )
+
+      // Then the dialog does not speak of a note only, and names My Home once
+      expect(
+        await screen.findByRole('alertdialog', { name: 'Unsaved changes' }),
+      ).toHaveTextContent(
+        'Your changes at My Home are not saved. If you leave, they are lost.',
+      )
     })
 
     it('user is not asked after saving the note', async () => {

@@ -1,6 +1,6 @@
 # Bug: the Shopping page capitalizes vendor names
 
-Date: 2026-12-14. Status: fixed, branch `fix/vendor-cart-card-name-casing`.
+Date: 2026-12-14. Status: fixed (#647), deployed in release #654 (merge `a954b0267`, 2026-12-14).
 
 ## Bug description
 

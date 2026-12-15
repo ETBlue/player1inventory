@@ -15,6 +15,7 @@ import {
   descriptionTooLong,
 } from '@/components/shared/DescriptionField'
 import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
@@ -153,6 +154,9 @@ function LocationPageFrame({
   const { t } = useTranslation()
   const { goBack } = useAppNavigation('/settings/household/locations')
   const updateLocation = useUpdateLocation()
+  // The form lock around the two fields and Save, not Back or the switcher
+  // (design guide, *Patterns › Forms*, *While a save runs*)
+  const lock = useFormLock()
   // What the person typed; `null` while they have not typed.
   const [draft, setDraft] = useState<string | null>(null)
   // The name just saved, until the stored name shows it. The list is read
@@ -189,10 +193,15 @@ function LocationPageFrame({
     isDirty &&
     !nameError &&
     !descriptionTooLong(descriptionValue) &&
-    !updateLocation.isPending
+    !updateLocation.isPending &&
+    !lock.locked
 
   const save = async (): Promise<boolean> => {
     if (!canSave) return false
+    return (await lock.run(write)) ?? false
+  }
+
+  const write = async (): Promise<boolean> => {
     try {
       await updateLocation.mutateAsync({
         id: locationId,
@@ -280,11 +289,13 @@ function LocationPageFrame({
           )}
         </h1>
         {editable && (
-          <TopBarSaveButton
-            onClick={save}
-            disabled={!canSave}
-            isLoading={updateLocation.isPending}
-          />
+          <FormLockProvider lock={lock}>
+            <TopBarSaveButton
+              onClick={save}
+              disabled={!canSave}
+              isLoading={lock.locked}
+            />
+          </FormLockProvider>
         )}
       </Toolbar>
 
@@ -293,50 +304,52 @@ function LocationPageFrame({
             the empty Description too (design guide, *Patterns › Permissions
             and read-only*, *Read only, never hidden*). Nothing shows until
             the name is known. */}
-        {editable ? (
-          <LocationNameField
-            id={`location-name-${locationId}`}
-            value={value}
-            onChange={setDraft}
-            onSubmit={save}
-            error={nameError}
-          />
-        ) : (
-          showFields &&
-          baseName !== undefined && (
+        <FormLockProvider lock={lock}>
+          {editable ? (
             <LocationNameField
               id={`location-name-${locationId}`}
-              value={baseName}
-              onChange={() => {}}
-              onSubmit={() => {}}
-              readOnly
+              value={value}
+              onChange={setDraft}
+              onSubmit={save}
+              error={nameError}
             />
-          )
-        )}
-        {editable ? (
-          <DescriptionField
-            id={`location-description-${locationId}`}
-            // -mt-4: the name field above ends with its own 16 px padding
-            className="-mt-4 px-4"
-            value={descriptionValue}
-            onChange={setDescriptionDraft}
-            // The field is outside the name's form, so Ctrl+Enter or
-            // ⌘+Enter runs the top bar's Save itself. `save` does nothing
-            // while Save is off (`canSave`)
-            onSubmitShortcut={() => void save()}
-          />
-        ) : (
-          showFields &&
-          baseName !== undefined && (
+          ) : (
+            showFields &&
+            baseName !== undefined && (
+              <LocationNameField
+                id={`location-name-${locationId}`}
+                value={baseName}
+                onChange={() => {}}
+                onSubmit={() => {}}
+                readOnly
+              />
+            )
+          )}
+          {editable ? (
             <DescriptionField
               id={`location-description-${locationId}`}
+              // -mt-4: the name field above ends with its own 16 px padding
               className="-mt-4 px-4"
-              value={baseDescription}
-              onChange={() => {}}
-              readOnly
+              value={descriptionValue}
+              onChange={setDescriptionDraft}
+              // The field is outside the name's form, so Ctrl+Enter or
+              // ⌘+Enter runs the top bar's Save itself. `save` does nothing
+              // while Save is off (`canSave`)
+              onSubmitShortcut={() => void save()}
             />
-          )
-        )}
+          ) : (
+            showFields &&
+            baseName !== undefined && (
+              <DescriptionField
+                id={`location-description-${locationId}`}
+                className="-mt-4 px-4"
+                value={baseDescription}
+                onChange={() => {}}
+                readOnly
+              />
+            )
+          )}
+        </FormLockProvider>
         {children}
       </div>
 
@@ -617,7 +630,6 @@ function AddPersonSection({
   const { t } = useTranslation()
   const members = useHouseholdMembers()
   const [open, setOpen] = useState(false)
-  const [adding, setAdding] = useState(false)
   if (members.isError) {
     return (
       <div className="flex flex-wrap items-center gap-2 px-4 py-2">
@@ -636,15 +648,13 @@ function AddPersonSection({
     .filter((m) => !listed.has(m.userId))
     .map((m) => ({ userId: m.userId, displayName: m.displayName }))
 
+  // The dialog locks until this settles. It does not reject.
   const handleAdd = async (userId: string, role: LocationRole) => {
-    setAdding(true)
     try {
       await onAdd(locationId, userId, role)
       setOpen(false)
     } catch (err) {
       showSaveError(err, errorText)
-    } finally {
-      setAdding(false)
     }
   }
 
@@ -666,7 +676,6 @@ function AddPersonSection({
         <AddLocationPersonDialog
           candidates={candidates}
           roles={roles}
-          isPending={adding}
           onAdd={handleAdd}
           onClose={() => setOpen(false)}
         />

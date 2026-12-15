@@ -544,8 +544,8 @@ describe('partitionPayload', () => {
     expect(toCreate.itemStocks).toHaveLength(0)
     expect((toUpsert.itemStocks as Array<{ id: string }>).map((s) => s.id)) //
       .toEqual(['stock-1', 'stock-2'])
-    // And locations go to the CREATE pass, never the upsert pass: the carts
-    // and logs that name them are sent on that same pass
+    // And locations go to the CREATE pass, never the upsert pass: the logs
+    // that name them are sent on that same pass, and the carts after it
     expect(toCreate.locations).toHaveLength(1)
     expect(toUpsert.locations).toHaveLength(0)
   })
@@ -2617,8 +2617,10 @@ describe('importCloudData — locations and stock upload in dependency order', (
     expect(order).not.toContain('BulkUpsertLocations')
     expect(order).toContain('BulkUpsertItemStocks')
     expect(order).not.toContain('BulkCreateItemStocks')
+    expect(order).toContain('BulkUpsertShoppingCarts')
+    expect(order).not.toContain('BulkCreateShoppingCarts')
     expect(order.indexOf('BulkCreateLocations')).toBeLessThan(
-      order.indexOf('BulkCreateShoppingCarts'),
+      order.indexOf('BulkUpsertShoppingCarts'),
     )
     expect(order.indexOf('BulkUpsertItemStocks')).toBeGreaterThan(
       order.indexOf('BulkUpsertItems'),
@@ -2686,7 +2688,7 @@ describe('importCloudData — locations and stock upload in dependency order', (
     expect(order).not.toContain('BulkUpsertItemStocks')
     // And every other entity still is
     expect(order).toContain('BulkCreateItems')
-    expect(order).toContain('BulkCreateShoppingCarts')
+    expect(order).toContain('BulkUpsertShoppingCarts')
   })
 
   // Bug 2026-10-31 (`docs/global/bugs/2026-10-31-bug-cloud-copy-aborted-on-pantry.md`):

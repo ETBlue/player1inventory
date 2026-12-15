@@ -12,6 +12,7 @@ import {
   StockNumberRow,
 } from '@/components/item/StockNumberGrid'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { SectionHeading } from '@/components/shared/SectionHeading'
 import {
   AlertDialog,
@@ -213,7 +214,12 @@ export function BulkEditDialog({
       confirmCancelRef.current?.focus()
     previousStep.current = step
   }, [step])
-  const [isSaving, setIsSaving] = useState(false)
+  // The form lock (design guide, *Patterns › Forms*, *While a save runs*).
+  // From the press of Apply until the save settles, every field is read
+  // only, every button is off, and Escape, the close buttons and a click
+  // outside do nothing. The provider wraps the dialog and its steps.
+  const lock = useFormLock()
+  const locked = lock.locked
   // A failed save: `tooLarge` when it was refused for its size (review M1)
   const [saveError, setSaveError] = useState<'failed' | 'tooLarge' | null>(null)
 
@@ -400,7 +406,7 @@ export function BulkEditDialog({
   // `count === 0`: a live update can leave no picked item (main session
   // review L2 of tasks B.7 and B.8)
   const updateOff =
-    count === 0 || !hasChanges || hasErrors || !readsReady || isSaving
+    count === 0 || !hasChanges || hasErrors || !readsReady || locked
 
   function handleUpdate() {
     if (updateOff || !access.recipes || !access.stocksByItem) return
@@ -480,10 +486,11 @@ export function BulkEditDialog({
     (s) => s.blocked,
   )
 
-  async function handleApply() {
+  // A second press while the lock runs is refused. A failure is caught
+  // here, so the run never rejects.
+  function handleApply() {
     if (!pending) return
-    setIsSaving(true)
-    setSaveError(null)
+    const current = pending
     const input = bulkInput({
       itemIds: pending.items.map((item) => item.id),
       changes: pending.changes,
@@ -500,16 +507,18 @@ export function BulkEditDialog({
           : undefined,
       recipeUpdates: pending.recipeUpdates,
     })
-    try {
-      await onSave(input)
-      // The caller closes the dialog and ends Select mode (B19)
-    } catch (err) {
-      setSaveError(isBulkLimitError(err) ? 'tooLarge' : 'failed')
-      setKeptEdits(pending.edits)
-    } finally {
-      setIsSaving(false)
-      setPending(null)
-    }
+    return lock.run(async () => {
+      setSaveError(null)
+      try {
+        await onSave(input)
+        // The caller closes the dialog and ends Select mode (B19)
+      } catch (err) {
+        setSaveError(isBulkLimitError(err) ? 'tooLarge' : 'failed')
+        setKeptEdits(current.edits)
+      } finally {
+        setPending(null)
+      }
+    })
   }
 
   const resetButton = (field: keyof Draft, labelKey: string) =>
@@ -522,7 +531,6 @@ export function BulkEditDialog({
         aria-label={t('pantry.bulkEdit.resetField', {
           field: t(labelKey, { location: access.locationName }),
         })}
-        disabled={isSaving}
       >
         {t('pantry.bulkEdit.reset')}
       </Button>
@@ -579,7 +587,7 @@ export function BulkEditDialog({
             step={step}
             decreaseLabel={t(decreaseKey)}
             increaseLabel={t(increaseKey)}
-            disabled={!on || isSaving}
+            disabled={!on}
             mixed={on && mixedOf(field)}
             inputProps={{
               'aria-label': unit ? `${label} (${unit})` : label,
@@ -650,8 +658,11 @@ export function BulkEditDialog({
   const namesHeadingId = `${ids}-names`
 
   return (
-    <>
-      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <FormLockProvider lock={lock}>
+      <Dialog
+        open={isOpen}
+        onOpenChange={(open) => !open && !locked && onClose()}
+      >
         <DialogContent className="flex flex-col max-h-[calc(100%-2rem)]">
           <DialogHeader>
             <DialogTitle>{t('pantry.bulkEdit.title', { count })}</DialogTitle>
@@ -735,7 +746,6 @@ export function BulkEditDialog({
                   checked={draft.isActive ?? sameOf('isActive') ?? false}
                   onCheckedChange={(checked) => change('isActive', checked)}
                   mixed={mixedOf('isActive')}
-                  disabled={isSaving}
                   className="flex-1"
                 />
                 {resetButton('isActive', 'items.form.isActive.label')}
@@ -788,7 +798,7 @@ export function BulkEditDialog({
                   consumeAmountError={errors.consumeAmount}
                   consumeAmountDisabled={!numbersOn}
                   consumeAmountNote={numbersNote}
-                  readOnly={isSaving}
+                  readOnly={locked}
                   mixed={{
                     consumable: mixedOf('consumable'),
                     packageUnit: mixedOf('packageUnitNames'),
@@ -843,7 +853,7 @@ export function BulkEditDialog({
                   onExpirationThresholdChange={(text) =>
                     change('expirationThreshold', text)
                   }
-                  readOnly={isSaving}
+                  readOnly={locked}
                   errors={{
                     estimatedDueDays: errors.estimatedDueDays,
                     expirationThreshold: errors.expirationThreshold,
@@ -893,16 +903,12 @@ export function BulkEditDialog({
           </DialogMain>
 
           <DialogFooter>
-            <Button
-              variant="neutral-outline"
-              onClick={onClose}
-              disabled={isSaving}
-            >
+            <Button variant="neutral-outline" onClick={onClose}>
               {t('common.cancel')}
             </Button>
             <Button
               ref={updateButtonRef}
-              isLoading={isSaving}
+              isLoading={locked}
               disabled={updateOff}
               onClick={handleUpdate}
             >
@@ -917,13 +923,13 @@ export function BulkEditDialog({
       <AlertDialog
         open={isOpen && pending !== null}
         onOpenChange={(open) => {
-          if (!open && !isSaving) setPending(null)
+          if (!open && !locked) setPending(null)
         }}
       >
         <AlertDialogContent
           className="flex flex-col max-h-[calc(100%-2rem)]"
           onEscapeKeyDown={(e) => {
-            if (isSaving) e.preventDefault()
+            if (locked) e.preventDefault()
           }}
           onCloseAutoFocus={(e) => {
             // Update opened the steps; focus goes back to it (quick edit's
@@ -1102,12 +1108,12 @@ export function BulkEditDialog({
               <AlertDialogFooter>
                 {/* The only AlertDialogCancel, so Radix focuses it first:
                   Enter right away cancels, never applies. */}
-                <AlertDialogCancel ref={confirmCancelRef} disabled={isSaving}>
+                <AlertDialogCancel ref={confirmCancelRef} disabled={locked}>
                   {t('common.cancel')}
                 </AlertDialogCancel>
                 <Button
-                  isLoading={isSaving}
-                  disabled={isSaving}
+                  isLoading={locked}
+                  disabled={locked}
                   onClick={handleApply}
                 >
                   {t('pantry.quickUpdate.settings.apply')}
@@ -1117,6 +1123,6 @@ export function BulkEditDialog({
           )}
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </FormLockProvider>
   )
 }

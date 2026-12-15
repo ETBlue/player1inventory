@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionField } from '@/components/shared/DescriptionField'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
@@ -25,7 +26,7 @@ import { rowNames } from '@/lib/catalogNameRows'
 import { hasAnyName, nameSave, sameNames } from '@/lib/nameField'
 import { showSaveError } from '@/lib/saveError'
 import { buildFilterConfig } from '@/lib/shelfUtils'
-import { type LocalizedNames, normaliseNames } from '@/types'
+import { type LocalizedNames, normaliseNames, type Shelf } from '@/types'
 
 export const Route = createFileRoute('/settings/household/shelves/$shelfId/')({
   component: ShelfInfoTab,
@@ -99,10 +100,11 @@ function ShelfInfoTab() {
     kind: 'shelf',
     targetId: shelf?.id,
   })
-  // `applyNames` runs after the shelf write: Save keeps spinning until both
-  // are done
-  const [applyingNames, setApplyingNames] = useState(false)
-  const saving = updateShelf.isPending || applyingNames
+  // The form lock covers the shelf write and `applyNames` after it: Save
+  // keeps spinning until both are done (design guide, *Patterns › Forms*,
+  // *While a save runs*). `isPending` stays as an extra guard
+  const lock = useFormLock()
+  const saving = updateShelf.isPending || lock.locked
 
   // isDirty — compare current state vs saved shelf data. Every language
   // counts, so a change in the fold alone is unsaved too.
@@ -133,6 +135,10 @@ function ShelfInfoTab() {
   // pressed (design 2026-11-25).
   const saveShelf = async (): Promise<boolean> => {
     if (!shelf || !canSave) return false
+    return (await lock.run(() => writeShelf(shelf))) ?? false
+  }
+
+  const writeShelf = async (shelf: Shelf): Promise<boolean> => {
     const plan = proposalFills.plan({ names: normaliseNames(names) })
     const saved = nameSave(plan.maps.names, language)
     const descriptionSave = description.beginSave()
@@ -167,15 +173,12 @@ function ShelfInfoTab() {
     // Missing names page writes it. It runs after the shelf write, which
     // left that language out. A failure leaves the name unsaved
     if (plan.fills.length > 0) {
-      setApplyingNames(true)
       try {
         await proposalFills.apply(plan.fills)
       } catch (err) {
         showSaveError(err, { catalog: true })
         setSavedNames(saved.names)
         return false
-      } finally {
-        setApplyingNames(false)
       }
     }
     const full = normaliseNames(names)
@@ -195,81 +198,83 @@ function ShelfInfoTab() {
   if (!shelf) return null
 
   return (
-    <form
-      id={formId}
-      className="p-4 space-y-6 max-w-2xl mx-auto"
-      onSubmit={handleSave}
-    >
-      {roleKnown && !canEditCatalog && (
-        <ReadOnlyNote
-          className="px-0"
-          text={t('settings.catalogReadOnlyItem')}
+    <FormLockProvider lock={lock}>
+      <form
+        id={formId}
+        className="p-4 space-y-6 max-w-2xl mx-auto"
+        onSubmit={handleSave}
+      >
+        {roleKnown && !canEditCatalog && (
+          <ReadOnlyNote
+            className="px-0"
+            text={t('settings.catalogReadOnlyItem')}
+          />
+        )}
+        {/* Name */}
+        <LocalizedNameField
+          id="shelf-name"
+          label={t('common.nameLabel')}
+          value={names}
+          onChange={setNames}
+          readOnly={!canEditCatalog}
+          inputClassName="capitalize"
+          error={nameError}
+          // Kept: tests and E2E find the input by this name
+          inputProps={{ 'aria-label': t('settings.shelves.namePlaceholder') }}
+          proposals={nameProposals.names}
+          onProposalPick={proposalFills.onPick('names')}
         />
-      )}
-      {/* Name */}
-      <LocalizedNameField
-        id="shelf-name"
-        label={t('common.nameLabel')}
-        value={names}
-        onChange={setNames}
-        readOnly={!canEditCatalog}
-        inputClassName="capitalize"
-        error={nameError}
-        // Kept: tests and E2E find the input by this name
-        inputProps={{ 'aria-label': t('settings.shelves.namePlaceholder') }}
-        proposals={nameProposals.names}
-        onProposalPick={proposalFills.onPick('names')}
-      />
 
-      <DescriptionField
-        id="shelf-description"
-        value={description.value}
-        onChange={description.setValue}
-        readOnly={!canEditCatalog}
-        // The read-only note above says who can change it
-        readOnlyHint={false}
-      />
+        <DescriptionField
+          id="shelf-description"
+          value={description.value}
+          onChange={description.setValue}
+          readOnly={!canEditCatalog}
+          // The read-only note above says who can change it
+          readOnlyHint={false}
+        />
 
-      {/* Save (in the top bar) and Delete: not for a household member */}
-      {canEditCatalog && (
-        <>
-          <TopBarSaveButton
-            saveSlot={saveSlot}
-            // `type="submit"` for this form: Save and Enter both run
-            // `handleSave`. Enter needs a submit button tied to the form,
-            // and this form has more than one text field (the fold)
-            form={formId}
-            disabled={!canSave}
-            isLoading={saving}
-          />
+        {/* Save (in the top bar) and Delete: not for a household member */}
+        {canEditCatalog && (
+          <>
+            <TopBarSaveButton
+              saveSlot={saveSlot}
+              // `type="submit"` for this form: Save and Enter both run
+              // `handleSave`. Enter needs a submit button tied to the form,
+              // and this form has more than one text field (the fold)
+              form={formId}
+              disabled={!canSave}
+              isLoading={lock.locked}
+            />
 
-          {/* Delete */}
-          <DeleteButton
-            trigger={
-              <>
-                <Trash2 />
-                {t('settings.shelves.deleteButton')}
-              </>
-            }
-            buttonClassName="mt-2 w-full"
-            dialogTitle={t('settings.shelves.deleteTitle', {
-              name: displayName(shelf),
-            })}
-            dialogDescription={
-              <>
-                {t('settings.shelves.deleteDescription')}
-                {/* Notes about this shelf go with it (notes design 10.6, G7) */}
-                <NotesDeletedToo target={{ kind: 'shelf', id: shelf.id }} />
-              </>
-            }
-            // Awaited, so `DeleteButton` sees a failure and says so
-            onDelete={async () => {
-              await deleteShelf.mutateAsync(shelf.id)
-              navigate({ to: '/settings/household/shelves' })
-            }}
-          />
-        </>
-      )}
-    </form>
+            {/* Delete */}
+            <DeleteButton
+              trigger={
+                <>
+                  <Trash2 />
+                  {t('settings.shelves.deleteButton')}
+                </>
+              }
+              buttonClassName="mt-2 w-full"
+              dialogTitle={t('settings.shelves.deleteTitle', {
+                name: displayName(shelf),
+              })}
+              dialogDescription={
+                <>
+                  {t('settings.shelves.deleteDescription')}
+                  {/* Notes about this shelf go with it (notes design 10.6, G7) */}
+                  <NotesDeletedToo target={{ kind: 'shelf', id: shelf.id }} />
+                </>
+              }
+              // Awaited, so `DeleteButton` sees a failure and says so
+              onDelete={async () => {
+                await deleteShelf.mutateAsync(shelf.id)
+                navigate({ to: '/settings/household/shelves' })
+              }}
+            />
+          </>
+        )}
+      </form>
+    </FormLockProvider>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useFormLocked } from '@/components/shared/FormLock'
 import { Label } from '@/components/ui/label'
 import {
   isSubmitShortcut,
@@ -79,6 +80,10 @@ export function DescriptionField({
   const hintId = `${baseId}-hint`
   const length = descriptionLength(value)
   const tooLong = length > TEXT_MAX_LENGTH
+  // While the form saves, only the native `readonly` and the dimmed look:
+  // NOT the `readOnly` prop, which changes the layout (hint, counter,
+  // placeholder). Design guide, *Patterns › Forms*, *While a save runs*
+  const locked = useFormLocked()
 
   useEffect(() => {
     onValidityChange?.(!tooLong)
@@ -97,7 +102,8 @@ export function DescriptionField({
       <Label htmlFor={id}>{t('common.description')}</Label>
       <textarea
         id={id}
-        readOnly={readOnly}
+        readOnly={readOnly || locked}
+        data-locked={locked || undefined}
         value={value}
         placeholder={readOnly ? undefined : t('common.descriptionPlaceholder')}
         onChange={(e) => onChange(e.target.value)}
@@ -107,7 +113,7 @@ export function DescriptionField({
         aria-keyshortcuts={readOnly ? undefined : SUBMIT_KEYSHORTCUTS}
         onKeyDown={(e) => {
           // `isSubmitShortcut` is false while an IME composes
-          if (readOnly || !isSubmitShortcut(e)) return
+          if (readOnly || locked || !isSubmitShortcut(e)) return
           e.preventDefault()
           if (onSubmitShortcut) onSubmitShortcut()
           else submitFormLikeEnter(e.currentTarget.form)
@@ -119,6 +125,7 @@ export function DescriptionField({
           border border-accessory bg-background-surface
           rounded-sm`,
           tooLong && 'border-importance-destructive-foreground',
+          'data-[locked]:bg-background-base data-[locked]:border-accessory-muted',
         )}
       />
       {readOnly && readOnlyHint && (
