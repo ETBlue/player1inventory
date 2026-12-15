@@ -12,7 +12,7 @@ describe('CartDescriptionEditor stories smoke tests', () => {
   it('Empty is a form named by the vendor and the location', () => {
     render(<Empty />)
     expect(
-      screen.getByRole('form', { name: 'Description of Costco at My Home' }),
+      screen.getByRole('form', { name: 'About Costco at My Home' }),
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Description')).toHaveValue('')
     expect(save()).toBeEnabled()

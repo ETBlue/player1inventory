@@ -47,7 +47,7 @@ export function aboutOf(
 /**
  * The about block of a CART (one vendor at one location). `vendor` is the name
  * the page shows, `location` the stored name. The heading is its own sentence:
- * TW Mandarin says "在My Home的Costco購物車說明", which does not fit in
+ * TW Mandarin says "關於在My Home的Costco購物車", which does not fit in
  * "About {name}". `placeName` still names the link list.
  */
 export function cartAboutOf(

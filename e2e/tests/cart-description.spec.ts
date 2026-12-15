@@ -160,7 +160,7 @@ function tabContent(page: Page): Locator {
 /** The editor form of one cart on the vendor Notes tab. */
 function editor(page: Page, location: string): Locator {
   return page.getByRole('form', {
-    name: `Description of Costco at ${location}`,
+    name: `About Costco at ${location}`,
   })
 }
 

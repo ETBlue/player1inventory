@@ -174,7 +174,7 @@ export function CartDescriptionEditor({
   return (
     <form aria-labelledby={headingId} className="space-y-3" onSubmit={submit}>
       <h3 id={headingId} className="text-sm font-medium">
-        {t('settings.notes.cartDescription', { vendor, location })}
+        {t('notes.cartAboutHeading', { vendor, location })}
       </h3>
       <DescriptionField
         id={fieldId}

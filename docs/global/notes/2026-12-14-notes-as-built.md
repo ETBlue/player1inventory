@@ -163,7 +163,7 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
   (`CartDescriptionBlock`) per location. No separator when one of the two groups shows nothing. A
   block has the text and links, headed "About Costco at My Home"
   (the `NoteAbout` look), with **Edit** when the person may edit and the text exists, or **Add a
-  description** (heading "Description of Costco at My Home") when it does not. A note
+  description** (heading "About Costco at My Home", the same title as the read-only block) when it does not. A note
   block shows when there is a note, the person may write one, or its read failed; a cart block by
   the same three rules, and only after the note read of its location has answered. A note never waits
   for the carts. A shelf or recipe reads no carts.
@@ -201,9 +201,8 @@ Two places show the description. Only one edits it. Design: `2026-12-14-cart-des
   2026-12-15): a description is not an entity of its own.
 - **The headings.** `cartAboutOf` (`lib/noteAbout.ts`) builds the cart's block for both places. It
   sets `heading` (`notes.cartAboutHeading`), so `NoteAbout` does not put the name into "About
-  {name}": TW Mandarin reads "在My Home的Costco購物車說明" (the owner's format, also used by the
-  notes: "在My Home的Costco購物車便條"). `placeName` (`notes.cartAbout`) names only the link list.
-- **i18n.** `notes.cartAbout`, `notes.cartAboutHeading`, `settings.notes.cartDescription`, `addCartDescription`,
+  {name}": TW Mandarin reads "關於在My Home的Costco購物車" (owner, 2026-12-15, round 3; the notes keep "在My Home的Costco購物車便條"). ONE key, `notes.cartAboutHeading`, is the title in the panel, the tab's read-only block, the Add row and the editor (`settings.notes.cartDescription` was removed). `placeName` (`notes.cartAbout`) names only the link list.
+- **i18n.** `notes.cartAbout`, `notes.cartAboutHeading`, `addCartDescription`,
   `addCartDescriptionFor` (the name of the Add button), `editCartDescription`, `cartLoadError`,
   `linkAddressMissing`, and the two `notes.unsavedChanges*` keys, in EN and TW.
 - **Known gaps** (design section 9):

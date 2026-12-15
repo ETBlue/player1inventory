@@ -271,17 +271,17 @@ describe('Shopping notes', APP_TEST_TIMEOUT, () => {
     )
     const panel = screen.getByRole('region', { name: '便條' })
     const cartBlock = await within(panel).findByRole('region', {
-      name: '在My Home的Costco購物車說明',
+      name: '關於在My Home的Costco購物車',
     })
 
-    // Then the vendor's own block keeps "關於", and the cart's has none
+    // Then the vendor's own block has its own title, and the cart's has the same one as the Notes tab
     expect(
       Array.from(panel.querySelectorAll('h3')).map((h) => h.textContent),
     ).toEqual([
       'My Home的便條',
       '在My Home的Costco購物車便條',
       '關於Costco',
-      '在My Home的Costco購物車說明',
+      '關於在My Home的Costco購物車',
     ])
     expect(
       within(cartBlock).getByRole('list', {

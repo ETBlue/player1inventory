@@ -60,9 +60,9 @@ function holdSave(onSave: ReturnType<typeof setup>['onSave']) {
 
 const text = () => screen.getByLabelText('Description')
 const save = () =>
-  screen.getByRole('button', { name: 'Save Description of Costco at Home' })
+  screen.getByRole('button', { name: 'Save About Costco at Home' })
 const cancel = () =>
-  screen.getByRole('button', { name: 'Cancel Description of Costco at Home' })
+  screen.getByRole('button', { name: 'Cancel About Costco at Home' })
 
 describe('CartDescriptionEditor', () => {
   it('user can change only the text, and only the text is saved', async () => {

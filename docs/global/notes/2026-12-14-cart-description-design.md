@@ -384,12 +384,11 @@ New keys (final wording in the PR, both files):
 | Key | EN | TW |
 |---|---|---|
 | `notes.cartAbout` | `{{vendor}} at {{location}}` | `{{location}}的{{vendor}}購物車` (names the list of links) |
-| `notes.cartAboutHeading` | `About {{vendor}} at {{location}}` | `在{{location}}的{{vendor}}購物車說明` |
-| `settings.notes.cartDescription` | `Description of {{vendor}} at {{location}}` | `在{{location}}的{{vendor}}購物車說明` |
+| `notes.cartAboutHeading` | `About {{vendor}} at {{location}}` | `關於在{{location}}的{{vendor}}購物車` (the ONE title: panel, tab view, Add row and editor; owner, 2026-12-15, round 3) |
 | `settings.notes.addCartDescription` | `Add a description` | `新增說明` |
-| `settings.notes.editCartDescription` | `Edit the description of {{vendor}} at {{location}}` | `編輯在{{location}}的{{vendor}}購物車說明` |
+| `settings.notes.editCartDescription` | `Edit the description of {{vendor}} at {{location}}` | `編輯關於在{{location}}的{{vendor}}購物車` |
 
-**The TW Mandarin format** is the owner's (2026-12-15): "在My Home的Costco購物車說明". The notes got
+**The TW Mandarin format** is the owner's (2026-12-15): "在My Home的Costco購物車便條" for the note, "關於在My Home的Costco購物車" for the description title. The notes got
 the same format: `notes.vendor`, `noVendor`, `shelf`, `noShelf`, `recipe`, `noRecipe` and their
 `notes.unnamed.*` twins. The empty line of a vendor's tab has its own key,
 `settings.notes.noneVendor`, because only a vendor has a cart. The EN texts did not change. The read-only block has its own whole heading,

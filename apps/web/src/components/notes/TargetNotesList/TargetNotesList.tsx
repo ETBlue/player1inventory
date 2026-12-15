@@ -409,7 +409,7 @@ function CartDescriptionBlock({
   return (
     <div className="space-y-1">
       <h3 className="text-sm font-medium">
-        {t('settings.notes.cartDescription', names)}
+        {t('notes.cartAboutHeading', names)}
       </h3>
       <Button
         ref={buttonRef}

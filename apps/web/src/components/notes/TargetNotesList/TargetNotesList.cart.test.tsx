@@ -120,7 +120,7 @@ function renderList(target: RowNoteTarget = ACME, name = 'Acme') {
 const about = (location: string) =>
   screen.findByRole('region', { name: `About Acme at ${location}` })
 const editor = (location: string) =>
-  screen.findByRole('form', { name: `Description of Acme at ${location}` })
+  screen.findByRole('form', { name: `About Acme at ${location}` })
 
 /**
  * The headings, the read-only line and the separator ("---"), in the order
@@ -279,6 +279,10 @@ describe('TargetNotesList: the vendor description at each location', () => {
     expect(
       await screen.findByRole('button', { name: add('Cabin') }),
     ).toHaveTextContent('Add a description')
+    // And the row has the same title as the Notes panel
+    expect(
+      screen.getByRole('heading', { name: 'About Acme at Cabin' }),
+    ).toBeInTheDocument()
     expect(
       await db.shoppingCarts.get(cartIdFor(CABIN, 'acme')),
     ).not.toHaveProperty('description')
@@ -486,9 +490,9 @@ describe('TargetNotesList: the vendor description at each location', () => {
       })
       const { user } = renderList()
 
-      // Then the read-only block has the whole heading, with no "關於"
+      // Then the read-only block has the whole heading, with "關於" at the start
       const block = await screen.findByRole('region', {
-        name: '在Cabin的Acme購物車說明',
+        name: '關於在Cabin的Acme購物車',
       })
       expect(
         within(block).getByRole('list', { name: 'Cabin的Acme購物車的連結' }),
@@ -500,20 +504,20 @@ describe('TargetNotesList: the vendor description at each location', () => {
 
       // And Add has the heading, and a name that starts with its visible text
       expect(
-        await screen.findByRole('heading', { name: '在Home的Acme購物車說明' }),
+        await screen.findByRole('heading', { name: '關於在Home的Acme購物車' }),
       ).toBeInTheDocument()
       expect(
         screen.getByRole('button', {
-          name: '新增說明：在Home的Acme購物車說明',
+          name: '新增說明：關於在Home的Acme購物車',
         }),
       ).toHaveTextContent('新增說明')
 
       // When the user edits the Cabin description, the editor has the same name
       await user.click(
-        screen.getByRole('button', { name: '編輯在Cabin的Acme購物車說明' }),
+        screen.getByRole('button', { name: '編輯關於在Cabin的Acme購物車' }),
       )
       expect(
-        await screen.findByRole('form', { name: '在Cabin的Acme購物車說明' }),
+        await screen.findByRole('form', { name: '關於在Cabin的Acme購物車' }),
       ).toBeInTheDocument()
     })
 
@@ -541,7 +545,7 @@ describe('TargetNotesList: the vendor description at each location', () => {
       probe.read = 'fails'
       renderList()
       expect(
-        await screen.findByText('在Cabin的Acme購物車說明載入失敗。'),
+        await screen.findByText('關於在Cabin的Acme購物車載入失敗。'),
       ).toBeInTheDocument()
     })
   })
