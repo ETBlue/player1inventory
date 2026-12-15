@@ -630,7 +630,6 @@ function AddPersonSection({
   const { t } = useTranslation()
   const members = useHouseholdMembers()
   const [open, setOpen] = useState(false)
-  const [adding, setAdding] = useState(false)
   if (members.isError) {
     return (
       <div className="flex flex-wrap items-center gap-2 px-4 py-2">
@@ -649,15 +648,13 @@ function AddPersonSection({
     .filter((m) => !listed.has(m.userId))
     .map((m) => ({ userId: m.userId, displayName: m.displayName }))
 
+  // The dialog locks until this settles. It does not reject.
   const handleAdd = async (userId: string, role: LocationRole) => {
-    setAdding(true)
     try {
       await onAdd(locationId, userId, role)
       setOpen(false)
     } catch (err) {
       showSaveError(err, errorText)
-    } finally {
-      setAdding(false)
     }
   }
 
@@ -679,7 +676,6 @@ function AddPersonSection({
         <AddLocationPersonDialog
           candidates={candidates}
           roles={roles}
-          isPending={adding}
           onAdd={handleAdd}
           onClose={() => setOpen(false)}
         />
