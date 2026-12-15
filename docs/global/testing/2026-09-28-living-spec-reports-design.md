@@ -273,3 +273,34 @@ Other project names can be used with `SPEC_PAGES_PROJECT` and `SPEC_DEV_PAGES_PR
 | Auto step names read badly | Add a name override for those methods later |
 | Screenshots show only on failure today | Check Playwright's `screenshot` setting; `'on'` makes the report heavier. Decide in the plan |
 | The report goes stale | Known until CI exists. The landing page shows the run date so a reader can see it |
+
+## Living spec site: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter again (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. This is the newest full text; the sections above are older.
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+
+Test results published as public HTML pages for non-developers, plus the full Vitest UI
+report for developers. Built by `scripts/spec/`, published with `pnpm spec:publish`.
+
+| Site | Cloudflare Pages project | Content |
+|---|---|---|
+| `spec.player1inventory.etblue.tw` | `p1i-spec` | landing page, the three Playwright reports, the feature page (every `apps/web` test whose own title starts with `user `) |
+| `dev-spec.player1inventory.etblue.tw` | `p1i-spec-dev` | the full Vitest UI report, behind a secret guard |
+
+> See `docs/global/testing/2026-09-28-living-spec-reports-design.md` for how it works and
+> the one-time Cloudflare setup, and the brainstorming log beside it for why.
+
+**Publishing needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment.**
+The token has only the Cloudflare Pages: Edit permission and lives in the owner's macOS
+Keychain, never in the repo. Do not run `wrangler login`: it saves a broad, account-wide
+token in a plain file. `publish.sh` checks the token, the account ID and both Pages
+projects before any test runs, and stops in seconds if one is wrong.
+
+**Test names are what non-developers read.** A `user …` title appears on the public
+feature page as a sentence; any other title does not appear at all. Name feature tests
+`user can …` / `user sees …`. Keep role names (`location viewer cannot …`) for RBAC tests
+that really set up that role.

@@ -715,7 +715,7 @@ run the same rule set as the other 63; before this fix they also ran axe's defau
 ## Proving a test works: root `CLAUDE.md` text of 2026-12-14
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made
-> shorter. The rules stay in the root `CLAUDE.md` in short form. This is the newest full text; the sections above are older.
+> shorter. The rules stay in the root `CLAUDE.md` in short form. A newer full text (2026-12-15) is at the end of this file.
 > Counts and dates were true when written: measure again before you quote them. "Above" and
 > "below" may point inside the old root `CLAUDE.md`.
 
@@ -797,3 +797,146 @@ find e2e/tests -name '*.spec.ts' | wc -l              # every spec file
 
 **Why this is a rule here:** a vacuous test is worse than no test — it is a no-test that
 reports as covered, so nobody looks there again.
+
+## Component development: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter again (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. This is the newest full text; the sections above are older.
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+
+> Examples and measurements (the fake `ImportCard` stories, the exported fixtures in
+> `stock.stories.tsx`): `docs/global/testing/2026-12-06-test-discipline-history.md`.
+
+- **Every new component gets a `.stories.tsx`**, with several states and realistic data.
+- **Smoke tests:** every `.stories.tsx` has a matching `.stories.test.tsx` using
+  `composeStories` + React Testing Library. Assert a key UI element (role, text, heading) —
+  not `container.firstChild` or `'Loading...'`.
+- **A story must mount the real component.** A story whose `render:` returns its own markup
+  makes its smoke test test the story, not the component.
+- **A phase reachable only through a module the component imports gets a `.test.tsx`, not a
+  story.** A story cannot `vi.mock`.
+- **Never `export` a fixture from a `.stories.tsx`.** CSF treats every named export as a
+  story, so it becomes a broken sidebar entry. Keep fixtures module-local, put shared ones in
+  a module like `@/test/cloudFixtures.ts`, or list them in `excludeStories`.
+  `pnpm build-storybook` does not catch it; check the story ids:
+
+```bash
+node -e "console.log(Object.keys(require('./apps/web/storybook-static/index.json').entries).filter(k=>k.startsWith('pages-item-stock')))"
+```
+
+**Apollo context in route stories:** stories that render routes calling Apollo hooks with `skip:true` (e.g. local-mode guards) need `<ApolloProvider client={noopApolloClient}>` around the `RouterProvider`. Tests pass without it because `setup.ts` stubs all Apollo hooks via `vi.mock`. Import the shared stub:
+```ts
+import { noopApolloClient } from '@/test/apolloStub'
+import { ApolloProvider } from '@apollo/client/react'
+```
+
+**Before committing feature code:**
+1. **Check Storybook** - Update existing stories if component API changed
+2. **Check Tests** - Update or add tests for new functionality
+3. **Verify both pass** - Run `pnpm storybook` and `pnpm test` to ensure no breakage
+
+**Commit together:**
+- Commit feature code, Storybook stories, and tests in the same commit when possible
+- This keeps the codebase in a consistent state where stories and tests match the code
+- Exception: Large refactors may need separate commits, but stories/tests should follow immediately
+
+## Proving a test works: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter again (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. This is the newest full text; the sections above are older.
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+
+> **Full text:** `docs/global/testing/2026-12-06-test-discipline-history.md`: the incidents
+> behind each rule, and what each shared Prisma fake models.
+
+A green test does **not** prove the test would catch a regression. Before claiming a
+behaviour is covered:
+
+1. Delete or invert that behaviour in the **source**.
+2. Re-run the test. It must go **RED**.
+3. Restore, and confirm green again.
+
+If the test stays green, fix the test. **Report which mutations you ran and that each went
+red.** Name the exact branch you mutated. A negative control may stay green: say so, and do
+not count it as coverage.
+
+- **The failure is almost always the fixture.** Every location-scoped test needs a fixture
+  stocked only at *another* location. A delete needs something to delete.
+- **The loading state can satisfy an absence or a zero count.** Assert something PRESENT
+  first, or read the state back from the backend (`e2e/helpers/stockReadback.ts`). No fixed
+  `page.waitForTimeout`. Use `expect.poll` for a readback after a click.
+- Assert the mechanism, not only the end result. Prefer a locator that still resolves when
+  the behaviour is broken. Check the rows do not tie under the sort or filter you test.
+- **Never undo a mutation with `git checkout -- <file>` or `git stash` while the branch has
+  uncommitted work.** Commit first, or copy the green file aside and restore from the copy.
+- **`vi.clearAllMocks()` leaves a queued `…Once` stub in place.** Use `vi.resetAllMocks()`,
+  unless the file arms a mock value at module scope.
+- **A per-file `vi.mock('@/generated/graphql', …)` REPLACES the factory in
+  `src/test/setup.ts`.** It does not add to it.
+- **A test double models the constraint, not the happy path.** Use the shared fakes in
+  `apps/server/src/test/` (`ownedRowFake`, `cartFake`, `stockFake`, `inventoryLogFake`,
+  `shoppingFake`, `householdFake`, `userFake`, …) and `runInTransaction`
+  (`stockFake.ts`, callback form only). Do not write a second copy.
+- **No unit test runs the resolvers against real SQL.** Only cloud E2E does, for the files in
+  `CLOUD_SPECS` (`e2e/playwright.config.ts`). A transactional resolver that no cloud spec
+  reaches needs a manual smoke test.
+- Two people in one cloud household: `addHouseholdMember` (`e2e/helpers/cloudUsers.ts`),
+  called BEFORE the member sends any request (else 409). Two browsers: `newUserContext`
+  (`e2e/helpers/userContext.ts`). GraphQL as another user: `makeGql(request, userId)`.
+
+## E2E test format: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter again (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. This is the newest full text; the sections above are older.
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+
+E2E tests use Playwright. The `e2e/` directory lives at the **monorepo root** (not inside `apps/web/`) because e2e tests cover the full stack. Test files live in `e2e/tests/`, page objects in `e2e/pages/`, config at `e2e/playwright.config.ts`.
+
+> **Before running E2E, read `e2e/CLAUDE.md`** — port collisions across worktrees, a stale `generated/graphql.ts`, and the shared cloud dev database each produce failures that look like code regressions and are not.
+
+**Page objects** — one class per page, encapsulating selectors and actions. Include a comment on each method citing the aria-label string and source file location:
+
+```ts
+// e2e/pages/CookingPage.ts
+export class CookingPage {
+  constructor(readonly page: Page) {}
+
+  async navigateTo() { await this.page.goto('/cooking') }
+
+  async checkRecipe(name: string) {
+    // Recipe checkbox: aria-label={recipe.name}, role="checkbox" (src/routes/cooking.tsx:438)
+    // Use getByRole to avoid strict-mode conflict with the "Expand {name}" button
+    await this.page.getByRole('checkbox', { name }).click()
+  }
+}
+```
+
+**Test setup** — two strategies:
+
+1. **UI-driven** (default): Navigate through the app to create test data. Use for simple setup (1–5 steps).
+2. **`page.evaluate()` seeding**: Seed IndexedDB directly for complex multi-entity setup. Navigate to `/` first so Dexie initialises the schema, then open `indexedDB.open('Player1Inventory')` and use `readwrite` transactions. Use when UI setup would require 10+ steps (e.g. creating items + linking them to a recipe).
+
+**Always resolve a seed write on `tx.oncomplete`, never on `request.onsuccess`.** `IDBRequest`'s success event fires while the transaction is still open, so a helper that resolves there reports success for a write that has not committed — and the navigation which follows every seed destroys the document, aborting the open transaction and silently discarding those rows. The page then renders an empty state and the test fails much later, as an unexplained locator timeout, only on slow runs. Reject on `tx.onerror` and `tx.onabort` too:
+
+```ts
+await new Promise<void>((resolve, reject) => {
+  const tx = db.transaction(store, 'readwrite')
+  for (const row of rows) tx.objectStore(store).put(row)
+  tx.oncomplete = () => resolve()
+  tx.onerror = () => reject(tx.error)
+  tx.onabort = () => reject(tx.error)
+})
+```
+
+**`afterEach` teardown** — always clear IndexedDB, localStorage, and sessionStorage. See the root `e2e/tests/shopping.spec.ts` or `e2e/tests/cooking.spec.ts` for the canonical teardown block. **The cloud cleanup is NOT in `afterEach`** (since E2E speed plan task S.3): each cloud test calls `cleanupCloudData` once, in `beforeEach`, with every user it uses. See `e2e/CLAUDE.md`, *Every cloud spec uses `cleanupCloudData`*.
+
+**Test naming** — same "user can ..." convention with Given-When-Then comments as unit tests.

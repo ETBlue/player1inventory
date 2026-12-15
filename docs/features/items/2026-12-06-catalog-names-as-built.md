@@ -82,7 +82,7 @@ and no server change).
 ## Catalog names: root `CLAUDE.md` text of 2026-12-14
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made
-> shorter. The rules stay in the root `CLAUDE.md` in short form. This is the newest full text; the sections above are older.
+> shorter. The rules stay in the root `CLAUDE.md` in short form. A newer full text (2026-12-15) is at the end of this file.
 > Counts and dates were true when written: measure again before you quote them. "Above" and
 > "below" may point inside the old root `CLAUDE.md`.
 
@@ -116,3 +116,22 @@ All six PRs are deployed (the last ones in release #476).
 - Web: show `useDisplayName()` / `useUnitName()`, never `row.name`. The guard
   `lib/catalogNameReads.guard.test.ts` fails on a new raw read. Send a map only from
   `newNames`; never send a stored map.
+
+## Name display convention: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter again (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. This is the newest full text; the sections above are older.
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+
+Entity names are displayed in title case using Tailwind's `capitalize` class (`text-transform: capitalize`). This is purely visual — stored values are unchanged, so search and comparison logic is unaffected.
+
+**Which name shows** (catalog names PR 4): an item, tag, tag type, vendor, recipe or shelf shows `useDisplayName()(row)`, the name in the app language, else the other one; a unit shows `useUnitName()`. Never `row.name`: that is the mirror, kept for old bundles. See `apps/web/src/hooks/CLAUDE.md`, *Catalog names*.
+
+**Applies to:** item names, tag names, recipe names — in list cards, detail page headers, name input fields, and tag type dropdowns.
+
+**Vendor, location and household names are excluded** — all three are user-specified and may use intentional casing (e.g. "iHerb", "7-Eleven", "my Garage", "the Lin home"). Their displays render names as stored. Vendor badges (in `ItemCard` and the item vendors tab) explicitly add `normal-case` to override the Badge component's built-in `capitalize`. Location names carry no `capitalize` anywhere — `LocationSwitcher` (both variants and its dropdown), `LocationList` (row label and drag overlay), and the location page's heading and `LocationNameField` (since 2026-12-07) all render them as stored. Household names (cloud only, since households H3a task 3.13) carry none either: `HouseholdLabel` (the sidebar 🏠 link, the household sidebar heading, the mobile settings accordion trigger) and `HouseholdNameCard` render them as stored. The household page title is "General" since 2026-11-23, not the name. Three tests check that no ancestor has `capitalize` (`Sidebar.cloud.test.tsx`: the 🏠 link; `routes/settings/household/index.cloud.test.tsx`: the sidebar heading and, since 2026-11-23, the name card's text for a manager instead of the page title).
+
+**Already covered by Badge base class:** tag badges and recipe badges. Vendor badges override with `normal-case`.

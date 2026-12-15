@@ -264,7 +264,7 @@ git worktree remove .worktrees/<feature-xxx>
 ## Workflow: root `CLAUDE.md` text of 2026-12-14
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made
-> shorter. The rules stay in the root `CLAUDE.md` in short form. This is the newest full text; the sections above are older.
+> shorter. The rules stay in the root `CLAUDE.md` in short form. A newer full text (2026-12-15) is at the end of this file.
 > Counts and dates were true when written: measure again before you quote them. "Above" and
 > "below" may point inside the old root `CLAUDE.md`.
 
@@ -421,3 +421,132 @@ cp apps/server/.env    .worktrees/<name>/apps/server/.env
   Start E2E with `pnpm gate:e2e` so it waits for the heavy-run lock. See `e2e/CLAUDE.md`.
 - `.worktrees/` must be in `.gitignore`. Cleanup: `git worktree remove .worktrees/<feature-xxx>`.
 - Git worktrees are not supported in GitHub Desktop.
+
+## Workflow: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter again (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. This is the newest full text; the sections above are older.
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+
+> **Full text** with history and incidents: `docs/global/ai-sop/2026-12-06-workflow-history.md`.
+> The git flow, with a diagram and every command: `docs/global/ai-sop/2026-11-30-git-flow.md`.
+
+**Branch and worktree (mandatory).** After brainstorming is complete and before writing the
+design doc, create a branch and a git worktree in `.worktrees/`, and enter it
+(`superpowers:using-git-worktrees`, or the manual steps below). The design doc, the
+brainstorming log, the plan and the code all happen there. Branch name: a prefix by purpose
+(`feature/`, `fix/`, `refactor/`, `docs/`, `chore/`, …) plus a short kebab-case topic, for
+example `feature/cooking-expand`. GUI tool users (GitHub Desktop, VS Code) may use regular
+branches instead.
+
+**One feature PR at a time** (owner rule, 2026-12-13). Rebasing PRs that were open at the
+same time took a lot of time: nearly every feature PR edits the same status docs
+(`docs/INDEX.md`, the plan's status table, the design's gap list), and each rebase means
+the gate and E2E run again.
+
+- Start the next feature PR only after the previous one is merged, from the new `develop`.
+- A PR whose files cannot overlap may run beside another one, for example a docs-only PR,
+  or a server-only PR next to a web-only PR. Say so when you do it.
+- A PR that waits for the owner's review (screenshots) still counts as open. While it
+  waits, start only work that cannot conflict with it, or nothing.
+
+**`develop` and `main`.**
+
+- **Merge a finished PR into `develop` without asking.** Wait for the owner's "merge" only
+  when the PR has screenshots or content the owner must review. Every release into `main`
+  needs the owner's OK each time.
+- **Every PR targets `develop`. `develop` goes into `main` in batch releases.** A merge to
+  `main` deploys to production (Cloudflare Pages builds the web; Railway deploys the server
+  and runs `prisma migrate deploy`). A merge to `develop` deploys nothing. A release is a PR
+  from `develop` to `main`, merged with "Create a merge commit", never with
+  `--delete-branch`.
+- Base every branch on `origin/develop`. To take in newer work, `git rebase origin/develop`.
+  Never `git merge origin/develop` (or `origin/main`) on a feature branch.
+- **Never merge `main` into `develop`.**
+- After a release, fast-forward `develop` when nothing merged into it since the release:
+  `git push origin origin/main:develop` (no force). Then
+  `git log origin/develop..origin/main --oneline` must print nothing.
+- When `main` and `develop` both have their own commits, follow
+  `docs/global/ai-sop/2026-11-30-git-flow.md` (rebase or re-create `develop`). It needs the
+  owner's yes each time, because it rewrites a shared branch.
+- **When the web needs a server change first, use two releases.** Release the server
+  (schema, resolvers, tests) first. It may add fields and OPTIONAL arguments only. Wait until
+  Railway shows that deployment as active. Then release the web.
+- **After every merge to `main`, check that Railway started a deploy of that commit.**
+  Release #403 did not start one.
+
+**Branch cleanup.** Delete a branch after its PR is merged:
+
+```bash
+gh pr merge <number> --merge --delete-branch
+```
+
+**Never use `--delete-branch` when another open PR is stacked on that branch.** GitHub then
+closes the child PR, and a closed PR cannot be retargeted. For a stacked PR:
+
+```bash
+gh pr merge <base-pr> --merge            # no --delete-branch
+gh pr edit <child-pr> --base main
+git push origin --delete <base-branch>
+```
+
+If it has already happened, the child PR can be recovered: see *Workflow* in
+`docs/global/ai-sop/2026-12-06-workflow-history.md`. That recovery is the ONLY case where
+`--no-verify` is right.
+
+- `--delete-branch` fails when the target branch is checked out in another worktree, but
+  the merge itself still succeeds. Check `gh pr view <n> --json state` before retrying, and
+  delete the remote branch with `git push origin --delete <branch>`.
+- After merging, update the shared checkout (`git merge --ff-only origin/main`) before
+  `git branch -d`, or it refuses with "not fully merged".
+- Local cleanup: `git branch -d <branch-name>`, and `git worktree remove <worktree-path>`.
+- A subagent worktree also leaves a branch named `worktree-agent-<id>` (made when the
+  worktree is created; the agent then works on its own named branch). Delete it too with
+  `git branch -d worktree-agent-<id>` when you remove that worktree. On 2026-12-09, 17 of
+  these had piled up, all already in `develop`.
+
+**After every merge to `develop`: update the local `develop` checkout** (owner rule,
+2026-12-07). The owner runs the app from the main checkout, so it must match `develop`
+with its generated files and databases. Do it at once, without asking, in the main
+checkout (not a worktree), after the `git merge --ff-only origin/develop`:
+
+```bash
+pnpm install --frozen-lockfile          # when a package.json or pnpm-lock.yaml changed; always is fine
+pnpm codegen                            # GraphQL types for web and server
+pnpm --filter server exec prisma generate
+pnpm --filter server e2e:db:migrate     # the local E2E database
+pnpm --filter server exec prisma migrate deploy   # the database in apps/server/.env
+```
+
+- The owner said yes, once for all merges to `develop`, to `prisma migrate deploy` on
+  the database in `apps/server/.env` (a remote Neon database). This covers ONLY
+  `migrate deploy` in this step. `migrate reset`, `migrate dev`, `db push`, and any
+  other write to a remote database still need the owner's yes each time.
+- Filter the Prisma output: `| grep -viE "postgres(ql)?://|neon\.tech"`. Never show a
+  connection string or a host.
+- Finish with `prisma migrate status` ("Database schema is up to date!") and a clean
+  `git status`. Tell the owner what ran, in one short table.
+- Several PRs merged in a row: run it once, after the last one.
+
+**Exceptions.** For minor changes that need no brainstorming (small fixes, typos, simple
+config), ask the user whether to create a branch or commit directly. Quick documentation
+fixes (like a typo in CLAUDE.md) can go directly without asking. **Design docs and
+brainstorming logs in `docs/global/` and `docs/features/` always go through a branch**, even
+small additions. If the work involves brainstorming, design decisions or planning, use the
+full branch workflow.
+
+**Before Finishing a Branch:** run `git status` and commit everything (design docs,
+brainstorming logs, plans, tests, stories) until the tree is clean.
+
+**Completeness audit (mandatory).** The `finishing-a-development-branch` skill checks six
+areas against the branch diff: (1) `CLAUDE.md`, (2) stories for new or changed components and
+pages, (3) tests for new or changed behaviour, (4) design docs, (5) inline comments, (6) E2E
+specs of the changed routes, run by path as in *E2E in the gate*. Fix each gap, or the user
+types "skip", before merge or PR.
+
+**Git worktrees.**
+
+```bash

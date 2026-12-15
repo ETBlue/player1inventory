@@ -892,7 +892,7 @@ drops that variable for its steps (test: "drops the silent pnpm reporter").
 ## Verification gate: root `CLAUDE.md` text of 2026-12-14
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made
-> shorter. The rules stay in the root `CLAUDE.md` in short form. This is the newest full text; the sections above are older.
+> shorter. The rules stay in the root `CLAUDE.md` in short form. A newer full text (2026-12-15) is at the end of this file.
 > Counts and dates were true when written: measure again before you quote them. "Above" and
 > "below" may point inside the old root `CLAUDE.md`.
 
@@ -1037,6 +1037,183 @@ average reached 60 to 200 and tests in untouched files failed at random.
 - **Measure your own baseline. Never subtract a count written in a doc or a brief.** Run
   the check on the unmodified tree first (`git stash push -u -m "<tag>"`, or a second
   worktree) and diff the two outputs, not the two numbers.
+
+**E2E in the gate.**
+
+- **Run the whole suite only for a PR into `main`** (a release, or a hotfix to `main`), on
+  the release branch before the merge: `pnpm test:e2e:all`. `e2e/run-all.sh` runs four
+  rows one after another: `local`; `cloud` (the cloud list on the local E2E database);
+  `cloud-neon` (the 9 files of `e2e/neonSpecs.ts` on the Neon test branch); `pwa`. It runs
+  every row even after a failure, prints a summary, exits non-zero if any row failed,
+  writes `playwright-report/<row>` and keeps `e2e-results/<project>.json` and
+  `e2e-results/test-results-<project>/`. A `--reporter=…` argument turns the JSON times off.
+- **Checkpoint gate:** `pnpm test:e2e:all:neon` (the whole cloud list on Neon), before each
+  checkpoint release (section 15 of
+  `docs/global/backend/2026-11-17-deploy-runbook-households-h4.md`). `cloud` green on the
+  local database is not Neon green.
+- The full gate needs the local E2E database, migrated: run
+  `pnpm --filter server e2e:db:migrate` after every new migration (`e2e/CLAUDE.md`, *The
+  local E2E database*).
+- **A PR into `develop` does not run the whole suite.** Its final phase runs the spec files
+  of the areas it touched, by path, plus `a11y.spec.ts` when it changed UI: `local`, and
+  `cloud` for files in the cloud list.
+- **E2E is a heavy run: start it through the lock** (`pnpm gate:e2e <paths> --project=local`,
+  `pnpm gate:e2e:all`). Only one E2E run can happen per machine: the four ports and the
+  cloud test databases are shared by all worktrees (`e2e/CLAUDE.md`). The lock replaces
+  checking the ports by hand.
+- **Do not run the bare `pnpm test:e2e` as a gate.** It runs all projects at once, starves
+  the machine and reports failures nobody caused. Run one project per invocation.
+  `--workers=N` does nothing (`workers: 1`, `fullyParallel: false`).
+- A `--project` run starts only that project's servers (`local` → `5175`; `cloud` → `5174`
+  + `4001`; `pwa` → `5176` after a build). No `--project`, `--ui`/`--debug` or a glob
+  starts all four.
+- **Copy `test-results/` aside BEFORE you re-run anything.** The error text lives there,
+  not in `playwright-report/`, and the next run deletes it. To call a failure a phantom
+  you need three proofs: it passes alone; the failing set moves between runs on the same
+  commit; the error was a timeout or a connection error, not an assertion. Say which proof
+  is missing.
+- `Test timeout of 30000ms exceeded` can mean a starved machine OR a test that needs more
+  time. Re-run the file alone at low load and time it. Raise the timeout on that one test
+  only (`test.setTimeout`).
+- **Never narrow the run with `--grep`.** It matches one joined string (project, path from
+  `e2e/tests/`, describe titles, test title), so an area word silently drops whole spec
+  files. Pass spec paths as positional arguments, and check the selection with `--list`:
+
+```bash
+pnpm test:e2e e2e/tests/shopping.spec.ts e2e/tests/a11y.spec.ts   # full paths
+pnpm test:e2e shopping a11y                                       # path substrings
+pnpm test:e2e <your filters> --list | sed -nE 's/.*› ([^:]+):.*/\1/p' | sort | uniq -c
+```
+
+- Always include `a11y.spec.ts` when UI changed.
+- **Pick the spec FILES from what you touched, not from route names** (`ls e2e/tests/
+  e2e/tests/settings/`). When pantry group views are touched, include `shelves`,
+  `vendors-group` and `recipes-group`.
+- E2E failures in the final phase are a hard stop: fix before finishing the branch, and do
+  not push until all E2E tests pass.
+
+**Applies to:** all implementation workflows and any session where code changes are made, regardless of whether a formal plan exists.
+
+## Verification gate: root `CLAUDE.md` text of 2026-12-15
+
+> Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
+> shorter again (from 72 KB to about 40 KB). The rules stay in the root `CLAUDE.md` in short
+> form, with a link here. This is the newest full text; the sections above are older.
+> Counts and dates were true when written: measure again before you quote them. "Above" and
+> "below" may point inside the old root `CLAUDE.md`.
+
+
+> **Full text:** `docs/global/ai-sop/2026-12-06-verification-gate-history.md` — why each
+> command is in the gate, the type-check measurements (`tsconfig.test.json`, `e2e/`, the
+> server `scripts/` pass, the esbuild bundle), Biome history, test counts over time, E2E
+> timings and the phantom-failure incidents.
+
+After each implementation phase (each numbered step in an implementation plan), run
+**`pnpm gate`** from the repo root (owner rule, 2026-12-07). It picks the checks by WHICH
+files changed, never by the size of the PR, prints the plan, then runs it. It stops at
+the first failed step and names it. Every heavy step goes through the lock (below).
+
+**A PR into `develop` runs focused checks: `pnpm gate`. The full gate (`pnpm gate --full`,
+`--base origin/main`) is ONLY for a PR into `main`** (owner rule, 2026-12-15).
+
+```bash
+pnpm gate                     # files changed against origin/develop: decide, print the plan, run it
+pnpm gate --plan              # print the plan only
+pnpm gate --full              # the full gate, whatever changed (a PR into main only)
+pnpm gate --base origin/main  # a release PR: ALWAYS the full gate + pnpm test:e2e:all
+```
+
+| What changed | Checks (`pnpm lint` and `pnpm check` always run) |
+|---|---|
+| Docs, Biome config, `.gitignore`, `.claude/**` | nothing more. `apps/design/**`: `pnpm design:build` |
+| Web files | web type-check (incl. `tsconfig.test.json`), `vitest related --run <changed files>` plus the tests that read source files as text, `build-storybook` when a `.tsx`/`.css` changed, the design guide build when a file it imports changed |
+| Server files, `prisma/**` | server tests, server build (type-check, esbuild bundle, start check) |
+| `packages/**` | web type-check + `vitest related`, server tests + build, `pnpm typecheck:e2e` |
+| GraphQL schema, documents, `codegen.ts` | `pnpm codegen` first, then the checks of each side |
+| Translations, web test helpers | web type-check + `vitest related` |
+| `src/test/setup.ts`, a web build config, `.storybook/**` | the whole web suite (+ Storybook, web build for a build config) |
+| `e2e/**` | `pnpm typecheck:e2e` |
+| `scripts/**`, `.husky/**` | `pnpm test:spec` |
+| Root `package.json`, lockfile, workspace, Node/pnpm setup, a path no rule knows | the FULL gate (the block below) |
+
+- The list is the `RULES` table at the top of `scripts/gate.mjs`. Edit it there. Mixed
+  changes run the union of their tiers.
+- Changed files = the branch commits (`<base>...HEAD`) + uncommitted edits + untracked
+  files. A rename counts both paths.
+- **E2E is still yours to run.** The script prints a list of spec files (the changed ones,
+  those whose name shares a word with a changed file, and `a11y.spec.ts` when UI changed).
+  It is a hint. Run the spec files you touched with `pnpm gate:e2e <files> --project=local`
+  (and `cloud`), as described under *E2E in the gate*.
+- **A PR into `main` always runs the full gate and `pnpm gate:e2e:all`.**
+- The pre-push hook runs the same script with `--pre-push` (see below).
+
+The full gate, what `pnpm gate` runs for the full tier. **Each command must be run with an explicit path** — do not rely on `cd` persisting between Bash tool calls:
+
+```bash
+pnpm lint                                       # ROOT, not apps/web: web src + e2e/ (see below)
+pnpm gate:build 2>&1 | tee /tmp/p1i-build.log   # FULL build from repo root, under the lock: codegen + web (tsc -b && vite) + server (tsc + esbuild bundle + start check) + e2e/ type-check
+pnpm gate:storybook                             # pnpm --filter web build-storybook, under the lock
+pnpm check                                      # ROOT, not apps/web: web src + e2e/ (see below)
+grep 'TS6385' /tmp/p1i-build.log && echo "FAIL: deprecated imports found" || echo "OK: no deprecated imports"
+pnpm gate:test                                  # BOTH suites — web + server, from the repo root, under the lock
+```
+
+**Heavy runs take one lock for the whole machine** (owner rule, 2026-12-07). Often 3 or 4
+agents run in their own worktrees at once. When they all ran the gate together, the load
+average reached 60 to 200 and tests in untouched files failed at random.
+
+| Kind | Commands | Lock |
+|---|---|---|
+| Light | one test file (`pnpm --filter web exec vitest run <file>`), a mutation check, lint or check of a few files, `pnpm lint`, `pnpm check` | none: run it freely |
+| Heavy | the full `pnpm test` / `test:web` / `test:server`, `pnpm build`, `build-storybook`, `pnpm typecheck`, every `pnpm test:e2e*` | `scripts/heavy.sh <command>` or `pnpm gate:*` |
+
+- **Never run a heavy command outside the lock.** Use `pnpm gate:test`, `gate:build`,
+  `gate:storybook`, `gate:typecheck`, `gate:e2e <args>`, `gate:e2e:all`,
+  `gate:e2e:all:neon`, or `scripts/heavy.sh <any command>`.
+- The script waits until no other heavy run holds the lock, runs the command and passes
+  its exit code through. It frees the lock when the command ends, fails, or is stopped
+  with Ctrl-C or `kill`.
+- While it waits, it prints one line every 30 s: who holds the lock (pid, command,
+  worktree, minutes). It gives up after 90 min with exit code `75`
+  (`P1I_HEAVY_TIMEOUT_MIN` changes it). A Bash tool call may time out first: run a long
+  gate in the background.
+- **Wait for a background run with the tool's own notification, not a polling loop.** If you
+  must poll, watch only your own output file and PID. Never wait on a machine-wide name
+  (`pgrep -f playwright`): other worktrees run those all day, so the loop never ends.
+- `pnpm gate:status` (`scripts/heavy.sh --status`) prints who holds the lock, or `free`.
+- The lock is the directory `~/.cache/p1i/heavy.lock`, shared by every worktree and
+  session of this user. A lock whose process is gone is taken over, with a message.
+  **Never delete the lock of a live run by hand.**
+- **The pre-push hook runs `scripts/gate.mjs --pre-push`** and takes the same lock, so a
+  `git push` may wait. It leaves out the builds, Storybook and E2E: run `pnpm gate` before
+  you push.
+
+**Run lint, check, build and test from the ROOT.** The `apps/web` forms skip `e2e/`, the
+server and codegen. Only the root `pnpm build` type-checks both apps and every test file.
+
+**Rules:**
+- If any command fails → stop and fix all errors before proceeding to the next step.
+- After `pnpm build`, a `TS6385` match in `/tmp/p1i-build.log` is a failure even if the exit
+  code is 0.
+- **`pnpm codegen` is all-or-nothing.** If one web document does not match the schema,
+  NEITHER generated file is written. **So a server schema change and the web documents that
+  use it go in ONE commit.**
+- The test-file type-check does not catch an extra key in an untyped mock. When a selection
+  set or a required field changes, grep the test files yourself.
+- `lib` is `ES2020`: no `Array.prototype.at`, no `Object.hasOwn`. Use `elementAt`, `defined`
+  and `callArgs` from `apps/web/src/test/narrow.ts` instead of `!`. `?.` is wrong in a
+  NEGATIVE assertion.
+- `lint-staged` does not cover `e2e/` (issue #346).
+- **Before you change a config** (`tsconfig*.json`, `biome.jsonc`, root devDependencies, the
+  server build scripts), read the rules in the history doc. Several settings look useless
+  but are needed. The root Biome config must stay `biome.jsonc`.
+- **A very slow `vitest` run is an environment failure, not a code failure.** The tell:
+  consecutive runs fail DISJOINT sets, and each test passes alone. Check `uptime` and re-run
+  it alone.
+- **`localStorage.setItem is not a function` in every web test file means the wrong Node**
+  (Node 25). Use the version in `.node-version`.
+- **Measure your own baseline. Never subtract a count written in a doc or a brief.** Run the
+  check on the unmodified tree first (a second worktree) and compare the outputs.
 
 **E2E in the gate.**
 
