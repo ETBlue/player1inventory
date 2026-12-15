@@ -35,7 +35,6 @@ const meta = {
     onReject: fn(),
     rejected: false,
     readOnly: false,
-    busy: false,
   },
 } satisfies Meta<typeof MissingNameLine>
 
