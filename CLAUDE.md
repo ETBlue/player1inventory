@@ -8,40 +8,20 @@ Player 1 Inventory — a grocery and pantry management app. Designed by ETBlue.
 
 ## Commands
 
+Often used (run from the repo root). Every other script (`dev`, `test:watch`, `format`,
+`storybook`, `design`, `spec:*`, …): `docs/global/ai-sop/2026-12-06-workflow-history.md`,
+*Commands: root `CLAUDE.md` text of 2026-12-15*.
+
 ```bash
-pnpm dev          # Start development server (Vite)
-pnpm build        # Build for production
-pnpm test         # Run ALL tests — web + server (Vitest)
-pnpm test:web     # Run web tests only
-pnpm test:server  # Run server tests only
-pnpm test:watch   # Run web tests in watch mode
-pnpm test:ui      # Run web tests with UI browser interface
-pnpm test:e2e      # Run E2E tests with Playwright (headless) — ONE project at a time, or narrowed by path
-pnpm test:e2e:all  # THE RELEASE GATE (PRs into main only) — runs local, cloud (local Postgres), cloud-neon (9 files on Neon) and pwa, one after another
-pnpm test:e2e:all:neon # The checkpoint gate — local, the WHOLE cloud list on Neon, and pwa
-pnpm test:e2e:ui   # Run E2E tests with Playwright UI (interactive)
-pnpm test:e2e:debug # Debug E2E tests step-by-step
-pnpm lint         # Lint with Biome — apps/web/src AND e2e/
-pnpm lint:e2e     # Lint e2e/ only (biome lint ./e2e, root biome.jsonc)
-pnpm format       # Format with Biome — apps/web/src AND e2e/
-pnpm format:e2e   # Format e2e/ only (biome format ./e2e --write, root biome.jsonc)
-pnpm check        # Run all Biome checks — apps/web/src AND e2e/
-pnpm check:e2e    # Biome check on e2e/ only (biome check ./e2e, root biome.jsonc)
-pnpm typecheck    # tsc for apps/web, apps/server and e2e/
-pnpm typecheck:e2e      # tsc -p e2e/tsconfig.json (also the last step of pnpm build)
-pnpm storybook         # Start Storybook dev server
-pnpm storybook:build   # Build Storybook to apps/web/storybook-static/
-pnpm design            # Start design guide dev server (Astro/Starlight)
-pnpm design:build      # Build design guide to apps/design/dist/
-pnpm design:preview    # Preview built design guide locally
-pnpm spec:build        # Build the living spec sites from the test reports on disk (spec-dist/, spec-dist-dev/)
-pnpm spec:publish      # Run all tests, build, and upload both spec sites to Cloudflare Pages
-pnpm test:spec         # Test the scripts in scripts/spec/ and scripts/ (node --test), incl. .husky/pre-push
 pnpm gate              # THE gate: checks picked by the changed files (--plan, --full, --base)
 pnpm gate:test         # Heavy runs through the machine-wide lock (scripts/heavy.sh):
 pnpm gate:build        #   gate:test, gate:build, gate:storybook, gate:typecheck,
 pnpm gate:e2e <args>   #   gate:e2e, gate:e2e:all, gate:e2e:all:neon
 pnpm gate:status       # Who holds the heavy-run lock, or "free"
+pnpm lint         # Lint with Biome — apps/web/src AND e2e/
+pnpm check        # Run all Biome checks — apps/web/src AND e2e/
+pnpm codegen      # GraphQL types for web and server
+pnpm test:spec         # Test the scripts in scripts/spec/ and scripts/ (node --test), incl. .husky/pre-push
 ```
 
 ## Tech Stack
@@ -526,12 +506,6 @@ When a CSS variable is renamed, replace every occurrence in the project (`.css`,
 `.tsx`, tests, stories, current `.md` files such as `CLAUDE.md`). **Do NOT update**
 historical docs in `docs/global/` or `docs/features/`. Full text: `docs/global/ai-sop/2026-12-06-workflow-history.md`.
 
-# Example: search for old variable name
-grep --pattern="--old-var-name" --glob="**/*.{css,ts,tsx,md}"
-```
-
-This ensures the design token system remains consistent across the entire codebase.
-
 ### Brainstorming Logs
 
 Create a brainstorming log when brainstorming leads to implementation/design decisions. Location: same folder as the design doc (`docs/global/<area>/` or `docs/features/<area>/`). Naming: `YYYY-MM-DD-brainstorming-<topic>.md`. Content: questions asked, user answers, final decision, rationale.
@@ -558,6 +532,7 @@ purpose (`feature/`, `fix/`, `refactor/`, `docs/`, `chore/`, …) plus a short k
   the merge you expect.
 - **A manual `git worktree add` skips the setup hook. Copy both env files**
   (`apps/web/.env.local`, `apps/server/.env`).
+- Worktree folder names use dashes, not slashes (`.worktrees/feature-xxx`).
 - **Exclude `.worktrees/` from every repo-wide file walk.** Prefer `git ls-files`.
 
 **One feature PR at a time** (owner rule, 2026-12-13). Start the next feature PR only after
@@ -590,26 +565,12 @@ branch:** GitHub then closes the child PR. Also delete the `worktree-agent-<id>`
 you remove its worktree.
 
 **After every merge to `develop`: update the local `develop` checkout** (owner rule,
-2026-12-07). Do it at once, without asking, in the main checkout (not a worktree), after the
-`git merge --ff-only origin/develop`:
-
-```bash
-pnpm install --frozen-lockfile          # when a package.json or pnpm-lock.yaml changed; always is fine
-pnpm codegen                            # GraphQL types for web and server
-pnpm --filter server exec prisma generate
-pnpm --filter server e2e:db:migrate     # the local E2E database
-pnpm --filter server exec prisma migrate deploy   # the database in apps/server/.env
-```
-
-- The owner said yes, once for all merges to `develop`, to `prisma migrate deploy` on
-  the database in `apps/server/.env` (a remote Neon database). This covers ONLY
-  `migrate deploy` in this step. `migrate reset`, `migrate dev`, `db push`, and any
-  other write to a remote database still need the owner's yes each time.
-- Filter the Prisma output: `| grep -viE "postgres(ql)?://|neon\.tech"`. Never show a
-  connection string or a host.
-- Finish with `prisma migrate status` ("Database schema is up to date!") and a clean
-  `git status`. Tell the owner what ran, in one short table. Several PRs merged in a row:
-  run it once, after the last one.
+2026-12-07). Run the after-merge update in the main checkout (not a worktree) at once,
+without asking. The owner's yes covers ONLY `prisma migrate deploy` on the database in
+`apps/server/.env`; every other write to a remote database needs the owner's yes each time.
+Never show a connection string or a host. Commands and details:
+`docs/global/ai-sop/2026-12-06-workflow-history.md`, *After every merge to develop: root
+`CLAUDE.md` text of 2026-12-15*.
 
 **Exceptions.** Minor changes that need no brainstorming: ask the user whether to create a
 branch or commit directly. **Design docs and brainstorming logs in `docs/global/` and
@@ -619,31 +580,6 @@ branch or commit directly. **Design docs and brainstorming logs in `docs/global/
 clean. **Completeness audit (mandatory):** the `finishing-a-development-branch` skill checks
 `CLAUDE.md`, stories, tests, design docs, inline comments, and the E2E specs of the changed
 routes. Fix each gap, or the user types "skip", before merge or PR.
-
-# Create worktree in .worktrees/ directory
-# Use dashes instead of slashes in the directory name (e.g. feature-xxx, not feature/xxx)
-git worktree add .worktrees/<feature-xxx> -b <branch-name>
-```
-
-- The `EnterWorktree` tool runs `pnpm install` and `pnpm codegen` and copies the `.env`
-  files (the `WorktreeCreate` hook). Prefer `EnterWorktree name:` (creation mode).
-- **Verify the base ref right after creating a worktree:** `git log --oneline -1` must match
-  the merge you expect. If it is behind: `git fetch origin develop && git rebase origin/develop`.
-- **A manual `git worktree add` (or `EnterWorktree path:` on an existing worktree) skips the
-  hook. Copy both env files:**
-
-```bash
-cp apps/web/.env.local .worktrees/<name>/apps/web/.env.local
-cp apps/server/.env    .worktrees/<name>/apps/server/.env
-```
-
-- **Exclude `.worktrees/` from every repo-wide file walk** (it holds other branches' files).
-  Prefer `git ls-files`; otherwise exclude `.worktrees/`, `node_modules`, `storybook-static`
-  and `.git`. After a bulk edit, check `git status` in each worktree and `git diff -U0`.
-- **Only one E2E suite can run per machine** — the ports are shared across all worktrees.
-  Start E2E with `pnpm gate:e2e` so it waits for the heavy-run lock. See `e2e/CLAUDE.md`.
-- `.worktrees/` must be in `.gitignore`. Cleanup: `git worktree remove .worktrees/<feature-xxx>`.
-- Git worktrees are not supported in GitHub Desktop.
 
 ### Test Format
 
