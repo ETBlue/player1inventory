@@ -994,6 +994,9 @@ export function NewItemDialog({
                     {options.map((opt, index) => {
                       // Template rows are drawn in their own group below
                       if (opt.kind === 'template') return null
+                      // While a save runs every row looks and acts disabled,
+                      // like a stocked row (design guide, *Patterns › Forms*,
+                      // *While a save runs*)
                       const id = `${listboxId}-opt-${index}`
                       const active = index === activeIndex
                       if (opt.kind === 'create') {
@@ -1005,12 +1008,19 @@ export function NewItemDialog({
                             id={id}
                             role="option"
                             aria-selected={active}
+                            aria-disabled={lock.locked}
                             className={cn(
-                              'flex items-center gap-2 px-3 py-2 text-sm cursor-pointer text-importance-primary-foreground',
-                              active && 'bg-background-elevated',
+                              'flex items-center gap-2 px-3 py-2 text-sm',
+                              lock.locked
+                                ? 'text-foreground-muted cursor-not-allowed'
+                                : 'cursor-pointer text-importance-primary-foreground',
+                              active &&
+                                !lock.locked &&
+                                'bg-background-elevated',
                             )}
                             onMouseEnter={() => {
-                              if (isSelectable(opt)) setActiveIndex(index)
+                              if (isSelectable(opt) && !lock.locked)
+                                setActiveIndex(index)
                             }}
                             onClick={() => handleSelectOption(opt)}
                           >
@@ -1025,6 +1035,7 @@ export function NewItemDialog({
                       }
                       // With a context an existing item cannot be picked (D7)
                       const stocked = createOnly || !!opt.item.stockId
+                      const off = stocked || lock.locked
                       return (
                         // biome-ignore lint/a11y/useFocusableInteractive: virtual focus via aria-activedescendant on the combobox input
                         // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input's onKeyDown
@@ -1033,16 +1044,17 @@ export function NewItemDialog({
                           id={id}
                           role="option"
                           aria-selected={active}
-                          aria-disabled={stocked}
+                          aria-disabled={off}
                           className={cn(
                             'flex items-center justify-between gap-2 px-3 py-2 text-sm capitalize',
-                            stocked
+                            off
                               ? 'text-foreground-muted cursor-not-allowed'
                               : 'cursor-pointer',
-                            active && !stocked && 'bg-background-elevated',
+                            active && !off && 'bg-background-elevated',
                           )}
                           onMouseEnter={() => {
-                            if (isSelectable(opt)) setActiveIndex(index)
+                            if (isSelectable(opt) && !lock.locked)
+                              setActiveIndex(index)
                           }}
                           onClick={() => handleSelectOption(opt)}
                         >
@@ -1086,11 +1098,19 @@ export function NewItemDialog({
                               id={`${listboxId}-opt-${index}`}
                               role="option"
                               aria-selected={active}
+                              aria-disabled={lock.locked}
                               className={cn(
-                                'px-3 py-2 text-sm cursor-pointer capitalize',
-                                active && 'bg-background-elevated',
+                                'px-3 py-2 text-sm capitalize',
+                                lock.locked
+                                  ? 'text-foreground-muted cursor-not-allowed'
+                                  : 'cursor-pointer',
+                                active &&
+                                  !lock.locked &&
+                                  'bg-background-elevated',
                               )}
-                              onMouseEnter={() => setActiveIndex(index)}
+                              onMouseEnter={() => {
+                                if (!lock.locked) setActiveIndex(index)
+                              }}
                               onClick={() => handleSelectOption(opt)}
                             >
                               {suggestionText(opt.entry.names, language)}

@@ -981,6 +981,44 @@ describe('NewItemDialog - the form lock', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it('user sees every list row disabled while the save waits', async () => {
+    // Given an item not stocked here, a name that lists it and the Create
+    // row, and a create that does not end yet
+    await createItem({ name: 'Milk Tea', tagIds: [] }, 'loc-other')
+    await db.itemStocks.where('locationId').equals(DEFAULT_LOCATION_ID).delete()
+    vi.spyOn(db.items, 'add').mockImplementationOnce(
+      () => new Promise<string>(() => {}) as ReturnType<typeof db.items.add>,
+    )
+    const user = userEvent.setup()
+    renderDialog(<NewItemDialog open={true} onOpenChange={vi.fn()} />)
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'Milk',
+    )
+    const milkTea = await screen.findByRole('option', { name: /milk tea/i })
+    expect(milkTea).toHaveAttribute('aria-disabled', 'false')
+
+    // When the user presses Create
+    await user.click(screen.getByRole('button', { name: 'Create "Milk"' }))
+
+    // Then every row looks and acts disabled
+    const rows = await screen.findAllByRole('option')
+    // (the item row, the Create row and any template rows)
+    expect(rows).toContain(milkTea)
+    expect(rows.length).toBeGreaterThan(1)
+    for (const row of rows) {
+      expect(row).toHaveAttribute('aria-disabled', 'true')
+      expect(row).toHaveClass('cursor-not-allowed')
+      expect(row).not.toHaveClass('cursor-pointer')
+    }
+    // And a hover does not move the highlight
+    // (Milk Tea, the first row, holds it)
+    expect(milkTea).toHaveAttribute('aria-selected', 'true')
+    const createRow = screen.getByRole('option', { name: /create "milk"/i })
+    await user.hover(createRow)
+    expect(createRow).toHaveAttribute('aria-selected', 'false')
+  })
+
   it('user whose save is refused can fix the text and save again', async () => {
     // Given a typed name, and a create that will be refused
     let refuse: (err: unknown) => void = () => {}
