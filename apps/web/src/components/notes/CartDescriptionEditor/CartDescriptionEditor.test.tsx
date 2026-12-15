@@ -222,67 +222,58 @@ describe('CartDescriptionEditor', () => {
     expect(text()).toHaveValue('Main street!')
   })
 
-  it('user keeps the text typed while a save runs, and a second save sends it', async () => {
-    // Given a save that is still running
-    const { user, onSave, onClose, onDirtyChange } = setup()
-    const finish = holdSave(onSave)
-    await user.type(text(), ' 1')
-    await user.keyboard('{Control>}{Enter}{/Control}')
-    expect(onSave).toHaveBeenCalledTimes(1)
-
-    // When the user types more, and then the save ends
-    await user.type(text(), ', level 2')
-    await finish(true)
-
-    // Then the editor stays open with the newer text, still unsaved
-    await waitFor(() => expect(save()).toBeEnabled())
-    expect(onClose).not.toHaveBeenCalled()
-    expect(text()).toHaveValue('Main street 1, level 2')
-    expect(text()).toHaveFocus()
-    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
-
-    // And a second save sends it, then the editor closes
-    await user.click(save())
-    expect(onSave.mock.calls).toEqual([
-      [{ description: 'Main street 1' }],
-      [{ description: 'Main street 1, level 2' }],
-    ])
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
-  })
-
-  it('user who changes a link while the text is saved sends only the links next', async () => {
-    // Given a running save of the text
-    const { user, onSave, onClose, onDirtyChange } = setup()
-    const finish = holdSave(onSave)
+  // The form lock replaced the old "keep typing while a save runs" tests
+  // (form lock design, trap T7): the fields are read only while a save
+  // waits, so nothing can be typed then, and a good save always closes.
+  it('user sees the fields read only while the save waits', async () => {
+    // Given a changed text, and a save that does not end yet
+    const { user, onSave, onClose } = setup()
+    holdSave(onSave)
     await user.type(text(), '!')
+
+    // When the user presses Save
     await user.click(save())
+
+    // Then the text and the link fields are read only (not disabled) and look
+    // locked, the other buttons are off, and Save spins
     const url = screen.getByRole('textbox', { name: 'URL of link 1' })
+    expect(text()).toHaveAttribute('readonly')
+    expect(text()).toHaveAttribute('data-locked')
+    expect(url).toHaveAttribute('readonly')
+    expect(text()).not.toBeDisabled()
+    expect(cancel()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add link' })).toBeDisabled()
+    expect(save().querySelector('.animate-spin')).not.toBeNull()
+    // And typing and a second Ctrl+Enter do nothing
+    await user.type(text(), '?')
     await user.type(url, '/b')
-    await finish(true)
-    await waitFor(() => expect(save()).toBeEnabled())
-
-    // Then taking the link change back leaves nothing unsaved: the draft is
-    // compared with the saved text, not with the text at the start
-    await user.type(url, '{Backspace}{Backspace}')
-    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
-
-    // And a new link change is saved alone
-    await user.type(url, '/c')
-    await user.click(save())
-    expect(onSave.mock.calls).toEqual([
-      [{ description: 'Main street!' }],
-      [{ links: [{ ...MAP, url: `${MAP.url}/c` }] }],
-    ])
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    expect(text()).toHaveValue('Main street!')
+    expect(url).toHaveValue(MAP.url)
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('the editor closes when only a space was typed while the save ran', async () => {
+  it('user whose save is refused can fix the text and save again', async () => {
+    // Given a save that will be refused
     const { user, onSave, onClose } = setup()
     const finish = holdSave(onSave)
     await user.type(text(), '!')
     await user.click(save())
-    await user.type(text(), ' ')
-    await finish(true)
+    expect(text()).toHaveAttribute('readonly')
+
+    // When the save is refused
+    await finish(false)
+
+    // Then the text is kept and editable again, and the focus is back on Save
+    expect(text()).toHaveValue('Main street!')
+    expect(text()).not.toHaveAttribute('readonly')
+    expect(save()).toHaveFocus()
+    expect(onClose).not.toHaveBeenCalled()
+    // And the user can fix it and save again; a good save closes the editor
+    await user.type(text(), '?')
+    await user.click(save())
+    expect(onSave).toHaveBeenLastCalledWith({ description: 'Main street!?' })
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })
 

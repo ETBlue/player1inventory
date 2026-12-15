@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { NoteEditor } from './NoteEditor'
@@ -213,5 +213,115 @@ describe('NoteEditor', () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(true)
     unmount()
     expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  })
+})
+
+describe('NoteEditor — the form lock', () => {
+  it('user sees the fields read only while the save waits', async () => {
+    // Given a typed note, and a save that does not end yet
+    const onSave = vi.fn((_text: string) => new Promise<void>(() => {}))
+    const onCancel = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <NoteEditor
+        label="Edit note"
+        initialText="Milk"
+        onSave={onSave}
+        onCancel={onCancel}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Edit note' })
+    await user.type(field, '!')
+    const save = screen.getByRole('button', { name: 'Save' })
+
+    // When the user presses Save
+    await user.click(save)
+
+    // Then the text is read only (not disabled) and looks locked, Cancel
+    // is off, and Save spins
+    expect(field).toHaveAttribute('readonly')
+    expect(field).toHaveAttribute('data-locked')
+    expect(field).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(save.querySelector('.animate-spin')).not.toBeNull()
+    // And typing and a second Ctrl+Enter do nothing
+    await user.type(field, '?')
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    expect(field).toHaveValue('Milk!')
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+
+  it('Escape does not cancel the note while the save waits', async () => {
+    // Given a save that does not end yet, started with Ctrl+Enter, and a key
+    // listener above the editor (a stand-in for the panel)
+    const onCancel = vi.fn()
+    const panelKey = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <NoteEditor
+        label="Edit note"
+        initialText="Milk"
+        onSave={() => new Promise<void>(() => {})}
+        onCancel={onCancel}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Edit note' })
+    await user.type(field, '!')
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    expect(field).toHaveAttribute('readonly')
+
+    // When the user presses Escape (the listener counts only this key)
+    document.addEventListener('keydown', panelKey)
+    await user.keyboard('{Escape}')
+
+    // Then the editor is not cancelled, and the panel does not close
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(panelKey).not.toHaveBeenCalled()
+    expect(field).toHaveValue('Milk!')
+    document.removeEventListener('keydown', panelKey)
+  })
+
+  it('user whose save is refused can fix the text and save again', async () => {
+    // Given a save that the card will refuse: the card catches the error
+    // and keeps the editor open, so `onSave` resolves
+    let refuse: () => void = () => {}
+    const onSave = vi
+      .fn<(text: string) => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            refuse = resolve
+          }),
+      )
+      .mockResolvedValueOnce(undefined)
+    const user = userEvent.setup()
+    render(
+      <NoteEditor
+        label="Edit note"
+        initialText="Milk"
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Edit note' })
+    await user.type(field, '!')
+    const save = screen.getByRole('button', { name: 'Save' })
+    await user.click(save)
+    expect(field).toHaveAttribute('readonly')
+
+    // When the save is refused
+    await act(async () => {
+      refuse()
+    })
+
+    // Then the text is kept and editable again, and the focus is back on Save
+    expect(field).toHaveValue('Milk!')
+    expect(field).not.toHaveAttribute('readonly')
+    expect(save).toHaveFocus()
+    // And the user can fix it and save again
+    await user.type(field, '?')
+    await user.click(save)
+    expect(onSave).toHaveBeenCalledTimes(2)
+    expect(onSave).toHaveBeenLastCalledWith('Milk!?')
   })
 })
