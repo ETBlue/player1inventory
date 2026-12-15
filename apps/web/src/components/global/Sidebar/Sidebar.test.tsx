@@ -63,6 +63,8 @@ const HOUSEHOLD_LINKS = [
   ['Vendors', '/settings/household/vendors'],
   ['Recipes', '/settings/household/recipes'],
   ['Tags', '/settings/household/tags'],
+  ['Nutrients', '/settings/household/nutrients'],
+  ['Effects', '/settings/household/effects'],
   ['Missing names', '/settings/household/names'],
 ]
 

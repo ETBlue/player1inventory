@@ -80,6 +80,8 @@ describe('Settings accordion — the Activity card', () => {
       '/settings/household/vendors',
       '/settings/household/recipes',
       '/settings/household/tags',
+      '/settings/household/nutrients',
+      '/settings/household/effects',
       '/settings/household/names',
       '/settings/household/activity',
     ])
@@ -96,7 +98,7 @@ describe('Settings accordion — the Activity card', () => {
 
   it('user in local mode does not see Activity', async () => {
     const { hrefs } = await householdLinks('local')
-    expect(hrefs).toHaveLength(7)
+    expect(hrefs).toHaveLength(9)
     expect(hrefs).not.toContain('/settings/household/activity')
   })
 })

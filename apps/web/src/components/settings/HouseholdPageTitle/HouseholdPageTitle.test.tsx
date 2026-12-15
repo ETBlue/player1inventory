@@ -67,6 +67,8 @@ describe('HouseholdPageTitle', () => {
       'Vendors',
       'Recipes',
       'Tags',
+      'Nutrients',
+      'Effects',
       'Missing names',
       'Activity',
     ])

@@ -2,6 +2,7 @@ import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { Home, Settings2, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { HouseholdSwitcher } from '@/components/household/HouseholdSwitcher'
+import { BuiltInChangedCount } from '@/components/reference/BuiltInChangedCount'
 import { AccountLabel, AccountPanel } from '@/components/settings/AccountPanel'
 import { HouseholdLabel } from '@/components/settings/HouseholdLabel'
 import { MissingNamesCount } from '@/components/settings/MissingNamesCount'
@@ -84,7 +85,11 @@ function SettingsAccordion() {
                   description={t(page.descriptionKey)}
                   to={page.to}
                   badge={
-                    page.countsMissingNames ? <MissingNamesCount /> : undefined
+                    page.countsMissingNames ? (
+                      <MissingNamesCount />
+                    ) : page.countsBuiltInChanged ? (
+                      <BuiltInChangedCount kind={page.countsBuiltInChanged} />
+                    ) : undefined
                   }
                 />
               ))}

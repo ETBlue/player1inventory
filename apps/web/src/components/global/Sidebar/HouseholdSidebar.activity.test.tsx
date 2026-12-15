@@ -71,6 +71,8 @@ describe('HouseholdSidebar — the Activity item', () => {
       '/settings/household/vendors',
       '/settings/household/recipes',
       '/settings/household/tags',
+      '/settings/household/nutrients',
+      '/settings/household/effects',
       '/settings/household/names',
       '/settings/household/activity',
     ])
@@ -79,7 +81,7 @@ describe('HouseholdSidebar — the Activity item', () => {
 
   it('user in local mode does not see Activity', async () => {
     renderAs('local')
-    expect(await linkHrefs()).toHaveLength(7)
+    expect(await linkHrefs()).toHaveLength(9)
     expect(screen.queryByRole('link', { name: 'Activity' })).toBeNull()
   })
 })
