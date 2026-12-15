@@ -244,7 +244,7 @@ describe('location page — local mode', () => {
     const field = await nameField()
     const update = vi
       .spyOn(db.locations, 'update')
-      .mockImplementation(() => new Promise(() => {}))
+      .mockImplementation(() => new Promise<number>(() => {}) as never)
     const user = userEvent.setup()
     await user.type(field, 'X')
 

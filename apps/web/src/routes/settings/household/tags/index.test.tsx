@@ -242,8 +242,8 @@ describe('TagSettings — tag type creation (cloud mode bug)', () => {
       mutate: vi.fn(),
       mutateAsync: vi.fn(
         () =>
-          new Promise<void>((resolve) => {
-            finish = resolve
+          new Promise<undefined>((resolve) => {
+            finish = () => resolve(undefined)
           }),
       ),
       isPending: false,
