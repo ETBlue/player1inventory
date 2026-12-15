@@ -1,6 +1,6 @@
 # Design: lock the form while a save runs
 
-Date: 2026-12-15. Branch: `feature/form-lock`. Status: 🔲 Pending.
+Date: 2026-12-15. Branch: `feature/form-lock`. Status: ✅ Implemented (PR open into `develop`).
 Brainstorming: [form lock brainstorming](2026-12-15-brainstorming-form-lock.md).
 Plan: [form lock plan](2026-12-15-form-lock-plan.md).
 
@@ -243,3 +243,17 @@ line against `develop` `8289a449e`.
 | The shared fields are text input, textarea, switch, select, checkbox, button | There is no shared textarea: three raw `<textarea>`s. Also needed: `RadioGroup`, the raw ✕ in `DialogHeader`, `AlertDialogCancel`, a wrapper for `Select` (a plain re-export today), pressable badges and the raw button of `LocationPager` |
 | 2 forms unclear (`ImportLocationDialog`, `TemplatePreview`) | Neither needs a change: no save waits inside them |
 | 36 forms | Split into rows, 38: 8 already lock, 28 need the lock, 2 are not changed |
+
+## 10. What changed from the plan (as built, 2026-12-15)
+
+| Plan or design said | What was built |
+|---|---|
+| The Edit tag type dialog stays open after a save (D1 asked) | It closes after a good save, like every other dialog. The close runs inside `lock.run` |
+| "New ..." on the item Tags, Vendors and Recipes tabs: not decided | Owner decision: it locks during a Save |
+| "Remove from ..." (item Stock tab) and Delete on the item Info tab: not decided | They lock during a Save too. Rule: every button of the form is disabled. Only navigation (sidebar, Back, page tabs, pager) stays active (D2) |
+| Work after a good save may follow `await lock.run(...)` | A second press makes `lock.run` answer `undefined` at once. So work after a good save (close, navigate) goes INSIDE `run` |
+| `NewItemDialog` needs no special care | Its list rows looked active while locked: fixed after review (task 4) |
+| 38 forms, 28 to change | All changed. Task 7 grep found no form without the lock: the rest are save-on-press lists (D3), confirm dialogs that already block themselves, or navigation |
+| `RadioGroup` covered by the shared lock | Correct, but it had no test. Added `radio-group.test.tsx` (task 7) |
+
+Known gaps (small, left on purpose): see the PR description, *Known gaps*.
