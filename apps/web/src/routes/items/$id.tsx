@@ -8,6 +8,7 @@ import {
 import {
   Calculator,
   ChefHat,
+  FlaskConical,
   History,
   Info,
   Settings,
@@ -49,6 +50,7 @@ function ItemLayoutInner() {
     `/items/${id}`,
     `/items/${id}/stock`,
     `/items/${id}/tags`,
+    `/items/${id}/nutrients`,
     `/items/${id}/vendors`,
     `/items/${id}/recipes`,
   ]
@@ -111,7 +113,8 @@ function ItemLayoutInner() {
     setPendingNavigation(null)
   }
 
-  // Info · Stock · Tags · Vendors · Recipes · Log. Tags, Vendors and Recipes
+  // Info · Stock · Tags · Nutrients · Vendors · Recipes · Log (Nutrients:
+  // catalog templates design 10.10, plan PR N3b). Tags, Vendors and Recipes
   // were under a "Relation" tab until 2026-11-24; their old addresses redirect
   // (`$id/relation/index.tsx`, `$id/relation/$.tsx`).
   const tabs = [
@@ -134,6 +137,13 @@ function ItemLayoutInner() {
       path: `/items/${id}/tags`,
       label: t('items.detail.tabs.tags'),
       icon: Tags,
+      exact: false,
+    },
+    {
+      to: '/items/$id/nutrients',
+      path: `/items/${id}/nutrients`,
+      label: t('items.detail.tabs.nutrients'),
+      icon: FlaskConical,
       exact: false,
     },
     {
@@ -166,6 +176,10 @@ function ItemLayoutInner() {
     [`/items/${id}/tags`]: {
       to: '/settings/household/tags',
       label: t('items.detail.manage.tags'),
+    },
+    [`/items/${id}/nutrients`]: {
+      to: '/settings/household/nutrients',
+      label: t('items.detail.manage.nutrients'),
     },
     [`/items/${id}/vendors`]: {
       to: '/settings/household/vendors',

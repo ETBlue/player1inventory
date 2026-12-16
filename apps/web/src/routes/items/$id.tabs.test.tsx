@@ -25,6 +25,7 @@ const TABS = [
   { name: 'Info', path: '' },
   { name: 'Stock', path: '/stock' },
   { name: 'Tags', path: '/tags' },
+  { name: 'Nutrients', path: '/nutrients' },
   { name: 'Vendors', path: '/vendors' },
   { name: 'Recipes', path: '/recipes' },
   { name: 'Log', path: '/log' },
@@ -72,10 +73,10 @@ describe('Item page - one flat tab row', { timeout: 15_000 }, () => {
     )
   }
 
-  it('user sees the six tabs in one row, in order, each named', async () => {
+  it('user sees the seven tabs in one row, in order, each named', async () => {
     renderAt(`/items/${itemId}`)
 
-    // Then the tab row lists the six tabs by name, in this order. The names
+    // Then the tab row lists the seven tabs by name, in this order. The names
     // are what a screen reader says at every width: below `sm` the text is
     // visually hidden, not removed.
     const row = await tabRow()
