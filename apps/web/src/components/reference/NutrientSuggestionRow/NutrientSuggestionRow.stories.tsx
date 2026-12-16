@@ -46,14 +46,14 @@ export const HighIn: Story = {
   args: { ...BUTTONS, suggestion: { ...FIBRE, amount: 7, suggested: 'high' } },
 }
 
-// Brown rice's protein (7.54 g) is under both protein limits: the person judges
+// 2 g protein per 100 g is under both protein limits: the person judges
 export const UnderTheLimits: Story = {
   args: {
     ...BUTTONS,
     suggestion: {
       ...FIBRE,
       nutrientRef: 'b:protein',
-      amount: 7.54,
+      amount: 2,
       suggested: null,
     },
     nutrient: nutrientView('b:protein'),

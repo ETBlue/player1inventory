@@ -2,6 +2,7 @@ import { ArrowLeft, Blocks, Check, ChevronRight, Loader2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 interface TemplateOverviewProps {
   selectedItemCount: number
@@ -22,6 +23,12 @@ interface TemplateOverviewProps {
   confirmDisabled?: boolean
   /** Shown under the two rows: the stock box (plan PR T2) */
   children?: ReactNode
+  /**
+   * A third row, "Nutrients" ("Add from template" only, plan PR N3b): the
+   * open suggestions and how many are decided. Decided rows alone are
+   * something to add, so Confirm turns on.
+   */
+  nutrientRow?: { total: number; decided: number; onEdit: () => void }
 }
 
 export function TemplateOverview({
@@ -39,11 +46,15 @@ export function TemplateOverview({
   confirmLabel,
   confirmDisabled = false,
   children,
+  nutrientRow,
 }: TemplateOverviewProps) {
   const { t } = useTranslation()
 
   const isConfirmDisabled =
-    confirmDisabled || (selectedItemCount === 0 && selectedVendorCount === 0)
+    confirmDisabled ||
+    (selectedItemCount === 0 &&
+      selectedVendorCount === 0 &&
+      (nutrientRow?.decided ?? 0) === 0)
 
   return (
     <div className="min-h-[100cqh] flex flex-col items-center justify-center p-6 gap-6">
@@ -86,9 +97,10 @@ export function TemplateOverview({
           variant="neutral-outline"
           size="lg"
           onClick={onEditVendors}
-          className="w-full justify-between py-4 h-auto
-          rounded-tl-none rounded-tr-none -mt-px
-          bg-background-elevated"
+          className={cn(
+            'w-full justify-between py-4 h-auto rounded-tl-none rounded-tr-none -mt-px bg-background-elevated',
+            nutrientRow && 'rounded-bl-none rounded-br-none',
+          )}
         >
           <span>
             <span className="font-bold">{totalVendorCount}</span>{' '}
@@ -102,6 +114,32 @@ export function TemplateOverview({
             <ChevronRight className="shrink-0" />
           </span>
         </Button>
+
+        {/* Nutrients row ("Add from template" only) */}
+        {nutrientRow && (
+          <Button
+            type="button"
+            variant="neutral-outline"
+            size="lg"
+            onClick={nutrientRow.onEdit}
+            className="w-full justify-between py-4 h-auto
+            rounded-tl-none rounded-tr-none -mt-px
+            bg-background-elevated"
+          >
+            <span>
+              <span className="font-bold">{nutrientRow.total}</span>{' '}
+              {t('addFromTemplate.nutrients.overviewRow')}
+            </span>
+            <span className="flex-1" />
+            <span className="flex items-center gap-2 text-foreground-muted">
+              <span>
+                {nutrientRow.decided}{' '}
+                {t('addFromTemplate.nutrients.overviewDecided')}
+              </span>
+              <ChevronRight className="shrink-0" />
+            </span>
+          </Button>
+        )}
       </div>
 
       {children !== undefined && (

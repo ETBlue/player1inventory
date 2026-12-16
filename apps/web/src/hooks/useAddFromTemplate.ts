@@ -99,14 +99,15 @@ export function useTemplateStockTarget(): TemplateStockTarget {
 }
 
 /**
- * The writer of the current mode: Dexie, or the bulk imports. After a cloud
+ * The writer of the current mode: Dexie, or the bulk imports. It answers the
+ * new items' ids by template key. After a cloud
  * run (also a failed one) the active queries read again, so a second run
  * matches what the first one wrote.
  */
 export function useRunTemplatePlan(): (
   plan: TemplatePlan,
   onProgress?: (done: number, total: number) => void,
-) => Promise<void> {
+) => Promise<Map<string, string>> {
   const { mode } = useDataMode()
   const client = useApolloClient()
   const queryClient = useQueryClient()
@@ -115,14 +116,15 @@ export function useRunTemplatePlan(): (
     async (plan, onProgress) => {
       if (mode === 'cloud') {
         try {
-          await runTemplatePlanCloud(client, plan, { onProgress })
+          return await runTemplatePlanCloud(client, plan, { onProgress })
         } finally {
           await client.refetchQueries({ include: 'active' }).catch(() => {})
         }
-        return
       }
       try {
-        await runTemplatePlanLocal(plan, activeLocationId, { onProgress })
+        return await runTemplatePlanLocal(plan, activeLocationId, {
+          onProgress,
+        })
       } finally {
         await queryClient.invalidateQueries()
       }

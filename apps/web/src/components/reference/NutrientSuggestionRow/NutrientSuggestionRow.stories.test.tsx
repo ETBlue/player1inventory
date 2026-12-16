@@ -42,7 +42,7 @@ describe('NutrientSuggestionRow stories', () => {
     unmount()
     render(<UnderTheLimits />)
     expect(screen.getByText('Under both limits: your call')).toBeInTheDocument()
-    expect(screen.getByText('7.54 g per 100 g')).toBeInTheDocument()
+    expect(screen.getByText('2 g per 100 g')).toBeInTheDocument()
   })
 
   it('user sees the chosen decision pressed in the template step', () => {

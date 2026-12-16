@@ -153,3 +153,66 @@ export function writeInputOf(row: ItemNutrientView): ItemNutrientWriteInput {
     links: row.links,
   }
 }
+
+// ── "Add from template": the Nutrients step (design 10.3.5) ──
+
+/** The suggestions of one item: a picked template item, or an item the household has. */
+export interface NutrientSuggestionGroup {
+  /** `new:<template key>` or `item:<item id>`. */
+  key: string
+  /** The item's shown name. */
+  name: string
+  suggestions: NutrientSuggestion[]
+}
+
+/** The key of one decision: the group key and the nutrient ref. */
+export function decisionKey(groupKey: string, nutrientRef: string): string {
+  return `${groupKey}|${nutrientRef}`
+}
+
+/**
+ * "Accept all suggested": every shown row with a suggested level is
+ * accepted. A row the person declined stays declined, and a row under both
+ * limits stays open (the person judges it).
+ */
+export function acceptAllSuggested(
+  groups: readonly NutrientSuggestionGroup[],
+  decisions: ReadonlyMap<string, SuggestionDecision>,
+): Map<string, SuggestionDecision> {
+  const next = new Map(decisions)
+  for (const group of groups) {
+    for (const suggestion of group.suggestions) {
+      const key = decisionKey(group.key, suggestion.nutrientRef)
+      if (suggestion.suggested !== null && next.get(key) !== 'decline') {
+        next.set(key, 'accept')
+      }
+    }
+  }
+  return next
+}
+
+/**
+ * The rows the decisions write, after Add: one per DECIDED row only, so a
+ * row the person left alone writes nothing (nothing is accepted by
+ * default). `itemIdOf` gives the item of a group (a new item's id comes
+ * from the run); a group with no item writes nothing.
+ */
+export function rowsOfDecisions(
+  groups: readonly NutrientSuggestionGroup[],
+  decisions: ReadonlyMap<string, SuggestionDecision>,
+  itemIdOf: (groupKey: string) => string | undefined,
+): (ItemNutrientWriteInput & { itemId: string })[] {
+  const rows: (ItemNutrientWriteInput & { itemId: string })[] = []
+  for (const group of groups) {
+    const itemId = itemIdOf(group.key)
+    if (!itemId) continue
+    for (const suggestion of group.suggestions) {
+      const decision = decisions.get(
+        decisionKey(group.key, suggestion.nutrientRef),
+      )
+      if (!decision) continue
+      rows.push({ itemId, ...rowOfDecision(suggestion, decision) })
+    }
+  }
+  return rows
+}

@@ -60,3 +60,15 @@ export const AsAddFromTemplate: Story = {
     children: <p>The stock box goes here</p>,
   },
 }
+
+/** "Add from template" with the Nutrients row (plan PR N3b): one choice
+ * alone turns Preview on */
+export const WithNutrientRow: Story = {
+  args: {
+    selectedItemCount: 0,
+    selectedVendorCount: 0,
+    title: 'Add from template',
+    confirmLabel: 'Preview',
+    nutrientRow: { total: 2, decided: 1, onEdit: () => {} },
+  },
+}

@@ -562,6 +562,7 @@ export interface TemplateRunOptions {
 /**
  * Local mode: write the plan to Dexie through `db/operations.ts`. The
  * operations make their own ids, so the plan's ids are mapped to them.
+ * Answers the new items' ids by template key.
  * `cartLocationId` is where a new store's cart is made (the active
  * location), as when a store is made by hand.
  */
@@ -569,7 +570,7 @@ export async function runTemplatePlanLocal(
   plan: TemplatePlan,
   cartLocationId: string,
   { onProgress }: TemplateRunOptions = {},
-): Promise<void> {
+): Promise<Map<string, string>> {
   const total =
     plan.tagTypes.length +
     plan.tags.length +
@@ -583,6 +584,8 @@ export async function runTemplatePlanLocal(
   }
   const ids = new Map<string, string>()
   const real = (id: string) => ids.get(id) ?? id
+  // The id of each new item, by its template key (the nutrient step writes to them)
+  const itemIds = new Map<string, string>()
 
   for (const type of plan.tagTypes) {
     const made = await createTagType({
@@ -626,7 +629,7 @@ export async function runTemplatePlanLocal(
       ...fields
     } = item
     const stockAt = plan.stockAt
-    await createItem(
+    const made = await createItem(
       {
         ...fields,
         tagIds: item.tagIds.map(real),
@@ -640,9 +643,11 @@ export async function runTemplatePlanLocal(
       stockAt ?? DEFAULT_LOCATION_ID,
       { catalogOnly: stockAt === undefined },
     )
+    itemIds.set(item.key, made.id)
     step()
   }
   onProgress?.(total, total)
+  return itemIds
 }
 
 const BATCH_SIZE = 50
@@ -667,7 +672,7 @@ export async function runTemplatePlanCloud(
   client: ApolloClient,
   plan: TemplatePlan,
   { onProgress }: TemplateRunOptions = {},
-): Promise<void> {
+): Promise<Map<string, string>> {
   const calls: (() => Promise<unknown>)[] = []
   for (const batch of chunk(plan.tagTypes)) {
     calls.push(() =>
@@ -730,4 +735,6 @@ export async function runTemplatePlanCloud(
     onProgress?.(done, calls.length)
   }
   onProgress?.(calls.length, calls.length)
+  // The bulk import keeps the plan's ids
+  return new Map(plan.items.map((item) => [item.key, item.id]))
 }

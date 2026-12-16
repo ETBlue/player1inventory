@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { referenceViews } from '@/test/referenceFixtures'
 import {
+  acceptAllSuggested,
   allNutrientSuggestionsOf,
+  decisionKey,
+  type NutrientSuggestionGroup,
   openNutrientSuggestions,
   rowOfDecision,
+  rowsOfDecisions,
 } from './nutrientSuggestions'
 
 const { nutrients } = referenceViews()
@@ -121,5 +125,46 @@ describe('nutrient suggestions', () => {
     expect(
       rowOfDecision({ ...suggestion, suggested: null }, 'accept').level,
     ).toBe('contains')
+  })
+})
+
+describe('the template Nutrients step', () => {
+  const [fibre] = allNutrientSuggestionsOf(BROWN_RICE, nutrients)
+  if (!fibre) throw new Error('no suggestion')
+  const under = { ...fibre, nutrientRef: 'b:protein', suggested: null }
+  const groups: NutrientSuggestionGroup[] = [
+    { key: 'new:brown-rice', name: 'Brown Rice', suggestions: [fibre, under] },
+    { key: 'item:oats', name: 'Oats', suggestions: [fibre] },
+  ]
+
+  it('"Accept all suggested" accepts the rows with a level, keeps a decline, and leaves a row under the limits open', () => {
+    const declined = new Map([
+      [decisionKey('item:oats', 'b:dietary-fibre'), 'decline' as const],
+    ])
+    const next = acceptAllSuggested(groups, declined)
+    expect(Object.fromEntries(next)).toEqual({
+      'new:brown-rice|b:dietary-fibre': 'accept',
+      'item:oats|b:dietary-fibre': 'decline',
+    })
+  })
+
+  it('writes one row per decided suggestion, for the item of its group, and nothing for an open one', () => {
+    const decisions = new Map([
+      [decisionKey('new:brown-rice', 'b:dietary-fibre'), 'accept' as const],
+      [decisionKey('item:oats', 'b:dietary-fibre'), 'decline' as const],
+    ])
+    const rows = rowsOfDecisions(groups, decisions, (key) =>
+      key === 'new:brown-rice'
+        ? 'rice-id'
+        : key === 'item:oats'
+          ? 'oats-id'
+          : undefined,
+    )
+    expect(rows.map((r) => [r.itemId, r.nutrientRef, r.level])).toEqual([
+      ['rice-id', 'b:dietary-fibre', 'contains'],
+      ['oats-id', 'b:dietary-fibre', 'declined'],
+    ])
+    // A group whose item is not known writes nothing
+    expect(rowsOfDecisions(groups, decisions, () => undefined)).toEqual([])
   })
 })

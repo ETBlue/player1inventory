@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './TemplatePreview.stories'
 
-const { Default, CatalogOnly, NothingToAdd, AddFailed } =
+const { Default, CatalogOnly, NothingToAdd, AddFailed, OnlyNutrientChoices } =
   composeStories(stories)
 
 describe('TemplatePreview stories smoke tests', () => {
@@ -40,5 +40,14 @@ describe('TemplatePreview stories smoke tests', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The rows added so far stay',
     )
+  })
+
+  it('user sees the nutrient choices, and Add stays on with nothing else to add', () => {
+    render(<OnlyNutrientChoices />)
+    expect(
+      screen.getByText('Nutrients: 2 accepted, 1 declined.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Nothing to add/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
   })
 })
