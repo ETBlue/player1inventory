@@ -269,3 +269,62 @@ test('user can stock the new items at the active location with the box on', asyn
     )
     .toEqual([[home, 0, 0]])
 })
+
+// The Nutrients step (plan PR N3b, task N3.3, design 10.3.5): nothing is
+// accepted by default, and Add writes only the decided rows, in one call.
+test('user can accept one nutrient suggestion for a picked item; Add links only that one', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await seed(page, request, baseURL)
+  await page.goto('/settings/household/template')
+
+  // Given brown rice is picked
+  await pickItem(page, 'Brown Rice')
+
+  // When the user opens the Nutrients step and accepts fibre only
+  await page.getByRole('button', { name: /nutrient suggestions/i }).click()
+  const rice = page.getByRole('region', { name: 'Brown Rice' })
+  await rice.getByRole('button', { name: 'Accept Dietary fibre' }).click()
+  await expect(
+    rice.getByRole('button', { name: 'Accept Dietary fibre' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await page
+    .locator('#main-content')
+    .getByRole('button', { name: 'Back', exact: true })
+    .click()
+
+  // And adds
+  await page.getByRole('button', { name: 'Preview' }).click()
+  await expect(
+    page.getByText('Nutrients: 1 accepted, 0 declined.'),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Added from the template' }),
+  ).toBeVisible()
+
+  // Then the new brown rice has fibre, and nothing else
+  await expect
+    .poll(async () => {
+      const after = await readBack(page, request, baseURL)
+      const id = after.items.find((item) => item.name === 'Brown Rice')?.id
+      if (!id) return 'no item'
+      if (isCloud(baseURL)) {
+        const { items } = await makeGql(request)<{
+          items: {
+            id: string
+            nutrients: { nutrientRef: string; level: string }[]
+          }[]
+        }>('query { items { id nutrients { nutrientRef level } } }')
+        return items
+          .find((item) => item.id === id)
+          ?.nutrients.map((n) => `${n.nutrientRef} ${n.level}`)
+      }
+      return (await readRows(page, 'itemNutrients'))
+        .filter((row) => row.itemId === id)
+        .map((row) => `${row.nutrientRef} ${row.level}`)
+    })
+    .toEqual(['b:dietary-fibre contains'])
+})

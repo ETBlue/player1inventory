@@ -602,6 +602,82 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
+// The item Nutrients tab and the "Nutrients" step of Add from template
+// (catalog templates plan PR N3b, design 10.10 and 10.3.5), at phone width,
+// light and dark. "Brown Rice" matches the template row with fibre and
+// protein suggestions. The tab is scanned twice: with the open suggestions,
+// and after Accept and Decline (unsaved), with every fold open (the
+// declined list and the source lists).
+const BROWN_RICE_FIXTURE = {
+  locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+  vendors: [],
+  tagTypes: [],
+  tags: [],
+  items: [{ id: 'item-brown-rice', name: 'Brown Rice' }],
+  stocks: [{ itemId: 'item-brown-rice', location: 'HOME' }],
+  shelves: [],
+  recipes: [],
+}
+for (const theme of ['light', 'dark'] as const) {
+  for (const decided of [false, true]) {
+    const state = decided ? ', decided, folds open' : ''
+    test(`user can view the item Nutrients tab without accessibility violations (${theme}${state})`, async ({
+      page,
+    }) => {
+      await page.addInitScript((dark) => {
+        localStorage.setItem('e2e-skip-onboarding', 'true')
+        if (dark) localStorage.setItem('theme-preference', 'dark')
+      }, theme === 'dark')
+      await page.setViewportSize({ width: 390, height: 844 })
+      await seedLocalFixture(page, BROWN_RICE_FIXTURE)
+      await page.goto('/items/item-brown-rice/nutrients')
+      await expect(
+        page.getByRole('button', { name: 'Accept Dietary fibre' }),
+      ).toBeVisible()
+      if (decided) {
+        await page.getByRole('button', { name: 'Accept Dietary fibre' }).click()
+        await page.getByRole('button', { name: 'Decline Protein' }).click()
+        await page
+          .getByRole('button', { name: '1 declined suggestion' })
+          .click()
+        const folded = page.locator(
+          'button[aria-expanded="false"][aria-controls]',
+          { hasText: /^\d+ sources?$/ },
+        )
+        const count = await folded.count()
+        for (let i = 0; i < count; i++) await folded.first().click()
+        await expect(folded).toHaveCount(0)
+        await expect(page.getByText('Blood lipids')).toBeVisible()
+      }
+
+      await injectAxe(page)
+      await checkA11y(page, undefined, AXE_OPTIONS)
+    })
+  }
+
+  test(`user can view the Nutrients step of Add from template without accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    await page.addInitScript((dark) => {
+      localStorage.setItem('e2e-skip-onboarding', 'true')
+      if (dark) localStorage.setItem('theme-preference', 'dark')
+    }, theme === 'dark')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await seedLocalFixture(page, BROWN_RICE_FIXTURE)
+    await page.goto('/settings/household/template')
+    await page.getByRole('button', { name: /nutrient suggestions/i }).click()
+    await expect(
+      page.getByRole('heading', {
+        name: 'Nutrient suggestions for your items',
+      }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Accept Dietary fibre' }).click()
+
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+}
+
 // Settings > Recipes list (/settings/household/recipes)
 test('user can view settings recipes list without accessibility violations', async ({
   page,

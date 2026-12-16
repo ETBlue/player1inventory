@@ -75,7 +75,9 @@ export class ItemPage {
     await expect(saveButton).toBeDisabled()
   }
 
-  async navigateToTab(tab: 'tags' | 'vendors' | 'recipes' | 'log' | 'stock') {
+  async navigateToTab(
+    tab: 'tags' | 'nutrients' | 'vendors' | 'recipes' | 'log' | 'stock',
+  ) {
     // Navigates directly by URL, so this bypasses the dirty-state navigation
     // guard — do not use it to test the guard.
     // Since 2026-11-24 every tab is one level: /items/$id/{stock,tags,vendors,
@@ -86,6 +88,32 @@ export class ItemPage {
     if (!match) throw new Error(`Not on an item page. Current URL: ${url}`)
     const id = match[1]
     await this.page.goto(`/items/${id}/${tab}`)
+  }
+
+  getNutrientSuggestionButton(
+    action: 'Accept' | 'Decline',
+    nutrient: string,
+  ): Locator {
+    // The Nutrients tab's suggestion buttons, named "Accept {name}" and
+    // "Decline {name}" (`itemNutrients.acceptName` / `declineName`;
+    // src/components/reference/NutrientSuggestionRow/NutrientSuggestionRow.tsx)
+    return this.page.getByRole('button', { name: `${action} ${nutrient}` })
+  }
+
+  getNutrientSuggestionsHeading(): Locator {
+    // "Suggestions from the template" (`itemNutrients.suggestionsHeading`;
+    // src/routes/items/$id/nutrients.tsx), only while a suggestion is open
+    return this.page.getByRole('heading', {
+      name: 'Suggestions from the template',
+    })
+  }
+
+  getDeclinedFold(count: number): Locator {
+    // The folded "Declined" list's button, "N declined suggestion(s)" with
+    // aria-expanded (`itemNutrients.declinedCount`; src/routes/items/$id/nutrients.tsx)
+    return this.page.getByRole('button', {
+      name: `${count} declined suggestion${count === 1 ? '' : 's'}`,
+    })
   }
 
   getManageLink(kind: ManageKind): Locator {

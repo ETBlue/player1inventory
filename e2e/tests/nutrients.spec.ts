@@ -5,8 +5,12 @@ import {
   test,
 } from '@playwright/test'
 import { CLOUD_WEB_URL } from '../constants'
+import { seedCloudFixture } from '../helpers/cloudSeed'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
+import type { Fixture } from '../helpers/fixture'
+import { seedLocalFixture } from '../helpers/localSeed'
 import { readRows } from '../helpers/locationSeed'
+import { ItemPage } from '../pages/ItemPage'
 import { NutrientDetailPage } from '../pages/settings/NutrientDetailPage'
 import { makeGql } from '../utils/cloud'
 
@@ -95,4 +99,88 @@ test('user can make a household version of a built-in nutrient and restore the b
   // Then the version is gone in the backend, and the page is built in again
   await expect(nutrient.makeVersionButton()).toBeVisible()
   await expect.poll(() => calciumOrigin(page, request, baseURL)).toBe('builtIn')
+})
+
+// The item Nutrients tab (plan PR N3b, task N3.2, design 10.10). The
+// template's "Brown Rice" suggests fibre (3.6 g) and protein (7.54 g) per
+// 100 g. Accept and Decline change the screen; Save writes the whole list in
+// one `setItemNutrients` call, declined rows included.
+const RICE = 'item-brown-rice'
+const RICE_FIXTURE: Fixture = {
+  locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+  vendors: [],
+  tagTypes: [],
+  tags: [],
+  items: [{ id: RICE, name: 'Brown Rice' }],
+  stocks: [{ itemId: RICE, location: 'HOME' }],
+  shelves: [],
+  recipes: [],
+}
+
+/** The rice's nutrient rows, read from the backend, sorted by ref. */
+async function riceNutrients(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+): Promise<string[][]> {
+  let rows: { nutrientRef: string; level: string; amount?: number | null }[]
+  if (baseURL === CLOUD_WEB_URL) {
+    const { items } = await makeGql(request)<{
+      items: {
+        id: string
+        nutrients: {
+          nutrientRef: string
+          level: string
+          amount: number | null
+        }[]
+      }[]
+    }>('query { items { id nutrients { nutrientRef level amount } } }')
+    rows = items.find((item) => item.id === RICE)?.nutrients ?? []
+  } else {
+    rows = (await readRows(page, 'itemNutrients')).filter(
+      (r) => r.itemId === RICE,
+    ) as unknown as typeof rows
+  }
+  return rows
+    .map((r) => [r.nutrientRef, r.level, String(r.amount ?? '')])
+    .sort((a, b) => (a[0] ?? '').localeCompare(b[0] ?? ''))
+}
+
+test('user can accept and decline template suggestions on the item Nutrients tab', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given brown rice, with no nutrients
+  if (baseURL === CLOUD_WEB_URL) await seedCloudFixture(request, RICE_FIXTURE)
+  else await seedLocalFixture(page, RICE_FIXTURE)
+  const item = new ItemPage(page)
+  await page.goto(`/items/${RICE}/nutrients`)
+  await expect(item.getNutrientSuggestionsHeading()).toBeVisible()
+
+  // When the user accepts fibre, declines protein and saves
+  await item.getNutrientSuggestionButton('Accept', 'Dietary fibre').click()
+  await item.getNutrientSuggestionButton('Decline', 'Protein').click()
+  await item.saveRelations()
+
+  // Then the backend holds both rows: fibre with its amount, protein declined
+  await expect
+    .poll(() => riceNutrients(page, request, baseURL))
+    .toEqual([
+      ['b:dietary-fibre', 'contains', '3.6'],
+      ['b:protein', 'declined', '7.54'],
+    ])
+
+  // When the user opens the tab again, nothing is suggested, and protein is
+  // in the folded Declined list
+  await page.reload()
+  await expect(item.getDeclinedFold(1)).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  await expect(item.getNutrientSuggestionsHeading()).toHaveCount(0)
+  await expect(
+    page.getByRole('heading', { name: 'Effects (derived)' }),
+  ).toBeVisible()
+  await expect(page.getByText('Blood lipids')).toBeVisible()
 })
