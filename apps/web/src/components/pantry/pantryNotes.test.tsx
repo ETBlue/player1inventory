@@ -368,7 +368,9 @@ describe('Pantry notes', APP_TEST_TIMEOUT, () => {
     const card = within(panel).getByRole('region', { name: 'About Costco' })
     expect(card).toHaveTextContent('Bring the card.')
     expect(
-      within(card).getByRole('link', { name: /costco\.com\.tw/ }),
+      within(card).getByRole('link', {
+        name: 'Store list (opens in a new tab)',
+      }),
     ).toHaveAttribute('target', '_blank')
   })
 

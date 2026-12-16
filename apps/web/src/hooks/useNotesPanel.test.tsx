@@ -129,7 +129,9 @@ describe('useNotesPanel with descriptions', () => {
     const about = within(panel).getByRole('region', { name: 'About Costco' })
     expect(about).toHaveTextContent('Bring the membership card.')
     expect(
-      within(about).getByRole('link', { name: /costco\.com\.tw/ }),
+      within(about).getByRole('link', {
+        name: 'Online shop (opens in a new tab)',
+      }),
     ).toHaveAttribute('target', '_blank')
     // And no note card: the viewer has no note to read
     expect(within(panel).queryByRole('article')).toBeNull()
