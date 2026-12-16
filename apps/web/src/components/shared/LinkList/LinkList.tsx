@@ -119,7 +119,7 @@ export function LinkAddress({
   /** The id of the text that names the link: read after the address. */
   describedBy?: string
   /** The text shown above the address; a source line equal to it is left out. */
-  shown?: string
+  shown?: string | undefined
 }) {
   const { t } = useTranslation()
   const href = url.trim()

@@ -154,3 +154,20 @@ export const ReadOnly: Story = {
     ],
   },
 }
+
+// A household member reads an item's links: the title (or the source), the
+// address, then the source or host in small text (owner review of #664).
+export const ItemReadOnly: Story = {
+  args: {
+    entity: 'item',
+    readOnly: true,
+    initial: [
+      {
+        url: 'https://fdc.nal.usda.gov/food-details/171287/nutrients',
+        title: 'Nutrients of plain yogurt',
+      },
+      { url: 'https://pubmed.ncbi.nlm.nih.gov/32443748/' },
+      { url: 'https://www.wikidata.org/wiki/Q133536' },
+    ],
+  },
+}
