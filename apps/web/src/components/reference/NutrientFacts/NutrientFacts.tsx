@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { LinkAddress } from '@/components/shared/LinkList'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import type { NutrientView, RetiredView } from '@/lib/referenceView'
-import type { NutrientLimit } from '@/types'
+import { type NutrientLimit, sourceLinkInfo } from '@/types'
 
 /**
  * The read-only facts of a nutrient under its Info form (catalog templates
@@ -66,6 +66,10 @@ function Fact({
 export function LimitText({ limit }: { limit: NutrientLimit }) {
   const { t } = useTranslation()
   const language = useAppLanguage()
+  // What the source is about (owner review of PR #664), above its address
+  const sourceTitle = limit.source
+    ? sourceLinkInfo(limit.source)?.title[language]
+    : undefined
   const parts =
     limit.type === 'text'
       ? [limit.text[language]]
@@ -89,8 +93,11 @@ export function LimitText({ limit }: { limit: NutrientLimit }) {
         </span>
       )}
       {limit.source && (
-        <span className="block">
-          <LinkAddress url={limit.source} />
+        <span className="mt-1 block">
+          {sourceTitle !== undefined && (
+            <span className="block text-sm font-medium">{sourceTitle}</span>
+          )}
+          <LinkAddress url={limit.source} shown={sourceTitle} />
         </span>
       )}
     </span>

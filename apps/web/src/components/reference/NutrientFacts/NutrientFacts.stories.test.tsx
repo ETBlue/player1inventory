@@ -10,6 +10,10 @@ describe('NutrientFacts stories smoke tests', () => {
     render(<Calcium />)
     expect(screen.getByText('Minerals')).toBeInTheDocument()
     expect(screen.getAllByText(/mg per 100 g/).length).toBeGreaterThanOrEqual(2)
+    // And each limit's source says what it is about, above its address
+    expect(
+      screen.getAllByText('Taiwan nutrition claim rules').length,
+    ).toBeGreaterThan(0)
   })
 
   it('Group shows "None" for both limits', () => {

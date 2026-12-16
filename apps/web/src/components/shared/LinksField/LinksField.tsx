@@ -197,6 +197,12 @@ export function LinksField({
             : entity === 'item'
               ? linkLabel(link)
               : linkLabel({ url })
+        // Row 1's text in read-only mode, when the link has no title
+        const kindText = hasVendorKinds(entity)
+          ? t(`links.kinds.${link.kind}`)
+          : isLinkUrl(url)
+            ? linkLabel(link)
+            : t('links.newLink')
         const titleId = `${id}-${n}-title`
         const titleCountId = `${titleId}-count`
         const titleErrorId = `${titleId}-error`
@@ -222,20 +228,21 @@ export function LinksField({
                   ) : (
                     <span
                       id={nameId}
-                      className="min-w-0 truncate text-sm text-foreground-muted"
+                      className="min-w-0 truncate text-sm font-medium"
                       data-link-kind
                     >
-                      {hasVendorKinds(entity)
-                        ? t(`links.kinds.${link.kind}`)
-                        : isLinkUrl(url)
-                          ? linkLabel(link)
-                          : t('links.newLink')}
+                      {kindText}
                     </span>
                   )}
                 </div>
-                {/* Row 2: the address, as a link that opens in a new tab */}
+                {/* Row 2: the address, as a link that opens in a new tab,
+                    and the source in small text under it */}
                 <div data-link-line="url">
-                  <LinkAddress url={link.url} describedBy={nameId} />
+                  <LinkAddress
+                    url={link.url}
+                    describedBy={nameId}
+                    shown={custom && link.title ? undefined : kindText}
+                  />
                 </div>
               </div>
             ) : (

@@ -57,3 +57,18 @@ export const LongAddress: Story = {
     ],
   },
 }
+
+// Built-in sources of a nutrient (the nutrient and effect pages): each link
+// says what it is about, then the address, then the page's own title.
+export const BuiltInSources: Story = {
+  args: {
+    name: 'EPA and DHA',
+    entity: 'item',
+    builtInTitles: true,
+    links: [
+      { url: 'https://pubmed.ncbi.nlm.nih.gov/24505395/' },
+      { url: 'https://fdc.nal.usda.gov/' },
+      { url: 'https://fdc.nal.usda.gov/', title: 'Where our dietitian looked' },
+    ],
+  },
+}

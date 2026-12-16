@@ -76,7 +76,12 @@ export function EffectLinkList({
                 {t('reference.noSource')}
               </p>
             ) : (
-              <LinkList links={link.links} name={name} entity="item" />
+              <LinkList
+                links={link.links}
+                name={name}
+                entity="item"
+                builtInTitles
+              />
             )}
           </li>
         )

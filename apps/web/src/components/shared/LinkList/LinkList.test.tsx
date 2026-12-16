@@ -87,6 +87,95 @@ describe('LinkList', () => {
     }
   })
 
+  it('user sees what a built-in source is about, then its address, then its page title', async () => {
+    // Given a built-in source link, stored with its address only
+    const url = 'https://pubmed.ncbi.nlm.nih.gov/24505395/'
+    render(
+      <LinkList
+        name="EPA and DHA"
+        entity="item"
+        builtInTitles
+        links={[{ url }]}
+      />,
+    )
+
+    // Then the title says what the link is about, and describes the address
+    const row = screen.getByRole('listitem')
+    expect(
+      within(row).getByText('Meta-analysis: fish oil and inflammation markers'),
+    ).toBeInTheDocument()
+    expect(
+      within(row).getByRole('link', { name: `${url} (opens in a new tab)` }),
+    ).toHaveAccessibleDescription(
+      'Meta-analysis: fish oil and inflammation markers',
+    )
+    // And the page's own title shows in small text under the address
+    expect(row.querySelector('[data-link-source]')).toHaveTextContent(
+      /^Effect of marine-derived n-3 polyunsaturated fatty acids/,
+    )
+
+    // When the app language is TW
+    await i18n.changeLanguage('tw')
+    try {
+      // Then the title is the TW one
+      expect(
+        await within(row).findByText('統合分析：魚油與發炎指標'),
+      ).toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('en')
+    }
+  })
+
+  it("user sees a person's own title, not the built-in one", () => {
+    // Given a link a person added, with their own title, to a built-in source
+    render(
+      <LinkList
+        name="Fish oil"
+        entity="item"
+        builtInTitles
+        links={[
+          { url: 'https://fdc.nal.usda.gov/', title: 'Where we checked' },
+        ]}
+      />,
+    )
+    const row = screen.getByRole('listitem')
+    expect(within(row).getByText('Where we checked')).toBeInTheDocument()
+    expect(within(row).queryByText('Composition data (US)')).toBeNull()
+    // And the source line still names the source
+    expect(row.querySelector('[data-link-source]')).toHaveTextContent(
+      'USDA FoodData Central',
+    )
+  })
+
+  it('user sees the host under the address of a vendor link', () => {
+    // Given a vendor link, titled by its kind
+    render(
+      <LinkList
+        name="Costco"
+        links={[{ url: 'https://www.costco.com.tw/', kind: 'online-shop' }]}
+      />,
+    )
+    // Then the host shows under the address
+    const row = screen.getByRole('listitem')
+    expect(row.querySelector('[data-link-source]')).toHaveTextContent(
+      'www.costco.com.tw',
+    )
+  })
+
+  it('the source line is left out when it repeats the title', () => {
+    // Given an item link with no title: its title row is already "PubMed"
+    render(
+      <LinkList
+        name="Milk"
+        entity="item"
+        links={[{ url: 'https://pubmed.ncbi.nlm.nih.gov/1/' }]}
+      />,
+    )
+    const row = screen.getByRole('listitem')
+    expect(within(row).getByText('PubMed')).toBeInTheDocument()
+    expect(row.querySelector('[data-link-source]')).toBeNull()
+  })
+
   it('renders nothing for no links', () => {
     const { container } = render(<LinkList name="Costco" links={[]} />)
     expect(container).toBeEmptyDOMElement()

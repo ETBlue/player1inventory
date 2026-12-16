@@ -611,6 +611,27 @@ describe('LinksField (row labels and separators)', () => {
     expect(container.querySelector('label')).toBeNull()
   })
 
+  it('a household member sees the kind, then the address, then its host in small text', () => {
+    // Given read-only vendor links: one by kind, one with its own title
+    const { container } = render(
+      <Harness
+        entity="vendor"
+        readOnly
+        initial={[
+          { url: 'https://www.costco.com.tw/', kind: 'website' },
+          { url: 'https://www.costco.com.tw/flyer', title: 'Weekly flyer' },
+        ]}
+      />,
+    )
+    // Then each row ends with the host, under the address
+    const sources = [...container.querySelectorAll('[data-link-source]')]
+    expect(sources.map((node) => node.textContent)).toEqual([
+      'www.costco.com.tw',
+      'www.costco.com.tw',
+    ])
+    expect(screen.getByText('Weekly flyer')).toBeInTheDocument()
+  })
+
   it('user sees the row labels and names in Traditional Chinese', async () => {
     await i18n.changeLanguage('tw')
     render(<Harness entity="item" initial={[{ url: FDC, title: '原始值' }]} />)

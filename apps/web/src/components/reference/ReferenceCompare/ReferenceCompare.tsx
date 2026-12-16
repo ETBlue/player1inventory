@@ -71,7 +71,12 @@ export function ReferenceCompare({
             {side.links.length === 0 ? (
               <p>{t('reference.noSource')}</p>
             ) : (
-              <LinkList links={side.links} name={heading} entity="item" />
+              <LinkList
+                links={side.links}
+                name={heading}
+                entity="item"
+                builtInTitles
+              />
             )}
           </CompareField>
         </section>

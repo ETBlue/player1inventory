@@ -3,7 +3,8 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './LinkList.stories'
 
-const { VendorLinks, OtherAndPlainText, LongAddress } = composeStories(stories)
+const { VendorLinks, OtherAndPlainText, LongAddress, BuiltInSources } =
+  composeStories(stories)
 
 describe('LinkList stories smoke tests', () => {
   it('VendorLinks lists three links named by their kind or title', () => {
@@ -24,5 +25,14 @@ describe('LinkList stories smoke tests', () => {
   it('LongAddress wraps the address', () => {
     render(<LongAddress />)
     expect(screen.getByRole('link')).toHaveClass('break-all')
+  })
+
+  it('BuiltInSources names what each source is about, and keeps a person title', () => {
+    render(<BuiltInSources />)
+    expect(
+      screen.getByText('Meta-analysis: fish oil and inflammation markers'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Composition data (US)')).toBeInTheDocument()
+    expect(screen.getByText('Where our dietitian looked')).toBeInTheDocument()
   })
 })
