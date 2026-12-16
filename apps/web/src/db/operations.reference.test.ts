@@ -23,6 +23,7 @@ import {
   setNutrientEffect,
   setReferenceOverride,
   updateNutrient,
+  upsertItemNutrients,
 } from './referenceOperations'
 
 // Nutrients and effects in local mode (catalog templates plan PR N2, tasks
@@ -481,6 +482,66 @@ describe('setItemNutrients (local)', () => {
     expect((await getItemNutrients(item.id)).map((r) => r.nutrientRef)).toEqual(
       ['b:protein'],
     )
+  })
+})
+
+describe('upsertItemNutrients (local)', () => {
+  it('user can write nutrients of several items at once, and keeps the other rows of each item', async () => {
+    // Given two items, one with protein and fibre
+    const rice = await createItem({ name: 'Brown Rice', tagIds: [] })
+    const oats = await createItem({ name: 'Oats', tagIds: [] })
+    await setItemNutrients(rice.id, [
+      { nutrientRef: 'b:protein' },
+      { nutrientRef: 'b:dietary-fibre', level: 'declined', amount: 2 },
+    ])
+
+    // When fibre is written for both items in one call
+    await upsertItemNutrients([
+      {
+        itemId: rice.id,
+        nutrientRef: 'b:dietary-fibre',
+        level: 'contains',
+        amount: 3.6,
+        unit: 'g',
+        basis: '100g',
+      },
+      {
+        itemId: oats.id,
+        nutrientRef: 'b:dietary-fibre',
+        level: 'declined',
+        amount: 10,
+        unit: 'g',
+        basis: '100g',
+      },
+    ])
+
+    // Then the rice keeps protein, and its fibre row is replaced
+    const riceRows = await db.itemNutrients
+      .where('itemId')
+      .equals(rice.id)
+      .toArray()
+    expect(
+      riceRows.map((r) => [r.nutrientRef, r.level, r.amount]).sort(),
+    ).toEqual([
+      ['b:dietary-fibre', 'contains', 3.6],
+      ['b:protein', 'contains', undefined],
+    ])
+    const oatRows = await db.itemNutrients
+      .where('itemId')
+      .equals(oats.id)
+      .toArray()
+    expect(oatRows.map((r) => r.level)).toEqual(['declined'])
+  })
+
+  it('writes nothing when one row is refused', async () => {
+    const rice = await createItem({ name: 'Brown Rice', tagIds: [] })
+    await expect(
+      upsertItemNutrients([
+        { itemId: rice.id, nutrientRef: 'b:protein' },
+        { itemId: rice.id, nutrientRef: 'b:no-such-key' },
+      ]),
+    ).rejects.toBeTruthy()
+    expect(await db.itemNutrients.count()).toBe(0)
   })
 })
 

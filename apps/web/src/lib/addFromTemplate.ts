@@ -526,6 +526,23 @@ export function templateKeysInHousehold(
   }
 }
 
+/**
+ * The template item a household item matches, by the same name match as
+ * `planTemplateAdd` (any name, either language), or `undefined`. The
+ * nutrient suggestions of an item come from this row (design 10.3.5).
+ */
+export function templateItemOf(
+  row: NamedRow,
+  templateItems: readonly TemplateItem[],
+): TemplateItem | undefined {
+  const keys = keysOf(rowNames(row))
+  if (keys.size === 0) return undefined
+  return templateItems.find((item) => {
+    for (const key of keysOf(item.names)) if (keys.has(key)) return true
+    return false
+  })
+}
+
 /** True when the plan writes nothing */
 export function isEmptyPlan(plan: TemplatePlan): boolean {
   return (

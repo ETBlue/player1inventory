@@ -78,6 +78,7 @@ export const LIVE_BATCH_MS = 300
  * | `NotesDeletedWith`     | how many notes a delete removes (gap G7; active only while a delete confirm is open) | NOTE |
  * | `Nutrients`, `Effects` | every nutrient and effect: built-in rows, household versions and own rows, merged (catalog templates plan PR N2) | CATALOG |
  * | `ItemNutrients`        | one item's nutrients (`item(id) { nutrients }`, plan PR N2) | CATALOG |
+ * | `AllItemNutrients`     | every item's nutrients ("Add from template", plan PR N3b; the export reads it once too) | CATALOG |
  * | `ItemsByEffect`        | the effect filter's groups (plan PR N2) | CATALOG |
  * | `NameSuggestions`      | the stored name suggestions, pending and rejected (the Missing names page, plan PR M2) | CATALOG |
  * | `RejectedNameProposals` | the rejected template name proposals (the Missing names page and the Info tab name lists, plan PR M2b) | CATALOG |
@@ -100,9 +101,10 @@ export const LIVE_BATCH_MS = 300
  *
  * Left out on purpose, because they are never ACTIVE (no mounted component
  * watches them; `lib/exportData.ts` and `lib/importData.ts` run them once
- * with `client.query`): `InventoryLogs`, `ShoppingCarts` and, since catalog
- * templates plan PR N2, `AllItemNutrients` (`export.graphql`).
- * `AllItemStocks` is in `export.graphql` too, but since
+ * with `client.query`): `InventoryLogs`, `ShoppingCarts`.
+ * `AllItemNutrients` (`export.graphql`) was left out in plan PR N2; since
+ * plan PR N3b `useAllItemNutrients` ("Add from template") watches it, so it
+ * is in `CATALOG`. `AllItemStocks` is in `export.graphql` too, but since
  * bulk edit items task B.5 `useBulkItemEdit` watches it while the dialog is
  * open, so it is in `STOCK`. `AllCartItems` is in `export.graphql` too, but
  * `useShoppingCart` also watches it, so it is in `CART`.
@@ -207,6 +209,7 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     'Nutrients',
     'Effects',
     'ItemNutrients',
+    'AllItemNutrients',
     'ItemsByEffect',
     // Name suggestions (catalog templates plan PR M2). `suggest_names`,
     // `applyNames`, `rejectNameSuggestions` and `restoreNameSuggestions`

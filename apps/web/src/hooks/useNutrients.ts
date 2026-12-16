@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useRefetchAfterWrite } from '@/apollo/refetchAfterWrite'
 import { db } from '@/db'
 import {
@@ -24,8 +24,11 @@ import {
   setReferenceOverride,
   updateEffect,
   updateNutrient,
+  upsertItemNutrients,
 } from '@/db/referenceOperations'
 import {
+  BulkUpsertNutrientDataDocument,
+  type BulkUpsertNutrientDataMutation,
   ConvertTagsToNutrientsDocument,
   type ConvertTagsToNutrientsMutation,
   CreateEffectDocument,
@@ -48,6 +51,7 @@ import {
   SetReferenceOverrideDocument,
   UpdateEffectDocument,
   UpdateNutrientDocument,
+  useAllItemNutrientsQuery,
   useEffectsQuery,
   useItemNutrientsQuery,
   useItemsByEffectQuery,
@@ -97,10 +101,12 @@ import { useDataMode } from './useDataMode'
 // | `useNutrients()` | `Nutrients` | `['reference']`: `getLocalReference` (`effectiveReference` over Dexie) |
 // | `useEffects()` | `Effects` | `['reference']`, the same read |
 // | `useItemNutrients(itemId)` | `ItemNutrients` | `['itemNutrients', itemId]` |
+// | `useAllItemNutrients()` | `AllItemNutrients` | `['allItemNutrients']` |
 // | `useItemsByEffect(picks)` | `ItemsByEffect` | `['itemsByEffect', picks]`: `effectGroupsOf` over every item |
 // | `useReferenceOverride()` | `SetReferenceOverride`, `KeepReferenceOverride`, `RestoreReference` | `setReferenceOverride`, `keepReferenceOverride`, `restoreReference` |
 // | `useOwnReferenceWrites()` | the own row mutations | the own row writers |
 // | `useSetItemNutrients()` | `SetItemNutrients` | `setItemNutrients` |
+// | `useUpsertItemNutrients()` | `BulkUpsertNutrientData` (`itemNutrients` only) | `upsertItemNutrients` |
 // | `useConvertTags()` | `ConvertTagsToNutrients` | `convertTagsToNutrients` |
 //
 // Cloud reads use `cache-and-network` with the usual pair of rules
@@ -119,12 +125,14 @@ const REFERENCE_READS = [
   'Nutrients',
   'Effects',
   'ItemNutrients',
+  'AllItemNutrients',
   'ItemsByEffect',
 ] as const
 
 const LOCAL_REFERENCE_KEYS = [
   ['reference'],
   ['itemNutrients'],
+  ['allItemNutrients'],
   ['itemsByEffect'],
 ] as const
 
@@ -224,6 +232,60 @@ export function useItemNutrients(
   return {
     data: local.data,
     isLoading: !!itemId && local.isPending,
+    isError: local.isError,
+  }
+}
+
+/**
+ * The nutrients of every item, `declined` rows included, by item id. "Add
+ * from template" reads it to find the open suggestions of the household's
+ * items (design 10.3.5).
+ */
+export function useAllItemNutrients(): ReadResult<
+  Map<string, ItemNutrientView[]>
+> {
+  const { mode } = useDataMode()
+  const isCloud = mode === 'cloud'
+  const local = useQuery({
+    queryKey: ['allItemNutrients'],
+    queryFn: async () => {
+      const byItem = new Map<string, ItemNutrientView[]>()
+      for (const row of await getAllItemNutrients()) {
+        const list = byItem.get(row.itemId) ?? []
+        list.push(itemNutrientViewOfRow(row))
+        byItem.set(row.itemId, list)
+      }
+      return byItem
+    },
+    enabled: !isCloud,
+  })
+  const cloud = useAllItemNutrientsQuery({
+    skip: !isCloud,
+    fetchPolicy: 'cache-and-network',
+  })
+  const cloudItems = cloud.data?.items
+  const cloudMap = useMemo(
+    () =>
+      cloudItems
+        ? new Map(
+            cloudItems.map((item) => [
+              item.id,
+              item.nutrients.map(itemNutrientViewOfWire),
+            ]),
+          )
+        : undefined,
+    [cloudItems],
+  )
+  if (isCloud) {
+    return {
+      data: cloudMap,
+      isLoading: cloud.loading && !cloud.data,
+      isError: !!cloud.error && !cloud.data,
+    }
+  }
+  return {
+    data: local.data,
+    isLoading: local.isPending,
     isError: local.isError,
   }
 }
@@ -587,6 +649,57 @@ export function useSetItemNutrients() {
           })
         },
       ),
+    isPending,
+  }
+}
+
+/**
+ * Write one row per item and nutrient, for several items, in ONE call
+ * (cloud: `bulkUpsertNutrientData` with only `itemNutrients`; local: one
+ * `rw` transaction). A row replaces the stored row of its item and
+ * nutrient; the items' other rows stay. A row the server skips (an item it
+ * cannot find) rejects the promise, so the page can say the write failed.
+ */
+export function useUpsertItemNutrients() {
+  const client = useApolloClient()
+  const { run, isPending } = useReferenceWrite()
+  return {
+    upsertItemNutrients: (
+      rows: readonly (ItemNutrientWriteInput & { itemId: string })[],
+    ): Promise<void> =>
+      rows.length === 0
+        ? Promise.resolve()
+        : run(
+            () => upsertItemNutrients(rows),
+            async () => {
+              const answer =
+                await client.mutate<BulkUpsertNutrientDataMutation>({
+                  mutation: BulkUpsertNutrientDataDocument,
+                  variables: {
+                    input: {
+                      itemNutrients: rows.map(
+                        (n) =>
+                          definedKeys({
+                            itemId: n.itemId,
+                            nutrientRef: n.nutrientRef,
+                            level: n.level,
+                            amount: n.amount,
+                            unit: n.unit,
+                            basis: n.basis,
+                            links: linkInputs(n.links),
+                          }) as never,
+                      ),
+                    },
+                  },
+                })
+              const skipped = answer.data?.bulkUpsertNutrientData.skipped ?? 0
+              if (skipped > 0) {
+                throw new Error(
+                  `${skipped} item nutrient rows were not written`,
+                )
+              }
+            },
+          ),
     isPending,
   }
 }
