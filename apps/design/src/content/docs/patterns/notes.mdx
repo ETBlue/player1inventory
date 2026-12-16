@@ -73,6 +73,8 @@ settings link stays the last control of the row.
 
   - A description longer than 3 lines is folded at 3 lines, with **Show more** /
     **Show less** (a button with `aria-expanded`). The note itself is never folded.
+    The button shows only when a line is really hidden: a text of 1, 2 or 3 lines has
+    none. Settings never folds a description (see *The Notes tab in Settings*).
   - Each link is its custom title or its kind ("Online shop") as a real link that opens in a
     new tab, then the host in small text ("www.costco.com.tw"). The address is not shown
     (owner review of PR #664, round 2). The same as a read-only link on the vendor's Info
@@ -192,6 +194,10 @@ that row at **every location the person has a role at**, one card per location. 
 - When no card shows, one line says "No location has a note for Costco yet." A person
   with no location role reads "Notes belong to locations. You can read the notes of the
   locations where you have a role."
+- **A description is never folded on this tab** (owner report 2026-12-17): the whole text
+  shows, with no **Show more**. The person came to Settings to work on the place, so an
+  extra click only gets in the way. The notes panel on Pantry, Shopping and Cooking still
+  folds a long one.
 - A note saves on its own: the tab has no top-bar Save. Reading the tab does not clear
   the "new" dot of the notes button on Pantry, Shopping and Cooking.
 - Leaving with an unsaved note asks first, with the same dialog as the panel: a tab, Back,
