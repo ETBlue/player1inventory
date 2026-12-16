@@ -48,8 +48,12 @@ grows past its target is split at a task boundary, and the PR says so.
 `String`), types, a query, mutations and an enum value. If a PR finds it must change or
 remove a field a deployed bundle uses, it stops, and this plan gets a new row.
 
-**Between S and W** an agent can send link suggestions that nobody can see in the app (design
-Q5). Ship W soon after S.
+**Between S and W** an agent can send link suggestions that nobody can see in the app. The
+owner decided this is fine (design Q5, ETBlue, 2026-12-17). Ship W soon after S.
+
+**Owner decisions (ETBlue, 2026-12-17), design section 6:** Apple Maps picks "Map" too (Q1);
+no icon for "map" (Q2); one Suggested links page plus a line on the vendor Info tab (Q3);
+rejected link suggestions are not in backups (Q4); the gap between S and W is fine (Q5).
 
 Every PR targets `develop`. Each starts in its own worktree in `.worktrees/`: check the base
 with `git log --oneline -1`; copy both `.env` files if the worktree was made by hand.
@@ -98,7 +102,7 @@ Design 3.
 Design 4. Server only, apart from the generated web types and the activity key.
 
 - [ ] **V1b.1 `@p1i/types`.** `linkUrlKey(url)` (`new URL(url.trim()).href`) and
-  `isMapUrl(url)` (design 3.2; used by V2a, written here so the pure tests live with the kind
+  `isMapUrl(url)` (design 3.2, including Apple Maps, owner decision Q1; used by V2a, written here so the pure tests live with the kind
   list). Tests: case of the host, default port, trailing slash kept; each host row of
   design 3.2 and a near miss (`google.com/search`, `maps.example.com`).
 - [ ] **V1b.2 Model and migration.** `LinkSuggestion`, enum `LinkSuggestionState`, FK to

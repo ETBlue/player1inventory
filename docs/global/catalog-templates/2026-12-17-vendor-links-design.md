@@ -55,7 +55,7 @@ Earlier work this design builds on:
 | EN label | Map |
 | TW label | 地圖 |
 | meaning | the place of ONE store on a map service. A chain's store finder stays `store-list` (for example `emap.pcsc.com.tw` of 7-ELEVEN) |
-| icon | none of its own. No vendor kind has an icon today: `LinkList` and `LinksField` show the same `ExternalLink` icon on every link. See question Q2 |
+| icon | none of its own (owner decision Q2, ETBlue, 2026-12-17). No vendor kind has an icon today: `LinkList` and `LinksField` show the same `ExternalLink` icon on every link |
 
 ### 3.2 Which addresses count as a map
 
@@ -81,9 +81,9 @@ One pure function in `packages/types/src/links.ts`, `isMapUrl(url)`:
 | Google Maps | `google.<tld>`, `www.google.<tld>` | starts with `/maps` |
 | OpenStreetMap | `openstreetmap.org`, `www.openstreetmap.org` | any |
 | OpenStreetMap, short link | `osm.org` | any |
+| Apple Maps (owner decision Q1, ETBlue, 2026-12-17) | `maps.apple.com` | any |
 
-`<tld>` is a Google country domain: `com`, or `com.<cc>` / `co.<cc>` / `<cc>`. Apple Maps
-(`maps.apple.com`) is question Q1.
+`<tld>` is a Google country domain: `com`, or `com.<cc>` / `co.<cc>` / `<cc>`.
 
 ### 3.3 Release order and the API level
 
@@ -178,7 +178,7 @@ No new migration rule: the unique key is a plain Prisma `@@unique`, with no hand
 | `deleteHouseholdData`, `clearAllData` | goes by cascade with the vendor; `purge-coverage.test.ts` lists the model |
 | `/e2e/cleanup` SQL (`lib/e2eCleanupSql.ts`) and `CLEANUP_MODEL_KEYS` (server and `e2e/`) | one more `DELETE`, before the vendor delete |
 | a shared fake in `apps/server/src/test/` | `linkSuggestionFake`: the unique key and `P2002` |
-| backups | **not in backups** (question Q4), like AI name suggestions: they are an agent's proposals, not data the household made |
+| backups | **not in backups** (owner decision Q4, ETBlue, 2026-12-17), like AI name suggestions: they are an agent's proposals, not data the household made |
 
 ### 4.4 GraphQL (Clerk session, `/graphql`)
 
@@ -253,7 +253,7 @@ Cloud only (local mode has no MCP, so it has no suggestions).
 
 | Place | What a person sees |
 |---|---|
-| **Settings › Household › Suggested links** (new page, `/settings/household/link-suggestions`) | the suggestions grouped by vendor. **Waiting** and **Rejected** filters, like the Missing names page. Each row: the title the agent gave (marked as from the AI), the kind, the host in bold, and the FULL address as text. Buttons: **Add** and **Reject**; **Add all shown**; on Rejected: **Restore** and **Delete forever**. A `member` sees the list read-only, with `ReadOnlyNote` |
+| **Settings › Household › Suggested links** (owner decision Q3, ETBlue, 2026-12-17; new page, `/settings/household/link-suggestions`) | the suggestions grouped by vendor. **Waiting** and **Rejected** filters, like the Missing names page. Each row: the title the agent gave (marked as from the AI), the kind, the host in bold, and the FULL address as text. Buttons: **Add** and **Reject**; **Add all shown**; on Rejected: **Restore** and **Delete forever**. A `member` sees the list read-only, with `ReadOnlyNote` |
 | the household settings list (sidebar and phone accordion, `HOUSEHOLD_SETTINGS_PAGES`) | the page link, with the count of waiting suggestions, like the Missing names count. Hidden in local mode |
 | vendor page, Info tab | above the Links field: "2 suggested links wait for review." with a link to the page, filtered to that vendor. No form change |
 
@@ -308,12 +308,15 @@ See the [plan](2026-12-17-vendor-links-plan.md), *Status*. In short: two server 
 kind, V1b the suggestions) in release S, then two web PRs (V2a the kind in the forms, V2b the
 review page) in release W, which needs S ACTIVE on Railway.
 
-## 6. Questions for the owner
+## 6. Owner decisions (ETBlue, 2026-12-17)
 
-| # | Question | Recommended answer |
+The owner answered every open question on 2026-12-17. Each answer is the recommended one.
+No question is open.
+
+| # | Question | Decision |
 |---|---|---|
-| Q1 | Should Apple Maps (`maps.apple.com`) addresses also pick the "map" kind in the form? | Yes. It is only a suggestion the person can change, and some iPhone users share Apple Maps links |
-| Q2 | Should the "map" kind have its own icon (for example `MapPin` from `lucide-react`, already in the app)? | No. No other kind has an icon today; the label "Map" / 地圖 says it |
-| Q3 | Review place: one Suggested links page for all vendors, plus a line on each vendor's Info tab (section 4.7). Is that right? | Yes. An agent may propose links for 40 stores at once; one page is faster than 40 Info tabs |
-| Q4 | Should rejected link suggestions be in backups? | No, like rejected AI name suggestions. A restore would only bring back rows an agent made |
-| Q5 | Between release S and release W, an agent can already send link suggestions, but nobody can see them in the app. Is that fine? | Yes, if W follows soon. The suggestions wait (at most 500) and show when W is deployed |
+| Q1 | Should Apple Maps (`maps.apple.com`) addresses also pick the "map" kind in the form? | **Yes.** It is only a suggestion the person can change (section 3.2) |
+| Q2 | Should the "map" kind have its own icon? | **No icon.** No other kind has one; the label "Map" / 地圖 says it (section 3.1) |
+| Q3 | Review place: one Suggested links page for all vendors, plus a line on each vendor's Info tab? | **Yes** (section 4.7) |
+| Q4 | Should rejected link suggestions be in backups? | **No**, like rejected AI name suggestions (section 4.3) |
+| Q5 | Between release S and release W, an agent can send link suggestions that nobody can see in the app yet. Is that fine? | **Yes, fine.** W should follow S soon |

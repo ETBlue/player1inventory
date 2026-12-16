@@ -31,5 +31,14 @@ Plan: [`2026-12-17-vendor-links-plan.md`](2026-12-17-vendor-links-plan.md).
 | carts | AI proposals for cart links are a later step | a cart link is location data with its own role rule and review place |
 | `emptyHouseholdWhere` | left out on purpose, like `NameSuggestion` | a suggestion always belongs to a vendor, which already makes the household non-empty |
 
-The open questions (Apple Maps, an icon, the review place, backups, the gap between the two
-releases) are in the design, section 6.
+## Second round: the design questions (owner answers, ETBlue, 2026-12-17)
+
+The owner picked the recommended answer for each. No question is open.
+
+| # | Question | Owner's answer |
+|---|---|---|
+| Q1 | Should Apple Maps (`maps.apple.com`) also pick "Map" in the form? | **Yes** |
+| Q2 | Should "Map" get its own icon? | **No icon** |
+| Q3 | One Suggested links page for all vendors, plus a line on each vendor's Info tab? | **One page + vendor line** |
+| Q4 | Rejected link suggestions in backups? | **No** |
+| Q5 | Is the gap between release S (server) and release W (web) fine? | **Fine** |
