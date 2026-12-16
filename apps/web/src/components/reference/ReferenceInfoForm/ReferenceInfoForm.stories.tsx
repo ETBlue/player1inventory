@@ -12,12 +12,18 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-// A built-in nutrient: read only, the sources open in a new tab
+// A built-in nutrient: read only, the sources open in a new tab. Each says
+// what it is about, then the address, then the page title
 export const BuiltInReadOnly: Story = {
   args: {
     names: { en: 'Calcium', tw: '鈣' },
     description: 'The mineral calcium.',
-    links: [{ url: 'https://www.fda.gov.tw/' }],
+    links: [
+      {
+        url: 'https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f638466352067586963',
+      },
+      { url: 'https://fdc.nal.usda.gov/' },
+    ],
     readOnly: true,
   },
 }

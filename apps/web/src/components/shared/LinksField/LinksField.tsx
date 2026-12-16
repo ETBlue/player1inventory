@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
   CUSTOM_LINK_KIND,
   hasVendorKinds,
@@ -32,6 +33,7 @@ import {
   type Link,
   linkLabel,
   normalizeText,
+  sourceLinkInfo,
 } from '@/types'
 
 // The visible row labels ("Title", "URL") are one narrow column on the
@@ -56,6 +58,11 @@ interface LinksFieldProps {
   onChange: (links: Link[]) => void
   /** The links can be read and opened, not changed (a household member). */
   readOnly?: boolean | undefined
+  /**
+   * Built-in source links, read only (the nutrient and effect Info tab): a
+   * link with no title shows what the source is about (`sourceLinkInfo`).
+   */
+  builtInTitles?: boolean | undefined
   className?: string
 }
 
@@ -106,9 +113,11 @@ export function LinksField({
   value,
   onChange,
   readOnly = false,
+  builtInTitles = false,
   className,
 }: LinksFieldProps) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   const baseId = useId()
   const addRef = useRef<HTMLButtonElement>(null)
   const inputRefs = useRef(new Map<number, HTMLInputElement>())
@@ -198,11 +207,14 @@ export function LinksField({
               ? linkLabel(link)
               : linkLabel({ url })
         // Row 1's text in read-only mode, when the link has no title
-        const kindText = hasVendorKinds(entity)
-          ? t(`links.kinds.${link.kind}`)
-          : isLinkUrl(url)
-            ? linkLabel(link)
-            : t('links.newLink')
+        const builtIn = builtInTitles ? sourceLinkInfo(url) : undefined
+        const kindText = builtIn
+          ? builtIn.title[language]
+          : hasVendorKinds(entity)
+            ? t(`links.kinds.${link.kind}`)
+            : isLinkUrl(url)
+              ? linkLabel(link)
+              : t('links.newLink')
         const titleId = `${id}-${n}-title`
         const titleCountId = `${titleId}-count`
         const titleErrorId = `${titleId}-error`

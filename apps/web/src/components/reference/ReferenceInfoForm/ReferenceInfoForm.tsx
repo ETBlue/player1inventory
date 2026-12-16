@@ -154,6 +154,7 @@ export function ReferenceInfoForm({
           value={links}
           onChange={setLinks}
           readOnly={readOnly}
+          builtInTitles
         />
         {!readOnly && saveSlot !== undefined && (
           <TopBarSaveButton
