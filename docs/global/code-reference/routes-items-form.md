@@ -29,7 +29,8 @@ Item detail pages use a tabbed layout with two rows (since 2026-11-24, design
   the list returns to the item tab (the one Back rule; an item, level 3, is higher than a
   settings list). Tests: `$id.manageLink.test.tsx`, the six tab story tests, and
   `e2e/tests/settings-link-back.spec.ts`.
-- **Row 2** is one flat tab row, **Info · Stock · Tags · Vendors · Recipes · Log**: a
+- **Row 2** is one flat tab row, **Info · Stock · Tags · Nutrients · Vendors · Recipes · Log**
+  (Nutrients since catalog templates plan PR N3b, 2026-12-17): a
   `<nav aria-label="Item sections">` (`items.detail.tabsLabel`) passed to `LayoutInnerPages`'s
   `tabs` prop. Since 2026-12-07 it is the shared `DetailTabs` / `DetailTab`
   (`components/shared/DetailTabs`), also used by the settings tag, vendor, recipe and shelf
@@ -319,6 +320,27 @@ Uses `useAppNavigation()` hook from `src/hooks/useAppNavigation.ts`.
 - `src/routes/items/$id/log.tsx` - History/logs tab (view-only); stories at `$id/log.stories.tsx`
 - `src/routes/items/$id.test.tsx` - Integration tests
 - `src/hooks/useItemLayout.tsx` - Dirty state context for tab coordination, the top bar's Save slot (`saveSlot`, `setSaveSlot`), and the form's `SaveControl` for the unsaved-changes dialog (`saveControl`, `registerSaveControl`)
+
+### The Nutrients tab (catalog templates plan PR N3b, 2026-12-17)
+
+`$id/nutrients.tsx`. What the person sees: design guide `patterns/nutrients-and-effects.mdx`,
+*The item Nutrients tab*. Code notes:
+
+- **Draft and Save like Tags.** The draft is the whole `ItemNutrientView[]` list (`null` until
+  the first press). Accept, Decline, Restore, Remove, the level buttons and Add nutrient change
+  only the draft; Save sends the whole list, declined rows included, in ONE `useSetItemNutrients`
+  call, then sets the draft back to `null`. `useRelationTabSave` and `FormLock` as on Tags; the
+  path is in `editableTabPaths`; the gear opens `/settings/household/nutrients`.
+- **Suggestions** come from `lib/nutrientSuggestions.ts`: `templateItemOf(item)` (the same
+  name match as "Add from template"), `allNutrientSuggestionsOf`, then `openNutrientSuggestions`
+  against the DRAFT, so an Accept or Decline hides the row at once. A declined row hides its
+  suggestion only while the stored amount, unit and basis equal the template's. Restore removes
+  the declined row.
+- **Derived effects** are `derivedEffectLines` (`lib/itemEffects.ts`), which runs
+  `effectsOfItem` from `@p1i/types` over the merged views (accepted rows only).
+- The tab reads the template through `useTemplate()` (the lazy chunk).
+- Tests: `$id/nutrients.test.tsx` (accept, decline and restore, add and remove), the story test,
+  `e2e/tests/nutrients.spec.ts` (both projects), `a11y.spec.ts`.
 
 ### Save waits for the recipes and the stock rows (2026-11-26)
 

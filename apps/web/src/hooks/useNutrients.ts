@@ -111,9 +111,9 @@ import { useDataMode } from './useDataMode'
 //
 // Cloud reads use `cache-and-network` with the usual pair of rules
 // (`hooks/CLAUDE.md`, *Cloud read fetch policy*). The live kind `CATALOG`
-// refetches the four reads (`QUERIES_BY_KIND.CATALOG`).
+// refetches the five reads (`QUERIES_BY_KIND.CATALOG`).
 //
-// After a cloud write the hook reads the four queries again by name
+// After a cloud write the hook reads the five queries again by name
 // (`refetchAfterWrite`); the conversion reads every active query (it also
 // changes tags and items). After a local write it invalidates the keys
 // above (the conversion: every key). A refusal with one of the shared

@@ -329,8 +329,8 @@ Reference:
 | `useNotesAbout` | the answer from the cache; may miss notes at locations not loaded yet |
 | `useTemplateHousehold`, `useTemplateStockTarget`, `useRunTemplatePlan` (`useAddFromTemplate.ts`) | Add from template: the lists to match, where to stock, the writer |
 | `useOnboardingSetup` | the onboarding write; the same writer |
-| `useNutrients`, `useEffects`, `useItemNutrients`, `useItemsByEffect` (`useNutrients.ts`) | nutrient and effect reads |
-| `useReferenceOverride`, `useOwnReferenceWrites`, `useSetItemNutrients`, `useConvertTags` (`useNutrients.ts`) | nutrient and effect writes. `useConvertTags` also changes tags and items |
+| `useNutrients`, `useEffects`, `useItemNutrients`, `useAllItemNutrients`, `useItemsByEffect` (`useNutrients.ts`) | nutrient and effect reads |
+| `useReferenceOverride`, `useOwnReferenceWrites`, `useSetItemNutrients`, `useUpsertItemNutrients`, `useConvertTags` (`useNutrients.ts`) | nutrient and effect writes. `useConvertTags` also changes tags and items |
 
 `useVendors`, `useRecipes`, `useTags` and `useTagTypes` (`useVendors.ts`, `useRecipes.ts`,
 `useTags.ts`) are the plain lists. Their rows carry `names` and `description`, and vendors `links`.

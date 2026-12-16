@@ -108,3 +108,13 @@
   `bulkCreateNutrientData` / `bulkUpsertNutrientData` after the other rows. A cloud backup
   is rebuilt from the merged reads: a household version gets a new id on each export, and
   `baseRev` is the built-in rev (one less when `builtInChangedSince`).
+- **Item nutrients and template suggestions** (plan PR N3b, 2026-12-17). The item
+  Nutrients tab (`routes/items/$id/nutrients.tsx`) and the Nutrients step of "Add from
+  template" read the template's amounts through `lib/nutrientSuggestions.ts`; the template
+  never links an item by itself. The tab saves the whole list with `setItemNutrients`; the
+  step writes only the decided rows after Add, in one `bulkUpsertNutrientData` call
+  (`useUpsertItemNutrients`). A declined row keeps the amount it was shown, and hides the
+  suggestion until the template's amount changes. `AllItemNutrients` is now in
+  `QUERIES_BY_KIND.CATALOG`. What a person sees: design guide
+  `patterns/nutrients-and-effects.mdx`; differences from the plan: the plan's
+  *As built (PR N3b)*.
