@@ -470,10 +470,11 @@ test('user can save one vendor link of each kind', async ({
   await expect(links.getTitleInput(2)).toHaveValue('Taiwan site')
 })
 
-// Owner review of #620 (plan PR L2d): a household member sees each link as
-// its title (or kind) and the address as a real link that opens in a new tab,
-// with no text box and no separate Open button. A long address wraps, so a
-// 390 px phone does not scroll sideways. Cloud only: local mode has no roles.
+// Owner review of #620 (plan PR L2d), and of #664 (round 2): a household
+// member sees each link as its title (or kind), a real link that opens in a
+// new tab, with no text box and no separate Open button. The address is not
+// shown as text, so a long one cannot make a 390 px phone scroll sideways.
+// Cloud only: local mode has no roles.
 const LINKS_MEMBER = `${E2E_SECOND_USER_ID}-vendor-links-member`
 const LONG_URL =
   'https://www.costco.com.tw/c/hot-buys/weekly-offers-for-members-only?region=north&sort=price-asc'
@@ -518,22 +519,22 @@ test('user who is a household member sees vendor links as real links', async ({
     // When: the member opens the vendor page
     await member.goto(`/settings/household/vendors/${vendorId}`)
 
-    // Then: each address is a real link that opens in a new tab
+    // Then: each title (or kind) is a real link that opens in a new tab
     const site = member.getByRole('link', {
-      name: 'https://www.costco.com.tw/ (opens in a new tab)',
+      name: 'Taiwan site (opens in a new tab)',
       exact: true,
     })
     await expect(site).toBeVisible()
     await expect(site).toHaveAttribute('target', '_blank')
     await expect(site).toHaveAttribute('rel', 'noopener noreferrer')
     const shop = member.getByRole('link', {
-      name: `${LONG_URL} (opens in a new tab)`,
+      name: 'Online shop (opens in a new tab)',
       exact: true,
     })
     await expect(shop).toBeVisible()
-    // And: row 1 is the title of the Custom link, and the kind of the other
-    await expect(member.getByText('Taiwan site', { exact: true })).toBeVisible()
-    await expect(member.getByText('Online shop', { exact: true })).toBeVisible()
+    await expect(shop).toHaveAttribute('href', LONG_URL)
+    // And: no address shows as text
+    await expect(member.getByText(LONG_URL)).toHaveCount(0)
     // And: there is no address text box and no Open icon button
     await expect(
       member.getByRole('textbox', { name: /URL of link/ }),

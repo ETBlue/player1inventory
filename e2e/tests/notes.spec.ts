@@ -867,9 +867,10 @@ test('user sees the vendor description and links in the cart page notes, and a l
   await expect(links.getByRole('listitem')).toHaveCount(2)
   await expect(links).toContainText('Online shop')
   await expect(links).toContainText('Weekly flyer')
-  // And the address is a real link that opens in a new tab (not followed)
+  // And the kind is a real link that opens in a new tab (not followed); the
+  // address is not shown as text (owner review of #664, round 2)
   const shop = links.getByRole('link', {
-    name: `${COSTCO_SHOP} (opens in a new tab)`,
+    name: 'Online shop (opens in a new tab)',
   })
   await expect(shop).toHaveAttribute('href', COSTCO_SHOP)
   await expect(shop).toHaveAttribute('target', '_blank')

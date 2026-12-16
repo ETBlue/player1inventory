@@ -22,9 +22,12 @@ describe('LinkList stories smoke tests', () => {
     expect(screen.getByText('http://corner.example/old').tagName).toBe('SPAN')
   })
 
-  it('LongAddress wraps the address', () => {
+  it('LongAddress shows the kind as the link, not the long address', () => {
     render(<LongAddress />)
-    expect(screen.getByRole('link')).toHaveClass('break-all')
+    expect(
+      screen.getByRole('link', { name: 'Online shop (opens in a new tab)' }),
+    ).toHaveClass('break-words')
+    expect(screen.queryByText(/very-long-path/)).toBeNull()
   })
 
   it('BuiltInSources names what each source is about, and keeps a person title', () => {

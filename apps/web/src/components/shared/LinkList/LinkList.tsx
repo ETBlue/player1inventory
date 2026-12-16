@@ -1,5 +1,4 @@
 import { ExternalLink } from 'lucide-react'
-import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
@@ -32,15 +31,14 @@ interface LinkListProps {
 
 /**
  * A short read-only list of links (notes descriptions design, P3; plan PR
- * B, task B.1). Each link is three lines (owner review of PR #664): the
- * title, then the address as a real link that opens in a new tab, then the
- * source in small text (`LinkAddress`). The title is the link's own title;
- * else, with `builtInTitles`, what a built-in source is about; else the kind
- * ("Online shop"). A link of a kind this app does not know shows "Other
- * site". An empty list renders nothing.
+ * B, task B.1). Each link is its title as a real link that opens in a new
+ * tab, then the source in small text (`LinkAddress`). A read-only link never
+ * shows its address as text: a person sees an address only where they can
+ * edit it (owner review of PR #664, round 2).
  *
- * `LinksField` keeps its own two-row read-only layout inside a form. Both use
- * `LinkAddress`, so a link opens the same way in both places.
+ * The title is the link's own title; else, with `builtInTitles`, what a
+ * built-in source is about; else the kind ("Online shop"). A link of a kind
+ * this app does not know shows "Other site". An empty list renders nothing.
  */
 export function LinkList({
   links,
@@ -51,22 +49,19 @@ export function LinkList({
 }: LinkListProps) {
   const { t } = useTranslation()
   const language = useAppLanguage()
-  const baseId = useId()
   if (links.length === 0) return null
   return (
     <ul
       aria-label={t('notes.about.linksOf', { name })}
-      className={className ?? 'space-y-1'}
+      className={className ?? 'space-y-2'}
       data-link-list
     >
       {links.map((link, index) => {
-        const labelId = `${baseId}-${index}`
         const title = normalizeText(link.title)
-        // A line break in a stored title is a space here
         const builtIn = builtInTitles ? sourceLinkInfo(link.url) : undefined
         const label =
           title !== null
-            ? title.replace(/\s+/g, ' ')
+            ? title
             : builtIn !== undefined
               ? builtIn.title[language]
               : isOtherLink(link, entity)
@@ -81,14 +76,7 @@ export function LinkList({
             className="min-w-0"
             data-link-row
           >
-            <span
-              id={labelId}
-              className="block text-sm font-medium text-foreground-default"
-              data-link-label
-            >
-              {label}
-            </span>
-            <LinkAddress url={link.url} describedBy={labelId} shown={label} />
+            <LinkAddress url={link.url} title={label} />
           </li>
         )
       })}
@@ -97,56 +85,63 @@ export function LinkList({
 }
 
 /**
- * The address of a read-only link. An `https://` address is a real link that
- * opens in a new tab; the ExternalLink icon and a screen-reader-only "(opens
- * in a new tab)" say so. Anything else (a hand-edited row) is plain text. A
- * long address wraps (`break-all`), so a phone never scrolls sideways. No
- * `capitalize`.
+ * One read-only link: its title as a real link (underlined, with a small
+ * ExternalLink icon) that opens in a new tab, and a screen-reader-only
+ * "(opens in a new tab)". The address itself is not shown (owner review of
+ * PR #664, round 2): a person sees an address only where they can edit it.
+ * A line break in a title is a space here. With no title, the link text is
+ * the address.
  *
- * Under a real link, one line of small text says where it comes from (owner
- * review of PR #664): the page title of a built-in source
- * (`sourceLinkInfo`), else the source name ("PubMed") or the host. The line
- * is left out when it repeats `shown`, the text above the address.
+ * Under it, one line of small text says where the link comes from: the page
+ * title of a built-in source (`sourceLinkInfo`), else the source name
+ * ("PubMed") or the host. The line is left out when it repeats the title.
  *
- * Used by `LinksField` (read only, and its "Other links") and by `LinkList`.
+ * An address that is not `https://` (a hand-edited row) cannot be opened:
+ * the title, then the address as plain text, so the person can see what is
+ * wrong. No `capitalize`.
+ *
+ * Used by `LinkList`, `LinksField` (read only, and its "Other links") and
+ * `NutrientFacts`.
  */
 export function LinkAddress({
   url,
-  describedBy,
-  shown,
+  title,
 }: {
   url: string
-  /** The id of the text that names the link: read after the address. */
-  describedBy?: string
-  /** The text shown above the address; a source line equal to it is left out. */
-  shown?: string | undefined
+  /** What the link is about. Empty or missing: the address is the text. */
+  title?: string | undefined
 }) {
   const { t } = useTranslation()
   const href = url.trim()
+  const text = normalizeText(title)?.replace(/\s+/g, ' ') ?? null
   if (!isLinkUrl(href)) {
-    return <span className="text-sm break-all">{url}</span>
+    return (
+      <span className="block text-sm" data-link-plain>
+        {text !== null && <span className="block font-medium">{text}</span>}
+        <span className="break-all">{url}</span>
+      </span>
+    )
   }
   const source = sourceLinkInfo(href)?.source ?? linkLabel({ url: href })
   return (
-    <>
+    <span className="block min-w-0">
       <a
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        aria-describedby={describedBy}
-        className="text-sm text-foreground-default underline underline-offset-2 break-all"
+        className="text-sm font-medium text-foreground-default underline underline-offset-2 break-words"
         data-link-address
       >
-        {href}
+        {text ?? <span className="break-all">{href}</span>}
         <ExternalLink
           aria-hidden="true"
           className="ml-1 inline size-3.5 align-[-0.125em]"
         />
         {/* A text node, not a space inside the span: a screen reader and the
-          accessible name keep it, so the name reads "… (opens in a new tab)" */}{' '}
+            accessible name keep it, so the name reads "… (opens in a new tab)" */}{' '}
         <span className="sr-only">{t('links.opensNewTab')}</span>
       </a>
-      {source !== shown && (
+      {source !== text && (
         <span
           className="block break-words text-xs text-foreground-muted"
           data-link-source
@@ -154,6 +149,6 @@ export function LinkAddress({
           {source}
         </span>
       )}
-    </>
+    </span>
   )
 }

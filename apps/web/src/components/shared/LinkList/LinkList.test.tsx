@@ -4,7 +4,7 @@ import i18n from '@/i18n'
 import { LinkAddress, LinkList } from './LinkList'
 
 describe('LinkList', () => {
-  it('an https address is a link that opens in a new tab, with no opener', () => {
+  it('user sees the kind as a link that opens in a new tab, and not the address', () => {
     // Given a vendor link with a real address
     render(
       <LinkList
@@ -13,15 +13,15 @@ describe('LinkList', () => {
       />,
     )
 
-    // Then the address is a link to it, opened in a new tab, safely
+    // Then the kind is the link text, and the link opens in a new tab, safely
     const link = screen.getByRole('link', {
-      name: 'https://www.costco.com.tw/ (opens in a new tab)',
+      name: 'Online shop (opens in a new tab)',
     })
     expect(link).toHaveAttribute('href', 'https://www.costco.com.tw/')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-    // And the kind describes it
-    expect(link).toHaveAccessibleDescription('Online shop')
+    // And the address is not shown as text: a person cannot edit it here
+    expect(screen.queryByText(/https:\/\//)).toBeNull()
   })
 
   it('an address that is not https is plain text, not a link', () => {
@@ -87,7 +87,7 @@ describe('LinkList', () => {
     }
   })
 
-  it('user sees what a built-in source is about, then its address, then its page title', async () => {
+  it('user sees what a built-in source is about as the link, then its page title', async () => {
     // Given a built-in source link, stored with its address only
     const url = 'https://pubmed.ncbi.nlm.nih.gov/24505395/'
     render(
@@ -99,17 +99,14 @@ describe('LinkList', () => {
       />,
     )
 
-    // Then the title says what the link is about, and describes the address
+    // Then the link text says what the link is about
     const row = screen.getByRole('listitem')
     expect(
-      within(row).getByText('Meta-analysis: fish oil and inflammation markers'),
-    ).toBeInTheDocument()
-    expect(
-      within(row).getByRole('link', { name: `${url} (opens in a new tab)` }),
-    ).toHaveAccessibleDescription(
-      'Meta-analysis: fish oil and inflammation markers',
-    )
-    // And the page's own title shows in small text under the address
+      within(row).getByRole('link', {
+        name: 'Meta-analysis: fish oil and inflammation markers (opens in a new tab)',
+      }),
+    ).toHaveAttribute('href', url)
+    // And the page's own title shows in small text under it
     expect(row.querySelector('[data-link-source]')).toHaveTextContent(
       /^Effect of marine-derived n-3 polyunsaturated fatty acids/,
     )

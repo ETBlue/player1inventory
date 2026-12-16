@@ -13,8 +13,9 @@ import { withSteps } from './step'
 // the visible label "URL": a textbox named "URL of link {n}", and an
 // "Open {name} in a new tab" icon link, named by the title for a Custom link.
 // "Add link" adds an empty row at the end and focuses it. Read only (and the
-// "Other links"): row 1 is the title or the kind as text; row 2 is the
-// address as a real link named "{url} (opens in a new tab)".
+// "Other links"): ONE real link, named "{title or kind} (opens in a new tab)";
+// the address is not shown as text (owner review of #664, round 2), and the
+// source or host shows under it in small text.
 export type VendorLinkKind = 'Website' | 'Online shop' | 'Store list'
 export type LinkKindOption = VendorLinkKind | 'Custom' | (string & {})
 

@@ -11,7 +11,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useAppLanguage } from '@/hooks/useDisplayName'
 import {
   CUSTOM_LINK_KIND,
   hasVendorKinds,
@@ -33,7 +32,6 @@ import {
   type Link,
   linkLabel,
   normalizeText,
-  sourceLinkInfo,
 } from '@/types'
 
 // The visible row labels ("Title", "URL") are one narrow column on the
@@ -58,11 +56,6 @@ interface LinksFieldProps {
   onChange: (links: Link[]) => void
   /** The links can be read and opened, not changed (a household member). */
   readOnly?: boolean | undefined
-  /**
-   * Built-in source links, read only (the nutrient and effect Info tab): a
-   * link with no title shows what the source is about (`sourceLinkInfo`).
-   */
-  builtInTitles?: boolean | undefined
   className?: string
 }
 
@@ -113,11 +106,9 @@ export function LinksField({
   value,
   onChange,
   readOnly = false,
-  builtInTitles = false,
   className,
 }: LinksFieldProps) {
   const { t } = useTranslation()
-  const language = useAppLanguage()
   const baseId = useId()
   const addRef = useRef<HTMLButtonElement>(null)
   const inputRefs = useRef(new Map<number, HTMLInputElement>())
@@ -190,8 +181,6 @@ export function LinksField({
         const n = position + 1
         const inputId = `${id}-${n}`
         const kindId = `${id}-${n}-kind`
-        // Row 1's text in read-only mode: it describes the address link
-        const nameId = `${id}-${n}-name`
         const error = linkRowError(value, index)
         const url = link.url.trim()
         const opens = isLinkUrl(url) && !error
@@ -207,14 +196,11 @@ export function LinksField({
               ? linkLabel(link)
               : linkLabel({ url })
         // Row 1's text in read-only mode, when the link has no title
-        const builtIn = builtInTitles ? sourceLinkInfo(url) : undefined
-        const kindText = builtIn
-          ? builtIn.title[language]
-          : hasVendorKinds(entity)
-            ? t(`links.kinds.${link.kind}`)
-            : isLinkUrl(url)
-              ? linkLabel(link)
-              : t('links.newLink')
+        const kindText = hasVendorKinds(entity)
+          ? t(`links.kinds.${link.kind}`)
+          : isLinkUrl(url)
+            ? linkLabel(link)
+            : t('links.newLink')
         const titleId = `${id}-${n}-title`
         const titleCountId = `${titleId}-count`
         const titleErrorId = `${titleId}-error`
@@ -229,33 +215,14 @@ export function LinksField({
           >
             {position > 0 && <LinkSeparator />}
             {readOnly ? (
-              <div className="space-y-1" data-link-row>
-                {/* Row 1: the title of a Custom link, else the kind */}
-                <div
-                  className="flex min-h-6 items-center"
-                  data-link-line="title"
-                >
-                  {custom && link.title ? (
-                    <LinkTitleText id={nameId} title={link.title} />
-                  ) : (
-                    <span
-                      id={nameId}
-                      className="min-w-0 truncate text-sm font-medium"
-                      data-link-kind
-                    >
-                      {kindText}
-                    </span>
-                  )}
-                </div>
-                {/* Row 2: the address, as a link that opens in a new tab,
-                    and the source in small text under it */}
-                <div data-link-line="url">
-                  <LinkAddress
-                    url={link.url}
-                    describedBy={nameId}
-                    shown={custom && link.title ? undefined : kindText}
-                  />
-                </div>
+              <div data-link-row>
+                {/* One link: the title of a Custom link (else the kind) is
+                    the link text; the address is not shown (owner review
+                    of #664, round 2). The source shows in small text */}
+                <LinkAddress
+                  url={link.url}
+                  title={custom && link.title ? link.title : kindText}
+                />
               </div>
             ) : (
               <div className="space-y-1" data-link-row>
@@ -437,26 +404,22 @@ export function LinksField({
           <ul aria-labelledby={`${baseId}-other`} className="space-y-1">
             {others.map(({ link, index }, position) => {
               const label = link.title ?? linkLabel(link)
-              const nameId = `${baseId}-other-${position}`
               return (
                 <li key={index} className="space-y-1" data-link-row>
                   {position > 0 && <LinkSeparator />}
-                  {/* Row 1: the title, else the kind as stored, and Delete */}
+                  {/* The title (else the kind as stored) as the link,
+                      and Delete. The address is not editable, so it is not
+                      shown (owner review of #664, round 2) */}
                   <div
                     className="flex min-h-8 items-center gap-1"
                     data-link-line="title"
                   >
-                    {link.title ? (
-                      <LinkTitleText id={nameId} title={link.title} />
-                    ) : (
-                      <span
-                        id={nameId}
-                        className="min-w-0 truncate text-sm text-foreground-muted"
-                        data-link-kind
-                      >
-                        {link.kind ?? ''}
-                      </span>
-                    )}
+                    <div className="min-w-0 flex-1">
+                      <LinkAddress
+                        url={link.url}
+                        title={link.title ?? link.kind ?? label}
+                      />
+                    </div>
                     {!readOnly && (
                       <Button
                         type="button"
@@ -469,10 +432,6 @@ export function LinksField({
                         <Trash2 />
                       </Button>
                     )}
-                  </div>
-                  {/* Row 2: the address (not editable), as a link */}
-                  <div data-link-line="url">
-                    <LinkAddress url={link.url} describedBy={nameId} />
                   </div>
                 </li>
               )
@@ -502,23 +461,6 @@ export function LinksField({
         </div>
       )}
     </fieldset>
-  )
-}
-
-/**
- * A link title shown as text in row 1 (read only, and the "Other links"). A
- * stored line break shows as a line break; the text is escaped by React. No
- * `capitalize`: a person wrote it.
- */
-function LinkTitleText({ id, title }: { id?: string; title: string }) {
-  return (
-    <p
-      id={id}
-      className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm font-medium"
-      data-link-title
-    >
-      {title}
-    </p>
   )
 }
 

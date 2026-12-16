@@ -45,7 +45,8 @@ export const OtherAndPlainText: Story = {
   },
 }
 
-// A very long address wraps; the page never scrolls sideways.
+// A very long address is not shown: the kind is the link, and the host shows
+// under it. A long title wraps; the page never scrolls sideways.
 export const LongAddress: Story = {
   args: {
     name: 'Costco',

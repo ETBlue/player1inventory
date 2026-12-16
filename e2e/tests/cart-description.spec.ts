@@ -264,10 +264,12 @@ test('user can write a description and a Map link on the vendor Notes tab and se
   const panel = await notes.open()
   const about = notes.about(panel, 'Costco at My Home')
   await expect(about.getByText(HOME_TEXT)).toBeVisible()
-  await expect(about.getByText('Map', { exact: true })).toBeVisible()
+  // The title is the link; the address is not shown as text (owner review
+  // of #664, round 2), and the host shows under it
   await expect(
-    about.getByRole('link', { name: new RegExp(MAP_URL) }),
-  ).toBeVisible()
+    about.getByRole('link', { name: 'Map (opens in a new tab)', exact: true }),
+  ).toHaveAttribute('href', MAP_URL)
+  await expect(about.getByText('example.com', { exact: true })).toBeVisible()
 })
 
 test('user keeps the cart description at checkout and does not see it in the confirm', async ({
