@@ -2935,7 +2935,13 @@ test.describe('links field a11y', () => {
           exact: true,
         }),
       ).toHaveValue('Taiwan site')
-      await expect(page.getByText('Coupons', { exact: true })).toBeVisible()
+      // The Other link's title is the link (owner review of #664, round 2)
+      await expect(
+        page.getByRole('link', {
+          name: 'Coupons (opens in a new tab)',
+          exact: true,
+        }),
+      ).toBeVisible()
 
       // Then there should be no violations
       await injectAxe(page)
