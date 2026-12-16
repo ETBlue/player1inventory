@@ -25,12 +25,12 @@ const riceSuggestions = allNutrientSuggestionsOf(
 )
 
 const PICKED: NutrientSuggestionGroup[] = [
-  { key: 'new:brown-rice', name: 'Brown Rice', suggestions: riceSuggestions },
+  { key: 'new:brown-rice', label: 'Brown Rice', suggestions: riceSuggestions },
 ]
 const YOURS: NutrientSuggestionGroup[] = [
   {
     key: 'item:rice-1',
-    name: 'Brown Rice (2 kg)',
+    label: 'Brown Rice (2 kg)',
     suggestions: riceSuggestions.slice(0, 1),
   },
 ]

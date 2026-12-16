@@ -47,8 +47,8 @@ export function TemplateNutrientStep({
 
   const renderGroups = (groups: readonly NutrientSuggestionGroup[]) =>
     groups.map((group) => (
-      <section key={group.key} aria-label={group.name} className="space-y-2">
-        <h4 className="font-medium capitalize">{group.name}</h4>
+      <section key={group.key} aria-label={group.label} className="space-y-2">
+        <h4 className="font-medium capitalize">{group.label}</h4>
         <ul className="space-y-3">
           {group.suggestions.map((suggestion) => {
             const nutrient = nutrientsByRef.get(suggestion.nutrientRef)

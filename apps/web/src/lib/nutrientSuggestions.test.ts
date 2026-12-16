@@ -133,8 +133,8 @@ describe('the template Nutrients step', () => {
   if (!fibre) throw new Error('no suggestion')
   const under = { ...fibre, nutrientRef: 'b:protein', suggested: null }
   const groups: NutrientSuggestionGroup[] = [
-    { key: 'new:brown-rice', name: 'Brown Rice', suggestions: [fibre, under] },
-    { key: 'item:oats', name: 'Oats', suggestions: [fibre] },
+    { key: 'new:brown-rice', label: 'Brown Rice', suggestions: [fibre, under] },
+    { key: 'item:oats', label: 'Oats', suggestions: [fibre] },
   ]
 
   it('"Accept all suggested" accepts the rows with a level, keeps a decline, and leaves a row under the limits open', () => {

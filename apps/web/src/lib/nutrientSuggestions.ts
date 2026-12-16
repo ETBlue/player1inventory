@@ -160,8 +160,8 @@ export function writeInputOf(row: ItemNutrientView): ItemNutrientWriteInput {
 export interface NutrientSuggestionGroup {
   /** `new:<template key>` or `item:<item id>`. */
   key: string
-  /** The item's shown name. */
-  name: string
+  /** The item's shown name, already through `displayName`. */
+  label: string
   suggestions: NutrientSuggestion[]
 }
 

@@ -117,7 +117,7 @@ export function AddFromTemplatePage() {
       )
       .map((item) => ({
         key: `new:${item.key}`,
-        name: displayName({ names: item.names }),
+        label: displayName({ names: item.names }),
         suggestions: allNutrientSuggestionsOf(item, allNutrients),
       }))
       .filter((group) => group.suggestions.length > 0)
@@ -128,7 +128,7 @@ export function AddFromTemplatePage() {
     return catalog.items
       .map((item) => ({
         key: `item:${item.id}`,
-        name: displayName(item),
+        label: displayName(item),
         suggestions: openNutrientSuggestions(
           allNutrientSuggestionsOf(
             templateItemOf(item, template.templateItems),

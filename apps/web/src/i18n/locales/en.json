@@ -1878,7 +1878,7 @@
     "declinedCount_one": "{{count}} declined suggestion",
     "declinedCount_other": "{{count}} declined suggestions",
     "effectsHeading": "Effects (derived)",
-    "effectsHint": "Computed from the nutrients above and their linked sources. You cannot edit them here.",
+    "effectsHint": "Computed from the nutrients above and their linked sources. They cannot be edited.",
     "effectsEmpty": "No effect is linked to these nutrients.",
     "accept": "Accept",
     "acceptName": "Accept {{name}}",
