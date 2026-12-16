@@ -123,14 +123,19 @@ Enter in an address submits the form around it. Used by `ItemForm` (the Info sec
 `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, P3) — a short
 read-only list of links. Props: `links`, `name` (names the list: `notes.about.linksOf`,
 "Links of {name}"), `entity?` (`vendor`, the default: the label is the vendor kind;
-`item`: the source), `className?`. A `<ul>`; each `<li>` is the custom title (else the kind,
-else "Other site" for a kind this app does not know) and the address. Nothing for an empty
-list. The same file exports **`LinkAddress`** (it was a private function of `LinksField`
+`item`: the source), `builtInTitles?` (the nutrient and effect pages: a link with no title
+shows what the built-in source is about, `sourceLinkInfo(url).title[language]`),
+`className?`. A `<ul>`; each `<li>` is the custom title (else the built-in title, else the
+kind, else "Other site" for a kind this app does not know), then the address. Nothing for an
+empty list. The same file exports **`LinkAddress`** (it was a private function of `LinksField`
 until PR B): an `https://` address is an `<a target="_blank" rel="noopener noreferrer">`
-with an `ExternalLink` icon and a `sr-only` "(opens in a new tab)"; anything else is plain
-text. `LinksField` (read only and its Other links) and `LinkList` both use it, so a link
+with an `ExternalLink` icon and a `sr-only` "(opens in a new tab)", then a small
+`data-link-source` line: the built-in source's page title (`sourceLinkInfo`), else
+`linkLabel({ url })` (the source name or the host). The line is left out when it equals the
+optional `shown` prop, the text above the address (owner review of PR #664, 2026-12-16).
+Anything else is plain text. `LinksField` (read only and its Other links) and `LinkList` both use it, so a link
 opens the same way everywhere. Used by `NoteAbout`. Stories `VendorLinks`,
-`OtherAndPlainText`, `LongAddress`; tests `LinkList.test.tsx`.
+`OtherAndPlainText`, `LongAddress`, `BuiltInSources`; tests `LinkList.test.tsx`.
 
 **`DescriptionLine`** (`src/components/shared/DescriptionLine/`, notes plan PR 6, D7) — the muted
 second line of a Settings list row (look: design guide `patterns/forms.mdx`, *A description field*,
