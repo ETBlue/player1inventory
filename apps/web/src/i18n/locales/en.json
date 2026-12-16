@@ -578,7 +578,8 @@
       "manage": {
         "tags": "Manage tags",
         "vendors": "Manage vendors",
-        "recipes": "Manage recipes"
+        "recipes": "Manage recipes",
+        "nutrients": "Manage nutrients"
       },
       "tabs": {
         "info": "Info",
@@ -586,7 +587,8 @@
         "tags": "Tags",
         "vendors": "Vendors",
         "recipes": "Recipes",
-        "history": "Log"
+        "history": "Log",
+        "nutrients": "Nutrients"
       },
       "deleteDialog": {
         "title": "Delete Item?",
@@ -1558,6 +1560,18 @@
       "household": "Household",
       "ready-meal": "Ready meals",
       "bread": "Bread"
+    },
+    "nutrients": {
+      "overviewRow": "nutrient suggestions",
+      "overviewDecided": "decided",
+      "title": "Nutrients",
+      "hint": "The template suggests nutrients for these foods. Nothing is added unless you accept it.",
+      "pickedHeading": "Items you picked",
+      "yoursHeading": "Nutrient suggestions for your items",
+      "acceptAll": "Accept all suggested",
+      "none": "No nutrient suggestions for the items you picked or already have.",
+      "previewLine": "Nutrients: {{accepted}} accepted, {{declined}} declined.",
+      "failed": "The items were added, but the nutrient choices could not be saved. Please try again."
     }
   },
   "locationSwitcher": {
@@ -1855,5 +1869,37 @@
     "retiredLink": "No longer listed",
     "infoods": "INFOODS: {{ids}}",
     "fdc": "FoodData Central: {{ids}}"
+  },
+  "itemNutrients": {
+    "suggestionsHeading": "Suggestions from the template",
+    "suggestionsHint": "The template lists these amounts for this food. A nutrient is added to the item only when you accept it.",
+    "nutrientsHeading": "Nutrients",
+    "empty": "No nutrients yet.",
+    "declinedCount_one": "{{count}} declined suggestion",
+    "declinedCount_other": "{{count}} declined suggestions",
+    "effectsHeading": "Effects (derived)",
+    "effectsHint": "Computed from the nutrients above and their linked sources. You cannot edit them here.",
+    "effectsEmpty": "No effect is linked to these nutrients.",
+    "accept": "Accept",
+    "acceptName": "Accept {{name}}",
+    "decline": "Decline",
+    "declineName": "Decline {{name}}",
+    "restore": "Restore",
+    "restoreName": "Restore {{name}}",
+    "removeName": "Remove {{name}}",
+    "levelName": "Level of {{name}}",
+    "level": {
+      "contains": "Contains",
+      "high": "High in"
+    },
+    "suggested": {
+      "contains": "Suggested: contains",
+      "high": "Suggested: high in",
+      "none": "Under both limits: your call"
+    },
+    "inCategory": "In the food category the rule names",
+    "addLabel": "Add nutrient",
+    "addPlaceholder": "Search nutrients",
+    "addList": "Nutrients"
   }
 }
