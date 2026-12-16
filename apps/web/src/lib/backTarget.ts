@@ -49,6 +49,8 @@ const ONE_PAGE = [
   /^\/settings\/household\/recipes\/([^/]+)/,
   /^\/settings\/household\/shelves\/([^/]+)/,
   /^\/settings\/household\/locations\/([^/]+)/,
+  /^\/settings\/household\/nutrients\/([^/]+)/,
+  /^\/settings\/household\/effects\/([^/]+)/,
 ]
 
 /**

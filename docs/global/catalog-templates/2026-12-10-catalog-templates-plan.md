@@ -61,7 +61,8 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | E or later web | M2c AI and template name suggestions in a dropdown on each entity's name fields (Info tabs, tag type dialog, unit fields), with source and the New mark; reuses `SuggestionList` (owner clarification of #636, 2026-12-13; the v2 dropdown of the Missing names page, commit `af273e84`, is a start) | `feature/templates-m2c-name-dropdown` | after #636 is merged (one feature PR at a time) | M2 merged, M1b | ~500 | deployed (#639, release #654 (merge `a954b0267`, 2026-12-14); see *As built (PR M2c)*) |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | deployed (#627, Dexie v26, release #632) |
-| H | N3 Settings › Nutrients and Effects, the item Nutrients tab, suggestions in "Add from template" | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 | 🔲 |
+| H | N3a Settings › Nutrients and Effects (task N3.1 and its part of N3.4) | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 (built: about 1,460 code lines without comments) | 🚧 PR open, see *As built (PR N3a)* |
+| H | N3b the item Nutrients tab, suggestions in "Add from template", link editing (tasks N3.2, N3.3, the rest of N3.4) | `feature/templates-n3b-item-tab` | after N3a merged | N3a | ~1000 | 🔲 |
 | H | N4 the tag conversion step | `feature/templates-n4-conversion` | after N2 | N2 | ~700 | 🔲 |
 | H | N5 the effect filter, "Both ways", evidence counts | `feature/templates-n5-effect-filter` | after N2 | N2 | ~900 | 🔲 |
 | later | L4 raise `MIN_CLIENT_API_LEVEL`, drop the `wikidataUrl` column | `feature/templates-l4-drop-wikidata-column` | after F, when the level log shows no level 1 | F deployed + log | ~200 | 🔲 |
@@ -1271,7 +1272,7 @@ Notes for PRs N3 to N5:
 
 Design 10.3.5, 10.9, 10.10, 10.12.
 
-- [ ] **N3.1** Settings › Nutrients and Effects (design 10.9): origin marks, "Make a household
+- [x] **N3.1** Settings › Nutrients and Effects (design 10.9): origin marks, "Make a household
   version", the side-by-side view, "Keep the household version", "Restore the built-in
   value" with a confirm, own rows, "The built-in value changed" with the sidebar count.
   Components with stories and story tests.
@@ -1345,6 +1346,21 @@ Design 10.11, 10.12.
 - Recipe links, kinds `source` and `video` (owner answer Q26), a small design.
 
 ---
+
+**As built (PR N3a, 2026-12-15).** N3 was split at a task boundary: N3.1 alone came to
+about 1,460 changed code lines (without comments and blank lines), so N3.2, N3.3 and the
+rest of N3.4 move to PR N3b. Where the code differs from the task and design 10.9:
+
+| The plan or design said | What was built, and why |
+|---|---|
+| design 10.9: list pages, a detail page with Info and tabs | ONE set of components for both kinds (`components/reference/`): `ReferenceListPage`, `ReferenceDetailLayout`, `ReferenceInfoTab`, `ReferenceLinksTab`. The route files only pass the kind. The pages sit between Tags and Missing names in `HOUSEHOLD_SETTINGS_PAGES` |
+| design 10.9 `…/$ref/effects`: "Make a household version" and "Hide" on a built-in link, edit and remove on an own link, "Add link" | **read only in N3a**: each link shows its direction, evidence level, origin, hidden or retired mark, wording and sources. The link writes move to N3b |
+| design 10.9 `…/$id/items` (a checklist of items) and the item count on the list | **not built**: the item links have no screen until the item Nutrients tab (N3b). The list shows the effect count only |
+| design 10.2.2: a household version may replace the limits | the hooks' `ReferenceOverrideFields` (PR N2) have no limits field, so the limits, parent and standard ids show read only (`NutrientFacts`). Names, description and sources can be replaced |
+| design 10.9: own nutrient "edited like a tag" (with a parent) | names, description and sources only; no parent select yet. Delete moves the children to the top level (no cascade-or-orphan question yet) |
+| design 10.2.3: "Save writes one row with only the changed fields" | the form sends the names and links every time (the write keeps only what differs) and the description only when it changed, or when the version already has its own text: a version is stored whole, so leaving that text out would drop it (test *user can rename a household version and keep its own description*) |
+| N2 known gap: the built-in data sits in the main chunk, "left for N3" | **left as a known gap.** A lazy load needs every web reader of `BUILT_IN_REFERENCE` behind an `await` (local writers, backup import, the import card); that work does not fit the size of this PR |
+| design 5.2: a built-in link stores a URL; the page shows the source name | **owner review of #664 (2026-12-16):** a link title says what the link is about. `packages/types/src/reference/sourceLinks.ts` holds, per built-in URL, a title in EN and TW (drafts for the owner's review) and the page's own title, looked up once (else the site or organization name). The server's merged reads carry no title, so the web finds it by URL (`sourceLinkInfo`); no schema change. Every read-only link (items, vendors, carts, the nutrient and effect pages) shows its title AS the link, then the source or host in small text; the address shows only where it can be edited (round 2, 2026-12-17). Every source list is folded (`SourceList`, a "3 sources" button with `aria-expanded`), and a full-width line (`NotesSeparator`) separates a nutrient's links from its limits. A person's stored link is unchanged |
 
 ## Traps (read before each PR)
 

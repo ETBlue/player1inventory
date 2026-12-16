@@ -1,5 +1,7 @@
 import {
+  Activity,
   ChefHat,
+  FlaskConical,
   History,
   Languages,
   type LucideIcon,
@@ -20,6 +22,8 @@ export type HouseholdSettingsPath =
   | '/settings/household/vendors'
   | '/settings/household/recipes'
   | '/settings/household/tags'
+  | '/settings/household/nutrients'
+  | '/settings/household/effects'
   | '/settings/household/names'
   | '/settings/household/activity'
 
@@ -44,6 +48,12 @@ export interface HouseholdSettingsPage {
    * T3), through `MissingNamesCount`.
    */
   countsMissingNames?: boolean
+  /**
+   * The link shows how many household versions of this kind have a changed
+   * built-in value (catalog templates design 10.2.4, plan PR N3), through
+   * `BuiltInChangedCount`.
+   */
+  countsBuiltInChanged?: 'nutrient' | 'effect'
 }
 
 /**
@@ -56,7 +66,8 @@ export interface HouseholdSettingsPage {
  *
  * Members (households H5b task G.9) is second, cloud only. Missing names
  * (catalog templates plan PR T3) comes after Tags, in both modes, with a
- * count. Activity (H6 task
+ * count. Nutrients and Effects (plan PR N3, design 10.9) come between Tags
+ * and Missing names. Activity (H6 task
  * J.6) is last, cloud only, and only for `canReadActivity`. **Switch to…**
  * (H7 task L.4) is not a page, so it is not in this list.
  */
@@ -123,6 +134,26 @@ export const HOUSEHOLD_SETTINGS_PAGES: readonly HouseholdSettingsPage[] = [
     exact: false,
     cloudOnly: false,
     readsActivity: false,
+  },
+  {
+    to: '/settings/household/nutrients',
+    labelKey: 'settings.nutrients.label',
+    descriptionKey: 'settings.nutrients.description',
+    icon: FlaskConical,
+    exact: false,
+    cloudOnly: false,
+    readsActivity: false,
+    countsBuiltInChanged: 'nutrient',
+  },
+  {
+    to: '/settings/household/effects',
+    labelKey: 'settings.effects.label',
+    descriptionKey: 'settings.effects.description',
+    icon: Activity,
+    exact: false,
+    cloudOnly: false,
+    readsActivity: false,
+    countsBuiltInChanged: 'effect',
   },
   {
     to: '/settings/household/names',

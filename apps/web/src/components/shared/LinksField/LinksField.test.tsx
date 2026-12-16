@@ -176,15 +176,16 @@ describe('LinksField (item)', () => {
     // It is not an editable row
     expect(screen.queryByRole('textbox', { name: 'URL of link 2' })).toBeNull()
     const other = screen.getByRole('list', { name: 'Other links' })
-    // Its address is a real link that opens in a new tab (plan PR L2d)
+    // It is a real link that opens in a new tab (plan PR L2d), named by its
+    // kind as stored; the address is not shown (owner review of #664)
     const address = within(other).getByRole('link', {
-      name: `${FUTURE.url} (opens in a new tab)`,
+      name: 'future-kind (opens in a new tab)',
     })
     expect(address).toHaveAttribute('href', FUTURE.url)
     expect(address).toHaveAttribute('target', '_blank')
     expect(address).toHaveAttribute('rel', 'noopener noreferrer')
-    // Its kind is shown as stored, and its Delete has the trash icon
-    expect(within(other).getByText('future-kind')).toBeInTheDocument()
+    // Its host shows under it, and its Delete has the trash icon
+    expect(within(other).getByText('example.com')).toBeInTheDocument()
     expect(
       within(other)
         .getByRole('button', { name: 'Remove the link to example.com' })
@@ -493,12 +494,12 @@ describe('LinksField (kind dropdown and Custom)', () => {
     const other = screen.getByRole('list', { name: 'Other links' })
     expect(within(other).getByText('Coupons for May')).toBeInTheDocument()
     expect(within(other).queryByText('future-kind')).toBeNull()
-    // And the address link is described by the title
+    // And the title is the link
     expect(
       within(other).getByRole('link', {
-        name: `${FUTURE.url} (opens in a new tab)`,
+        name: 'Coupons for May (opens in a new tab)',
       }),
-    ).toHaveAccessibleDescription('Coupons for May')
+    ).toHaveAttribute('href', FUTURE.url)
   })
 })
 
@@ -611,6 +612,27 @@ describe('LinksField (row labels and separators)', () => {
     expect(container.querySelector('label')).toBeNull()
   })
 
+  it('a household member sees the kind, then the address, then its host in small text', () => {
+    // Given read-only vendor links: one by kind, one with its own title
+    const { container } = render(
+      <Harness
+        entity="vendor"
+        readOnly
+        initial={[
+          { url: 'https://www.costco.com.tw/', kind: 'website' },
+          { url: 'https://www.costco.com.tw/flyer', title: 'Weekly flyer' },
+        ]}
+      />,
+    )
+    // Then each row ends with the host, under the address
+    const sources = [...container.querySelectorAll('[data-link-source]')]
+    expect(sources.map((node) => node.textContent)).toEqual([
+      'www.costco.com.tw',
+      'www.costco.com.tw',
+    ])
+    expect(screen.getByText('Weekly flyer')).toBeInTheDocument()
+  })
+
   it('user sees the row labels and names in Traditional Chinese', async () => {
     await i18n.changeLanguage('tw')
     render(<Harness entity="item" initial={[{ url: FDC, title: '原始值' }]} />)
@@ -696,26 +718,24 @@ describe('LinksField (read only)', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Add link' })).toBeNull()
     expect(screen.queryByRole('button', { name: /remove/i })).toBeNull()
-    // The kind is text, not a control
+    // The kind is not a control: it is the text of ONE real link that opens
+    // in a new tab; the address is not shown (owner review of #664, round 2)
     expect(screen.queryByRole('combobox')).toBeNull()
-    expect(screen.getByText('Website')).toBeInTheDocument()
-    // The address is ONE real link that opens in a new tab: no Open icon
-    // button beside it
     const address = screen.getByRole('link', {
-      name: 'https://www.costco.com.tw/ (opens in a new tab)',
+      name: 'Website (opens in a new tab)',
     })
     expect(address).toHaveAttribute('href', 'https://www.costco.com.tw/')
     expect(address).toHaveAttribute('target', '_blank')
     expect(address).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(address).toHaveAccessibleDescription('Website')
     expect(screen.getAllByRole('link')).toHaveLength(1)
-    // A long address wraps instead of making the page scroll sideways
-    expect(address).toHaveClass('break-all')
+    expect(screen.queryByText('https://www.costco.com.tw/')).toBeNull()
+    // And the host shows under it
+    expect(screen.getByText('www.costco.com.tw')).toBeInTheDocument()
   })
 
-  it('a household member sees the title of a Custom link in row 1, in place of the kind', () => {
+  it('a household member sees the title of a Custom link as the link, in place of the kind', () => {
     // Given a titled link (with a stored line break) and an untitled one
-    const { container } = render(
+    render(
       <Harness
         entity="vendor"
         readOnly
@@ -729,34 +749,20 @@ describe('LinksField (read only)', () => {
         ]}
       />,
     )
-    const [first] = Array.from(
-      container.querySelectorAll('[data-link-row]'),
-    ) as HTMLElement[]
-    const one = defined(first, 'link 1')
 
-    // Then link 1 has two rows, and row 1 is the title as text, line break kept
-    expect(one.querySelectorAll('[data-link-line]')).toHaveLength(2)
-    const title = defined(
-      one
-        .querySelector('[data-link-line="title"]')
-        ?.querySelector('[data-link-title]') ?? undefined,
-      'the title',
-    )
-    expect(title.tagName).toBe('P')
-    expect(title.textContent).toBe('Taiwan site\nOpen 10 to 21')
-    expect(title).toHaveClass('whitespace-pre-wrap')
-    // And its kind is not shown; the untitled link shows its kind
-    expect(screen.queryByText('Website')).toBeNull()
-    expect(screen.getByText('Store list')).toBeInTheDocument()
-    // And the address link is described by the title
+    // Then the title is the link text, the line break as a space
     expect(
       screen.getByRole('link', {
-        name: 'https://www.costco.com.tw/ (opens in a new tab)',
+        name: 'Taiwan site Open 10 to 21 (opens in a new tab)',
       }),
-    ).toHaveAccessibleDescription(/^Taiwan site\s+Open 10 to 21$/)
+    ).toHaveAttribute('href', 'https://www.costco.com.tw/')
+    // And its kind is not shown; the untitled link is named by its kind
+    expect(screen.queryByText('Website')).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Store list (opens in a new tab)' }),
+    ).toBeInTheDocument()
     // And nothing to edit it with
     expect(screen.queryByRole('textbox', { name: /title/i })).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()
-    expect(container.querySelectorAll('[data-link-title]')).toHaveLength(1)
   })
 })

@@ -31,6 +31,8 @@ export type EntitySwitcherKind =
   | 'cart'
   | 'location'
   | 'settingsPage'
+  | 'nutrient'
+  | 'effect'
 
 export interface EntitySwitcherEntry {
   id: string

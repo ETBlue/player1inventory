@@ -151,7 +151,7 @@ describe('Settings page (/settings)', () => {
       expect(router.state.location.pathname).toBe('/settings')
     })
 
-    it('user sees six household links pointing at the household pages', async () => {
+    it('user sees the household links pointing at the household pages', async () => {
       // Given a mobile screen
       mockScreen({ desktop: false })
 
@@ -168,7 +168,7 @@ describe('Settings page (/settings)', () => {
       expect(
         links.map((link) => [
           link.textContent?.match(
-            /^(General|Locations|Shelves|Vendors|Recipes|Tags|Missing names)/,
+            /^(General|Locations|Shelves|Vendors|Recipes|Tags|Nutrients|Effects|Missing names)/,
           )?.[0],
           link.getAttribute('href'),
         ]),
@@ -179,6 +179,8 @@ describe('Settings page (/settings)', () => {
         ['Vendors', '/settings/household/vendors'],
         ['Recipes', '/settings/household/recipes'],
         ['Tags', '/settings/household/tags'],
+        ['Nutrients', '/settings/household/nutrients'],
+        ['Effects', '/settings/household/effects'],
         ['Missing names', '/settings/household/names'],
       ])
     })
@@ -207,6 +209,8 @@ describe('Settings page (/settings)', () => {
         '/settings/household/vendors',
         '/settings/household/recipes',
         '/settings/household/tags',
+        '/settings/household/nutrients',
+        '/settings/household/effects',
         '/settings/household/names',
       ])
       expect(

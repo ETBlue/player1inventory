@@ -49,6 +49,10 @@ export default defineConfig({
             { label: 'Entity Switcher', slug: 'patterns/entity-switcher' },
             { label: 'Notes', slug: 'patterns/notes' },
             {
+              label: 'Nutrients and Effects',
+              slug: 'patterns/nutrients-and-effects',
+            },
+            {
               label: 'Permissions and Read-only',
               slug: 'patterns/permissions',
             },

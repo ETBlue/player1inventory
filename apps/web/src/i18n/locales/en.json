@@ -1327,6 +1327,46 @@
           "cartItems": "Cart Items"
         }
       }
+    },
+    "nutrients": {
+      "label": "Nutrients",
+      "description": "Built-in nutrients with their limits and sources, and your own",
+      "newButton": "New Nutrient",
+      "searchLabel": "Search nutrients",
+      "noMatch": "No matching nutrients",
+      "notFound": "Nutrient not found",
+      "tabsLabel": "Nutrient pages",
+      "tabs": {
+        "info": "Info",
+        "effects": "Effects"
+      },
+      "effectCount_one": "1 effect",
+      "effectCount_other": "{{count}} effects",
+      "noEffects": "No effects are linked to this nutrient",
+      "deleteTitle": "Delete Nutrient?",
+      "deleteBody": "\"{{name}}\" will be deleted. Its links to effects and items are deleted too. Its child nutrients move to the top level."
+    },
+    "effects": {
+      "label": "Effects",
+      "description": "What the linked sources report about nutrients",
+      "newButton": "New Effect",
+      "searchLabel": "Search effects",
+      "noMatch": "No matching effects",
+      "notFound": "Effect not found",
+      "tabsLabel": "Effect pages",
+      "tabs": {
+        "info": "Info",
+        "nutrients": "Nutrients"
+      },
+      "lowersCount_one": "1 nutrient lowers it",
+      "lowersCount_other": "{{count}} nutrients lower it",
+      "raisesCount_one": "1 nutrient raises it",
+      "raisesCount_other": "{{count}} nutrients raise it",
+      "lowersHeading": "Nutrients that lower it",
+      "raisesHeading": "Nutrients that raise it",
+      "noneLinked": "None",
+      "deleteTitle": "Delete Effect?",
+      "deleteBody": "\"{{name}}\" will be deleted. Its links to nutrients are deleted too."
     }
   },
   "missingNames": {
@@ -1660,7 +1700,17 @@
       "list": "Settings pages"
     },
     "empty": "No match",
-    "current": "(current)"
+    "current": "(current)",
+    "nutrient": {
+      "hint": "Switch to another nutrient",
+      "search": "Search nutrients",
+      "list": "Nutrients"
+    },
+    "effect": {
+      "hint": "Switch to another effect",
+      "search": "Search effects",
+      "list": "Effects"
+    }
   },
   "notes": {
     "button": "Notes",
@@ -1746,5 +1796,64 @@
     "other": "Other links",
     "otherHint": "This version of the app does not know what kind of links these are. They are kept as they are.",
     "removeOther": "Remove the link to {{name}}"
+  },
+  "nutrients": {
+    "origin": {
+      "builtIn": "Built in",
+      "household": "Household version",
+      "own": "Own"
+    },
+    "builtInChanged": "The built-in value changed"
+  },
+  "effects": {
+    "caution": "Effects are what the linked sources report. Study results may not apply to you. This is not medical advice. Ask a doctor or a dietitian about your own health.",
+    "direction": {
+      "lowers": "lowers",
+      "raises": "raises"
+    },
+    "evidence": {
+      "authorised": "authorised claim",
+      "review": "systematic review",
+      "mixed": "mixed or weak evidence",
+      "household": "added by the household"
+    }
+  },
+  "reference": {
+    "builtInHint": "The app keeps this value, with its sources. To follow another source, make a household version. You can restore the built-in value at any time.",
+    "makeVersion": "Make a household version",
+    "makingHint": "Change the fields, then Save. Only your household uses this version.",
+    "compareHeading": "Built-in value and household version",
+    "builtInNow": "Built-in now",
+    "yourVersion": "Your household version",
+    "differs": "differs",
+    "fields": {
+      "names": "Names",
+      "description": "Description",
+      "links": "Sources",
+      "limits": "Limits"
+    },
+    "noSource": "No source",
+    "sourceCount_one": "{{count}} source",
+    "sourceCount_other": "{{count}} sources",
+    "changedBody": "The built-in value changed after your household made its version. Fields that differ now: {{fields}}.",
+    "keep": "Keep the household version",
+    "useBuiltIn": "Use the built-in value",
+    "restore": "Restore the built-in value",
+    "restoreTitle": "Restore the built-in value?",
+    "restoreBody": "Your household version is deleted. Items keep their nutrients and use the built-in value at once.",
+    "parent": "Part of",
+    "limitContains": "\"Contains\" limit",
+    "limitHigh": "\"High in\" limit",
+    "noLimit": "None",
+    "proposal": "a proposal: no law sets this level",
+    "per100g": "{{value}} {{unit}} per 100 g",
+    "per100mL": "{{value}} {{unit}} per 100 mL",
+    "per100kcal": "{{value}} {{unit}} per 100 kcal",
+    "standardIds": "Standard ids",
+    "retired": "The app no longer lists this: {{reason}}",
+    "hiddenLink": "Hidden by your household",
+    "retiredLink": "No longer listed",
+    "infoods": "INFOODS: {{ids}}",
+    "fdc": "FoodData Central: {{ids}}"
   }
 }

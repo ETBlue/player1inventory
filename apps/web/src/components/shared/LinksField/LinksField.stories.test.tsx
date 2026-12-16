@@ -13,6 +13,7 @@ const {
   VendorThreeKinds,
   VendorOtherLinks,
   ReadOnly,
+  ItemReadOnly,
 } = composeStories(stories)
 
 describe('LinksField stories smoke tests', () => {
@@ -92,5 +93,17 @@ describe('LinksField stories smoke tests', () => {
     // Each address is a real link, not a text box
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.getAllByRole('link')).toHaveLength(3)
+  })
+
+  it('ItemReadOnly shows the source under each address, and no repeat under Wikidata', () => {
+    const { container } = render(<ItemReadOnly />)
+    expect(screen.getByText('Nutrients of plain yogurt')).toBeInTheDocument()
+    const sources = [...container.querySelectorAll('[data-link-source]')]
+    // A titled link: the source name. A built-in source: its page title.
+    // Wikidata: row 1 already says "Wikidata", so no line
+    expect(sources.map((node) => node.textContent)).toEqual([
+      'FoodData Central',
+      'Effects of Prebiotic and Probiotic Supplementation on Lactase Deficiency and Lactose Intolerance: A Systematic Review of Controlled Trials.',
+    ])
   })
 })

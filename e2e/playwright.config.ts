@@ -157,6 +157,7 @@ const CLOUD_SPECS = [
   '**/tests/shelves.spec.ts',
   '**/settings/shelves.spec.ts',
   '**/settings-global-pages.spec.ts',
+  '**/tests/nutrients.spec.ts',
   '**/item-stock-input.spec.ts',
   '**/item-stock-pager.spec.ts',
   '**/cleanup-endpoint.spec.ts',

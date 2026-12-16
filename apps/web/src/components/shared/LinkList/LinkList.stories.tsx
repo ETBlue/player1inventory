@@ -45,7 +45,8 @@ export const OtherAndPlainText: Story = {
   },
 }
 
-// A very long address wraps; the page never scrolls sideways.
+// A very long address is not shown: the kind is the link, and the host shows
+// under it. A long title wraps; the page never scrolls sideways.
 export const LongAddress: Story = {
   args: {
     name: 'Costco',
@@ -54,6 +55,21 @@ export const LongAddress: Story = {
         url: 'https://www.costco.com.tw/c/Food-Beverages/Rice-Noodles-Grains/very-long-path-that-goes-on-and-on?utm_source=notes&utm_medium=app',
         kind: 'online-shop',
       },
+    ],
+  },
+}
+
+// Built-in sources of a nutrient (the nutrient and effect pages): each link
+// says what it is about, then the address, then the page's own title.
+export const BuiltInSources: Story = {
+  args: {
+    name: 'EPA and DHA',
+    entity: 'item',
+    builtInTitles: true,
+    links: [
+      { url: 'https://pubmed.ncbi.nlm.nih.gov/24505395/' },
+      { url: 'https://fdc.nal.usda.gov/' },
+      { url: 'https://fdc.nal.usda.gov/', title: 'Where our dietitian looked' },
     ],
   },
 }

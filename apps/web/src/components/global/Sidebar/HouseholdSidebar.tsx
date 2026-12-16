@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { HouseholdSwitcher } from '@/components/household/HouseholdSwitcher'
+import { BuiltInChangedCount } from '@/components/reference/BuiltInChangedCount'
 import { HouseholdLabel } from '@/components/settings/HouseholdLabel'
 import { MissingNamesCount } from '@/components/settings/MissingNamesCount'
 import { Button } from '@/components/ui/button'
@@ -66,7 +67,14 @@ export function HouseholdSidebar() {
       </div>
       <div className="flex flex-col gap-1 px-2">
         {links.map(
-          ({ to, labelKey, icon: Icon, exact, countsMissingNames }) => (
+          ({
+            to,
+            labelKey,
+            icon: Icon,
+            exact,
+            countsMissingNames,
+            countsBuiltInChanged,
+          }) => (
             <Link
               key={to}
               to={to}
@@ -85,6 +93,9 @@ export function HouseholdSidebar() {
               <Icon className="h-5 w-5 shrink-0" />
               <span className="flex-1">{t(labelKey)}</span>
               {countsMissingNames && <MissingNamesCount />}
+              {countsBuiltInChanged && (
+                <BuiltInChangedCount kind={countsBuiltInChanged} />
+              )}
             </Link>
           ),
         )}
