@@ -107,10 +107,13 @@ export function NutrientSuggestionRow({
             <Button
               type="button"
               size="sm"
+              // An unpressed toggle is a neutral outline, like Decline: the
+              // primary outline text is under 4.5:1 on the page background
+              // (axe, light mode, a11y.spec.ts)
               variant={
                 !toggles || decision === 'accept'
                   ? 'primary'
-                  : 'primary-outline'
+                  : 'neutral-outline'
               }
               aria-label={t('itemNutrients.acceptName', { name })}
               {...(toggles ? { 'aria-pressed': decision === 'accept' } : {})}

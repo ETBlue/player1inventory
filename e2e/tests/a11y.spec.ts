@@ -2713,11 +2713,11 @@ test.describe('mobile viewport a11y', () => {
   })
 })
 
-// The item page's tab row (Info · Stock · Tags · Vendors · Recipes · Log,
+// The item page's tab row (Info · Stock · Tags · Nutrients · Vendors · Recipes · Log,
 // design docs/features/items/2026-11-24-item-tabs-flat-design.md, part B).
 // Below `sm` the tabs show icons only and keep their names as visually hidden
 // text; from `sm` up they show icon and text. So the row is scanned at both
-// widths, in light and dark mode. Each test first checks the six tabs are
+// widths, in light and dark mode. Each test first checks the seven tabs are
 // there by name, so a scan of a page without the row cannot pass.
 //
 // Since 2026-11-25 row 1 (the top bar) also holds the Info and Stock tabs'
@@ -2725,7 +2725,15 @@ test.describe('mobile viewport a11y', () => {
 // bar, fits the width with the item name, and is scanned twice: disabled
 // (a clean form) and enabled (after an edit). A disabled button is exempt
 // from the contrast rule, so only the second scan checks Save's contrast.
-const ITEM_TAB_NAMES = ['Info', 'Stock', 'Tags', 'Vendors', 'Recipes', 'Log']
+const ITEM_TAB_NAMES = [
+  'Info',
+  'Stock',
+  'Tags',
+  'Nutrients',
+  'Vendors',
+  'Recipes',
+  'Log',
+]
 
 for (const { label, viewport } of [
   { label: 'on a phone', viewport: { width: 390, height: 844 } },
@@ -2748,7 +2756,7 @@ for (const { label, viewport } of [
         await page.goto(`/items/${itemId}`)
         await page.waitForLoadState('networkidle')
 
-        // Then the tab row lists the six tabs by name, with Info marked
+        // Then the tab row lists the seven tabs by name, with Info marked
         const row = page.getByRole('navigation', { name: 'Item sections' })
         await expect(row.getByRole('link')).toHaveCount(ITEM_TAB_NAMES.length)
         for (const name of ITEM_TAB_NAMES) {
