@@ -3,7 +3,8 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './NoteAbout.stories'
 
-const { VendorWithLinks, LongDescription, Empty } = composeStories(stories)
+const { VendorWithLinks, LongDescription, NotFolded, Empty } =
+  composeStories(stories)
 
 describe('NoteAbout stories smoke tests', () => {
   it('VendorWithLinks shows the description and the links', () => {
@@ -25,6 +26,12 @@ describe('NoteAbout stories smoke tests', () => {
     expect(screen.getByText(/The shelf above the sink/)).toHaveClass(
       'line-clamp-3',
     )
+  })
+
+  it('NotFolded shows the whole text with no Show more', () => {
+    render(<NotFolded />)
+    expect(screen.getByText(/The Neihu branch/)).not.toHaveClass('line-clamp-3')
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 
   it('Empty renders no about block', () => {
