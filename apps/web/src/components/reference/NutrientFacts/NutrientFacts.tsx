@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { LinkAddress } from '@/components/shared/LinkList'
+import { SourceList } from '@/components/reference/SourceList'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import type { NutrientView, RetiredView } from '@/lib/referenceView'
-import { type NutrientLimit, sourceLinkInfo } from '@/types'
+import type { NutrientLimit } from '@/types'
 
 /**
  * The read-only facts of a nutrient under its Info form (catalog templates
@@ -28,10 +28,18 @@ export function NutrientFacts({
         </Fact>
       )}
       <Fact label={t('reference.limitContains')}>
-        {contains ? <LimitText limit={contains} /> : t('reference.noLimit')}
+        {contains ? (
+          <LimitText limit={contains} label={t('reference.limitContains')} />
+        ) : (
+          t('reference.noLimit')
+        )}
       </Fact>
       <Fact label={t('reference.limitHigh')}>
-        {high ? <LimitText limit={high} /> : t('reference.noLimit')}
+        {high ? (
+          <LimitText limit={high} label={t('reference.limitHigh')} />
+        ) : (
+          t('reference.noLimit')
+        )}
       </Fact>
       {(infoods.length > 0 || fdc.length > 0) && (
         <Fact label={t('reference.standardIds')}>
@@ -63,13 +71,16 @@ function Fact({
 }
 
 /** One limit: the numbers per 100 g, 100 mL and 100 kcal, or the rule text; then its source. */
-export function LimitText({ limit }: { limit: NutrientLimit }) {
+export function LimitText({
+  limit,
+  label,
+}: {
+  limit: NutrientLimit
+  /** The limit's name ("Contains" limit): names its source list. */
+  label: string
+}) {
   const { t } = useTranslation()
   const language = useAppLanguage()
-  // What the source is about (owner review of PR #664), above its address
-  const sourceTitle = limit.source
-    ? sourceLinkInfo(limit.source)?.title[language]
-    : undefined
   const parts =
     limit.type === 'text'
       ? [limit.text[language]]
@@ -84,7 +95,7 @@ export function LimitText({ limit }: { limit: NutrientLimit }) {
             }),
           )
   return (
-    <span>
+    <div>
       {parts.join(' · ')}
       {limit.proposal && (
         <span className="text-foreground-muted">
@@ -93,14 +104,13 @@ export function LimitText({ limit }: { limit: NutrientLimit }) {
         </span>
       )}
       {limit.source && (
-        <span className="mt-1 block">
-          {sourceTitle !== undefined && (
-            <span className="block text-sm font-medium">{sourceTitle}</span>
-          )}
-          <LinkAddress url={limit.source} shown={sourceTitle} />
-        </span>
+        <SourceList
+          className="mt-1"
+          links={[{ url: limit.source }]}
+          name={label}
+        />
       )}
-    </span>
+    </div>
   )
 }
 

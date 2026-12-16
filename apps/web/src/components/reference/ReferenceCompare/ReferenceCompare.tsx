@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { LinkList } from '@/components/shared/LinkList'
+import { SourceList } from '@/components/reference/SourceList'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { descriptionText, differingFields } from '@/lib/referencePages'
 import type { EffectView, NutrientView } from '@/lib/referenceView'
@@ -71,12 +71,7 @@ export function ReferenceCompare({
             {side.links.length === 0 ? (
               <p>{t('reference.noSource')}</p>
             ) : (
-              <LinkList
-                links={side.links}
-                name={heading}
-                entity="item"
-                builtInTitles
-              />
+              <SourceList links={side.links} name={heading} />
             )}
           </CompareField>
         </section>

@@ -1,6 +1,7 @@
 import { Copy, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NotesSeparator } from '@/components/notes/NotesSeparator'
 import {
   NutrientFacts,
   RetiredNote,
@@ -243,6 +244,11 @@ function InfoTabBody({
           saveSlot={layout.saveSlot}
         />
 
+        {'limits' in row && (
+          // A full-width line, so the limits and their sources do not look
+          // like part of the last link (owner review of #664, round 2)
+          <NotesSeparator />
+        )}
         {'limits' in row && (
           <NutrientFacts
             nutrient={row}

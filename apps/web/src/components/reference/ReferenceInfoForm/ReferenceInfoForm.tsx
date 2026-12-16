@@ -1,11 +1,13 @@
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SourceList } from '@/components/reference/SourceList'
 import { DescriptionField } from '@/components/shared/DescriptionField'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LinksField } from '@/components/shared/LinksField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
+import { useDisplayName } from '@/hooks/useDisplayName'
 import {
   type RegisterSaveControl,
   useRegisterSaveControl,
@@ -62,6 +64,7 @@ export function ReferenceInfoForm({
   saveSlot,
 }: ReferenceInfoFormProps) {
   const { t } = useTranslation()
+  const displayName = useDisplayName()
   const formId = useId()
   const [names, setNames] = useState<LocalizedNames>(storedNames)
   const [savedNames, setSavedNames] = useState<LocalizedNames>(storedNames)
@@ -148,14 +151,30 @@ export function ReferenceInfoForm({
           readOnly={readOnly}
           readOnlyHint={false}
         />
-        <LinksField
-          id={`${idPrefix}-links`}
-          entity="item"
-          value={links}
-          onChange={setLinks}
-          readOnly={readOnly}
-          builtInTitles
-        />
+        {readOnly ? (
+          // Read only, the links are sources: folded, like every source
+          // list (`SourceList`, owner review of #664, round 2)
+          <section aria-labelledby={`${idPrefix}-links`} className="space-y-1">
+            <h3
+              id={`${idPrefix}-links`}
+              className="text-sm font-medium leading-none"
+            >
+              {t('links.label')}
+            </h3>
+            {links.length === 0 ? (
+              <p className="text-sm text-foreground-muted">{t('links.none')}</p>
+            ) : (
+              <SourceList links={links} name={displayName({ names })} />
+            )}
+          </section>
+        ) : (
+          <LinksField
+            id={`${idPrefix}-links`}
+            entity="item"
+            value={links}
+            onChange={setLinks}
+          />
+        )}
         {!readOnly && saveSlot !== undefined && (
           <TopBarSaveButton
             saveSlot={saveSlot}

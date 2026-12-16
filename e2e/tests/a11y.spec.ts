@@ -542,20 +542,38 @@ for (const theme of ['light', 'dark'] as const) {
 // effect (the link list under the caution line). Each scan waits for a row
 // of the page first, so it never scans the loading state.
 const REFERENCE_PAGES = [
-  { path: '/settings/household/nutrients', ready: 'Calcium' },
+  { path: '/settings/household/nutrients', ready: 'Calcium', open: false },
   {
     path: '/settings/household/nutrients/b:calcium',
     ready: 'Make a household version',
+    open: false,
   },
-  { path: '/settings/household/effects', ready: 'Inflammatory markers' },
+  // The same page with every source list open (owner review of #664, round 2)
+  {
+    path: '/settings/household/nutrients/b:calcium',
+    ready: 'Make a household version',
+    open: true,
+  },
+  {
+    path: '/settings/household/effects',
+    ready: 'Inflammatory markers',
+    open: false,
+  },
   {
     path: '/settings/household/effects/b:inflammation/nutrients',
     ready: 'Nutrients that lower it',
+    open: false,
+  },
+  {
+    path: '/settings/household/effects/b:inflammation/nutrients',
+    ready: 'Nutrients that lower it',
+    open: true,
   },
 ] as const
 for (const theme of ['light', 'dark'] as const) {
-  for (const { path, ready } of REFERENCE_PAGES) {
-    test(`user can view ${path} without accessibility violations (${theme})`, async ({
+  for (const { path, ready, open } of REFERENCE_PAGES) {
+    const state = open ? ', sources open' : ''
+    test(`user can view ${path} without accessibility violations (${theme}${state})`, async ({
       page,
     }) => {
       await page.addInitScript((dark) => {
@@ -565,6 +583,18 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width: 390, height: 844 })
       await page.goto(path)
       await expect(page.getByText(ready, { exact: true }).first()).toBeVisible()
+      if (open) {
+        // Open every folded source list ("3 sources", SourceList.tsx)
+        const folded = page.locator(
+          'button[aria-expanded="false"][aria-controls]',
+          { hasText: /^\d+ sources?$/ },
+        )
+        await expect(folded.first()).toBeVisible()
+        const count = await folded.count()
+        for (let i = 0; i < count; i++) await folded.first().click()
+        await expect(folded).toHaveCount(0)
+        await expect(page.locator('[data-source-list] a').first()).toBeVisible()
+      }
 
       await injectAxe(page)
       await checkA11y(page, undefined, AXE_OPTIONS)

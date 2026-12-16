@@ -1833,6 +1833,8 @@
       "limits": "Limits"
     },
     "noSource": "No source",
+    "sourceCount_one": "{{count}} source",
+    "sourceCount_other": "{{count}} sources",
     "changedBody": "The built-in value changed after your household made its version. Fields that differ now: {{fields}}.",
     "keep": "Keep the household version",
     "useBuiltIn": "Use the built-in value",

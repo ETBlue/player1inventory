@@ -13,7 +13,13 @@ describe('ReferenceInfoForm stories smoke tests', () => {
     expect(screen.getByRole('textbox', { name: /^name$/i })).toHaveAttribute(
       'readonly',
     )
-    // And each source says what it is about, with its page title under it
+    // And the sources are folded: "2 sources", no address field
+    expect(screen.getByRole('button', { name: '2 sources' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    expect(screen.queryByRole('link')).toBeNull()
+    // Each says what it is about, with its page title under it
     expect(screen.getByText('Taiwan nutrition claim rules')).toBeInTheDocument()
     expect(screen.getByText('Composition data (US)')).toBeInTheDocument()
     expect(screen.getByText('USDA FoodData Central')).toBeInTheDocument()

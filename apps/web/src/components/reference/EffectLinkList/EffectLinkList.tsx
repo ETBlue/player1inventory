@@ -4,7 +4,7 @@ import {
   EvidenceBadge,
   OriginBadges,
 } from '@/components/reference/ReferenceBadges'
-import { LinkList } from '@/components/shared/LinkList'
+import { SourceList } from '@/components/reference/SourceList'
 import { Badge } from '@/components/ui/badge'
 import { useAppLanguage } from '@/hooks/useDisplayName'
 import { descriptionText } from '@/lib/referencePages'
@@ -76,12 +76,7 @@ export function EffectLinkList({
                 {t('reference.noSource')}
               </p>
             ) : (
-              <LinkList
-                links={link.links}
-                name={name}
-                entity="item"
-                builtInTitles
-              />
+              <SourceList links={link.links} name={name} />
             )}
           </li>
         )

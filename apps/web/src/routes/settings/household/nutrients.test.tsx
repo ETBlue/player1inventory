@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
 import { createRecipe } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
+import { defined } from '@/test/narrow'
 
 // Settings › Nutrients and Settings › Effects, local mode (catalog
 // templates design 10.2.3, 10.2.4, 10.9; plan PR N3, task N3.1)
@@ -137,6 +138,49 @@ describe('Settings › Nutrients', () => {
     expect(
       await screen.findByRole('button', { name: 'Make a household version' }),
     ).toBeInTheDocument()
+  })
+
+  it('user sees the sources of a built-in nutrient folded, after a line under the links', async () => {
+    // Given the calcium page, built in
+    renderAt('/settings/household/nutrients/b:calcium')
+    const user = userEvent.setup()
+    const links = await screen.findByRole('region', { name: 'Links' })
+
+    // Then the links are folded: "3 sources", and no link is shown
+    const toggle = within(links).getByRole('button', { name: '3 sources' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(links).queryByRole('link')).toBeNull()
+    // And a full-width line comes before the limits
+    const line = defined(
+      document.querySelector<HTMLElement>('[data-notes-separator]') ??
+        undefined,
+      'the line',
+    )
+    const facts = defined(
+      document.querySelector<HTMLElement>('[data-nutrient-facts]') ?? undefined,
+      'the limits',
+    )
+    expect(
+      line.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy()
+    expect(
+      line.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // And each limit's source is folded too
+    expect(
+      within(facts).getAllByRole('button', { name: '1 source' }),
+    ).toHaveLength(2)
+
+    // When the user opens the links
+    await user.click(toggle)
+
+    // Then each says what it is about, and no address shows as text
+    expect(
+      within(links).getByRole('link', {
+        name: 'Composition data (US) (opens in a new tab)',
+      }),
+    ).toHaveAttribute('href', 'https://fdc.nal.usda.gov/')
+    expect(within(links).queryByText(/https:\/\//)).toBeNull()
   })
 
   it('user sees "The built-in value changed" and can keep the household version', async () => {

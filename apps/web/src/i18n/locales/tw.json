@@ -1833,6 +1833,8 @@
       "limits": "標準"
     },
     "noSource": "沒有資料來源",
+    "sourceCount_one": "{{count}} 個來源",
+    "sourceCount_other": "{{count}} 個來源",
     "changedBody": "你的家庭建立版本之後，內建資料已更新。目前不同的欄位：{{fields}}。",
     "keep": "保留家庭版本",
     "useBuiltIn": "改用內建資料",
