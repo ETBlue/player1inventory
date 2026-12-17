@@ -196,6 +196,8 @@ vi.mock('../prisma.js', async () => {
         name: 'Costco',
         names: { en: 'Costco', tw: '好市多' },
         description: 'The big shop on the hill',
+        // Vendor links plan PR V1b, task V1b.7: list_vendors gives the links.
+        links: [{ url: 'https://www.costco.com.tw/', kind: 'website', title: 'Costco TW' }],
       },
     ],
   })
@@ -307,7 +309,12 @@ describe('each MCP tool, against a Prisma client whose writes throw', () => {
   it.each([
     ['list_locations', {}, (r: Record<string, unknown>) => expect(r.defaultLocationId).toBe('loc_home')],
     ['list_vendors', {}, (r: Record<string, unknown>) => expect(r.vendors).toEqual([
-          { id: 'v_costco', names: { en: 'Costco', tw: '好市多' }, description: 'The big shop on the hill' },
+          {
+            id: 'v_costco',
+            names: { en: 'Costco', tw: '好市多' },
+            description: 'The big shop on the hill',
+            links: [{ url: 'https://www.costco.com.tw/', kind: 'website', title: 'Costco TW' }],
+          },
         ])],
     [
       'get_carts',
