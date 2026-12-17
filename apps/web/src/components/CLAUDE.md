@@ -297,6 +297,7 @@ Reference: [components-item.md](../../../../docs/global/code-reference/component
 | `ItemCountBar` | the squares of a NON-consumable item |
 | `StockProgressRow` | Clear, `x / y`, bar, Fill. It does no unit maths |
 | `StockNumberGrid`, `StockNumberRow` | the one 3-column grid of stock numbers in a dialog. Wrap conditional cells in a fragment, not an element |
+| `ItemNutrientsSection` | the item's nutrients on the Info tab: folded, read only, hidden when there are none. No entry: read the source comment |
 | `QuickUpdateDialog` | the pantry quick edit: stock, stock settings and their confirm. Everything reads the LOCAL values, never `item.*` |
 | `ItemSearchTail` | while searching: items not in this list, then items not stocked at the location. Wire it with `useItemSearchTailWiring` |
 
@@ -352,7 +353,7 @@ Reference: [components-settings.md](../../../../docs/global/code-reference/compo
 | `LocationDangerZone` (`location/`) | **Remove all items**, for an organizer of that location |
 | `SettingsNavCard` | a link card of the phone `/settings` page |
 | `AddFromTemplateCard`, `MissingNameLine`, `MissingNamesCount`, `RejectedSuggestionLine` | Add from template; the Missing names page. No entry: read the source comment |
-| `TemplateStockBox`, `TemplatePreview`, `TemplateProgress` (`template/`) | steps of "Add from template". No entry: read the source comment |
+| `TemplateStockBox`, `TemplatePreview`, `TemplateProgress`, `TemplateAddNutrients` (`template/`) | steps of "Add from template"; "Add nutrients" for items the household has. No entry: read the source comment |
 | `OnboardingWelcome`, `TemplateOverview`, `TemplateItemsBrowser`, `TemplateVendorsBrowser` (`onboarding/`) | onboarding and the pickers. No entry: read the source |
 
 ### Household and Location Components

@@ -37,14 +37,13 @@ rules here. Paths are under `apps/design/src/content/docs/`.
 
 ### Tabbed Item Form
 
-Tabs: Info · Stock · Tags · Nutrients · Vendors · Recipes · Log.
+Tabs: Info · Stock · Tags · Vendors · Recipes · Log.
 
 | Tab | What it edits | Where Save writes |
 |---|---|---|
 | Info | name, links, description, stock settings: **global** | the `Item`: `buildInfoUpdates` in `$id/index.tsx` |
 | Stock | packed, unpacked, due date, target, refill, `isActive`: **one location** | that location's `ItemStock`: `buildStockUpdates` in `$id/stock.tsx` |
 | Tags, Vendors | the item's list | `useUpdateItem` with the whole list, no stock key |
-| Nutrients | the item's nutrients, declined rows too | ONE `useSetItemNutrients` with the whole list |
 | Recipes | `Recipe.items`, not the item | ONE `useSetItemRecipes` with the whole list |
 | Log | nothing: read only, every location | no Save |
 
@@ -176,7 +175,7 @@ Ask `canEditLocation(id)` for the form and Add, `isOrganizerAt(id)` for Remove.
 | Tags, Vendors, Recipes: draft and Save | `hooks/useRelationDraft.ts`, `hooks/useRelationTabSave.ts` | same |
 | Log | `$id/log.tsx` | same |
 | dirty state, the unsaved-changes dialog, Save waits for reads, a household member | `$id.tsx`, `$id/index.tsx` | same |
-| Nutrients: suggestions, draft, derived effects | `$id/nutrients.tsx`, `lib/nutrientSuggestions.ts` | same |
+| the Nutrients section on Info (read only, from the template) | `$id/index.tsx`, `components/item/ItemNutrientsSection` | same |
 | the unit switch | `lib/itemSettingsChange.ts`, `components/item/ItemSettingsChangeSummary` | [routes-items-stock.md](../../../../../docs/global/code-reference/routes-items-stock.md) |
 | Stock tab: pager, fields, what Save writes, what Remove deletes, roles | `$id/stock.tsx` | same |
 | Tags, Vendors, Recipes: what each tab shows | `$id/tags.tsx`, `$id/vendors.tsx`, `$id/recipes.tsx` | same |

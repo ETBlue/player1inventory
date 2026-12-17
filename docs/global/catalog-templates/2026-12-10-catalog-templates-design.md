@@ -1251,6 +1251,20 @@ Numbers per 100 g, from the sources named. The third column is what the app woul
 
 #### 10.3.5 Suggestions, not decisions (owner answer Q2)
 
+> **Superseded on 2026-12-17** (owner change after the review of PR #666; brainstorming log,
+> *2026-12-17: item nutrients come from the template*). Item nutrients now come from the
+> template **as a whole**, with no Accept or Decline and no "Nutrients" step:
+>
+> - A picked template item ("Add from template", onboarding, Add Item) gets its template
+>   nutrients with it, the same way it gets its tags.
+> - "Add from template" lists the household's items that match a template item with nutrients
+>   and have none, with ONE action, "Add nutrients". Nothing is written before the press.
+> - Items follow the template: when a new app version changes a template item's nutrients, the
+>   items whose rows came from the template get the current rows.
+> - A template nutrient under both limits gets no row (a row needs a level).
+>
+> The limits below still give each row its level. The text below is kept as history.
+
 The owner: "Can we provide the raw value and the cited limit as a suggestion, and let the user
 choose to accept the limit or not? The 'high in' level could also be a suggestion. So both
 'contains or not' and 'high in' become suggestions that the user can view and choose to
@@ -1871,6 +1885,13 @@ Deleting a nutrient asks cascade or orphan for its children (like tags) and says
 item links and effect links go with it. Deleting an effect says how many links go with it.
 
 ### 10.10 The item page: a Nutrients tab
+
+> **Superseded on 2026-12-17** (the same owner change). There is no Nutrients tab. The item
+> **Info** tab shows a folded "Nutrients" section, only when the item has nutrients: each
+> nutrient with its level, amount and folded sources, then the caution line and the derived
+> effects. It is read only: no Accept or Decline, no declined list, no Add nutrient, no Remove,
+> no level choice. Design guide: `patterns/nutrients-and-effects.mdx`. The text below is kept
+> as history.
 
 A new tab `/items/$id/nutrients`, after Tags.
 

@@ -1,6 +1,6 @@
 ---
 title: Nutrients and Effects
-description: The origin marks, household versions, template suggestions, the item Nutrients tab and the caution line.
+description: The origin marks, household versions, item nutrients from the template, the Nutrients section of an item, and the caution line.
 ---
 
 Nutrients and effects are built into the app, with cited sources. A household can
@@ -64,8 +64,9 @@ and shows the source name or the host under its address.
 
 ## The caution line
 
-Shown under the Effects list, on the effect and nutrient link tabs, at the top of the
-item Nutrients tab, and later under an active effect filter (key `effects.caution`):
+Shown under the Effects list, on the effect and nutrient link tabs, above the derived effects
+in the Nutrients section of an item, and later under an active effect filter (key
+`effects.caution`):
 
 > Effects are what the linked sources report. Study results may not apply to you.
 > This is not medical advice. Ask a doctor or a dietitian about your own health.
@@ -73,48 +74,33 @@ item Nutrients tab, and later under an active effect filter (key `effects.cautio
 No text says "cures", "treats", "prevents" or "anti-inflammatory food". An effect is
 named as a body function or a marker ("Inflammatory markers") and a direction.
 
-## Suggestions from the template
+## Item nutrients come from the template
 
-**The template never links an item to a nutrient on its own** (owner answer Q2). It
-suggests; a person accepts or declines. Each suggestion row shows:
+**Nutrients are a side feature** (owner change of 2026-12-17): they matter more to AI agents
+than to people. Only the template's food, drink and supplement items have them. **Nobody edits
+an item's nutrients by hand.** An item receives them from the template, as a whole (later also
+from AI suggestions).
 
-| Part | Example |
+| When | What happens |
 |---|---|
-| the nutrient's name and the suggested level, as a badge with a word | "Dietary fibre", "Suggested: contains" |
-| the food's raw amount, as sold | "3.6 g per 100 g" |
-| both limits, so a food just under one can still be accepted by hand | "\"Contains\" limit: 3 g per 100 g", "\"High in\" limit: 6 g per 100 g" |
-| the data source, folded like every source list | "1 source" |
-| **Accept** and **Decline** | |
+| A person picks a template item in "Add from template", in onboarding, or in Add Item | the item gets its template nutrients with it, the same way it gets its tags |
+| "Add from template" finds items the household already has that can get nutrients | it lists them under **Nutrients for items you have**, with ONE button, **Add nutrients**, for all of them. Nothing is written before the press |
+| A new app version changes a template item's nutrients | the items that got their nutrients from the template get the new values, as a whole |
 
-- When the amount is under both limits the badge says "Under both limits: your call", and
-  Accept stores "contains".
-- **A declined suggestion does not come back**, unless the template's amount changes.
-- **Nothing is accepted by default**, in any place.
+- A template nutrient whose amount is under both limits is not added: a stored nutrient always
+  has a level ("Contains" or "High in"), and every level counts for the effects.
+- There is no Accept or Decline, no declined list, and no level choice.
 
-| Place | Accept and Decline | When it is written |
-|---|---|---|
-| Item › Nutrients tab | plain buttons | the tab's Save in the top bar, like the Tags tab |
-| Add from template › Nutrients | toggles (`aria-pressed`); a second press takes the choice back. **Accept all suggested** accepts every row with a level, and keeps a decline | after **Add**, in one write, only the rows the person chose |
+## The Nutrients section of an item
 
-The Add from template overview has a third row, "N nutrient suggestions · M decided". The
-Nutrients step lists the picked new items first, then **Nutrient suggestions for your
-items**: the household's items that match a template item. The preview says
-"Nutrients: 1 accepted, 0 declined."; a choice alone is something to add.
+At the end of the item **Info** tab, **only when the item has nutrients**. A non-food item shows
+nothing.
 
-## The item Nutrients tab
+1. **Folded by default**: a button "Nutrients (2)" with an arrow, like a source list.
+2. Opened: one line saying the values come from the template, then each nutrient with its level
+   as a badge ("Contains", "High in"), its amount ("3.6 g per 100 g"), and its sources, folded.
+3. **Effects (derived)**: the caution line, then one line per effect and direction, for example
+   "Blood lipids ↓ lowers · authorised claim (Dietary fibre)", with the sources of the counted
+   links.
 
-`/items/$id/nutrients`, after Tags. From the top:
-
-1. The caution line.
-2. **Suggestions from the template**, only while one is open.
-3. **Nutrients**: one row per nutrient, with the level as two buttons ("Contains",
-   "High in"; [A choice of 2 or 3 options](/patterns/forms/#a-choice-of-2-or-3-options)),
-   the amount when known, the sources (folded) or "No source", and Remove. Under the
-   list, **Add nutrient**: a search over the household's nutrients in both languages.
-4. **N declined suggestions**: folded by default, each row with **Restore**. Restore
-   shows the suggestion again.
-5. **Effects (derived)**: one line per effect and direction, for example "Blood lipids
-   ↓ lowers · authorised claim (Dietary fibre)", with the sources of the counted links.
-   Nothing here can be edited. A declined nutrient gives no effect.
-
-A household member sees the same tab read only: no buttons, the level as a badge.
+Everything in the section is read only, for every role.

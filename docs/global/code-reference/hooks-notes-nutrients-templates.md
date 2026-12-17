@@ -136,7 +136,7 @@ in `lib/addFromTemplate.ts` (`planTemplateAdd`, `runTemplatePlanLocal`,
 (`catalog`, `undefined` while one loads) and `read()` (local: Dexie read again; cloud: the
 loaded lists). `useTemplateStockTarget()` gives `waiting` (the cloud list loads, or the
 active id is still the `'local'` sentinel), `none` (no location, or not `participant` or
-above there) or `ready` with the location id and name. `useRunTemplatePlan()` (answers the new items' ids by template key since PR N3b) runs the
+above there) or `ready` with the location id and name. `useRunTemplatePlan()` (answers the new items' ids by template key since PR N3b, and then gives each new item its template nutrients in one `replaceItemNutrients`; a failure there is a toast, not a failed Add) runs the
 writer of the mode, then reads again: every active Apollo query in cloud (also after a
 failure, so a second run matches the rows already sent), every TanStack query in local.
 Used by the Settings page and `useOnboardingSetup`. Tests `useAddFromTemplate.test.tsx`,
@@ -158,7 +158,7 @@ Used by the Settings page and `useOnboardingSetup`. Tests `useAddFromTemplate.te
 | `useReferenceOverride()` → `setOverride(kind, key, fields)`, `keep`, `restore` | the three mutations | `setReferenceOverride`, `keepReferenceOverride`, `restoreReference` |
 | `useOwnReferenceWrites()` → create, update, delete of own nutrients and effects, `setNutrientEffect`, `removeNutrientEffect` | the eight mutations | the eight local writers |
 | `useSetItemNutrients()` → `setItemNutrients(itemId, list)` | `SetItemNutrients` | `setItemNutrients` |
-| `useUpsertItemNutrients()` → `upsertItemNutrients(rows)` (plan PR N3b) | `BulkUpsertNutrientData` with only `itemNutrients`; a `skipped` row rejects | `upsertItemNutrients` (one `rw` transaction; a row replaces only its item and nutrient) |
+| `useReplaceItemNutrients()` → `replaceItemNutrients(entries)` (plan PR N3b) | ONE `BulkUpsertNutrientData` with only `itemNutrients` for the items that only gain or change rows; `SetItemNutrients` for each item that also loses a row (`dropsRows`); a `skipped` row rejects | `replaceItemNutrients` (one `rw` transaction; each listed item's rows are replaced) |
 | `useConvertTags()` → `convert(rows)` | `ConvertTagsToNutrients` | `convertTagsToNutrients` (one `rw` transaction) |
 
 - Reads: `cache-and-network` and the usual `isLoading` / `isError` pair. All five queries are
@@ -182,3 +182,19 @@ Used by the Settings page and `useOnboardingSetup`. Tests `useAddFromTemplate.te
 - Tests: `useNutrients.test.tsx` (local), `useNutrients.cloud.test.tsx` (`MockedProvider`).
 - No screen uses them yet: plan PRs N3 (Settings pages, item tab), N4 (the conversion step)
   and N5 (the effect filter) do.
+
+### Items follow the template's nutrients (`useTemplateNutrientSync.ts`, plan PR N3b)
+
+The owner rule of 2026-12-17 and the table of when what is written: `lib/templateNutrients.ts`.
+
+- `useTemplateNutrientSyncNeeded()` answers a localStorage key, or `undefined`. A run is needed
+  when `TEMPLATE_NUTRIENTS_VERSION` (`data/templateNutrientsVersion.ts`, a hash of the template's
+  nutrients and the built-in limits) differs from the value stored under
+  `template-nutrients-synced:<mode>:<household id | local>`, and the person may write the catalog.
+- `useTemplateNutrientSyncRun(key)` reads ONCE without query hooks (local: Dexie; cloud:
+  `GetItems`, `AllItemNutrients`, `Nutrients` with `network-only`), loads the template, and writes
+  `templateNutrientUpdates` in one `replaceItemNutrients`. It stores the version only after the
+  write; a failure stores nothing, so the next start tries again.
+- `__root.tsx` mounts it outside Settings pages only (the same reason as `OnboardingRedirect`).
+- `data/templateNutrientsVersion.test.ts` fails when the data changes and prints the new hash.
+
