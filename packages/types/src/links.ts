@@ -210,6 +210,53 @@ export function linkLabel(link: LinkInputLike): string {
   return linkHost(url) ?? url
 }
 
+/**
+ * The compare key of a link address (vendor links design 2026-12-17, 4.2):
+ * `new URL(url.trim()).href`. It lower-cases the scheme and the host and drops
+ * a default port. It keeps the path, the query and a trailing slash as they
+ * are, because two pages can differ only there. A text that is not a URL is
+ * its own key, trimmed. One link suggestion is kept per vendor and key.
+ */
+export function linkUrlKey(url: string): string {
+  const trimmed = url.trim()
+  try {
+    return new URL(trimmed).href
+  } catch {
+    return trimmed
+  }
+}
+
+// A Google country domain: `com`, `com.<cc>`, `co.<cc>` or `<cc>` (design 3.2).
+const GOOGLE_TLD = '(?:com|com\\.[a-z]{2}|co\\.[a-z]{2}|[a-z]{2})'
+const MAPS_GOOGLE_HOST = new RegExp(`^maps\\.google\\.${GOOGLE_TLD}$`)
+const GOOGLE_HOST = new RegExp(`^(?:www\\.)?google\\.${GOOGLE_TLD}$`)
+/** The hosts whose every page is a map. */
+const MAP_HOSTS = new Set(['maps.app.goo.gl', 'openstreetmap.org', 'www.openstreetmap.org', 'osm.org', 'maps.apple.com'])
+
+/** True when the path is `/maps` or starts with `/maps/`. */
+function isMapsPath(path: string): boolean {
+  return path === '/maps' || path.startsWith('/maps/')
+}
+
+/**
+ * True when `url` is on a map service (vendor links design 2026-12-17, 3.2):
+ * Google Maps (and its short links), OpenStreetMap, Apple Maps. Only a hint
+ * for the web form, which picks the `map` kind for the person; the server
+ * never checks the host of a `map` link.
+ */
+export function isMapUrl(url: string): boolean {
+  let parsed: URL
+  try {
+    parsed = new URL(url.trim())
+  } catch {
+    return false
+  }
+  const host = parsed.hostname.toLowerCase()
+  if (MAP_HOSTS.has(host) || MAPS_GOOGLE_HOST.test(host)) return true
+  if (host === 'goo.gl' || GOOGLE_HOST.test(host)) return isMapsPath(parsed.pathname)
+  return false
+}
+
 /** True when `url` is an `https://` URL with a host, at most 2000 characters. */
 export function isLinkUrl(url: string): boolean {
   if (url.length > LINK_URL_MAX_LENGTH) return false
