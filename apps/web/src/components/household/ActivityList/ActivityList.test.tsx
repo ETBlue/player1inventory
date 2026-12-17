@@ -123,6 +123,10 @@ const EVERY_ACTION: [ActivityEntry, string][] = [
   ],
   [entry('a22', 'NUTRIENTS_CONVERTED'), 'Olive turned tags into nutrients'],
   [entry('a23', 'NAMES_FILLED', { count: 3 }), 'Olive filled 3 missing names'],
+  [
+    entry('a24', 'LINKS_ADDED', { count: 2 }),
+    'Olive added 2 suggested store links',
+  ],
 ]
 
 function rows() {

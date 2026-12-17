@@ -1,0 +1,73 @@
+# Link suggestions (vendor links design 2026-12-17, 4.2 and 4.4; plan PR V1b).
+# An AI agent sends them through the MCP tool `suggest_links`
+# (lib/linkSuggestions.ts); a household owner or manager reviews them here.
+# Accept appends the link to the END of the vendor's links; the stored links
+# keep their order. A rejected address stays until a person deletes it
+# forever or restores it, and `suggest_links` skips it until then.
+
+enum LinkSuggestionState {
+  pending
+  rejected
+}
+
+type LinkSuggestion {
+  id: ID!
+  vendorId: ID!
+  # The address, as the agent sent it (trimmed). An https:// URL.
+  url: String!
+  # One of the vendor link kinds: website, online-shop, store-list, map.
+  # Plain text, like Link.kind, so an old bundle does not fail on a new kind.
+  kind: String!
+  # The title the AI gave, or null. Text from an AI, not from a person.
+  title: String
+  state: LinkSuggestionState!
+  # The person whose token sent it. Null when the account row is gone.
+  suggestedBy: PersonRef
+  # ISO 8601.
+  createdAt: String!
+  # When it was rejected, ISO 8601. Null while pending.
+  rejectedAt: String
+}
+
+# One suggestion acceptLinkSuggestions did not add, and why:
+# NOT_FOUND (gone, not pending, or of another household), ALREADY_LINKED (the
+# vendor has the address already; the suggestion is deleted), LINKS_TOO_MANY
+# (the vendor has 10 links; the suggestion stays pending).
+type LinkSuggestionSkip {
+  id: ID!
+  reason: String!
+}
+
+type AcceptLinkSuggestionsResult {
+  # How many links were added to vendors.
+  added: Int!
+  skipped: [LinkSuggestionSkip!]!
+}
+
+extend type Query {
+  # Household role `member`. This household's suggestions in that state,
+  # oldest first.
+  linkSuggestions(state: LinkSuggestionState!): [LinkSuggestion!]!
+}
+
+extend type Mutation {
+  # Household role `manager`. Appends each pending suggestion to its vendor's
+  # links and deletes it, in one transaction with the vendor rows locked. At
+  # most 500 ids (BAD_USER_INPUT, reason TOO_MANY_IDS). Records LINKS_ADDED
+  # with the count. Publishes CATALOG when something changed.
+  acceptLinkSuggestions(ids: [ID!]!): AcceptLinkSuggestionsResult!
+  # Household role `manager`. Marks pending suggestions rejected; answers how
+  # many. At most 500 ids (TOO_MANY_IDS). Publishes CATALOG when something
+  # changed.
+  rejectLinkSuggestions(ids: [ID!]!): Int!
+  # Household role `manager`. Makes rejected suggestions pending again;
+  # answers how many. A row whose address is a link of its vendor now is
+  # skipped (it stays rejected). At most 500 ids (TOO_MANY_IDS). Publishes
+  # CATALOG when something changed.
+  restoreLinkSuggestions(ids: [ID!]!): Int!
+  # Household role `manager`. Deletes rejected suggestions forever; answers
+  # how many. A pending one (or an id that is gone, or of another household)
+  # is skipped, not refused. At most 500 ids (TOO_MANY_IDS). Publishes CATALOG
+  # when something was deleted.
+  deleteLinkSuggestions(ids: [ID!]!): Int!
+}

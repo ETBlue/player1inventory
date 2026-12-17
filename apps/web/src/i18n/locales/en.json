@@ -829,7 +829,10 @@
         "nutrientsConverted": "{{actor}} turned tags into nutrients",
         "namesFilled_one": "{{actor}} filled 1 missing name",
         "namesFilled_other": "{{actor}} filled {{count}} missing names",
-        "namesFilledNoCount": "{{actor}} filled missing names"
+        "namesFilledNoCount": "{{actor}} filled missing names",
+        "linksAdded_one": "{{actor}} added 1 suggested store link",
+        "linksAdded_other": "{{actor}} added {{count}} suggested store links",
+        "linksAddedNoCount": "{{actor}} added suggested store links"
       },
       "danger": {
         "title": "Danger zone",

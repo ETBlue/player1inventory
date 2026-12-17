@@ -40,6 +40,7 @@ const mia = { targetName: 'mia', targetIsMe: false, targetDeleted: false }
  */
 export function everyActivityAction(): ActivityEntry[] {
   const rows: [ActivityAction, Partial<ActivityEntry>][] = [
+    ['LINKS_ADDED', { actorName: 'Mona', count: 3 }],
     ['NAMES_FILLED', { actorName: 'Mona', count: 2 }],
     ['NUTRIENTS_CONVERTED', { actorName: 'Mona' }],
     ['REFERENCE_RESTORED', { actorName: 'Mona' }],
