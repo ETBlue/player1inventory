@@ -231,6 +231,8 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
     names: { en: 'Costco', tw: '好市多' },
     // No description written (notes plan PR 4): null, not left out.
     description: null,
+    // No links (vendor links plan PR V1b): an empty list.
+    links: [],
   })
 
   const carts = await callTool<{
