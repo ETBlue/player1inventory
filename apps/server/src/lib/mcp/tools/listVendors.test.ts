@@ -18,8 +18,8 @@ describe('list_vendors', () => {
     expect(answer).toEqual({
       household: { id: 'hh_a', name: 'The Lin home', description: null },
       vendors: [
-        { id: 'ckv1', names: { en: 'Costco', tw: '好市多' }, description: null },
-        { id: 'ckv2', names: { tw: '全聯' }, description: null },
+        { id: 'ckv1', names: { en: 'Costco', tw: '好市多' }, description: null, links: [] },
+        { id: 'ckv2', names: { tw: '全聯' }, description: null, links: [] },
       ],
     })
   })
@@ -38,5 +38,30 @@ describe('list_vendors descriptions (notes plan PR 4)', () => {
     // Then each description is given as written, and null is kept
     expect(answer.household.description).toBe('Four people, two cats')
     expect(answer.vendors.map((v) => v.description)).toEqual(['Bulk only.\nOpen on Sunday.', null])
+  })
+})
+
+describe('list_vendors links (vendor links plan PR V1b, task V1b.7)', () => {
+  it('user sees the links each vendor has, each with its kind, and a title only where a person wrote one', () => {
+    // Given a vendor with a website (with a title) and a map link, and one with no links
+    const answer = shapeVendors({ id: 'hh_a', name: 'The Lin home', stockFreshDays: 1 }, [
+      {
+        id: 'ckv1',
+        names: [{ lang: 'en', value: 'PX Mart' }],
+        links: [
+          { url: 'https://www.pxmart.com.tw/', kind: 'website', title: 'Main site' },
+          { url: 'https://maps.app.goo.gl/px1', kind: 'map', title: null },
+        ],
+      },
+      { id: 'ckv2', names: [{ lang: 'tw', value: '全聯' }], links: [] },
+    ])
+    // Then the agent sees which links each vendor already has
+    expect(answer.vendors.map((v) => v.links)).toEqual([
+      [
+        { url: 'https://www.pxmart.com.tw/', kind: 'website', title: 'Main site' },
+        { url: 'https://maps.app.goo.gl/px1', kind: 'map' },
+      ],
+      [],
+    ])
   })
 })

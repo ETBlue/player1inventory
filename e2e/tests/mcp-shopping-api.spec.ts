@@ -24,7 +24,7 @@ import { makeGql } from '../utils/cloud'
 //
 //   | Test | What it proves on real SQL |
 //   |------|----------------------------|
-//   | 1    | `initialize`; `tools/list` gives the ten tools; each tool once on seeded data; `get_shopping_needs` with `vendorId` gives the three groups |
+//   | 1    | `initialize`; `tools/list` gives the eleven tools; each tool once on seeded data; `get_shopping_needs` with `vendorId` gives the three groups |
 //   | 2    | a location `viewer` sees only their location, and is refused another one |
 //   | 3    | a person in two households: a token made for A keeps reading A after the person switches the app to B |
 //   | 4    | no token, a made-up token and a revoked token are each `401` with `WWW-Authenticate: Bearer`; a valid token on `/graphql` reads nothing (a negative control) |
@@ -191,9 +191,10 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
     name: 'player1inventory',
   })
 
-  // And it lists the ten tools: nine read, and suggest_names (catalog
+  // And it lists the eleven tools: nine read, and suggest_names (catalog
   // templates plan PR M1; mcp-suggestions-api.spec.ts tests its three; test
-  // 6 below tests the three of PR N1d)
+  // 6 below tests the three of PR N1d) and suggest_links (vendor links plan
+  // PR V1b; mcp-link-suggestions-api.spec.ts)
   const list = await mcpCall(request, plainToken, 'tools/list')
   const tools = (list.body.result?.tools ?? []) as { name: string }[]
   expect(tools.map((t) => t.name).sort()).toEqual([
@@ -206,6 +207,7 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
     'list_nutrients',
     'list_tags',
     'list_vendors',
+    'suggest_links',
     'suggest_names',
   ])
 
@@ -229,6 +231,8 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
     names: { en: 'Costco', tw: '好市多' },
     // No description written (notes plan PR 4): null, not left out.
     description: null,
+    // No links (vendor links plan PR V1b): an empty list.
+    links: [],
   })
 
   const carts = await callTool<{

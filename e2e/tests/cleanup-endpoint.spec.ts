@@ -26,7 +26,8 @@ import { makeGql } from '../utils/cloud'
 // notes plan PR 2 added `locationNotes`, 29 since catalog templates plan PR
 // N1b added `itemNutrients`, `nutrientEffects`, `referenceOverrides`,
 // `nutrients` and `effects`, 30 since PR M1 added `nameSuggestions`, 31 since
-// PR M1b added `nameProposalRejections`). The seed
+// PR M1b added `nameProposalRejections`, 32 since vendor links plan PR V1b
+// added `linkSuggestions`). The seed
 // below makes the user's household on the first request (first sign-in), so
 // the three new counts — `locationMembers`, `householdMembers` and
 // `households` — are at least 1 too. The rule "never delete a household the
@@ -471,6 +472,26 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     )
     expect(suggested.added).toBe(1)
 
+    // LinkSuggestion — one map link for the Corner Shop, sent through the
+    // real MCP tool `suggest_links` with the token above (vendor links plan
+    // PR V1b; the tool is the only writer). Its delete runs before the
+    // "Vendor" delete, which would take it by cascade.
+    const linked = await callTool<{ added: number }>(
+      request,
+      createAccessToken.plainToken,
+      'suggest_links',
+      {
+        entries: [
+          {
+            vendorId: createVendor.id,
+            url: 'https://maps.app.goo.gl/corner',
+            kind: 'map',
+          },
+        ],
+      },
+    )
+    expect(linked.added).toBe(1)
+
     // NameProposalRejection — a rejected template name for Milk, written by
     // the real `rejectNameProposals` (catalog templates plan PR M1b). Its
     // delete runs before the "Item" delete, which would take it by cascade.
@@ -557,6 +578,8 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     expect(deleted.nameSuggestions).toBeGreaterThanOrEqual(1)
     // And for the model PR M1b added (the rejected template name).
     expect(deleted.nameProposalRejections).toBeGreaterThanOrEqual(1)
+    // And for the model vendor links plan PR V1b added (the link suggestion).
+    expect(deleted.linkSuggestions).toBeGreaterThanOrEqual(1)
 
     // ── And nothing of the user's is left ────────────────────────────────────
     const after = await gql<ReadBack>(READ_BACK, { itemId })

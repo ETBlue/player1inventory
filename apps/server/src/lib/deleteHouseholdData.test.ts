@@ -10,7 +10,8 @@ import type { Prisma } from '@prisma/client'
 //
 // ── THE TABLE FAKE ──
 //
-// A small stateful double for the 22 tables the helper deletes (21 until
+// A small stateful double for the 23 tables the helper deletes (22 until
+// vendor links plan PR V1b added `linkSuggestion`; 21 until
 // catalog templates plan PR M1b added `nameProposalRejection`; 20 until
 // PR M1 added `nameSuggestion`; 14 until
 // notes plan PR 2 added `locationNote`; 15 until catalog templates plan PR
@@ -67,6 +68,7 @@ const TABLES = [
   'effect',
   'nameSuggestion',
   'nameProposalRejection',
+  'linkSuggestion',
 ] as const
 type Table = (typeof TABLES)[number]
 
@@ -108,6 +110,7 @@ const CASCADES: Partial<Record<Table, { table: Table; column: string }[]>> = {
   vendor: [
     { table: 'itemVendor', column: 'vendorId' },
     { table: 'locationNote', column: 'vendorId' },
+    { table: 'linkSuggestion', column: 'vendorId' },
   ],
   recipe: [
     { table: 'recipeItem', column: 'recipeId' },
@@ -161,6 +164,8 @@ function seedTables(): Record<Table, Row[]> {
     rows.nameSuggestion.push({ id: `ns-${n}`, householdId: h, itemId: `item-${n}` })
     // A rejected template proposal for the item (plan PR M1b).
     rows.nameProposalRejection.push({ id: `npr-${n}`, householdId: h, itemId: `item-${n}` })
+    // A link suggestion for the vendor (vendor links plan PR V1b).
+    rows.linkSuggestion.push({ id: `ls-${n}`, householdId: h, vendorId: `vendor-${n}` })
   }
   return rows
 }
@@ -263,6 +268,7 @@ describe('deleteHouseholdData (households H6 task J.4, decision T64)', () => {
       'cart',
       'nameSuggestion',
       'nameProposalRejection',
+      'linkSuggestion',
       'recipeItem',
       'recipe',
       'itemTag',

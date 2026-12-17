@@ -28,13 +28,14 @@ import { makeStock } from '../test/stockFake.js'
 
 const shared = vi.hoisted(() => ({
   events: [] as string[],
-  /** The nineteen models this file only records (twelve until catalog templates PR N1b, seventeen until PR M1, eighteen until PR M1b). */
+  /** The twenty models this file only records (twelve until catalog templates PR N1b, seventeen until PR M1, eighteen until PR M1b, nineteen until vendor links PR V1b). */
   RECORDED: [
     'inventoryLog',
     'cartItem',
     'cart',
     'nameSuggestion',
     'nameProposalRejection',
+    'linkSuggestion',
     'recipeItem',
     'recipe',
     'itemTag',
@@ -164,6 +165,7 @@ const DELETE_ORDER = [
   'cart',
   'nameSuggestion',
   'nameProposalRejection',
+  'linkSuggestion',
   'recipeItem',
   'recipe',
   'itemTag',
@@ -260,6 +262,7 @@ describe('clearAllData clears the household', () => {
       cart: { where: { location: { householdId: 'hh-1' } } },
       nameSuggestion: { where: { householdId: 'hh-1' } },
       nameProposalRejection: { where: { householdId: 'hh-1' } },
+      linkSuggestion: { where: { householdId: 'hh-1' } },
       recipeItem: { where: { recipe: { householdId: 'hh-1' } } },
       recipe: { where: { householdId: 'hh-1' } },
       itemTag: { where: { item: { householdId: 'hh-1' } } },

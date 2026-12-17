@@ -20,6 +20,15 @@
   refuses it on an item. Labels "Map" / 地圖. `LINK_KINDS_NOT_OFFERED = ['map']` keeps it out of
   the `LinksField` dropdown until web release W (plan PR V2a deletes the list); a row that
   already has a map link still lists and shows Map.
+  **Link suggestions** (vendor links plan PR V1b, 2026-12-17; design 4): an AI agent proposes
+  vendor links with the MCP tool `suggest_links` into the `LinkSuggestion` table (one row per
+  vendor and `urlKey`, in every state; `urlKey` is `linkUrlKey(url)` in `@p1i/types`, which
+  also has `isMapUrl` for plan PR V2a). A manager accepts (`acceptLinkSuggestions` appends to
+  the END of the stored list through `linksForWrite`, vendor rows locked, `LINKS_ADDED`
+  activity), rejects, restores or deletes forever. `updateVendor` deletes the PENDING
+  suggestions whose address the save stores. Not in backups (owner decision Q4). Code:
+  `apps/server/src/lib/linkSuggestions.ts`, `resolvers/linkSuggestion.resolver.ts`.
+  Migration `20261221000000_add_link_suggestions`.
   `Cart.links` is written by `setCartDescription` and by the cart imports
   (`forImport: true`: a broken link is dropped). **The item mirror:** `Item.wikidataUrl` stays for old bundles until
   plan PR L3/L4. The item writers use `itemLinksForWrite`, which writes the list and the

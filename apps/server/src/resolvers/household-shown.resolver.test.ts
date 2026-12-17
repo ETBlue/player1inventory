@@ -93,6 +93,7 @@ vi.mock('../lib/prisma.js', async () => {
     itemNutrient: recorder('itemNutrient'),
     nameSuggestion: recorder('nameSuggestion'),
     nameProposalRejection: recorder('nameProposalRejection'),
+    linkSuggestion: recorder('linkSuggestion'),
     nutrientEffect: recorder('nutrientEffect'),
     referenceOverride: recorder('referenceOverride'),
     nutrient: recorder('nutrient'),

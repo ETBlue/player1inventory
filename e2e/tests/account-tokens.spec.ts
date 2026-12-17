@@ -95,8 +95,9 @@ test('user can make a token in Account, use it on /mcp, and revoke it', async ({
     dialog.getByRole('button', { name: 'Copy command', exact: true }),
   ).toBeVisible()
 
-  // And the token works on /mcp: the ten tools (three since catalog
-  // templates plan PR M1, three more since PR N1d)
+  // And the token works on /mcp: the eleven tools (three since catalog
+  // templates plan PR M1, three more since PR N1d, suggest_links since
+  // vendor links plan PR V1b)
   const listed = await mcpCall(request, plainToken, 'tools/list')
   expect(listed.status).toBe(200)
   const tools = (listed.body.result as { tools: { name: string }[] }).tools
@@ -110,6 +111,7 @@ test('user can make a token in Account, use it on /mcp, and revoke it', async ({
     'list_nutrients',
     'list_tags',
     'list_vendors',
+    'suggest_links',
     'suggest_names',
   ])
 

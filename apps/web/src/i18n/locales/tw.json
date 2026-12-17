@@ -829,7 +829,10 @@
         "nutrientsConverted": "{{actor}} 把標籤轉成了成分",
         "namesFilled_one": "{{actor}} 補上了 1 個缺少的名稱",
         "namesFilled_other": "{{actor}} 補上了 {{count}} 個缺少的名稱",
-        "namesFilledNoCount": "{{actor}} 補上了缺少的名稱"
+        "namesFilledNoCount": "{{actor}} 補上了缺少的名稱",
+        "linksAdded_one": "{{actor}} 加入了 1 個建議的商店連結",
+        "linksAdded_other": "{{actor}} 加入了 {{count}} 個建議的商店連結",
+        "linksAddedNoCount": "{{actor}} 加入了建議的商店連結"
       },
       "danger": {
         "title": "危險區域",

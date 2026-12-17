@@ -625,6 +625,15 @@ than trusting a number here — it said **four** when there were seven.
   in `verify-migration.ts` runs before that deploy, so it got a `select` (the new Prisma
   client asks for the new columns and would stop with P2022). `assertCartDescription`
   checks the columns and that every old cart row reads NULL and `[]`. **Verified on the test database, 2026-12-14.**
+  **Thirty-one** entries since vendor links plan PR V1b (2026-12-17,
+  `20261221000000_add_link_suggestions`, in the `last` group too: the enum
+  `"LinkSuggestionState"`, one `ADD VALUE` (`LINKS_ADDED`), and one new, empty table
+  `"LinkSuggestion"` with the plain unique index `("vendorId", "urlKey")` and two `CASCADE`
+  foreign keys). The SQL is the output of `prisma migrate diff --from-schema-datamodel <the
+  schema before> --to-schema-datamodel prisma/schema.prisma --script`, made with no database.
+  No new assertion in `verify-migration.ts` (not run by an agent). `pnpm --filter server
+  e2e:db:migrate` applied it to the local E2E database, and
+  `mcp-link-suggestions-api.spec.ts` writes, replaces (by the unique key) and cascades rows there.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after

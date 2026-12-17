@@ -122,6 +122,9 @@ model Vendor {
   // with the row (Cascade on NameSuggestion.vendorId).
   nameSuggestions        NameSuggestion[]
   nameProposalRejections NameProposalRejection[]
+  // Its link suggestions (vendor links design 2026-12-17, 4.2). Deleted with
+  // the vendor (Cascade on LinkSuggestion.vendorId).
+  linkSuggestions        LinkSuggestion[]
 
   @@index([householdId, name])
 }
@@ -612,6 +615,10 @@ model Household {
   // (design 9.2). Deleted with the household (Cascade).
   nameSuggestions        NameSuggestion[]
   nameProposalRejections NameProposalRejection[]
+  // Link suggestions from an AI agent (vendor links design 2026-12-17, 4.2).
+  // Left OUT of emptyHouseholdWhere for the same reason: each one belongs to
+  // a vendor (design 4.3). Deleted with the household (Cascade).
+  linkSuggestions        LinkSuggestion[]
 
   // Finds "the households this person owns", and serves the ON DELETE SET
   // NULL above, which Postgres runs as a lookup by ownerId.
@@ -725,6 +732,9 @@ enum ActivityAction {
   // Catalog templates plan PR M1 (design 9.2): applyNames filled empty
   // name languages. details: { count }.
   NAMES_FILLED
+  // Vendor links plan PR V1b (design 4.4): acceptLinkSuggestions added links
+  // to vendors. details: { count }.
+  LINKS_ADDED
 }
 
 // One row of the household activity log (households H6, decision T46). Owners
@@ -1288,4 +1298,49 @@ model NameProposalRejection {
   @@unique([effectId, field, lang, text])
   // The list reads one household. Also serves the household ON DELETE CASCADE.
   @@index([householdId])
+}
+
+enum LinkSuggestionState {
+  pending
+  rejected
+}
+
+// A vendor link an AI agent proposed through the MCP tool `suggest_links`
+// (vendor links design 2026-12-17, 4.2; plan PR V1b). A household owner or
+// manager accepts it (the link is appended to `Vendor.links`, and the row is
+// deleted), rejects it, restores it or deletes it forever.
+//
+// ONE ROW PER VENDOR AND ADDRESS, in every state: `urlKey` is
+// `linkUrlKey(url)` (packages/types/src/links.ts). A rejected address is
+// remembered, so `suggest_links` skips it (`REJECTED_BEFORE`) until a person
+// deletes or restores the row. Not in backups (owner decision Q4,
+// 2026-12-17): an agent's proposal is not data the household made.
+model LinkSuggestion {
+  id            String              @id @default(cuid())
+  householdId   String
+  vendorId      String
+  // As the agent sent it, trimmed. `isLinkUrl` holds.
+  url           String
+  // linkUrlKey(url): the compare key.
+  urlKey        String
+  // One of LINK_KINDS.vendor. Required.
+  kind          String
+  // normalizeText, at most 100 code points. Null = no title.
+  title         String?
+  // The person whose token sent it. A plain string, not a foreign key, like
+  // NameSuggestion: the row must not block a User delete.
+  suggestedById String
+  state         LinkSuggestionState @default(pending)
+  // Set by Reject, cleared by Restore.
+  rejectedAt    DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  vendor    Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([vendorId, urlKey])
+  // The review list reads one household by state; the pending cap counts it.
+  // Also serves the household ON DELETE CASCADE.
+  @@index([householdId, state])
 }
