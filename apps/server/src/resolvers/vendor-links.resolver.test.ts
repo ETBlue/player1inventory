@@ -90,12 +90,21 @@ const rowOf = (id: string) => {
 }
 
 const FIELDS = '{ id links { url kind } }'
+// A map link (vendor links plan PR V1a): the place of one store on a map
+const MAP = { url: 'https://maps.app.goo.gl/abc', kind: 'map' }
 const CREATE = `mutation ($links: [LinkInput!]) { createVendor(name: "Costco", links: $links) ${FIELDS} }`
 const UPDATE = `mutation ($links: [LinkInput!], $name: String) { updateVendor(id: "ven-1", name: $name, links: $links) ${FIELDS} }`
 const BULK_CREATE = `mutation ($vendors: [VendorInput!]!) { bulkCreateVendors(vendors: $vendors) ${FIELDS} }`
 const BULK_UPSERT = `mutation ($vendors: [VendorInput!]!) { bulkUpsertVendors(vendors: $vendors) ${FIELDS} }`
 
 describe('vendor links: createVendor', () => {
+  it('user can create a vendor with a map link', async () => {
+    const result = await exec(CREATE, { links: [MAP] })
+
+    expect(result.errors).toBeUndefined()
+    expect(rowOf((result.data?.createVendor as { id: string }).id).links).toEqual([MAP])
+  })
+
   it('user can create a vendor with three kinds of links', async () => {
     const result = await exec(CREATE, { links: [SITE, SHOP, STORES] })
 
@@ -121,6 +130,13 @@ describe('vendor links: createVendor', () => {
 })
 
 describe('vendor links: updateVendor', () => {
+  it('user can keep a map link on a vendor (update)', async () => {
+    const result = await exec(UPDATE, { links: [SITE, MAP] })
+
+    expect(result.errors).toBeUndefined()
+    expect(rowOf('ven-1').links).toEqual([SITE, MAP])
+  })
+
   it('user can replace the links', async () => {
     const result = await exec(UPDATE, { links: [STORES, SHOP] })
 
@@ -157,6 +173,16 @@ describe('vendor links: updateVendor', () => {
 })
 
 describe('vendor links: the imports', () => {
+  it('bulkCreateVendors and bulkUpsertVendors keep a map link', async () => {
+    const created = await exec(BULK_CREATE, { vendors: [{ id: 'ven-new', name: 'Costco', links: [MAP] }] })
+    const upserted = await exec(BULK_UPSERT, { vendors: [{ id: 'ven-1', name: 'PX Mart', links: [SITE, MAP] }] })
+
+    expect(created.errors).toBeUndefined()
+    expect(upserted.errors).toBeUndefined()
+    expect(rowOf('ven-new').links).toEqual([MAP])
+    expect(rowOf('ven-1').links).toEqual([SITE, MAP])
+  })
+
   it('bulkCreateVendors drops an http:// link and a link without a kind, and keeps the row', async () => {
     const result = await exec(BULK_CREATE, {
       vendors: [

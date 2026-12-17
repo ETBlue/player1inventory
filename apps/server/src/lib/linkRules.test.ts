@@ -152,6 +152,16 @@ describe('checkLinks', () => {
     expect(checkLinks(input, { entity: 'cart' })).toEqual({ links: input, problems: [] })
   })
 
+  // The map kind (vendor links design 2026-12-17, section 3): vendors and carts
+  // take it, items do not. The server takes it one release before the web
+  // form offers it.
+  it('takes a map link on a vendor and on a cart, and refuses it on an item', () => {
+    const input = [{ url: 'https://maps.app.goo.gl/abc', kind: 'map' }]
+    expect(checkLinks(input, { entity: 'vendor' })).toEqual({ links: input, problems: [] })
+    expect(checkLinks(input, { entity: 'cart' })).toEqual({ links: input, problems: [] })
+    expect(checkLinks(input, { entity: 'item' }).problems.map((p) => p.reason)).toEqual([LINK_KIND_INVALID])
+  })
+
   it('refuses "future-kind" by default (the server rule)', () => {
     const { links, problems } = checkLinks([{ url: 'https://shop.example.com/', kind: 'future-kind' }], {
       entity: 'vendor',
