@@ -13,6 +13,8 @@
 // module. Allowed:
 // - `import type …`: erased from the bundle (`verbatimModuleSyntax`);
 // - `@/data/template/tags`, `/types` and `/tagIcons`: small, on purpose;
+// - `@/data/templateNutrientsVersion`: one hash string, so the app can tell
+//   at start that the template nutrients did not change, with no load;
 // - the files inside `data/template/` themselves.
 // What it cannot see: an import through another path alias or a re-export
 // in a third module. A code review is still needed.
@@ -27,6 +29,7 @@ const ALLOWED = new Set([
   '@/data/template/tags',
   '@/data/template/types',
   '@/data/template/tagIcons',
+  '@/data/templateNutrientsVersion',
 ])
 
 function sourceFiles(dir: string): string[] {

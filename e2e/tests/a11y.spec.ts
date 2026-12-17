@@ -602,82 +602,6 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
-// The item Nutrients tab and the "Nutrients" step of Add from template
-// (catalog templates plan PR N3b, design 10.10 and 10.3.5), at phone width,
-// light and dark. "Brown Rice" matches the template row with fibre and
-// protein suggestions. The tab is scanned twice: with the open suggestions,
-// and after Accept and Decline (unsaved), with every fold open (the
-// declined list and the source lists).
-const BROWN_RICE_FIXTURE = {
-  locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
-  vendors: [],
-  tagTypes: [],
-  tags: [],
-  items: [{ id: 'item-brown-rice', name: 'Brown Rice' }],
-  stocks: [{ itemId: 'item-brown-rice', location: 'HOME' }],
-  shelves: [],
-  recipes: [],
-}
-for (const theme of ['light', 'dark'] as const) {
-  for (const decided of [false, true]) {
-    const state = decided ? ', decided, folds open' : ''
-    test(`user can view the item Nutrients tab without accessibility violations (${theme}${state})`, async ({
-      page,
-    }) => {
-      await page.addInitScript((dark) => {
-        localStorage.setItem('e2e-skip-onboarding', 'true')
-        if (dark) localStorage.setItem('theme-preference', 'dark')
-      }, theme === 'dark')
-      await page.setViewportSize({ width: 390, height: 844 })
-      await seedLocalFixture(page, BROWN_RICE_FIXTURE)
-      await page.goto('/items/item-brown-rice/nutrients')
-      await expect(
-        page.getByRole('button', { name: 'Accept Dietary fibre' }),
-      ).toBeVisible()
-      if (decided) {
-        await page.getByRole('button', { name: 'Accept Dietary fibre' }).click()
-        await page.getByRole('button', { name: 'Decline Protein' }).click()
-        await page
-          .getByRole('button', { name: '1 declined suggestion' })
-          .click()
-        const folded = page.locator(
-          'button[aria-expanded="false"][aria-controls]',
-          { hasText: /^\d+ sources?$/ },
-        )
-        const count = await folded.count()
-        for (let i = 0; i < count; i++) await folded.first().click()
-        await expect(folded).toHaveCount(0)
-        await expect(page.getByText('Blood lipids')).toBeVisible()
-      }
-
-      await injectAxe(page)
-      await checkA11y(page, undefined, AXE_OPTIONS)
-    })
-  }
-
-  test(`user can view the Nutrients step of Add from template without accessibility violations (${theme})`, async ({
-    page,
-  }) => {
-    await page.addInitScript((dark) => {
-      localStorage.setItem('e2e-skip-onboarding', 'true')
-      if (dark) localStorage.setItem('theme-preference', 'dark')
-    }, theme === 'dark')
-    await page.setViewportSize({ width: 390, height: 844 })
-    await seedLocalFixture(page, BROWN_RICE_FIXTURE)
-    await page.goto('/settings/household/template')
-    await page.getByRole('button', { name: /nutrient suggestions/i }).click()
-    await expect(
-      page.getByRole('heading', {
-        name: 'Nutrient suggestions for your items',
-      }),
-    ).toBeVisible()
-    await page.getByRole('button', { name: 'Accept Dietary fibre' }).click()
-
-    await injectAxe(page)
-    await checkA11y(page, undefined, AXE_OPTIONS)
-  })
-}
-
 // Settings > Recipes list (/settings/household/recipes)
 test('user can view settings recipes list without accessibility violations', async ({
   page,
@@ -2713,11 +2637,11 @@ test.describe('mobile viewport a11y', () => {
   })
 })
 
-// The item page's tab row (Info · Stock · Tags · Nutrients · Vendors · Recipes · Log,
+// The item page's tab row (Info · Stock · Tags · Vendors · Recipes · Log,
 // design docs/features/items/2026-11-24-item-tabs-flat-design.md, part B).
 // Below `sm` the tabs show icons only and keep their names as visually hidden
 // text; from `sm` up they show icon and text. So the row is scanned at both
-// widths, in light and dark mode. Each test first checks the seven tabs are
+// widths, in light and dark mode. Each test first checks the six tabs are
 // there by name, so a scan of a page without the row cannot pass.
 //
 // Since 2026-11-25 row 1 (the top bar) also holds the Info and Stock tabs'
@@ -2725,15 +2649,7 @@ test.describe('mobile viewport a11y', () => {
 // bar, fits the width with the item name, and is scanned twice: disabled
 // (a clean form) and enabled (after an edit). A disabled button is exempt
 // from the contrast rule, so only the second scan checks Save's contrast.
-const ITEM_TAB_NAMES = [
-  'Info',
-  'Stock',
-  'Tags',
-  'Nutrients',
-  'Vendors',
-  'Recipes',
-  'Log',
-]
+const ITEM_TAB_NAMES = ['Info', 'Stock', 'Tags', 'Vendors', 'Recipes', 'Log']
 
 for (const { label, viewport } of [
   { label: 'on a phone', viewport: { width: 390, height: 844 } },
@@ -2756,7 +2672,7 @@ for (const { label, viewport } of [
         await page.goto(`/items/${itemId}`)
         await page.waitForLoadState('networkidle')
 
-        // Then the tab row lists the seven tabs by name, with Info marked
+        // Then the tab row lists the six tabs by name, with Info marked
         const row = page.getByRole('navigation', { name: 'Item sections' })
         await expect(row.getByRole('link')).toHaveCount(ITEM_TAB_NAMES.length)
         for (const name of ITEM_TAB_NAMES) {

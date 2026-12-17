@@ -578,8 +578,7 @@
       "manage": {
         "tags": "Manage tags",
         "vendors": "Manage vendors",
-        "recipes": "Manage recipes",
-        "nutrients": "Manage nutrients"
+        "recipes": "Manage recipes"
       },
       "tabs": {
         "info": "Info",
@@ -587,8 +586,7 @@
         "tags": "Tags",
         "vendors": "Vendors",
         "recipes": "Recipes",
-        "history": "Log",
-        "nutrients": "Nutrients"
+        "history": "Log"
       },
       "deleteDialog": {
         "title": "Delete Item?",
@@ -1562,17 +1560,15 @@
       "bread": "Bread"
     },
     "nutrients": {
-      "overviewRow": "nutrient suggestions",
-      "overviewDecided": "decided",
-      "title": "Nutrients",
-      "hint": "The template suggests nutrients for these foods. Nothing is added unless you accept it.",
-      "pickedHeading": "Items you picked",
-      "yoursHeading": "Nutrient suggestions for your items",
-      "acceptAll": "Accept all suggested",
-      "none": "No nutrient suggestions for the items you picked or already have.",
-      "previewLine": "Nutrients: {{accepted}} accepted, {{declined}} declined.",
-      "failed": "The items were added, but the nutrient choices could not be saved. Please try again."
-    }
+      "heading": "Nutrients for items you have",
+      "hint_one": "The template has nutrients for {{count}} item you already have:",
+      "hint_other": "The template has nutrients for {{count}} items you already have:",
+      "add": "Add nutrients",
+      "added_one": "Nutrients added to {{count}} item.",
+      "added_other": "Nutrients added to {{count}} items.",
+      "failed": "The nutrients could not be saved. Please try again."
+    },
+    "nutrientsFailed": "The items were added, but their nutrients could not be saved. Press \"Add nutrients\" in Add from template to try again."
   },
   "locationSwitcher": {
     "triggerLabel": "Switch location (current: {{name}})",
@@ -1871,35 +1867,14 @@
     "fdc": "FoodData Central: {{ids}}"
   },
   "itemNutrients": {
-    "suggestionsHeading": "Suggestions from the template",
-    "suggestionsHint": "The template lists these amounts for this food. A nutrient is added to the item only when you accept it.",
-    "nutrientsHeading": "Nutrients",
-    "empty": "No nutrients yet.",
-    "declinedCount_one": "{{count}} declined suggestion",
-    "declinedCount_other": "{{count}} declined suggestions",
+    "heading": "Nutrients",
+    "toggle": "Nutrients ({{count}})",
+    "fromTemplate": "From the template, per 100 g or 100 mL as sold. They change when the app's template changes.",
     "effectsHeading": "Effects (derived)",
-    "effectsHint": "Computed from the nutrients above and their linked sources. They cannot be edited.",
     "effectsEmpty": "No effect is linked to these nutrients.",
-    "accept": "Accept",
-    "acceptName": "Accept {{name}}",
-    "decline": "Decline",
-    "declineName": "Decline {{name}}",
-    "restore": "Restore",
-    "restoreName": "Restore {{name}}",
-    "removeName": "Remove {{name}}",
-    "levelName": "Level of {{name}}",
     "level": {
       "contains": "Contains",
       "high": "High in"
-    },
-    "suggested": {
-      "contains": "Suggested: contains",
-      "high": "Suggested: high in",
-      "none": "Under both limits: your call"
-    },
-    "inCategory": "In the food category the rule names",
-    "addLabel": "Add nutrient",
-    "addPlaceholder": "Search nutrients",
-    "addList": "Nutrients"
+    }
   }
 }

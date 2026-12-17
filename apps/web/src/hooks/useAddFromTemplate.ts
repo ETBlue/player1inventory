@@ -4,6 +4,8 @@
 import { useApolloClient } from '@apollo/client/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   getAllItems,
   getAllTags,
@@ -16,11 +18,14 @@ import {
   runTemplatePlanLocal,
   type TemplatePlan,
 } from '@/lib/addFromTemplate'
+import { loadTemplate } from '@/lib/templateLoader'
+import { nutrientLimitsOf, templateNutrientRows } from '@/lib/templateNutrients'
 import { useActiveLocation } from './useActiveLocation'
 import { useActiveLocationRights } from './useActiveLocationRights'
 import { useDataMode } from './useDataMode'
 import { useItems } from './useItems'
 import { useLocations } from './useLocations'
+import { useNutrients, useReplaceItemNutrients } from './useNutrients'
 import { useTags, useTagTypes } from './useTags'
 import { useVendors } from './useVendors'
 
@@ -103,6 +108,11 @@ export function useTemplateStockTarget(): TemplateStockTarget {
  * new items' ids by template key. After a cloud
  * run (also a failed one) the active queries read again, so a second run
  * matches what the first one wrote.
+ *
+ * Each new item also gets its template nutrients, as a whole, in one more
+ * write after the run (owner change 2026-12-17, `lib/templateNutrients.ts`).
+ * When that write fails the items stay, a toast says so, and the items show
+ * under "Add nutrients" on the "Add from template" page.
  */
 export function useRunTemplatePlan(): (
   plan: TemplatePlan,
@@ -112,8 +122,14 @@ export function useRunTemplatePlan(): (
   const client = useApolloClient()
   const queryClient = useQueryClient()
   const { activeLocationId } = useActiveLocation()
-  return useCallback(
-    async (plan, onProgress) => {
+  const { t } = useTranslation()
+  const nutrients = useNutrients()
+  const { replaceItemNutrients } = useReplaceItemNutrients()
+  const writeItems = useCallback(
+    async (
+      plan: TemplatePlan,
+      onProgress?: (done: number, total: number) => void,
+    ) => {
       if (mode === 'cloud') {
         try {
           return await runTemplatePlanCloud(client, plan, { onProgress })
@@ -130,5 +146,29 @@ export function useRunTemplatePlan(): (
       }
     },
     [mode, client, queryClient, activeLocationId],
+  )
+  return useCallback(
+    async (plan, onProgress) => {
+      const itemIds = await writeItems(plan, onProgress)
+      try {
+        const template = await loadTemplate()
+        const limits = nutrientLimitsOf(nutrients.data)
+        const entries = plan.items.flatMap((planned) => {
+          const itemId = itemIds.get(planned.key)
+          const rows = templateNutrientRows(
+            template.templateItems.find((item) => item.key === planned.key),
+            limits,
+          )
+          return itemId && rows.length > 0
+            ? [{ itemId, rows, dropsRows: false }]
+            : []
+        })
+        await replaceItemNutrients(entries)
+      } catch {
+        toast.error(t('addFromTemplate.nutrientsFailed'))
+      }
+      return itemIds
+    },
+    [writeItems, nutrients.data, replaceItemNutrients, t],
   )
 }

@@ -70,8 +70,3 @@ export const NothingToAdd: Story = { args: { plan: nothing } }
 
 /** A write failed: the error line, and Add can be pressed again */
 export const AddFailed: Story = { args: { error: true } }
-
-// Only nutrient choices (plan PR N3b): nothing new, but Add stays on
-export const OnlyNutrientChoices: Story = {
-  args: { plan: nothing, nutrients: { accepted: 2, declined: 1 } },
-}

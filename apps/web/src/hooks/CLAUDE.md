@@ -330,7 +330,7 @@ Reference:
 | `useTemplateHousehold`, `useTemplateStockTarget`, `useRunTemplatePlan` (`useAddFromTemplate.ts`) | Add from template: the lists to match, where to stock, the writer |
 | `useOnboardingSetup` | the onboarding write; the same writer |
 | `useNutrients`, `useEffects`, `useItemNutrients`, `useAllItemNutrients`, `useItemsByEffect` (`useNutrients.ts`) | nutrient and effect reads |
-| `useReferenceOverride`, `useOwnReferenceWrites`, `useSetItemNutrients`, `useUpsertItemNutrients`, `useConvertTags` (`useNutrients.ts`) | nutrient and effect writes. `useConvertTags` also changes tags and items |
+| `useReferenceOverride`, `useOwnReferenceWrites`, `useSetItemNutrients`, `useReplaceItemNutrients`, `useConvertTags` (`useNutrients.ts`) | nutrient and effect writes. `useConvertTags` also changes tags and items |
 
 `useVendors`, `useRecipes`, `useTags` and `useTagTypes` (`useVendors.ts`, `useRecipes.ts`,
 `useTags.ts`) are the plain lists. Their rows carry `names` and `description`, and vendors `links`.

@@ -20,8 +20,8 @@ import {
   useNutrients,
   useOwnReferenceWrites,
   useReferenceOverride,
+  useReplaceItemNutrients,
   useSetItemNutrients,
-  useUpsertItemNutrients,
 } from './useNutrients'
 
 // The nutrient and effect hooks in local mode (catalog templates plan PR
@@ -171,13 +171,13 @@ describe('useItemNutrients (local)', () => {
   })
 })
 
-describe('useAllItemNutrients and useUpsertItemNutrients (local)', () => {
-  it("user sees every item's nutrients, and the new rows after one write for two items", async () => {
+describe('useAllItemNutrients and useReplaceItemNutrients (local)', () => {
+  it("user sees every item's nutrients, and the new lists after one write for two items", async () => {
     const rice = await createItem({ name: 'Brown Rice', tagIds: [] })
     const oats = await createItem({ name: 'Oats', tagIds: [] })
     await setItemNutrients(rice.id, [{ nutrientRef: 'b:protein' }])
     const { result } = renderHook(
-      () => ({ all: useAllItemNutrients(), write: useUpsertItemNutrients() }),
+      () => ({ all: useAllItemNutrients(), write: useReplaceItemNutrients() }),
       { wrapper: makeWrapper() },
     )
     await waitFor(() => expect(result.current.all.data).toBeDefined())
@@ -187,23 +187,28 @@ describe('useAllItemNutrients and useUpsertItemNutrients (local)', () => {
     expect(result.current.all.data?.has(oats.id)).toBe(false)
 
     await act(async () => {
-      await result.current.write.upsertItemNutrients([
-        { itemId: rice.id, nutrientRef: 'b:dietary-fibre', level: 'contains' },
-        { itemId: oats.id, nutrientRef: 'b:dietary-fibre', level: 'declined' },
+      await result.current.write.replaceItemNutrients([
+        {
+          itemId: rice.id,
+          rows: [{ nutrientRef: 'b:dietary-fibre', level: 'contains' }],
+          dropsRows: true,
+        },
+        {
+          itemId: oats.id,
+          rows: [{ nutrientRef: 'b:dietary-fibre', level: 'high' }],
+          dropsRows: false,
+        },
       ])
     })
 
     await waitFor(() =>
       expect(
         result.current.all.data?.get(oats.id)?.map((n) => n.level),
-      ).toEqual(['declined']),
+      ).toEqual(['high']),
     )
     expect(
-      result.current.all.data
-        ?.get(rice.id)
-        ?.map((n) => n.nutrientRef)
-        .sort(),
-    ).toEqual(['b:dietary-fibre', 'b:protein'])
+      result.current.all.data?.get(rice.id)?.map((n) => n.nutrientRef),
+    ).toEqual(['b:dietary-fibre'])
   })
 })
 

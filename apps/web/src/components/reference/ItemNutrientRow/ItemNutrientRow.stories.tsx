@@ -32,15 +32,12 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-// Accepted from the template: level buttons, amount, source, Remove
-const EDIT = { onLevelChange: () => {}, onRemove: () => {} }
+// From the template: level, amount and the data source
+export const FromTemplate: Story = {}
 
-export const Accepted: Story = { args: EDIT }
-
-// Added by hand: no amount and no source
-export const AddedByHand: Story = {
+// A row with no amount and no source (from a tag conversion)
+export const NoAmount: Story = {
   args: {
-    ...EDIT,
     row: {
       nutrientRef: 'b:protein',
       level: 'high',
@@ -52,14 +49,3 @@ export const AddedByHand: Story = {
     nutrient: nutrientView('b:protein'),
   },
 }
-
-// A declined suggestion, under "Declined": Restore
-export const Declined: Story = {
-  args: {
-    row: { ...ACCEPTED, level: 'declined' },
-    onRestore: () => {},
-  },
-}
-
-// A household member: the level is a badge, no buttons
-export const ReadOnly: Story = {}

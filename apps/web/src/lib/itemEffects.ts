@@ -1,4 +1,4 @@
-// The derived effects of one item, for the item Nutrients tab (catalog
+// The derived effects of one item, for the Nutrients section of the item Info tab (catalog
 // templates design 2026-12-10, section 10.10; plan PR N3b). One line per
 // effect and direction, for example "Blood lipids ↓ (Dietary fibre)". The
 // rule is `effectsOfItem` from `@p1i/types`, the same one the effect filter

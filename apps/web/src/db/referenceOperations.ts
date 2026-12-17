@@ -579,32 +579,36 @@ export async function setItemNutrients(
 }
 
 /**
- * Write one row per item and nutrient, for several items, in ONE `rw`
- * transaction (the twin of `bulkUpsertNutrientData`'s `itemNutrients`). A
- * row replaces the stored row of its item and nutrient; the item's other
- * rows stay. "Add from template" writes the decided nutrient suggestions
- * with it (design 10.3.5).
+ * Replace the whole nutrient list of several items in ONE `rw` transaction:
+ * each listed item's stored rows go, its new rows come. The template writes
+ * item nutrients this way (owner change 2026-12-17, `lib/templateNutrients.ts`).
  */
-export async function upsertItemNutrients(
-  rows: readonly (ItemNutrientWriteInput & { itemId: string })[],
+export async function replaceItemNutrients(
+  entries: readonly {
+    itemId: string
+    rows: readonly ItemNutrientWriteInput[]
+  }[],
 ): Promise<void> {
-  if (rows.length === 0) return
-  const built = rows.map((row) => {
-    const ref = refOrThrow(row.nutrientRef, 'nutrientRef')
-    return { ref, row: itemNutrientRowOf(row.itemId, row, ref) }
-  })
+  if (entries.length === 0) return
+  const built = entries.map(({ itemId, rows }) =>
+    rows.map((row) => {
+      const ref = refOrThrow(row.nutrientRef, 'nutrientRef')
+      return { ref, row: itemNutrientRowOf(itemId, row, ref) }
+    }),
+  )
   await db.transaction(
     'rw',
     [db.itemNutrients, db.items, db.nutrients],
     async () => {
-      for (const { ref, row } of built) {
-        if (!(await db.items.get(row.itemId))) throw new Error('Item not found')
-        await checkRefExists('nutrient', ref)
-        await db.itemNutrients
-          .where('[itemId+nutrientRef]')
-          .equals([row.itemId, row.nutrientRef])
-          .delete()
-        await db.itemNutrients.add(row)
+      for (const [i, entry] of entries.entries()) {
+        if (!(await db.items.get(entry.itemId))) {
+          throw new Error('Item not found')
+        }
+        await db.itemNutrients.where('itemId').equals(entry.itemId).delete()
+        for (const { ref, row } of built[i] ?? []) {
+          await checkRefExists('nutrient', ref)
+          await db.itemNutrients.add(row)
+        }
       }
     },
   )

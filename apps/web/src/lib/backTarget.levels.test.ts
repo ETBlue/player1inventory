@@ -30,7 +30,6 @@ const ROUTES: Record<
   '/items/$id/recipes': { sample: '/items/i1/recipes', level: 3 },
   '/items/$id/stock': { sample: '/items/i1/stock', level: 3 },
   '/items/$id/tags': { sample: '/items/i1/tags', level: 3 },
-  '/items/$id/nutrients': { sample: '/items/i1/nutrients', level: 3 },
   '/items/$id/vendors': { sample: '/items/i1/vendors', level: 3 },
   '/items/$id/relation/': { sample: '/items/i1/relation/', level: 3 },
   '/items/$id/relation/$': { sample: '/items/i1/relation/tags', level: 3 },

@@ -22,11 +22,6 @@ interface TemplatePreviewProps {
   onAdd: () => void
   isAdding?: boolean
   error?: boolean
-  /**
-   * The nutrient choices of the Nutrients step (plan PR N3b), written after
-   * the plan. Any choice is something to add, so Add stays on.
-   */
-  nutrients?: { accepted: number; declined: number } | undefined
 }
 
 const SHOPPING_ORDER: ShoppingKind[] = [
@@ -50,7 +45,6 @@ export function TemplatePreview({
   onAdd,
   isAdding = false,
   error = false,
-  nutrients,
 }: TemplatePreviewProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -75,9 +69,7 @@ export function TemplatePreview({
     const ids = [...new Set(items.flatMap((item) => item.vendorIds))]
     return [{ kind, names: ids.map((id) => vendorNames.get(id) ?? id) }]
   })
-  const nutrientChoices =
-    (nutrients?.accepted ?? 0) + (nutrients?.declined ?? 0)
-  const empty = isEmptyPlan(plan) && nutrientChoices === 0
+  const empty = isEmptyPlan(plan)
 
   return (
     <div className="min-h-[100cqh] flex flex-col items-center p-6 gap-4">
@@ -85,7 +77,7 @@ export function TemplatePreview({
       <div className="w-full max-w-sm space-y-3 text-sm">
         {empty ? (
           <p>{t('addFromTemplate.previewNothing')}</p>
-        ) : isEmptyPlan(plan) ? null : (
+        ) : (
           <p className="font-medium">
             {t('addFromTemplate.itemsNew', { count: plan.items.length })}
           </p>
@@ -155,11 +147,6 @@ export function TemplatePreview({
               ))}
             </ul>
           </section>
-        )}
-        {nutrients && nutrientChoices > 0 && (
-          <p data-preview-nutrients>
-            {t('addFromTemplate.nutrients.previewLine', nutrients)}
-          </p>
         )}
         {plan.severalMatches.map((names) => (
           <p key={nameOf(names)} className="text-foreground-muted">

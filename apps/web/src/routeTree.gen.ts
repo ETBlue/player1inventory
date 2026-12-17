@@ -37,7 +37,6 @@ import { Route as ItemsIdVendorsRouteImport } from './routes/items/$id/vendors'
 import { Route as ItemsIdTagsRouteImport } from './routes/items/$id/tags'
 import { Route as ItemsIdStockRouteImport } from './routes/items/$id/stock'
 import { Route as ItemsIdRecipesRouteImport } from './routes/items/$id/recipes'
-import { Route as ItemsIdNutrientsRouteImport } from './routes/items/$id/nutrients'
 import { Route as ItemsIdLogRouteImport } from './routes/items/$id/log'
 import { Route as SettingsHouseholdVendorsIndexRouteImport } from './routes/settings/household/vendors/index'
 import { Route as SettingsHouseholdTagsIndexRouteImport } from './routes/settings/household/tags/index'
@@ -219,11 +218,6 @@ const ItemsIdStockRoute = ItemsIdStockRouteImport.update({
 const ItemsIdRecipesRoute = ItemsIdRecipesRouteImport.update({
   id: '/recipes',
   path: '/recipes',
-  getParentRoute: () => ItemsIdRoute,
-} as any)
-const ItemsIdNutrientsRoute = ItemsIdNutrientsRouteImport.update({
-  id: '/nutrients',
-  path: '/nutrients',
   getParentRoute: () => ItemsIdRoute,
 } as any)
 const ItemsIdLogRoute = ItemsIdLogRouteImport.update({
@@ -434,7 +428,6 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof SettingsIndexRoute
   '/shopping/': typeof ShoppingIndexRoute
   '/items/$id/log': typeof ItemsIdLogRoute
-  '/items/$id/nutrients': typeof ItemsIdNutrientsRoute
   '/items/$id/recipes': typeof ItemsIdRecipesRoute
   '/items/$id/stock': typeof ItemsIdStockRoute
   '/items/$id/tags': typeof ItemsIdTagsRoute
@@ -496,7 +489,6 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsIndexRoute
   '/shopping': typeof ShoppingIndexRoute
   '/items/$id/log': typeof ItemsIdLogRoute
-  '/items/$id/nutrients': typeof ItemsIdNutrientsRoute
   '/items/$id/recipes': typeof ItemsIdRecipesRoute
   '/items/$id/stock': typeof ItemsIdStockRoute
   '/items/$id/tags': typeof ItemsIdTagsRoute
@@ -548,7 +540,6 @@ export interface FileRoutesById {
   '/settings/': typeof SettingsIndexRoute
   '/shopping/': typeof ShoppingIndexRoute
   '/items/$id/log': typeof ItemsIdLogRoute
-  '/items/$id/nutrients': typeof ItemsIdNutrientsRoute
   '/items/$id/recipes': typeof ItemsIdRecipesRoute
   '/items/$id/stock': typeof ItemsIdStockRoute
   '/items/$id/tags': typeof ItemsIdTagsRoute
@@ -614,7 +605,6 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/shopping/'
     | '/items/$id/log'
-    | '/items/$id/nutrients'
     | '/items/$id/recipes'
     | '/items/$id/stock'
     | '/items/$id/tags'
@@ -676,7 +666,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shopping'
     | '/items/$id/log'
-    | '/items/$id/nutrients'
     | '/items/$id/recipes'
     | '/items/$id/stock'
     | '/items/$id/tags'
@@ -727,7 +716,6 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/shopping/'
     | '/items/$id/log'
-    | '/items/$id/nutrients'
     | '/items/$id/recipes'
     | '/items/$id/stock'
     | '/items/$id/tags'
@@ -1001,13 +989,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ItemsIdRecipesRouteImport
       parentRoute: typeof ItemsIdRoute
     }
-    '/items/$id/nutrients': {
-      id: '/items/$id/nutrients'
-      path: '/nutrients'
-      fullPath: '/items/$id/nutrients'
-      preLoaderRoute: typeof ItemsIdNutrientsRouteImport
-      parentRoute: typeof ItemsIdRoute
-    }
     '/items/$id/log': {
       id: '/items/$id/log'
       path: '/log'
@@ -1258,7 +1239,6 @@ const ShoppingRouteWithChildren = ShoppingRoute._addFileChildren(
 
 interface ItemsIdRouteChildren {
   ItemsIdLogRoute: typeof ItemsIdLogRoute
-  ItemsIdNutrientsRoute: typeof ItemsIdNutrientsRoute
   ItemsIdRecipesRoute: typeof ItemsIdRecipesRoute
   ItemsIdStockRoute: typeof ItemsIdStockRoute
   ItemsIdTagsRoute: typeof ItemsIdTagsRoute
@@ -1270,7 +1250,6 @@ interface ItemsIdRouteChildren {
 
 const ItemsIdRouteChildren: ItemsIdRouteChildren = {
   ItemsIdLogRoute: ItemsIdLogRoute,
-  ItemsIdNutrientsRoute: ItemsIdNutrientsRoute,
   ItemsIdRecipesRoute: ItemsIdRecipesRoute,
   ItemsIdStockRoute: ItemsIdStockRoute,
   ItemsIdTagsRoute: ItemsIdTagsRoute,

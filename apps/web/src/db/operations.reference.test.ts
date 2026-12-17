@@ -18,12 +18,12 @@ import {
   getLocalReference,
   keepReferenceOverride,
   removeNutrientEffect,
+  replaceItemNutrients,
   restoreReference,
   setItemNutrients,
   setNutrientEffect,
   setReferenceOverride,
   updateNutrient,
-  upsertItemNutrients,
 } from './referenceOperations'
 
 // Nutrients and effects in local mode (catalog templates plan PR N2, tasks
@@ -485,63 +485,62 @@ describe('setItemNutrients (local)', () => {
   })
 })
 
-describe('upsertItemNutrients (local)', () => {
-  it('user can write nutrients of several items at once, and keeps the other rows of each item', async () => {
-    // Given two items, one with protein and fibre
+describe('replaceItemNutrients (local)', () => {
+  it('user can replace the whole nutrient list of several items at once', async () => {
+    // Given rice with protein and an old fibre row, and oats with nothing
     const rice = await createItem({ name: 'Brown Rice', tagIds: [] })
     const oats = await createItem({ name: 'Oats', tagIds: [] })
     await setItemNutrients(rice.id, [
       { nutrientRef: 'b:protein' },
-      { nutrientRef: 'b:dietary-fibre', level: 'declined', amount: 2 },
+      { nutrientRef: 'b:dietary-fibre', amount: 2, unit: 'g', basis: '100g' },
     ])
 
-    // When fibre is written for both items in one call
-    await upsertItemNutrients([
+    // When both lists are replaced in one call
+    await replaceItemNutrients([
       {
         itemId: rice.id,
-        nutrientRef: 'b:dietary-fibre',
-        level: 'contains',
-        amount: 3.6,
-        unit: 'g',
-        basis: '100g',
+        rows: [
+          {
+            nutrientRef: 'b:dietary-fibre',
+            level: 'contains',
+            amount: 3.6,
+            unit: 'g',
+            basis: '100g',
+          },
+        ],
       },
       {
         itemId: oats.id,
-        nutrientRef: 'b:dietary-fibre',
-        level: 'declined',
-        amount: 10,
-        unit: 'g',
-        basis: '100g',
+        rows: [{ nutrientRef: 'b:dietary-fibre', level: 'high', amount: 10 }],
       },
     ])
 
-    // Then the rice keeps protein, and its fibre row is replaced
-    const riceRows = await db.itemNutrients
-      .where('itemId')
-      .equals(rice.id)
-      .toArray()
-    expect(
-      riceRows.map((r) => [r.nutrientRef, r.level, r.amount]).sort(),
-    ).toEqual([
-      ['b:dietary-fibre', 'contains', 3.6],
-      ['b:protein', 'contains', undefined],
-    ])
-    const oatRows = await db.itemNutrients
-      .where('itemId')
-      .equals(oats.id)
-      .toArray()
-    expect(oatRows.map((r) => r.level)).toEqual(['declined'])
+    // Then each item holds exactly its new rows: rice lost protein
+    const rows = async (itemId: string) =>
+      (await db.itemNutrients.where('itemId').equals(itemId).toArray()).map(
+        (r) => [r.nutrientRef, r.level, r.amount],
+      )
+    expect(await rows(rice.id)).toEqual([['b:dietary-fibre', 'contains', 3.6]])
+    expect(await rows(oats.id)).toEqual([['b:dietary-fibre', 'high', 10]])
   })
 
   it('writes nothing when one row is refused', async () => {
     const rice = await createItem({ name: 'Brown Rice', tagIds: [] })
+    await setItemNutrients(rice.id, [{ nutrientRef: 'b:protein' }])
     await expect(
-      upsertItemNutrients([
-        { itemId: rice.id, nutrientRef: 'b:protein' },
-        { itemId: rice.id, nutrientRef: 'b:no-such-key' },
+      replaceItemNutrients([
+        {
+          itemId: rice.id,
+          rows: [
+            { nutrientRef: 'b:dietary-fibre' },
+            { nutrientRef: 'b:no-such-key' },
+          ],
+        },
       ]),
     ).rejects.toBeTruthy()
-    expect(await db.itemNutrients.count()).toBe(0)
+    expect(
+      (await db.itemNutrients.toArray()).map((r) => r.nutrientRef),
+    ).toEqual(['b:protein'])
   })
 })
 

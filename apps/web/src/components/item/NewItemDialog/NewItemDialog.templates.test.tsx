@@ -383,6 +383,51 @@ describe('a template pick fills Add Item (F.9)', () => {
     })
   })
 
+  it('user picks Brown Rice, and Create adds its template nutrients with it', async () => {
+    // Given the template's Brown Rice, with fibre and protein per 100 g
+    await db.itemNutrients.clear()
+    asHouseholdManager()
+    renderDialog()
+    const user = userEvent.setup()
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'brown ri',
+    )
+    await user.click(screen.getByRole('option', { name: 'Brown Rice · 糙米' }))
+
+    // When the user creates the item
+    await user.click(
+      screen.getByRole('button', { name: 'Create "Brown Rice"' }),
+    )
+
+    // Then the item has the template nutrients, as a whole
+    await vi.waitFor(async () => expect(await db.itemNutrients.count()).toBe(2))
+    const [item] = await db.items.toArray()
+    const rows = await db.itemNutrients.toArray()
+    expect(
+      rows.map((r) => [r.itemId, r.nutrientRef, r.level, r.amount]).sort(),
+    ).toEqual([
+      [item?.id, 'b:dietary-fibre', 'contains', 3.6],
+      [item?.id, 'b:protein', 'contains', 7.54],
+    ])
+  })
+
+  it('a typed name with no pick adds no nutrient', async () => {
+    await db.itemNutrients.clear()
+    asHouseholdManager()
+    renderDialog()
+    const user = userEvent.setup()
+    await user.type(
+      await screen.findByRole('combobox', { name: /^name$/i }),
+      'Brown Rice',
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Create "Brown Rice"' }),
+    )
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    expect(await db.itemNutrients.count()).toBe(0)
+  })
+
   it('no "Was" line under the name', async () => {
     // The person typed "mil": a search, not a value (T2)
     const { box } = await pickMilk()

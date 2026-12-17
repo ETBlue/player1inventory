@@ -24,6 +24,10 @@ import { useNavigationTracker } from '@/hooks/useNavigationTracker'
 import { isCopyPromptPausedPath } from '@/hooks/usePostLoginMigration'
 import { useServiceWorkerUpdate } from '@/hooks/useServiceWorkerUpdate'
 import { useTags } from '@/hooks/useTags'
+import {
+  useTemplateNutrientSyncNeeded,
+  useTemplateNutrientSyncRun,
+} from '@/hooks/useTemplateNutrientSync'
 import { useVendors } from '@/hooks/useVendors'
 import { isAuthPage } from '@/lib/authPages'
 import { shouldRedirectToOnboarding } from './shouldRedirectToOnboarding'
@@ -117,6 +121,21 @@ function OnboardingRedirect() {
   return null
 }
 
+/**
+ * Items follow the template's nutrients (`hooks/useTemplateNutrientSync.ts`).
+ * The reads and the template load start only when the stored version is
+ * old.
+ */
+function TemplateNutrientSync() {
+  const storageKey = useTemplateNutrientSyncNeeded()
+  return storageKey ? <TemplateNutrientSyncRun storageKey={storageKey} /> : null
+}
+
+function TemplateNutrientSyncRun({ storageKey }: { storageKey: string }) {
+  useTemplateNutrientSyncRun(storageKey)
+  return null
+}
+
 /** `/settings` and every page below it */
 function isSettingsPath(pathname: string): boolean {
   return pathname === '/settings' || pathname.startsWith('/settings/')
@@ -149,6 +168,8 @@ function RootComponent() {
           fires on a Settings page anyway (`shouldRedirectToOnboarding`).
         */}
         {!isSettingsPath(pathname) && <OnboardingRedirect />}
+        {/* Not on a Settings page either, for the same reason */}
+        {!isSettingsPath(pathname) && <TemplateNutrientSync />}
         {/*
         CloudAuthGuard stays gated off in E2E test mode: it calls useAuth(),
         which needs ClerkProvider context the E2E cloud tree does not render,

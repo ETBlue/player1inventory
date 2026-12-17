@@ -3,14 +3,8 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './TemplateOverview.stories'
 
-const {
-  NothingSelected,
-  SomeSelected,
-  Loading,
-  WithError,
-  AsAddFromTemplate,
-  WithNutrientRow,
-} = composeStories(stories)
+const { NothingSelected, SomeSelected, Loading, WithError, AsAddFromTemplate } =
+  composeStories(stories)
 
 describe('TemplateOverview stories smoke tests', () => {
   describe('NothingSelected', () => {
@@ -52,16 +46,6 @@ describe('TemplateOverview stories smoke tests', () => {
         screen.getByRole('heading', { name: 'Add from template' }),
       ).toBeInTheDocument()
       expect(screen.getByText('The stock box goes here')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /preview/i })).toBeEnabled()
-    })
-  })
-
-  describe('WithNutrientRow', () => {
-    it('user sees the nutrient suggestions and the choices; a choice alone turns Preview on', () => {
-      render(<WithNutrientRow />)
-      expect(
-        screen.getByRole('button', { name: /2 nutrient suggestions/i }),
-      ).toHaveTextContent('1 decided')
       expect(screen.getByRole('button', { name: /preview/i })).toBeEnabled()
     })
   })

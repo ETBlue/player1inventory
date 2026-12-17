@@ -578,8 +578,7 @@
       "manage": {
         "tags": "管理標籤",
         "vendors": "管理供應商",
-        "recipes": "管理食譜",
-        "nutrients": "管理營養素"
+        "recipes": "管理食譜"
       },
       "tabs": {
         "info": "基本資訊",
@@ -587,8 +586,7 @@
         "tags": "標籤",
         "vendors": "供應商",
         "recipes": "食譜",
-        "history": "紀錄",
-        "nutrients": "營養素"
+        "history": "紀錄"
       },
       "deleteDialog": {
         "title": "刪除品項？",
@@ -1562,17 +1560,15 @@
       "bread": "麵包"
     },
     "nutrients": {
-      "overviewRow": "項營養素建議",
-      "overviewDecided": "已決定",
-      "title": "營養素",
-      "hint": "模版為這些食品建議營養素。只有你接受的項目才會加入。",
-      "pickedHeading": "你選的品項",
-      "yoursHeading": "你現有品項的營養素建議",
-      "acceptAll": "接受所有建議",
-      "none": "你選的或現有的品項沒有營養素建議。",
-      "previewLine": "營養素：接受 {{accepted}} 項，拒絕 {{declined}} 項。",
-      "failed": "品項已加入，但營養素的選擇沒有儲存，請再試一次。"
-    }
+      "heading": "現有品項的營養素",
+      "hint_one": "模版有你現有 {{count}} 個品項的營養素：",
+      "hint_other": "模版有你現有 {{count}} 個品項的營養素：",
+      "add": "加入營養素",
+      "added_one": "已為 {{count}} 個品項加入營養素。",
+      "added_other": "已為 {{count}} 個品項加入營養素。",
+      "failed": "營養素沒有儲存，請再試一次。"
+    },
+    "nutrientsFailed": "品項已加入，但營養素沒有儲存。請到「從模版加入」按「加入營養素」再試一次。"
   },
   "locationSwitcher": {
     "triggerLabel": "切換據點（目前：{{name}}）",
@@ -1871,35 +1867,14 @@
     "fdc": "FoodData Central：{{ids}}"
   },
   "itemNutrients": {
-    "suggestionsHeading": "模版建議",
-    "suggestionsHint": "模版列出這項食品的含量。你接受後，營養素才會加入品項。",
-    "nutrientsHeading": "營養素",
-    "empty": "尚無營養素。",
-    "declinedCount_one": "{{count}} 項已拒絕的建議",
-    "declinedCount_other": "{{count}} 項已拒絕的建議",
+    "heading": "營養素",
+    "toggle": "營養素（{{count}}）",
+    "fromTemplate": "數值來自模版，以販售狀態每 100 公克或 100 毫升計。App 的模版更新時，數值也會跟著更新。",
     "effectsHeading": "功效（推算）",
-    "effectsHint": "依上方營養素及其資料來源推算，無法直接編輯。",
     "effectsEmpty": "這些營養素沒有連結的功效。",
-    "accept": "接受",
-    "acceptName": "接受{{name}}",
-    "decline": "拒絕",
-    "declineName": "拒絕{{name}}",
-    "restore": "還原",
-    "restoreName": "還原{{name}}",
-    "removeName": "移除{{name}}",
-    "levelName": "{{name}}的含量等級",
     "level": {
       "contains": "含有",
       "high": "高含量"
-    },
-    "suggested": {
-      "contains": "建議：含有",
-      "high": "建議：高含量",
-      "none": "未達兩項標準，由你判斷"
-    },
-    "inCategory": "屬於規則所列的食品類別",
-    "addLabel": "新增營養素",
-    "addPlaceholder": "搜尋營養素",
-    "addList": "營養素"
+    }
   }
 }
