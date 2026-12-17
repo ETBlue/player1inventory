@@ -72,6 +72,8 @@ const FDC = 'https://fdc.nal.usda.gov/food-details/171287/nutrients'
 const SITE = { url: 'https://www.pxmart.com.tw/', kind: 'website' }
 const SHOP = { url: 'https://shop.pxmart.com.tw/', kind: 'online-shop' }
 const STORES = { url: 'https://www.pxmart.com.tw/stores', kind: 'store-list' }
+// One store on a map service (vendor links plan PR V1a)
+const MAP = { url: 'https://maps.app.goo.gl/pxmartNeihu', kind: 'map' }
 const ISO = '2026-12-01T00:00:00.000Z'
 
 /** `makeGql` throws the GraphQL errors as JSON text. This matches the refusal. */
@@ -176,6 +178,26 @@ test('user can create a vendor with three kinds of links, and a rename keeps the
     SITE,
     SHOP,
     STORES,
+  ])
+})
+
+test('user can keep a map link on a vendor', async ({ request }) => {
+  const gql = makeGql(request)
+
+  // Given a vendor created with a website and the map of one store
+  const { createVendor } = await gql<{ createVendor: LinkedVendor }>(
+    CREATE_VENDOR,
+    { name: 'PX Mart', links: [SITE, MAP] },
+  )
+
+  // When it is renamed with no `links`
+  await gql(UPDATE_VENDOR, { id: createVendor.id, name: 'PX' })
+
+  // Then both links are stored, the map link with its kind
+  const { vendors } = await gql<{ vendors: LinkedVendor[] }>(GET_VENDORS)
+  expect(vendors.find((v) => v.id === createVendor.id)?.links).toEqual([
+    SITE,
+    MAP,
   ])
 })
 
@@ -430,6 +452,24 @@ test.describe('cart description', () => {
       { ...SITE, title: 'Branch page' },
       { ...STORES, title: null },
     ])
+  })
+
+  test('user can keep a map link on a cart', async ({ request }) => {
+    // Given a vendor and a person who is organizer of Home
+    const { home, vendorId } = await seedCartHousehold(request)
+    const organizer = makeGql(request, CART_ORGANIZER)
+
+    // When the organizer saves the map of the branch for that cart
+    await organizer(SET_CART_DESCRIPTION, {
+      locationId: home,
+      vendorId,
+      links: [MAP],
+    })
+
+    // Then allCarts gives the map link back, with its kind
+    const { allCarts } = await organizer<{ allCarts: CartText[] }>(ALL_CARTS)
+    const cart = allCarts.find((c) => c.id === `${home}:${vendorId}`)
+    expect(cart?.links).toEqual([{ ...MAP, title: null }])
   })
 
   test('user cannot write a cart description as a participant', async ({
