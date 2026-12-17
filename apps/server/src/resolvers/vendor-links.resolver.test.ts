@@ -27,27 +27,33 @@ vi.mock('../lib/prisma.js', async () => {
   const world = createHouseholdWorld()
   type Row = { id: string; householdId: string } & Record<string, unknown>
   const vendor = createOwnedRowFake<Row>({ model: 'Vendor', scope: 'householdId' })
+  // Link suggestions (vendor links plan PR V1b, task V1b.4).
+  const { createLinkSuggestionFake } = await import('../test/linkSuggestionFake.js')
+  const suggestions = createLinkSuggestionFake()
 
-  const client: Record<string, unknown> = { ...world.client, vendor: vendor.client }
-  const stores = [world.users.state, world.households.state, world.stock.state, vendor.state] as unknown as Record<
+  const client: Record<string, unknown> = { ...world.client, vendor: vendor.client, linkSuggestion: suggestions.client }
+  const stores = [world.users.state, world.households.state, world.stock.state, vendor.state, suggestions.state] as unknown as Record<
     string,
     unknown
   >[]
   client.$transaction = (arg: unknown) => runInTransaction(stores, client, arg)
 
-  return { prisma: { ...client, $world: world, $vendor: vendor } }
+  return { prisma: { ...client, $world: world, $vendor: vendor, $suggestions: suggestions } }
 })
 
 import { prisma } from '../lib/prisma.js'
 import type { HouseholdWorld } from '../test/householdWorld.js'
+import type { LinkSuggestionFake } from '../test/linkSuggestionFake.js'
 
 type Row = Record<string, unknown> & { id: string }
 const handles = prisma as unknown as {
   $world: HouseholdWorld
   $vendor: { state: { rows: Row[] }; reset: (rows?: Row[]) => void }
+  $suggestions: LinkSuggestionFake
 }
 const world = handles.$world
 const store = handles.$vendor
+const suggestions = handles.$suggestions
 
 const T = new Date('2026-11-01T00:00:00.000Z')
 const SITE = { url: 'https://www.pxmart.com.tw/', kind: 'website' }
@@ -65,6 +71,7 @@ function seed() {
     locationMembers: [],
   })
   store.reset([{ id: 'ven-1', householdId: 'hh-1', name: 'PX Mart', names: { en: 'PX Mart' }, links: [SITE] }])
+  suggestions.reset()
 }
 
 let server: ApolloServer<Context>
@@ -169,6 +176,44 @@ describe('vendor links: updateVendor', () => {
     const result = await exec(UPDATE, { links: [{ url: 'https://www.wikidata.org/wiki/Q1', kind: 'wikidata' }] })
 
     expect(result.errors?.[0]?.extensions).toMatchObject({ code: 'BAD_USER_INPUT', reason: 'LINK_KIND_INVALID' })
+  })
+})
+
+// Vendor links plan PR V1b, task V1b.4 (design 4.2, the last rule): a person
+// who adds a suggested address by hand finishes the suggestion.
+describe('vendor links: updateVendor and the waiting link suggestions', () => {
+  async function suggest(id: string, url: string, state: 'pending' | 'rejected' = 'pending') {
+    await suggestions.client.create({
+      data: { id, householdId: 'hh-1', vendorId: 'ven-1', url, urlKey: new URL(url).href, kind: 'website', suggestedById: 'caller', state },
+    })
+  }
+
+  it('user who adds a suggested address by hand deletes its waiting suggestion; the others stay', async () => {
+    // Given a waiting suggestion for SHOP, one for another address, and a REJECTED one for STORES
+    await suggest('s-shop', 'https://SHOP.example.com/')
+    await suggest('s-other', 'https://other.example.com/')
+    await suggest('s-stores', STORES.url, 'rejected')
+
+    // When the person saves the vendor with SHOP and STORES added by hand
+    const result = await exec(UPDATE, { links: [SITE, SHOP, STORES] })
+
+    // Then the waiting SHOP suggestion is gone (same address key), the others stay
+    expect(result.errors).toBeUndefined()
+    expect(suggestions.state.rows.map((r) => r.id).sort()).toEqual(['s-other', 's-stores'])
+  })
+
+  it('an update with no links keeps every suggestion', async () => {
+    await suggest('s-site', SITE.url)
+    const result = await exec(UPDATE, { name: 'PX' })
+    expect(result.errors).toBeUndefined()
+    expect(suggestions.state.rows.map((r) => r.id)).toEqual(['s-site'])
+  })
+
+  it('a refused update deletes nothing', async () => {
+    await suggest('s-shop', SHOP.url)
+    const result = await exec(UPDATE, { links: [SHOP, { url: 'https://x.example.com/', kind: 'nope' }] })
+    expect(result.errors?.[0]?.extensions).toMatchObject({ reason: 'LINK_KIND_INVALID' })
+    expect(suggestions.state.rows.map((r) => r.id)).toEqual(['s-shop'])
   })
 })
 
