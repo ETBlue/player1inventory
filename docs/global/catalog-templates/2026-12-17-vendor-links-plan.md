@@ -28,7 +28,7 @@ is merged; before L3 and N4 (owner answer 3). One feature PR at a time (root `CL
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| S server | V1a the `map` kind, server side (kept out of the form) | `feature/vendor-links-v1a-map-kind` | `origin/develop` | N3b merged | ~150 | 🔲 |
+| S server | V1a the `map` kind, server side (kept out of the form) | `feature/vendor-links-v1a-map-kind` | `origin/develop` | N3b merged | ~150 | 🟡 PR open |
 | S server | V1b link suggestions: model, GraphQL, `suggest_links`, `list_vendors` links, instructions | `feature/vendor-links-v1b-suggestions-server` | after V1a merged | V1a | ~1000 | 🔲 |
 | W web | V2a the `map` kind in the forms, the map host pick | `feature/vendor-links-v2a-map-kind-web` | after release S is ACTIVE on Railway | V1a deployed | ~200 | 🔲 |
 | W web | V2b the Suggested links page, the Info tab line, the sidebar count | `feature/vendor-links-v2b-suggestions-web` | after V2a merged | V1b deployed, V2a | ~900 | 🔲 |
@@ -83,19 +83,24 @@ with `git log --oneline -1`; copy both `.env` files if the worktree was made by 
 
 Design 3.
 
-- [ ] **V1a.1 The kind.** `packages/types/src/links.ts`: add `'map'` to `VENDOR_LINK_KINDS`
+- [x] **V1a.1 The kind.** `packages/types/src/links.ts`: add `'map'` to `VENDOR_LINK_KINDS`
   (last). Add `LINK_KINDS_NOT_OFFERED = ['map']` with a comment: the web form leaves these
   out until release W; V2a deletes it. `LinksField` filters its dropdown with it. Update the
   kind comments in `schema.graphql` and `vendor.graphql`.
   Tests: `checkLinks` accepts `map` on `vendor` and `cart` and refuses it on `item`;
   `LinksField` does not offer "Map". Mutations: leave `map` out of the list → the accept test
   is red; drop the filter → the `LinksField` test is red.
-- [ ] **V1a.2 Labels.** `links.kinds.map`: EN "Map", TW "地圖". A read-only `map` link with no
+- [x] **V1a.2 Labels.** `links.kinds.map`: EN "Map", TW "地圖". A read-only `map` link with no
   title shows "Map" (`LinkList` test). Mutation: remove the key → red.
-- [ ] **V1a.3 Server writers.** `vendor-links.resolver.test.ts` and the cart description tests:
+- [x] **V1a.3 Server writers.** `vendor-links.resolver.test.ts` and the cart description tests:
   `createVendor`, `updateVendor`, `setCartDescription` and the vendor import keep a `map` link.
 - E2E: `e2e/tests/links-api.spec.ts` (cloud): a vendor and a cart keep a `map` link.
 - Gate: focused (`pnpm gate`).
+
+**As built (V1a):** `LinksField` lists a not-offered kind for the ONE row that already has it
+(a map link sent by the API or by a newer app). Without this, that row's dropdown showed an
+empty value, because the plan's filter also hid the row's own kind. The other rows and a new
+row still do not offer Map.
 
 ## PR V1b — link suggestions, server (release S)
 

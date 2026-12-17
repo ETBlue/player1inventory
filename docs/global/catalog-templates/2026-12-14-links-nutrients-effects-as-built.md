@@ -15,6 +15,11 @@
   `LINK_KIND_INVALID`); imports pass `forImport: true` and DROP the link instead. A vendor
   link needs a kind. **A `cart` entity** (cart description plan PR 1) uses the vendor kinds
   and also needs a kind: `LINK_KINDS.cart = VENDOR_LINK_KINDS`, `LINK_KIND_REQUIRED.cart = true`.
+  **The `map` kind** (vendor links plan PR V1a, 2026-12-17): `VENDOR_LINK_KINDS` is `website`,
+  `online-shop`, `store-list`, `map`, so the server takes a map link on a vendor and a cart, and
+  refuses it on an item. Labels "Map" / 地圖. `LINK_KINDS_NOT_OFFERED = ['map']` keeps it out of
+  the `LinksField` dropdown until web release W (plan PR V2a deletes the list); a row that
+  already has a map link still lists and shows Map.
   `Cart.links` is written by `setCartDescription` and by the cart imports
   (`forImport: true`: a broken link is dropped). **The item mirror:** `Item.wikidataUrl` stays for old bundles until
   plan PR L3/L4. The item writers use `itemLinksForWrite`, which writes the list and the
