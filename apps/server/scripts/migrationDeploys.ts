@@ -133,6 +133,7 @@ export const MIGRATION_DEPLOYS = [
       '20261218000000_add_name_proposal_rejections',
       '20261219000000_name_suggestion_keep_rejected',
       '20261220000000_add_cart_description',
+      '20261221000000_add_link_suggestions',
     ],
   },
 ] as const

@@ -66,7 +66,8 @@
 // "LocationNote" delete (notes plan PR 2): 24 since then, and the five
 // reference deletes (catalog templates plan PR N1b): 29 since then, and the
 // "NameSuggestion" delete (PR M1): 30 since then, and the
-// "NameProposalRejection" delete (PR M1b): 31 since then. See the
+// "NameProposalRejection" delete (PR M1b): 31 since then, and the
+// "LinkSuggestion" delete (vendor links plan PR V1b): 32 since then. See the
 // header of lib/e2eCleanup.ts for what each one is for. In PL/pgSQL each
 // statement is its own query, so the foreign key checks, the cascades and the
 // `SET NULL` actions of one statement run before the next statement starts,
@@ -170,6 +171,15 @@ BEGIN
     RETURNING 1
   )
   SELECT result || jsonb_build_object('nameProposalRejections', count(*)) INTO result FROM d;
+
+  -- The link suggestions (vendor links plan PR V1b, design 4.3). BEFORE the
+  -- "Vendor" delete, for the count: their vendor key is ON DELETE CASCADE.
+  WITH d AS (
+    DELETE FROM "LinkSuggestion"
+    WHERE "householdId" = ANY(owned)
+    RETURNING 1
+  )
+  SELECT result || jsonb_build_object('linkSuggestions', count(*)) INTO result FROM d;
 
   WITH d AS (
     DELETE FROM "ItemTag"

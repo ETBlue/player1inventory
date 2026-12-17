@@ -735,6 +735,16 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
     expect(where).toMatchObject({ items: { none: {} }, tags: { none: {} }, nutrients: { none: {} } })
   })
 
+  it('a link suggestion is left out of the "empty" check on purpose (vendor links design 4.3)', () => {
+    // A link suggestion always belongs to a vendor (a NOT NULL foreign key),
+    // and the vendor already keeps the household (`vendors: { none: {} }`). A
+    // NEGATIVE CONTROL: it pins the decision, and goes red only if someone
+    // adds the key.
+    const where = emptyHouseholdWhere(PAT, ['hh_p'])
+    expect(Object.keys(where)).not.toContain('linkSuggestions')
+    expect(where).toMatchObject({ vendors: { none: {} } })
+  })
+
   it('a name suggestion is left out of the "empty" check on purpose (catalog templates design 9.2)', () => {
     // A suggestion always belongs to a catalog row (CHECK
     // "NameSuggestion_one_target"), and that row already keeps the household
