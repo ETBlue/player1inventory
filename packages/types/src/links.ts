@@ -71,9 +71,21 @@ export const SOURCE_LINK_KINDS = [
 /**
  * The vendor kinds (also the cart kinds). NOT read from the host: one domain
  * often holds a chain's website, its online shop and its store list, so the
- * person says which is which.
+ * person says which is which. `map` is the place of ONE store on a map service
+ * (vendor links design 2026-12-17, section 3); a chain's store finder stays
+ * `store-list`.
  */
-export const VENDOR_LINK_KINDS = ['website', 'online-shop', 'store-list'] as const
+export const VENDOR_LINK_KINDS = ['website', 'online-shop', 'store-list', 'map'] as const
+
+/**
+ * The kinds the server takes but the web form does not offer yet (vendor
+ * links design 2026-12-17, 3.3). This package is shared, and a release often
+ * puts the web live before the server: a web that sent `map` to an older
+ * server would get `LINK_KIND_INVALID` for the whole save. So `LinksField`
+ * leaves these out of its dropdown until release W; plan PR V2a deletes this
+ * list. A link that already has one of these kinds still shows it.
+ */
+export const LINK_KINDS_NOT_OFFERED: readonly string[] = ['map']
 
 /**
  * The entities with links. `cart` is a shop cart (one location and one vendor);

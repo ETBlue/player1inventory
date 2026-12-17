@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils'
 import {
   isLinkUrl,
   LINK_KINDS,
+  LINK_KINDS_NOT_OFFERED,
   LINK_TITLE_MAX_LENGTH,
   LINKS_MAX,
   type Link,
@@ -74,6 +75,8 @@ interface LinksFieldProps {
  *      "New link" until the address is a full `https://` address. A pick of
  *      the kind the address gives stores no kind (`withLinkKind`).
  *    - **vendor** and **cart**: Website, Online shop, Store list. Not a group of buttons:
+ *      Map is a kind, but it is left out (`LINK_KINDS_NOT_OFFERED`) until
+ *      the server that takes it is live; a row that has it lists it.
  *      a tap on the wrong button changed the kind, and nobody saw it.
  *    - **Custom**: a one-line title input shows in row 1, after the
  *      dropdown. A Custom link is a link with a title (`isCustomLink`): no
@@ -261,7 +264,16 @@ export function LinksField({
                           titleRefs.current.get(at)?.focus()
                         }}
                       >
-                        {[...kinds, CUSTOM_LINK_KIND].map((kind) => (
+                        {[
+                          // A kind not offered yet is listed only for the
+                          // row that already has it (plan PR V1a)
+                          ...kinds.filter(
+                            (kind) =>
+                              !LINK_KINDS_NOT_OFFERED.includes(kind) ||
+                              kind === link.kind,
+                          ),
+                          CUSTOM_LINK_KIND,
+                        ].map((kind) => (
                           <SelectItem key={kind} value={kind}>
                             {kindName(kind)}
                           </SelectItem>

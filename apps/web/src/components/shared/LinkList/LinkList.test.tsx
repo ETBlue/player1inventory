@@ -47,6 +47,18 @@ describe('LinkList', () => {
     expect(screen.queryByText('Website')).toBeNull()
   })
 
+  it('user sees a map link with no title as "Map"', () => {
+    render(
+      <LinkList
+        name="Costco"
+        links={[{ url: 'https://maps.app.goo.gl/abc', kind: 'map' }]}
+      />,
+    )
+    expect(
+      screen.getByRole('link', { name: 'Map (opens in a new tab)' }),
+    ).toHaveAttribute('href', 'https://maps.app.goo.gl/abc')
+  })
+
   it('an unknown vendor kind shows "Other site"', () => {
     render(
       <LinkList

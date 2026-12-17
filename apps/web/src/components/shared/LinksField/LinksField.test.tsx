@@ -680,6 +680,41 @@ describe('LinksField (vendor)', () => {
     ])
   })
 
+  // The map kind (vendor links plan V1a): the server takes it one release
+  // before the form offers it (`LINK_KINDS_NOT_OFFERED`).
+  it('user is not offered Map as a kind yet', async () => {
+    const user = userEvent.setup()
+    render(<Harness entity="vendor" initial={COSTCO} />)
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 1' }))
+    await screen.findAllByRole('option')
+    expect(screen.queryByRole('option', { name: 'Map' })).toBeNull()
+  })
+
+  it('a stored map link (sent by another client) shows Map and keeps its kind on a change', async () => {
+    // Given a vendor with a map link stored by a newer client or the API
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const MAP = { url: 'https://maps.app.goo.gl/abc', kind: 'map' }
+    render(
+      <Harness
+        entity="vendor"
+        initial={[COSTCO[0] as Link, MAP]}
+        onChange={onChange}
+      />,
+    )
+    // Then its dropdown shows Map, and lists Map for that row only
+    const second = screen.getByRole('combobox', { name: 'Title of link 2' })
+    expect(second).toHaveTextContent('Map')
+    await user.click(second)
+    expect(
+      await screen.findByRole('option', { name: 'Map' }),
+    ).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    // And a change to another link keeps the map link as it is
+    await user.type(screen.getByRole('textbox', { name: 'URL of link 1' }), 'x')
+    expect(lastCall(onChange)[1]).toEqual(MAP)
+  })
+
   it('a new vendor link starts as a website', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
