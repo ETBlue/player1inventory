@@ -10,7 +10,6 @@ import { cleanupCloudData } from '../helpers/cloudTeardown'
 import type { Fixture } from '../helpers/fixture'
 import { seedLocalFixture } from '../helpers/localSeed'
 import { readRows } from '../helpers/locationSeed'
-import { ItemPage } from '../pages/ItemPage'
 import { NutrientDetailPage } from '../pages/settings/NutrientDetailPage'
 import { makeGql } from '../utils/cloud'
 
@@ -101,10 +100,10 @@ test('user can make a household version of a built-in nutrient and restore the b
   await expect.poll(() => calciumOrigin(page, request, baseURL)).toBe('builtIn')
 })
 
-// The item Nutrients tab (plan PR N3b, task N3.2, design 10.10). The
-// template's "Brown Rice" suggests fibre (3.6 g) and protein (7.54 g) per
-// 100 g. Accept and Decline change the screen; Save writes the whole list in
-// one `setItemNutrients` call, declined rows included.
+// Item nutrients come from the template (owner change of 2026-12-17). A
+// household's Brown Rice has none; "Add nutrients" in Add from template
+// gives it the template's fibre and protein (per 100 g) in one write. The
+// item Info tab then shows them, folded and read only.
 const RICE = 'item-brown-rice'
 const RICE_FIXTURE: Fixture = {
   locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
@@ -146,7 +145,7 @@ async function riceNutrients(
     .sort((a, b) => (a[0] ?? '').localeCompare(b[0] ?? ''))
 }
 
-test('user can accept and decline template suggestions on the item Nutrients tab', async ({
+test('user can add template nutrients to an item they have, and sees them on its Info tab', async ({
   page,
   request,
   baseURL,
@@ -154,33 +153,34 @@ test('user can accept and decline template suggestions on the item Nutrients tab
   // Given brown rice, with no nutrients
   if (baseURL === CLOUD_WEB_URL) await seedCloudFixture(request, RICE_FIXTURE)
   else await seedLocalFixture(page, RICE_FIXTURE)
-  const item = new ItemPage(page)
-  await page.goto(`/items/${RICE}/nutrients`)
-  await expect(item.getNutrientSuggestionsHeading()).toBeVisible()
 
-  // When the user accepts fibre, declines protein and saves
-  await item.getNutrientSuggestionButton('Accept', 'Dietary fibre').click()
-  await item.getNutrientSuggestionButton('Decline', 'Protein').click()
-  await item.saveRelations()
+  // When the user presses "Add nutrients" in Add from template
+  await page.goto('/settings/household/template')
+  const section = page.getByRole('region', {
+    name: 'Nutrients for items you have',
+  })
+  await expect(section.getByText('Brown Rice')).toBeVisible()
+  expect(await riceNutrients(page, request, baseURL)).toEqual([])
+  await section.getByRole('button', { name: 'Add nutrients' }).click()
 
-  // Then the backend holds both rows: fibre with its amount, protein declined
+  // Then the backend holds the template rows, as a whole
   await expect
     .poll(() => riceNutrients(page, request, baseURL))
     .toEqual([
       ['b:dietary-fibre', 'contains', '3.6'],
-      ['b:protein', 'declined', '7.54'],
+      ['b:protein', 'contains', '7.54'],
     ])
+  await expect(section).toHaveCount(0)
 
-  // When the user opens the tab again, nothing is suggested, and protein is
-  // in the folded Declined list
-  await page.reload()
-  await expect(item.getDeclinedFold(1)).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  )
-  await expect(item.getNutrientSuggestionsHeading()).toHaveCount(0)
+  // And the item Info tab shows them folded; opened, read only
+  await page.goto(`/items/${RICE}`)
+  const toggle = page.getByRole('button', { name: 'Nutrients (2)' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  const nutrients = page.getByRole('region', { name: 'Nutrients' })
+  await expect(nutrients.getByText('3.6 g per 100 g')).toBeVisible()
+  await expect(nutrients.getByText('Blood Lipids')).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: 'Effects (derived)' }),
-  ).toBeVisible()
-  await expect(page.getByText('Blood lipids')).toBeVisible()
+    nutrients.getByRole('button', { name: /remove|accept|decline/i }),
+  ).toHaveCount(0)
 })
