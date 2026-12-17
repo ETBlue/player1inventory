@@ -376,7 +376,8 @@ function CartDescriptionBlock({
     return (
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <NoteAbout about={about} kind="vendor" />
+          {/* Settings: the whole text, never folded (owner, 2026-12-17) */}
+          <NoteAbout about={about} kind="vendor" fold={false} />
         </div>
         {mayWrite && (
           <Button

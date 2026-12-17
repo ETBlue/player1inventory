@@ -190,6 +190,19 @@ describe('TargetNotesList: the vendor description at each location', () => {
     expect(screen.queryByText('Another vendor')).toBeNull()
   })
 
+  it('user sees the whole description on the Notes tab, never folded', async () => {
+    // Given a description that measures longer than 3 lines (jsdom has no
+    // layout, so the two sizes are set by hand)
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(60)
+    renderList()
+
+    // Then the text is not clamped, and there is no Show more
+    const text = within(await about('Home')).getByText('Home branch')
+    expect(text).not.toHaveClass('line-clamp-3')
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
+
   it('user sees the notes of all locations first, then one line, then the descriptions of all locations', async () => {
     // Given a participant at Home and a viewer at Cabin, with a note and a
     // description at both

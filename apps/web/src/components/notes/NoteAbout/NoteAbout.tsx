@@ -14,6 +14,25 @@ export interface NoteAboutProps {
    * Display Convention*).
    */
   kind: NoteTarget['kind']
+  /**
+   * Fold a long description at 3 lines, with Show more. Default `true` (the
+   * notes panel). The Settings Notes tab passes `false`: there the person
+   * came to work on the place, so the whole text shows (design guide,
+   * *Notes › The Notes tab in Settings*).
+   */
+  fold?: boolean
+}
+
+/**
+ * Whether the clamped text hides a line. A browser rounds `scrollHeight` and
+ * `clientHeight` apart: Safari at a page zoom of 110 % measures one line as
+ * 20 and 19. So a text counts as longer only when MORE than half a line is
+ * hidden. jsdom has no line height (`NaN`): then 1 px is the slack.
+ */
+function hidesALine(el: HTMLElement): boolean {
+  const lineHeight = Number.parseFloat(window.getComputedStyle(el).lineHeight)
+  const slack = Number.isFinite(lineHeight) ? lineHeight / 2 : 1
+  return el.scrollHeight - el.clientHeight > slack
 }
 
 /**
@@ -27,11 +46,12 @@ export interface NoteAboutProps {
  * - Nothing at all when there is no description and no link (P5).
  * - A long description is folded at 3 lines (`line-clamp-3`). **Show more** /
  *   **Show less** shows only when the text really is longer than 3 lines: the
- *   text is measured after layout (`scrollHeight > clientHeight`). jsdom
- *   measures 0, so tests mock the two values.
+ *   text is measured after layout (`hidesALine`: more than half a line
+ *   hidden). jsdom measures 0, so tests mock the two values.
+ * - `fold={false}` (the Settings Notes tab): never folded, no button.
  * - The text keeps its line breaks and is shown as written.
  */
-export function NoteAbout({ about, kind }: NoteAboutProps) {
+export function NoteAbout({ about, kind, fold = true }: NoteAboutProps) {
   const { t } = useTranslation()
   const headingId = useId()
   const textId = useId()
@@ -45,12 +65,13 @@ export function NoteAbout({ about, kind }: NoteAboutProps) {
     // While open, the text is not clamped, so it cannot be measured: keep
     // the button (Show less) as it is. A new text is measured again
     // (`description` is read, so Biome keeps it in the dependencies)
-    if (!el || expanded || description === null) return
-    const measure = () => setOverflows(el.scrollHeight > el.clientHeight)
+    // Not folded (Settings): nothing to measure, no button
+    if (!el || !fold || expanded || description === null) return
+    const measure = () => setOverflows(hidesALine(el))
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [expanded, description])
+  }, [fold, expanded, description])
 
   if (!about || !hasAboutContent(about)) return null
 
@@ -86,7 +107,7 @@ export function NoteAbout({ about, kind }: NoteAboutProps) {
             id={textId}
             className={cn(
               'whitespace-pre-wrap break-words text-sm',
-              !expanded && 'line-clamp-3',
+              fold && !expanded && 'line-clamp-3',
             )}
             data-note-description
           >
