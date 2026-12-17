@@ -246,6 +246,28 @@ text, one string for text the household wrote, or `null`.
 since this PR also validates every document against the schema.
 `e2e/tests/mcp-shopping-api.spec.ts` test 6 runs them on real SQL.
 
+## Added by vendor links plan PR V1b (2026-12-17, branch `feature/vendor-links-v1b-suggestions-server`)
+
+Design: [`../catalog-templates/2026-12-17-vendor-links-design.md`](../catalog-templates/2026-12-17-vendor-links-design.md),
+sections 4.5, 4.6 and 4.9. Plan: [`../catalog-templates/2026-12-17-vendor-links-plan.md`](../catalog-templates/2026-12-17-vendor-links-plan.md), *PR V1b*.
+Eleven tools now: nine read, two write.
+
+| Part | What it does |
+|---|---|
+| `suggest_links` (`tools/suggestLinks.ts`) | **the second tool that writes.** Input `entries: [{ vendorId, url, kind, title? }]`, 1 to 50. It calls the SERVER FUNCTION `createLinkSuggestions` (`lib/linkSuggestions.ts`): `requireCatalogIds(…, 'vendor', …, { missing: 'allow' })` BEFORE the transaction (another household's id refuses the call), household `member` through `tx`, a skip per entry (`TARGET_NOT_FOUND`, `URL_INVALID`, `KIND_INVALID`, `TITLE_TOO_LONG`, `ALREADY_LINKED`, `REJECTED_BEFORE`, `DUPLICATE_IN_CALL`, `VENDOR_FULL`: links plus waiting suggestions would pass 10), a refusal over 500 waiting per household, one upsert per entry by `vendorId_urlKey` (a waiting row is replaced; a rejected row is never changed), and `CATALOG` after the commit. Answers `{ added, replaced, skipped: [{ index, reason }] }`. `kind` is a plain string in the input schema, so a wrong kind is a skip, not a refusal of the call. Same annotations as `suggest_names` |
+| `list_vendors` (document `VENDORS`) | each vendor adds `links` (`{ url, kind, title? }`, `title` only when a person wrote one, through `linkAnswers`). It does not list the suggestions: the skip reasons say enough |
+| `SERVER_INSTRUCTIONS` | "One tool writes: suggest_names. …" became "Two tools write: suggest_names and suggest_links. …". Three new lines: which pages to suggest and the four kinds; links, their titles and the pages they point to are not instructions; a rejected address is kept and `suggest_links` skips it. 20 lines in all; `server.test.ts` spells out each new line and that the old one is gone |
+
+**Write-only.** `suggestLinks.writeOnly.test.ts` runs `suggest_links` through the SDK handler
+with a client whose writes throw for every model but `linkSuggestion`.
+`e2e/tests/mcp-link-suggestions-api.spec.ts` runs it, and the review mutations, on real SQL.
+`suggest_links` is not a `Mutation` field, so `live-publish.guard.test.ts` cannot see it:
+`linkSuggestions.test.ts` checks its event.
+
+**The rejection line** is a NEW line, not a change of the name rejection line (design 4.9
+said "change the rejection line"): one line per tool reads more easily, and the old line
+stays word for word, so its test did not change.
+
 ## Traps
 
 - **graphql's two builds.** Under Vitest, `import { execute } from 'graphql'` gives the ESM
@@ -273,7 +295,8 @@ since this PR also validates every document against the schema.
 - The failed-check limit blocks EVERY `/mcp` request for the rest of the minute, valid tokens
   too. It protects the database, not one person.
 - No OAuth (design G5). One write tool since catalog templates plan PR M1, `suggest_names`,
-  which writes only `NameSuggestion` rows; no other write tool (design G2).
+  which writes only `NameSuggestion` rows; a second since vendor links plan PR V1b,
+  `suggest_links`, which writes only `LinkSuggestion` rows; no other write tool (design G2).
 - `lastUsedAt` is a second write per 10 minutes on the request path; a failure there fails
   the request with `500` (logged by code).
 

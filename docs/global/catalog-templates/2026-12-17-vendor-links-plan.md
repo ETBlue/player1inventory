@@ -28,8 +28,8 @@ is merged; before L3 and N4 (owner answer 3). One feature PR at a time (root `CL
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| S server | V1a the `map` kind, server side (kept out of the form) | `feature/vendor-links-v1a-map-kind` | `origin/develop` | N3b merged | ~150 | 🟡 PR open |
-| S server | V1b link suggestions: model, GraphQL, `suggest_links`, `list_vendors` links, instructions | `feature/vendor-links-v1b-suggestions-server` | after V1a merged | V1a | ~1000 | 🔲 |
+| S server | V1a the `map` kind, server side (kept out of the form) | `feature/vendor-links-v1a-map-kind` | `origin/develop` | N3b merged | ~150 | ✅ merged (#668) |
+| S server | V1b link suggestions: model, GraphQL, `suggest_links`, `list_vendors` links, instructions | `feature/vendor-links-v1b-suggestions-server` | after V1a merged | V1a | ~1000 | 🟡 PR open |
 | W web | V2a the `map` kind in the forms, the map host pick | `feature/vendor-links-v2a-map-kind-web` | after release S is ACTIVE on Railway | V1a deployed | ~200 | 🔲 |
 | W web | V2b the Suggested links page, the Info tab line, the sidebar count | `feature/vendor-links-v2b-suggestions-web` | after V2a merged | V1b deployed, V2a | ~900 | 🔲 |
 | later | AI proposals for cart links | own design | – | V2b | – | 🔲 |
@@ -106,17 +106,17 @@ row still do not offer Map.
 
 Design 4. Server only, apart from the generated web types and the activity key.
 
-- [ ] **V1b.1 `@p1i/types`.** `linkUrlKey(url)` (`new URL(url.trim()).href`) and
+- [x] **V1b.1 `@p1i/types`.** `linkUrlKey(url)` (`new URL(url.trim()).href`) and
   `isMapUrl(url)` (design 3.2, including Apple Maps, owner decision Q1; used by V2a, written here so the pure tests live with the kind
   list). Tests: case of the host, default port, trailing slash kept; each host row of
   design 3.2 and a near miss (`google.com/search`, `maps.example.com`).
-- [ ] **V1b.2 Model and migration.** `LinkSuggestion`, enum `LinkSuggestionState`, FK to
+- [x] **V1b.2 Model and migration.** `LinkSuggestion`, enum `LinkSuggestionState`, FK to
   `Vendor` with cascade, `@@unique([vendorId, urlKey])`. Run `pnpm --filter server
   e2e:db:migrate`. `deleteHouseholdData`, `e2eCleanupSql.ts` (one `DELETE` before the vendor
   delete), `CLEANUP_MODEL_KEYS` (server and `e2e/`), `purge-coverage.test.ts`; NOT in
   `emptyHouseholdWhere` (pin in `invite-join.resolver.test.ts`). A shared
   `linkSuggestionFake` in `apps/server/src/test/` (unique key, `P2002`).
-- [ ] **V1b.3 GraphQL.** `schema/linkSuggestion.graphql`, `resolvers/linkSuggestion.resolver.ts`:
+- [x] **V1b.3 GraphQL.** `schema/linkSuggestion.graphql`, `resolvers/linkSuggestion.resolver.ts`:
   `linkSuggestions(state)` (member), `acceptLinkSuggestions`, `rejectLinkSuggestions`,
   `restoreLinkSuggestions`, `deleteLinkSuggestions` (manager), at most 500 ids
   (`TOO_MANY_IDS`). Accept: one transaction, vendor rows locked, append through
@@ -126,19 +126,19 @@ Design 4. Server only, apart from the generated web types and the activity key.
   Mutations: drop each role check → red; accept another household's id → red; accept
   replaces instead of appends → red; no `LINKS_TOO_MANY` skip (a vendor with 10 links) → red;
   delete a pending row → red; restore a row whose address is a link now → red.
-- [ ] **V1b.4 `updateVendor`.** Delete the vendor's pending suggestions whose `urlKey` is now in
+- [x] **V1b.4 `updateVendor`.** Delete the vendor's pending suggestions whose `urlKey` is now in
   its links, in the same transaction. Mutation: skip the delete → red.
-- [ ] **V1b.5 Live updates.** The four mutations in `publishes` (`CATALOG`), only when
+- [x] **V1b.5 Live updates.** The four mutations in `publishes` (`CATALOG`), only when
   something changed; a resolver test per mutation. Mutation: no publish → red.
-- [ ] **V1b.6 `suggest_links`.** `lib/linkSuggestions.ts` `createLinkSuggestions(prisma,
+- [x] **V1b.6 `suggest_links`.** `lib/linkSuggestions.ts` `createLinkSuggestions(prisma,
   caller, input)` and `lib/mcp/tools/suggestLinks.ts`: the steps, skip reasons and limits of
   design 4.5 (50 entries, 10 per vendor, 500 pending). `WRITE_TOOL_NAMES` gets the tool.
   Tests: `linkSuggestions.test.ts`, and `suggestLinks.writeOnly.test.ts` (writes throw for
   every model but `linkSuggestion`). Mutations: skip `requireCatalogIds` (a fixture of TWO
   households) → red; no `REJECTED_BEFORE` → red; no `kind` check → red; write another model
   → red; no publish → red.
-- [ ] **V1b.7 Read tool.** `VENDORS` adds `links { url kind title }`; `readOnly.test.ts`.
-- [ ] **V1b.8 Instructions.** The lines of design 4.9; `server.test.ts` checks each. Mutation:
+- [x] **V1b.7 Read tool.** `VENDORS` adds `links { url kind title }`; `readOnly.test.ts`.
+- [x] **V1b.8 Instructions.** The lines of design 4.9; `server.test.ts` checks each. Mutation:
   keep the old "One tool writes" line → red.
 - E2E (cloud): new `e2e/tests/mcp-link-suggestions-api.spec.ts` (add it to `CLOUD_SPECS`:
   suggest, skip reasons, accept, reject, restore, delete forever, a second household's id);
@@ -148,6 +148,24 @@ Design 4. Server only, apart from the generated web types and the activity key.
   `mcp-suggestions-api.spec.ts`).
 - Gate: focused; the PR changes a schema and a migration, so `pnpm gate` picks the server
   tier.
+
+**As built (V1b):**
+
+- Migration `20261221000000_add_link_suggestions`: the table, its enum and the activity
+  action `LINKS_ADDED`, made with `prisma migrate diff` (no database) and applied to the local
+  E2E database only.
+- Accept takes PENDING rows only. A rejected id is `NOT_FOUND`, like another household's id:
+  the Rejected list offers Restore, not Add.
+- The `SERVER_INSTRUCTIONS` rejection rule for links is a NEW line, not a change of the name
+  rejection line (design 4.9): the name line stays word for word.
+- The web change is only the activity sentence `linksAdded` (EN "{{actor}} added 2 suggested
+  store links", TW "{{actor}} 加入了 2 個建議的商店連結"), in the codegen commit.
+- `e2e/tests/mcp-shopping-api.spec.ts` pins the `list_vendors` answer, so it needed the new
+  `links: []` too.
+- `linkUrlKey` keeps the trailing slash (the design's choice). No agent has sent both forms
+  yet; the question in *What the design may have got wrong* stays open until there is data.
+- Root `CLAUDE.md` *MCP* still says "One tool writes: suggest_names". This plan did not ask to
+  change it, so V1b left it; the MCP as-built doc has the new rule.
 
 ## PR V2a — the `map` kind in the forms (release W)
 
