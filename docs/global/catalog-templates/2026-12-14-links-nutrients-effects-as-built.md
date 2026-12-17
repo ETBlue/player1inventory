@@ -108,3 +108,13 @@
   `bulkCreateNutrientData` / `bulkUpsertNutrientData` after the other rows. A cloud backup
   is rebuilt from the merged reads: a household version gets a new id on each export, and
   `baseRev` is the built-in rev (one less when `builtInChangedSince`).
+- **Item nutrients come from the template** (plan PR N3b, owner change of 2026-12-17). Nobody
+  edits them by hand. A picked template item gets its template nutrients with it
+  (`useRunTemplatePlan`, Add Item); "Add nutrients" in "Add from template" gives them to the
+  household's items with none, in one call; at app start `useTemplateNutrientSync` rewrites the
+  STORED rows of items that follow the template when `TEMPLATE_NUTRIENTS_VERSION` changes, so the
+  MCP tools read the current values. The write is `useReplaceItemNutrients` (cloud: the existing
+  `bulkUpsertNutrientData`; no server change). The item Info tab shows them folded and read only.
+  Rules and the table of writes: `lib/templateNutrients.ts`; what people see: design guide
+  `patterns/nutrients-and-effects.mdx`; differences from the plan: the plan's
+  *As built (PR N3b)*.

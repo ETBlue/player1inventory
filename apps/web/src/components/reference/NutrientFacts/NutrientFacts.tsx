@@ -1,6 +1,8 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { SourceList } from '@/components/reference/SourceList'
 import { useAppLanguage } from '@/hooks/useDisplayName'
+import type { Language } from '@/lib/language'
 import type { NutrientView, RetiredView } from '@/lib/referenceView'
 import type { NutrientLimit } from '@/types'
 
@@ -70,6 +72,23 @@ function Fact({
   )
 }
 
+/** A limit as short texts: "3 g per 100 g", "1.5 g per 100 mL", or the rule text. */
+export function limitParts(
+  limit: NutrientLimit,
+  t: TFunction,
+  language: Language,
+): string[] {
+  if (limit.type === 'text') return [limit.text[language]]
+  return (['per100g', 'per100mL', 'per100kcal'] as const)
+    .filter((basis) => limit[basis] !== undefined)
+    .map((basis) =>
+      t(`reference.${basis}`, {
+        value: limit[basis],
+        unit: limit.measure ? `${limit.unit} ${limit.measure}` : limit.unit,
+      }),
+    )
+}
+
 /** One limit: the numbers per 100 g, 100 mL and 100 kcal, or the rule text; then its source. */
 export function LimitText({
   limit,
@@ -81,19 +100,7 @@ export function LimitText({
 }) {
   const { t } = useTranslation()
   const language = useAppLanguage()
-  const parts =
-    limit.type === 'text'
-      ? [limit.text[language]]
-      : (['per100g', 'per100mL', 'per100kcal'] as const)
-          .filter((basis) => limit[basis] !== undefined)
-          .map((basis) =>
-            t(`reference.${basis}`, {
-              value: limit[basis],
-              unit: limit.measure
-                ? `${limit.unit} ${limit.measure}`
-                : limit.unit,
-            }),
-          )
+  const parts = limitParts(limit, t, language)
   return (
     <div>
       {parts.join(' · ')}

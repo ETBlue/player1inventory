@@ -12,6 +12,7 @@ import {
 import { ReferenceWriteError } from '@/lib/referenceWrites'
 import { BUILT_IN_REFERENCE, TagColor } from '@/types'
 import {
+  useAllItemNutrients,
   useConvertTags,
   useEffects,
   useItemNutrients,
@@ -19,6 +20,7 @@ import {
   useNutrients,
   useOwnReferenceWrites,
   useReferenceOverride,
+  useReplaceItemNutrients,
   useSetItemNutrients,
 } from './useNutrients'
 
@@ -166,6 +168,47 @@ describe('useItemNutrients (local)', () => {
     })
     expect(result.current.data).toBeUndefined()
     expect(result.current.isLoading).toBe(false)
+  })
+})
+
+describe('useAllItemNutrients and useReplaceItemNutrients (local)', () => {
+  it("user sees every item's nutrients, and the new lists after one write for two items", async () => {
+    const rice = await createItem({ name: 'Brown Rice', tagIds: [] })
+    const oats = await createItem({ name: 'Oats', tagIds: [] })
+    await setItemNutrients(rice.id, [{ nutrientRef: 'b:protein' }])
+    const { result } = renderHook(
+      () => ({ all: useAllItemNutrients(), write: useReplaceItemNutrients() }),
+      { wrapper: makeWrapper() },
+    )
+    await waitFor(() => expect(result.current.all.data).toBeDefined())
+    expect(
+      result.current.all.data?.get(rice.id)?.map((n) => n.nutrientRef),
+    ).toEqual(['b:protein'])
+    expect(result.current.all.data?.has(oats.id)).toBe(false)
+
+    await act(async () => {
+      await result.current.write.replaceItemNutrients([
+        {
+          itemId: rice.id,
+          rows: [{ nutrientRef: 'b:dietary-fibre', level: 'contains' }],
+          dropsRows: true,
+        },
+        {
+          itemId: oats.id,
+          rows: [{ nutrientRef: 'b:dietary-fibre', level: 'high' }],
+          dropsRows: false,
+        },
+      ])
+    })
+
+    await waitFor(() =>
+      expect(
+        result.current.all.data?.get(oats.id)?.map((n) => n.level),
+      ).toEqual(['high']),
+    )
+    expect(
+      result.current.all.data?.get(rice.id)?.map((n) => n.nutrientRef),
+    ).toEqual(['b:dietary-fibre'])
   })
 })
 

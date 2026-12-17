@@ -61,8 +61,9 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | E or later web | M2c AI and template name suggestions in a dropdown on each entity's name fields (Info tabs, tag type dialog, unit fields), with source and the New mark; reuses `SuggestionList` (owner clarification of #636, 2026-12-13; the v2 dropdown of the Missing names page, commit `af273e84`, is a start) | `feature/templates-m2c-name-dropdown` | after #636 is merged (one feature PR at a time) | M2 merged, M1b | ~500 | deployed (#639, release #654 (merge `a954b0267`, 2026-12-14); see *As built (PR M2c)*) |
 | F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | deployed (#627, Dexie v26, release #632) |
-| H | N3a Settings › Nutrients and Effects (task N3.1 and its part of N3.4) | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 (built: about 1,460 code lines without comments) | 🚧 PR open, see *As built (PR N3a)* |
-| H | N3b the item Nutrients tab, suggestions in "Add from template", link editing (tasks N3.2, N3.3, the rest of N3.4) | `feature/templates-n3b-item-tab` | after N3a merged | N3a | ~1000 | 🔲 |
+| H | N3a Settings › Nutrients and Effects (task N3.1 and its part of N3.4) | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 (built: about 1,460 code lines without comments) | merged (#664), see *As built (PR N3a)* |
+| H | N3b item nutrients from the template (owner change 2026-12-17: tasks N3.2 and N3.3 as changed, the rest of N3.4) | `feature/templates-n3b-item-nutrients` | after N3a merged | N3a | ~1000 | 🚧 PR #666 open, see *As built (PR N3b)* |
+| H | ~~N3c the N3a gaps: link writes on the nutrient and effect pages (household version, Hide, Add link), the Items tab of a nutrient, the item count on the list~~ | — | — | — | — | ❌ dropped 2026-12-17 (owner: nutrients are a side feature, more for AI agents than for people; nobody manages them by hand) |
 | H | N4 the tag conversion step | `feature/templates-n4-conversion` | after N2 | N2 | ~700 | 🔲 |
 | H | N5 the effect filter, "Both ways", evidence counts | `feature/templates-n5-effect-filter` | after N2 | N2 | ~900 | 🔲 |
 | later | L4 raise `MIN_CLIENT_API_LEVEL`, drop the `wikidataUrl` column | `feature/templates-l4-drop-wikidata-column` | after F, when the level log shows no level 1 | F deployed + log | ~200 | 🔲 |
@@ -1276,14 +1277,17 @@ Design 10.3.5, 10.9, 10.10, 10.12.
   version", the side-by-side view, "Keep the household version", "Restore the built-in
   value" with a confirm, own rows, "The built-in value changed" with the sidebar count.
   Components with stories and story tests.
-- [ ] **N3.2** The item Nutrients tab (design 10.10): template suggestions with the raw
-  amount and both limits, Accept / Decline, Declined with Restore, the derived effects, the
-  caution line.
-- [ ] **N3.3** "Add from template": the "Nutrients" step and "Nutrient suggestions for your
-  items" (design 10.3.5). Nothing accepted by default. Mutation: link a nutrient without
-  Accept (count `ItemNutrient` rows: 0) → red; show a declined suggestion again → red.
-- [ ] **N3.4** i18n keys of design 10.12; `routes/settings/CLAUDE.md`; the design guide
-  page for the caution line and the origin marks.
+- [x] **N3.2** ~~The item Nutrients tab (design 10.10)~~ **Changed 2026-12-17:** a folded,
+  read-only "Nutrients" section on the item Info tab, only when the item has nutrients: the
+  nutrients, the caution line, the derived effects.
+- [x] **N3.3** ~~"Add from template": the "Nutrients" step~~ **Changed 2026-12-17:** a picked
+  template item gets its template nutrients with it (also in Add Item and onboarding);
+  "Add nutrients" for the household's items with none; items follow the template when a new
+  app version changes it. Mutations: a picked item gets no nutrients → red; the section shows
+  for an item with none → red; "Add nutrients" writes on load → red.
+- [x] **N3.4** i18n keys of design 10.12; `routes/settings/CLAUDE.md`; the design guide
+  page for the caution line and the origin marks. (N3a and N3b. The link writes of the
+  nutrient pages were moved to PR N3c, which was dropped on 2026-12-17.)
 - E2E: new `e2e/tests/nutrients.spec.ts` (local, cloud: a household version made and
   restored; Accept and Decline), `e2e/tests/catalog-templates.spec.ts`, `e2e/tests/a11y.spec.ts`
   (local: the new pages, light and dark, 390 px).
@@ -1361,6 +1365,22 @@ rest of N3.4 move to PR N3b. Where the code differs from the task and design 10.
 | design 10.2.3: "Save writes one row with only the changed fields" | the form sends the names and links every time (the write keeps only what differs) and the description only when it changed, or when the version already has its own text: a version is stored whole, so leaving that text out would drop it (test *user can rename a household version and keep its own description*) |
 | N2 known gap: the built-in data sits in the main chunk, "left for N3" | **left as a known gap.** A lazy load needs every web reader of `BUILT_IN_REFERENCE` behind an `await` (local writers, backup import, the import card); that work does not fit the size of this PR |
 | design 5.2: a built-in link stores a URL; the page shows the source name | **owner review of #664 (2026-12-16):** a link title says what the link is about. `packages/types/src/reference/sourceLinks.ts` holds, per built-in URL, a title in EN and TW (drafts for the owner's review) and the page's own title, looked up once (else the site or organization name). The server's merged reads carry no title, so the web finds it by URL (`sourceLinkInfo`); no schema change. Every read-only link (items, vendors, carts, the nutrient and effect pages) shows its title AS the link, then the source or host in small text; the address shows only where it can be edited (round 2, 2026-12-17). Every source list is folded (`SourceList`, a "3 sources" button with `aria-expanded`), and a full-width line (`NotesSeparator`) separates a nutrient's links from its limits. A person's stored link is unchanged |
+
+**As built (PR N3b, 2026-12-17).** The PR first built the item Nutrients tab and the
+"Nutrients" step with Accept and Decline. After the owner's review the same PR was reworked:
+item nutrients come from the template, as a whole (design 10.3.5 and 10.10, marked superseded;
+brainstorming log, *2026-12-17: item nutrients come from the template*). PR N3c was dropped.
+
+| The plan or design said | What was built, and why |
+|---|---|
+| 10.10: an item Nutrients tab with Accept, Decline, Restore, Add, Remove and a level choice | a folded, read-only "Nutrients" section at the end of the item Info tab, shown only when the item has a row (`ItemNutrientsSection`). Owner: nutrients are a side feature, more for AI agents than for people |
+| 10.3.5: suggestions a person accepts or declines; a "Nutrients" step | `lib/templateNutrients.ts`: a picked template item gets every template nutrient that reaches a level, written after the items in one call (`useRunTemplatePlan`, so "Add from template" AND onboarding), and in Add Item after Create. A nutrient under both limits gets no row |
+| (new) items the household has | "Add nutrients" in "Add from template" (`TemplateAddNutrients`): the items that match a template item with nutrients and have no row, ONE call for all. Nothing is written before the press |
+| (new) the template changes in a later app version | items follow it. `useTemplateNutrientSync` runs once per new `TEMPLATE_NUTRIENTS_VERSION` (a hash of the template's nutrients and the built-in limits) at app start, for a person who may write the catalog; it rewrites the STORED rows, so the MCP tools see them. Web only: no server change |
+| the write | `useReplaceItemNutrients`: local one `rw` transaction; cloud one `bulkUpsertNutrientData` (existing, `itemNutrients` only), plus `setItemNutrients` for an item that loses a row (only when a new version removes a template nutrient) |
+| "follows the template" | the item matches a template item by name AND a row has an amount (only the template writes amounts now). A renamed item, and a row from a tag conversion, are left alone |
+| N3c (N3a gaps) | dropped (Status table) |
+| the template data | only `brown-rice` carries nutrient amounts so far (fibre 3.6 g and protein 7.54 g per 100 g, both "contains") |
 
 ## Traps (read before each PR)
 

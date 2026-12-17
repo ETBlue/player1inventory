@@ -52,6 +52,8 @@ rules here. Paths are under `apps/design/src/content/docs/`.
   write is `useRunTemplatePlan`. After a failure, Add again must write only what is missing.
 - Template links go only to a store that has no links. Never replace a household's links.
 - The stock box is off by default here, and writes only at the location it names.
+- Item nutrients are written only from the template, as a whole: with a picked item, or by
+  "Add nutrients" (`lib/templateNutrients.ts`). Never a nutrient editor.
 
 ### The Members page
 

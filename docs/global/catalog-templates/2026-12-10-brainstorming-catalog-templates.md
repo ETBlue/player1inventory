@@ -449,3 +449,36 @@ Two research passes, read by the design (sections 6.6 and 10.4). The sources are
 | Reviews found no rise in inflammation markers from omega-6 or from red meat; polyphenol reviews disagree; food histamine is linked to intolerance reactions, not to inflammation markers | No inflammation link for omega-6 or animal protein (a line in the description instead). Polyphenol links are `mixed`. Histamine ↑ "Food intolerance reactions" |
 | A Cochrane review found fish oil "probably ineffective" for keeping Crohn's disease in remission | Written in the EPA and DHA link; the caution line says study results may not apply to one person |
 
+## 2026-12-17: item nutrients come from the template
+
+After the review of PR #666 (the item Nutrients tab and the "Nutrients" step) the owner changed
+the plan.
+
+**The owner's words:** "nutrients only apply for food / drink / suppliment items, not all items.
+it's an additional side feature for a home asset management app, and it's meaningful to AI
+agents more than to human users." The owner listed four changes: show nutrients only for food,
+drink and supplement items; show them as extra references on the item Info tab, folded by
+default; a person receives an item's nutrients from the template (or later from AI suggestions)
+as a whole and does not edit them one by one; a picked template item gets its nutrients with it,
+like its tags.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | When does the section show? A tag rule? | Only when the item HAS nutrients. No tag rule: only the template's food, drink and supplement items get nutrients |
+| 2 | What can a person edit? | Nothing. No Nutrients tab, no Accept or Decline, no declined list, no Add nutrient, no Remove, no Contains / High in choice. Read only: the nutrients with amounts and folded sources, then the derived effects under the caution line |
+| 3 | How do nutrients arrive? | A picked item ("Add from template", or a template item in Add Item) brings its template nutrients, as a whole, like its tags. The Nutrients step and its toggles go |
+| 4 | Items the household already has? | "Add from template" lists those that can get nutrients, with ONE action, "Add nutrients". Nothing is written before a person chooses |
+| 5 | When the template changes? | Items follow the template: items that got their nutrients from it show the current values, as a whole. The stored rows must change too (MCP and `itemsByEffect` read them on the server) |
+| 6 | Plan scope? | Keep Settings › Nutrients and Effects (#664), N4 (tag conversion) and N5 (effect filter). Drop N3c (household link versions, Hide, Add link, the Items tab of a nutrient, the item count) |
+
+**Decisions made while building (PR #666):**
+
+- A template nutrient under both limits gets no row: a row needs a level, and every level counts
+  for the effects.
+- "Follows the template" means: the item matches a template item by name, and at least one of
+  its rows has an amount (only the template writes amounts now). A renamed item keeps its rows. A
+  row from a tag conversion (no amount) is left alone.
+- The update runs on the web, with no server change: at app start, for a person who may write
+  the catalog, when a hash of the template's nutrients and the built-in limits differs from the
+  one stored on this device. A member's device waits for a manager or owner.
+

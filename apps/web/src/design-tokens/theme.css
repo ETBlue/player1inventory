@@ -54,7 +54,7 @@
   --status-error-background-muted: oklch(70% 30% 20);
   --status-inactive-background-muted: oklch(70% 4% 85);
 
-  --status-ok-foreground: oklch(55% 70% 120);
+  --status-ok-foreground: oklch(50% 70% 120);
   --status-warning-foreground: oklch(55% 50% 90);
   --status-error-foreground: oklch(50% 30% 20);
   --status-inactive-foreground: oklch(45% 4% 85);

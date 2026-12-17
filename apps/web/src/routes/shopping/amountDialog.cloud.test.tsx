@@ -214,17 +214,22 @@ describe('Cart page - the cart amount dialog in cloud mode', () => {
     expect(screen.queryByRole('checkbox', { name: /Milk/ })).toBeNull()
     expect(cloudServer.calls.useAddToCartMutation).toHaveLength(1)
 
-    // And the read is the cart rows and the two lists the shopping index uses
+    // And the read is the cart rows and the two lists the shopping index uses.
+    // The app-start template nutrient update (`useTemplateNutrientSyncRun`,
+    // plan PR N3b) reads through the same client: its three reads are left out
+    const templateSyncReads = ['GetItems', 'AllItemNutrients', 'Nutrients']
     expect(refetchQueries).toHaveBeenCalledWith({ include: ['CartItems'] })
     expect(
-      query.mock.calls.map(
-        (call) =>
-          (
-            call as unknown as [
-              { query: { definitions: { name?: { value: string } }[] } },
-            ]
-          )[0].query.definitions[0]?.name?.value,
-      ),
+      query.mock.calls
+        .map(
+          (call) =>
+            (
+              call as unknown as [
+                { query: { definitions: { name?: { value: string } }[] } },
+              ]
+            )[0].query.definitions[0]?.name?.value,
+        )
+        .filter((name) => !templateSyncReads.includes(name ?? '')),
     ).toEqual(['AllCartItems', 'AllCarts'])
 
     // When the read lands, the row is usable again

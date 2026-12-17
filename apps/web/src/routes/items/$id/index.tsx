@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { ItemFormValues } from '@/components/item/ItemForm'
 import { ItemForm } from '@/components/item/ItemForm'
+import { ItemNutrientsSection } from '@/components/item/ItemNutrientsSection'
 import {
   ItemSettingsChangeLines,
   ItemSettingsChangeTables,
@@ -40,6 +41,11 @@ import { useLocations } from '@/hooks/useLocations'
 import { useNameProposalFills } from '@/hooks/useNameProposalFills'
 import { useNameProposals } from '@/hooks/useNameProposals'
 import type { NameFill } from '@/hooks/useNameSuggestions'
+import {
+  useEffects,
+  useItemNutrients,
+  useNutrients,
+} from '@/hooks/useNutrients'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRecipes } from '@/hooks/useRecipes'
 import type { ItemNameMaps } from '@/lib/catalogNameInput'
@@ -636,6 +642,8 @@ function ItemInfoTab() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <ItemInfoNutrients itemId={id} />
+
       {/* Delete is part of the form: it is off while a save runs
           (design guide, *Patterns › Forms*, *While a save runs*) */}
       {canEditCatalog && (
@@ -658,6 +666,26 @@ function ItemInfoTab() {
           </div>
         </FormLockProvider>
       )}
+    </div>
+  )
+}
+
+/**
+ * The item's nutrients, read only and folded, under the form (owner change
+ * 2026-12-17). Nothing shows while the reads run or when the item has none.
+ */
+function ItemInfoNutrients({ itemId }: { itemId: string }) {
+  const rows = useItemNutrients(itemId)
+  const nutrients = useNutrients()
+  const effects = useEffects()
+  if (!rows.data || !nutrients.data || !effects.data) return null
+  return (
+    <div className="max-w-2xl mx-auto mt-6">
+      <ItemNutrientsSection
+        rows={rows.data}
+        nutrients={nutrients.data}
+        effects={effects.data}
+      />
     </div>
   )
 }

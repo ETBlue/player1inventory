@@ -320,6 +320,21 @@ Uses `useAppNavigation()` hook from `src/hooks/useAppNavigation.ts`.
 - `src/routes/items/$id.test.tsx` - Integration tests
 - `src/hooks/useItemLayout.tsx` - Dirty state context for tab coordination, the top bar's Save slot (`saveSlot`, `setSaveSlot`), and the form's `SaveControl` for the unsaved-changes dialog (`saveControl`, `registerSaveControl`)
 
+### The Nutrients section on Info (catalog templates plan PR N3b, owner change 2026-12-17)
+
+What the person sees: design guide `patterns/nutrients-and-effects.mdx`, *The Nutrients section
+of an item*. Code notes:
+
+- `ItemInfoNutrients` at the end of `$id/index.tsx` reads `useItemNutrients(id)`, `useNutrients()`
+  and `useEffects()`, and renders nothing until all three have data. `ItemNutrientsSection`
+  (`components/item/`) renders nothing when the item has no row (a declined row from before
+  2026-12-17 does not count).
+- It is not part of the form: no Save, no dirty state, no `editableTabPaths` entry. Nobody edits
+  the rows here; they come from the template (`lib/templateNutrients.ts`).
+- Derived effects: `derivedEffectLines` (`lib/itemEffects.ts`) over `effectsOfItem`.
+- Tests: `$id/index.nutrients.test.tsx` (folded, opened, read only; no section with no rows), the
+  section's story test, `e2e/tests/nutrients.spec.ts` (both projects), `a11y.spec.ts`.
+
 ### Save waits for the recipes and the stock rows (2026-11-26)
 
 Bug doc: `docs/features/items/2026-11-26-bug-save-before-recipes-load.md`.

@@ -1,12 +1,12 @@
 ---
 title: Nutrients and Effects
-description: The origin marks, household versions and the caution line of Settings › Nutrients and Settings › Effects.
+description: The origin marks, household versions, item nutrients from the template, the Nutrients section of an item, and the caution line.
 ---
 
 Nutrients and effects are built into the app, with cited sources. A household can
 replace a built-in value with its **household version**, and can add its **own**
 rows. Design: `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`,
-sections 10.2, 10.9 and 10.12.
+sections 10.2, 10.3.5, 10.9, 10.10 and 10.12.
 
 ## Origin marks
 
@@ -64,11 +64,43 @@ and shows the source name or the host under its address.
 
 ## The caution line
 
-Shown under the Effects list, on the effect and nutrient link tabs, and later on the
-item Nutrients tab and under an active effect filter (key `effects.caution`):
+Shown under the Effects list, on the effect and nutrient link tabs, above the derived effects
+in the Nutrients section of an item, and later under an active effect filter (key
+`effects.caution`):
 
 > Effects are what the linked sources report. Study results may not apply to you.
 > This is not medical advice. Ask a doctor or a dietitian about your own health.
 
 No text says "cures", "treats", "prevents" or "anti-inflammatory food". An effect is
 named as a body function or a marker ("Inflammatory markers") and a direction.
+
+## Item nutrients come from the template
+
+**Nutrients are a side feature** (owner change of 2026-12-17): they matter more to AI agents
+than to people. Only the template's food, drink and supplement items have them. **Nobody edits
+an item's nutrients by hand.** An item receives them from the template, as a whole (later also
+from AI suggestions).
+
+| When | What happens |
+|---|---|
+| A person picks a template item in "Add from template", in onboarding, or in Add Item | the item gets its template nutrients with it, the same way it gets its tags |
+| "Add from template" finds items the household already has that can get nutrients | it lists them under **Nutrients for items you have**, with ONE button, **Add nutrients**, for all of them. Nothing is written before the press |
+| A new app version changes a template item's nutrients | the items that got their nutrients from the template get the new values, as a whole |
+
+- A template nutrient whose amount is under both limits is not added: a stored nutrient always
+  has a level ("Contains" or "High in"), and every level counts for the effects.
+- There is no Accept or Decline, no declined list, and no level choice.
+
+## The Nutrients section of an item
+
+At the end of the item **Info** tab, **only when the item has nutrients**. A non-food item shows
+nothing.
+
+1. **Folded by default**: a button "Nutrients (2)" with an arrow, like a source list.
+2. Opened: one line saying the values come from the template, then each nutrient with its level
+   as a badge ("Contains", "High in"), its amount ("3.6 g per 100 g"), and its sources, folded.
+3. **Effects (derived)**: the caution line, then one line per effect and direction, for example
+   "Blood lipids ↓ lowers · authorised claim (Dietary fibre)", with the sources of the counted
+   links.
+
+Everything in the section is read only, for every role.

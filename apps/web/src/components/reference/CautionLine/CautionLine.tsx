@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * The caution line (catalog templates design 10.12, `effects.caution`):
- * under an active effect filter, on the item Nutrients tab and on the
+ * under an active effect filter, in the Nutrients section of the item Info tab and on the
  * Effects pages. The text never says "cures", "treats" or "prevents".
  */
 export function CautionLine({ className }: { className?: string }) {

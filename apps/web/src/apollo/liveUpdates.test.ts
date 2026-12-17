@@ -229,6 +229,8 @@ describe('QUERIES_BY_KIND', () => {
         'Effects',
         'ItemNutrients',
         'ItemsByEffect',
+        // Catalog templates plan PR N3b: "Add nutrients" and the template sync
+        'AllItemNutrients',
         // Catalog templates plan PR M2: every suggestion write publishes CATALOG
         'NameSuggestions',
         // Catalog templates plan PR M2b: rejected template proposals

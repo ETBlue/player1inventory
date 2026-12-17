@@ -141,6 +141,11 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       loading: false,
       error: undefined,
     }),
+    useAllItemNutrientsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     useItemsByEffectQuery: () => ({
       data: undefined,
       loading: false,

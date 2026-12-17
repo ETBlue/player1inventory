@@ -175,6 +175,7 @@ Ask `canEditLocation(id)` for the form and Add, `isOrganizerAt(id)` for Remove.
 | Tags, Vendors, Recipes: draft and Save | `hooks/useRelationDraft.ts`, `hooks/useRelationTabSave.ts` | same |
 | Log | `$id/log.tsx` | same |
 | dirty state, the unsaved-changes dialog, Save waits for reads, a household member | `$id.tsx`, `$id/index.tsx` | same |
+| the Nutrients section on Info (read only, from the template) | `$id/index.tsx`, `components/item/ItemNutrientsSection` | same |
 | the unit switch | `lib/itemSettingsChange.ts`, `components/item/ItemSettingsChangeSummary` | [routes-items-stock.md](../../../../../docs/global/code-reference/routes-items-stock.md) |
 | Stock tab: pager, fields, what Save writes, what Remove deletes, roles | `$id/stock.tsx` | same |
 | Tags, Vendors, Recipes: what each tab shows | `$id/tags.tsx`, `$id/vendors.tsx`, `$id/recipes.tsx` | same |

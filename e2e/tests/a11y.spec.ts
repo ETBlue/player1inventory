@@ -602,6 +602,57 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
+// The item Info tab with its Nutrients section open, and Add from template
+// with "Add nutrients" (owner change of 2026-12-17), at phone width, light
+// and dark. "Brown Rice" matches the template row with fibre and protein.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can view template nutrients without accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    await page.addInitScript((dark) => {
+      localStorage.setItem('e2e-skip-onboarding', 'true')
+      if (dark) localStorage.setItem('theme-preference', 'dark')
+    }, theme === 'dark')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await seedLocalFixture(page, {
+      locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+      vendors: [],
+      tagTypes: [],
+      tags: [],
+      items: [{ id: 'item-brown-rice', name: 'Brown Rice' }],
+      stocks: [{ itemId: 'item-brown-rice', location: 'HOME' }],
+      shelves: [],
+      recipes: [],
+    })
+
+    // Add from template, with "Add nutrients"
+    await page.goto('/settings/household/template')
+    const section = page.getByRole('region', {
+      name: 'Nutrients for items you have',
+    })
+    await expect(section.getByText('Brown Rice')).toBeVisible()
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    // The item Info tab, the section and every source list open
+    await section.getByRole('button', { name: 'Add nutrients' }).click()
+    await expect(section).toHaveCount(0)
+    await page.goto('/items/item-brown-rice')
+    await page.getByRole('button', { name: 'Nutrients (2)' }).click()
+    const folded = page.locator(
+      'button[aria-expanded="false"][aria-controls]',
+      { hasText: /^\d+ sources?$/ },
+    )
+    await expect(folded.first()).toBeVisible()
+    const count = await folded.count()
+    for (let i = 0; i < count; i++) await folded.first().click()
+    await expect(folded).toHaveCount(0)
+    await expect(page.getByText('Blood Lipids')).toBeVisible()
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+}
+
 // Settings > Recipes list (/settings/household/recipes)
 test('user can view settings recipes list without accessibility violations', async ({
   page,

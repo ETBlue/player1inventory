@@ -1558,7 +1558,17 @@
       "household": "Household",
       "ready-meal": "Ready meals",
       "bread": "Bread"
-    }
+    },
+    "nutrients": {
+      "heading": "Nutrients for items you have",
+      "hint_one": "The template has nutrients for {{count}} item you already have:",
+      "hint_other": "The template has nutrients for {{count}} items you already have:",
+      "add": "Add nutrients",
+      "added_one": "Nutrients added to {{count}} item.",
+      "added_other": "Nutrients added to {{count}} items.",
+      "failed": "The nutrients could not be saved. Please try again."
+    },
+    "nutrientsFailed": "The items were added, but their nutrients could not be saved. Press \"Add nutrients\" in Add from template to try again."
   },
   "locationSwitcher": {
     "triggerLabel": "Switch location (current: {{name}})",
@@ -1855,5 +1865,16 @@
     "retiredLink": "No longer listed",
     "infoods": "INFOODS: {{ids}}",
     "fdc": "FoodData Central: {{ids}}"
+  },
+  "itemNutrients": {
+    "heading": "Nutrients",
+    "toggle": "Nutrients ({{count}})",
+    "fromTemplate": "From the template, per 100 g or 100 mL as sold. They change when the app's template changes.",
+    "effectsHeading": "Effects (derived)",
+    "effectsEmpty": "No effect is linked to these nutrients.",
+    "level": {
+      "contains": "Contains",
+      "high": "High in"
+    }
   }
 }

@@ -18,6 +18,7 @@ import {
   getLocalReference,
   keepReferenceOverride,
   removeNutrientEffect,
+  replaceItemNutrients,
   restoreReference,
   setItemNutrients,
   setNutrientEffect,
@@ -481,6 +482,65 @@ describe('setItemNutrients (local)', () => {
     expect((await getItemNutrients(item.id)).map((r) => r.nutrientRef)).toEqual(
       ['b:protein'],
     )
+  })
+})
+
+describe('replaceItemNutrients (local)', () => {
+  it('user can replace the whole nutrient list of several items at once', async () => {
+    // Given rice with protein and an old fibre row, and oats with nothing
+    const rice = await createItem({ name: 'Brown Rice', tagIds: [] })
+    const oats = await createItem({ name: 'Oats', tagIds: [] })
+    await setItemNutrients(rice.id, [
+      { nutrientRef: 'b:protein' },
+      { nutrientRef: 'b:dietary-fibre', amount: 2, unit: 'g', basis: '100g' },
+    ])
+
+    // When both lists are replaced in one call
+    await replaceItemNutrients([
+      {
+        itemId: rice.id,
+        rows: [
+          {
+            nutrientRef: 'b:dietary-fibre',
+            level: 'contains',
+            amount: 3.6,
+            unit: 'g',
+            basis: '100g',
+          },
+        ],
+      },
+      {
+        itemId: oats.id,
+        rows: [{ nutrientRef: 'b:dietary-fibre', level: 'high', amount: 10 }],
+      },
+    ])
+
+    // Then each item holds exactly its new rows: rice lost protein
+    const rows = async (itemId: string) =>
+      (await db.itemNutrients.where('itemId').equals(itemId).toArray()).map(
+        (r) => [r.nutrientRef, r.level, r.amount],
+      )
+    expect(await rows(rice.id)).toEqual([['b:dietary-fibre', 'contains', 3.6]])
+    expect(await rows(oats.id)).toEqual([['b:dietary-fibre', 'high', 10]])
+  })
+
+  it('writes nothing when one row is refused', async () => {
+    const rice = await createItem({ name: 'Brown Rice', tagIds: [] })
+    await setItemNutrients(rice.id, [{ nutrientRef: 'b:protein' }])
+    await expect(
+      replaceItemNutrients([
+        {
+          itemId: rice.id,
+          rows: [
+            { nutrientRef: 'b:dietary-fibre' },
+            { nutrientRef: 'b:no-such-key' },
+          ],
+        },
+      ]),
+    ).rejects.toBeTruthy()
+    expect(
+      (await db.itemNutrients.toArray()).map((r) => r.nutrientRef),
+    ).toEqual(['b:protein'])
   })
 })
 

@@ -327,10 +327,11 @@ Reference:
 | `useNotesPanel`, `useLocationNotesPlace`, `useNotedTargets` (`useNotesPanel.tsx`) | the notes button and panel, the location's entry, the card marks. Saves go to the location the panel was opened at |
 | `useNotesDeletedWith` | does a delete take notes with it? Call it only while the confirm is open |
 | `useNotesAbout` | the answer from the cache; may miss notes at locations not loaded yet |
+| `useTemplateNutrientSyncNeeded`, `useTemplateNutrientSyncRun` (`useTemplateNutrientSync.ts`) | items follow the template's nutrients: one run at app start per new version |
 | `useTemplateHousehold`, `useTemplateStockTarget`, `useRunTemplatePlan` (`useAddFromTemplate.ts`) | Add from template: the lists to match, where to stock, the writer |
 | `useOnboardingSetup` | the onboarding write; the same writer |
-| `useNutrients`, `useEffects`, `useItemNutrients`, `useItemsByEffect` (`useNutrients.ts`) | nutrient and effect reads |
-| `useReferenceOverride`, `useOwnReferenceWrites`, `useSetItemNutrients`, `useConvertTags` (`useNutrients.ts`) | nutrient and effect writes. `useConvertTags` also changes tags and items |
+| `useNutrients`, `useEffects`, `useItemNutrients`, `useAllItemNutrients`, `useItemsByEffect` (`useNutrients.ts`) | nutrient and effect reads |
+| `useReferenceOverride`, `useOwnReferenceWrites`, `useSetItemNutrients`, `useReplaceItemNutrients`, `useConvertTags` (`useNutrients.ts`) | nutrient and effect writes. `useConvertTags` also changes tags and items |
 
 `useVendors`, `useRecipes`, `useTags` and `useTagTypes` (`useVendors.ts`, `useRecipes.ts`,
 `useTags.ts`) are the plain lists. Their rows carry `names` and `description`, and vendors `links`.

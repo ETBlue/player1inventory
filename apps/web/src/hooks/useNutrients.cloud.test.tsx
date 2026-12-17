@@ -5,10 +5,12 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createCache } from '@/apollo/cloudCache'
 import {
+  BulkUpsertNutrientDataDocument,
   ItemsByEffectDocument,
   type ItemsByEffectQuery,
   NutrientsDocument,
   type NutrientsQuery,
+  SetItemNutrientsDocument,
   SetNutrientEffectDocument,
   SetReferenceOverrideDocument,
 } from '@/generated/graphql'
@@ -18,6 +20,7 @@ import {
   useNutrients,
   useOwnReferenceWrites,
   useReferenceOverride,
+  useReplaceItemNutrients,
 } from './useNutrients'
 
 // The nutrient and effect hooks in cloud mode (catalog templates plan PR
@@ -195,6 +198,8 @@ let nutrientReads = 0
 let linkAnswer: 'ok' | 'builtIn' | 'forbidden' = 'ok'
 let lastOverrideVars: Record<string, unknown> | undefined
 let lastPicks: unknown
+let bulkCalls: Record<string, unknown>[] = []
+let setCalls: Record<string, unknown>[] = []
 
 function wrapper({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient({
@@ -245,6 +250,43 @@ function wrapper({ children }: { children: ReactNode }) {
           },
           {
             request: {
+              query: BulkUpsertNutrientDataDocument,
+              variables: (vars: Record<string, unknown>) => {
+                bulkCalls.push(vars)
+                return true
+              },
+            },
+            maxUsageCount: Number.POSITIVE_INFINITY,
+            result: {
+              data: {
+                bulkUpsertNutrientData: {
+                  __typename: 'NutrientImportResult',
+                  referenceOverrides: 0,
+                  effects: 0,
+                  nutrients: 0,
+                  nutrientEffects: 0,
+                  itemNutrients: 2,
+                  skipped: 0,
+                  unknownKeys: 0,
+                },
+              },
+            },
+          },
+          {
+            request: {
+              query: SetItemNutrientsDocument,
+              variables: (vars: Record<string, unknown>) => {
+                setCalls.push(vars)
+                return true
+              },
+            },
+            maxUsageCount: Number.POSITIVE_INFINITY,
+            result: {
+              data: { setItemNutrients: { __typename: 'Item', id: 'rice' } },
+            },
+          },
+          {
+            request: {
               query: SetNutrientEffectDocument,
               variables: () => true,
             },
@@ -276,6 +318,8 @@ beforeEach(() => {
   linkAnswer = 'ok'
   lastOverrideVars = undefined
   lastPicks = undefined
+  bulkCalls = []
+  setCalls = []
 })
 
 afterEach(() => {
@@ -356,6 +400,39 @@ describe('useItemsByEffect (cloud)', () => {
 })
 
 describe('the writes (cloud)', () => {
+  it('replaces item nutrients in ONE bulk call, and an item that loses a row with its own setItemNutrients', async () => {
+    const { result } = renderHook(() => useReplaceItemNutrients(), { wrapper })
+    const fibre = {
+      nutrientRef: 'b:dietary-fibre',
+      level: 'contains' as const,
+      amount: 3.6,
+      unit: 'g',
+      basis: '100g',
+      links: [{ url: 'https://example.org/fdc' }],
+    }
+
+    await act(async () => {
+      await result.current.replaceItemNutrients([
+        { itemId: 'oats', rows: [fibre], dropsRows: false },
+        { itemId: 'barley', rows: [fibre], dropsRows: false },
+        { itemId: 'rice', rows: [fibre], dropsRows: true },
+      ])
+    })
+
+    // One bulk call for the two items that only gain rows
+    expect(bulkCalls).toHaveLength(1)
+    const sent = (
+      bulkCalls[0] as { input: { itemNutrients: { itemId: string }[] } }
+    ).input.itemNutrients
+    expect(sent.map((row) => row.itemId)).toEqual(['oats', 'barley'])
+    // The item that loses a row gets its whole list
+    expect(setCalls).toHaveLength(1)
+    expect(setCalls[0]).toMatchObject({
+      itemId: 'rice',
+      nutrients: [{ nutrientRef: 'b:dietary-fibre', amount: 3.6 }],
+    })
+  })
+
   it('user can make a household version: names go as pairs, and the nutrients are read again', async () => {
     const { result } = renderHook(
       () => ({ list: useNutrients(), override: useReferenceOverride() }),
