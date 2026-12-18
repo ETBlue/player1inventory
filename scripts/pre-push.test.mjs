@@ -198,8 +198,11 @@ describe('.husky/pre-push', () => {
 
   it('a push of HEAD with a shared file (the translations) runs focused checks, not the full ones', () => {
     const out = runHookWith(headPush(), { P1I_GATE_FILES: 'apps/web/src/i18n/locales/tw.json' })
-    assert.match(out, /tier: web\n/)
+    assert.match(out, /tier: web \+ web-build\n/)
     assert.match(out, /RAN CHECKS --filter web typecheck lock=yes/)
+    // The hook leaves the web build out and says so.
+    assert.doesNotMatch(out, /RAN CHECKS --filter web build/)
+    assert.match(out, /leaves out: pnpm --filter web build/)
     assert.match(out, /RAN CHECKS --filter web exec vitest related --run --passWithNoTests src\/i18n\/locales\/tw\.json/)
     assert.doesNotMatch(out, /RAN CHECKS (typecheck|test) /)
   })

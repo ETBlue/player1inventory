@@ -18,7 +18,7 @@ Recipe CRUD at `/settings/household/recipes`. Recipes group items with per-item 
 - `src/routes/settings/household/recipes/index.tsx` — recipe list with item counts. Its New button opens `NewRecipeDialog`, which goes to the detail page after save
 - `src/routes/settings/household/recipes/$id.tsx` — tabbed layout (Info + Items; tabs in row 2 since 2026-12-07; see `routes/settings/CLAUDE.md`, *The tabs in row 2*)
 - `src/routes/settings/household/recipes/$id/index.tsx` — Info tab: edit recipe name (Save in the top bar since 2026-12-07, issue #540; see `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*) + delete recipe
-- `src/routes/settings/household/recipes/$id/items.tsx` — Items tab: assign/unassign items with default amount control
+- `src/routes/settings/household/recipes/$id/items.tsx` — Items tab: assign/unassign items with default amount control. A tick or an amount changes only a draft (`useItemTickDraft` with `savedAmounts` and `canAddId`); the top bar Save sends ONE `updateRecipe` with the saved list plus the draft (location items tab plan PR W4). "Select all shown" leaves out items that are not consumable. Create from search still adds the new item at once
 
 **Components**:
 - `src/components/recipe/RecipeCard/index.tsx` — displays one recipe with item count; recipe name links to detail page
@@ -34,7 +34,7 @@ This tab is a **global** assignment surface: rows carry `showStock={false}`, ord
 
 **Settings link**: the household sidebar (`src/components/global/Sidebar/HouseholdSidebar.tsx`) and the mobile `/settings` accordion (`src/routes/settings/index.tsx`), both with the `ChefHat` icon
 
-**Dirty state**: `src/hooks/useRecipeLayout.tsx` — navigation guard on parent layout applies only to the Info tab (recipe name editing); Items tab has no unsaved state. Leaving it with edits opens `UnsavedChangesDialog` (Cancel · Discard · Save); see `routes/settings/CLAUDE.md`, *The unsaved-changes dialog on the detail pages*.
+**Dirty state**: `src/hooks/useRecipeLayout.tsx` — navigation guard on parent layout covers the Info tab and the Items tab's draft (ticks and amounts). Leaving it with edits opens `UnsavedChangesDialog` (Cancel · Discard · Save); see `routes/settings/CLAUDE.md`, *The unsaved-changes dialog on the detail pages*.
 
 **Navigation:**
 
@@ -46,7 +46,7 @@ A household `member` may read the catalog but not change it. The server checks e
 
 - **List page:** no New Recipe and no delete. A `ReadOnlyNote` above a non-empty list says "Only a household owner or manager can add or change these." (`settings.catalogReadOnly`). An empty list says the same instead of "Create your first recipe to get started!".
 - **Info tab:** the name is `readOnly`, no Save, no Delete, and the note "Only a household owner or manager can change this." (`settings.catalogReadOnlyItem`).
-- **Items tab:** the checkboxes and the amount buttons are disabled. They still show which items are in the recipe, and how much.
+- **Items tab:** the checkboxes and the amount buttons are disabled, with no Save and no "Select all shown". They still show which items are in the recipe, and how much.
 - **Cooking is not a catalog write.** Marking a recipe as cooked needs only household `member` (H5 decision O10); see `routes/CLAUDE.md`, *Cooking Page*.
 
 - **While the role is not known** (`usePermissions().roleKnown` is `false`: `GetHousehold` is loading, or it failed with nothing cached), the write controls are hidden too, but no note shows. The note would be untrue for an owner.

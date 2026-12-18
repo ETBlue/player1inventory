@@ -102,3 +102,13 @@ mutation DeleteTag($id: ID!, $deleteChildren: Boolean) {
 query TagCountByType($typeId: String!) {
   tagCountByType(typeId: $typeId)
 }
+
+# The tag Items tab's Save (location items tab plan, task W3.1): the person's
+# own ticks only, never the whole list. Returns the named items with their
+# new tag ids, so the cache updates them.
+mutation SetTagItems($tagId: ID!, $addItemIds: [ID!]!, $removeItemIds: [ID!]!) {
+  setTagItems(tagId: $tagId, addItemIds: $addItemIds, removeItemIds: $removeItemIds) {
+    id
+    tagIds
+  }
+}

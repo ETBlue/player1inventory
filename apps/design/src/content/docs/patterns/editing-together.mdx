@@ -43,8 +43,10 @@ Follow what the notes panel does today
   that someone else changed it, so the conflict is no surprise at Save (#676).
 - A tickable item list in Settings is a draft too, like a form: the ticks are saved with
   [Save in the top bar](/patterns/forms/#save-in-the-top-bar), and leaving asks first
-  (owner decision, 2026-12-18). Today the Tag, Vendor, Recipe and Shelf Items tabs still
-  save each tick at once.
+  (owner decision, 2026-12-18). All five Items tabs (Location, Tag, Vendor, Recipe, Shelf)
+  work this way. The Location, Tag and Vendor tabs send only the person's own ticks. The
+  Recipe and Shelf tabs send the whole list, built from the latest saved list plus the
+  person's ticks (and amounts) at the moment of Save (rule 5).
 
 ## For a new form or a new list
 

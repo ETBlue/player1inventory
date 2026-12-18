@@ -58,6 +58,9 @@ Nothing typed during a save is lost, or marked as saved when it was not.
   and the page tabs still work.
 - **Only forms with a Save button lock.** A list that saves on each press has no
   Save, and no lock.
+- **A tick list with a Save locks too.** The Settings Items tabs (location,
+  tag, vendor, recipe, shelf): the ticks, the recipe amounts, "Select all
+  shown" and Create from search are off while their Save runs.
 - **The unsaved changes dialog is inside the page's lock.** Its Save, Discard
   and Cancel lock too ([The unsaved changes dialog](#the-unsaved-changes-dialog)).
 - **The lock starts on the press, never on `mutation.isPending`.** `isPending`
@@ -170,7 +173,7 @@ page), the app asks first. The dialog has three buttons, in this order:
 - **If the save fails**, the usual error toast shows and the dialog stays open. The
   user can try again, Discard, or Cancel.
 - **If the save needs to ask something first** (the item page's converted amounts
-  dialog), that dialog opens on top of this one. Confirm saves and then leaves.
+  dialog, the location Items tab's remove confirm), that dialog opens on top of this one. Confirm saves and then leaves.
   Cancel closes only the top dialog, and this one shows again.
 
 In code, use the shared `UnsavedChangesDialog`
@@ -203,6 +206,9 @@ renamed a location in a dialog.)
 | Item › Tags, Vendors and Recipes | the pressed badges | stays |
 | Settings › Locations › a location | the location name and description (organizer only; every location in local mode). Anyone else sees both read only | stays |
 | Settings › Tags, Vendors, Recipes, Shelves › Info tab | the name (a tag also its type and parent) | stays |
+| Settings › Locations › a location › Items | the ticked items (stocked at that location). A removal asks first: a confirm lists each item with its amount at the location and "in a cart" | stays |
+| Settings › Tags, Vendors › a tag or vendor › Items | the ticked items (the items that have that tag or vendor). No confirm: a removal takes only the link, and the item stays. A household member sees the ticks read only, with no Save | stays |
+| Settings › Recipes, Shelves › a recipe or selection shelf › Items | the ticked items, and on a recipe the amounts. No confirm: a removal takes only the link. A recipe takes only consumable items, so "Select all shown" leaves the others out. A household member sees the ticks read only, with no Save | stays |
 
 The settings Info pages of a tag, vendor, recipe and shelf moved to this pattern on
 2026-12-07 (issue #540). Until then their Save sat at the bottom of the form and

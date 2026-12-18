@@ -20,6 +20,7 @@ const {
   VendorDetailViewSearchNoMatch,
   RecipeDetailView,
   RecipeDetailViewSearchTail,
+  RecipeDetailViewSearchNoMatch,
 } = composeStories(stories)
 
 // These stories mount the whole routeTree, so the desktop Sidebar's
@@ -262,6 +263,18 @@ describe('Pantry index stories smoke tests', () => {
     expect(
       screen.queryByText('No items are assigned to this vendor'),
     ).not.toBeInTheDocument()
+    // And the toolbar offers to create the searched item (bug 2026-12-18)
+    expect(
+      screen.getByRole('button', { name: 'Create item' }),
+    ).toBeInTheDocument()
+  })
+
+  it('RecipeDetailViewSearchNoMatch shows the no-match message and Create', async () => {
+    render(<RecipeDetailViewSearchNoMatch />)
+    expect(await screen.findByText(/^Nothing matches “/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Create item' }),
+    ).toBeInTheDocument()
   })
 
   it('RecipeDetailView renders the seeded item', async () => {

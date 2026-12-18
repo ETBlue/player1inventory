@@ -311,16 +311,21 @@ test('user can assign and unassign an item on Items tab', async ({
   // Then: "Eggs" shows as unassigned (Add checkbox visible)
   await expect(detail.getItemCheckbox('Eggs')).toBeVisible()
 
-  // When: check (assign)
+  // When: check (assign) and press Save (a tick changes only the draft)
   await detail.toggleItem('Eggs')
+  await expect(detail.getAssignedItemCheckbox('Eggs')).toBeVisible()
+  await detail.saveItems()
 
-  // Then: "Eggs" shows as assigned (Remove checkbox visible)
+  // Then: after a reload "Eggs" is still assigned (Remove checkbox visible)
+  await page.reload()
   await expect(detail.getAssignedItemCheckbox('Eggs')).toBeVisible()
 
-  // When: uncheck (unassign)
+  // When: uncheck (unassign) and save
   await detail.toggleItem('Eggs')
+  await detail.saveItems()
 
-  // Then: back to unassigned
+  // Then: after a reload it is back to unassigned
+  await page.reload()
   await expect(detail.getItemCheckbox('Eggs')).toBeVisible()
 })
 
@@ -365,6 +370,13 @@ test('user can adjust default amount for an assigned item', async ({
   await detail.clickDecreaseAmount('Flour')
 
   // Then: amount is 1
+  await expect(detail.getAmountDisplay('Flour')).toHaveText('1')
+
+  // When: the user presses Save (an amount changes only the draft)
+  await detail.saveItems()
+
+  // Then: after a reload the amount is still 1
+  await page.reload()
   await expect(detail.getAmountDisplay('Flour')).toHaveText('1')
 })
 
@@ -520,6 +532,7 @@ test.describe('recipe item count after item assignment', () => {
     await expect(detail.getItemCheckbox('Eggs')).toBeVisible()
     await detail.toggleItem('Eggs')
     await expect(detail.getAssignedItemCheckbox('Eggs')).toBeVisible()
+    await detail.saveItems()
 
     // Then: navigate back to recipes list — the cached count must have been invalidated
     // and reflect the assignment (count=1), not the stale count=0

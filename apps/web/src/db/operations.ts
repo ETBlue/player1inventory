@@ -69,6 +69,7 @@ import {
   parseCartId,
   STOCK_COUNT_LOG_KEY,
   sameTrackingUnit,
+  setItemsProblem,
   stockCountChange,
   TagColor,
 } from '@/types'
@@ -317,6 +318,113 @@ export async function removeItemFromLocation(
     .filter((ci) => parseCartId(ci.cartId).locationId === locationId)
     .map((ci) => ci.id)
   if (cartItemIds.length > 0) await db.cartItems.bulkDelete(cartItemIds)
+}
+
+/**
+ * The location Items tab's Save, local mode (location items tab plan, task
+ * W2.1; design `docs/features/locations/2026-12-18-location-items-tab-design.md`,
+ * section 5): stocks `addIds` at the location and un-stocks `removeIds`, in
+ * ONE Dexie transaction. A failure in the middle writes nothing.
+ *
+ * - An added item gets the same copy-on-add as `addItemToLocation`; one that
+ *   is already stocked there is skipped.
+ * - A removed item gets the same three deletes as `removeItemFromLocation`;
+ *   one that is not stocked there has nothing to delete.
+ *
+ * The two lists are checked first with `setItemsProblem`, the check the
+ * server runs. Local mode has no role checks.
+ */
+export async function setLocationItems(
+  locationId: string,
+  addIds: readonly string[],
+  removeIds: readonly string[],
+): Promise<void> {
+  const problem = setItemsProblem(addIds, removeIds)
+  if (problem) throw new Error(problem)
+  await db.transaction(
+    'rw',
+    [db.items, db.itemStocks, db.inventoryLogs, db.shoppingCarts, db.cartItems],
+    async () => {
+      for (const itemId of addIds) {
+        await addItemToLocation(itemId, locationId)
+      }
+      for (const itemId of removeIds) {
+        await removeItemFromLocation(itemId, locationId)
+      }
+    },
+  )
+}
+
+/**
+ * The tag and vendor Items tabs' Save, local mode (location items tab plan,
+ * task W3.1; the server twin is `setCatalogItems`): gives the tag or vendor
+ * `ownerId` to `addIds` and takes it from `removeIds`, in ONE Dexie
+ * transaction. A failure in the middle writes nothing.
+ *
+ * Only the named items change, and only the one link: an item's other tags
+ * or vendors stay. An item already in the asked state is skipped. An id that
+ * no item holds is skipped too (the item was deleted in another tab). The
+ * two lists are checked first with `setItemsProblem`, the server's check.
+ */
+async function setCatalogItems(
+  field: 'tagIds' | 'vendorIds',
+  ownerId: string,
+  addIds: readonly string[],
+  removeIds: readonly string[],
+): Promise<void> {
+  const problem = setItemsProblem(addIds, removeIds)
+  if (problem) throw new Error(problem)
+  const add = new Set(addIds)
+  await db.transaction('rw', db.items, async () => {
+    const now = new Date()
+    const rows = await db.items.bulkGet([...addIds, ...removeIds])
+    for (const item of rows) {
+      if (!item) continue
+      const ids = item[field] ?? []
+      const has = ids.includes(ownerId)
+      const want = add.has(item.id)
+      if (has === want) continue
+      const next = want ? [...ids, ownerId] : ids.filter((id) => id !== ownerId)
+      await db.items.update(
+        item.id,
+        field === 'tagIds'
+          ? { tagIds: next, updatedAt: now }
+          : { vendorIds: next, updatedAt: now },
+      )
+    }
+  })
+}
+
+/** The tag Items tab's Save, local mode. See `setCatalogItems`. */
+export function setTagItems(
+  tagId: string,
+  addIds: readonly string[],
+  removeIds: readonly string[],
+): Promise<void> {
+  return setCatalogItems('tagIds', tagId, addIds, removeIds)
+}
+
+/** The vendor Items tab's Save, local mode. See `setCatalogItems`. */
+export function setVendorItems(
+  vendorId: string,
+  addIds: readonly string[],
+  removeIds: readonly string[],
+): Promise<void> {
+  return setCatalogItems('vendorIds', vendorId, addIds, removeIds)
+}
+
+/**
+ * Every cart row in the carts of one location. The location Items tab's
+ * confirm counts them per item. The filter is the one
+ * `removeItemFromLocation` deletes by (`parseCartId`), so the confirm names
+ * exactly the rows a removal deletes.
+ */
+export async function getCartItemsAtLocation(
+  locationId: string,
+): Promise<CartItem[]> {
+  return (await db.cartItems.toArray()).filter(
+    (ci) => parseCartId(ci.cartId).locationId === locationId,
+  )
 }
 
 // ── Catalog names on an update ──

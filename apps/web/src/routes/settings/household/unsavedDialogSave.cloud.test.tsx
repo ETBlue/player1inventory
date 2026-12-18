@@ -131,7 +131,7 @@ describe('Household detail pages - Save in the unsaved-changes dialog (cloud)', 
 
   // The person came from the list page, so `goBack()` goes there. A dialog
   // Save after a tab press must go to the tab instead.
-  function renderPage({ list, path }: Page) {
+  function renderPage({ list, path }: { list: string; path: string }) {
     sessionStorage.setItem('app-navigation-history', JSON.stringify([list]))
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -311,5 +311,99 @@ describe('Household detail pages - Save in the unsaved-changes dialog (cloud)', 
       expect(router.state.location.pathname).toBe(`${page.path}/items`),
     )
     expect(sentNames(page.mutation)).toHaveLength(0)
+  })
+
+  // The tag and vendor Items tabs save with the top bar Save too (location
+  // items tab plan, task W3.2), so the dialog's Save sends their ticks.
+  const ITEMS_TABS = [
+    {
+      page: 'tag',
+      path: '/settings/household/tags/tag-dairy',
+      list: '/settings/household/tags',
+      tabRow: 'Tag sections',
+      mutation: 'useSetTagItemsMutation',
+      owner: { tagId: 'tag-dairy' },
+    },
+    {
+      page: 'vendor',
+      path: '/settings/household/vendors/vendor-costco',
+      list: '/settings/household/vendors',
+      tabRow: 'Vendor sections',
+      mutation: 'useSetVendorItemsMutation',
+      owner: { vendorId: 'vendor-costco' },
+    },
+  ] as const
+
+  it.each(
+    ITEMS_TABS,
+  )('user can save the ticks of the $page Items tab from the dialog', async (tab) => {
+    const user = userEvent.setup()
+    // Given the Items tab with Noodles ticked, not saved
+    const router = renderPage({ list: tab.list, path: `${tab.path}/items` })
+    await user.click(await screen.findByLabelText('Add Noodles'))
+
+    // When the user presses the Info tab and then Save in the dialog
+    await user.click(
+      within(screen.getByRole('navigation', { name: tab.tabRow })).getByRole(
+        'link',
+        { name: 'Info' },
+      ),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    // Then ONE write sends the tick, and the page goes to the Info tab
+    await waitFor(() => expect(router.state.location.pathname).toBe(tab.path))
+    expect(cloudServer.calls[tab.mutation]).toEqual([
+      { ...tab.owner, addItemIds: ['item-noodles'], removeItemIds: [] },
+    ])
+    await rejections.settle()
+    expect(rejections.list).toEqual([])
+  })
+
+  // The recipe and shelf Items tabs too (location items tab plan, task W4):
+  // the dialog's Save sends ONE whole list with the draft in it
+  it.each([
+    {
+      page: 'recipe',
+      path: '/settings/household/recipes/recipe-soup',
+      list: '/settings/household/recipes',
+      tabRow: 'Recipe sections',
+      press: 'Increase quantity of Noodles',
+      mutation: 'useUpdateRecipeMutation',
+      sent: { items: [{ itemId: 'item-noodles', defaultAmount: 3 }] },
+    },
+    {
+      page: 'shelf',
+      path: '/settings/household/shelves/shelf-fridge',
+      list: '/settings/household/shelves',
+      tabRow: 'Shelf sections',
+      press: 'Add Noodles',
+      mutation: 'useUpdateShelfMutation',
+      sent: { itemIds: ['item-noodles'] },
+    },
+  ] as const)('user can save the draft of the $page Items tab from the dialog', async (tab) => {
+    const user = userEvent.setup()
+    // Given the Items tab with a change not saved
+    const router = renderPage({ list: tab.list, path: `${tab.path}/items` })
+    await user.click(await screen.findByLabelText(tab.press))
+
+    // When the user presses the Info tab and then Save in the dialog
+    await user.click(
+      within(screen.getByRole('navigation', { name: tab.tabRow })).getByRole(
+        'link',
+        { name: 'Info' },
+      ),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    // Then ONE write sends the change, and the page goes to the Info tab
+    await waitFor(() => expect(router.state.location.pathname).toBe(tab.path))
+    expect(cloudServer.calls[tab.mutation]).toEqual([
+      expect.objectContaining(tab.sent),
+    ])
+    await rejections.settle()
+    expect(rejections.list).toEqual([])
   })
 })

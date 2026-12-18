@@ -43,19 +43,20 @@ describe('gate: the path rules', () => {
   // Owner rule, 2026-12-15: the full gate runs only for a PR into main. With the
   // default base a shared path runs FOCUSED checks. One row per kind of path.
   const FOCUSED = [
-    ['packages/types/src/locationRoles.ts', ['web', 'server', 'e2e']],
-    ['packages/types/package.json', ['web', 'server', 'e2e']],
+    ['packages/types/src/locationRoles.ts', ['web', 'web-build', 'server', 'e2e']],
+    ['packages/types/package.json', ['web', 'web-build', 'server', 'e2e']],
+    ['packages/types/tsconfig.json', ['web', 'server', 'e2e']],
     ['apps/server/src/schema/item.graphql', ['codegen', 'web', 'server', 'e2e']],
     ['codegen.ts', ['codegen', 'web', 'server', 'e2e']],
-    ['apps/web/src/apollo/operations/item.graphql', ['codegen', 'web']],
-    ['apps/web/src/generated/graphql.ts', ['codegen', 'web']],
+    ['apps/web/src/apollo/operations/item.graphql', ['codegen', 'web', 'web-build']],
+    ['apps/web/src/generated/graphql.ts', ['codegen', 'web', 'web-build']],
     ['apps/server/src/generated/graphql.ts', ['codegen', 'server']],
     ['apps/server/prisma/schema.prisma', ['server']],
     ['apps/server/prisma/migrations/2026_x/migration.sql', ['server']],
-    ['apps/web/src/i18n/locales/tw.json', ['web']],
+    ['apps/web/src/i18n/locales/tw.json', ['web', 'web-build']],
     ['apps/web/src/test/cloudFixtures.ts', ['web']],
     ['apps/web/src/test/setup.ts', ['web', 'web-all']],
-    ['apps/web/src/routeTree.gen.ts', ['web']],
+    ['apps/web/src/routeTree.gen.ts', ['web', 'web-build']],
     ['apps/web/.storybook/preview.tsx', ['web', 'web-all', 'web-ui']],
     ['apps/web/package.json', ['web', 'web-all', 'web-ui', 'web-build']],
     ['apps/web/vite.config.ts', ['web', 'web-all', 'web-ui', 'web-build']],
@@ -111,12 +112,14 @@ describe('gate: decide()', () => {
     assert.equal(heavyOf(d)['design guide build'], true)
   })
 
-  it('web only (a .ts file): web typecheck and vitest related, no Storybook', () => {
+  it('web only (a .ts file): web typecheck, vitest related and the web build, no Storybook', () => {
     const d = decide(['apps/web/src/lib/quantityUtils.ts'], {
       guardTests: ['apps/web/src/lib/catalogNameReads.guard.test.ts'],
+      specFiles: ['e2e/tests/a11y.spec.ts'],
     })
-    assert.equal(d.tier, 'web')
-    assert.deepEqual(names(d), ['lint', 'check', 'web typecheck', 'web related tests'])
+    assert.equal(d.tier, 'web + web-build')
+    assert.deepEqual(names(d), ['lint', 'check', 'web typecheck', 'web related tests', 'web build'])
+    assert.deepEqual(d.e2eSpecs, [], 'a plain .ts file does not suggest a11y.spec.ts')
     assert.deepEqual(d.steps[3].cmd, [
       'pnpm', '--filter', 'web', 'exec', 'vitest', 'related', '--run', '--passWithNoTests',
       'src/lib/quantityUtils.ts', 'src/lib/catalogNameReads.guard.test.ts',
@@ -128,8 +131,10 @@ describe('gate: decide()', () => {
     const d = decide(['apps/web/src/routes/cooking.tsx'], {
       specFiles: ['e2e/tests/a11y.spec.ts', 'e2e/tests/cooking.spec.ts', 'e2e/tests/shopping.spec.ts'],
     })
-    assert.equal(d.tier, 'web + web-ui')
+    assert.equal(d.tier, 'web + web-ui + web-build')
     assert.ok(cmds(d).includes('pnpm storybook:build'))
+    assert.ok(cmds(d).includes('pnpm --filter web build'))
+    assert.equal(heavyOf(d)['web build'], true)
     assert.deepEqual(d.e2eSpecs, ['e2e/tests/a11y.spec.ts', 'e2e/tests/cooking.spec.ts'])
   })
 
@@ -152,10 +157,52 @@ describe('gate: decide()', () => {
     assert.ok(cmds(d).includes('pnpm design:build'))
   })
 
-  it('a web test file alone: no Storybook', () => {
-    const d = decide(['apps/web/src/components/shared/SectionHeading/SectionHeading.test.tsx'])
-    assert.equal(d.tier, 'web')
-    assert.equal(cmds(d).some((c) => c.includes('storybook') || c.includes('design')), false)
+  it('a web test file alone: no Storybook, no web build', () => {
+    for (const f of [
+      'apps/web/src/components/shared/SectionHeading/SectionHeading.test.tsx',
+      'apps/web/src/lib/quantityUtils.test.ts',
+      'apps/web/src/components/shared/SectionHeading/SectionHeading.stories.test.tsx',
+    ]) {
+      const d = decide([f])
+      assert.equal(d.tier, 'web', f)
+      assert.equal(cmds(d).some((c) => c.includes('storybook') || c.includes('design') || c.endsWith('web build')), false, f)
+    }
+  })
+
+  it('a story, a web test helper or the Storybook config: no web build', () => {
+    for (const f of [
+      'apps/web/src/routes/cooking.stories.tsx',
+      'apps/web/src/components/ui/button.stories.tsx',
+      'apps/web/src/test/cloudFixtures.ts',
+      'apps/web/src/test/setup.ts',
+      'apps/web/.storybook/preview.tsx',
+    ]) {
+      assert.equal(cmds(decide([f])).some((c) => c.endsWith('web build')), false, f)
+    }
+    assert.ok(cmds(decide(['apps/web/src/routes/cooking.stories.tsx'])).includes('pnpm storybook:build'))
+  })
+
+  it('every web file that goes into the bundle builds the web app (PR #685)', () => {
+    for (const f of [
+      'apps/web/src/routes/cooking.tsx',
+      'apps/web/src/index.css',
+      'apps/web/src/lib/quantityUtils.ts',
+      'apps/web/src/components/ui/button.tsx',
+      'apps/web/src/design-tokens/colors.ts',
+      'apps/web/src/i18n/locales/tw.json',
+      'apps/web/src/routeTree.gen.ts',
+      'apps/web/src/generated/graphql.ts',
+      'apps/web/src/apollo/operations/item.graphql',
+      'packages/types/src/locationRoles.ts',
+      'apps/web/index.html',
+      'apps/web/public/icon.png',
+      'apps/web/vite.config.ts',
+    ]) {
+      const d = decide([f])
+      assert.ok(cmds(d).includes('pnpm --filter web build'), f)
+      const p = decide([f], { prePush: true })
+      assert.equal(cmds(p).some((c) => c.endsWith('web build')), false, `pre-push: ${f}`)
+    }
   })
 
   it('a guard test that is changed itself is not passed twice', () => {
@@ -182,9 +229,9 @@ describe('gate: decide()', () => {
 
   it('web + server: the union of both tiers', () => {
     const d = decide(['apps/web/src/lib/a.ts', 'apps/server/src/lib/b.ts'])
-    assert.equal(d.tier, 'web + server')
+    assert.equal(d.tier, 'web + web-build + server')
     assert.deepEqual(names(d), [
-      'lint', 'check', 'server tests', 'server build', 'web typecheck', 'web related tests',
+      'lint', 'check', 'server tests', 'server build', 'web typecheck', 'web related tests', 'web build',
     ])
   })
 
@@ -207,11 +254,12 @@ describe('gate: decide()', () => {
 
   it('a shared package: both sides, vitest related gets the package file from apps/web', () => {
     const d = decide(['packages/types/src/locationRoles.ts'])
-    assert.equal(d.tier, 'web + server + e2e')
+    assert.equal(d.tier, 'web + web-build + server + e2e')
     assert.deepEqual(names(d), [
       'lint', 'check', 'e2e typecheck', 'server tests', 'server build', 'web typecheck', 'web related tests',
+      'web build',
     ])
-    assert.ok(d.steps.at(-1).cmd.includes('../../packages/types/src/locationRoles.ts'))
+    assert.ok(d.steps.find((s) => s.name === 'web related tests').cmd.includes('../../packages/types/src/locationRoles.ts'))
   })
 
   it('the GraphQL schema: codegen first, then both sides; no web tests without a web file', () => {
@@ -225,9 +273,9 @@ describe('gate: decide()', () => {
 
   it('the translations: web type-check and vitest related, and a11y.spec.ts is suggested', () => {
     const d = decide(['apps/web/src/i18n/locales/tw.json'], { specFiles: ['e2e/tests/a11y.spec.ts'] })
-    assert.equal(d.tier, 'web')
-    assert.deepEqual(names(d), ['lint', 'check', 'web typecheck', 'web related tests'])
-    assert.ok(d.steps.at(-1).cmd.includes('src/i18n/locales/tw.json'))
+    assert.equal(d.tier, 'web + web-build')
+    assert.deepEqual(names(d), ['lint', 'check', 'web typecheck', 'web related tests', 'web build'])
+    assert.ok(d.steps.find((s) => s.name === 'web related tests').cmd.includes('src/i18n/locales/tw.json'))
     assert.deepEqual(d.e2eSpecs, ['e2e/tests/a11y.spec.ts'])
   })
 

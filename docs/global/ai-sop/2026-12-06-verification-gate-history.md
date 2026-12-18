@@ -1094,6 +1094,27 @@ pnpm test:e2e <your filters> --list | sed -nE 's/.*› ([^:]+):.*/\1/p' | sort |
 
 **Applies to:** all implementation workflows and any session where code changes are made, regardless of whether a formal plan exists.
 
+## The web build for every web source change (2026-12-19)
+
+PR #685 passed the focused `pnpm gate`, but the Cloudflare Pages build of the web app
+failed. The main JS chunk was bigger than the PWA precache limit
+(`maximumFileSizeToCacheInBytes`, 3 MiB since #686). Before this change, only the web
+build config, `index.html` and `public/**` ran the web build in the focused gate. An
+ordinary `apps/web/src/**` change did not.
+
+Owner rule, 2026-12-19: the focused gate builds the web app (`web-build` area) for every
+file that can change the web bundle:
+
+- web source (`apps/web/src/**`), the translations, `routeTree.gen.ts`, the generated web
+  files, the GraphQL documents;
+- `packages/**` and a package's `package.json` (the web bundles the shared package);
+- the web build config, `index.html`, `public/**` (as before).
+
+Not for a web test, a story (`*.stories.{ts,tsx}`), a web test helper (`src/test/**`), the
+Storybook config or a package `tsconfig`: they are not in the bundle. The pre-push hook
+still leaves the web build out. The `a11y.spec.ts` hint still follows a UI change only, not
+every web build.
+
 ## Verification gate: root `CLAUDE.md` text of 2026-12-15
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
@@ -1126,11 +1147,15 @@ pnpm gate --base origin/main  # a release PR: ALWAYS the full gate + pnpm test:e
 | What changed | Checks (`pnpm lint` and `pnpm check` always run) |
 |---|---|
 | Docs, Biome config, `.gitignore`, `.claude/**` | nothing more. `apps/design/**`: `pnpm design:build` |
-| Web files | web type-check (incl. `tsconfig.test.json`), `vitest related --run <changed files>` plus the tests that read source files as text, `build-storybook` when a `.tsx`/`.css` changed, the design guide build when a file it imports changed |
+| Web files | web type-check (incl. `tsconfig.test.json`), `vitest related --run <changed files>` plus the tests that read source files as text, `build-storybook` when a `.tsx`/`.css` changed, the design guide build when a file it imports changed, the web build (`pnpm --filter web build`) unless the file is a test or a story |
 | Server files, `prisma/**` | server tests, server build (type-check, esbuild bundle, start check) |
-| `packages/**` | web type-check + `vitest related`, server tests + build, `pnpm typecheck:e2e` |
-| GraphQL schema, documents, `codegen.ts` | `pnpm codegen` first, then the checks of each side |
-| Translations, web test helpers | web type-check + `vitest related` |
+| `packages/**` | web type-check + `vitest related` + the web build, server tests + build, `pnpm typecheck:e2e` |
+| GraphQL schema, documents, `codegen.ts` | `pnpm codegen` first, then the checks of each side (a web document or a generated web file: also the web build) |
+| Translations | web type-check + `vitest related` + the web build |
+| Web test helpers | web type-check + `vitest related` |
+
+(The web build in this table: updated 2026-12-19, see *The web build for every web source
+change* above.)
 | `src/test/setup.ts`, a web build config, `.storybook/**` | the whole web suite (+ Storybook, web build for a build config) |
 | `e2e/**` | `pnpm typecheck:e2e` |
 | `scripts/**`, `.husky/**` | `pnpm test:spec` |

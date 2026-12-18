@@ -122,6 +122,20 @@ function expectCreateNote(canEdit: boolean) {
   else expect(note).toBeInTheDocument()
 }
 
+/** Searches a new name: Create item for a manager, the create note for a member. */
+async function expectCreateFor(
+  user: ReturnType<typeof userEvent.setup>,
+  canEdit: boolean,
+) {
+  const input = screen.getByPlaceholderText(/search items/i)
+  await user.clear(input)
+  await user.type(input, 'Butter')
+  const create = screen.queryByRole('button', { name: /create item/i })
+  if (canEdit) expect(create).toBeInTheDocument()
+  else expect(create).toBeNull()
+  expectCreateNote(canEdit)
+}
+
 const people = [
   { who: 'household member', as: asHouseholdMember, canEdit: false },
   { who: 'household manager', as: asHouseholdManager, canEdit: true },
@@ -184,7 +198,7 @@ describe.each(people)('$who searching the pantry and the cart', (person) => {
 describe.each(people)('$who searching a pantry group', (person) => {
   const verb = person.canEdit ? 'sees' : 'does not see'
 
-  it(`${person.who} ${verb} Apply vendor on the vendor view`, async () => {
+  it(`${person.who} ${verb} Apply vendor or Create item on the vendor view`, async () => {
     const vendor = await createVendor('iHerb')
     await makeItem('Milk', { vendorIds: [vendor.id] })
     await makeItem('Bread')
@@ -192,7 +206,7 @@ describe.each(people)('$who searching a pantry group', (person) => {
     renderAt(`/?groupBy=vendor&id=${vendor.id}`)
     expect(await screen.findByText('Milk')).toBeInTheDocument()
 
-    await search('Bread')
+    const user = await search('Bread')
     expect(await screen.findByText('Bread')).toBeInTheDocument()
     const apply = screen.queryByRole('button', { name: 'Apply iHerb: Bread' })
     if (person.canEdit) {
@@ -202,9 +216,11 @@ describe.each(people)('$who searching a pantry group', (person) => {
       expect(apply).toBeNull()
       expect(screen.getByText(TAIL_NOTE)).toBeInTheDocument()
     }
+
+    await expectCreateFor(user, person.canEdit)
   })
 
-  it(`${person.who} ${verb} Add to recipe on the recipe view`, async () => {
+  it(`${person.who} ${verb} Add to recipe or Create item on the recipe view`, async () => {
     const milk = await makeItem('Milk')
     await makeItem('Bread')
     const recipe = await createRecipe({
@@ -215,7 +231,7 @@ describe.each(people)('$who searching a pantry group', (person) => {
     renderAt(`/?groupBy=recipe&id=${recipe.id}`)
     expect(await screen.findByText('Milk')).toBeInTheDocument()
 
-    await search('Bread')
+    const user = await search('Bread')
     expect(await screen.findByText('Bread')).toBeInTheDocument()
     const add = screen.queryByRole('button', { name: 'Add to recipe: Bread' })
     if (person.canEdit) {
@@ -225,6 +241,8 @@ describe.each(people)('$who searching a pantry group', (person) => {
       expect(add).toBeNull()
       expect(screen.getByText(TAIL_NOTE)).toBeInTheDocument()
     }
+
+    await expectCreateFor(user, person.canEdit)
   })
 
   it(`${person.who} ${verb} Add to shelf or Create item on a shelf view`, async () => {

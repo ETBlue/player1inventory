@@ -409,7 +409,8 @@
         "shelf": "會加入這個貨架：",
         "recipeConsumable": "食譜裡的品項必須是消耗品。",
         "shelfConsumable": "這個貨架只顯示消耗品。",
-        "shelfNotConsumable": "這個貨架只顯示非消耗品。"
+        "shelfNotConsumable": "這個貨架只顯示非消耗品。",
+        "location": "儲存後會放進："
       }
     },
     "searchTail": {
@@ -1072,6 +1073,29 @@
         "title": "危險區域",
         "removeAll": "移除所有物品",
         "removeAllDescription": "刪除{{location}}的庫存和購物車裡的物品。據點、人員、紀錄和目錄會保留。"
+      },
+      "tabsLabel": "地點分頁",
+      "tabs": {
+        "info": "基本資訊",
+        "items": "品項"
+      },
+      "items": {
+        "empty": {
+          "title": "尚未建立品項",
+          "description": "可以透過搜尋功能為 {{location}} 建立品項"
+        },
+        "emptyFiltered": "沒有符合篩選條件的品項",
+        "participantNote": "只有 {{location}} 的據點王可以從 {{location}} 移除品項。",
+        "viewerNote": "只有 {{location}} 的搬運工或據點王可以變更 {{location}} 的品項。",
+        "tooMany": "一次最多儲存 {{max}} 項變更。",
+        "confirm": {
+          "title_one": "將 {{count}} 個品項從 {{location}} 移除？",
+          "title_other": "將 {{count}} 個品項從 {{location}} 移除？",
+          "description": "將一併刪除它們在 {{location}} 的庫存、庫存紀錄與購物清單項目。這些品項仍會留在品項目錄中，之後可以再加回來。",
+          "onHand": "現有 {{amount}}",
+          "inCart": "在購物清單中",
+          "confirm": "移除並儲存"
+        }
       }
     },
     "shelves": {

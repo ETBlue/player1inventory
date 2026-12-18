@@ -409,7 +409,8 @@
         "shelf": "It will be added to this shelf:",
         "recipeConsumable": "An item in a recipe must be consumable.",
         "shelfConsumable": "This shelf shows only consumable items.",
-        "shelfNotConsumable": "This shelf shows only items that are not consumable."
+        "shelfNotConsumable": "This shelf shows only items that are not consumable.",
+        "location": "After Save, it will be stocked at:"
       }
     },
     "searchTail": {
@@ -1072,6 +1073,29 @@
         "title": "Danger zone",
         "removeAll": "Remove all items",
         "removeAllDescription": "Deletes the stock at {{location}} and the items in its carts. The location, its people, its logs and the catalog stay."
+      },
+      "tabsLabel": "Location sections",
+      "tabs": {
+        "info": "Info",
+        "items": "Items"
+      },
+      "items": {
+        "empty": {
+          "title": "No items yet",
+          "description": "Use search to create an item for {{location}}"
+        },
+        "emptyFiltered": "No items match the current filters",
+        "participantNote": "Only an organizer of {{location}} can remove an item from it.",
+        "viewerNote": "Only a participant or organizer of {{location}} can change its items.",
+        "tooMany": "Save at most {{max}} changes at a time.",
+        "confirm": {
+          "title_one": "Remove 1 item from {{location}}?",
+          "title_other": "Remove {{count}} items from {{location}}?",
+          "description": "This deletes their stock, inventory logs and cart entries in {{location}}. The items stay in your catalog and can be added back later.",
+          "onHand": "{{amount}} on hand",
+          "inCart": "in a cart",
+          "confirm": "Remove and save"
+        }
       }
     },
     "shelves": {

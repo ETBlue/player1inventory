@@ -119,46 +119,118 @@ describe('Vendor Detail - Items Tab', () => {
     })
   })
 
-  it('user can assign this vendor to an item by clicking the checkbox', async () => {
-    // Given a vendor and an unassigned item
-    const vendor = await createVendor('Costco')
-    const item = await makeItem('Milk')
+  // The tab saves with the top bar Save, not on each tick (location items
+  // tab plan, task W3.2; design
+  // docs/features/locations/2026-12-18-location-items-tab-design.md, section 3)
+  const saveButton = async () =>
+    within(await screen.findByRole('main')).findByRole('button', {
+      name: 'Save',
+    })
 
-    renderItemsTab(vendor.id)
+  it('user can give this vendor to several items with one Save', async () => {
+    // Given a vendor and two items without it
+    const owner = await createVendor('Costco')
+    const milk = await makeItem('Milk')
+    const eggs = await makeItem('Eggs')
+    renderItemsTab(owner.id)
     const user = userEvent.setup()
+    expect(await saveButton()).toBeDisabled()
 
-    // When user clicks the checkbox
-    await waitFor(() => {
-      expect(screen.getByLabelText('Add Milk')).toBeInTheDocument()
-    })
-    await user.click(screen.getByLabelText('Add Milk'))
+    // When the user ticks both items: nothing is written yet
+    await user.click(await screen.findByLabelText('Add Milk'))
+    await user.click(screen.getByLabelText('Add Eggs'))
+    expect(screen.getByLabelText('Remove Milk')).toBeChecked()
+    expect((await db.items.get(milk.id))?.vendorIds).toEqual([])
 
-    // Then the item now has this vendor assigned in the DB
-    await waitFor(async () => {
-      const updated = await db.items.get(item.id)
-      expect(updated?.vendorIds).toContain(vendor.id)
-    })
+    // And presses Save
+    await user.click(await saveButton())
+
+    // Then both items have the vendor, and Save is off again
+    await waitFor(async () =>
+      expect((await db.items.get(milk.id))?.vendorIds).toEqual([owner.id]),
+    )
+    expect((await db.items.get(eggs.id))?.vendorIds).toEqual([owner.id])
+    await waitFor(async () => expect(await saveButton()).toBeDisabled())
+    expect(screen.getByLabelText('Remove Milk')).toBeChecked()
   })
 
-  it('user can remove this vendor from an item by clicking the checkbox', async () => {
-    // Given a vendor already assigned to an item
-    const vendor = await createVendor('Costco')
-    const item = await makeItem('Milk', [vendor.id])
-
-    renderItemsTab(vendor.id)
+  it('user can take this vendor from an item with Save', async () => {
+    // Given an item with the vendor
+    const owner = await createVendor('Costco')
+    const milk = await makeItem('Milk', [owner.id])
+    renderItemsTab(owner.id)
     const user = userEvent.setup()
 
-    // When user unchecks the item
-    await waitFor(() => {
-      expect(screen.getByLabelText('Remove Milk')).toBeChecked()
-    })
-    await user.click(screen.getByLabelText('Remove Milk'))
+    // When the user unticks it: nothing is written yet
+    await user.click(await screen.findByLabelText('Remove Milk'))
+    expect(screen.getByLabelText('Add Milk')).not.toBeChecked()
+    expect((await db.items.get(milk.id))?.vendorIds).toEqual([owner.id])
 
-    // Then the vendor is removed from the item in the DB
-    await waitFor(async () => {
-      const updated = await db.items.get(item.id)
-      expect(updated?.vendorIds ?? []).not.toContain(vendor.id)
-    })
+    // And presses Save
+    await user.click(await saveButton())
+
+    // Then the item no longer has the vendor
+    await waitFor(async () =>
+      expect((await db.items.get(milk.id))?.vendorIds).toEqual([]),
+    )
+  })
+
+  it('user sees a ticked row stay in its group until Save', async () => {
+    // Given Bread with the vendor, and Apple and Cheese without it
+    const owner = await createVendor('Costco')
+    await makeItem('Bread', [owner.id])
+    await makeItem('Apple')
+    await makeItem('Cheese')
+    renderItemsTab(owner.id)
+    const user = userEvent.setup()
+    const order = () =>
+      screen
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+        .map((box) => box.getAttribute('aria-label'))
+
+    // When the user ticks Cheese
+    await user.click(await screen.findByLabelText('Add Cheese'))
+
+    // Then Cheese stays below Apple, in the group of the saved list
+    expect(order()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
+  })
+
+  it('user can select all shown items and save them at once', async () => {
+    // Given a vendor and two items without it
+    const owner = await createVendor('Costco')
+    const milk = await makeItem('Milk')
+    const eggs = await makeItem('Eggs')
+    renderItemsTab(owner.id)
+    const user = userEvent.setup()
+    await screen.findByLabelText('Add Milk')
+
+    // When the user ticks "Select all shown" and saves
+    await user.click(screen.getByLabelText('Select all shown'))
+    expect(screen.getByLabelText('Remove Eggs')).toBeChecked()
+    await user.click(await saveButton())
+
+    // Then both items have the vendor
+    await waitFor(async () =>
+      expect((await db.items.get(milk.id))?.vendorIds).toEqual([owner.id]),
+    )
+    expect((await db.items.get(eggs.id))?.vendorIds).toEqual([owner.id])
+  })
+
+  it('user who leaves with ticks not saved is asked first', async () => {
+    const owner = await createVendor('Costco')
+    await makeItem('Milk')
+    renderItemsTab(owner.id)
+    const user = userEvent.setup()
+    await user.click(await screen.findByLabelText('Add Milk'))
+
+    // When the user presses the Info tab
+    const tabs = screen.getByRole('navigation', { name: 'Vendor sections' })
+    await user.click(within(tabs).getByRole('link', { name: 'Info' }))
+
+    // Then the unsaved changes dialog asks first
+    expect(
+      await screen.findByRole('alertdialog', { name: /unsaved/i }),
+    ).toBeInTheDocument()
   })
 
   it('user can see sort and filter toolbar controls', async () => {
@@ -716,28 +788,27 @@ describe('Vendor Detail - Items Tab', () => {
   // A failed save (docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md).
   // Before the fix the write had a try/finally with no catch: an unhandled
   // rejection, and nothing on screen said the change was not saved.
-  it('user sees a message when adding the vendor to an item fails', async () => {
+  it('user keeps the ticks when saving the vendor fails', async () => {
     const rejections = watchUnhandledRejections()
     try {
       // Given a vendor and an item, and a database that refuses the write
-      const vendor = await createVendor('Costco')
+      const owner = await createVendor('Costco')
       const item = await makeItem('Milk')
-      renderItemsTab(vendor.id)
-      vi.spyOn(db.items, 'update').mockRejectedValueOnce(new Error('disk full'))
+      renderItemsTab(owner.id)
       const user = userEvent.setup()
-
-      // When the user checks the item
       await user.click(await screen.findByLabelText('Add Milk'))
+      vi.spyOn(db.items, 'update').mockRejectedValueOnce(new Error('disk full'))
+
+      // When the user presses Save
+      await user.click(await saveButton())
 
       // Then a message says the change was not saved
       expect(
         await screen.findByText('Could not save the change. Please try again.'),
       ).toBeInTheDocument()
-      // And the row is unchanged and can be pressed again
-      await waitFor(() =>
-        expect(screen.getByLabelText('Add Milk')).toBeEnabled(),
-      )
-      expect(screen.getByLabelText('Add Milk')).not.toBeChecked()
+      // And the tick stays, nothing is written, and Save can be pressed again
+      await waitFor(async () => expect(await saveButton()).toBeEnabled())
+      expect(screen.getByLabelText('Remove Milk')).toBeChecked()
       expect((await db.items.get(item.id))?.vendorIds).toEqual([])
       await rejections.settle()
       expect(rejections.list).toEqual([])

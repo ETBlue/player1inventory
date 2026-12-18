@@ -99,7 +99,7 @@ async function seedFixture(
   await seedLocalFixture(page, fixture)
 }
 
-const SHELVES_QUERY = `query { shelves { id name } }`
+const SHELVES_QUERY = `query { shelves { id name itemIds } }`
 
 /**
  * Every shelf row in whichever backend this project runs against.
@@ -113,17 +113,18 @@ async function readShelves(
   page: Page,
   request: APIRequestContext,
   baseURL: string | undefined,
-): Promise<{ id: string; name: string }[]> {
+): Promise<{ id: string; name: string; itemIds?: string[] }[]> {
   if (baseURL === CLOUD_WEB_URL) {
     const gql = makeGql(request)
-    const { shelves } = await gql<{ shelves: { id: string; name: string }[] }>(
-      SHELVES_QUERY,
-    )
+    const { shelves } = await gql<{
+      shelves: { id: string; name: string; itemIds?: string[] }[]
+    }>(SHELVES_QUERY)
     return shelves
   }
   const rows = (await readRows(page, 'shelves')) as unknown as {
     id: string
     name: string
+    itemIds?: string[]
   }[]
   return rows
 }
@@ -312,4 +313,52 @@ test('user can rename a shelf with Save in the top bar and with Enter', async ({
     )
     .toBe('Snack Shelf Qx')
   await expectSaveDone(page)
+})
+
+// The Items tab saves with the top bar Save (location items tab plan, task
+// W4.2): a tick changes only the draft, and Save sends ONE `updateShelf` with
+// the whole list. Cloud runs `updateShelf` with `itemIds` on real SQL.
+test('user can put two items on a selection shelf with one Save', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given: a selection shelf and two items, not on it
+  const MILK = 'cccccccc-0000-0000-0000-000000000001'
+  const EGGS = 'cccccccc-0000-0000-0000-000000000002'
+  await seedFixture(page, request, baseURL, {
+    ...FIXTURE,
+    items: [
+      { id: MILK, name: 'Milk', targetUnit: 'package', consumeAmount: 1 },
+      { id: EGGS, name: 'Eggs', targetUnit: 'package', consumeAmount: 1 },
+    ],
+  })
+  await page.goto(`/settings/household/shelves/${SHELF_ID}/items`)
+
+  // When: the user ticks both (aria-label "Add {name}", ItemCard)
+  await page.getByLabel('Add Milk').click()
+  await page.getByLabel('Add Eggs').click()
+  await expect(page.getByLabel('Remove Eggs')).toBeChecked()
+
+  // Then: nothing is written before Save
+  const itemIdsOfShelf = async () =>
+    (await readShelves(page, request, baseURL)).find(
+      (shelf) => shelf.id === SHELF_ID,
+    )?.itemIds ?? []
+  expect(await itemIdsOfShelf()).toEqual([])
+
+  // When: the user presses the top bar Save
+  // (TopBarSaveButton, src/routes/settings/household/shelves/$shelfId/items.tsx)
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  // Then: both items are on the shelf, and Save is off again
+  await expect
+    .poll(async () => [...(await itemIdsOfShelf())].sort())
+    .toEqual([MILK, EGGS].sort())
+  await expectSaveDone(page)
+
+  // And after a reload they are still ticked
+  await page.reload()
+  await expect(page.getByLabel('Remove Milk')).toBeChecked()
+  await expect(page.getByLabel('Remove Eggs')).toBeChecked()
 })

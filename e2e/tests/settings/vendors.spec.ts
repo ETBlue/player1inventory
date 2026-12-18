@@ -42,6 +42,71 @@ async function seedVendor(page: Page, name: string): Promise<string> {
   return vendorId
 }
 
+// A vendor "Test Shop" and an item "Test Mango" WITHOUT the vendor, in
+// either mode. Answers the vendor id.
+async function seedShopAndMango(
+  page: Page,
+  baseURL: string | undefined,
+): Promise<string> {
+  const vendorsPage = new VendorsPage(page)
+  const pantry = new PantryPage(page)
+  const item = new ItemPage(page)
+  let vendorId: string
+  if (baseURL === CLOUD_WEB_URL) {
+    // Cloud: create vendor via UI, then create item without assigning vendor
+    await vendorsPage.navigateTo()
+    await vendorsPage.clickNewVendor()
+    await vendorsPage.fillVendorName('Test Shop')
+    await vendorsPage.clickSave()
+    await page.waitForURL(/\/settings\/household\/vendors\/(?!new)[^/]/)
+    vendorId = new URL(page.url()).pathname.split('/')[4] ?? ''
+
+    // Create item via pantry UI (vendor not assigned)
+    await pantry.navigateTo()
+    await pantry.clickAddItem()
+    await item.fillName('Test Mango')
+    await item.save()
+  } else {
+    // Local: seed vendor and item (without vendor) directly into IndexedDB
+    vendorId = await seedVendor(page, 'Test Shop')
+    // Item seeded without any vendorIds
+    await page.goto('/')
+    await page.evaluate(
+      async ({ name, now }) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const req = indexedDB.open('Player1Inventory')
+          req.onsuccess = () => resolve(req.result)
+          req.onerror = () => reject(req.error)
+        })
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction('items', 'readwrite')
+          const req = tx.objectStore('items').put({
+            id: crypto.randomUUID(),
+            name,
+            tagIds: [],
+            vendorIds: [],
+            targetUnit: 'package',
+            targetQuantity: 0,
+            refillThreshold: 0,
+            packedQuantity: 0,
+            unpackedQuantity: 0,
+            consumeAmount: 0,
+            createdAt: new Date(now),
+            updatedAt: new Date(now),
+          })
+          req.onsuccess = () => resolve()
+          req.onerror = () => reject(req.error)
+        })
+      },
+      { name: 'Test Mango', now: new Date().toISOString() },
+    )
+    // Stock the inline-seeded item in the default location so it shows in the
+    // location-scoped pantry (PR D).
+    await splitInlineStock(page)
+  }
+  return vendorId
+}
+
 test.beforeEach(async ({ page, request, baseURL }) => {
   // Prevent empty-data redirect to /onboarding so tests can navigate freely.
   await page.addInitScript(() => {
@@ -141,57 +206,7 @@ test.describe('vendor item count after vendor assignment', () => {
     const item = new ItemPage(page)
 
     // Given: a vendor "Test Shop" exists and an item "Test Mango" exists WITHOUT the vendor
-    if (baseURL === CLOUD_WEB_URL) {
-      // Cloud: create vendor via UI, then create item without assigning vendor
-      await vendorsPage.navigateTo()
-      await vendorsPage.clickNewVendor()
-      await vendorsPage.fillVendorName('Test Shop')
-      await vendorsPage.clickSave()
-      await page.waitForURL(/\/settings\/household\/vendors\/(?!new)[^/]/)
-
-      // Create item via pantry UI (vendor not assigned)
-      await pantry.navigateTo()
-      await pantry.clickAddItem()
-      await item.fillName('Test Mango')
-      await item.save()
-    } else {
-      // Local: seed vendor and item (without vendor) directly into IndexedDB
-      await seedVendor(page, 'Test Shop')
-      // Item seeded without any vendorIds
-      await page.goto('/')
-      await page.evaluate(
-        async ({ name, now }) => {
-          const db = await new Promise<IDBDatabase>((resolve, reject) => {
-            const req = indexedDB.open('Player1Inventory')
-            req.onsuccess = () => resolve(req.result)
-            req.onerror = () => reject(req.error)
-          })
-          await new Promise<void>((resolve, reject) => {
-            const tx = db.transaction('items', 'readwrite')
-            const req = tx.objectStore('items').put({
-              id: crypto.randomUUID(),
-              name,
-              tagIds: [],
-              vendorIds: [],
-              targetUnit: 'package',
-              targetQuantity: 0,
-              refillThreshold: 0,
-              packedQuantity: 0,
-              unpackedQuantity: 0,
-              consumeAmount: 0,
-              createdAt: new Date(now),
-              updatedAt: new Date(now),
-            })
-            req.onsuccess = () => resolve()
-            req.onerror = () => reject(req.error)
-          })
-        },
-        { name: 'Test Mango', now: new Date().toISOString() },
-      )
-      // Stock the inline-seeded item in the default location so it shows in the
-      // location-scoped pantry (PR D).
-      await splitInlineStock(page)
-    }
+    await seedShopAndMango(page, baseURL)
 
     // First: navigate to vendors list to prime the TanStack Query cache with count=0
     await vendorsPage.navigateTo()
@@ -232,6 +247,40 @@ test.describe('vendor item count after vendor assignment', () => {
     // Cancel — do not delete
     await vendorsPage.cancelDeleteDialog()
   })
+})
+
+// The vendor Items tab saves with the top bar Save, not on each tick
+// (location items tab plan, task W3.2). In cloud this is `setVendorItems`
+// on real SQL.
+test('user can give a vendor to an item with one Save on the Items tab', async ({
+  page,
+  baseURL,
+}) => {
+  // Given: "Test Shop" and "Test Mango" without the vendor
+  const vendorId = await seedShopAndMango(page, baseURL)
+  const vendorsPage = new VendorsPage(page)
+
+  // When: the user ticks Test Mango on the vendor's Items tab
+  await page.goto(`/settings/household/vendors/${vendorId}/items`)
+  // aria-label "Add {name}" (src/components/item/ItemCard/ItemCard.tsx)
+  await page.getByLabel('Add Test Mango').click()
+  await expect(page.getByLabel('Remove Test Mango')).toBeChecked()
+
+  // And presses the top bar Save (TopBarSaveButton, aria-label "Save")
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expectSaveDone(page)
+
+  // Then: a fresh load shows the item ticked
+  await page.reload()
+  await expect(page.getByLabel('Remove Test Mango')).toBeChecked()
+
+  // And: the vendor list counts 1 item
+  await vendorsPage.navigateTo()
+  await vendorsPage.clickDeleteVendor('Test Shop')
+  await expect(vendorsPage.getDeleteDialog()).toContainText(
+    'will be removed from 1 item',
+  )
+  await vendorsPage.cancelDeleteDialog()
 })
 
 test.describe('vendor item count after item deletion', () => {

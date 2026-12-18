@@ -218,6 +218,7 @@ The location list hooks are in `useLocations.ts`. The item hooks are in `useItem
 | `useDeleteItem` | deletes the global item |
 | `useAddItemToLocation` | stocks an existing item at a location |
 | `useRemoveItemFromLocation` | also deletes the item's logs and cart rows there; the cloud needs `organizer` |
+| `useItemsAtLocation`, `useCartCountsAtLocation`, `useSetLocationItems` (`useLocationItems.ts`) | the location Items tab: the catalog joined with ONE location (the page's, not the active one), cart counts for its confirm, the one-write Save |
 | `useApplyUnitSwitch` | unit switch in one write: item, all stock rows, recipe amounts |
 | `useBulkUpdateItems` | many items, one change, one transaction |
 | `useBulkItemEdit` | the reads and the save of the bulk edit dialog |
@@ -254,10 +255,12 @@ Reference:
 
 | Hook | What it gives; main trap |
 |---|---|
-| `useItemLayout`, `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout` (`.tsx`) | dirty state, save control and save slot of a detail layout |
+| `useItemLayout`, `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout`, `useLocationLayout` (`.tsx`) | dirty state, save control and save slot of a detail layout |
 | `useSaveControlState`, `useRegisterSaveControl` (`useSaveControl.ts`) | the first is for a layout, the second for a form |
 | `useRelationDraft` | unsaved presses of the item Tags, Vendors and Recipes tabs. `reset(sent)` takes out only the ids the Save sent |
-| `useRelationTabSave` | connects such a tab to the item layout |
+| `useRelationTabSave`, `useLayoutTabSave` (`useRelationTabSave.ts`) | connects such a tab to the item layout; the second to any detail layout |
+| `useItemTickDraft` | the draft of a Settings Items tab: Select all, a saved tick a participant may not take off, a per-row add rule, recipe amounts |
+| `useSetTagItems`, `useSetVendorItems` (`useSetCatalogItems.ts`) | the one-write Save of the tag and vendor Items tabs: only the person's own ticks |
 | `useDetailLeaveGuard` | leave guard for tabs, Back and the entity switcher |
 | `useAppNavigation` | `goBack()` with a fallback |
 | `useNavigationTracker` | records page visits; used once, in `__root.tsx` |

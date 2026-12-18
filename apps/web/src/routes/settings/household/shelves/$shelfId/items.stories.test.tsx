@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './items.stories'
 
@@ -22,5 +22,15 @@ describe('ShelfItemsTab stories smoke tests', () => {
   it('SelectionShelfWithItems renders assigned item names', async () => {
     render(<SelectionShelfWithItems />)
     expect(await screen.findByText(/milk/i)).toBeInTheDocument()
+  })
+
+  it('SelectionShelfWithItems shows Select all and a top bar Save that is off until a change', async () => {
+    render(<SelectionShelfWithItems />)
+    expect(await screen.findByLabelText('Select all shown')).toBeInTheDocument()
+    const save = await within(await screen.findByRole('main')).findByRole(
+      'button',
+      { name: 'Save' },
+    )
+    expect(save).toBeDisabled()
   })
 })

@@ -9,6 +9,8 @@ import { seedCloudFixture } from '../helpers/cloudSeed'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import type { Fixture } from '../helpers/fixture'
 import { seedLocalFixture } from '../helpers/localSeed'
+import { AddItemDialog } from '../pages/AddItemDialog'
+import { PantryPage } from '../pages/PantryPage'
 
 // The pantry's "group by recipe" view: one card per recipe, with a stock-health
 // badge summarising the items it needs.
@@ -247,4 +249,26 @@ test.describe('a long recipe name on a 390 px phone', () => {
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390)
   })
+})
+
+// Bug 2026-12-18 (docs/features/pantry/2026-12-18-bug-vendor-recipe-search-create.md):
+// a search that finds nothing on the recipe view offers Create, like the shelf
+// view. The new item shows in the list at once. The list holds only items
+// stocked here AND in this recipe, so the card proves both writes.
+test('user can create an item from the recipe view search', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given: the recipe (Pasta) view, searched for "Flour", which no item has
+  await seedFixture(page, request, baseURL, FIXTURE_CARD)
+  const pantry = new PantryPage(page)
+  await pantry.gotoWithSearch({ groupBy: 'recipe', id: PASTA, q: 'Flour' })
+
+  // When: the user presses Create, then Create in Add Item
+  await pantry.getCreateItemButton().click()
+  await new AddItemDialog(page).createTypedName('Flour')
+
+  // Then: Flour shows in the recipe view
+  await expect(pantry.getItemCard('Flour')).toBeVisible()
 })

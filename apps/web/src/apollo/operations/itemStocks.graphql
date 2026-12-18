@@ -106,6 +106,25 @@ mutation RemoveItemFromLocation($itemId: ID!, $locationId: ID!) {
   removeItemFromLocation(itemId: $itemId, locationId: $locationId)
 }
 
+# The location Items tab's Save (location items tab plan, task W2.2): adds and
+# removes many items at one location in one transaction. The answer is the
+# location's stock rows after the write.
+mutation SetLocationItems($locationId: ID!, $addItemIds: [ID!]!, $removeItemIds: [ID!]!) {
+  setLocationItems(locationId: $locationId, addItemIds: $addItemIds, removeItemIds: $removeItemIds) {
+    id
+    itemId
+    locationId
+    targetQuantity
+    refillThreshold
+    packedQuantity
+    unpackedQuantity
+    dueDate
+    isActive
+    createdAt
+    updatedAt
+  }
+}
+
 # One transactional unit switch — the Item's configuration, every location's
 # converted quantities, and every recipe amount expressed in the old unit. The
 # cloud counterpart of local's `applyUnitSwitchBatch` (db/operations.ts).

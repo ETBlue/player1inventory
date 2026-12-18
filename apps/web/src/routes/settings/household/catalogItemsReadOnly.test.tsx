@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -120,6 +120,8 @@ type Tab = {
   tab: string
   /** Seeds the entity with Milk assigned and returns the tab's path. */
   seed: () => Promise<string>
+  /** The tab saves with a top bar Save and has Select all (plan W3). */
+  draft?: boolean
 }
 
 const tabs: Tab[] = [
@@ -130,6 +132,7 @@ const tabs: Tab[] = [
       await makeItem('Milk', { vendorIds: [vendor.id] })
       return `/settings/household/vendors/${vendor.id}/items`
     },
+    draft: true,
   },
   {
     tab: 'a tag',
@@ -139,6 +142,7 @@ const tabs: Tab[] = [
       await makeItem('Milk', { tagIds: [tag.id] })
       return `/settings/household/tags/${tag.id}/items`
     },
+    draft: true,
   },
   {
     tab: 'a recipe',
@@ -167,7 +171,10 @@ const tabs: Tab[] = [
 ]
 
 describe.each(people)('$who on the catalog Items tabs', (person) => {
-  it.each(tabs)(`${person.who} on the Items tab of $tab`, async ({ seed }) => {
+  it.each(tabs)(`${person.who} on the Items tab of $tab`, async ({
+    seed,
+    draft,
+  }) => {
     // Given Milk is assigned, and Butter does not exist
     const path = await seed()
     person.as()
@@ -178,6 +185,21 @@ describe.each(people)('$who on the catalog Items tabs', (person) => {
     expect(box).toBeChecked()
     if (person.canEdit) expect(box).not.toBeDisabled()
     else expect(box).toBeDisabled()
+
+    // And a tab that saves with the top bar Save shows Save and Select all
+    // to a manager only (location items tab plan, task W3.2)
+    if (draft) {
+      const main = screen.getByRole('main')
+      const save = within(main).queryByRole('button', { name: 'Save' })
+      const selectAll = screen.queryByLabelText('Select all shown')
+      if (person.canEdit) {
+        expect(save).toBeInTheDocument()
+        expect(selectAll).toBeInTheDocument()
+      } else {
+        expect(save).toBeNull()
+        expect(selectAll).toBeNull()
+      }
+    }
 
     // And "Create item" from search follows the household role
     const user = await searchForNewName('Butter')

@@ -428,6 +428,14 @@ toward location coverage. That is what `location-not-stocked-here.spec.ts` and
 `item-stock-pager.spec.ts` is different: it seeds several locations, and its scoping
 mutation did go red.
 
+### `vendors-group.spec.ts`, `recipes-group.spec.ts`: search Create (2026-12-18)
+
+One more test in each, in `local` and `cloud`: *user can create an item from the vendor
+(recipe) view search*. It opens the view with `?q=` set to a name no item has, presses
+Create, then `AddItemDialog.createTypedName`, and expects the new card in the list. The list
+holds only items stocked at the active location AND in this vendor or recipe, so the card
+proves both writes. Bug doc: `docs/features/pantry/2026-12-18-bug-vendor-recipe-search-create.md`.
+
 ### `shelves.spec.ts` — no bottom bar on a page with a Back button (2026-12-05)
 
 One more test, in `local` and `cloud` (design

@@ -111,7 +111,7 @@ Global `Item`s are **not** touched — an item stocked only in the deleted locat
 
 **Active location** (`src/hooks/useActiveLocation.tsx`): a React Context exposing `{ activeLocationId, setActiveLocationId, activeLocation }`, persisted in localStorage under the per-mode key `active-location-id:<mode>`, falling back, when the stored id names none of the loaded ones, to the `isDefault` location in local mode and to the first location in cloud mode. `ActiveLocationProvider` is mounted in `__root.tsx`. It also bootstraps the location's shopping carts (`bootstrapCarts`) whenever the active id changes. See `src/hooks/CLAUDE.md` for the full list of hooks that thread it.
 
-**Route**: `src/routes/settings/household/locations.tsx` (layout) + `src/routes/settings/household/locations/index.tsx` (list) + `src/routes/settings/household/locations/$id.tsx` (the page of one location: the name in both modes, the people in cloud, below). **Two header rows** (`ListHeaderRows`, since 2026-12-07, owner request: "the same as the 2nd row in item list pages"), the same at every width: row 1 is the back button (mobile only, `lg:hidden`, because on desktop the household sidebar has Back), the title (`flex-1`) and an **Add** button opening `AddNameDialog`; row 2 is **Sort by** in `<Toolbar variant="row2">` (no background, no line). Then the header's 1px line. Until 2026-12-07 Sort by sat in row 1 next to Add, and a Rename button on each row opened `AddNameDialog` with a Save label. Tests: `index.test.tsx` (*user sees Sort by in the second row*, read through `data-toolbar-row`). Linked from the household sidebar (`src/components/global/Sidebar/HouseholdSidebar.tsx`) and the mobile `/settings` accordion (`src/routes/settings/index.tsx`), both with the `MapPin` icon and `settings.locations.label`/`.description`.
+**Route**: `src/routes/settings/household/locations.tsx` (layout) + `src/routes/settings/household/locations/index.tsx` (list) + `src/routes/settings/household/locations/$id.tsx` (the layout of the page of one location: Back, the title switcher, the Save slot, the leave guard; `useLocationLayout`) + `$id/index.tsx` (its Info tab: the name in both modes, the people in cloud, below) + `$id/items.tsx` (its Items tab, since PR W2, below). Since PR W1 of the location items tab plan; the URL did not change. **Two header rows** (`ListHeaderRows`, since 2026-12-07, owner request: "the same as the 2nd row in item list pages"), the same at every width: row 1 is the back button (mobile only, `lg:hidden`, because on desktop the household sidebar has Back), the title (`flex-1`) and an **Add** button opening `AddNameDialog`; row 2 is **Sort by** in `<Toolbar variant="row2">` (no background, no line). Then the header's 1px line. Until 2026-12-07 Sort by sat in row 1 next to Add, and a Rename button on each row opened `AddNameDialog` with a Save label. Tests: `index.test.tsx` (*user sees Sort by in the second row*, read through `data-toolbar-row`). Linked from the household sidebar (`src/components/global/Sidebar/HouseholdSidebar.tsx`) and the mobile `/settings` accordion (`src/routes/settings/index.tsx`), both with the `MapPin` icon and `settings.locations.label`/`.description`.
 
 **Components**:
 - `src/components/location/LocationList/LocationList.tsx` — the reorderable list. One `Card` per location: drag handle (or `Lock` for the local default) · `MapPin` + name + a "Default" hint · delete (trash, absent for the local default). A row without Delete (the local default, or a cloud row a household `member` sees) has a spacer of the button's size, `h-8 w-8`, so every card is 40 px tall (issue #541; until then the spacer was `w-9` with no height and the default card was 25.5 px). Tested in `LocationList.stories.test.tsx` (the classes) and `e2e/tests/settings/locations.spec.ts` (the real heights at 390 px). The rename pencil and the `onRename` / `canRename` props were removed on 2026-12-07. A cloud row is never the default, so every cloud row has a drag handle and a delete button (stories `CloudLocations` and `CloudLastLocation`). Drag-reorder via `@dnd-kit` with `PointerSensor`/`TouchSensor`/`KeyboardSensor`, mirroring `ShelfList`; keyboard instructions live in an `sr-only` paragraph (`settings.locations.dragInstructions`). Names render **as stored** — no `capitalize`, in the row label or the drag overlay. Location names are user-specified and may carry intentional casing ("iHerb pantry", "my Garage"), so they follow the vendor-name exception in the root `CLAUDE.md` "Name Display Convention" rather than the item/tag/recipe title-case rule. This matches `LocationSwitcher`, so the same location reads identically in the sidebar and here.
@@ -132,7 +132,7 @@ the top bar*.
 
 | Part | What |
 |---|---|
-| top bar | Back (`settings.locations.people.back`), the stored name as the `h1` (no `capitalize`), and **Save** (`TopBarSaveButton` with no slot, `components/shared/`). Since 2026-12-10 the name is an `EntitySwitcher` (`kind="location"`, see *The title switcher* below) |
+| top bar | Back (`settings.locations.people.back`), the stored name as the `h1` (no `capitalize`), and **Save** (`TopBarSaveButton`, `components/shared/`; the Info tab portals it into the layout's `saveSlot`). Since 2026-12-10 the name is an `EntitySwitcher` (`kind="location"`, see *The title switcher* below) |
 | the field | `LocationNameField` (`components/location/LocationNameField`), the first block of the page: label `common.nameLabel`, placeholder `settings.locations.namePlaceholder`. It is the only input of its `<form>`, so Enter saves |
 | Save off | while the TRIMMED name equals the stored name, while the field is empty (it shows `validation.required` under it, named by `aria-describedby`), and while a save runs (a spinner) |
 | Save | `useUpdateLocation().mutateAsync({ id, updates: { name: trimmed } })`. Then the page stays. The heading shows the new name at once (`savedName`, kept until the list read again holds it). A failure: `showSaveError` (the usual toast; none offline), and the field keeps what was typed |
@@ -140,7 +140,7 @@ the top bar*.
 | who gets the field and Save | cloud: `isOrganizerAt(id)` (the server asks `organizer`), and not on the no-access screen. Everyone else sees the name field READ ONLY (`LocationNameField readOnly`) and no Save, since 2026-12-09 (design guide *Read only, never hidden*; the name was in the heading only before). The no-access screen shows no field (`showFields`). Local: every location, the default "My Home" too |
 | local mode | `LocalLocationPage`: the same frame with no people, no Leave, no danger zone. An id no location has redirects to the list. Until 2026-12-07 every local URL redirected to the list (decision T41) |
 
-Both modes share one frame, `LocationPageFrame` in `$id.tsx`. The local and the cloud
+Both modes share the layout (`$id.tsx`) and one block of fields, `LocationInfoFields` in `$id/index.tsx`. The title shows the name just saved at once through the layout's `savedName`. The local and the cloud
 `updateLocation` trim the name too, so in local mode the page's own trim cannot be told
 apart by a test (measured); the cloud test reads the variables the page sends.
 
@@ -148,11 +148,11 @@ Removed on 2026-12-07: the Rename pencil in this page's top bar and on each list
 two rename `AddNameDialog`s, and the keys `settings.locations.renameTitle` and
 `settings.locations.renameLabel`. `AddNameDialog` stays for **Add**.
 
-Tests: `$id.test.tsx` (local: Save off until a change, the trimmed save, Enter, an empty
+Tests: `$id/index.test.tsx` (local: Save off until a change, the trimmed save, Enter, an empty
 name, the default location, a failed write, Back with and without a change, an unknown
-id), `$id.cloud.test.tsx` (*the name*: an organizer saves the trimmed name, an empty name
+id), `$id/index.cloud.test.tsx` (*the name*: an organizer saves the trimmed name, an empty name
 sends nothing, a refused rename keeps the field, an owner with no role gets no field and no
-Save; and a participant gets neither), `$id.stories.test.tsx` (`OrganizerView` has the
+Save; and a participant gets neither), `$id/index.stories.test.tsx` (`OrganizerView` has the
 field, `ParticipantView` not), `index.stories.test.tsx` (`LocalLocationPage`),
 `components/location/LocationNameField/` (stories and smoke tests). E2E:
 `e2e/tests/settings/locations.spec.ts` (*user can rename a location*, both modes) and the
@@ -160,7 +160,7 @@ local scans in `a11y.spec.ts` (light with Save on, dark with the field error).
 
 ### The people page of one location (cloud, households H5c task H.5)
 
-`/settings/household/locations/$id` (`$id.tsx`). Plan:
+`/settings/household/locations/$id` (`$id.tsx` layout, `$id/index.tsx` Info tab). Plan:
 `docs/global/permissions/2026-11-19-households-plan-h5c.md`, Task H.5. Server fields:
 `locationPeople`, `setLocationRole`, `removeLocationRole`, `leaveLocation` in
 `apps/server/src/schema/location.graphql`. Hooks: `hooks/useLocationPeople.ts`
@@ -215,7 +215,7 @@ H6 task J.7).
   location, its carts, people, roles, logs and the catalog stay. A refused remove keeps the
   dialog open with `common.deleteFailed` inside it. The hook (`useRemoveAllLocationItems`)
   reads every active list again and marks no lost location. Tested in
-  `$id.cloud.test.tsx` (*Remove all items*) and the component's own test.
+  `$id/index.cloud.test.tsx` (*Remove all items*) and the component's own test.
 - **States**: the people loading → `LoadingSpinner`; `errorCode === 'FORBIDDEN'` → no access
   (the CODE, not `isError`: after a leave, or a live event after someone else removed the
   caller, Apollo keeps the old rows next to the error; pinned by "user who loses their role
@@ -230,10 +230,10 @@ H6 task J.7).
   owner with No access sees names and roles, never stock, carts or logs.
 - **Names render in the server's order** (organizers first, then by name, decision T39).
   The page does not sort again.
-- Tests: `$id.cloud.test.tsx` (the real route tree, real Apollo hooks and the REAL
+- Tests: `$id/index.cloud.test.tsx` (the real route tree, real Apollo hooks and the REAL
   `usePermissions`, through `MockedProvider` with a spy link that records every operation;
   every fixture holds two organizers, a participant, a viewer and a location the caller has
-  no role on), `$id.test.tsx` (local mode: the name page), `components/location/LocationPeopleList/` and
+  no role on), `$id/index.test.tsx` (local mode: the name page), `components/location/LocationPeopleList/` and
   `components/location/AddLocationPersonDialog/` unit tests. Stories: `OwnerView`,
   `OrganizerView`, `ParticipantView`, `NoOrganizer`, `NobodyToAdd`. **Axe scans and E2E**:
   `e2e/tests/location-people.spec.ts` (cloud, households H5c task H.8), because
@@ -249,9 +249,35 @@ in the same `updateLocation`, only when it changed (`updates.description`; blank
 person who cannot rename the location sees it read only, with
 `common.descriptionReadOnly`, the empty description too (since 2026-12-09; before, only when
 there was one). The Locations list shows it as a muted line under the name (and in
-the drag overlay). Tests: `$id.test.tsx` (*description (local mode)*), `$id.cloud.test.tsx`
+the drag overlay). Tests: `$id/index.test.tsx` (*description (local mode)*), `$id/index.cloud.test.tsx`
 (*description (cloud)*: the organizer sends it with the name, a rename alone sends none, a
-participant reads it), `$id.stories.test.tsx` (`ParticipantView`).
+participant reads it), `$id/index.stories.test.tsx` (`ParticipantView`).
+
+### The Items tab (location items tab plan, PR W2)
+
+`$id/items.tsx`, the second tab of the location page (row 2: Info · Items). Every item of
+the household; a tick means "stocked at THIS location". Design:
+`docs/features/locations/2026-12-18-location-items-tab-design.md`, sections 3 to 5. What a
+role sees: design guide `patterns/permissions.mdx`, *Who may do what*.
+
+- **Read the location of the page, never the active one.** Data: `useItemsAtLocation(id)`
+  (`hooks/useLocationItems.ts`); a tick is `isStockedHere`.
+- Ticks are a draft (`useItemTickDraft`). Save is in the layout's slot (`useLayoutTabSave`
+  with `useLocationLayout()`), so the layout's leave guard counts the draft.
+- **Save writes once:** `useSetLocationItems` (local `setLocationItems` in one Dexie
+  transaction; cloud the `setLocationItems` mutation). Never a loop of single writes.
+- **A removal asks first** (`RemoveLocationItemsDialog`). `save()` then answers only when the
+  confirm closes, so the unsaved dialog's Save waits for it. The cart counts use the same
+  location filter as the delete (`parseCartId`).
+- **The groups follow the SAVED list**, not the draft, so a row does not jump under the finger.
+- No role at the location: the layout shows no tabs row, and `/items` redirects to Info.
+- Create opens `NewItemDialog` with `catalogOnly: true`; the new item enters the draft ticked.
+
+Tests: `$id/items.test.tsx` (local: tick and Save, the confirm, Cancel, Select all, the
+leave dialog), `$id/items.roles.test.tsx` (participant, viewer, no role, organizer),
+`$id/items.stories.test.tsx`, `components/location/RemoveLocationItemsDialog/`. E2E:
+`e2e/tests/settings/locations.spec.ts` (*location Items tab*, local and cloud) and three scans
+in `a11y.spec.ts`.
 
 ### The title switcher (since 2026-12-10)
 
@@ -265,9 +291,9 @@ Switcher*.
 | names | as stored (`normal-case`). The current row shows the page's own name (`savedName` after a save) |
 | plain title | while the name is not known, and when the location is not one of the rows (the no-access screen) |
 | a pick | `useDetailLeaveGuard().switchTo`: with an unsaved name or description the **Unsaved changes** dialog asks first; the switch replaces the history entry, so Back still goes to the list |
-| state | `LocationPeopleRoute` keys `LocalLocationPage` and `LocationPeoplePage` by the id, so the typed name, the saved name and the people's pending state start clean on the next location |
+| state | the layout keys `LocationLayoutProvider` by the id, so the typed name, the saved name and the people's pending state start clean on the next location |
 
 Tests: `titleSwitcher.test.tsx` (local: order, the check mark, the switch and Back, the
-unsaved dialog and the clean field), `$id.cloud.test.tsx` (*title switcher*: an owner with
+unsaved dialog and the clean field), `$id/index.cloud.test.tsx` (*title switcher*: an owner with
 No access sees every location, a member only theirs, the no-access screen has no switcher).
 E2E: `e2e/tests/entity-switcher.spec.ts` (local and cloud, with axe scans light and dark).

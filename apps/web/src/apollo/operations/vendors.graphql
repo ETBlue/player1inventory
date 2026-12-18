@@ -51,3 +51,12 @@ mutation UpdateVendor($id: ID!, $name: String, $names: [LocalizedNameInput!], $d
 mutation DeleteVendor($id: ID!) {
   deleteVendor(id: $id)
 }
+
+# The vendor Items tab's Save (location items tab plan, task W3.1): the same
+# as `SetTagItems`, for a vendor.
+mutation SetVendorItems($vendorId: ID!, $addItemIds: [ID!]!, $removeItemIds: [ID!]!) {
+  setVendorItems(vendorId: $vendorId, addItemIds: $addItemIds, removeItemIds: $removeItemIds) {
+    id
+    vendorIds
+  }
+}

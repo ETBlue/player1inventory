@@ -83,6 +83,9 @@ import {
   reorderShelves,
   seedDefaultData,
   setItemRecipesBatch,
+  setLocationItems,
+  setTagItems,
+  setVendorItems,
   updateCartItem,
   updateItem,
   updateLocation,
@@ -5070,5 +5073,194 @@ describe('bulkUpdateItemsBatch', () => {
     // Then nothing committed: no stock change and no log row
     expect(await snapshot()).toEqual(before)
     expect(await db.inventoryLogs.count()).toBe(0)
+  })
+})
+
+describe('setLocationItems (location items tab, task W2.1)', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.inventoryLogs.clear()
+    await db.cartItems.clear()
+    await db.shoppingCarts.clear()
+    await db.locations.clear()
+  })
+
+  // Beans: stocked at the cabin only, with a target to copy. Rice: stocked
+  // at home AND at the cabin, with a log and a cart row at each. Salt: in
+  // the catalog, stocked nowhere.
+  async function seed() {
+    const cabin = await createLocation('Cabin')
+    const beans = await createItem(
+      { name: 'Beans', tagIds: [], targetQuantity: 4, refillThreshold: 1 },
+      cabin.id,
+    )
+    const rice = await createItem({ name: 'Rice', tagIds: [] })
+    await addItemToLocation(rice.id, cabin.id)
+    for (const locationId of [DEFAULT_LOCATION_ID, cabin.id]) {
+      await addInventoryLog({
+        itemId: rice.id,
+        locationId,
+        delta: 2,
+        quantity: 2,
+        occurredAt: new Date(),
+      })
+      await db.shoppingCarts.put({ id: cartIdFor(locationId, null) })
+      await addToCart(cartIdFor(locationId, null), rice.id, 1)
+    }
+    const salt = await createItem({ name: 'Salt', tagIds: [] })
+    await db.itemStocks.where('itemId').equals(salt.id).delete()
+    return { cabin, beans, rice, salt }
+  }
+
+  it('user can stock some items and remove another at one location in one save', async () => {
+    // Given Beans stocked only at the cabin, Rice at home and the cabin
+    const { cabin, beans, rice, salt } = await seed()
+
+    // When the user saves Beans and Salt added and Rice removed at home
+    await setLocationItems(DEFAULT_LOCATION_ID, [beans.id, salt.id], [rice.id])
+
+    // Then Beans and Salt are stocked at home with 0 on hand, Beans with
+    // the target copied from the cabin
+    const beansHome = await getItemStock(beans.id, DEFAULT_LOCATION_ID)
+    expect(beansHome?.packedQuantity).toBe(0)
+    expect(beansHome?.targetQuantity).toBe(4)
+    expect(await getItemStock(salt.id, DEFAULT_LOCATION_ID)).toBeDefined()
+    // And Rice is gone from home with its log and its cart row there
+    expect(await getItemStock(rice.id, DEFAULT_LOCATION_ID)).toBeUndefined()
+    expect(await getItemLogs(rice.id, DEFAULT_LOCATION_ID)).toHaveLength(0)
+    expect(
+      await getCartItems(cartIdFor(DEFAULT_LOCATION_ID, null)),
+    ).toHaveLength(0)
+    // But Rice at the cabin keeps its stock, log and cart row
+    expect(await getItemStock(rice.id, cabin.id)).toBeDefined()
+    expect(await getItemLogs(rice.id, cabin.id)).toHaveLength(1)
+    expect(await getCartItems(cartIdFor(cabin.id, null))).toHaveLength(1)
+  })
+
+  it('a failed write in the middle leaves nothing written', async () => {
+    // Given Beans to add and Rice to remove at home
+    const { beans, rice } = await seed()
+    const spy = vi.spyOn(db.cartItems, 'bulkDelete').mockImplementation((() => {
+      throw new Error('cart write failed')
+    }) as unknown as typeof db.cartItems.bulkDelete)
+
+    // When the cart delete fails after the add and the stock delete ran
+    await expect(
+      setLocationItems(DEFAULT_LOCATION_ID, [beans.id], [rice.id]),
+    ).rejects.toThrow('cart write failed')
+    spy.mockRestore()
+
+    // Then nothing was written: Beans is not stocked at home, Rice still is,
+    // with its log
+    expect(await getItemStock(beans.id, DEFAULT_LOCATION_ID)).toBeUndefined()
+    expect(await getItemStock(rice.id, DEFAULT_LOCATION_ID)).toBeDefined()
+    expect(await getItemLogs(rice.id, DEFAULT_LOCATION_ID)).toHaveLength(1)
+  })
+
+  it('refuses an id in both lists before it writes anything', async () => {
+    const { beans } = await seed()
+    await expect(
+      setLocationItems(DEFAULT_LOCATION_ID, [beans.id], [beans.id]),
+    ).rejects.toThrow('DUPLICATE_ID')
+    expect(await getItemStock(beans.id, DEFAULT_LOCATION_ID)).toBeUndefined()
+  })
+})
+
+describe('setTagItems and setVendorItems (location items tab, task W3.1)', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+  })
+
+  // Milk has the tag and the vendor, with one more of each. Bread has
+  // neither. Both have another tag and vendor that must stay.
+  async function seed() {
+    const milk = await createItem({
+      name: 'Milk',
+      tagIds: ['tag-dairy', 'tag-other'],
+      vendorIds: ['vendor-costco', 'vendor-other'],
+    })
+    const bread = await createItem({
+      name: 'Bread',
+      tagIds: ['tag-other'],
+      vendorIds: ['vendor-other'],
+    })
+    return { milk, bread }
+  }
+
+  it('user can give a tag to one item and take it from another in one save', async () => {
+    // Given Milk with the tag and Bread without it
+    const { milk, bread } = await seed()
+
+    // When the user saves Bread added and Milk removed
+    await setTagItems('tag-dairy', [bread.id], [milk.id])
+
+    // Then Bread has the tag, Milk does not, and their other tags stay
+    expect((await db.items.get(bread.id))?.tagIds).toEqual([
+      'tag-other',
+      'tag-dairy',
+    ])
+    expect((await db.items.get(milk.id))?.tagIds).toEqual(['tag-other'])
+  })
+
+  it('user can give a vendor to one item and take it from another in one save', async () => {
+    const { milk, bread } = await seed()
+
+    await setVendorItems('vendor-costco', [bread.id], [milk.id])
+
+    expect((await db.items.get(bread.id))?.vendorIds).toEqual([
+      'vendor-other',
+      'vendor-costco',
+    ])
+    expect((await db.items.get(milk.id))?.vendorIds).toEqual(['vendor-other'])
+    // And the tags are not touched
+    expect((await db.items.get(milk.id))?.tagIds).toContain('tag-dairy')
+  })
+
+  it('skips an item already in the asked state and an id no item holds', async () => {
+    // Given Milk already has the tag
+    const { milk } = await seed()
+    const before = (await db.items.get(milk.id))?.updatedAt
+
+    // When the save adds Milk again and removes an item deleted elsewhere
+    await setTagItems('tag-dairy', [milk.id], ['item-gone'])
+
+    // Then Milk keeps one copy of the tag and is not written
+    const after = await db.items.get(milk.id)
+    expect(after?.tagIds).toEqual(['tag-dairy', 'tag-other'])
+    expect(after?.updatedAt).toEqual(before)
+  })
+
+  it('a failed write in the middle leaves nothing written', async () => {
+    // Given Bread to add and Milk to remove
+    const { milk, bread } = await seed()
+    const real = db.items.update.bind(db.items)
+    let calls = 0
+    const spy = vi.spyOn(db.items, 'update').mockImplementation(((
+      ...args: Parameters<typeof db.items.update>
+    ) => {
+      calls += 1
+      if (calls === 2) throw new Error('item write failed')
+      return real(...args)
+    }) as typeof db.items.update)
+
+    // When the second item write fails
+    await expect(
+      setTagItems('tag-dairy', [bread.id], [milk.id]),
+    ).rejects.toThrow('item write failed')
+    spy.mockRestore()
+
+    // Then the first write was rolled back too
+    expect((await db.items.get(bread.id))?.tagIds).toEqual(['tag-other'])
+    expect((await db.items.get(milk.id))?.tagIds).toContain('tag-dairy')
+  })
+
+  it('refuses an id in both lists before it writes anything', async () => {
+    const { milk } = await seed()
+    await expect(
+      setVendorItems('vendor-costco', [milk.id], [milk.id]),
+    ).rejects.toThrow('DUPLICATE_ID')
+    expect((await db.items.get(milk.id))?.vendorIds).toContain('vendor-costco')
   })
 })

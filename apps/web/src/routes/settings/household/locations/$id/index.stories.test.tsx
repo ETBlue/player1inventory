@@ -2,7 +2,7 @@ import { composeStories } from '@storybook/react'
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cloudRoleStorySetup } from '@/test/cloudRoleStory'
-import * as stories from './$id.stories'
+import * as stories from './index.stories'
 
 // The real generated hooks and Apollo React hooks, so the stories'
 // `MockedProvider` takes effect. `setup.ts` stubs both for every other test.

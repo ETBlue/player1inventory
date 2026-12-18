@@ -7,12 +7,12 @@ export interface TopBarSaveButtonProps {
   /**
    * Where the button goes.
    *
-   * - Left out: the button renders in place, inside the top bar the page
-   *   draws itself (the location page,
-   *   `routes/settings/household/locations/$id.tsx`).
-   * - An element: the button is portalled into it. The item page's tabs use
-   *   this, because the top bar belongs to the layout, not to the tab
-   *   (`useRelationTabSave().saveSlot`).
+   * - Left out: the button renders in place, inside a top bar the page
+   *   draws itself.
+   * - An element: the button is portalled into it. The item page's tabs and
+   *   the location page's Info tab use this, because the top bar belongs to
+   *   the layout, not to the tab (`useRelationTabSave().saveSlot`,
+   *   `useLocationLayout().saveSlot`).
    * - `null`: nothing renders (read only, or the top bar has not mounted yet).
    */
   saveSlot?: HTMLElement | null

@@ -94,7 +94,7 @@ Local mode has no roles, so none of this applies there. Every check reads `usePe
 
 | Page | What a member does not get | What says why |
 | --- | --- | --- |
-| Pantry list, shelf view, cart page (`ItemListToolbar` search) | `Create item` from search, and Enter does not create | a line under the search row, `items.createReadOnly` ("Only a household owner or manager can create a new item."), passed as `createReadOnlyNote` |
+| Pantry list, shelf, vendor and recipe views, cart page (`ItemListToolbar` search) | `Create item` from search, and Enter does not create | a line under the search row, `items.createReadOnly` ("Only a household owner or manager can create a new item."), passed as `createReadOnlyNote` |
 | Pantry Add dialog (`NewItemDialog`) | the `Create "<name>"` option and button, and the Item info, Stock Settings and Tags sections (since template fill form task F.9) | the same text, under the list of matches |
 | The search tail on all five surfaces | the group action (Apply vendor, Add to recipe, Add to shelf) | `items.searchTail.catalogReadOnly` on the row ("Only an owner or manager can add it to this list.") |
 | Cooking (`CookingControlBar` search) | `Create` from search, and Enter does not create | `cookingControlBar.createReadOnly` ("Only a household owner or manager can create a new recipe.") under the search row |
@@ -113,6 +113,7 @@ The search notes show with the same trigger as the button they replace: a search
 | Cart page (`/shopping/$vendorId`) | Cancel and Done; the checkboxes and amount buttons are DISABLED, not hidden, so they still show what is in the cart and how much; `Create item` and `Add to {location}` from search | the rows, the amounts, a catalog group action such as Apply vendor for a household manager, the "not stocked here" rows with no action |
 | Cooking | Cancel and Done (the cook button, H5 decision O10); the recipe and item checkboxes are disabled | the list, the stock status, Create recipe for a household manager |
 | Item Stock tab | see `items/CLAUDE.md` | |
+| Settings › Locations › a location › Items (location items tab plan PR W2) | the role at THAT location (`roleAt(id)`), not the active one. A viewer: every tick disabled, no Select all, no Create, no Save. A participant: a saved tick is on and disabled (only an `organizer` may remove), with `settings.locations.items.participantNote`. No role (an owner or manager with "No access"): no Items tab, and `/items` redirects to the Info tab | the ticks still show what is stocked; the viewer note `settings.locations.items.viewerNote`. Rule: design guide `patterns/permissions.mdx`, *Who may do what*. Tests: `$id/items.roles.test.tsx`, E2E `settings/locations.spec.ts` (cloud) |
 
 The cart page, the cooking page and the empty pantry say why: `common.locationViewOnly` ("You can view {location}, but not change it."). On the pantry list and shelf view the same text shows under the search row where Create would have been. The `LocationSwitcher` badge "View only" (task F.4) is on every one of these pages too.
 

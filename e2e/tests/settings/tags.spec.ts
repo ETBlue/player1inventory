@@ -328,16 +328,22 @@ test('user can assign and unassign an item on Items tab', async ({
   // Then: "Eggs" shows as unassigned (Add checkbox visible)
   await expect(detail.getItemCheckbox('Eggs')).toBeVisible()
 
-  // When: user checks the "Eggs" checkbox (assigns it)
+  // When: user checks the "Eggs" checkbox and presses Save
   await detail.toggleItem('Eggs')
+  await expect(detail.getAssignedItemCheckbox('Eggs')).toBeVisible()
+  await detail.saveItems()
 
-  // Then: "Eggs" shows as assigned (Remove checkbox visible)
+  // Then: a fresh load shows "Eggs" assigned (the Save wrote it)
+  await page.reload()
   await expect(detail.getAssignedItemCheckbox('Eggs')).toBeVisible()
 
-  // When: user unchecks the "Eggs" checkbox (unassigns it)
+  // When: user unchecks the "Eggs" checkbox and presses Save
   await detail.toggleItem('Eggs')
+  await expect(detail.getItemCheckbox('Eggs')).toBeVisible()
+  await detail.saveItems()
 
-  // Then: "Eggs" shows as unassigned again
+  // Then: a fresh load shows "Eggs" unassigned again
+  await page.reload()
   await expect(detail.getItemCheckbox('Eggs')).toBeVisible()
 })
 
@@ -770,9 +776,10 @@ test.describe('tag item count after tag assignment', () => {
     await page.waitForURL(`**/settings/household/tags/${tagId}/items`)
     await expect(detail.getItemCheckbox('Test Apple')).toBeVisible()
 
-    // Assign the item
+    // Assign the item: tick it, then the top bar Save writes it
     await detail.toggleItem('Test Apple')
     await expect(detail.getAssignedItemCheckbox('Test Apple')).toBeVisible()
+    await detail.saveItems()
 
     // Navigate back via the "Go back" button (SPA navigation — preserves TanStack Query cache)
     // "Go back" from items tab: isSamePage()/navigation history logic means it skips the
@@ -783,7 +790,8 @@ test.describe('tag item count after tag assignment', () => {
     await page.waitForURL(/\/settings\/household\/tags$/)
 
     // Then: the tags list page must show the updated count for "Fresh"
-    // The cached count query must have been invalidated by useUpdateItem's onSuccess
+    // The cached count query must have been invalidated by the Save
+    // (useSetTagItems)
     // (without the fix, count stays at 0 because queryClient.invalidateQueries is missing)
     // Click delete to read the count from the dialog description
     await tagsPage.clickDeleteTag('Fresh')

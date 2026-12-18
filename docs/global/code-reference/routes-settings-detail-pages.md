@@ -190,7 +190,17 @@ Three rules, all four tabs alike
    "optional, unchecked" in cooking, so without the `|| 1` an ingredient
    carrying a 0 would silently do nothing. Redundant for the new default, but
    still load-bearing for a 0 from any other source. The `|| 1` matches the
-   sibling `handleToggle` path, which already had it.
+   tick path: since location items tab plan PR W4 a newly ticked row shows
+   and sends `consumeAmount || 1` too (`amountOf` in `recipes/$id/items.tsx`).
+
+**Every Items tab saves with the top bar Save** (location items tab plan PRs W3
+and W4). A tick, and on the recipe tab an amount, changes only a
+`useItemTickDraft` draft; `useLayoutTabSave` connects the tab to its layout's
+save slot and leave guard. The tag and vendor tabs send the person's own ticks
+(`setTagItems`, `setVendorItems`). The recipe and shelf tabs send ONE
+`updateRecipe` / `updateShelf` with the whole list, built from the saved list of
+the latest render plus the draft (`draft.shown`, no repeated id). Create from
+search still writes at once on every tab, outside the draft.
 
 **The select-existing asymmetry stays closed.** Until the tags/vendors/recipes tabs
 went inline they mounted `NewItemDialog`, whose *select-existing* path stocks the
@@ -242,7 +252,7 @@ line `DescriptionLine` (`components/CLAUDE.md`).
   field*.
 - Ctrl+Enter or ⌘+Enter in the field runs the page's Save: design guide `patterns/forms.mdx`,
   *Enter submits the form*. Tests: `catalogDescriptions.test.tsx`,
-  `locations/$id.test.tsx`.
+  `locations/$id/index.test.tsx`.
 - **List lines** (D7): where they show is in the design guide, `patterns/forms.mdx`, *A description
   field*. In code: the location row and its drag overlay, `VendorCard`, `RecipeCard`,
   `SortableShelfRow`, the tag type heading in Settings › Tags (tags are badges and show none), and
@@ -253,7 +263,7 @@ line `DescriptionLine` (`components/CLAUDE.md`).
 - **The tag type edit dialog:** its form puts Save in the dialog footer through `footerSlot`
   (since #573). The button places: design guide `components/dialog.mdx`, *Where the buttons go*.
 - Tests: `catalogDescriptions.test.tsx` (4 pages), `catalogDetailReadOnly.test.tsx` (member),
-  `descriptionLines.test.tsx` (the lists), `locations/$id.test.tsx` and `$id.cloud.test.tsx`,
+  `descriptionLines.test.tsx` (the lists), `locations/$id/index.test.tsx` and `index.cloud.test.tsx`,
   `HouseholdNameCard.test.tsx`, `TagTypeInfoForm.test.tsx`. E2E: `e2e/tests/descriptions.spec.ts`
   (local and cloud, with axe scans light and dark at 390×844).
 
