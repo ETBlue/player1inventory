@@ -185,10 +185,12 @@ describe('cartItemFake refuses an unknown where key', () => {
     ).toThrow(/'cart\.householdId'/)
   })
 
-  // `itemId`, not `cartId`: households H3b task B.2 made `cartId` accept
-  // `{ in }` (deleteVendor), so it is no longer a plain-equality key.
-  it('refuses an operator object on a plain-equality key', () => {
-    expect(() => filterCartItems([cartRow], { itemId: { in: ['item-1'] } }, carts)).toThrow(
+  // No plain-equality key is left: households H3b task B.2 made `cartId`
+  // accept `{ in }` (deleteVendor), and location Items tab plan PR L1 made
+  // `itemId` accept it (setLocationItems). So this checks an operator an
+  // `in` key does not model.
+  it('refuses an operator object it does not model', () => {
+    expect(() => filterCartItems([cartRow], { itemId: { not: 'item-1' } }, carts)).toThrow(
       UnsupportedWhereFilterError,
     )
   })
@@ -346,7 +348,9 @@ describe('inventoryLogFake refuses an unknown where key', () => {
   it('refuses an operator object on a plain-equality key', async () => {
     const fake = logFakeWithOneRow()
     await expect(
-      fake.client.findMany({ where: { itemId: { in: ['item-1'] } } }),
+      // `userId`, not `itemId`: location Items tab plan PR L1 made `itemId`
+      // accept `{ in }` (setLocationItems).
+      fake.client.findMany({ where: { userId: { in: ['user-1'] } } }),
     ).rejects.toThrow(UnsupportedWhereFilterError)
   })
 

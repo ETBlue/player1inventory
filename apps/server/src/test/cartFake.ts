@@ -187,7 +187,8 @@ const CART_WHERE: WhereSpec = { id: 'in', locationId: 'in' }
 const CART_ITEM_WHERE: WhereSpec = {
   id: 'in',
   cartId: 'in',
-  itemId: 'equals',
+  // `{ in: [...] }` since `setLocationItems` (location Items tab plan PR L1).
+  itemId: 'in',
   quantity: 'number',
   cart: { nested: { locationId: 'in' } },
 }
