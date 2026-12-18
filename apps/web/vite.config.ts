@@ -19,6 +19,11 @@ export default defineConfig({
       devOptions: { enabled: false },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // The app is one main JS file. It must be precached, or the app does
+        // not open offline, and a file over this limit fails the build. The
+        // default is 2 MiB; the main file passed it in Dec 2026 (~2.1 MB).
+        // If it nears 3 MiB, split the code (lazy routes) before raising this.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Must match apps/web/public/_redirects (/* /index.html 200) so a deep
         // link behaves the same offline as online.
         navigateFallback: '/index.html',
