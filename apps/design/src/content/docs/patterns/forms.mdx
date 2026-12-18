@@ -58,9 +58,10 @@ Nothing typed during a save is lost, or marked as saved when it was not.
   and the page tabs still work.
 - **Only forms with a Save button lock.** A list that saves on each press has no
   Save, and no lock.
-- **A tick list with a Save locks too.** The location Items tab: the ticks and
-  "Select all shown" are off while its Save runs. (The tag, vendor, recipe and
-  shelf Items tabs still save on each tick until plan PRs W3 and W4.)
+- **A tick list with a Save locks too.** The location, tag and vendor Items
+  tabs: the ticks, "Select all shown" and Create from search are off while
+  their Save runs. (The recipe and shelf Items tabs still save on each tick
+  until plan PR W4.)
 - **The unsaved changes dialog is inside the page's lock.** Its Save, Discard
   and Cancel lock too ([The unsaved changes dialog](#the-unsaved-changes-dialog)).
 - **The lock starts on the press, never on `mutation.isPending`.** `isPending`
@@ -207,6 +208,7 @@ renamed a location in a dialog.)
 | Settings › Locations › a location | the location name and description (organizer only; every location in local mode). Anyone else sees both read only | stays |
 | Settings › Tags, Vendors, Recipes, Shelves › Info tab | the name (a tag also its type and parent) | stays |
 | Settings › Locations › a location › Items | the ticked items (stocked at that location). A removal asks first: a confirm lists each item with its amount at the location and "in a cart" | stays |
+| Settings › Tags, Vendors › a tag or vendor › Items | the ticked items (the items that have that tag or vendor). No confirm: a removal takes only the link, and the item stays. A household member sees the ticks read only, with no Save | stays |
 
 The settings Info pages of a tag, vendor, recipe and shelf moved to this pattern on
 2026-12-07 (issue #540). Until then their Save sat at the bottom of the form and
