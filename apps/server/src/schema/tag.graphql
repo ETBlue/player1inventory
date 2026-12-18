@@ -46,4 +46,10 @@ extend type Mutation {
   # the `from` tags is BAD_USER_INPUT, reason PARENT_CYCLE. `intoId` in
   # `fromIds` is ignored. Returns the `into` tag.
   mergeTags(fromIds: [ID!]!, intoId: ID!): Tag!
+  # The tag Items tab's Save (location Items tab design 2026-12-18, section
+  # 6): give the tag to `addItemIds` and take it from `removeItemIds`, in ONE
+  # transaction. Only these items change; the item's other tags stay. An item
+  # already in that state is skipped. Household role `manager`. The same list
+  # rules as `setLocationItems`. Returns the items it named.
+  setTagItems(tagId: ID!, addItemIds: [ID!]!, removeItemIds: [ID!]!): [Item!]!
 }

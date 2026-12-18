@@ -539,6 +539,159 @@ describe('removeItemFromLocation', () => {
   })
 })
 
+// ─── setLocationItems ────────────────────────────────────────────────────────
+//
+// The location Items tab's Save (location Items tab plan PR L1). The fixture
+// stocks item_milk at LOC_HOME AND at LOC_GARAGE, each with a log and a cart
+// row, so a removal at LOC_HOME that also hit the garage would show. item_bread
+// is stocked nowhere.
+
+const SET_LOCATION_ITEMS = `mutation M($l: ID!, $add: [ID!]!, $remove: [ID!]!) {
+  setLocationItems(locationId: $l, addItemIds: $add, removeItemIds: $remove) { id itemId locationId }
+}`
+
+describe('setLocationItems', () => {
+  const activity = () => world.households.state.householdActivities
+  const stockIds = () => world.stock.state.itemStocks.map((s) => s.id).sort()
+  const breadAt = (locationId: string) =>
+    world.stock.state.itemStocks.find((s) => s.itemId === 'item_bread' && s.locationId === locationId)
+
+  beforeEach(() => {
+    const home = world.stock.state.locations.find((l) => l.id === LOC_HOME)
+    if (home) home.name = 'Home'
+  })
+
+  it('user can stock an item at a location as a participant, and it publishes STOCK after the write', async () => {
+    // Given BOB, a participant at LOC_HOME, and item_bread stocked nowhere
+    // When BOB adds item_bread
+    const res = await run(SET_LOCATION_ITEMS, { l: LOC_HOME, add: ['item_bread'], remove: [] }, BOB)
+
+    // Then a row opens at 0, active, and the answer is LOC_HOME's stock only
+    expect(res.errors).toBeUndefined()
+    expect(breadAt(LOC_HOME)).toMatchObject({ packedQuantity: 0, unpackedQuantity: 0, isActive: true })
+    const rows = res.data?.setLocationItems as { itemId: string; locationId: string }[]
+    expect(rows.map((r) => r.itemId).sort()).toEqual(['item_bread', 'item_milk'])
+    expect(rows.every((r) => r.locationId === LOC_HOME)).toBe(true)
+    // And one STOCK event, after the commit; adding writes no activity row
+    expect(events()).toEqual([change('STOCK', LOC_HOME, 'hh_home')])
+    expect(seen.map((x) => x.inTransaction)).toEqual([false])
+    expect(activity()).toEqual([])
+  })
+
+  it('a new row copies the target from another location the caller can see', async () => {
+    // Given item_bread stocked at LOC_HOME with a target of 4
+    world.stock.state.itemStocks.push(
+      makeStock({ id: 'st_bread_home', itemId: 'item_bread', locationId: LOC_HOME, targetQuantity: 4, packedQuantity: 2 }),
+    )
+
+    // When ALICE adds it at LOC_GARAGE
+    const res = await run(SET_LOCATION_ITEMS, { l: LOC_GARAGE, add: ['item_bread'], remove: [] }, ALICE)
+
+    // Then the target is copied, the amount is not
+    expect(res.errors).toBeUndefined()
+    expect(breadAt(LOC_GARAGE)).toMatchObject({ targetQuantity: 4, packedQuantity: 0 })
+  })
+
+  it('user can add and remove items in one save as an organizer', async () => {
+    // When ALICE adds item_bread and removes item_milk at LOC_HOME
+    const res = await run(SET_LOCATION_ITEMS, { l: LOC_HOME, add: ['item_bread'], remove: ['item_milk'] }, ALICE)
+
+    // Then milk's stock, log and cart row at LOC_HOME are gone; the garage keeps its own
+    expect(res.errors).toBeUndefined()
+    expect(stockIds()).not.toContain('st_milk_home')
+    expect(stockIds()).toContain('st_milk_garage')
+    expect(breadAt(LOC_HOME)).toBeDefined()
+    expect(logs.state.logs.map((l) => l.id)).toEqual(['log_milk_garage'])
+    expect(carts.state.cartItems.map((c) => c.id)).toEqual(['ci_milk_garage'])
+    // And the kinds really written, once each, after the commit
+    expect(sortedEvents()).toEqual([
+      change('CART', LOC_HOME, 'hh_home'),
+      change('LOG', LOC_HOME, 'hh_home'),
+      change('STOCK', LOC_HOME, 'hh_home'),
+    ])
+    expect(seen.every((x) => !x.inTransaction)).toBe(true)
+    // And one activity row with the count and the location's name
+    expect(activity()).toEqual([
+      expect.objectContaining({
+        householdId: 'hh_home',
+        actorId: ALICE,
+        action: 'LOCATION_ITEMS_UNSTOCKED',
+        locationId: LOC_HOME,
+        details: { locationName: 'Home', count: 1 },
+      }),
+    ])
+  })
+
+  it('location participant cannot remove an item, and nothing is written', async () => {
+    // When BOB adds bread and removes milk in one call
+    const res = await run(SET_LOCATION_ITEMS, { l: LOC_HOME, add: ['item_bread'], remove: ['item_milk'] }, BOB)
+
+    // Then the whole call is refused: bread is not added, milk stays
+    expect(code(res)).toBe('FORBIDDEN')
+    expect(breadAt(LOC_HOME)).toBeUndefined()
+    expect(stockIds()).toContain('st_milk_home')
+    expect(events()).toEqual([])
+    expect(activity()).toEqual([])
+  })
+
+  it('location viewer cannot add an item', async () => {
+    const res = await run(SET_LOCATION_ITEMS, { l: LOC_HOME, add: ['item_bread'], remove: [] }, VERA)
+
+    expect(code(res)).toBe('FORBIDDEN')
+    expect(breadAt(LOC_HOME)).toBeUndefined()
+    expect(events()).toEqual([])
+  })
+
+  it('an item of another household is refused before any write', async () => {
+    const res = await run(
+      SET_LOCATION_ITEMS,
+      { l: LOC_HOME, add: ['item_bread', 'item_theirs'], remove: ['item_milk'] },
+      ALICE,
+    )
+
+    expect(code(res)).toBe('FORBIDDEN')
+    expect(breadAt(LOC_HOME)).toBeUndefined()
+    expect(stockIds()).toContain('st_milk_home')
+    expect(events()).toEqual([])
+  })
+
+  it('an already stocked add and an unstocked remove are skipped, with no event and no activity', async () => {
+    const res = await run(SET_LOCATION_ITEMS, { l: LOC_HOME, add: ['item_milk'], remove: ['item_bread'] }, ALICE)
+
+    expect(res.errors).toBeUndefined()
+    expect(world.stock.state.itemStocks.find((s) => s.id === 'st_milk_home')?.packedQuantity).toBe(3)
+    expect(events()).toEqual([])
+    expect(activity()).toEqual([])
+  })
+
+  it.each([
+    ['both lists empty', [], [], 'BULK_LIMIT'],
+    ['an id in both lists', ['item_bread'], ['item_bread'], 'DUPLICATE_ID'],
+    ['an id twice in one list', ['item_bread', 'item_bread'], [], 'DUPLICATE_ID'],
+    ['a list over the limit', Array.from({ length: 1001 }, (_, i) => `item_${i}`), [], 'BULK_LIMIT'],
+  ])('refuses %s with BAD_USER_INPUT', async (_name, add, remove, reason) => {
+    const res = await run(SET_LOCATION_ITEMS, { l: LOC_HOME, add, remove }, ALICE)
+
+    expect(res.errors?.[0]?.extensions).toMatchObject({ code: 'BAD_USER_INPUT', reason })
+    expect(events()).toEqual([])
+  })
+
+  it('a save whose transaction throws writes nothing and publishes nothing', async () => {
+    // Given the last delete of the removal fails
+    hooks.failCartDelete = true
+
+    const res = await run(SET_LOCATION_ITEMS, { l: LOC_HOME, add: ['item_bread'], remove: ['item_milk'] }, ALICE)
+
+    // Then the add and the earlier deletes are rolled back
+    expect(res.errors).toBeDefined()
+    expect(breadAt(LOC_HOME)).toBeUndefined()
+    expect(stockIds()).toContain('st_milk_home')
+    expect(logs.state.logs.map((l) => l.id)).toContain('log_milk_home')
+    expect(activity()).toEqual([])
+    expect(events()).toEqual([])
+  })
+})
+
 // ─── consumeRecipes ──────────────────────────────────────────────────────────
 
 describe('consumeRecipes', () => {

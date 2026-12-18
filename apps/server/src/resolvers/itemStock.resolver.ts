@@ -1,5 +1,5 @@
 import { GraphQLError } from 'graphql'
-import { STOCK_COUNT_LOG_KEY, stockCountChange } from '@p1i/types'
+import { MAX_SET_ITEMS, STOCK_COUNT_LOG_KEY, setItemsProblem, stockCountChange } from '@p1i/types'
 import { requireAuth } from '../context.js'
 import { BULK_LIMIT, MAX_BULK_ITEMS } from '../lib/bulkLimits.js'
 import {
@@ -11,7 +11,13 @@ import {
   requireLocationItems,
   requireLocationRole,
 } from '../lib/authz.js'
-import { ensureStockAtLocation, writeStock, type StockWrite } from '../lib/itemStockWrite.js'
+import {
+  ensureStockAtLocation,
+  ensureStockAtLocationMany,
+  removeItemsFromLocation,
+  writeStock,
+  type StockWrite,
+} from '../lib/itemStockWrite.js'
 import {
   checkStockConversions,
   requireStockConversions,
@@ -22,6 +28,7 @@ import {
 import { nonConsumableItemIds } from '../lib/consumable.js'
 import { requireRecipeUpdates, writeRecipeUpdates } from '../lib/recipeUpdates.js'
 import { prisma } from '../lib/prisma.js'
+import { recordActivity } from '../lib/activity.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import {
   buildItemUpdateData,
@@ -47,6 +54,14 @@ import type { ChangeKind } from '../lib/liveEvents.js'
  * back together, and the person can save again.
  */
 export const STOCK_SAVE_TIMEOUT_MS = 15_000
+
+/**
+ * The `timeout` of `setLocationItems`' transaction. Its query count is fixed
+ * (three reads and writes to add, three deletes, the activity row), but each
+ * statement grows with the lists, up to `MAX_SET_ITEMS` ids each. So it uses
+ * the 30 s of `checkout` (`CHECKOUT_TIMEOUT_MS`), not the 15 s above.
+ */
+export const SET_ITEMS_TIMEOUT_MS = 30_000
 
 // Map a Prisma ItemStock row to the GraphQL shape. GraphQL schema types
 // createdAt/updatedAt as String! and dueDate as String — Date objects must be
@@ -291,35 +306,26 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       // deleted while its logs survive leaves the location's history pointing
       // at an item that is no longer stocked there, and a cart entry that
       // outlives its stock row is bought into a location the item has left.
-      const deleted = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-        const stock = await tx.itemStock.deleteMany({ where: { itemId, locationId } })
-
-        // `locationId` alone, with NO `?? DEFAULT_LOCATION_ID` fallback. Local
-        // needs one because Dexie logs written before the Location feature
-        // carry none; cloud's `InventoryLog.locationId` is NOT NULL since PR
-        // 3a, so a fallback here would tell the next reader that NULLs are
-        // possible when they are not.
-        const logs = await tx.inventoryLog.deleteMany({ where: { itemId, locationId } })
-
-        // `cart: { locationId }` is a relation filter on `Cart.locationId`,
-        // the real column PR 3a added. `CartItem` itself has no `locationId`,
-        // so the location has to come from its cart either way; this asks the
-        // database for it in one statement instead of reading every cart entry
-        // for the item and re-deriving the location from the cart id string in
-        // JavaScript.
-        //
-        // `cartItemCountByItem` (resolvers/cart.resolver.ts) filters the SAME
-        // way. The Stock tab shows that count in the confirmation dialog, so
-        // the two must agree on what "in this location" means — a number the
-        // removal then does not match would be a lie to the user.
-        //
-        // No `userId`: every row of the item in this location's carts goes,
-        // whoever added it (households H3b task B.4). `CartItem.userId` means
-        // "added by" and is never a scope. The log delete above has none
-        // either: logs are scoped by their location.
-        const cartItems = await tx.cartItem.deleteMany({ where: { itemId, cart: { locationId } } })
-        return { stock: stock.count, logs: logs.count, cartItems: cartItems.count }
-      })
+      //
+      // The three deletes live in `removeItemsFromLocation`
+      // (lib/itemStockWrite.ts) since location Items tab plan PR L1, shared
+      // with `setLocationItems`. What each filter means:
+      //
+      // - logs: `locationId` alone, with NO `?? DEFAULT_LOCATION_ID` fallback.
+      //   Local needs one because Dexie logs written before the Location
+      //   feature carry none; cloud's `InventoryLog.locationId` is NOT NULL
+      //   since PR 3a.
+      // - cart rows: `cart: { locationId }` is a relation filter on
+      //   `Cart.locationId`. `cartItemCountByItem` (resolvers/cart.resolver.ts)
+      //   filters the SAME way. The Stock tab shows that count in the
+      //   confirmation dialog, so the two must agree on what "in this
+      //   location" means.
+      // - No `userId`: every row of the item in this location's carts goes,
+      //   whoever added it (households H3b task B.4). `CartItem.userId` means
+      //   "added by" and is never a scope.
+      const deleted = await prisma.$transaction((tx: Prisma.TransactionClient) =>
+        removeItemsFromLocation(tx, locationId, [itemId]),
+      )
 
       // ── THE LIVE EVENT (households H3c-2 task D.2) ──
       //
@@ -334,6 +340,70 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       if (deleted.cartItems > 0) kinds.push('CART')
       await publishChange(ctx, kinds, [{ locationId }])
       return true
+    },
+
+    // The location Items tab's Save (location Items tab design 2026-12-18,
+    // section 5; plan PR L1). Many `addItemToLocation` and
+    // `removeItemFromLocation` calls in one transaction, with the same rules.
+    //
+    // The two lists carry only the person's own ticks, never the whole list,
+    // so two people who tick different items at the same time both keep
+    // theirs (design guide *Patterns › Editing together*, rule 5). An id
+    // already in the asked state is skipped, not an error.
+    //
+    // Every check runs before the transaction, so a refusal writes nothing:
+    //   1. the two lists (`setItemsProblem`, @p1i/types): BAD_USER_INPUT;
+    //   2. `participant` to add, `organizer` to remove (owner decision Q2,
+    //      2026-12-18: a removal deletes the logs other people wrote, as in
+    //      `removeItemFromLocation`). FORBIDDEN refuses the whole call;
+    //   3. every added id is an item of the location's household. A removed id
+    //      is not checked: the deletes are scoped by this location, so another
+    //      household's id matches no row.
+    setLocationItems: async (_, { locationId, addItemIds, removeItemIds }, ctx) => {
+      const userId = requireAuth(ctx)
+      const problem = setItemsProblem(addItemIds, removeItemIds)
+      if (problem) {
+        throw new GraphQLError(`Pick 1 to ${MAX_SET_ITEMS} items in each list, each once.`, {
+          extensions: { code: 'BAD_USER_INPUT', reason: problem },
+        })
+      }
+      if (addItemIds.length > 0) await requireLocationRole(ctx, locationId, 'participant')
+      if (removeItemIds.length > 0) await requireLocationRole(ctx, locationId, 'organizer')
+      await requireLocationItems(ctx, locationId, addItemIds)
+      const householdId = await householdOfLocation(locationId)
+      // The copy-on-add reads only the locations the caller may see, in the
+      // location's household (the same as `addItemToLocation`).
+      const visible = await locationIdsWithRole(ctx, 'viewer', { householdId })
+
+      const written = await prisma.$transaction(
+        async (tx: Prisma.TransactionClient) => {
+          const added = await ensureStockAtLocationMany(addItemIds, locationId, visible, tx)
+          const removed = await removeItemsFromLocation(tx, locationId, removeItemIds)
+          // LAST, and only when an item really left the location. The name is
+          // stored: the location may be renamed or deleted later (T53).
+          if (removed.stock > 0) {
+            const location = await tx.location.findFirst({ where: { id: locationId }, select: { name: true } })
+            await recordActivity(tx, {
+              householdId,
+              actorId: userId,
+              action: 'LOCATION_ITEMS_UNSTOCKED',
+              locationId,
+              details: { locationName: location?.name ?? '', count: removed.stock },
+            })
+          }
+          return { added, ...removed }
+        },
+        { timeout: SET_ITEMS_TIMEOUT_MS },
+      )
+
+      // After the commit, one call, only the kinds really written.
+      const kinds: ChangeKind[] = []
+      if (written.added > 0 || written.stock > 0) kinds.push('STOCK')
+      if (written.logs > 0) kinds.push('LOG')
+      if (written.cartItems > 0) kinds.push('CART')
+      await publishChange(ctx, kinds, [{ locationId, householdId }])
+      const rows = await prisma.itemStock.findMany({ where: { locationId }, orderBy: { itemId: 'asc' } })
+      return (rows as unknown as PrismaItemStock[]).map(toGraphQL)
     },
 
     // "The stock status of these items at this location was checked now"

@@ -91,7 +91,7 @@ import type { ItemStock, Prisma } from '@prisma/client'
  * | `checkout` | yes (owner answer 18) |
  * | `consumeRecipes` | yes |
  * | `writeStockConversions` (`applyUnitSwitch`, `applyShelfFilterPicks`, `bulkUpdateItems`) | no: the numbers are converted, not counted |
- * | `ensureStockAtLocation` (copy-on-add) | no: the row opens at 0 with `null`, nobody counted |
+ * | `ensureStockAtLocation`, `ensureStockAtLocationMany` (copy-on-add) | no: the row opens at 0 with `null`, nobody counted |
  *
  * `bulkUpdateItems` writes stock with `updateMany`, not here; it sets the
  * check only for an amount write. The two imports write the payload's value.
@@ -285,31 +285,105 @@ export async function ensureStockAtLocation(
   const all = await client.itemStock.findMany({
     where: { itemId, locationId: { in: [...sourceLocationIds] } },
   })
-  const source =
-    (sourceLocationId
-      ? all.find((s: ItemStock) => s.locationId === sourceLocationId)
-      : undefined) ??
-    [...all].sort(
-      (a: ItemStock, b: ItemStock) => b.updatedAt.getTime() - a.updatedAt.getTime(),
-    )[0]
-
   return client.itemStock.create({
-    data: {
-      itemId,
-      locationId,
-      targetQuantity: source?.targetQuantity ?? 0,
-      refillThreshold: source?.refillThreshold ?? 0,
-      dueDate: source?.dueDate ?? null,
-      packedQuantity: 0,
-      unpackedQuantity: 0,
-      // Always active, NOT copied from the source (owner answer 1A, 2026-11-26
-      // design): adding or buying an item at a location is a choice to use it
-      // there. Explicit for the same reason as in `writeStock`.
-      isActive: true,
-      // Never checked, NOT copied from the source (MCP design 2026-12-06,
-      // M1): the row opens at 0 and nobody counted it. `checkout` sets it
-      // right after, through `writeStock`. Explicit `null`, for the fakes.
-      lastCheckedAt: null,
-    },
+    data: newStockRow(itemId, locationId, pickSource(all, sourceLocationId)),
   })
+}
+
+/**
+ * The source row of a copy-on-add: `sourceLocationId`'s row when given and
+ * present, else the most recently updated one. `rows` are ONE item's rows.
+ */
+function pickSource(rows: readonly ItemStock[], sourceLocationId?: string | null): ItemStock | undefined {
+  return (
+    (sourceLocationId ? rows.find((s) => s.locationId === sourceLocationId) : undefined) ??
+    [...rows].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0]
+  )
+}
+
+/** The `create` data of a copy-on-add row. The rules are on `ensureStockAtLocation`. */
+function newStockRow(itemId: string, locationId: string, source: ItemStock | undefined) {
+  return {
+    itemId,
+    locationId,
+    targetQuantity: source?.targetQuantity ?? 0,
+    refillThreshold: source?.refillThreshold ?? 0,
+    dueDate: source?.dueDate ?? null,
+    packedQuantity: 0,
+    unpackedQuantity: 0,
+    // Always active, NOT copied from the source (owner answer 1A, 2026-11-26
+    // design): adding or buying an item at a location is a choice to use it
+    // there. Explicit for the same reason as in `writeStock`.
+    isActive: true,
+    // Never checked, NOT copied from the source (MCP design 2026-12-06,
+    // M1): the row opens at 0 and nobody counted it. `checkout` sets it
+    // right after, through `writeStock`. Explicit `null`, for the fakes.
+    lastCheckedAt: null,
+  }
+}
+
+/**
+ * `ensureStockAtLocation` for many items at one location, in three queries
+ * instead of three per item (`setLocationItems`, location Items tab plan PR
+ * L1). The same rules: an item already stocked there is left UNTOUCHED, a new
+ * row copies the target, refill point and due date from the item's most
+ * recently updated row among `sourceLocationIds`, and opens at 0, active,
+ * never checked. Returns how many rows it created.
+ *
+ * `skipDuplicates`: a row another request created between the read and the
+ * write is skipped, not an error. The item is stocked either way, which is
+ * what the caller asked for.
+ *
+ * Nothing here authorizes anything; see `ensureStockAtLocation`. Pass `tx`
+ * inside a `$transaction` callback.
+ */
+export async function ensureStockAtLocationMany(
+  itemIds: readonly string[],
+  locationId: string,
+  sourceLocationIds: readonly string[],
+  client: Prisma.TransactionClient = prisma,
+): Promise<number> {
+  if (itemIds.length === 0) return 0
+  const existing = await client.itemStock.findMany({
+    where: { locationId, itemId: { in: [...itemIds] } },
+  })
+  const stocked = new Set(existing.map((s: ItemStock) => s.itemId))
+  const missing = itemIds.filter((id) => !stocked.has(id))
+  if (missing.length === 0) return 0
+  const sources = await client.itemStock.findMany({
+    where: { itemId: { in: missing }, locationId: { in: [...sourceLocationIds] } },
+  })
+  const { count } = await client.itemStock.createMany({
+    data: missing.map((id) =>
+      newStockRow(id, locationId, pickSource(sources.filter((s: ItemStock) => s.itemId === id))),
+    ),
+    skipDuplicates: true,
+  })
+  return count
+}
+
+/** What `removeItemsFromLocation` deleted. */
+export type RemovedFromLocation = { stock: number; logs: number; cartItems: number }
+
+/**
+ * Remove items from one location: their stock rows there, their inventory
+ * logs there, and their rows in that location's carts. The carts and the
+ * `Item` rows stay. The body of `removeItemFromLocation`
+ * (resolvers/itemStock.resolver.ts, where the reasons are), shared with
+ * `setLocationItems` since location Items tab plan PR L1.
+ *
+ * Both filters name THIS location, so the same items at another location keep
+ * every row. Nothing here authorizes anything: the caller holds `organizer`
+ * on `locationId`. Pass `tx`: the three deletes must not half-apply.
+ */
+export async function removeItemsFromLocation(
+  client: Prisma.TransactionClient,
+  locationId: string,
+  itemIds: readonly string[],
+): Promise<RemovedFromLocation> {
+  const itemId = { in: [...itemIds] }
+  const stock = await client.itemStock.deleteMany({ where: { itemId, locationId } })
+  const logs = await client.inventoryLog.deleteMany({ where: { itemId, locationId } })
+  const cartItems = await client.cartItem.deleteMany({ where: { itemId, cart: { locationId } } })
+  return { stock: stock.count, logs: logs.count, cartItems: cartItems.count }
 }

@@ -460,3 +460,7 @@ export * from './clientApiLevel'
 // The link shape and its rules (catalog templates design 2026-12-10, 5.1 and
 // 5.2): `Link`, `LINK_KINDS`, `linkKindOf`, `linkLabel` and `checkLinks`.
 export * from './links'
+
+// The Settings Items tabs' "tick, then Save" writes (location Items tab design
+// 2026-12-18): `MAX_SET_ITEMS` and `setItemsProblem`.
+export * from './setItems'

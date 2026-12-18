@@ -63,6 +63,16 @@ extend type Mutation {
   # skipped, not created. Returns the rows it marked. 1 to 200 ids
   # (MAX_BULK_ITEMS), else BAD_USER_INPUT with reason BULK_LIMIT.
   markStockChecked(locationId: ID!, itemIds: [ID!]!): [ItemStock!]!
+  # The location Items tab's Save (location Items tab design 2026-12-18,
+  # section 5): stock `addItemIds` at the location (copy-on-add, as
+  # `addItemToLocation`) and remove `removeItemIds` from it (the stock row, the
+  # item's logs there, its rows in the location's carts, as
+  # `removeItemFromLocation`), in ONE transaction. An id already in that state
+  # is skipped. Location role `participant` to add, `organizer` to remove.
+  # Each list holds at most MAX_SET_ITEMS (1000) ids; both empty, a repeated
+  # id or an id in both lists is BAD_USER_INPUT (reason BULK_LIMIT or
+  # DUPLICATE_ID). Returns every stock row of the location after the save.
+  setLocationItems(locationId: ID!, addItemIds: [ID!]!, removeItemIds: [ID!]!): [ItemStock!]!
 }
 
 # One stocked location whose tracked quantities the switch moves. `quantities`
