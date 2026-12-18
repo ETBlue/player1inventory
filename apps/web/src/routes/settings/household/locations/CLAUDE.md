@@ -111,7 +111,7 @@ Global `Item`s are **not** touched — an item stocked only in the deleted locat
 
 **Active location** (`src/hooks/useActiveLocation.tsx`): a React Context exposing `{ activeLocationId, setActiveLocationId, activeLocation }`, persisted in localStorage under the per-mode key `active-location-id:<mode>`, falling back, when the stored id names none of the loaded ones, to the `isDefault` location in local mode and to the first location in cloud mode. `ActiveLocationProvider` is mounted in `__root.tsx`. It also bootstraps the location's shopping carts (`bootstrapCarts`) whenever the active id changes. See `src/hooks/CLAUDE.md` for the full list of hooks that thread it.
 
-**Route**: `src/routes/settings/household/locations.tsx` (layout) + `src/routes/settings/household/locations/index.tsx` (list) + `src/routes/settings/household/locations/$id.tsx` (the layout of the page of one location: Back, the title switcher, the Save slot, the leave guard; `useLocationLayout`) + `$id/index.tsx` (its Info tab: the name in both modes, the people in cloud, below). Since PR W1 of the location items tab plan; the URL did not change. **Two header rows** (`ListHeaderRows`, since 2026-12-07, owner request: "the same as the 2nd row in item list pages"), the same at every width: row 1 is the back button (mobile only, `lg:hidden`, because on desktop the household sidebar has Back), the title (`flex-1`) and an **Add** button opening `AddNameDialog`; row 2 is **Sort by** in `<Toolbar variant="row2">` (no background, no line). Then the header's 1px line. Until 2026-12-07 Sort by sat in row 1 next to Add, and a Rename button on each row opened `AddNameDialog` with a Save label. Tests: `index.test.tsx` (*user sees Sort by in the second row*, read through `data-toolbar-row`). Linked from the household sidebar (`src/components/global/Sidebar/HouseholdSidebar.tsx`) and the mobile `/settings` accordion (`src/routes/settings/index.tsx`), both with the `MapPin` icon and `settings.locations.label`/`.description`.
+**Route**: `src/routes/settings/household/locations.tsx` (layout) + `src/routes/settings/household/locations/index.tsx` (list) + `src/routes/settings/household/locations/$id.tsx` (the layout of the page of one location: Back, the title switcher, the Save slot, the leave guard; `useLocationLayout`) + `$id/index.tsx` (its Info tab: the name in both modes, the people in cloud, below) + `$id/items.tsx` (its Items tab, since PR W2, below). Since PR W1 of the location items tab plan; the URL did not change. **Two header rows** (`ListHeaderRows`, since 2026-12-07, owner request: "the same as the 2nd row in item list pages"), the same at every width: row 1 is the back button (mobile only, `lg:hidden`, because on desktop the household sidebar has Back), the title (`flex-1`) and an **Add** button opening `AddNameDialog`; row 2 is **Sort by** in `<Toolbar variant="row2">` (no background, no line). Then the header's 1px line. Until 2026-12-07 Sort by sat in row 1 next to Add, and a Rename button on each row opened `AddNameDialog` with a Save label. Tests: `index.test.tsx` (*user sees Sort by in the second row*, read through `data-toolbar-row`). Linked from the household sidebar (`src/components/global/Sidebar/HouseholdSidebar.tsx`) and the mobile `/settings` accordion (`src/routes/settings/index.tsx`), both with the `MapPin` icon and `settings.locations.label`/`.description`.
 
 **Components**:
 - `src/components/location/LocationList/LocationList.tsx` — the reorderable list. One `Card` per location: drag handle (or `Lock` for the local default) · `MapPin` + name + a "Default" hint · delete (trash, absent for the local default). A row without Delete (the local default, or a cloud row a household `member` sees) has a spacer of the button's size, `h-8 w-8`, so every card is 40 px tall (issue #541; until then the spacer was `w-9` with no height and the default card was 25.5 px). Tested in `LocationList.stories.test.tsx` (the classes) and `e2e/tests/settings/locations.spec.ts` (the real heights at 390 px). The rename pencil and the `onRename` / `canRename` props were removed on 2026-12-07. A cloud row is never the default, so every cloud row has a drag handle and a delete button (stories `CloudLocations` and `CloudLastLocation`). Drag-reorder via `@dnd-kit` with `PointerSensor`/`TouchSensor`/`KeyboardSensor`, mirroring `ShelfList`; keyboard instructions live in an `sr-only` paragraph (`settings.locations.dragInstructions`). Names render **as stored** — no `capitalize`, in the row label or the drag overlay. Location names are user-specified and may carry intentional casing ("iHerb pantry", "my Garage"), so they follow the vendor-name exception in the root `CLAUDE.md` "Name Display Convention" rather than the item/tag/recipe title-case rule. This matches `LocationSwitcher`, so the same location reads identically in the sidebar and here.
@@ -252,6 +252,32 @@ there was one). The Locations list shows it as a muted line under the name (and 
 the drag overlay). Tests: `$id/index.test.tsx` (*description (local mode)*), `$id/index.cloud.test.tsx`
 (*description (cloud)*: the organizer sends it with the name, a rename alone sends none, a
 participant reads it), `$id/index.stories.test.tsx` (`ParticipantView`).
+
+### The Items tab (location items tab plan, PR W2)
+
+`$id/items.tsx`, the second tab of the location page (row 2: Info · Items). Every item of
+the household; a tick means "stocked at THIS location". Design:
+`docs/features/locations/2026-12-18-location-items-tab-design.md`, sections 3 to 5. What a
+role sees: design guide `patterns/permissions.mdx`, *Who may do what*.
+
+- **Read the location of the page, never the active one.** Data: `useItemsAtLocation(id)`
+  (`hooks/useLocationItems.ts`); a tick is `isStockedHere`.
+- Ticks are a draft (`useItemTickDraft`). Save is in the layout's slot (`useLayoutTabSave`
+  with `useLocationLayout()`), so the layout's leave guard counts the draft.
+- **Save writes once:** `useSetLocationItems` (local `setLocationItems` in one Dexie
+  transaction; cloud the `setLocationItems` mutation). Never a loop of single writes.
+- **A removal asks first** (`RemoveLocationItemsDialog`). `save()` then answers only when the
+  confirm closes, so the unsaved dialog's Save waits for it. The cart counts use the same
+  location filter as the delete (`parseCartId`).
+- **The groups follow the SAVED list**, not the draft, so a row does not jump under the finger.
+- No role at the location: the layout shows no tabs row, and `/items` redirects to Info.
+- Create opens `NewItemDialog` with `catalogOnly: true`; the new item enters the draft ticked.
+
+Tests: `$id/items.test.tsx` (local: tick and Save, the confirm, Cancel, Select all, the
+leave dialog), `$id/items.roles.test.tsx` (participant, viewer, no role, organizer),
+`$id/items.stories.test.tsx`, `components/location/RemoveLocationItemsDialog/`. E2E:
+`e2e/tests/settings/locations.spec.ts` (*location Items tab*, local and cloud) and three scans
+in `a11y.spec.ts`.
 
 ### The title switcher (since 2026-12-10)
 

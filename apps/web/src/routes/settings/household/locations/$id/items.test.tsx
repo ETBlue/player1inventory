@@ -212,6 +212,27 @@ describe('location Items tab — local mode', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
+  it('user keeps the draft when the save fails', async () => {
+    // Given Milk ticked at the cabin, and the stock write fails
+    const { cabin, milk } = await seed()
+    renderAt(`/settings/household/locations/${cabin.id}/items`)
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByLabelText('Add Milk', {}, APP_LOAD_WAIT),
+    )
+    vi.spyOn(db.itemStocks, 'add').mockImplementation((() => {
+      throw new Error('write failed')
+    }) as unknown as typeof db.itemStocks.add)
+
+    // When the user presses Save
+    await user.click(await saveButton())
+
+    // Then nothing is stocked, Milk stays ticked and Save can be pressed again
+    await waitFor(async () => expect(await saveButton()).toBeEnabled())
+    expect(await getItemStock(milk.id, cabin.id)).toBeUndefined()
+    expect(screen.getByLabelText('Remove Milk')).toBeChecked()
+  })
+
   it('user who leaves with a draft is asked first', async () => {
     const { cabin } = await seed()
     renderAt(`/settings/household/locations/${cabin.id}/items`)
