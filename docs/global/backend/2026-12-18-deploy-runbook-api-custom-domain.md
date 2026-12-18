@@ -1,5 +1,32 @@
 # Deploy runbook — the API on a custom domain
 
+> **On hold (owner decision, 2026-12-18).** Do not run this runbook for now.
+>
+> **Why:** Railway's free plan has no custom domains. Step 2 (add the domain in Railway)
+> cannot be done on the current plan.
+>
+> **The `up.railway.app` address is safe to keep:**
+>
+> - Every request uses HTTPS.
+> - Every request needs a token: a Clerk session token on `/graphql`, or a personal
+>   access token on `/mcp`. The address alone gives no access.
+> - The web sends the token in the `authorization` header, not in a cookie. So another
+>   site cannot make a browser send it.
+> - CORS allows only the web's own addresses (`apps/server/src/lib/cors.ts`).
+>
+> **Two small risks remain:**
+>
+> 1. The address is tied to Railway. A move to another host changes the address, so the
+>    web build setting and every MCP client must change too.
+> 2. When a Railway service is deleted, its `up.railway.app` address may later go to
+>    someone else. So if you delete or rename the service, update the Cloudflare Pages
+>    build variables (`VITE_GRAPHQL_HTTP_URL` and `VITE_GRAPHQL_WS_URL`) the same day.
+>
+> **A free alternative, for later:** a Cloudflare Worker on
+> `player1inventory.etblue.tw/api/*` that forwards each request to Railway, WebSockets
+> included. Then the web would call `https://player1inventory.etblue.tw/api/graphql`.
+> It is not built. It is listed here only as an option.
+
 **Date written:** 2026-12-18
 **Migration:** none
 **Code change:** none (see section 1)
