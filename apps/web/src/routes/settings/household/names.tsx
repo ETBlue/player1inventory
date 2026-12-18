@@ -6,6 +6,7 @@ import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { MissingNameLine } from '@/components/settings/MissingNameLine'
 import { RejectedSuggestionLine } from '@/components/settings/RejectedSuggestionLine'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FilterGroup } from '@/components/shared/FilterGroup'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
@@ -590,40 +591,5 @@ export function MissingNamesPage() {
         </FormLockProvider>
       </div>
     </div>
-  )
-}
-
-/** One row of toggle buttons: a filter with one value picked. */
-function FilterGroup<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  labelOf,
-}: {
-  label: string
-  options: readonly T[]
-  value: T
-  onChange: (value: T) => void
-  labelOf: (value: T) => string
-}) {
-  return (
-    <fieldset className="flex flex-wrap items-center gap-1">
-      <legend className="sr-only">{label}</legend>
-      <span aria-hidden="true" className="mr-1 text-sm text-foreground-muted">
-        {label}
-      </span>
-      {options.map((option) => (
-        <Button
-          key={option}
-          size="xs"
-          variant={option === value ? 'neutral' : 'neutral-outline'}
-          aria-pressed={option === value}
-          onClick={() => onChange(option)}
-        >
-          {labelOf(option)}
-        </Button>
-      ))}
-    </fieldset>
   )
 }
