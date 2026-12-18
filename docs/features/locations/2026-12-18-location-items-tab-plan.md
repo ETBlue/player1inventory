@@ -33,7 +33,7 @@ merged, unless the owner says L1 (server only) may run beside it.
 |---|---|---|---|---|---|---|
 | S server | L1 `setLocationItems`, `setTagItems`, `setVendorItems` | `feature/location-items-l1-server` | `origin/develop` | – | ~450 | ✅ #680 merged, deployed (release W #682; see *As built: L1*) |
 | W web | W1 the location page becomes a layout with an Info child route (no visible change) | `feature/location-items-w1-page-layout` | after L1 merged | – | ~400 | ✅ #683 merged (see *As built: W1*) |
-| W web | W2 the location Items tab: tabs row, list, draft, Save, confirm, roles, local op | `feature/location-items-w2-items-tab` | after W1 merged | L1 deployed (ACTIVE), W1 | ~1000 | 🔄 #PRNUM open (see *As built: W2*) |
+| W web | W2 the location Items tab: tabs row, list, draft, Save, confirm, roles, local op | `feature/location-items-w2-items-tab` | after W1 merged | L1 deployed (ACTIVE), W1 | ~1000 | 🔄 #685 open (see *As built: W2*) |
 | W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | 🔲 |
 | W web | W4 the recipe and shelf Items tabs move to drafts | `feature/location-items-w4-recipe-shelf-drafts` | after W3 merged | W2 | ~700 | 🔲 |
 
