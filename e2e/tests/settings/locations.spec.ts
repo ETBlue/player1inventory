@@ -1,8 +1,19 @@
-import { expect, type Page, test } from '@playwright/test'
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test'
 import { checkA11y, injectAxe } from 'axe-playwright'
-import { CLOUD_WEB_URL, homeLocationName } from '../../constants'
+import { CLOUD_WEB_URL, E2E_USER_ID, homeLocationName } from '../../constants'
 import { AXE_OPTIONS } from '../../helpers/axe'
+import { seedCloudFixture } from '../../helpers/cloudSeed'
 import { cleanupCloudData } from '../../helpers/cloudTeardown'
+import type { Fixture } from '../../helpers/fixture'
+import { seedLocalFixture } from '../../helpers/localSeed'
+import { expectSaveDone } from '../../helpers/saveDone'
+import { readStockAt } from '../../helpers/stockReadback'
+import { LocationItemsPage } from '../../pages/settings/LocationItemsPage'
 import { LocationsPage } from '../../pages/settings/LocationsPage'
 import { makeGql } from '../../utils/cloud'
 
@@ -522,4 +533,192 @@ test('user can sort locations by name in local mode', async ({
   // And the switcher on the pantry uses the same order (owner decision O53-A)
   await locationsPage.openPantry()
   expect(await locationsPage.switcherNames(names)).toEqual(byName)
+})
+
+// ── The location Items tab (location items tab plan, PR W2) ──
+//
+// Design: docs/features/locations/2026-12-18-location-items-tab-design.md.
+// Milk and Bread are stocked only at My Home (the item at ANOTHER location),
+// Rice only at the Office. The page under test is the Office.
+
+const MILK = 'item-li-milk'
+const BREAD = 'item-li-bread'
+const RICE = 'item-li-rice'
+
+const ITEMS_FIXTURE: Fixture = {
+  locations: [
+    { key: 'HOME', name: 'My Home', isDefault: true },
+    { key: 'OFFICE', name: 'Office' },
+  ],
+  vendors: [],
+  items: [
+    { id: MILK, name: 'Milk' },
+    { id: BREAD, name: 'Bread' },
+    { id: RICE, name: 'Rice' },
+  ],
+  stocks: [
+    { itemId: MILK, location: 'HOME' },
+    { itemId: BREAD, location: 'HOME' },
+    { itemId: RICE, location: 'OFFICE' },
+  ],
+  shelves: [],
+  recipes: [],
+}
+
+async function seedItemsFixture(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+): Promise<string> {
+  const ids =
+    baseURL === CLOUD_WEB_URL
+      ? await seedCloudFixture(request, ITEMS_FIXTURE)
+      : await seedLocalFixture(page, ITEMS_FIXTURE)
+  return ids.OFFICE as string
+}
+
+/** The owner gives themself `role` at one location (an owner may). */
+async function setOwnRole(
+  request: APIRequestContext,
+  locationId: string,
+  role: 'viewer' | 'participant',
+) {
+  await makeGql(request)(
+    `mutation ($locationId: ID!, $userId: ID!, $role: LocationRole!) {
+      setLocationRole(locationId: $locationId, userId: $userId, role: $role) {
+        userId
+      }
+    }`,
+    { locationId, userId: E2E_USER_ID, role },
+  )
+}
+
+test.describe('location Items tab', () => {
+  test('user can stock several items at a location with one Save', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    test.setTimeout(60000)
+    // Given Milk and Bread stocked only at My Home
+    const office = await seedItemsFixture(page, request, baseURL)
+    const tab = new LocationItemsPage(page)
+    await tab.navigateTo(office)
+
+    // When the user ticks both on the Office's Items tab
+    await tab.tick('Milk').click()
+    await tab.tick('Bread').click()
+    // Then nothing is written yet
+    expect(await readStockAt(page, request, baseURL, MILK, office)).toBe(
+      undefined,
+    )
+
+    // When they press Save
+    await tab.saveButton().click()
+    await expectSaveDone(page)
+
+    // Then both are stocked at the Office, at 0 on hand
+    await expect
+      .poll(
+        async () =>
+          (await readStockAt(page, request, baseURL, MILK, office))
+            ?.packedQuantity,
+      )
+      .toBe(0)
+    expect(
+      await readStockAt(page, request, baseURL, BREAD, office),
+    ).toBeTruthy()
+    await expect(tab.tick('Milk')).toBeChecked()
+  })
+
+  test('user sees the confirm before an item with stock is removed', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    test.setTimeout(60000)
+    // Given Rice stocked at the Office with 3 on hand
+    const office = await seedItemsFixture(page, request, baseURL)
+    const tab = new LocationItemsPage(page)
+    await tab.navigateTo(office)
+
+    // When the user unticks Rice and presses Save
+    await expect(tab.tick('Rice')).toBeChecked()
+    await tab.tick('Rice').click()
+    await tab.saveButton().click()
+
+    // Then the confirm names Rice and its amount at the Office
+    const confirm = tab.confirmDialog()
+    await expect(confirm).toContainText('Remove 1 items from Office?')
+    await expect(confirm).toContainText('on hand')
+    expect(await readStockAt(page, request, baseURL, RICE, office)).toBeTruthy()
+
+    // When they confirm
+    await tab.confirmRemove().click()
+    await expectSaveDone(page)
+
+    // Then Rice is no longer stocked at the Office
+    await expect
+      .poll(async () => readStockAt(page, request, baseURL, RICE, office))
+      .toBe(undefined)
+  })
+
+  test('user who leaves the Items tab with a draft is asked first', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const office = await seedItemsFixture(page, request, baseURL)
+    const tab = new LocationItemsPage(page)
+    await tab.navigateTo(office)
+    await tab.tick('Milk').click()
+
+    await tab.tab('Info').click()
+
+    await expect(tab.unsavedDialog()).toBeVisible()
+  })
+
+  test('location participant cannot untick a saved item', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    test.skip(baseURL !== CLOUD_WEB_URL, 'roles exist in cloud only')
+    // Given the owner is only a participant at the Office
+    const office = await seedItemsFixture(page, request, baseURL)
+    await setOwnRole(request, office, 'participant')
+    const tab = new LocationItemsPage(page)
+    await tab.navigateTo(office)
+
+    // Then the saved Rice tick is on and disabled, with the note
+    await expect(tab.tick('Rice')).toBeChecked()
+    await expect(tab.tick('Rice')).toBeDisabled()
+    await expect(
+      page.getByText('Only an organizer of Office can remove an item from it.'),
+    ).toBeVisible()
+    // And Milk can still be ticked
+    await expect(tab.tick('Milk')).toBeEnabled()
+  })
+
+  test('location viewer sees the ticks disabled', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    test.skip(baseURL !== CLOUD_WEB_URL, 'roles exist in cloud only')
+    const office = await seedItemsFixture(page, request, baseURL)
+    await setOwnRole(request, office, 'viewer')
+    const tab = new LocationItemsPage(page)
+    await tab.navigateTo(office)
+
+    await expect(tab.tick('Rice')).toBeChecked()
+    await expect(tab.tick('Rice')).toBeDisabled()
+    await expect(tab.tick('Milk')).toBeDisabled()
+    await expect(
+      page.getByText(
+        'Only a participant or organizer of Office can change its items.',
+      ),
+    ).toBeVisible()
+    await expect(tab.saveButton()).toHaveCount(0)
+  })
 })

@@ -826,6 +826,60 @@ test('user can view the location page without accessibility violations', async (
   await checkA11y(page, undefined, AXE_OPTIONS)
 })
 
+// The location Items tab (location items tab plan, PR W2): Milk stocked at
+// My Home, Rice only at the Cabin. The page is the Cabin's Items tab with
+// Milk ticked in the draft, so Save is on.
+async function openLocationItemsWithDraft(page: Page) {
+  const ids = await seedLocalFixture(page, {
+    locations: [
+      { key: 'HOME', name: 'My Home', isDefault: true },
+      { key: 'CABIN', name: 'Cabin' },
+    ],
+    vendors: [],
+    items: [
+      { id: 'a11y-li-milk', name: 'Milk' },
+      { id: 'a11y-li-rice', name: 'Rice' },
+    ],
+    stocks: [
+      { itemId: 'a11y-li-milk', location: 'HOME' },
+      { itemId: 'a11y-li-rice', location: 'CABIN' },
+    ],
+    shelves: [],
+    recipes: [],
+  })
+  await page.goto(`/settings/household/locations/${ids.CABIN}/items`)
+  await page.getByRole('checkbox', { name: 'Add Milk' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Save', exact: true }),
+  ).toBeEnabled()
+}
+
+test('user can view the location Items tab without accessibility violations', async ({
+  page,
+}) => {
+  // Given the Cabin's Items tab with a draft
+  await openLocationItemsWithDraft(page)
+
+  // When axe scans the page
+  await injectAxe(page)
+
+  // Then there should be no violations
+  await checkA11y(page, undefined, AXE_OPTIONS)
+})
+
+test('user can view the remove-from-location confirm of the Items tab without accessibility violations', async ({
+  page,
+}) => {
+  // Given Rice unticked and Save pressed, so the confirm is open
+  await openLocationItemsWithDraft(page)
+  await page.getByRole('checkbox', { name: 'Remove Rice' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('alertdialog')).toContainText('Rice')
+
+  // Then the dialog has no violations
+  await checkDialogA11y(page, '[role="alertdialog"]')
+})
+
 // Onboarding page (/onboarding)
 test('user can view onboarding page without accessibility violations', async ({
   page,
@@ -2065,6 +2119,14 @@ test.describe('dark mode a11y', () => {
     await injectAxe(page)
 
     // Then there should be no violations
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+
+  test('user can view the location Items tab without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    await openLocationItemsWithDraft(page)
+    await injectAxe(page)
     await checkA11y(page, undefined, AXE_OPTIONS)
   })
 
