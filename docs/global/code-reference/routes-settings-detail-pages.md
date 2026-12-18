@@ -242,7 +242,7 @@ line `DescriptionLine` (`components/CLAUDE.md`).
   field*.
 - Ctrl+Enter or ⌘+Enter in the field runs the page's Save: design guide `patterns/forms.mdx`,
   *Enter submits the form*. Tests: `catalogDescriptions.test.tsx`,
-  `locations/$id.test.tsx`.
+  `locations/$id/index.test.tsx`.
 - **List lines** (D7): where they show is in the design guide, `patterns/forms.mdx`, *A description
   field*. In code: the location row and its drag overlay, `VendorCard`, `RecipeCard`,
   `SortableShelfRow`, the tag type heading in Settings › Tags (tags are badges and show none), and
@@ -253,7 +253,7 @@ line `DescriptionLine` (`components/CLAUDE.md`).
 - **The tag type edit dialog:** its form puts Save in the dialog footer through `footerSlot`
   (since #573). The button places: design guide `components/dialog.mdx`, *Where the buttons go*.
 - Tests: `catalogDescriptions.test.tsx` (4 pages), `catalogDetailReadOnly.test.tsx` (member),
-  `descriptionLines.test.tsx` (the lists), `locations/$id.test.tsx` and `$id.cloud.test.tsx`,
+  `descriptionLines.test.tsx` (the lists), `locations/$id/index.test.tsx` and `index.cloud.test.tsx`,
   `HouseholdNameCard.test.tsx`, `TagTypeInfoForm.test.tsx`. E2E: `e2e/tests/descriptions.spec.ts`
   (local and cloud, with axe scans light and dark at 390×844).
 
