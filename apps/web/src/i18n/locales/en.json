@@ -1089,7 +1089,8 @@
         "viewerNote": "Only a participant or organizer of {{location}} can change its items.",
         "tooMany": "Save at most {{max}} changes at a time.",
         "confirm": {
-          "title": "Remove {{count}} items from {{location}}?",
+          "title_one": "Remove 1 item from {{location}}?",
+          "title_other": "Remove {{count}} items from {{location}}?",
           "description": "This deletes their stock, inventory logs and cart entries in {{location}}. The items stay in your catalog and can be added back later.",
           "onHand": "{{amount}} on hand",
           "inCart": "in a cart",

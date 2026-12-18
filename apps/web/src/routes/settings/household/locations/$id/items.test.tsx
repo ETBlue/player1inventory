@@ -157,7 +157,7 @@ describe('location Items tab — local mode', () => {
     // Then a confirm names Rice with its amount and "in a cart"
     const dialog = await screen.findByRole('alertdialog')
     expect(
-      within(dialog).getByText('Remove 1 items from Beach Cabin?'),
+      within(dialog).getByText('Remove 1 item from Beach Cabin?'),
     ).toBeInTheDocument()
     expect(within(dialog).getByText(/3 .* on hand/)).toBeInTheDocument()
     expect(await within(dialog).findByText('in a cart')).toBeInTheDocument()

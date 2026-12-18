@@ -649,7 +649,7 @@ test.describe('location Items tab', () => {
 
     // Then the confirm names Rice and its amount at the Office
     const confirm = tab.confirmDialog()
-    await expect(confirm).toContainText('Remove 1 items from Office?')
+    await expect(confirm).toContainText('Remove 1 item from Office?')
     await expect(confirm).toContainText('on hand')
     expect(await readStockAt(page, request, baseURL, RICE, office)).toBeTruthy()
 

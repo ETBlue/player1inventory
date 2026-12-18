@@ -30,6 +30,9 @@ describe('RemoveLocationItemsDialog stories', () => {
   it('a single item with no stock still asks', () => {
     render(<OneItemNoStock />)
     expect(screen.getByText('green tea')).toBeInTheDocument()
+    expect(
+      screen.getByText('Remove 1 item from Beach House?'),
+    ).toBeInTheDocument()
   })
 
   it('both buttons are off while the save runs', () => {
