@@ -360,4 +360,50 @@ describe('Household detail pages - Save in the unsaved-changes dialog (cloud)', 
     await rejections.settle()
     expect(rejections.list).toEqual([])
   })
+
+  // The recipe and shelf Items tabs too (location items tab plan, task W4):
+  // the dialog's Save sends ONE whole list with the draft in it
+  it.each([
+    {
+      page: 'recipe',
+      path: '/settings/household/recipes/recipe-soup',
+      list: '/settings/household/recipes',
+      tabRow: 'Recipe sections',
+      press: 'Increase quantity of Noodles',
+      mutation: 'useUpdateRecipeMutation',
+      sent: { items: [{ itemId: 'item-noodles', defaultAmount: 3 }] },
+    },
+    {
+      page: 'shelf',
+      path: '/settings/household/shelves/shelf-fridge',
+      list: '/settings/household/shelves',
+      tabRow: 'Shelf sections',
+      press: 'Add Noodles',
+      mutation: 'useUpdateShelfMutation',
+      sent: { itemIds: ['item-noodles'] },
+    },
+  ] as const)('user can save the draft of the $page Items tab from the dialog', async (tab) => {
+    const user = userEvent.setup()
+    // Given the Items tab with a change not saved
+    const router = renderPage({ list: tab.list, path: `${tab.path}/items` })
+    await user.click(await screen.findByLabelText(tab.press))
+
+    // When the user presses the Info tab and then Save in the dialog
+    await user.click(
+      within(screen.getByRole('navigation', { name: tab.tabRow })).getByRole(
+        'link',
+        { name: 'Info' },
+      ),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    // Then ONE write sends the change, and the page goes to the Info tab
+    await waitFor(() => expect(router.state.location.pathname).toBe(tab.path))
+    expect(cloudServer.calls[tab.mutation]).toEqual([
+      expect.objectContaining(tab.sent),
+    ])
+    await rejections.settle()
+    expect(rejections.list).toEqual([])
+  })
 })

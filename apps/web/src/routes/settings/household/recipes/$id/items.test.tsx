@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
@@ -66,6 +66,14 @@ describe('Recipe Detail - Items Tab', () => {
     name: string,
     items: { itemId: string; defaultAmount: number }[] = [],
   ) => createRecipe({ name, items })
+
+  // The tab saves with the top bar Save, not on each tick or amount press
+  // (location items tab plan, task W4.1; design
+  // docs/features/locations/2026-12-18-location-items-tab-design.md, section 3)
+  const saveButton = async () =>
+    within(await screen.findByRole('main')).findByRole('button', {
+      name: 'Save',
+    })
 
   it('user can see all items in the recipe items checklist', async () => {
     // Given a recipe and two items
@@ -129,30 +137,33 @@ describe('Recipe Detail - Items Tab', () => {
     })
   })
 
-  it('user can add an item to a recipe by checking it', async () => {
+  it('user can add an item to a recipe by checking it and pressing Save', async () => {
     // Given a recipe and an unassigned item
     const recipe = await makeRecipe('Pasta')
     const item = await makeItem('Noodles', 2)
 
     renderItemsTab(recipe.id)
     const user = userEvent.setup()
+    expect(await saveButton()).toBeDisabled()
 
-    // When user clicks the checkbox
-    await waitFor(() => {
-      expect(screen.getByLabelText('Add Noodles')).toBeInTheDocument()
-    })
-    await user.click(screen.getByLabelText('Add Noodles'))
+    // When user clicks the checkbox: nothing is written yet
+    await user.click(await screen.findByLabelText('Add Noodles'))
+    expect(screen.getByLabelText('Remove Noodles')).toBeChecked()
+    expect((await db.recipes.get(recipe.id))?.items).toEqual([])
+
+    // And presses Save
+    await user.click(await saveButton())
 
     // Then the item is added to the recipe in the DB with defaultAmount from consumeAmount
     await waitFor(async () => {
       const updated = await db.recipes.get(recipe.id)
       const recipeItem = updated?.items.find((ri) => ri.itemId === item.id)
-      expect(recipeItem).toBeDefined()
       expect(recipeItem?.defaultAmount).toBe(2)
     })
+    await waitFor(async () => expect(await saveButton()).toBeDisabled())
   })
 
-  it('user can remove an item from a recipe by unchecking it', async () => {
+  it('user can remove an item from a recipe by unchecking it and pressing Save', async () => {
     // Given a recipe that already includes an item
     const item = await makeItem('Noodles')
     const recipe = await makeRecipe('Pasta', [
@@ -162,11 +173,12 @@ describe('Recipe Detail - Items Tab', () => {
     renderItemsTab(recipe.id)
     const user = userEvent.setup()
 
-    // When user unchecks the item
-    await waitFor(() => {
-      expect(screen.getByLabelText('Remove Noodles')).toBeChecked()
-    })
-    await user.click(screen.getByLabelText('Remove Noodles'))
+    // When user unchecks the item: nothing is written yet
+    await user.click(await screen.findByLabelText('Remove Noodles'))
+    expect((await db.recipes.get(recipe.id))?.items).toHaveLength(1)
+
+    // And presses Save
+    await user.click(await saveButton())
 
     // Then the item is removed from the recipe in the DB
     await waitFor(async () => {
@@ -176,7 +188,7 @@ describe('Recipe Detail - Items Tab', () => {
     })
   })
 
-  it('user can change the default amount for a recipe item', async () => {
+  it('user can change the default amount for a recipe item, and it is written only on Save', async () => {
     // Given a recipe with an item
     const item = await makeItem('Noodles')
     const recipe = await makeRecipe('Pasta', [
@@ -186,20 +198,18 @@ describe('Recipe Detail - Items Tab', () => {
     renderItemsTab(recipe.id)
     const user = userEvent.setup()
 
-    // When user clicks + twice to increase the amount (step = consumeAmount = 1, so 1 → 2 → 3)
-    await waitFor(() => {
-      expect(
-        screen.getByLabelText('Increase quantity of Noodles'),
-      ).toBeInTheDocument()
-    })
-    await user.click(screen.getByLabelText('Increase quantity of Noodles'))
-    // Wait for first mutation to commit before second click (avoids stale closure race)
-    await waitFor(async () => {
-      const updated = await db.recipes.get(recipe.id)
-      const recipeItem = updated?.items.find((ri) => ri.itemId === item.id)
-      expect(recipeItem?.defaultAmount).toBe(2)
-    })
-    await user.click(screen.getByLabelText('Increase quantity of Noodles'))
+    // When user clicks + twice (step = consumeAmount = 1, so 1 → 2 → 3)
+    const plus = await screen.findByLabelText('Increase quantity of Noodles')
+    await user.click(plus)
+    await user.click(plus)
+
+    // Then the row shows 3, Save is on, and nothing is written yet
+    expect(await screen.findByText('Noodles: 3')).toBeInTheDocument()
+    expect(await saveButton()).toBeEnabled()
+    expect((await db.recipes.get(recipe.id))?.items[0]?.defaultAmount).toBe(1)
+
+    // When the user presses Save
+    await user.click(await saveButton())
 
     // Then the default amount is saved to the DB
     await waitFor(async () => {
@@ -207,6 +217,70 @@ describe('Recipe Detail - Items Tab', () => {
       const recipeItem = updated?.items.find((ri) => ri.itemId === item.id)
       expect(recipeItem?.defaultAmount).toBe(3)
     })
+    await waitFor(async () => expect(await saveButton()).toBeDisabled())
+  })
+
+  it('user can tick an item, change its amount and save both at once', async () => {
+    // Given a recipe and an item with consume amount 2
+    const recipe = await makeRecipe('Pasta')
+    const item = await makeItem('Noodles', 2)
+    renderItemsTab(recipe.id)
+    const user = userEvent.setup()
+
+    // When the user ticks it (amount 2) and presses + once (2 → 4)
+    await user.click(await screen.findByLabelText('Add Noodles'))
+    await user.click(screen.getByLabelText('Increase quantity of Noodles'))
+    await user.click(await saveButton())
+
+    // Then ONE write holds the item with amount 4
+    await waitFor(async () =>
+      expect((await db.recipes.get(recipe.id))?.items).toEqual([
+        { itemId: item.id, defaultAmount: 4 },
+      ]),
+    )
+  })
+
+  it('user sees a ticked row stay in its group until Save', async () => {
+    // Given Bread in the recipe, and Apple and Cheese not in it
+    const bread = await makeItem('Bread')
+    await makeItem('Apple')
+    await makeItem('Cheese')
+    const recipe = await makeRecipe('Toast', [
+      { itemId: bread.id, defaultAmount: 1 },
+    ])
+    renderItemsTab(recipe.id)
+    const user = userEvent.setup()
+    const order = () =>
+      screen
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+        .map((box) => box.getAttribute('aria-label'))
+
+    // When the user ticks Cheese
+    await user.click(await screen.findByLabelText('Add Cheese'))
+
+    // Then Cheese stays below Apple, in the group of the saved list
+    expect(order()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
+  })
+
+  it('user who leaves with an amount not saved is asked first', async () => {
+    const item = await makeItem('Noodles')
+    const recipe = await makeRecipe('Pasta', [
+      { itemId: item.id, defaultAmount: 1 },
+    ])
+    renderItemsTab(recipe.id)
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByLabelText('Increase quantity of Noodles'),
+    )
+
+    // When the user presses the Info tab
+    const tabs = screen.getByRole('navigation', { name: 'Recipe sections' })
+    await user.click(within(tabs).getByRole('link', { name: 'Info' }))
+
+    // Then the unsaved changes dialog asks first
+    expect(
+      await screen.findByRole('alertdialog', { name: /unsaved/i }),
+    ).toBeInTheDocument()
   })
 
   it('user can create a new item from the recipe items tab and it is added to the recipe', async () => {
@@ -770,40 +844,26 @@ describe('Recipe Detail - Items Tab', () => {
 
     renderItemsTab(recipe.id)
 
-    // When clicking + twice (0.1 → 0.2 → 0.3)
-    await waitFor(() => {
-      expect(screen.getByLabelText('Remove Oil')).toBeInTheDocument()
-    })
+    // When clicking + twice (0.1 → 0.2 → 0.3) and saving
+    const plus = await screen.findByLabelText('Increase quantity of Oil')
+    await user.click(plus)
+    await user.click(plus)
+    await user.click(await saveButton())
 
-    // First click: 0.1 → 0.2
-    await user.click(screen.getByLabelText('Increase quantity of Oil'))
-    // Wait for first mutation to commit before second click (avoids stale closure race)
-    await waitFor(async () => {
-      const updated = await db.recipes.get(recipe.id)
-      const recipeItem = updated?.items.find((ri) => ri.itemId === item.id)
-      expect(recipeItem?.defaultAmount).toBeCloseTo(0.2, 10)
-    })
-
-    // Second click: 0.2 → 0.3
-    await user.click(screen.getByLabelText('Increase quantity of Oil'))
-
-    // Then the displayed amount is 0.3 (no float drift)
+    // Then the stored amount is 0.3 (no float drift)
     await waitFor(async () => {
       const updated = await db.recipes.get(recipe.id)
       const recipeItem = updated?.items.find((ri) => ri.itemId === item.id)
       expect(recipeItem?.defaultAmount).toBe(0.3)
-      expect(recipeItem?.defaultAmount).not.toBe(0.30000000000000004)
     })
   })
 
-  it('user sees spinner on minus button while mutation is pending (recipe-assignment mode)', async () => {
-    // Given an item assigned to a recipe
+  it('user cannot press a row while the Save runs', async () => {
+    // Given an item in a recipe, and a write that waits
     const item = await makeItem('Noodles')
     const recipe = await makeRecipe('Pasta', [
       { itemId: item.id, defaultAmount: 2 },
     ])
-
-    // Spy on the db write to introduce a delay, keeping savingItemIds populated
     let resolveUpdate!: () => void
     const originalUpdate = db.recipes.update.bind(db.recipes)
     const updateSpy = vi.spyOn(db.recipes, 'update').mockImplementationOnce(
@@ -813,79 +873,33 @@ describe('Recipe Detail - Items Tab', () => {
             resolve(originalUpdate(key, changes) as unknown as number)
         }) as ReturnType<typeof db.recipes.update>,
     )
-
     renderItemsTab(recipe.id)
     const user = userEvent.setup()
 
-    // When user waits for the minus button then clicks it
-    await waitFor(() => {
-      expect(
-        screen.getByLabelText('Decrease quantity of Noodles'),
-      ).toBeInTheDocument()
-    })
-    const minusBtn = screen.getByLabelText('Decrease quantity of Noodles')
-    await user.click(minusBtn)
-
-    // Then a spinner appears inside the minus button (savingItemIds still has item.id)
-    await waitFor(() => {
-      expect(minusBtn.querySelector('.animate-spin')).toBeInTheDocument()
-    })
-
-    // Cleanup: let the mutation complete and restore the spy
-    resolveUpdate()
-    updateSpy.mockRestore()
-    await act(async () => {
-      await Promise.resolve()
-    })
-  })
-
-  it('user sees spinner on plus button while mutation is pending (recipe-assignment mode)', async () => {
-    // Given an item assigned to a recipe
-    const item = await makeItem('Noodles')
-    const recipe = await makeRecipe('Pasta', [
-      { itemId: item.id, defaultAmount: 1 },
-    ])
-
-    // Spy on the db write to introduce a delay, keeping savingItemIds populated
-    let resolveUpdate!: () => void
-    const originalUpdate = db.recipes.update.bind(db.recipes)
-    const updateSpy = vi.spyOn(db.recipes, 'update').mockImplementationOnce(
-      (key, changes) =>
-        new Promise((resolve) => {
-          resolveUpdate = () =>
-            resolve(originalUpdate(key, changes) as unknown as number)
-        }) as ReturnType<typeof db.recipes.update>,
+    // When the user presses + and Save
+    await user.click(
+      await screen.findByLabelText('Increase quantity of Noodles'),
     )
+    await user.click(await saveButton())
 
-    renderItemsTab(recipe.id)
-    const user = userEvent.setup()
+    // Then the row's box and amount buttons are off while the Save runs
+    await waitFor(() =>
+      expect(screen.getByLabelText('Remove Noodles')).toBeDisabled(),
+    )
+    expect(screen.getByLabelText('Increase quantity of Noodles')).toBeDisabled()
 
-    // When user waits for the plus button then clicks it
-    await waitFor(() => {
-      expect(
-        screen.getByLabelText('Increase quantity of Noodles'),
-      ).toBeInTheDocument()
-    })
-    const plusBtn = screen.getByLabelText('Increase quantity of Noodles')
-    await user.click(plusBtn)
-
-    // Then a spinner appears inside the plus button (savingItemIds still has item.id)
-    await waitFor(() => {
-      expect(plusBtn.querySelector('.animate-spin')).toBeInTheDocument()
-    })
-
-    // Cleanup: let the mutation complete and restore the spy
+    // Cleanup: let the write finish
     resolveUpdate()
     updateSpy.mockRestore()
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await waitFor(() =>
+      expect(screen.getByLabelText('Remove Noodles')).toBeEnabled(),
+    )
   })
 
   // A failed save (docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md).
   // Before the fix the write had a try/finally with no catch: an unhandled
   // rejection, and nothing on screen said the change was not saved.
-  it('user sees a message when adding an item to the recipe fails', async () => {
+  it('user keeps the ticks when saving the recipe fails', async () => {
     const rejections = watchUnhandledRejections()
     try {
       // Given a recipe and an item, and a database that refuses the write
@@ -897,18 +911,17 @@ describe('Recipe Detail - Items Tab', () => {
       )
       const user = userEvent.setup()
 
-      // When the user checks the item
+      // When the user checks the item and presses Save
       await user.click(await screen.findByLabelText('Add Noodles'))
+      await user.click(await saveButton())
 
       // Then a message says the change was not saved
       expect(
         await screen.findByText('Could not save the change. Please try again.'),
       ).toBeInTheDocument()
-      // And the row is unchanged and can be pressed again
-      await waitFor(() =>
-        expect(screen.getByLabelText('Add Noodles')).toBeEnabled(),
-      )
-      expect(screen.getByLabelText('Add Noodles')).not.toBeChecked()
+      // And the tick stays, nothing is written, and Save can be pressed again
+      await waitFor(async () => expect(await saveButton()).toBeEnabled())
+      expect(screen.getByLabelText('Remove Noodles')).toBeChecked()
       expect((await db.recipes.get(recipe.id))?.items).toEqual([])
       await rejections.settle()
       expect(rejections.list).toEqual([])
@@ -918,7 +931,7 @@ describe('Recipe Detail - Items Tab', () => {
     }
   })
 
-  it('user sees a message when changing the default amount fails', async () => {
+  it('user keeps the changed amount when saving it fails', async () => {
     const rejections = watchUnhandledRejections()
     try {
       // Given a recipe with an item, and a database that refuses the write
@@ -932,20 +945,18 @@ describe('Recipe Detail - Items Tab', () => {
       )
       const user = userEvent.setup()
 
-      // When the user presses +
+      // When the user presses + and Save
       await user.click(
         await screen.findByLabelText('Increase quantity of Noodles'),
       )
+      await user.click(await saveButton())
 
-      // Then a message says the change was not saved, and the amount stays
+      // Then a message says the change was not saved, and the draft amount stays
       expect(
         await screen.findByText('Could not save the change. Please try again.'),
       ).toBeInTheDocument()
-      await waitFor(() =>
-        expect(
-          screen.getByLabelText('Increase quantity of Noodles'),
-        ).toBeEnabled(),
-      )
+      await waitFor(async () => expect(await saveButton()).toBeEnabled())
+      expect(screen.getByText('Noodles: 2')).toBeInTheDocument()
       expect((await db.recipes.get(recipe.id))?.items[0]?.defaultAmount).toBe(1)
       await rejections.settle()
       expect(rejections.list).toEqual([])
@@ -1043,6 +1054,28 @@ describe('Recipe Detail - Items Tab', () => {
       expect(stored?.items.map((ri) => ri.itemId)).not.toContain(cup.id)
     })
 
+    it('user can select all shown items, and a non-consumable item is left out', async () => {
+      // Given a recipe, a consumable item and a non-consumable item
+      const recipe = await makeRecipe('Tea')
+      const leaves = await makeItem('Tea Leaves')
+      await makeCup()
+      renderItemsTab(recipe.id)
+      const user = userEvent.setup()
+      await screen.findByLabelText('Add Cup')
+
+      // When the user ticks "Select all shown" and saves
+      await user.click(screen.getByLabelText('Select all shown'))
+      expect(screen.getByLabelText('Add Cup')).not.toBeChecked()
+      await user.click(await saveButton())
+
+      // Then only the consumable item is in the recipe
+      await waitFor(async () =>
+        expect(
+          (await db.recipes.get(recipe.id))?.items.map((ri) => ri.itemId),
+        ).toEqual([leaves.id]),
+      )
+    })
+
     it('user sees a linked non-consumable item marked as not used in cooking and can remove it', async () => {
       // Given a recipe that already links a non-consumable item (old data,
       // from before the rule: no write can make one any more)
@@ -1064,8 +1097,9 @@ describe('Recipe Detail - Items Tab', () => {
         /not used in cooking/i,
       )
 
-      // When the user removes it
+      // When the user removes it and saves
       await user.click(cupBox)
+      await user.click(await saveButton())
 
       // Then the link is gone
       await waitFor(async () => {

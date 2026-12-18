@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './items.stories'
 
@@ -37,5 +37,15 @@ describe('Settings recipe detail items tab stories smoke tests', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Add Plate' })).toBeDisabled()
+  })
+
+  it('WithItems shows Select all and a top bar Save that is off until a change', async () => {
+    render(<WithItems />)
+    expect(await screen.findByLabelText('Select all shown')).toBeInTheDocument()
+    const save = await within(await screen.findByRole('main')).findByRole(
+      'button',
+      { name: 'Save' },
+    )
+    expect(save).toBeDisabled()
   })
 })
