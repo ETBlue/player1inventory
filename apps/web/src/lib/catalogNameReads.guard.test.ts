@@ -196,6 +196,10 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason:
       'location name (the name field, the danger zone, the no-access line)',
   },
+  'routes/settings/household/locations/$id/items.tsx': {
+    name: 1,
+    reason: 'location name (the notes, the confirm, the Add Item line)',
+  },
   'routes/settings/household/locations/index.tsx': {
     name: 1,
     reason: 'location name (the failed delete toast)',
