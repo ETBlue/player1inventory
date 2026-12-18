@@ -42,7 +42,7 @@ import { makeGql } from '../utils/cloud'
 // | 7 | cloud: a location viewer reads the note and has no Edit |
 // | 7b | cloud: a note at a location this browser never opened makes the delete confirms say "Its notes are deleted too." (gap G7) |
 // | 8, 9 | axe, light and dark, 390 x 844: the panel, a card mark, a recipe card note, the checkout dialog, and (PR B) a cart page panel with a description and links |
-// | 10 | PR B: the cart page notes show the notes, one separator, then the descriptions (owner order 2026-12-12) and the vendor's links; a link opens in a new tab |
+// | 10 | PR B: the cart page notes show the notes, one separator, then the descriptions (owner order 2026-12-12) and the vendor's links; a link opens in a new tab; a map link shows "Map", not its address (vendor links plan V2a) |
 // | 11 | PR B: the Cooking recipe card notes show the recipe's description |
 // | 12 | PR B, cloud: a location viewer with no note sees the button and the vendor's description |
 //
@@ -167,6 +167,7 @@ async function seed(
 const HOME_DESCRIPTION = 'The kitchen and the hall cupboard.'
 const COSTCO_DESCRIPTION = 'Bring the membership card.'
 const COSTCO_SHOP = 'https://www.costco.com.tw/'
+const COSTCO_MAP = 'https://maps.app.goo.gl/AbC123xyz'
 const COSTCO_LINKS = [
   { url: COSTCO_SHOP, kind: 'online-shop' },
   {
@@ -174,6 +175,8 @@ const COSTCO_LINKS = [
     kind: 'website',
     title: 'Weekly flyer',
   },
+  // A map link (vendor links plan V2a): read only, it shows "Map"
+  { url: COSTCO_MAP, kind: 'map' },
 ]
 const CURRY_DESCRIPTION = 'Use the mild curry blocks.'
 
@@ -838,7 +841,7 @@ test('user sees the vendor description and links in the cart page notes, and a l
   request,
   baseURL,
 }) => {
-  // Given Costco has a description and two links, and My Home one too
+  // Given Costco has a description and three links (one a map link), and My Home one too
   const ids = await seed(page, request, baseURL)
   await writeDescriptions(page, request, baseURL, ids)
   const notes = new NotesPanel(page)
@@ -864,9 +867,14 @@ test('user sees the vendor description and links in the cart page notes, and a l
   const card = notes.about(panel, 'Costco')
   await expect(card).toContainText(COSTCO_DESCRIPTION)
   const links = card.getByRole('list', { name: 'Links of Costco' })
-  await expect(links.getByRole('listitem')).toHaveCount(2)
+  await expect(links.getByRole('listitem')).toHaveCount(3)
   await expect(links).toContainText('Online shop')
   await expect(links).toContainText('Weekly flyer')
+  // And a map link shows "Map", never its address
+  await expect(
+    links.getByRole('link', { name: 'Map (opens in a new tab)' }),
+  ).toHaveAttribute('href', COSTCO_MAP)
+  await expect(links.getByText(COSTCO_MAP)).toHaveCount(0)
   // And the kind is a real link that opens in a new tab (not followed); the
   // address is not shown as text (owner review of #664, round 2)
   const shop = links.getByRole('link', {

@@ -122,6 +122,18 @@ export const VendorThreeKinds: Story = {
   },
 }
 
+// A vendor with a map link: the place of one store on Google Maps (vendor
+// links plan V2a). A map address pasted into a new Website row picks Map.
+export const VendorWithMap: Story = {
+  args: {
+    entity: 'vendor',
+    initial: [
+      { url: 'https://www.costco.com.tw/', kind: 'website' },
+      { url: 'https://maps.app.goo.gl/AbC123xyz', kind: 'map' },
+    ],
+  },
+}
+
 // A kind a newer app added: listed under "Other links" and kept.
 export const VendorOtherLinks: Story = {
   args: {

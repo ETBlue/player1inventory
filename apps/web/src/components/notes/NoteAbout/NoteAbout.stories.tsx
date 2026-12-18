@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import type { ComponentProps } from 'react'
+import { useTranslation } from 'react-i18next'
+import { cartAboutOf } from '@/lib/noteAbout'
 import { NoteAbout } from '.'
 
 const meta = {
@@ -35,6 +38,27 @@ export const VendorWithLinks: Story = {
       ],
     },
   },
+}
+
+// A cart (Costco at one location) with the branch and its map link: a
+// read-only map link shows "Map", never its address (vendor links plan V2a).
+// The heading comes from `cartAboutOf`, so it is translated.
+function CartAbout(args: ComponentProps<typeof NoteAbout>) {
+  const { t } = useTranslation()
+  const about = cartAboutOf(
+    {
+      description: 'The Neihu branch. Park on level 2.',
+      links: [{ url: 'https://maps.app.goo.gl/AbC123xyz', kind: 'map' }],
+    },
+    { vendor: 'Costco', location: 'My Home' },
+    t,
+  )
+  return <NoteAbout {...args} about={about} />
+}
+
+export const CartWithMapLink: Story = {
+  args: { kind: 'vendor', about: undefined },
+  render: (args) => <CartAbout {...args} />,
 }
 
 // A long description: folded at 3 lines, with Show more (in a real

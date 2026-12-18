@@ -78,16 +78,6 @@ export const SOURCE_LINK_KINDS = [
 export const VENDOR_LINK_KINDS = ['website', 'online-shop', 'store-list', 'map'] as const
 
 /**
- * The kinds the server takes but the web form does not offer yet (vendor
- * links design 2026-12-17, 3.3). This package is shared, and a release often
- * puts the web live before the server: a web that sent `map` to an older
- * server would get `LINK_KIND_INVALID` for the whole save. So `LinksField`
- * leaves these out of its dropdown until release W; plan PR V2a deletes this
- * list. A link that already has one of these kinds still shows it.
- */
-export const LINK_KINDS_NOT_OFFERED: readonly string[] = ['map']
-
-/**
  * The entities with links. `cart` is a shop cart (one location and one vendor);
  * it uses the vendor kinds. The phase 3 rows (nutrients, effects, the links
  * between them and an item's nutrients) are listed now, so the PR that adds

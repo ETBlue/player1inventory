@@ -11,6 +11,7 @@ const {
   TitleNearLimit,
   ItemWithErrors,
   VendorThreeKinds,
+  VendorWithMap,
   VendorOtherLinks,
   ReadOnly,
   ItemReadOnly,
@@ -76,6 +77,13 @@ describe('LinksField stories smoke tests', () => {
     expect(
       screen.getAllByRole('combobox', { name: /title of link/i }),
     ).toHaveLength(3)
+  })
+
+  it('VendorWithMap shows Map as the kind of the map link', () => {
+    render(<VendorWithMap />)
+    expect(
+      screen.getByRole('combobox', { name: 'Title of link 2' }),
+    ).toHaveTextContent('Map')
   })
 
   it('VendorOtherLinks lists the unknown kind under Other links', () => {

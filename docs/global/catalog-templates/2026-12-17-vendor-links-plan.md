@@ -28,9 +28,9 @@ is merged; before L3 and N4 (owner answer 3). One feature PR at a time (root `CL
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| S server | V1a the `map` kind, server side (kept out of the form) | `feature/vendor-links-v1a-map-kind` | `origin/develop` | N3b merged | ~150 | ✅ merged (#668) |
-| S server | V1b link suggestions: model, GraphQL, `suggest_links`, `list_vendors` links, instructions | `feature/vendor-links-v1b-suggestions-server` | after V1a merged | V1a | ~1000 | 🟡 PR open |
-| W web | V2a the `map` kind in the forms, the map host pick | `feature/vendor-links-v2a-map-kind-web` | after release S is ACTIVE on Railway | V1a deployed | ~200 | 🔲 |
+| S server | V1a the `map` kind, server side (kept out of the form) | `feature/vendor-links-v1a-map-kind` | `origin/develop` | N3b merged | ~150 | ✅ deployed (#668) in release #671 (merge `a1851fc8c`, 2026-12-18) |
+| S server | V1b link suggestions: model, GraphQL, `suggest_links`, `list_vendors` links, instructions | `feature/vendor-links-v1b-suggestions-server` | after V1a merged | V1a | ~1000 | ✅ deployed (#669) in release #671 (merge `a1851fc8c`, 2026-12-18) |
+| W web | V2a the `map` kind in the forms, the map host pick | `feature/vendor-links-v2a-map-kind-web` | after release S is ACTIVE on Railway | V1a deployed | ~200 | 🟡 PR open |
 | W web | V2b the Suggested links page, the Info tab line, the sidebar count | `feature/vendor-links-v2b-suggestions-web` | after V2a merged | V1b deployed, V2a | ~900 | 🔲 |
 | later | AI proposals for cart links | own design | – | V2b | – | 🔲 |
 
@@ -171,19 +171,31 @@ Design 4. Server only, apart from the generated web types and the activity key.
 
 Design 3.
 
-- [ ] **V2a.1** Delete `LINK_KINDS_NOT_OFFERED` and its filter. "Map" shows in the kind
+- [x] **V2a.1** Delete `LINK_KINDS_NOT_OFFERED` and its filter. "Map" shows in the kind
   dropdown of the vendor Info tab and the cart description editor (vendor Notes tab).
   `VendorLinkKind` in `data/template/types.ts` gets `map`.
-- [ ] **V2a.2** The host pick: when the address of a row changes, the row still has the
+- [x] **V2a.2** The host pick: when the address of a row changes, the row still has the
   default kind and the person has not picked one, and `isMapUrl(url)`, the row's kind becomes
   `map`. Tests: a pasted Google Maps short link picks Map; a picked "Online shop" is not
   changed. Mutation: drop the "not picked" check → red.
-- [ ] **V2a.3** Design guide `patterns/forms.mdx`, *A links field*: the map kind and the host
+- [x] **V2a.3** Design guide `patterns/forms.mdx`, *A links field*: the map kind and the host
   pick. Stories of `LinksField` and `LinkList` with a map link.
 - E2E: `e2e/tests/cart-description.spec.ts` (cloud: a map link on a cart);
   `e2e/tests/notes.spec.ts` (a read-only map link shows "Map"); `e2e/tests/a11y.spec.ts`
   (local).
 - Before and after screenshots at 390 px.
+
+**As built (V2a):**
+
+- Radix `Select` calls no `onValueChange` when the person picks the kind the row already
+  has. So "the person picked Website" cannot be seen from a pick. The form counts every
+  close of a row's kind list as a pick: the map pick then leaves that row alone.
+- The map pick also skips a Custom link (a link with a title): its kind does not show, so a
+  change would be silent. A stored kind other than Website is never changed.
+- A stored Website link whose address the person changes to a map address also becomes Map
+  (the person did not pick a kind in this form). It is only a guess the person can change.
+- The read-only cart link (the notes panel) already showed "Map" since V1a; V2a adds the
+  `NoteAbout` story `CartWithMapLink` for it.
 
 ## PR V2b — the Suggested links page (release W)
 

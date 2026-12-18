@@ -17,9 +17,14 @@
   and also needs a kind: `LINK_KINDS.cart = VENDOR_LINK_KINDS`, `LINK_KIND_REQUIRED.cart = true`.
   **The `map` kind** (vendor links plan PR V1a, 2026-12-17): `VENDOR_LINK_KINDS` is `website`,
   `online-shop`, `store-list`, `map`, so the server takes a map link on a vendor and a cart, and
-  refuses it on an item. Labels "Map" / 地圖. `LINK_KINDS_NOT_OFFERED = ['map']` keeps it out of
-  the `LinksField` dropdown until web release W (plan PR V2a deletes the list); a row that
-  already has a map link still lists and shows Map.
+  refuses it on an item. Labels "Map" / 地圖. Until web release W, `LINK_KINDS_NOT_OFFERED =
+  ['map']` kept it out of the `LinksField` dropdown. **Plan PR V2a (2026-12-18)** deleted that
+  list: the vendor Info tab and the cart editor offer Map, and `LinksField` has the **map
+  pick**: a Website row whose address becomes a map address (`isMapUrl`) becomes Map, unless
+  the person picked a kind in that row in this form (a close of the row's kind list counts,
+  because Radix calls no `onValueChange` for a pick of the same value), or the row is a
+  Custom link. The picks are kept per row in a ref and move up when a row above is removed.
+  Design rule: design guide `patterns/forms.mdx`, *A links field*.
   **Link suggestions** (vendor links plan PR V1b, 2026-12-17; design 4): an AI agent proposes
   vendor links with the MCP tool `suggest_links` into the `LinkSuggestion` table (one row per
   vendor and `urlKey`, in every state; `urlKey` is `linkUrlKey(url)` in `@p1i/types`, which
