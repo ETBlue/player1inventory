@@ -355,6 +355,20 @@ export async function setLocationItems(
   )
 }
 
+/**
+ * Every cart row in the carts of one location. The location Items tab's
+ * confirm counts them per item. The filter is the one
+ * `removeItemFromLocation` deletes by (`parseCartId`), so the confirm names
+ * exactly the rows a removal deletes.
+ */
+export async function getCartItemsAtLocation(
+  locationId: string,
+): Promise<CartItem[]> {
+  return (await db.cartItems.toArray()).filter(
+    (ci) => parseCartId(ci.cartId).locationId === locationId,
+  )
+}
+
 // ── Catalog names on an update ──
 //
 // Rewrites the name keys of an update (`name`, `names`, and for an item the

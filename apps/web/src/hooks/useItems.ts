@@ -416,7 +416,7 @@ function toConfigInput(
 // full catalog (`useItems`) keeps every item and lets the ones with no row here
 // come back with `stockId: undefined` and zeroed quantities — exactly the shape
 // local mode produces, which is what lets `isStockedHere` work in both modes.
-function joinPantryData(
+export function joinPantryData(
   data: PantryDataQuery | undefined,
   locationId: string,
   stockedOnly: boolean,
@@ -897,7 +897,7 @@ export function evictStockLists(cache: ApolloCache) {
 // and its entries in the location's carts, so every cached field that counted
 // or listed those rows now holds a number that is too high. The local branch
 // does the same through `queryClient.invalidateQueries`.
-function evictRemoveCascade(cache: ApolloCache) {
+export function evictRemoveCascade(cache: ApolloCache) {
   for (const fieldName of [
     'inventoryLogCountByItem',
     'cartItemCountByItem',
