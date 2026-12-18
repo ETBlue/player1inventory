@@ -34,7 +34,7 @@ merged, unless the owner says L1 (server only) may run beside it.
 | S server | L1 `setLocationItems`, `setTagItems`, `setVendorItems` | `feature/location-items-l1-server` | `origin/develop` | – | ~450 | ✅ #680 merged, deployed (release W #682; see *As built: L1*) |
 | W web | W1 the location page becomes a layout with an Info child route (no visible change) | `feature/location-items-w1-page-layout` | after L1 merged | – | ~400 | ✅ #683 merged (see *As built: W1*) |
 | W web | W2 the location Items tab: tabs row, list, draft, Save, confirm, roles, local op | `feature/location-items-w2-items-tab` | after W1 merged | L1 deployed (ACTIVE), W1 | ~1000 | ✅ #685 merged (see *As built: W2*) |
-| W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | 🔄 PR open (see *As built: W3*) |
+| W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | 🔄 #687 open (see *As built: W3*) |
 | W web | W4 the recipe and shelf Items tabs move to drafts | `feature/location-items-w4-recipe-shelf-drafts` | after W3 merged | W2 | ~700 | 🔲 |
 
 Sizes count changed lines of code, not tests, stories, docs or generated files. A PR that grows
@@ -287,7 +287,7 @@ Design 2, 3.
 - Screenshots: the tag Items tab with a draft (Save on), before and after.
 - Gate: focused.
 
-### As built: W3 (2026-12-19)
+### As built: W3 (2026-12-19, #687)
 
 - **Hooks:** `useSetTagItems`, `useSetVendorItems` in `hooks/useSetCatalogItems.ts`. Cloud
   selects `id` and `tagIds` or `vendorIds`, so the cache updates each named item; then it reads
