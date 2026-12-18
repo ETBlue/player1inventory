@@ -119,6 +119,10 @@ const ROUTES: Record<
     sample: '/settings/household/locations/l1/',
     level: 6,
   },
+  '/settings/household/locations/$id/items': {
+    sample: '/settings/household/locations/l1/items',
+    level: 6,
+  },
   '/settings/household/recipes/$id': {
     sample: '/settings/household/recipes/r1',
     level: 6,

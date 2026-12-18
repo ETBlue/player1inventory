@@ -28,7 +28,7 @@ A list page has its own two rows: see [List Toolbars](/patterns/list-toolbars/).
 |---|---|
 | Look | an icon and the tab's name. Below `sm` only the icon shows. The open tab has a darker line under it (`border-foreground-muted`) |
 | Name for a screen reader | the tab's name ("Info", "Items"), at every width. Below `sm` the text is visually hidden (`sr-only`), not removed. No `aria-label` |
-| The row's name | the row is a `<nav>` named after the page: "Item sections", "Tag sections", "Vendor sections", "Recipe sections", "Shelf sections" |
+| The row's name | the row is a `<nav>` named after the page: "Item sections", "Tag sections", "Vendor sections", "Recipe sections", "Shelf sections", "Location sections" |
 | The open tab | `aria-current="page"` (TanStack Router sets it) |
 | Leave with unsaved changes | a tab goes through the same check as Back: [the unsaved changes dialog](/patterns/forms/#the-unsaved-changes-dialog) |
 | Long names | the title in row 1 truncates. Row 2 is not affected by the name, so nothing scrolls sideways at 320 px |
@@ -41,6 +41,7 @@ A list page has its own two rows: see [List Toolbars](/patterns/list-toolbars/).
 | Settings › a tag | Back, the name (an entity switcher), Save (Info tab only) | Info · Items |
 | Settings › a vendor or recipe | Back, the name (an entity switcher), Save (Info tab only) | Info · Items · Notes |
 | Settings › a shelf | Back, the name (an entity switcher), the type badge (Filter or Selection; none on a system shelf), Save (Info tab only) | Info · Filters · Notes (a filter shelf), Info · Items · Notes (a selection shelf), Info · Notes (a system shelf) |
+| Settings › a location | Back, the name (an entity switcher), Save (Info tab; on Items for a person who may change it) | Info · Items. No row 2 for a person with no role at the location ("No access"): they get the Info tab only |
 
 The shelf's type badge stays in row 1. It says what the shelf is, like the title, and it is not a tab. It also explains why one shelf has Filters and another has Items.
 

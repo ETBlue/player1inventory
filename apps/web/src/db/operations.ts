@@ -69,6 +69,7 @@ import {
   parseCartId,
   STOCK_COUNT_LOG_KEY,
   sameTrackingUnit,
+  setItemsProblem,
   stockCountChange,
   TagColor,
 } from '@/types'
@@ -317,6 +318,55 @@ export async function removeItemFromLocation(
     .filter((ci) => parseCartId(ci.cartId).locationId === locationId)
     .map((ci) => ci.id)
   if (cartItemIds.length > 0) await db.cartItems.bulkDelete(cartItemIds)
+}
+
+/**
+ * The location Items tab's Save, local mode (location items tab plan, task
+ * W2.1; design `docs/features/locations/2026-12-18-location-items-tab-design.md`,
+ * section 5): stocks `addIds` at the location and un-stocks `removeIds`, in
+ * ONE Dexie transaction. A failure in the middle writes nothing.
+ *
+ * - An added item gets the same copy-on-add as `addItemToLocation`; one that
+ *   is already stocked there is skipped.
+ * - A removed item gets the same three deletes as `removeItemFromLocation`;
+ *   one that is not stocked there has nothing to delete.
+ *
+ * The two lists are checked first with `setItemsProblem`, the check the
+ * server runs. Local mode has no role checks.
+ */
+export async function setLocationItems(
+  locationId: string,
+  addIds: readonly string[],
+  removeIds: readonly string[],
+): Promise<void> {
+  const problem = setItemsProblem(addIds, removeIds)
+  if (problem) throw new Error(problem)
+  await db.transaction(
+    'rw',
+    [db.items, db.itemStocks, db.inventoryLogs, db.shoppingCarts, db.cartItems],
+    async () => {
+      for (const itemId of addIds) {
+        await addItemToLocation(itemId, locationId)
+      }
+      for (const itemId of removeIds) {
+        await removeItemFromLocation(itemId, locationId)
+      }
+    },
+  )
+}
+
+/**
+ * Every cart row in the carts of one location. The location Items tab's
+ * confirm counts them per item. The filter is the one
+ * `removeItemFromLocation` deletes by (`parseCartId`), so the confirm names
+ * exactly the rows a removal deletes.
+ */
+export async function getCartItemsAtLocation(
+  locationId: string,
+): Promise<CartItem[]> {
+  return (await db.cartItems.toArray()).filter(
+    (ci) => parseCartId(ci.cartId).locationId === locationId,
+  )
 }
 
 // ── Catalog names on an update ──

@@ -4,8 +4,9 @@ import {
   Outlet,
   useRouter,
 } from '@tanstack/react-router'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Info, ListTodo } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { DetailTab, DetailTabs } from '@/components/shared/DetailTabs'
 import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
@@ -59,7 +60,12 @@ function LocationDetailLayoutInner() {
   // every location, "No access" rows too (owner decision O24-A); anyone else
   // only the locations where they hold a role. Local mode: every location.
   const { sorted } = useLocationSort()
-  const { canOpenLocationPage } = usePermissions()
+  const { canOpenLocationPage, roleAt } = usePermissions()
+  // The Items tab shows which items are stocked at the location. A household
+  // owner or manager with no role there ("No access") may not read that
+  // (owner decision O24-A), so they get no Items tab (design section 4, Q4).
+  // Local mode: `roleAt` is always `organizer`, so every location has it.
+  const hasItemsTab = roleAt(id) !== null
   const switchable = sorted(householdLocations ?? []).filter((location) =>
     canOpenLocationPage(location.id),
   )
@@ -78,59 +84,87 @@ function LocationDetailLayoutInner() {
 
   return (
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
-      <Toolbar>
-        {/* Back follows the one Back rule (`useAppNavigation`, design
+      <div>
+        <Toolbar>
+          {/* Back follows the one Back rule (`useAppNavigation`, design
             decision 10): the page the user came from, or the Locations
             list when there is none. With an unsaved change it asks first. */}
-        <Button
-          variant="neutral-ghost"
-          size="icon"
-          className="lg:w-auto lg:px-3"
-          onClick={guard.back}
-          aria-label={t('settings.locations.people.back')}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span className="hidden lg:inline">
-            {t('settings.locations.people.back')}
-          </span>
-        </Button>
-        {/* As stored: no `capitalize` (Name Display Convention). A switcher
+          <Button
+            variant="neutral-ghost"
+            size="icon"
+            className="lg:w-auto lg:px-3"
+            onClick={guard.back}
+            aria-label={t('settings.locations.people.back')}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden lg:inline">
+              {t('settings.locations.people.back')}
+            </span>
+          </Button>
+          {/* As stored: no `capitalize` (Name Display Convention). A switcher
             only while the page knows the name and the location is one of
             the switcher's rows; else plain text (the no-access screen). */}
-        <h1 className="min-w-0 flex-1 truncate">
-          {baseName !== undefined &&
-          switchable.some((location) => location.id === id) ? (
-            <EntitySwitcher
-              kind="location"
-              currentId={id}
-              currentLabel={baseName}
-              groups={[
-                {
-                  id: 'all',
-                  entries: switchable.map((location) => ({
-                    id: location.id,
-                    label: location.id === id ? baseName : location.name,
-                  })),
-                },
-              ]}
-              onSelect={(nextId) =>
-                guard.switchTo(
-                  `/settings/household/locations/${nextId}${tabSuffix}`,
-                )
-              }
-              nameClassName="normal-case"
-            />
-          ) : (
-            (baseName ?? t('settings.locations.people.unnamed'))
-          )}
-        </h1>
-        {/* The Info tab portals its Save here (`TopBarSaveButton` with
+          <h1 className="min-w-0 flex-1 truncate">
+            {baseName !== undefined &&
+            switchable.some((location) => location.id === id) ? (
+              <EntitySwitcher
+                kind="location"
+                currentId={id}
+                currentLabel={baseName}
+                groups={[
+                  {
+                    id: 'all',
+                    entries: switchable.map((location) => ({
+                      id: location.id,
+                      label: location.id === id ? baseName : location.name,
+                    })),
+                  },
+                ]}
+                onSelect={(nextId) =>
+                  guard.switchTo(
+                    `/settings/household/locations/${nextId}${tabSuffix}`,
+                  )
+                }
+                nameClassName="normal-case"
+              />
+            ) : (
+              (baseName ?? t('settings.locations.people.unnamed'))
+            )}
+          </h1>
+          {/* The Info tab portals its Save here (`TopBarSaveButton` with
             `saveSlot`). `contents`, so an empty slot adds no flex gap. */}
-        <div ref={setSaveSlot} className="contents" />
-      </Toolbar>
+          <div ref={setSaveSlot} className="contents" />
+        </Toolbar>
+        {/* Row 2: the tabs, as on the tag, vendor, recipe and shelf pages
+          (design guide *Patterns › Detail Page Top Bar*). Only with the
+          Items tab: a page with one tab shows no tabs row. */}
+        {hasItemsTab && (
+          <DetailTabs label={t('settings.locations.tabsLabel')}>
+            <DetailTab
+              to="/settings/household/locations/$id"
+              params={{ id }}
+              activeOptions={{ exact: true }}
+              icon={Info}
+              label={t('settings.locations.tabs.info')}
+              onClick={(e) =>
+                guard.onTabClick(e, `/settings/household/locations/${id}`)
+              }
+            />
+            <DetailTab
+              to="/settings/household/locations/$id/items"
+              params={{ id }}
+              icon={ListTodo}
+              label={t('settings.locations.tabs.items')}
+              onClick={(e) =>
+                guard.onTabClick(e, `/settings/household/locations/${id}/items`)
+              }
+            />
+          </DetailTabs>
+        )}
+      </div>
 
       <div className="overflow-y-auto [container-type:size] space-y-4 pb-4">
-        <Outlet />
+        <Outlet key={router.state.location.pathname} />
       </div>
 
       {/* Cancel · Discard · Save (design 2026-11-25). Its Save runs the

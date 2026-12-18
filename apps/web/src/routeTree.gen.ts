@@ -71,6 +71,7 @@ import { Route as SettingsHouseholdShelvesShelfIdFiltersRouteImport } from './ro
 import { Route as SettingsHouseholdRecipesIdNotesRouteImport } from './routes/settings/household/recipes/$id/notes'
 import { Route as SettingsHouseholdRecipesIdItemsRouteImport } from './routes/settings/household/recipes/$id/items'
 import { Route as SettingsHouseholdNutrientsRefEffectsRouteImport } from './routes/settings/household/nutrients/$ref/effects'
+import { Route as SettingsHouseholdLocationsIdItemsRouteImport } from './routes/settings/household/locations/$id/items'
 import { Route as SettingsHouseholdEffectsRefNutrientsRouteImport } from './routes/settings/household/effects/$ref/nutrients'
 
 const SignUpRoute = SignUpRouteImport.update({
@@ -422,6 +423,12 @@ const SettingsHouseholdNutrientsRefEffectsRoute =
     path: '/effects',
     getParentRoute: () => SettingsHouseholdNutrientsRefRoute,
   } as any)
+const SettingsHouseholdLocationsIdItemsRoute =
+  SettingsHouseholdLocationsIdItemsRouteImport.update({
+    id: '/items',
+    path: '/items',
+    getParentRoute: () => SettingsHouseholdLocationsIdRoute,
+  } as any)
 const SettingsHouseholdEffectsRefNutrientsRoute =
   SettingsHouseholdEffectsRefNutrientsRouteImport.update({
     id: '/nutrients',
@@ -477,6 +484,7 @@ export interface FileRoutesByFullPath {
   '/settings/household/tags/': typeof SettingsHouseholdTagsIndexRoute
   '/settings/household/vendors/': typeof SettingsHouseholdVendorsIndexRoute
   '/settings/household/effects/$ref/nutrients': typeof SettingsHouseholdEffectsRefNutrientsRoute
+  '/settings/household/locations/$id/items': typeof SettingsHouseholdLocationsIdItemsRoute
   '/settings/household/nutrients/$ref/effects': typeof SettingsHouseholdNutrientsRefEffectsRoute
   '/settings/household/recipes/$id/items': typeof SettingsHouseholdRecipesIdItemsRoute
   '/settings/household/recipes/$id/notes': typeof SettingsHouseholdRecipesIdNotesRoute
@@ -526,6 +534,7 @@ export interface FileRoutesByTo {
   '/settings/household/tags': typeof SettingsHouseholdTagsIndexRoute
   '/settings/household/vendors': typeof SettingsHouseholdVendorsIndexRoute
   '/settings/household/effects/$ref/nutrients': typeof SettingsHouseholdEffectsRefNutrientsRoute
+  '/settings/household/locations/$id/items': typeof SettingsHouseholdLocationsIdItemsRoute
   '/settings/household/nutrients/$ref/effects': typeof SettingsHouseholdNutrientsRefEffectsRoute
   '/settings/household/recipes/$id/items': typeof SettingsHouseholdRecipesIdItemsRoute
   '/settings/household/recipes/$id/notes': typeof SettingsHouseholdRecipesIdNotesRoute
@@ -592,6 +601,7 @@ export interface FileRoutesById {
   '/settings/household/tags/': typeof SettingsHouseholdTagsIndexRoute
   '/settings/household/vendors/': typeof SettingsHouseholdVendorsIndexRoute
   '/settings/household/effects/$ref/nutrients': typeof SettingsHouseholdEffectsRefNutrientsRoute
+  '/settings/household/locations/$id/items': typeof SettingsHouseholdLocationsIdItemsRoute
   '/settings/household/nutrients/$ref/effects': typeof SettingsHouseholdNutrientsRefEffectsRoute
   '/settings/household/recipes/$id/items': typeof SettingsHouseholdRecipesIdItemsRoute
   '/settings/household/recipes/$id/notes': typeof SettingsHouseholdRecipesIdNotesRoute
@@ -659,6 +669,7 @@ export interface FileRouteTypes {
     | '/settings/household/tags/'
     | '/settings/household/vendors/'
     | '/settings/household/effects/$ref/nutrients'
+    | '/settings/household/locations/$id/items'
     | '/settings/household/nutrients/$ref/effects'
     | '/settings/household/recipes/$id/items'
     | '/settings/household/recipes/$id/notes'
@@ -708,6 +719,7 @@ export interface FileRouteTypes {
     | '/settings/household/tags'
     | '/settings/household/vendors'
     | '/settings/household/effects/$ref/nutrients'
+    | '/settings/household/locations/$id/items'
     | '/settings/household/nutrients/$ref/effects'
     | '/settings/household/recipes/$id/items'
     | '/settings/household/recipes/$id/notes'
@@ -773,6 +785,7 @@ export interface FileRouteTypes {
     | '/settings/household/tags/'
     | '/settings/household/vendors/'
     | '/settings/household/effects/$ref/nutrients'
+    | '/settings/household/locations/$id/items'
     | '/settings/household/nutrients/$ref/effects'
     | '/settings/household/recipes/$id/items'
     | '/settings/household/recipes/$id/notes'
@@ -1252,6 +1265,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsHouseholdNutrientsRefEffectsRouteImport
       parentRoute: typeof SettingsHouseholdNutrientsRefRoute
     }
+    '/settings/household/locations/$id/items': {
+      id: '/settings/household/locations/$id/items'
+      path: '/items'
+      fullPath: '/settings/household/locations/$id/items'
+      preLoaderRoute: typeof SettingsHouseholdLocationsIdItemsRouteImport
+      parentRoute: typeof SettingsHouseholdLocationsIdRoute
+    }
     '/settings/household/effects/$ref/nutrients': {
       id: '/settings/household/effects/$ref/nutrients'
       path: '/nutrients'
@@ -1337,11 +1357,14 @@ const SettingsHouseholdEffectsRouteWithChildren =
   )
 
 interface SettingsHouseholdLocationsIdRouteChildren {
+  SettingsHouseholdLocationsIdItemsRoute: typeof SettingsHouseholdLocationsIdItemsRoute
   SettingsHouseholdLocationsIdIndexRoute: typeof SettingsHouseholdLocationsIdIndexRoute
 }
 
 const SettingsHouseholdLocationsIdRouteChildren: SettingsHouseholdLocationsIdRouteChildren =
   {
+    SettingsHouseholdLocationsIdItemsRoute:
+      SettingsHouseholdLocationsIdItemsRoute,
     SettingsHouseholdLocationsIdIndexRoute:
       SettingsHouseholdLocationsIdIndexRoute,
   }

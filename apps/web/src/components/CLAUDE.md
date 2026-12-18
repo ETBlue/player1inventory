@@ -351,6 +351,7 @@ Reference: [components-settings.md](../../../../docs/global/code-reference/compo
 | `HouseholdNameCard` | rename the household (owner) |
 | `HouseholdDangerZone` | the three household purges (owner). The hooks clear the cache and navigate, not the card |
 | `LocationDangerZone` (`location/`) | **Remove all items**, for an organizer of that location |
+| `RemoveLocationItemsDialog` (`location/`) | the confirm of the location Items tab when its Save removes items |
 | `SettingsNavCard` | a link card of the phone `/settings` page |
 | `AddFromTemplateCard`, `MissingNameLine`, `MissingNamesCount`, `RejectedSuggestionLine` | Add from template; the Missing names page. No entry: read the source comment |
 | `LinkSuggestionLine`, `LinkSuggestionsCount`, `VendorLinkSuggestionsNote` (`vendor/`), `FilterGroup` (`shared/`) | the Suggested links page: a row (the one read-only place that shows an address), the sidebar count, the vendor Info tab line; the toggle row of the review pages. Reference: `routes-settings-pages.md`, *The Suggested links page* |
