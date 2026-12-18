@@ -1,0 +1,245 @@
+# Location Items tab and drafts on the Settings Items tabs — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: use `superpowers:subagent-driven-development`
+> (recommended) or `superpowers:executing-plans` to carry out this plan task by task. Tick a
+> task in this file when its commit lands. Every subagent brief passes down the plain-English
+> rule, the owner rules of the root `CLAUDE.md`, the report format
+> (`docs/global/ai-sop/2026-12-14-pr-and-report-format.md`) with **What the plan got wrong**,
+> and the rule that heavy commands run only through `pnpm gate:*`.
+
+**Goal:** a person picks, on one page, which household items are stocked at a location, and
+saves the picks at once. Every tickable item list in Settings saves with a top bar Save, not on
+each tick (owner request, 2026-12-18).
+
+**Architecture:** three new server mutations, one transaction each (`setLocationItems`,
+`setTagItems`, `setVendorItems`), and their local Dexie twins. The web splits the location page
+into a layout with Info and Items tabs. The five Items tabs share one draft hook (built on
+`useRelationDraft`) and the layout's save slot and leave guard.
+
+Design: [`2026-12-18-location-items-tab-design.md`](2026-12-18-location-items-tab-design.md).
+Brainstorming log: [`2026-12-18-brainstorming-location-items-tab.md`](2026-12-18-brainstorming-location-items-tab.md).
+
+**Start:** after the owner answers design section 10 (Q1–Q5). The plan is written with the
+recommended answers; a different answer changes the tasks named in that question's row below.
+**One feature PR at a time** (root `CLAUDE.md`): L1 starts after the vendor links PR V2b is
+merged, unless the owner says L1 (server only) may run beside it.
+
+---
+
+## Status
+
+| Release | PR | Branch | Base | Depends on | Size target | State |
+|---|---|---|---|---|---|---|
+| S server | L1 `setLocationItems`, `setTagItems`, `setVendorItems` | `feature/location-items-l1-server` | `origin/develop` | owner answers | ~450 | 🔲 |
+| W web | W1 the location page becomes a layout with an Info child route (no visible change) | `feature/location-items-w1-page-layout` | after L1 merged | – | ~400 | 🔲 |
+| W web | W2 the location Items tab: tabs row, list, draft, Save, confirm, roles, local op | `feature/location-items-w2-items-tab` | after W1 merged | L1 deployed (ACTIVE), W1 | ~1000 | 🔲 |
+| W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | 🔲 |
+| W web | W4 the recipe and shelf Items tabs move to drafts | `feature/location-items-w4-recipe-shelf-drafts` | after W3 merged | W2 | ~700 | 🔲 |
+
+Sizes count changed lines of code, not tests, stories, docs or generated files. A PR that grows
+past its target is split at a task boundary, and the PR says so.
+
+**Release order (server first, root `CLAUDE.md`, *Workflow*):**
+
+| Order | Release | Content | Gate before it merges to `main` |
+|---|---|---|---|
+| 1 | S | L1 (with whatever else is on `develop`) | full gate + `pnpm gate:e2e:all`; after the merge, check that Railway started a deploy of that commit and that it is ACTIVE |
+| 2 | W | W1–W4 | needs S ACTIVE. A web that sends `setLocationItems` to an older server fails GraphQL validation, and the Save fails as a whole (nothing written) |
+
+The owner may also release W1 + W2 first (the requested feature) and W3 + W4 later. Between
+the two, the location tab saves with Save and the other four tabs still save on each tick.
+
+**`CLIENT_API_LEVEL`: no bump in any PR here.** Only new mutations, a new enum value and a new
+constant. If a PR finds it must change or remove a field a deployed bundle uses, it stops, and
+this plan gets a new row.
+
+Every PR targets `develop`. Each starts in its own worktree in `.worktrees/`: check the base
+with `git log --oneline -1`; copy both `.env` files if the worktree was made by hand.
+
+**If the owner answers differently (design section 10):**
+
+| Question | Other answer | Tasks that change |
+|---|---|---|
+| Q1 | no confirm, or only for items with stock | W2.6 |
+| Q2 | `participant` may remove | L1.2 (one role check), W2.7 (no disabled saved ticks) |
+| Q3 | Create does not tick the new item | W2.5 (drop the "enter the draft" step) |
+| Q4 | owners and managers with no role get the tab | a new server rule first: own design section, not this plan |
+| Q5 | no Select all | W2.4, W3.2, W4.2 lose the checkbox |
+
+---
+
+## Rules every PR checks
+
+- TDD: a failing test first, then the code. Every behaviour claim gets a mutation check
+  (root `CLAUDE.md`, *Proving a Test Works*); the PR lists the mutations and that each went red.
+- **Fixtures:** every location test has an item stocked only at ANOTHER location, and a removal
+  test has something to remove (a stock row with a log and a cart row).
+- Finish each PR with the focused `pnpm gate` (never `--full` for a `develop` PR) and the E2E
+  specs listed in its section, through `pnpm gate:e2e <paths> --project=<local|cloud>`.
+- `pnpm codegen` is all-or-nothing: a server schema change and the web documents that use it go
+  in one commit.
+- Every new `Mutation` field in `publishes` of `live-publish.guard.test.ts`.
+- No new model, so `deleteHouseholdData` and the `/e2e/cleanup` SQL do not change.
+- Texts in EN and TW (TW Mandarin). Name the location in every text, never "here" or "this
+  location".
+- A UI PR puts before and after screenshots at 390 px in its PR body (demo data only), and
+  updates the design guide pages named in design section 8 for the pages it changes.
+- Docs in the same PR: the code reference entries of changed routes, components and hooks
+  (`docs/global/code-reference/`), `routes/settings/CLAUDE.md` and
+  `household/locations/CLAUDE.md` only where a rule changes, `docs/INDEX.md`.
+
+---
+
+## PR L1 — the three mutations, server (release S)
+
+Design 5 (*What Save does*), 6.
+
+- [ ] **L1.1 Limit and enum.** `MAX_SET_ITEMS = 1000` in `@p1i/types` with a comment.
+  `LOCATION_ITEMS_UNSTOCKED` in `ActivityAction` (`activity.graphql`) with `count`.
+- [ ] **L1.2 `setLocationItems`** (`itemStock.graphql`, `itemStock.resolver.ts`). Checks before
+  the transaction: lists not both empty, no repeats, no id in both, each list ≤ `MAX_SET_ITEMS`
+  (`BAD_USER_INPUT`, reasons `BULK_LIMIT`, `DUPLICATE_ID`); `participant` when adding,
+  `organizer` when removing; `requireLocationItems` for the added ids. One `$transaction`: the add
+  path through `ensureStockAtLocation` (with `tx`), the remove path as `removeItemFromLocation`
+  (move its three deletes into a helper in `lib/itemStockWrite.ts` that both call); then
+  `recordActivity` LAST when any item was removed. After the commit, one `publishChange` with the
+  kinds really written. Answer: the location's stock rows.
+  Tests (shared fakes in `src/test/`): a participant adds; a participant who removes is
+  `FORBIDDEN` and nothing is written; an organizer removes and the item's logs and cart rows at
+  that location go, the ones at the other location stay; an already-stocked add and an
+  unstocked remove are skipped; an item of another household is refused before any write; the
+  kinds published; no event when nothing changed; one activity row with the right count.
+  Mutations: drop the organizer check → red; drop the `recordActivity` call → red; publish
+  inside the callback → the order test is red.
+- [ ] **L1.3 `setTagItems`, `setVendorItems`** (`tag.graphql`, `vendor.graphql` and their
+  resolvers). `requireCatalogRole(ctx, 'manager')`, `requireCatalogIds` for the tag or vendor
+  and every item, one transaction, `publishHouseholdChange(['CATALOG'])` after it when something
+  changed. Tests: a member is `FORBIDDEN`; an item of another household is refused; add and
+  remove in one call; an item that already has the tag is unchanged.
+- [ ] **L1.4 Guard and docs.** `live-publish.guard.test.ts`; the households as-built doc (the
+  activity action), the live updates as-built doc (the new writers).
+- E2E: a new `e2e/tests/location-items-api.spec.ts` (cloud, `makeGql`): an organizer adds two
+  items and removes one in one call, and the removed item's log is gone; a participant's removal
+  is refused. No unit test runs these resolvers against real SQL, so this spec is the check.
+- Gate: focused (`pnpm gate`).
+
+## PR W1 — the location page becomes a layout (release W)
+
+Design 4. **No visible change.** It makes W2 smaller.
+
+- [ ] **W1.1** Split `household/locations/$id.tsx` into a layout (row 1: Back, title switcher,
+  save slot; a `useLocationLayout` with `saveSlot`, the leave guard and `registerSaveControl`,
+  like `useTagLayout`) and `$id/index.tsx` (today's content: name, description, People, Leave,
+  Danger zone). The URL does not change. Keep the layout keyed by the id.
+- [ ] **W1.2** Move the tests and stories with the code (`$id.test.tsx`, `$id.cloud.test.tsx`,
+  `$id.stories.tsx`, `titleSwitcher.test.tsx`, `saveFailed.cloud.test.tsx`). Every test passes
+  unchanged in what it asserts.
+- E2E: `e2e/tests/settings/locations.spec.ts` (local, cloud), `e2e/tests/a11y.spec.ts` (local).
+- Screenshots: none (no visible change; the PR says so).
+- Gate: focused.
+
+## PR W2 — the location Items tab (release W)
+
+Design 3, 4, 5. Needs L1 ACTIVE before release W.
+
+- [ ] **W2.1 Local op.** `setLocationItems(locationId, addIds, removeIds)` in `db/operations.ts`:
+  one `rw` transaction over `items`, `itemStocks`, `inventoryLogs`, `carts`, `cartItems`, reusing
+  the bodies of `addItemToLocation` and `removeItemFromLocation`. Tests in
+  `operations.test.ts`: a thrown write in the middle leaves nothing written.
+- [ ] **W2.2 Hook.** `useSetLocationItems` (`hooks/useItemStocks` or `useLocations`), dual mode.
+  Cloud: the new document; the answer goes into the location's `ItemStocks` cache; refetch what
+  `removeItemFromLocation` refetches today. Hook entry in the code reference.
+- [ ] **W2.3 Shared draft for Items tabs.** `useItemTickDraft` on top of `useRelationDraft`:
+  `added`, `removed`, optional `amounts`, the clean-up on a new saved list, `reset(sent)`, a
+  `SaveControl`. Pure tests for the clean-up. The layout's leave guard counts it as dirty.
+- [ ] **W2.4 The tab.** `$id/items.tsx` and the tabs row (`DetailTabs`: Info · Items). Rows:
+  `ItemCard` `showStock={false}` with a checkbox; groups by the SAVED list; `ItemListToolbar`
+  with the URL keys of the other tabs and sort key `location-items`; `SelectAllCheckbox` over the
+  shown rows; Save in the save slot. Story + story test.
+- [ ] **W2.5 Create.** `NewItemDialog` with `context` `catalogOnly: true`; the new id enters
+  `added`. `items.createReadOnly` for a household `member`.
+- [ ] **W2.6 The confirm.** When `removed` is not empty, Save opens a confirm that lists the
+  items with the on-hand amount at {location} and "in a cart" (counts with the same location
+  filter as the delete), items with stock first. The leave dialog's Save opens it on top.
+- [ ] **W2.7 Roles** (design 5, the role table). `roleAt(id)` of THIS location. Participant:
+  saved ticks disabled with the note; viewer: all disabled with the note; no role: no Items tab
+  (and `/items` redirects to the Info tab). Update
+  `docs/global/code-reference/routes-location-roles-household.md`.
+- [ ] **W2.8 Activity text** for `LOCATION_ITEMS_UNSTOCKED` ("{actor} removed {count} items from
+  {location}"), EN and TW.
+- [ ] **W2.9 Design guide.** Design section 8: the location page rows of `forms.mdx`,
+  `detail-page-top-bar.mdx`, `permissions.mdx`.
+- Tests: `$id/items.test.tsx` (local: tick, Save, the pantry of that location shows the item at
+  0; untick a stocked item, confirm, the stock and its logs are gone), `$id/items.cloud.test.tsx`
+  (roles; a failed save keeps the draft; the leave dialog).
+- E2E: `e2e/tests/settings/locations.spec.ts` (local, cloud): *user can stock several items at a
+  new location with one Save*; *user sees the confirm before an item with stock is removed*;
+  cloud: *location participant cannot untick a saved item*, *location viewer sees the ticks
+  disabled*; leaving with a draft asks. `e2e/tests/a11y.spec.ts` (local): the Items tab light and
+  dark, the confirm with `checkDialogA11y`.
+- Screenshots (390 px and desktop): the Info tab with the new tabs row; the Items tab with a
+  draft (Save on); the confirm; the participant view; the viewer view.
+- Gate: focused.
+
+## PR W3 — the tag and vendor Items tabs move to drafts (release W)
+
+Design 2, 3.
+
+- [ ] **W3.1 Local ops and hooks.** `setTagItems`, `setVendorItems` in `db/operations.ts` (one
+  `rw` transaction over `items`); `useSetTagItems`, `useSetVendorItems`, dual mode.
+- [ ] **W3.2 The tabs.** `tags/$id/items.tsx`, `vendors/$id/items.tsx`: `useItemTickDraft`,
+  Select all, Save in the layout's save slot, groups by the saved list, the layout's leave guard.
+  Create from search: unchanged (`catalogOnly`, not ticked). A household `member`: unchanged.
+- [ ] **W3.3 Design guide** rows for these two tabs (design section 8), and *While a save runs*.
+- Tests: update `items.test.tsx` of both tabs (a tick writes nothing; Save writes once);
+  `catalogItemsReadOnly.test.tsx`; `unsavedDialogSave.cloud.test.tsx` gains an Items tab case.
+- E2E: `e2e/tests/settings/tags.spec.ts`, `e2e/tests/settings/vendors.spec.ts`,
+  `e2e/tests/settings-global-pages.spec.ts` (local, cloud; their tick steps now press Save, page
+  objects `TagDetailPage.ts`), `e2e/tests/unsaved-dialog-save.spec.ts` (local),
+  `e2e/tests/a11y.spec.ts` (local).
+- Screenshots: the tag Items tab with a draft (Save on), before and after.
+- Gate: focused.
+
+## PR W4 — the recipe and shelf Items tabs move to drafts (release W)
+
+Design 2, 3.
+
+- [ ] **W4.1 Recipe.** `recipes/$id/items.tsx`: ticks and amounts in the draft (`amounts`); Save
+  sends ONE `updateRecipe` built from the latest saved list plus the draft. A new row gets
+  `consumeAmount || 1`.
+- [ ] **W4.2 Shelf.** `shelves/$shelfId/items.tsx`: the draft; Save sends ONE `updateShelf`
+  with `itemIds` from the latest saved list plus the draft (no repeated id). Household member:
+  unchanged.
+- [ ] **W4.3 Design guide** rows for these two tabs.
+- Tests: the two `items.test.tsx` files; a recipe amount change writes nothing until Save.
+- E2E: `e2e/tests/settings/recipes.spec.ts`, `e2e/tests/settings/shelves.spec.ts` (local,
+  cloud; page object `RecipeDetailPage.ts`), `e2e/tests/a11y.spec.ts` (local).
+- Screenshots: the recipe Items tab with a changed amount (Save on), before and after.
+- Gate: focused.
+
+---
+
+## Traps (read before each PR)
+
+- **The location page's tab is about THAT location**, not the active one. Never read
+  `useActiveLocation()` on it.
+- **Copy-on-add needs the caller's visible locations** (`locationIdsWithRole(ctx, 'viewer', …)`)
+  as `addItemToLocation` passes them. Inside the transaction pass `tx`.
+- **Publish after the commit**, one call, only the kinds really written.
+- **The confirm's counts must use the same location filter as the delete** (items
+  `CLAUDE.md`, *Remove from {location}*).
+- **"The row does not exist" is not "the row was deleted"**: a just-created item stays in
+  `added` until the catalog refetch lands (item relations save, *The draft*, the trap).
+- **`TopBarSaveButton` needs the form id or an `onClick`**; check Save with Enter and a click in
+  E2E (`expectSaveDone`).
+- **Groups follow the saved list**, or a row jumps under the finger.
+- `lint-staged` can rewrite a staged file: check the commit with `git show`.
+
+## What the design may have got wrong (check in L1 and W2)
+
+- `MAX_SET_ITEMS = 1000` is a guess. Count the items of the biggest template; a household with
+  more items than the limit cannot Select all and Save in one go (the web turns Save off with a
+  note).
+- The copy-on-add copies the due date too. With 0 on hand, a copied due date may show an
+  "expires" warning for an empty row. Check what the pantry shows for such a row; if it warns,
+  the add path should leave `dueDate` empty (a question for the owner, not a silent change).
