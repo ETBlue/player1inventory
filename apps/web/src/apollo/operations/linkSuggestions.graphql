@@ -1,0 +1,56 @@
+# Link suggestions (vendor links design 4.4 and 4.7; plan PR V2b). Cloud only.
+# An AI agent sends them with the MCP tool `suggest_links` (plan PR V1b); the
+# "Suggested links" page lists them and a household owner or manager reviews
+# them. Server: `apps/server/src/schema/linkSuggestion.graphql`.
+
+fragment LinkSuggestionFields on LinkSuggestion {
+  id
+  vendorId
+  url
+  kind
+  title
+  state
+  suggestedBy {
+    userId
+    displayName
+    deleted
+    isMe
+  }
+  createdAt
+  rejectedAt
+}
+
+# Household role `member`. This household's suggestions in one state, oldest
+# first.
+query LinkSuggestions($state: LinkSuggestionState!) {
+  linkSuggestions(state: $state) {
+    ...LinkSuggestionFields
+  }
+}
+
+# Household role `manager`. Appends each pending suggestion to its vendor's
+# links. At most 500 ids. `skipped` names each one not added, with its reason:
+# NOT_FOUND, ALREADY_LINKED (deleted) or LINKS_TOO_MANY (stays pending).
+mutation AcceptLinkSuggestions($ids: [ID!]!) {
+  acceptLinkSuggestions(ids: $ids) {
+    added
+    skipped {
+      id
+      reason
+    }
+  }
+}
+
+mutation RejectLinkSuggestions($ids: [ID!]!) {
+  rejectLinkSuggestions(ids: $ids)
+}
+
+# Answers how many: 0 when the address is a link of its vendor now.
+mutation RestoreLinkSuggestions($ids: [ID!]!) {
+  restoreLinkSuggestions(ids: $ids)
+}
+
+# Deletes REJECTED suggestions forever; a pending one is skipped.
+mutation DeleteLinkSuggestions($ids: [ID!]!) {
+  deleteLinkSuggestions(ids: $ids)
+}
