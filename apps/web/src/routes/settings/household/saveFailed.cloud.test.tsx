@@ -176,20 +176,6 @@ describe('Household settings - a failed cloud save', () => {
         },
       ],
       [
-        'tag',
-        {
-          path: '/settings/household/tags/tag-dairy/items',
-          mutation: 'useUpdateItemMutation',
-        },
-      ],
-      [
-        'vendor',
-        {
-          path: '/settings/household/vendors/vendor-costco/items',
-          mutation: 'useUpdateItemMutation',
-        },
-      ],
-      [
         'shelf',
         {
           path: '/settings/household/shelves/shelf-fridge/items',
@@ -213,6 +199,52 @@ describe('Household settings - a failed cloud save', () => {
       expect(cloudServer.calls[mutation]).toHaveLength(1)
       await waitFor(() =>
         expect(screen.getByLabelText('Add Milk')).not.toBeChecked(),
+      )
+    })
+
+    // The tag and vendor tabs save with the top bar Save (location items tab
+    // plan, task W3.2): a failed Save keeps the draft
+    it.each([
+      [
+        'tag',
+        {
+          path: '/settings/household/tags/tag-dairy/items',
+          mutation: 'useSetTagItemsMutation',
+        },
+      ],
+      [
+        'vendor',
+        {
+          path: '/settings/household/vendors/vendor-costco/items',
+          mutation: 'useSetVendorItemsMutation',
+        },
+      ],
+    ])('user sees a message when the server refuses the Save on the %s Items tab', async (_page, {
+      path,
+      mutation,
+    }) => {
+      const user = userEvent.setup()
+      // Given a server that refuses the write
+      cloudServer.failing.add(mutation)
+      renderPage(path)
+
+      // When the user checks Milk and presses Save
+      await user.click(await screen.findByLabelText('Add Milk'))
+      await user.click(
+        within(screen.getByRole('main')).getByRole('button', { name: 'Save' }),
+      )
+
+      // Then the write was sent once, a message shows, Milk stays ticked in
+      // the draft, and Save can be pressed again
+      await expectSaveFailedAndNoRejection()
+      expect(cloudServer.calls[mutation]).toHaveLength(1)
+      expect(screen.getByLabelText('Remove Milk')).toBeChecked()
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('main')).getByRole('button', {
+            name: 'Save',
+          }),
+        ).toBeEnabled(),
       )
     })
 
