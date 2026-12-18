@@ -109,3 +109,13 @@ template pick and Cancel on each of the six places), stories `FromTagPage` and
 (`TagTypeMenu`). 37 older tests were changed to press Create in the dialog. E2E: the Not
 consumable shelf create goes through the dialog, and one new test picks 牛奶 in a TW app on a
 tag's Items page. See `e2e/CLAUDE.md`, *Search Create goes through Add Item*.
+
+## Addendum 2026-12-18: the pantry vendor and recipe views
+
+The six places above left out two pantry views: `/?groupBy=vendor&id=…` and
+`/?groupBy=recipe&id=…` had no search Create at all (owner report). They now work like the
+pantry shelf view: `useCreateHere().canCreate` (D5), the item is stocked at the active
+location, no navigation (D4). The vendor view sends the vendor in the create (like the cart
+page). The recipe view fixes Consumable on (D6) and then adds the item to the recipe. The
+"No vendor" and "not in a recipe" pages create only. Bug doc:
+`docs/features/pantry/2026-12-18-bug-vendor-recipe-search-create.md`.
