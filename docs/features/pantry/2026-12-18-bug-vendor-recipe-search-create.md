@@ -35,6 +35,11 @@ Both views now do what the shelf view does:
 One trap: the recipe view's `recipe.items` hides old links to non-consumable items
 (`cookingRecipe`). The follow-up appends to the STORED recipe items, so it keeps those links.
 
+The search tail's **Add to recipe** button on the same view does the opposite: it appends to
+the hidden list, so its save drops those old non-consumable items from the stored recipe.
+**Owner decision (2026-12-19): this is fine.** A recipe holds only Consumable items, so a save
+may drop the old ones. Do not add code to keep them.
+
 ## Tests
 
 - `apps/web/src/components/pantry/searchCreate.test.tsx`: create from each view, the two
