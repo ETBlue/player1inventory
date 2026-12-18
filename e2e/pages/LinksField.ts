@@ -6,8 +6,8 @@ import { withSteps } from './step'
 // templates plan PRs L2 and L2b). One `fieldset` with the legend "Links".
 // Each link is exactly two rows (plan PR L2d), and a thin line separates two
 // links. Edit mode: row 1 has the visible label "Title": the kind dropdown,
-// a combobox named "Title of link {n}" (vendor: Website, Online shop, Store
-// list; item: the source names and "Other site"; both: "Custom" last), and
+// a combobox named "Title of link {n}" (vendor and cart: Website, Online
+// shop, Store list, Map; a map address in a Website row picks Map; item: the source names and "Other site"; both: "Custom" last), and
 // a "Remove link {n}" button (trash icon). With Custom picked, a textbox
 // "Custom title of link {n}" shows in row 1, after the dropdown. Row 2 has
 // the visible label "URL": a textbox named "URL of link {n}", and an
@@ -16,7 +16,7 @@ import { withSteps } from './step'
 // "Other links"): ONE real link, named "{title or kind} (opens in a new tab)";
 // the address is not shown as text (owner review of #664, round 2), and the
 // source or host shows under it in small text.
-export type VendorLinkKind = 'Website' | 'Online shop' | 'Store list'
+export type VendorLinkKind = 'Website' | 'Online shop' | 'Store list' | 'Map'
 export type LinkKindOption = VendorLinkKind | 'Custom' | (string & {})
 
 export class LinksField {
