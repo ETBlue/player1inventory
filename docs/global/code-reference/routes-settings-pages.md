@@ -167,3 +167,31 @@ Rejected list and Restore, the member), `names.stories.test.tsx` (the cloud memb
 `e2e/tests/mcp-suggestions.spec.ts` (cloud: a suggestion sent through `/mcp` shows live,
 with a New mark on its line when the person had typed; Use; Reject, Rejected, Restore,
 Approve; axe light and dark) and two scans in `a11y.spec.ts`.
+
+### The Suggested links page (cloud, vendor links plan PR V2b)
+
+Design `docs/global/catalog-templates/2026-12-17-vendor-links-design.md`, sections 4.7 and
+4.8; plan PR V2b and its *As built (V2b)*. Cloud only: the route
+(`routes/settings/household/link-suggestions.tsx`) moves to `/settings/household` in local
+mode, like Members.
+
+| Part | Rule |
+|---|---|
+| The list | `useLinkSuggestions('pending' \| 'rejected')` (`hooks/useLinkSuggestions.ts`), grouped by vendor in the order of `sortRowsByName`. A heading per vendor, `normal-case`, with its count. A suggestion whose vendor is not in `useVendors()` yet waits for it |
+| A row | `LinkSuggestionLine`: the AI title with "(Title written by the AI)", the kind label (an unknown kind is "Other site"), the host in bold (`linkHost`, so an international domain shows in its `xn--` form) as a link that opens a new tab with `rel="noopener noreferrer"`, the full address as text, who sent it, and on Rejected when. This is the one read-only place that shows an address (design 4.8) |
+| Add, Add all shown | `acceptLinkSuggestions` with the row's id, or every SHOWN id in one call (the hook splits at 500). The status line says how many were added and why any were skipped: the store has 10 links (the suggestion stays), the store had the address (it is gone), or the suggestion was gone |
+| Reject, Restore, Delete forever | `rejectLinkSuggestions`, `restoreLinkSuggestions` (0: "the store has this link now"), `deleteLinkSuggestions` with a confirm (`DeleteButton`) |
+| `?vendor=<id>` | shows one vendor, with "Only the links for {vendor}." and a **Show all stores** link. The vendor Info tab line opens the page with it |
+| Waiting / Rejected | `FilterGroup` (shared with Missing names), page state |
+| Who | a `member` sees both lists with `ReadOnlyNote` and no button. The buttons also wait for the role, like Missing names |
+| While a write runs | every write runs in the page's `lock.run`; the filter stays free |
+| Sidebar and phone card | after Missing names, cloud only, with `LinkSuggestionsCount` (waiting suggestions, hidden at 0) |
+| Vendor Info tab | `VendorLinkSuggestionsNote` above the Links field, through `VendorInfoForm`'s `aboveLinks` slot: "{{count}} suggested links wait for review." and **Review**. Nothing at 0, nothing in local mode |
+
+Tests: `link-suggestions.cloud.test.tsx` (real Apollo through `MockedProvider`; every write
+by its variables, the vendor filter, the 10-link message, the member, the sidebar count, the
+Info tab line), `LinkSuggestionLine.stories.test.tsx`,
+`VendorLinkSuggestionsNote.stories.test.tsx`, `FilterGroup.stories.test.tsx`. Fixtures
+`src/test/linkSuggestionFixtures.ts`. E2E `e2e/tests/mcp-link-suggestions.spec.ts` (cloud: a
+suggestion sent through `/mcp` shows live, Add appends to the vendor, Reject, Restore, Delete
+forever, the Info tab line, the member; axe light and dark).

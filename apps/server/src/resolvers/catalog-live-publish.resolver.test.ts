@@ -299,7 +299,7 @@ vi.mock('../lib/prisma.js', async () => {
       $world: world,
       $carts: carts,
       $logs: logs,
-      $stores: { items, recipes, tags, tagTypes, vendors, shelves, itemTag, recipeItem },
+      $stores: { items, recipes, tags, tagTypes, vendors, shelves, itemTag, itemVendor, recipeItem },
     },
   }
 })
@@ -322,6 +322,7 @@ const handles = prisma as unknown as {
     vendors: Rows
     shelves: Rows
     itemTag: { state: { rows: Record<string, unknown>[] } }
+    itemVendor: { state: { rows: Record<string, unknown>[] } }
     recipeItem: { state: { rows: Record<string, unknown>[] } }
   }
 }
@@ -436,6 +437,7 @@ function seed() {
     { id: 'sh_theirs', householdId: 'hh_other', name: 'Theirs', type: 'selection', order: 0, filterConfig: null, itemIds: [] },
   ] as never[])
   S.itemTag.state.rows = []
+  S.itemVendor.state.rows = []
   S.recipeItem.state.rows = []
   logs.reset([
     makeInventoryLog({ id: 'log_milk_home_1', itemId: 'item_milk', userId: ALICE, locationId: LOC_HOME }),
@@ -801,6 +803,141 @@ describe('the catalog mutations with a transaction', () => {
     expect(S.items.state.rows.find((r) => r.id === 'item_milk')?.name).toBe('item_milk')
     // And nothing changed, so no event
     expect(events()).toEqual([])
+  })
+})
+
+// ─── setTagItems, setVendorItems ─────────────────────────────────────────────
+//
+// The tag and vendor Items tabs' Save (location Items tab plan PR L1). Only
+// the named items change, and only the one tag or vendor on them.
+
+const SET_TAG_ITEMS = `mutation M($id: ID!, $add: [ID!]!, $remove: [ID!]!) {
+  setTagItems(tagId: $id, addItemIds: $add, removeItemIds: $remove) { id tagIds }
+}`
+const SET_VENDOR_ITEMS = `mutation M($id: ID!, $add: [ID!]!, $remove: [ID!]!) {
+  setVendorItems(vendorId: $id, addItemIds: $add, removeItemIds: $remove) { id vendorIds }
+}`
+
+describe('setTagItems', () => {
+  const tagRows = () => S.itemTag.state.rows.map((r) => `${r.itemId}:${r.tagId}`).sort()
+
+  beforeEach(() => {
+    // item_milk has tag_1 and tag_lone; item_bread has no tag
+    S.itemTag.state.rows = [
+      { itemId: 'item_milk', tagId: 'tag_1' },
+      { itemId: 'item_milk', tagId: 'tag_lone' },
+    ]
+  })
+
+  it('user can give a tag to one item and take it from another in one save', async () => {
+    // When ALICE (owner) adds bread to tag_1 and removes milk from it
+    const res = await run(SET_TAG_ITEMS, ALICE, { id: 'tag_1', add: ['item_bread'], remove: ['item_milk'] })
+
+    // Then only tag_1 moves: milk keeps tag_lone
+    expect(res.errors).toBeUndefined()
+    expect(tagRows()).toEqual(['item_bread:tag_1', 'item_milk:tag_lone'])
+    const items = res.data?.setTagItems as { id: string; tagIds: string[] }[]
+    expect(items.find((i) => i.id === 'item_milk')?.tagIds).toEqual(['tag_lone'])
+    // And one CATALOG event, after the commit
+    expect(events()).toEqual([CATALOG_HOME])
+    expect(seen[0]?.inTransaction).toBe(false)
+  })
+
+  it('an item that already has the tag is unchanged, and nothing changed publishes nothing', async () => {
+    const res = await run(SET_TAG_ITEMS, ALICE, { id: 'tag_1', add: ['item_milk'], remove: ['item_bread'] })
+
+    expect(res.errors).toBeUndefined()
+    expect(tagRows()).toEqual(['item_milk:tag_1', 'item_milk:tag_lone'])
+    expect(events()).toEqual([])
+  })
+
+  it('household member cannot change the items of a tag', async () => {
+    const res = await run(SET_TAG_ITEMS, BOB, { id: 'tag_1', add: ['item_bread'], remove: [] })
+
+    expect(code(res)).toBe('FORBIDDEN')
+    expect(tagRows()).toEqual(['item_milk:tag_1', 'item_milk:tag_lone'])
+    expect(events()).toEqual([])
+  })
+
+  it('an item of another household is refused before any write', async () => {
+    const res = await run(SET_TAG_ITEMS, ALICE, { id: 'tag_1', add: ['item_bread', 'item_theirs'], remove: ['item_milk'] })
+
+    expect(code(res)).toBe('FORBIDDEN')
+    expect(tagRows()).toEqual(['item_milk:tag_1', 'item_milk:tag_lone'])
+    expect(events()).toEqual([])
+  })
+
+  it('a tag of another household is refused', async () => {
+    const res = await run(SET_TAG_ITEMS, ALICE, { id: 'tag_theirs', add: ['item_bread'], remove: [] })
+
+    expect(code(res)).toBe('FORBIDDEN')
+    expect(tagRows()).toEqual(['item_milk:tag_1', 'item_milk:tag_lone'])
+  })
+
+  it('an id in both lists is BAD_USER_INPUT', async () => {
+    const res = await run(SET_TAG_ITEMS, ALICE, { id: 'tag_1', add: ['item_bread'], remove: ['item_bread'] })
+
+    expect(res.errors?.[0]?.extensions).toMatchObject({ code: 'BAD_USER_INPUT', reason: 'DUPLICATE_ID' })
+  })
+
+  it('a save whose add fails keeps the removal undone too, and publishes nothing', async () => {
+    // Given the next ItemTag createMany fails
+    const client = (prisma as unknown as { itemTag: { createMany: (args: unknown) => Promise<unknown> } }).itemTag
+    const real = client.createMany
+    client.createMany = async () => {
+      client.createMany = real
+      throw new Error('itemTag.createMany failed on purpose')
+    }
+
+    const res = await run(SET_TAG_ITEMS, ALICE, { id: 'tag_1', add: ['item_bread'], remove: ['item_milk'] })
+
+    client.createMany = real
+    expect(res.errors).toBeDefined()
+    expect(tagRows()).toEqual(['item_milk:tag_1', 'item_milk:tag_lone'])
+    expect(events()).toEqual([])
+  })
+})
+
+describe('setVendorItems', () => {
+  const vendorRows = () => S.itemVendor.state.rows.map((r) => `${r.itemId}:${r.vendorId}`).sort()
+
+  beforeEach(() => {
+    S.itemVendor.state.rows = [
+      { itemId: 'item_milk', vendorId: 'ven_1' },
+      { itemId: 'item_milk', vendorId: 'ven_empty' },
+    ]
+  })
+
+  it('user can add one item to a vendor and remove another in one save', async () => {
+    const res = await run(SET_VENDOR_ITEMS, ALICE, { id: 'ven_1', add: ['item_bread'], remove: ['item_milk'] })
+
+    expect(res.errors).toBeUndefined()
+    expect(vendorRows()).toEqual(['item_bread:ven_1', 'item_milk:ven_empty'])
+    const items = res.data?.setVendorItems as { id: string; vendorIds: string[] }[]
+    expect(items.find((i) => i.id === 'item_bread')?.vendorIds).toEqual(['ven_1'])
+    expect(events()).toEqual([CATALOG_HOME])
+    expect(seen[0]?.inTransaction).toBe(false)
+  })
+
+  it('household member cannot change the items of a vendor', async () => {
+    const res = await run(SET_VENDOR_ITEMS, BOB, { id: 'ven_1', add: ['item_bread'], remove: [] })
+
+    expect(code(res)).toBe('FORBIDDEN')
+    expect(vendorRows()).toEqual(['item_milk:ven_1', 'item_milk:ven_empty'])
+    expect(events()).toEqual([])
+  })
+
+  it('an item of another household is refused before any write', async () => {
+    const res = await run(SET_VENDOR_ITEMS, ALICE, { id: 'ven_1', add: ['item_theirs'], remove: ['item_milk'] })
+
+    expect(code(res)).toBe('FORBIDDEN')
+    expect(vendorRows()).toEqual(['item_milk:ven_1', 'item_milk:ven_empty'])
+  })
+
+  it('both lists empty is BAD_USER_INPUT', async () => {
+    const res = await run(SET_VENDOR_ITEMS, ALICE, { id: 'ven_1', add: [], remove: [] })
+
+    expect(res.errors?.[0]?.extensions).toMatchObject({ code: 'BAD_USER_INPUT', reason: 'BULK_LIMIT' })
   })
 })
 

@@ -106,6 +106,8 @@ export const MIGRATION_DEPLOYS = [
     // add_cart_description (cart description plan PR 1) needs no seed step:
     // a nullable column and a NOT NULL column with DEFAULT '[]' on "Cart",
     // no backfill. Its check reads cart rows the earlier steps wrote.
+    // add_location_items_unstocked (location Items tab plan PR L1) needs no
+    // seed step: one new ActivityAction value.
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -134,6 +136,7 @@ export const MIGRATION_DEPLOYS = [
       '20261219000000_name_suggestion_keep_rejected',
       '20261220000000_add_cart_description',
       '20261221000000_add_link_suggestions',
+      '20261222000000_add_location_items_unstocked',
     ],
   },
 ] as const

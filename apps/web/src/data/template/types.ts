@@ -47,8 +47,8 @@ export type StoreKind =
   | 'food-maker'
   | 'online'
 
-/** The vendor link kinds of `@p1i/types` (`VENDOR_LINK_KINDS`), but `map`: no template store has a map link (plan PR V2a adds it for type safety). */
-export type VendorLinkKind = 'website' | 'online-shop' | 'store-list'
+/** The vendor link kinds of `@p1i/types` (`VENDOR_LINK_KINDS`). No template store has a `map` link (a chain has no single address); it is here for type safety (plan PR V2a). */
+export type VendorLinkKind = 'website' | 'online-shop' | 'store-list' | 'map'
 
 export interface TemplateVendor {
   key: string

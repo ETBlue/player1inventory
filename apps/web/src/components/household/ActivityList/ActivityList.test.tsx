@@ -127,6 +127,20 @@ const EVERY_ACTION: [ActivityEntry, string][] = [
     entry('a24', 'LINKS_ADDED', { count: 2 }),
     'Olive added 2 suggested store links',
   ],
+  [
+    entry('a25', 'LOCATION_ITEMS_UNSTOCKED', {
+      count: 2,
+      locationName: 'old Garage',
+    }),
+    'Olive removed 2 items from old Garage',
+  ],
+  [
+    entry('a26', 'LOCATION_ITEMS_UNSTOCKED', {
+      count: 1,
+      locationName: 'old Garage',
+    }),
+    'Olive removed 1 item from old Garage',
+  ],
 ]
 
 function rows() {

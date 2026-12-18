@@ -309,7 +309,7 @@ test('user sees My data, Account and Preferences pinned to the bottom of the sid
   await sidebar.getByRole('link', { name: homeLabel }).click()
 
   // Then the household config page opens, and the sidebar shows the
-  // household view: Back, the heading, and nine links, eleven in cloud, where
+  // household view: Back, the heading, and nine links, twelve in cloud, where
   // Members is second, Nutrients, Effects and Missing names follow Tags and
   // Activity is last
   // (src/components/global/Sidebar/HouseholdSidebar.tsx; Members is
@@ -335,6 +335,9 @@ test('user sees My data, Account and Preferences pinned to the bottom of the sid
     /^Effects( \d+)?$/,
     // With its count when a name is missing (catalog templates plan PR T3)
     /^Missing names( \d+)?$/,
+    // Cloud only, with its count of waiting suggestions (vendor links plan
+    // PR V2b)
+    ...(baseURL === CLOUD_WEB_URL ? [/^Suggested links( \d+)?$/] : []),
     ...(baseURL === CLOUD_WEB_URL ? ['Activity'] : []),
   ])
   // General is the active item on `/settings/household` itself

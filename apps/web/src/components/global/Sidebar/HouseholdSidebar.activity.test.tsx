@@ -74,6 +74,7 @@ describe('HouseholdSidebar — the Activity item', () => {
       '/settings/household/nutrients',
       '/settings/household/effects',
       '/settings/household/names',
+      '/settings/household/link-suggestions',
       '/settings/household/activity',
     ])
     expect(screen.getByRole('link', { name: 'Activity' })).toBeInTheDocument()

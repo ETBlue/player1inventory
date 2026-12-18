@@ -235,6 +235,8 @@ describe('QUERIES_BY_KIND', () => {
         'NameSuggestions',
         // Catalog templates plan PR M2b: rejected template proposals
         'RejectedNameProposals',
+        // Vendor links plan PR V2b: every link suggestion write publishes CATALOG
+        'LinkSuggestions',
         'ItemCountByRecipe',
         'ItemCountByTag',
         'ItemCountsByTag',

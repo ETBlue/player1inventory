@@ -44,6 +44,7 @@ export default defineConfig({
               slug: 'patterns/detail-page-top-bar',
             },
             { label: 'Forms', slug: 'patterns/forms' },
+            { label: 'Editing Together', slug: 'patterns/editing-together' },
             { label: 'Empty States', slug: 'patterns/empty-states' },
             { label: 'Back Navigation', slug: 'patterns/back-navigation' },
             { label: 'Entity Switcher', slug: 'patterns/entity-switcher' },

@@ -1,5 +1,8 @@
 # Deployment Troubleshooting Log
 
+> **Note (2026-12-18):** the production API address in this doc is out of date. See
+> [`2026-12-18-deploy-runbook-api-custom-domain.md`](2026-12-18-deploy-runbook-api-custom-domain.md).
+
 First production deployment to Railway + Cloudflare Pages + Neon, April 2026.
 
 ---

@@ -7,10 +7,11 @@ const { VendorLinks, OtherAndPlainText, LongAddress, BuiltInSources } =
   composeStories(stories)
 
 describe('LinkList stories smoke tests', () => {
-  it('VendorLinks lists three links named by their kind or title', () => {
+  it('VendorLinks lists four links named by their kind or title', () => {
     render(<VendorLinks />)
     const list = screen.getByRole('list', { name: 'Links of Costco' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(list).getByText('Map')).toBeInTheDocument()
     expect(within(list).getByText('Online shop')).toBeInTheDocument()
     expect(within(list).getByText('Store list')).toBeInTheDocument()
     expect(within(list).getByText('Weekly flyer')).toBeInTheDocument()

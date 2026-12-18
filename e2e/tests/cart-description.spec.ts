@@ -27,6 +27,7 @@ import { makeGql } from '../utils/cloud'
 // | Test | What it proves |
 // |---|---|
 // | 1 | a description and a Custom link "Map", written on the vendor Notes tab, show in the cart's notes panel on Shopping |
+// | 1b | vendor links plan V2a: a pasted Google Maps address picks the Map kind; it is stored as `map` and the cart notes show "Map", not the address |
 // | 2 | checkout does not show the description in its confirm, and does not clear it |
 // | 3 | two locations: the Notes tab shows both notes, one line, then both descriptions; each cart page shows its own location's text |
 // | 4 | cloud: a location viewer who is a plain household member reads it and has no Edit or Add |
@@ -68,6 +69,7 @@ const FIXTURE: Fixture = {
 const HOME_TEXT = 'Home branch, 1 Main Street'
 const CABIN_TEXT = 'Cabin branch, 9 Lake Road'
 const MAP_URL = 'https://example.com/map'
+const GOOGLE_MAPS_URL = 'https://maps.app.goo.gl/AbC123xyz'
 
 const CARTS_QUERY = `query {
   allCarts { id description links { url kind title } }
@@ -78,7 +80,7 @@ const SET_CART_DESCRIPTION = `mutation ($locationId: ID!, $vendorId: ID!, $descr
 
 type StoredCart = {
   description: string | null
-  links: { url: string; title: string | null }[]
+  links: { url: string; kind: string | null; title: string | null }[]
 }
 
 /** The stored description and links of the Costco cart at `locationId`. */
@@ -94,26 +96,34 @@ async function readCart(
       allCarts: {
         id: string
         description: string | null
-        links: { url: string; title?: string | null }[]
+        links: { url: string; kind?: string | null; title?: string | null }[]
       }[]
     }>(CARTS_QUERY)
     const cart = allCarts.find((c) => c.id === cartId)
     if (!cart) return null
     return {
       description: cart.description,
-      links: cart.links.map((l) => ({ url: l.url, title: l.title ?? null })),
+      links: cart.links.map((l) => ({
+        url: l.url,
+        kind: l.kind ?? null,
+        title: l.title ?? null,
+      })),
     }
   }
   const cart = (await readRows(page, 'shoppingCarts')).find(
     (c) => c.id === cartId,
   ) as
-    | { description?: string; links?: { url: string; title?: string }[] }
+    | {
+        description?: string
+        links?: { url: string; kind?: string; title?: string }[]
+      }
     | undefined
   if (!cart) return null
   return {
     description: cart.description ?? null,
     links: (cart.links ?? []).map((l) => ({
       url: l.url,
+      kind: l.kind ?? null,
       title: l.title ?? null,
     })),
   }
@@ -254,7 +264,7 @@ test('user can write a description and a Map link on the vendor Notes tab and se
     .poll(() => readCart(page, request, baseURL, ids.HOME))
     .toEqual({
       description: HOME_TEXT,
-      links: [{ url: MAP_URL, title: 'Map' }],
+      links: [{ url: MAP_URL, kind: 'website', title: 'Map' }],
     })
   expect(await readCart(page, request, baseURL, ids.CABIN)).toBeNull()
 
@@ -270,6 +280,51 @@ test('user can write a description and a Map link on the vendor Notes tab and se
     about.getByRole('link', { name: 'Map (opens in a new tab)', exact: true }),
   ).toHaveAttribute('href', MAP_URL)
   await expect(about.getByText('example.com', { exact: true })).toBeVisible()
+})
+
+test('user can paste a Google Maps address for a cart and the link becomes a Map link', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const ids = await seed(page, request, baseURL)
+  const notes = new NotesPanel(page)
+  const links = new LinksField(page)
+
+  // Given the vendor Notes tab, with the cart editor open and a new link row
+  await page.goto(`/settings/household/vendors/${COSTCO}/notes`)
+  const add = page.getByRole('button', {
+    name: 'Add a description of Costco at My Home',
+  })
+  await expect(add).toBeVisible()
+  await add.click()
+  const form = editor(page, 'My Home')
+  await page.getByRole('button', { name: 'Add link' }).click()
+  await expect(links.getKindSelect(1)).toHaveText('Website')
+
+  // When the user pastes a Google Maps address
+  await links.getLinkInput(1).fill(GOOGLE_MAPS_URL)
+
+  // Then the form picks Map, and Save stores the kind `map`
+  await expect(links.getKindSelect(1)).toHaveText('Map')
+  await form.getByRole('button', { name: /^Save/ }).click()
+  await expect(form).toBeHidden()
+  await expect
+    .poll(() => readCart(page, request, baseURL, ids.HOME))
+    .toEqual({
+      description: null,
+      links: [{ url: GOOGLE_MAPS_URL, kind: 'map', title: null }],
+    })
+
+  // And the cart notes show the link as "Map", not its address
+  await page.goto(`/shopping/${COSTCO}`)
+  await expect(page.getByText('Cart Milk').first()).toBeVisible()
+  const panel = await notes.open()
+  const about = notes.about(panel, 'Costco at My Home')
+  await expect(
+    about.getByRole('link', { name: 'Map (opens in a new tab)', exact: true }),
+  ).toHaveAttribute('href', GOOGLE_MAPS_URL)
+  await expect(about.getByText(GOOGLE_MAPS_URL)).toHaveCount(0)
 })
 
 test('user keeps the cart description at checkout and does not see it in the confirm', async ({

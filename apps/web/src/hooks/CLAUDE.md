@@ -309,6 +309,7 @@ Reference: [hooks-catalog-names.md](../../../../docs/global/code-reference/hooks
 | `useCommittedText` | the committed text of a field, for a list under a field that is not a `SearchInput` |
 | `useMissingNames`, `useApproveMissingName`, `useApproveMissingNames` (`useMissingNames.ts`) | the Missing names page: rows, approve one, approve many |
 | `useNameSuggestions`, `useNameSuggestionWrites` (`useNameSuggestions.ts`) | AI suggestions, cloud only; `apply`, `reject`, `restore`, `deleteForever` |
+| `useLinkSuggestions`, `useLinkSuggestionWrites` (`useLinkSuggestions.ts`) | AI vendor link suggestions, cloud only; `accept`, `reject`, `restore`, `deleteForever` |
 | `useNameProposals` | proposals for ONE row's empty languages. `enabled: false` loads nothing |
 | `useNameProposalFills` | saves a picked AI suggestion like Approve |
 | `useNameProposalRejections`, `useNameProposalRejectionWrites` (`useNameProposalRejections.ts`) | rejected template proposals, both modes. The local read uses Dexie `liveQuery`, because some forms have no `QueryClientProvider` |

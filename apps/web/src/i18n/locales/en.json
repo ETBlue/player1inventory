@@ -832,7 +832,10 @@
         "namesFilledNoCount": "{{actor}} filled missing names",
         "linksAdded_one": "{{actor}} added 1 suggested store link",
         "linksAdded_other": "{{actor}} added {{count}} suggested store links",
-        "linksAddedNoCount": "{{actor}} added suggested store links"
+        "linksAddedNoCount": "{{actor}} added suggested store links",
+        "locationItemsUnstocked_one": "{{actor}} removed 1 item from {{location}}",
+        "locationItemsUnstocked_other": "{{actor}} removed {{count}} items from {{location}}",
+        "locationItemsUnstockedNoCount": "{{actor}} removed items from {{location}}"
       },
       "danger": {
         "title": "Danger zone",
@@ -857,7 +860,7 @@
       },
       "tokens": {
         "title": "Access tokens",
-        "description": "Let an AI agent read your carts and stock, and suggest missing names. It cannot change anything else. A household owner or manager reviews each suggestion on the Missing names page.",
+        "description": "Let an AI agent read your carts and stock, and suggest missing names and store links. It cannot change anything else. A household owner or manager reviews each suggestion on the Missing names page or the Suggested links page.",
         "howToConnect": "How to connect",
         "empty": "No tokens yet.",
         "loadError": "Could not load your tokens.",
@@ -1880,5 +1883,55 @@
       "contains": "Contains",
       "high": "High in"
     }
+  },
+  "linkSuggestions": {
+    "title": "Suggested links",
+    "description": "Store links an AI agent suggested",
+    "aiTitle": "Title written by the AI",
+    "sentBy": "Sent by {{name}}",
+    "sentByGone": "Sent by a deleted account",
+    "rejectedOn": "rejected on {{date}}",
+    "add": "Add",
+    "addLabel": "Add the link to {{host}} to {{vendor}}",
+    "reject": "Reject",
+    "rejectLabel": "Reject the link to {{host}} for {{vendor}}",
+    "addAll": "Add all shown",
+    "restore": "Restore",
+    "restoreLabel": "Restore the link to {{host}} for {{vendor}}",
+    "deleteForever": "Delete forever",
+    "deleteForeverLabel": "Delete the link to {{host}} for {{vendor}} forever",
+    "deleteForeverTitle": "Delete this suggestion forever?",
+    "deleteForeverDescription": "{{url}} will be deleted. You cannot restore it, and an AI agent may suggest it again.",
+    "filter": {
+      "state": "Show",
+      "waiting": "Waiting",
+      "rejected": "Rejected"
+    },
+    "oneVendor": "Only the links for {{vendor}}.",
+    "allVendors": "Show all stores",
+    "loadError": "Could not load the suggested links. Try again later.",
+    "empty": {
+      "title": "No suggested links",
+      "description": "When an AI agent suggests a store link, it waits in this list for a household owner or manager."
+    },
+    "rejectedEmpty": {
+      "title": "No rejected links",
+      "description": "When you reject a suggested link, it is listed in this view. You can restore it."
+    },
+    "added_one": "Added {{count}} link.",
+    "added_other": "Added {{count}} links.",
+    "tooMany_one": "{{count}} link was not added: the store has {{max}} links.",
+    "tooMany_other": "{{count}} links were not added: the store has {{max}} links.",
+    "alreadyLinked_one": "{{count}} link was on the store already.",
+    "alreadyLinked_other": "{{count}} links were on the store already.",
+    "gone_one": "{{count}} suggestion was gone already.",
+    "gone_other": "{{count}} suggestions were gone already.",
+    "restored": "The suggestion is back in Waiting.",
+    "restoreSkipped": "Not restored: the store has this link now.",
+    "deleted": "The suggestion was deleted.",
+    "deleteSkipped": "Nothing was deleted: the suggestion was already deleted or is waiting again.",
+    "waiting_one": "{{count}} suggested link waits for review.",
+    "waiting_other": "{{count}} suggested links wait for review.",
+    "review": "Review"
   }
 }

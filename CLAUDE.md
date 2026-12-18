@@ -201,6 +201,8 @@ says only "this changed" (`kind`, `locationId`); the web refetches. Kinds: `CART
   Railway instance, it must move to a shared service.
 - E2E: prove "an event did not arrive" by counting socket messages, not by looking at the
   page (`e2e/helpers/liveSocket.ts`).
+- **Two people editing one thing:** follow the design guide *Patterns › Editing together*.
+  Most saves are still "last save wins" (issue #676); do not add a new one.
 
 ## MCP (cloud)
 

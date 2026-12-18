@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './NoteAbout.stories'
 
-const { VendorWithLinks, LongDescription, NotFolded, Empty } =
+const { VendorWithLinks, CartWithMapLink, LongDescription, NotFolded, Empty } =
   composeStories(stories)
 
 describe('NoteAbout stories smoke tests', () => {
@@ -14,6 +14,18 @@ describe('NoteAbout stories smoke tests', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(/Bring the membership card/)).toBeInTheDocument()
     expect(screen.getAllByRole('link')).toHaveLength(3)
+  })
+
+  it('CartWithMapLink shows the map link as "Map", not its address', () => {
+    render(<CartWithMapLink />)
+    expect(
+      screen.getByRole('heading', { name: 'About Costco at My Home' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Map/ })).toHaveAttribute(
+      'href',
+      'https://maps.app.goo.gl/AbC123xyz',
+    )
+    expect(screen.queryByText(/maps\.app\.goo\.gl\/AbC123xyz/)).toBeNull()
   })
 
   it('LongDescription shows the text, folded, under a capitalized shelf name', () => {

@@ -1,0 +1,56 @@
+---
+title: Editing together
+description: What the app does when two people change the same thing at the same time.
+---
+
+**Several people in one household use the app at the same time. The app supports
+real-time collaboration as much as it can: a person sees the others' changes, and no
+change is lost without a word** (owner goal, 2026-12-18).
+
+This page gives the rules. Some of them already hold; the others are the target, tracked
+in [issue #676](https://github.com/ETBlue/player1inventory/issues/676). Each rule says
+which.
+
+---
+
+## The rules
+
+| # | Rule | Today |
+|---|---|---|
+| 1 | **Others' changes show up live.** A change in one tab reaches the household's other open tabs in about a second. A page with no unsaved edits shows the new value at once. | Holds (cloud), with one gap: the name fields of a vendor, tag, tag type, recipe and shelf Info tab do not take a new name after the page opens (#676) |
+| 2 | **An unsaved draft is never wiped by someone else's change.** The person's typing stays in the field. | Holds for most forms. Not for the household name card: a rename by someone else clears its draft (#676) |
+| 3 | **A Save never overwrites a newer change without a word.** If the thing changed since the person started editing, the save is refused. The person's draft stays, the page shows what changed, and the person chooses. | Holds for notes, and for checkout (a changed cart is refused). Other forms: target (#676) |
+| 4 | **A Save sends only what the person changed.** A field the person did not touch is never sent, so it cannot undo someone else's change. | Target (#676). Today most forms send the whole name map every time |
+| 5 | **Lists merge per entry.** Adding or removing one link, tag, vendor or item is a change to that entry, not to the whole list. Two people who add different entries both keep theirs. | Partly: the item Tags, Vendors and Recipes tabs keep the latest saved list and add only the person's own ticks. Other lists: target (#676) |
+| 6 | **Leaving with unsaved edits asks first.** | Holds: [The unsaved changes dialog](/patterns/forms/#the-unsaved-changes-dialog) |
+
+## When a save is refused (rule 3)
+
+Follow what the notes panel does today
+([The notes panel](/patterns/notes/#the-notes-panel)):
+
+- The save does not happen. Nothing is overwritten.
+- The person's own text stays in the field.
+- The page shows the new value, with a short line: "Someone changed this. Check it and
+  save again." Name the thing, as the notes panel does ("Someone changed this note.").
+- The person can keep their own value and save again, or take the new one.
+- When the form holds several fields, show the line only at the fields that changed.
+
+## While a person edits (rules 1 and 2)
+
+- A field with no edits takes the new value at once.
+- A field with edits keeps the person's draft. The target is a short mark at that field
+  that someone else changed it, so the conflict is no surprise at Save (#676).
+- A tickable item list in Settings is a draft too, like a form: the ticks are saved with
+  [Save in the top bar](/patterns/forms/#save-in-the-top-bar), and leaving asks first
+  (owner decision, 2026-12-18). Today the Tag, Vendor, Recipe and Shelf Items tabs still
+  save each tick at once.
+
+## For a new form or a new list
+
+1. Send only the fields that changed (rule 4).
+2. For a list, send per-entry changes, or merge the person's changes into the latest
+   saved list before the save (rule 5).
+3. When the whole value must be sent, send the revision the form started from, and let the
+   server refuse a stale save (rule 3).
+4. Never remount a form on a live update while it has edits (rule 2).

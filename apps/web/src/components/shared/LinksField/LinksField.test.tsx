@@ -14,6 +14,7 @@ import { LinksField } from '.'
 const WIKI = 'https://www.wikidata.org/wiki/Q8495'
 const FDC = 'https://fdc.nal.usda.gov/food-details/1/nutrients'
 const FUTURE = { url: 'https://example.com/future', kind: 'future-kind' }
+const MAP_URL = 'https://maps.app.goo.gl/AbC123xyz'
 
 function Harness({
   initial,
@@ -22,7 +23,7 @@ function Harness({
   onChange,
 }: {
   initial: Link[]
-  entity: 'item' | 'vendor'
+  entity: 'item' | 'vendor' | 'cart'
   readOnly?: boolean
   onChange?: (links: Link[]) => void
 }) {
@@ -303,7 +304,7 @@ describe('LinksField (kind dropdown and Custom)', () => {
     ])
   })
 
-  it('the vendor dropdown lists the three vendor kinds, then Custom', async () => {
+  it('the vendor dropdown lists the four vendor kinds, then Custom', async () => {
     const user = userEvent.setup()
     render(
       <Harness
@@ -315,7 +316,13 @@ describe('LinksField (kind dropdown and Custom)', () => {
     const names = (await screen.findAllByRole('option')).map(
       (o) => o.textContent,
     )
-    expect(names).toEqual(['Website', 'Online shop', 'Store list', 'Custom'])
+    expect(names).toEqual([
+      'Website',
+      'Online shop',
+      'Store list',
+      'Map',
+      'Custom',
+    ])
   })
 
   it('user can pick Custom: the title field opens in row 1, takes the focus, and the vendor kind stays', async () => {
@@ -680,14 +687,156 @@ describe('LinksField (vendor)', () => {
     ])
   })
 
-  // The map kind (vendor links plan V1a): the server takes it one release
-  // before the form offers it (`LINK_KINDS_NOT_OFFERED`).
-  it('user is not offered Map as a kind yet', async () => {
+  // The map kind (vendor links plan V2a): the form offers it on vendors and carts
+  it('user can pick Map as the kind of a vendor link', async () => {
     const user = userEvent.setup()
-    render(<Harness entity="vendor" initial={COSTCO} />)
+    const onChange = vi.fn()
+    render(<Harness entity="vendor" initial={COSTCO} onChange={onChange} />)
     await user.click(screen.getByRole('combobox', { name: 'Title of link 1' }))
-    await screen.findAllByRole('option')
-    expect(screen.queryByRole('option', { name: 'Map' })).toBeNull()
+    await user.click(await screen.findByRole('option', { name: 'Map' }))
+    expect(lastCall(onChange)[0]).toEqual({
+      url: 'https://www.costco.com.tw/',
+      kind: 'map',
+    })
+  })
+
+  it('user can pick Map as the kind of a cart link', async () => {
+    const user = userEvent.setup()
+    render(<Harness entity="cart" initial={[COSTCO[0] as Link]} />)
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 1' }))
+    expect(
+      await screen.findByRole('option', { name: 'Map' }),
+    ).toBeInTheDocument()
+  })
+
+  // The host pick (vendor links design 3.2): a map address picks Map for the
+  // person, who can still change it
+  it('user sees Map picked when they paste a Google Maps short link', async () => {
+    // Given a new vendor link (it starts as Website)
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Harness entity="vendor" initial={[]} onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    // When the person pastes a Google Maps short link
+    await user.click(screen.getByRole('textbox', { name: 'URL of link 1' }))
+    await user.paste(MAP_URL)
+    // Then the kind is Map
+    expect(lastCall(onChange)).toEqual([{ url: MAP_URL, kind: 'map' }])
+    expect(
+      screen.getByRole('combobox', { name: 'Title of link 1' }),
+    ).toHaveTextContent('Map')
+  })
+
+  it('user sees an Apple Maps address pick Map on a cart link', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Harness entity="cart" initial={[]} onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    await user.click(screen.getByRole('textbox', { name: 'URL of link 1' }))
+    await user.paste('https://maps.apple.com/?q=Costco')
+    expect(lastCall(onChange)[0]?.kind).toBe('map')
+  })
+
+  it('a pasted address that is not on a map keeps Website', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Harness entity="vendor" initial={[]} onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    await user.click(screen.getByRole('textbox', { name: 'URL of link 1' }))
+    await user.paste('https://www.google.com/search?q=costco')
+    expect(lastCall(onChange)[0]?.kind).toBe('website')
+  })
+
+  it('a kind the person picked is not changed by a map address', async () => {
+    // Given a new link whose kind the person set to Online shop
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Harness entity="vendor" initial={[]} onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 1' }))
+    await user.click(await screen.findByRole('option', { name: 'Online shop' }))
+    // When they paste a map address
+    await user.click(screen.getByRole('textbox', { name: 'URL of link 1' }))
+    await user.paste(MAP_URL)
+    // Then the kind stays Online shop
+    expect(lastCall(onChange)).toEqual([{ url: MAP_URL, kind: 'online-shop' }])
+  })
+
+  it('a stored kind other than Website is not changed by a map address', async () => {
+    // Given a stored Store list link
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <Harness
+        entity="vendor"
+        initial={[{ url: '', kind: 'store-list' }]}
+        onChange={onChange}
+      />,
+    )
+    // When the person pastes a map address into it
+    await user.click(screen.getByRole('textbox', { name: 'URL of link 1' }))
+    await user.paste(MAP_URL)
+    // Then it stays a Store list link
+    expect(lastCall(onChange)).toEqual([{ url: MAP_URL, kind: 'store-list' }])
+  })
+
+  it('a Custom link keeps its kind when its address becomes a map address', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const FLYER = { url: '', kind: 'website', title: 'Weekly flyer' }
+    render(<Harness entity="vendor" initial={[FLYER]} onChange={onChange} />)
+    await user.click(screen.getByRole('textbox', { name: 'URL of link 1' }))
+    await user.paste(MAP_URL)
+    expect(lastCall(onChange)).toEqual([{ ...FLYER, url: MAP_URL }])
+  })
+
+  it('a Website the person picked is not changed by a map address', async () => {
+    // Given a new link, and the person picks Website (the default kind) on purpose
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Harness entity="vendor" initial={[]} onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 1' }))
+    await user.click(await screen.findByRole('option', { name: 'Website' }))
+    // When they paste a map address
+    await user.click(screen.getByRole('textbox', { name: 'URL of link 1' }))
+    await user.paste(MAP_URL)
+    // Then the kind stays Website
+    expect(lastCall(onChange)).toEqual([{ url: MAP_URL, kind: 'website' }])
+  })
+
+  it('user can change a picked Map back to Website, and it stays', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Harness entity="vendor" initial={[]} onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    const url = screen.getByRole('textbox', { name: 'URL of link 1' })
+    await user.click(url)
+    await user.paste(MAP_URL)
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 1' }))
+    await user.click(await screen.findByRole('option', { name: 'Website' }))
+    // A later edit of the address keeps the person's pick
+    await user.type(url, 'z')
+    expect(lastCall(onChange)).toEqual([
+      { url: `${MAP_URL}z`, kind: 'website' },
+    ])
+  })
+
+  it('after a row is removed, the next row still keeps the kind the person picked', async () => {
+    // Given two new links; the person picked Website on the second one
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Harness entity="vendor" initial={[]} onChange={onChange} />)
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    await user.click(screen.getByRole('button', { name: 'Add link' }))
+    await user.click(screen.getByRole('combobox', { name: 'Title of link 2' }))
+    await user.click(await screen.findByRole('option', { name: 'Website' }))
+    // When the first row is removed, and a map address goes into the other
+    await user.click(screen.getByRole('button', { name: 'Remove link 1' }))
+    await user.click(screen.getByRole('textbox', { name: 'URL of link 1' }))
+    await user.paste(MAP_URL)
+    // Then that row keeps Website
+    expect(lastCall(onChange)).toEqual([{ url: MAP_URL, kind: 'website' }])
   })
 
   it('a stored map link (sent by another client) shows Map and keeps its kind on a change', async () => {
@@ -702,7 +851,7 @@ describe('LinksField (vendor)', () => {
         onChange={onChange}
       />,
     )
-    // Then its dropdown shows Map, and lists Map for that row only
+    // Then its dropdown shows Map
     const second = screen.getByRole('combobox', { name: 'Title of link 2' })
     expect(second).toHaveTextContent('Map')
     await user.click(second)

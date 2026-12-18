@@ -44,4 +44,6 @@ extend type Mutation {
   """
   updateVendor(id: ID!, name: String, names: [LocalizedNameInput!], description: String, links: [LinkInput!]): Vendor!
   deleteVendor(id: ID!): Boolean!
+  # The vendor Items tab's Save: the same as `setTagItems`, for a vendor.
+  setVendorItems(vendorId: ID!, addItemIds: [ID!]!, removeItemIds: [ID!]!): [Item!]!
 }

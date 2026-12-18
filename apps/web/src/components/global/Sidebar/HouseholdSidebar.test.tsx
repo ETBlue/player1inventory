@@ -149,6 +149,7 @@ describe('HouseholdSidebar', () => {
           '/settings/household/nutrients',
           '/settings/household/effects',
           '/settings/household/names',
+          '/settings/household/link-suggestions',
         ])
       } finally {
         localStorage.removeItem('data-mode')

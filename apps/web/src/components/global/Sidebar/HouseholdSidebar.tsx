@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { HouseholdSwitcher } from '@/components/household/HouseholdSwitcher'
 import { BuiltInChangedCount } from '@/components/reference/BuiltInChangedCount'
 import { HouseholdLabel } from '@/components/settings/HouseholdLabel'
+import { LinkSuggestionsCount } from '@/components/settings/LinkSuggestionsCount'
 import { MissingNamesCount } from '@/components/settings/MissingNamesCount'
 import { Button } from '@/components/ui/button'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
@@ -74,6 +75,7 @@ export function HouseholdSidebar() {
             exact,
             countsMissingNames,
             countsBuiltInChanged,
+            countsLinkSuggestions,
           }) => (
             <Link
               key={to}
@@ -96,6 +98,7 @@ export function HouseholdSidebar() {
               {countsBuiltInChanged && (
                 <BuiltInChangedCount kind={countsBuiltInChanged} />
               )}
+              {countsLinkSuggestions && <LinkSuggestionsCount />}
             </Link>
           ),
         )}

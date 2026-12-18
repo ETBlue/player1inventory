@@ -634,6 +634,11 @@ than trusting a number here — it said **four** when there were seven.
   No new assertion in `verify-migration.ts` (not run by an agent). `pnpm --filter server
   e2e:db:migrate` applied it to the local E2E database, and
   `mcp-link-suggestions-api.spec.ts` writes, replaces (by the unique key) and cascades rows there.
+  **Thirty-two** entries since location Items tab plan PR L1 (2026-12-18,
+  `20261222000000_add_location_items_unstocked`, in the `last` group too: one `ADD VALUE`,
+  `LOCATION_ITEMS_UNSTOCKED`). Made with `prisma migrate diff`, no database. No new assertion
+  in `verify-migration.ts`. `pnpm --filter server e2e:db:migrate` applied it to the local E2E
+  database, and `location-items-api.spec.ts` writes and reads the new action there.
   The history below said the list was in `scripts/verify-migration.ts`, as a `MIGRATIONS` list —
   **nine** entries since households H3b task B.3 (2026-11-15; eight on 2026-11-11). The
   ninth, `20261114000000_shared_carts`, is applied in a **fourth** `migrate deploy`, after

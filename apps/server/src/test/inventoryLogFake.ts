@@ -91,7 +91,9 @@ function matchesNumber(value: number | null, filter: unknown): boolean {
 // empty store never calls. See `whereKeys.ts`.
 const LOG_WHERE: WhereSpec = {
   id: 'equals',
-  itemId: 'equals',
+  // A string, or `{ in: [...] }` since `setLocationItems` (location Items
+  // tab plan PR L1) deletes the logs of many items at one location.
+  itemId: 'in',
   userId: 'equals',
   // A string, or `{ in: [...] }`. `inventoryLogs` reads the logs of every
   // location the caller holds a role on (households H3a, task 3.8).
@@ -113,7 +115,11 @@ function matchesLog(row: FakeInventoryLog, where: Where): boolean {
   // `undefined ||` on every key, on purpose: this is Prisma's semantics, and
   // it is what makes dropping a key from a resolver's `where` visible.
   if (where.id !== undefined && row.id !== where.id) return false
-  if (where.itemId !== undefined && row.itemId !== where.itemId) return false
+  if (where.itemId !== undefined) {
+    const itemIds =
+      typeof where.itemId === 'string' ? [where.itemId] : (where.itemId as { in: string[] }).in
+    if (!itemIds.includes(row.itemId)) return false
+  }
   if (where.userId !== undefined && row.userId !== where.userId) return false
   if (where.locationId !== undefined) {
     // A string, or `{ in: [...] }`. `checkLogWhere` refused every other shape.

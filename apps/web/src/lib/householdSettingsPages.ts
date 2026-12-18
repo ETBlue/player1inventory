@@ -4,6 +4,7 @@ import {
   FlaskConical,
   History,
   Languages,
+  Link2,
   type LucideIcon,
   MapPin,
   ShelvingUnit,
@@ -25,6 +26,7 @@ export type HouseholdSettingsPath =
   | '/settings/household/nutrients'
   | '/settings/household/effects'
   | '/settings/household/names'
+  | '/settings/household/link-suggestions'
   | '/settings/household/activity'
 
 export interface HouseholdSettingsPage {
@@ -54,6 +56,11 @@ export interface HouseholdSettingsPage {
    * `BuiltInChangedCount`.
    */
   countsBuiltInChanged?: 'nutrient' | 'effect'
+  /**
+   * The link shows the number of waiting link suggestions (vendor links
+   * design 4.7, plan PR V2b), through `LinkSuggestionsCount`.
+   */
+  countsLinkSuggestions?: boolean
 }
 
 /**
@@ -67,7 +74,9 @@ export interface HouseholdSettingsPage {
  * Members (households H5b task G.9) is second, cloud only. Missing names
  * (catalog templates plan PR T3) comes after Tags, in both modes, with a
  * count. Nutrients and Effects (plan PR N3, design 10.9) come between Tags
- * and Missing names. Activity (H6 task
+ * and Missing names. Suggested links (vendor links plan PR V2b) comes
+ * after Missing names, cloud only, with the count of waiting suggestions.
+ * Activity (H6 task
  * J.6) is last, cloud only, and only for `canReadActivity`. **Switch to…**
  * (H7 task L.4) is not a page, so it is not in this list.
  */
@@ -164,6 +173,16 @@ export const HOUSEHOLD_SETTINGS_PAGES: readonly HouseholdSettingsPage[] = [
     cloudOnly: false,
     readsActivity: false,
     countsMissingNames: true,
+  },
+  {
+    to: '/settings/household/link-suggestions',
+    labelKey: 'linkSuggestions.title',
+    descriptionKey: 'linkSuggestions.description',
+    icon: Link2,
+    exact: false,
+    cloudOnly: true,
+    readsActivity: false,
+    countsLinkSuggestions: true,
   },
   {
     to: '/settings/household/activity',
