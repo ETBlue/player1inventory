@@ -31,8 +31,8 @@ merged, unless the owner says L1 (server only) may run beside it.
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| S server | L1 `setLocationItems`, `setTagItems`, `setVendorItems` | `feature/location-items-l1-server` | `origin/develop` | – | ~450 | 🔄 #680 open (see *As built: L1*) |
-| W web | W1 the location page becomes a layout with an Info child route (no visible change) | `feature/location-items-w1-page-layout` | after L1 merged | – | ~400 | 🔲 |
+| S server | L1 `setLocationItems`, `setTagItems`, `setVendorItems` | `feature/location-items-l1-server` | `origin/develop` | – | ~450 | ✅ #680 merged, deployed (release W #682; see *As built: L1*) |
+| W web | W1 the location page becomes a layout with an Info child route (no visible change) | `feature/location-items-w1-page-layout` | after L1 merged | – | ~400 | 🔄 #683 open (see *As built: W1*) |
 | W web | W2 the location Items tab: tabs row, list, draft, Save, confirm, roles, local op | `feature/location-items-w2-items-tab` | after W1 merged | L1 deployed (ACTIVE), W1 | ~1000 | 🔲 |
 | W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | 🔲 |
 | W web | W4 the recipe and shelf Items tabs move to drafts | `feature/location-items-w4-recipe-shelf-drafts` | after W3 merged | W2 | ~700 | 🔲 |
@@ -161,16 +161,34 @@ got wrong*). L1 keeps today's rule; nothing on screen was checked.
 
 Design 4. **No visible change.** It makes W2 smaller.
 
-- [ ] **W1.1** Split `household/locations/$id.tsx` into a layout (row 1: Back, title switcher,
+- [x] **W1.1** Split `household/locations/$id.tsx` into a layout (row 1: Back, title switcher,
   save slot; a `useLocationLayout` with `saveSlot`, the leave guard and `registerSaveControl`,
   like `useTagLayout`) and `$id/index.tsx` (today's content: name, description, People, Leave,
   Danger zone). The URL does not change. Keep the layout keyed by the id.
-- [ ] **W1.2** Move the tests and stories with the code (`$id.test.tsx`, `$id.cloud.test.tsx`,
+- [x] **W1.2** Move the tests and stories with the code (`$id.test.tsx`, `$id.cloud.test.tsx`,
   `$id.stories.tsx`, `titleSwitcher.test.tsx`, `saveFailed.cloud.test.tsx`). Every test passes
   unchanged in what it asserts.
 - E2E: `e2e/tests/settings/locations.spec.ts` (local, cloud), `e2e/tests/a11y.spec.ts` (local).
 - Screenshots: none (no visible change; the PR says so).
 - Gate: focused.
+
+### As built: W1 (2026-12-19, #683)
+
+- **`useLocationLayout` has one more field than `useTagLayout`: `savedName`.** The title
+  shows the name the Info tab just saved before the list is read again. That name lived in
+  the old page's frame; now the Info tab sets it and the layout clears it when the stored
+  name matches. No test checks this "at once" moment (a mutation that drops it stays green);
+  it was untested before W1 too.
+- **Local mode: the spinner and the redirect of an unknown id are in the layout**, so no top
+  bar shows before the redirect.
+- **`titleSwitcher.test.tsx` stays next to `$id.tsx`**: it tests the layout. The other five
+  files moved into `$id/` (`index.test.tsx`, `index.cloud.test.tsx`, `index.stories.tsx`,
+  `index.stories.test.tsx`, `saveFailed.cloud.test.tsx`).
+- **A switch from the title keeps the tab** (`tabSuffix`, as on the tag page). With only the
+  Info tab this changes nothing yet; W2's Items tab needs it.
+- Two guard tests named the old file: `lib/backTarget.levels.test.ts` (the new route
+  `/settings/household/locations/$id/`, level 6) and `lib/catalogNameReads.guard.test.ts`
+  (the location name reads, split between the two files).
 
 ## PR W2 — the location Items tab (release W)
 

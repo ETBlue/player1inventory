@@ -1,0 +1,620 @@
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Info, LogOut, UserPlus } from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { AddLocationPersonDialog } from '@/components/location/AddLocationPersonDialog'
+import { LocationDangerZone } from '@/components/location/LocationDangerZone'
+import { LocationNameField } from '@/components/location/LocationNameField'
+import {
+  LocationPeopleList,
+  type LocationPersonRow,
+} from '@/components/location/LocationPeopleList'
+import { DeleteButton } from '@/components/shared/DeleteButton'
+import {
+  DescriptionField,
+  descriptionTooLong,
+} from '@/components/shared/DescriptionField'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
+import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
+import { Button } from '@/components/ui/button'
+import type { LocationRole } from '@/generated/graphql'
+import { useDataMode } from '@/hooks/useDataMode'
+import { useHouseholdMembers } from '@/hooks/useHouseholdMembers'
+import { useLocationLayout } from '@/hooks/useLocationLayout'
+import {
+  useLeaveLocation,
+  useLocationPeople,
+  useRemoveLocationRole,
+  useSetLocationRole,
+} from '@/hooks/useLocationPeople'
+import {
+  useHouseholdLocations,
+  useLocations,
+  useUpdateLocation,
+} from '@/hooks/useLocations'
+import { usePermissions } from '@/hooks/usePermissions'
+import { useRegisterSaveControl } from '@/hooks/useSaveControl'
+import { showSaveError } from '@/lib/saveError'
+import { normalizeText } from '@/types'
+
+// The Info tab of the location page: its name (both modes, since 2026-12-07)
+// and, in cloud, its people (households H5c, task H.5). The top bar (Back,
+// the title switcher, the Save slot) and the leave guard are in the layout,
+// `../$id.tsx` (location items tab plan, PR W1).
+//
+// The name is edited here, with Save in the top bar (owner request
+// 2026-12-07; design guide, *Patterns › Forms*, *Save in the top bar*). Until
+// then a Rename dialog did it, from a pencil on each row of the Locations list
+// and in this page's top bar. Only an organizer of the location may rename it
+// (`isOrganizerAt`; the server asks `organizer`). Anyone else sees the name
+// and the description read only, with no Save (design guide, *Read only, never
+// hidden*; before 2026-12-09 they saw the name in the heading only). Local mode
+// has one person, who may rename every location, the default one too.
+//
+// | Who | Sees |
+// |---|---|
+// | household owner or manager | every location's page, also with No access (owner decision O24-A); a role picker with every role and Remove on every other row; Add person; the No organizer action sentence |
+// | location organizer (household member) | the people; a picker with participant and viewer on participant and viewer rows, and Remove there; nothing on an organizer's row, their own included; Add person (participant or viewer); the name field and Save |
+// | location participant or viewer | the people and roles, and Leave location (O24-A). No other control |
+// | location organizer, any household role | also the danger zone with Remove all items (households H6, task J.7). A household owner or manager with no role here does not get it |
+// | anyone else | "You do not have access to this location." (decision T41) |
+//
+// The rights come from `usePermissions()` (`canChangeRole`, the shared rule of
+// decision T33). The server checks every write; this page only hides what it
+// would refuse. The page reads no stock, cart or log of the location
+// (Review Focus 4): only `LocationPeople`, `GetHouseholdLocations` (the name
+// and `hasOrganizer`) and `HouseholdMembers` (for Add person).
+export const Route = createFileRoute('/settings/household/locations/$id/')({
+  component: LocationInfoRoute,
+})
+
+const ROLES: readonly LocationRole[] = ['organizer', 'participant', 'viewer']
+
+/**
+ * Local mode has one person and no roles (decision T41), so its page shows
+ * the name only: no people, no Leave, no danger zone. The layout keys its
+ * provider by the id, so a switch from the title starts this tab clean: the
+ * typed name, the saved name and the people's pending state of one location
+ * do not carry over to the next one.
+ */
+function LocationInfoRoute() {
+  const { mode } = useDataMode()
+  const { id } = Route.useParams()
+  if (mode !== 'cloud') return <LocalLocationPage locationId={id} />
+  return <LocationPeoplePage locationId={id} />
+}
+
+/**
+ * The Info tab in local mode: the name and Save. The layout shows the
+ * spinner while the list loads, and sends an id no location has to the
+ * locations list.
+ */
+function LocalLocationPage({ locationId }: { locationId: string }) {
+  const { data: locations } = useLocations()
+  const location = locations?.find((l) => l.id === locationId)
+  if (!location) return null
+  return (
+    <LocationInfoFields
+      locationId={locationId}
+      storedName={location.name}
+      storedDescription={location.description}
+      canRename
+    />
+  )
+}
+
+/**
+ * The name field, the description and their Save, shared by the local tab
+ * and the cloud tab. `children` is what comes under the fields (the cloud
+ * tab's people).
+ *
+ * - The field starts on the stored name. A change of the stored name while
+ *   nothing is typed (a save, another tab) shows at once.
+ * - Save is off while nothing changed (the TRIMMED name equals the stored
+ *   one), while the field is empty (`validation.required` under it) and
+ *   while a save runs.
+ * - Save, and Enter in the field, send the trimmed name. A failed save shows
+ *   the usual toast (`showSaveError`) and keeps what was typed.
+ * - The description (notes design 2026-12-07, D2, D6, 10.5) is under the
+ *   name and saved by the same Save, in the same `updateLocation`. It is sent
+ *   only when it changed. Over 1000 characters turns Save off.
+ * - A person who cannot rename the location sees the name and the
+ *   description read only, the empty description too, with the line that
+ *   says who can change them (design guide, *Read only, never hidden*,
+ *   2026-12-09). Not on the no-access screen (`showFields` false).
+ * - Save goes into the layout's top bar (`saveSlot`). The dirty state and
+ *   the save go to the layout too, so Back, a pick in the title and the
+ *   unsaved changes dialog work as on the tag, vendor, recipe and shelf
+ *   pages. After a Save the person stays: the people are on the same page.
+ */
+function LocationInfoFields({
+  locationId,
+  storedName,
+  storedDescription,
+  canRename,
+  showFields = true,
+  children,
+}: {
+  locationId: string
+  /** The stored name; `undefined` while the page does not know it. */
+  storedName: string | undefined
+  /** The stored description; `undefined` when there is none. */
+  storedDescription: string | undefined
+  canRename: boolean
+  /** `false` on the no-access screen: no field at all, not even read only. */
+  showFields?: boolean
+  children?: ReactNode
+}) {
+  const { t } = useTranslation()
+  const updateLocation = useUpdateLocation()
+  const {
+    saveSlot,
+    registerDirtyState,
+    registerSaveControl,
+    savedName,
+    setSavedName,
+  } = useLocationLayout()
+  // The form lock around the two fields and Save, not Back or the switcher
+  // (design guide, *Patterns › Forms*, *While a save runs*)
+  const lock = useFormLock()
+  // What the person typed; `null` while they have not typed.
+  const [draft, setDraft] = useState<string | null>(null)
+  // `savedName` (the layout's) holds the name just saved until the stored
+  // name shows it; the layout clears it.
+  const baseName = savedName ?? storedName
+  // The description: the same draft rule as the name. `savedDescription`
+  // holds the text just saved until the stored one shows it.
+  const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null)
+  const [savedDescription, setSavedDescription] = useState<string | null>(null)
+  if (
+    savedDescription !== null &&
+    (storedDescription ?? '') === savedDescription
+  )
+    setSavedDescription(null)
+  const baseDescription = savedDescription ?? storedDescription ?? ''
+  const descriptionValue = descriptionDraft ?? baseDescription
+
+  const editable = canRename && baseName !== undefined
+  const value = draft ?? baseName ?? ''
+  const trimmed = value.trim()
+  const nameError =
+    editable && draft !== null && trimmed === ''
+      ? t('validation.required')
+      : undefined
+  const nameChanged = editable && draft !== null && trimmed !== baseName
+  const descriptionChanged =
+    editable &&
+    descriptionDraft !== null &&
+    descriptionDraft !== baseDescription
+  const isDirty = nameChanged || descriptionChanged
+  const canSave =
+    isDirty &&
+    !nameError &&
+    !descriptionTooLong(descriptionValue) &&
+    !updateLocation.isPending &&
+    !lock.locked
+
+  const save = async (): Promise<boolean> => {
+    if (!canSave) return false
+    return (await lock.run(write)) ?? false
+  }
+
+  const write = async (): Promise<boolean> => {
+    try {
+      await updateLocation.mutateAsync({
+        id: locationId,
+        // The name is always sent (as before); the description only when it
+        // changed, so a rename keeps the stored text. Blank clears it.
+        updates: {
+          name: trimmed,
+          ...(descriptionChanged ? { description: descriptionValue } : {}),
+        },
+      })
+      setSavedName(trimmed)
+      setDraft(null)
+      if (descriptionChanged) {
+        // What the stored text will be: the cleaned one (`cleanText`)
+        setSavedDescription(normalizeText(descriptionValue) ?? '')
+        setDescriptionDraft(null)
+      }
+      return true
+    } catch (err) {
+      showSaveError(err)
+      return false
+    }
+  }
+
+  // The layout's leave guard and its unsaved changes dialog (Cancel ·
+  // Discard · Save, design 2026-11-25). The dialog's Save runs this same
+  // `save`, then goes where the user pressed.
+  useEffect(() => {
+    registerDirtyState(isDirty)
+  }, [isDirty, registerDirtyState])
+  useEffect(() => () => registerDirtyState(false), [registerDirtyState])
+  useRegisterSaveControl(registerSaveControl, canSave, save)
+
+  return (
+    <>
+      {editable && (
+        <FormLockProvider lock={lock}>
+          <TopBarSaveButton
+            saveSlot={saveSlot}
+            onClick={save}
+            disabled={!canSave}
+            isLoading={lock.locked}
+          />
+        </FormLockProvider>
+      )}
+      {/* A person who may not rename still sees both fields, read only,
+          the empty Description too (design guide, *Patterns › Permissions
+          and read-only*, *Read only, never hidden*). Nothing shows until
+          the name is known. */}
+      <FormLockProvider lock={lock}>
+        {editable ? (
+          <LocationNameField
+            id={`location-name-${locationId}`}
+            value={value}
+            onChange={setDraft}
+            onSubmit={save}
+            error={nameError}
+          />
+        ) : (
+          showFields &&
+          baseName !== undefined && (
+            <LocationNameField
+              id={`location-name-${locationId}`}
+              value={baseName}
+              onChange={() => {}}
+              onSubmit={() => {}}
+              readOnly
+            />
+          )
+        )}
+        {editable ? (
+          <DescriptionField
+            id={`location-description-${locationId}`}
+            // -mt-4: the name field above ends with its own 16 px padding
+            className="-mt-4 px-4"
+            value={descriptionValue}
+            onChange={setDescriptionDraft}
+            // The field is outside the name's form, so Ctrl+Enter or
+            // ⌘+Enter runs the top bar's Save itself. `save` does nothing
+            // while Save is off (`canSave`)
+            onSubmitShortcut={() => void save()}
+          />
+        ) : (
+          showFields &&
+          baseName !== undefined && (
+            <DescriptionField
+              id={`location-description-${locationId}`}
+              className="-mt-4 px-4"
+              value={baseDescription}
+              onChange={() => {}}
+              readOnly
+            />
+          )
+        )}
+      </FormLockProvider>
+      {children}
+    </>
+  )
+}
+
+function LocationPeoplePage({ locationId }: { locationId: string }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { canManageLocations, isOrganizerAt, roleAt, canChangeRole } =
+    usePermissions()
+  const locations = useHouseholdLocations()
+  const location = locations.data?.find((l) => l.id === locationId)
+  const people = useLocationPeople(locationId)
+  const { setRole } = useSetLocationRole()
+  const { remove } = useRemoveLocationRole()
+  const { leave } = useLeaveLocation()
+
+  // A remove or a leave is running. The confirm closes at once, so without
+  // these the same button could be confirmed again (the H5b G.9 finding).
+  const [removingIds, setRemovingIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  )
+  const [leaving, setLeaving] = useState(false)
+  // A role change is running, per person: the picker shows the picked role
+  // and is off until the change and its reads are done. Without it the
+  // picker jumped back to the old role until the list was read again, and a
+  // second, different pick could be sent meanwhile.
+  const [pendingRoles, setPendingRoles] = useState<
+    ReadonlyMap<string, LocationRole>
+  >(() => new Map())
+  const peopleHeadingRef = useRef<HTMLHeadingElement>(null)
+
+  const errorText = t('settings.locations.people.error')
+  // A member with no role here, an unknown id or a failed list read has no
+  // name for the location; the heading must still say something.
+  const name = location?.name ?? t('settings.locations.people.unnamed')
+  const canChange = (from: LocationRole | null, to: LocationRole | null) =>
+    canChangeRole(locationId, from, to)
+  // The roles the caller may GIVE to a person with no role here.
+  const givableRoles = ROLES.filter((r) => canChange(null, r))
+
+  const handleSetRole = (person: LocationPersonRow, role: LocationRole) => {
+    if (pendingRoles.has(person.userId)) return
+    setPendingRoles((prev) => new Map(prev).set(person.userId, role))
+    setRole(locationId, person.userId, role)
+      .catch((err) => showSaveError(err, errorText))
+      .finally(() =>
+        setPendingRoles((prev) => {
+          const next = new Map(prev)
+          next.delete(person.userId)
+          return next
+        }),
+      )
+  }
+
+  // `false` from the server means the person had no role here any more (a
+  // second press, or another tab was first, decision T38). That is not an
+  // error, so nothing is shown; the list is read again either way.
+  const handleRemove = async (person: LocationPersonRow) => {
+    if (removingIds.has(person.userId)) return
+    setRemovingIds((prev) => new Set(prev).add(person.userId))
+    try {
+      await remove(locationId, person.userId)
+      // The row, and the button that had focus, are gone.
+      peopleHeadingRef.current?.focus()
+    } catch (err) {
+      showSaveError(err, errorText)
+    } finally {
+      setRemovingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(person.userId)
+        return next
+      })
+    }
+  }
+
+  // After a leave an owner or manager can still open the page, so they stay.
+  // Anyone else can no longer read it and goes to the list.
+  const handleLeave = async () => {
+    if (leaving) return
+    setLeaving(true)
+    try {
+      await leave(locationId)
+      if (canManageLocations) {
+        setLeaving(false)
+        // The Leave button, which had focus, is gone.
+        peopleHeadingRef.current?.focus()
+      } else {
+        await navigate({ to: '/settings/household/locations' })
+      }
+    } catch (err) {
+      setLeaving(false)
+      showSaveError(err, errorText)
+    }
+  }
+
+  const rows = people.data ?? []
+  const me = rows.find((p) => p.isMe)
+  const onlyOrganizer =
+    me?.role === 'organizer' &&
+    rows.filter((p) => p.role === 'organizer').length === 1
+
+  let body: React.ReactNode
+  // The CODE, not `isError`: after a leave Apollo keeps the old rows next to
+  // the FORBIDDEN, so `isError` stays false (`useLocationPeople`).
+  if (people.errorCode === 'FORBIDDEN') {
+    body = (
+      <p className="px-4 py-4">
+        {location?.name
+          ? t('settings.locations.people.noAccess', { location: name })
+          : t('settings.locations.people.noAccessUnnamed')}
+      </p>
+    )
+  } else if (people.isLoading || (locations.isLoading && !location)) {
+    body = <LoadingSpinner />
+  } else if (people.isError) {
+    body = (
+      <div className="flex flex-wrap items-center gap-2 px-4 py-4">
+        <output>{t('settings.locations.people.loadError')}</output>
+        <Button variant="neutral-outline" onClick={people.refetch}>
+          {t('settings.locations.people.retry')}
+        </Button>
+      </div>
+    )
+  } else {
+    body = (
+      <>
+        {location?.hasOrganizer === false && (
+          <div className="flex items-start gap-2 px-4 py-2 text-sm text-foreground-muted">
+            <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="space-y-1">
+              <p className="font-medium text-foreground">
+                {t('settings.locations.noOrganizer')}
+              </p>
+              <p>
+                {t('settings.locations.people.noOrganizerNote', {
+                  location: name,
+                })}
+              </p>
+              {canManageLocations && (
+                <p>{t('settings.locations.people.noOrganizerAction')}</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        <section className="space-y-px">
+          <div className="px-4 py-2">
+            <h2
+              ref={peopleHeadingRef}
+              tabIndex={-1}
+              className="text-sm font-medium text-foreground-muted outline-none"
+            >
+              {t('settings.locations.people.title')}
+            </h2>
+            <p className="text-xs text-foreground-muted">
+              {t('settings.locations.people.description', { location: name })}
+            </p>
+          </div>
+          <LocationPeopleList
+            people={rows}
+            locationName={name}
+            canChange={canChange}
+            onSetRole={handleSetRole}
+            onRemove={handleRemove}
+            removingUserIds={removingIds}
+            pendingRoles={pendingRoles}
+          />
+        </section>
+
+        {givableRoles.length > 0 && (
+          <AddPersonSection
+            locationId={locationId}
+            locationName={name}
+            people={rows}
+            roles={givableRoles}
+            onAdd={setRole}
+            errorText={errorText}
+          />
+        )}
+
+        {roleAt(locationId) !== null && (
+          <div className="px-4 py-2">
+            {leaving ? (
+              <output className="text-sm text-foreground-muted">
+                {t('settings.locations.people.leaving')}
+              </output>
+            ) : (
+              <DeleteButton
+                trigger={
+                  <>
+                    <LogOut />
+                    {t('settings.locations.people.leave')}
+                  </>
+                }
+                buttonVariant="destructive-outline"
+                dialogTitle={t('settings.locations.people.leave')}
+                dialogDescription={
+                  onlyOrganizer
+                    ? `${t('settings.locations.people.leaveConfirm', {
+                        location: name,
+                      })} ${t('settings.locations.people.leaveOnlyOrganizer', { location: name })}`
+                    : t('settings.locations.people.leaveConfirm', {
+                        location: name,
+                      })
+                }
+                confirmLabel={t('settings.locations.people.leave')}
+                confirmIcon={<LogOut />}
+                onDelete={handleLeave}
+              />
+            )}
+          </div>
+        )}
+
+        {/* Only with the stored name: the person types it to confirm. */}
+        {location && (
+          <LocationDangerZone
+            locationId={locationId}
+            locationName={location.name}
+          />
+        )}
+      </>
+    )
+  }
+
+  return (
+    <LocationInfoFields
+      locationId={locationId}
+      storedName={location?.name}
+      storedDescription={location?.description}
+      // Only an organizer of this location. Not on the no-access screen: an
+      // organizer always has access, so this is only a safe default.
+      canRename={isOrganizerAt(locationId) && people.errorCode !== 'FORBIDDEN'}
+      showFields={people.errorCode !== 'FORBIDDEN'}
+    >
+      {body}
+    </LocationInfoFields>
+  )
+}
+
+/**
+ * Add person, for a caller who may give at least one role. It reads the
+ * household's members only here, so a participant or viewer never asks for
+ * them. The choices are the members with no role on this location
+ * (decision T43), in the members list's order.
+ */
+function AddPersonSection({
+  locationId,
+  locationName,
+  people,
+  roles,
+  onAdd,
+  errorText,
+}: {
+  locationId: string
+  /** As stored: the "everyone has a role" line names it. */
+  locationName: string
+  people: LocationPersonRow[]
+  roles: LocationRole[]
+  onAdd: (
+    locationId: string,
+    userId: string,
+    role: LocationRole,
+  ) => Promise<unknown>
+  errorText: string
+}) {
+  const { t } = useTranslation()
+  const members = useHouseholdMembers()
+  const [open, setOpen] = useState(false)
+  if (members.isError) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2">
+        <output className="text-sm">
+          {t('settings.locations.people.membersLoadError')}
+        </output>
+        <Button variant="neutral-outline" onClick={members.refetch}>
+          {t('settings.locations.people.retry')}
+        </Button>
+      </div>
+    )
+  }
+  if (!members.data) return null
+  const listed = new Set(people.map((p) => p.userId))
+  const candidates = members.data
+    .filter((m) => !listed.has(m.userId))
+    .map((m) => ({ userId: m.userId, displayName: m.displayName }))
+
+  // The dialog locks until this settles. It does not reject.
+  const handleAdd = async (userId: string, role: LocationRole) => {
+    try {
+      await onAdd(locationId, userId, role)
+      setOpen(false)
+    } catch (err) {
+      showSaveError(err, errorText)
+    }
+  }
+
+  return (
+    <div className="px-4 py-2">
+      {candidates.length === 0 ? (
+        <p className="text-sm text-foreground-muted">
+          {t('settings.locations.people.noOneToAdd', {
+            location: locationName,
+          })}
+        </p>
+      ) : (
+        <Button variant="neutral-outline" onClick={() => setOpen(true)}>
+          <UserPlus />
+          {t('settings.locations.people.add')}
+        </Button>
+      )}
+      {open && (
+        <AddLocationPersonDialog
+          candidates={candidates}
+          roles={roles}
+          onAdd={handleAdd}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
+  )
+}

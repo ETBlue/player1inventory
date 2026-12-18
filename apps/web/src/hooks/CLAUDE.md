@@ -254,7 +254,7 @@ Reference:
 
 | Hook | What it gives; main trap |
 |---|---|
-| `useItemLayout`, `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout` (`.tsx`) | dirty state, save control and save slot of a detail layout |
+| `useItemLayout`, `useTagLayout`, `useVendorLayout`, `useRecipeLayout`, `useShelfLayout`, `useLocationLayout` (`.tsx`) | dirty state, save control and save slot of a detail layout |
 | `useSaveControlState`, `useRegisterSaveControl` (`useSaveControl.ts`) | the first is for a layout, the second for a form |
 | `useRelationDraft` | unsaved presses of the item Tags, Vendors and Recipes tabs. `reset(sent)` takes out only the ids the Save sent |
 | `useRelationTabSave` | connects such a tab to the item layout |
