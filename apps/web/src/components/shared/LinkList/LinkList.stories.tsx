@@ -17,13 +17,14 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-// A vendor with three kinds of links, one of them with a custom title.
+// A vendor with four kinds of links (one a map link), one with a custom title.
 export const VendorLinks: Story = {
   args: {
     name: 'Costco',
     links: [
       { url: 'https://www.costco.com.tw/', kind: 'online-shop' },
       { url: 'https://www.costco.com.tw/store-finder', kind: 'store-list' },
+      { url: 'https://maps.app.goo.gl/AbC123xyz', kind: 'map' },
       {
         url: 'https://www.costco.com.tw/flyer',
         kind: 'website',

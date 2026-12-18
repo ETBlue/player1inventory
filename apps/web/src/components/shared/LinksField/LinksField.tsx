@@ -26,8 +26,8 @@ import {
 import { cn } from '@/lib/utils'
 import {
   isLinkUrl,
+  isMapUrl,
   LINK_KINDS,
-  LINK_KINDS_NOT_OFFERED,
   LINK_TITLE_MAX_LENGTH,
   LINKS_MAX,
   type Link,
@@ -47,6 +47,9 @@ const URL_PLACEHOLDER = 'https://'
 // The title's counter shows from this length on, so it is seen (and heard: a
 // live region) only when the limit of 100 is near (plan PR L2c).
 const TITLE_COUNT_FROM = 80
+
+// The kind of a new vendor or cart link
+const DEFAULT_VENDOR_KIND = 'website'
 
 interface LinksFieldProps {
   /** The id of the field's legend; each URL input gets `${id}-<n>`. */
@@ -74,10 +77,13 @@ interface LinksFieldProps {
  *      A link with no stored kind shows the kind read from the address, and
  *      "New link" until the address is a full `https://` address. A pick of
  *      the kind the address gives stores no kind (`withLinkKind`).
- *    - **vendor** and **cart**: Website, Online shop, Store list. Not a group of buttons:
- *      Map is a kind, but it is left out (`LINK_KINDS_NOT_OFFERED`) until
- *      the server that takes it is live; a row that has it lists it.
- *      a tap on the wrong button changed the kind, and nobody saw it.
+ *    - **vendor** and **cart**: Website, Online shop, Store list, Map. Not a
+ *      group of buttons: a tap on the wrong button changed the kind, and
+ *      nobody saw it. **The host pick** (vendor links design 3.2): when the
+ *      address of a Website row becomes a map address (`isMapUrl`), the kind
+ *      becomes Map, unless the person picked a kind in that row (Website
+ *      too: any close of the row's kind list counts) or the row is a Custom
+ *      link. The person can change it back.
  *    - **Custom**: a one-line title input shows in row 1, after the
  *      dropdown. A Custom link is a link with a title (`isCustomLink`): no
  *      kind "custom" is stored, so the server is unchanged, and the stored
@@ -119,6 +125,9 @@ export function LinksField({
   // The row whose dropdown just picked Custom: when the dropdown closes, the
   // focus goes to its title input instead of back to the dropdown
   const focusTitleOf = useRef<number | null>(null)
+  // The rows (places in `value`) whose kind the person picked in this form:
+  // the host pick leaves them alone
+  const pickedRows = useRef(new Set<number>())
   const full = value.length >= LINKS_MAX
   const kinds = LINK_KINDS[entity]
 
@@ -136,7 +145,21 @@ export function LinksField({
       value.map((link, i) => (i === index ? { ...link, ...patch } : link)),
     )
 
+  // A new address; a map address picks Map (the host pick, see above)
+  const changeUrl = (index: number, url: string) => {
+    const link = value[index]
+    const hostPick =
+      link !== undefined &&
+      hasVendorKinds(entity) &&
+      link.kind === DEFAULT_VENDOR_KIND &&
+      !isCustomLink(link) &&
+      !pickedRows.current.has(index) &&
+      isMapUrl(url)
+    update(index, hostPick ? { url, kind: 'map' } : { url })
+  }
+
   const pickKind = (index: number, choice: string) => {
+    pickedRows.current.add(index)
     if (choice === CUSTOM_LINK_KIND) focusTitleOf.current = index
     onChange(
       value.map((link, i) =>
@@ -147,6 +170,12 @@ export function LinksField({
 
   const remove = (index: number) => {
     onChange(value.filter((_, i) => i !== index))
+    // The rows after it move up one place, and keep their picks
+    pickedRows.current = new Set(
+      [...pickedRows.current]
+        .filter((i) => i !== index)
+        .map((i) => (i > index ? i - 1 : i)),
+    )
     // The row and its button are gone: the focus goes to Add link
     requestAnimationFrame(() => addRef.current?.focus())
   }
@@ -155,7 +184,9 @@ export function LinksField({
     const next = value.length
     onChange([
       ...value,
-      hasVendorKinds(entity) ? { url: '', kind: 'website' } : { url: '' },
+      hasVendorKinds(entity)
+        ? { url: '', kind: DEFAULT_VENDOR_KIND }
+        : { url: '' },
     ])
     requestAnimationFrame(() => inputRefs.current.get(next)?.focus())
   }
@@ -242,6 +273,12 @@ export function LinksField({
                     <Select
                       value={linkKindChoice(link, entity)}
                       onValueChange={(next) => pickKind(index, next)}
+                      // A pick of the kind the row already has calls no
+                      // onValueChange: closing the list counts as a pick, so
+                      // the host pick leaves this row alone
+                      onOpenChange={(open) => {
+                        if (!open) pickedRows.current.add(index)
+                      }}
                     >
                       <SelectTrigger
                         id={kindId}
@@ -264,16 +301,7 @@ export function LinksField({
                           titleRefs.current.get(at)?.focus()
                         }}
                       >
-                        {[
-                          // A kind not offered yet is listed only for the
-                          // row that already has it (plan PR V1a)
-                          ...kinds.filter(
-                            (kind) =>
-                              !LINK_KINDS_NOT_OFFERED.includes(kind) ||
-                              kind === link.kind,
-                          ),
-                          CUSTOM_LINK_KIND,
-                        ].map((kind) => (
+                        {[...kinds, CUSTOM_LINK_KIND].map((kind) => (
                           <SelectItem key={kind} value={kind}>
                             {kindName(kind)}
                           </SelectItem>
@@ -375,7 +403,7 @@ export function LinksField({
                       aria-invalid={error ? true : undefined}
                       value={link.url}
                       placeholder={URL_PLACEHOLDER}
-                      onChange={(e) => update(index, { url: e.target.value })}
+                      onChange={(e) => changeUrl(index, e.target.value)}
                       error={error ? t(`links.error.${error}`) : undefined}
                     />
                     {opens ? (
