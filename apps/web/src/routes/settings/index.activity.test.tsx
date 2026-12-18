@@ -83,6 +83,7 @@ describe('Settings accordion — the Activity card', () => {
       '/settings/household/nutrients',
       '/settings/household/effects',
       '/settings/household/names',
+      '/settings/household/link-suggestions',
       '/settings/household/activity',
     ])
     expect(

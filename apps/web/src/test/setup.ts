@@ -554,6 +554,15 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       loading: false,
       error: undefined,
     }),
+    // The stored link suggestions (vendor links plan PR V2b): the Suggested
+    // links page, its sidebar count and the vendor Info tab line. Skipped in
+    // local mode. No answer: nothing shows. The page's cloud tests use real
+    // Apollo.
+    useLinkSuggestionsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     // The rejected template name proposals (plan PR M2b), the same rule
     useRejectedNameProposalsQuery: () => ({
       data: undefined,

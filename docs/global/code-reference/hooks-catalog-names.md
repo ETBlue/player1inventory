@@ -141,3 +141,12 @@ check: its header lists what it cannot see.
 | a name field in a form | `lib/nameField.ts`: `nameFieldText` (the app-language name, `''` when missing), `nameFieldPlaceholder` (the other name), `withNameFieldText`, `sameNames` (the dirty check), `hasAnyName` (required only when no language has a name, D5), `nameSave` (`{ name, names }` for the hooks' `newNames`) |
 
 A row found by its other-language name: design guide `apps/design/src/content/docs/patterns/search.mdx`, *The rules* (*the mark*).
+
+**Link suggestions** (vendor links plan PR V2b; `hooks/useLinkSuggestions.ts`). Cloud only.
+`useLinkSuggestions(state)` reads `linkSuggestions(state)` (`cache-and-network`); local mode
+answers `[]` and sends nothing. `useLinkSuggestionWrites()` gives `accept` (answers `added`
+and the `skipped` ids with their reason: `NOT_FOUND`, `ALREADY_LINKED`, `LINKS_TOO_MANY`),
+`reject`, `restore` (0 when the vendor has the address now) and `deleteForever` (rejected rows
+only). Each splits a list at 500 ids, and reads `LinkSuggestions` again after the write;
+`accept` also reads `GetVendors`, because it changes vendor links. `LinkSuggestions` is in
+`QUERIES_BY_KIND.CATALOG`.

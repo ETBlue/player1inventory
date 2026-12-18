@@ -43,6 +43,10 @@ const ROUTES: Record<
     sample: '/settings/household/names',
     level: 5,
   },
+  '/settings/household/link-suggestions': {
+    sample: '/settings/household/link-suggestions?vendor=v1',
+    level: 5,
+  },
   '/settings/household/members': {
     sample: '/settings/household/members',
     level: 5,

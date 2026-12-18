@@ -5,6 +5,7 @@ import { HouseholdSwitcher } from '@/components/household/HouseholdSwitcher'
 import { BuiltInChangedCount } from '@/components/reference/BuiltInChangedCount'
 import { AccountLabel, AccountPanel } from '@/components/settings/AccountPanel'
 import { HouseholdLabel } from '@/components/settings/HouseholdLabel'
+import { LinkSuggestionsCount } from '@/components/settings/LinkSuggestionsCount'
 import { MissingNamesCount } from '@/components/settings/MissingNamesCount'
 import { PreferencesPanel } from '@/components/settings/PreferencesPanel'
 import { SettingsNavCard } from '@/components/settings/SettingsNavCard'
@@ -89,6 +90,8 @@ function SettingsAccordion() {
                       <MissingNamesCount />
                     ) : page.countsBuiltInChanged ? (
                       <BuiltInChangedCount kind={page.countsBuiltInChanged} />
+                    ) : page.countsLinkSuggestions ? (
+                      <LinkSuggestionsCount />
                     ) : undefined
                   }
                 />

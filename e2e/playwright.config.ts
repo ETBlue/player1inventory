@@ -241,6 +241,10 @@ const CLOUD_SPECS = [
   // Link suggestions through /mcp and their review on real SQL, vendor links
   // plan PR V1b (2026-12-17). Cloud only, no browser.
   '**/mcp-link-suggestions-api.spec.ts',
+  // The review of AI link suggestions on the Suggested links page, vendor
+  // links plan PR V2b (2026-12-18). Cloud only: local mode has no stored
+  // suggestions.
+  '**/mcp-link-suggestions.spec.ts',
   // The review of AI name suggestions on the Missing names page, catalog
   // templates plan PR M2 (2026-12-13). Cloud only: local mode has no
   // stored suggestions.
@@ -394,6 +398,7 @@ export default defineConfig({
         '**/mcp-shopping-api.spec.ts',
         '**/mcp-suggestions-api.spec.ts',
         '**/mcp-link-suggestions-api.spec.ts',
+        '**/mcp-link-suggestions.spec.ts',
         '**/mcp-suggestions.spec.ts',
         '**/account-tokens.spec.ts',
         '**/client-too-old.spec.ts',

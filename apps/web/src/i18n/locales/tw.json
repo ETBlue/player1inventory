@@ -857,7 +857,7 @@
       },
       "tokens": {
         "title": "存取權杖",
-        "description": "讓 AI 助理讀取購物車和庫存，並建議缺少的名稱。它不能修改其他資料。家庭的擁有者或管理者會在「缺少的名稱」頁面審核每個建議用詞。",
+        "description": "讓 AI 助理讀取購物車和庫存，並建議缺少的名稱和商店連結。它不能修改其他資料。家庭的擁有者或管理者會在「缺少的名稱」或「建議的連結」頁面審核每個建議。",
         "howToConnect": "如何連線",
         "empty": "尚無權杖",
         "loadError": "權杖載入失敗。",
@@ -1880,5 +1880,55 @@
       "contains": "含有",
       "high": "高含量"
     }
+  },
+  "linkSuggestions": {
+    "title": "建議的連結",
+    "description": "AI 助理建議的商店連結",
+    "aiTitle": "標題由 AI 撰寫",
+    "sentBy": "由 {{name}} 送出",
+    "sentByGone": "由已刪除的帳號送出",
+    "rejectedOn": "{{date}} 駁回",
+    "add": "加入",
+    "addLabel": "把 {{host}} 的連結加入 {{vendor}}",
+    "reject": "駁回",
+    "rejectLabel": "駁回 {{vendor}} 的 {{host}} 連結",
+    "addAll": "加入所有顯示的",
+    "restore": "還原",
+    "restoreLabel": "還原 {{vendor}} 的 {{host}} 連結",
+    "deleteForever": "永久刪除",
+    "deleteForeverLabel": "永久刪除 {{vendor}} 的 {{host}} 連結",
+    "deleteForeverTitle": "要永久刪除這個建議連結嗎？",
+    "deleteForeverDescription": "{{url}} 會被刪除，無法還原。AI 之後可能會再次建議這個連結。",
+    "filter": {
+      "state": "顯示",
+      "waiting": "等待中",
+      "rejected": "已駁回"
+    },
+    "oneVendor": "只顯示 {{vendor}} 的連結。",
+    "allVendors": "顯示所有商店",
+    "loadError": "建議的連結載入失敗，請稍後再試。",
+    "empty": {
+      "title": "沒有建議的連結",
+      "description": "AI 助理建議的商店連結會在這個清單等待家庭的擁有者或管理者審核。"
+    },
+    "rejectedEmpty": {
+      "title": "沒有駁回的連結",
+      "description": "你駁回的建議連結會列在這個清單，你可以還原它們。"
+    },
+    "added_one": "已加入 {{count}} 個連結。",
+    "added_other": "已加入 {{count}} 個連結。",
+    "tooMany_one": "{{count}} 個連結沒有加入：這家商店已經有 {{max}} 個連結。",
+    "tooMany_other": "{{count}} 個連結沒有加入：這家商店已經有 {{max}} 個連結。",
+    "alreadyLinked_one": "{{count}} 個連結原本就在商店裡。",
+    "alreadyLinked_other": "{{count}} 個連結原本就在商店裡。",
+    "gone_one": "{{count}} 個建議已經不在了。",
+    "gone_other": "{{count}} 個建議已經不在了。",
+    "restored": "建議連結已回到「等待中」。",
+    "restoreSkipped": "沒有還原：這家商店現在已經有這個連結。",
+    "deleted": "已刪除建議連結。",
+    "deleteSkipped": "沒有刪除：建議連結已被刪除，或已回到等待中。",
+    "waiting_one": "{{count}} 個建議連結等待審核。",
+    "waiting_other": "{{count}} 個建議連結等待審核。",
+    "review": "查看"
   }
 }
