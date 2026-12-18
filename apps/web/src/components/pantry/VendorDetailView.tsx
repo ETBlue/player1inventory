@@ -6,6 +6,10 @@ import { BulkEditDialog } from '@/components/item/BulkEditDialog'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
+import {
+  NewItemDialog,
+  useAddItemDialog,
+} from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
@@ -19,7 +23,10 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { Button } from '@/components/ui/button'
 import { useQuickUpdateSave, useStockedItems, useUpdateItem } from '@/hooks'
-import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
+import {
+  useActiveLocationRights,
+  useCreateHere,
+} from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
@@ -51,6 +58,10 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   const language = useAppLanguage()
   const navigate = useNavigate()
   const isUnsorted = vendorId === 'unsorted'
+  // Creating from search also stocks the item here: a catalog right AND a
+  // location right, the same rule as the shelf view (households H5 F.5, F.6)
+  const { canCreate, createReadOnlyNote } = useCreateHere()
+  const addItemDialog = useAddItemDialog()
 
   const { data: allItems = [], isLoading: isItemsLoading } = useStockedItems()
   const { data: vendors = [], isLoading: isVendorsLoading } = useVendors()
@@ -250,7 +261,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   // simply absent for that render. A still-loading `useVendors()` is NOT one
   // of those cases: the `<LoadingSpinner />` below returns before any tail is
   // rendered.
-  const { tailProps, hasTail } = useItemSearchTailWiring({
+  const { tailProps, hasTail, hasExactGlobalMatch } = useItemSearchTailWiring({
     inGroupIds,
     query: search,
     renderItem: renderTailItemCard,
@@ -447,6 +458,11 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
             isRelationsToggleEnabled={true}
             hideFiltersToggle={true}
             items={inScopeItems}
+            // Create from search opens Add Item, like the shelf view. No
+            // button, no Enter, and a note that says why without the rights.
+            onCreateFromSearch={canCreate ? addItemDialog.openWith : undefined}
+            createReadOnlyNote={createReadOnlyNote}
+            hasExactMatch={hasExactGlobalMatch}
           >
             {/* Select mode writes stock here: the location right (design B3) */}
             {canEditHere && (
@@ -522,6 +538,27 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
           onSave={bulk.onSave}
         />
       )}
+      {/* Search Create (docs/features/items/2026-12-04-search-create-add-item-design.md).
+          The item is stocked here. On a real vendor page the create sends
+          this vendor, as the cart page does, so the item shows in this list.
+          The "No vendor" page sends none. */}
+      <NewItemDialog
+        {...addItemDialog.dialogProps}
+        // No navigation: the new item shows in this list
+        onSuccess={() => {}}
+        context={{
+          vendorIds: !isUnsorted && vendor ? [vendor.id] : [],
+          ...(!isUnsorted && vendor
+            ? {
+                // A vendor name keeps its own casing (no `capitalize`)
+                note: {
+                  text: t('items.addDialog.context.vendor'),
+                  target: displayName(vendor),
+                },
+              }
+            : {}),
+        }}
+      />
       {quickUpdateItem && (
         <QuickUpdateDialog
           item={quickUpdateItem}

@@ -865,6 +865,64 @@ function VendorDetailViewSearchNoMatchStory() {
   )
 }
 
+// The recipe no-match state: the recipe HOLDS an item, and the search term
+// matches nothing at all. The toolbar shows Create (bug 2026-12-18,
+// docs/features/pantry/2026-12-18-bug-vendor-recipe-search-create.md).
+function RecipeDetailViewSearchNoMatchStory() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      }),
+  )
+  const [ready, setReady] = useState(false)
+  const [recipeId, setRecipeId] = useState('')
+
+  useEffect(() => {
+    async function setup() {
+      await db.delete()
+      await db.open()
+
+      const milk = await createItem({
+        name: 'Milk',
+        tagIds: [],
+        targetUnit: 'package' as const,
+        targetQuantity: 4,
+        refillThreshold: 2,
+        packedQuantity: 1,
+        unpackedQuantity: 0,
+        consumeAmount: 1,
+      })
+      const recipe = await createRecipe({
+        name: 'Pancakes',
+        items: [{ itemId: milk.id, defaultAmount: 1 }],
+      })
+
+      setRecipeId(recipe.id)
+      setReady(true)
+    }
+    setup()
+  }, [])
+
+  if (!ready || !recipeId) return <div>Loading...</div>
+
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({
+      initialEntries: [`/?groupBy=recipe&id=${recipeId}&q=Flour`],
+    }),
+    context: { queryClient },
+  })
+
+  return (
+    <ApolloProvider client={noopApolloClient}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ApolloProvider>
+  )
+}
+
 function RecipeDetailViewSearchTailStory() {
   const [queryClient] = useState(
     () =>
@@ -1005,4 +1063,8 @@ export const RecipeDetailView: Story = {
 
 export const RecipeDetailViewSearchTail: Story = {
   render: () => <RecipeDetailViewSearchTailStory />,
+}
+
+export const RecipeDetailViewSearchNoMatch: Story = {
+  render: () => <RecipeDetailViewSearchNoMatchStory />,
 }
