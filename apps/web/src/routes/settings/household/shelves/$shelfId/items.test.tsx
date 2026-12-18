@@ -59,6 +59,135 @@ describe('Shelf Detail - Items Tab', () => {
       vendorIds: [],
     })
 
+  // The tab saves with the top bar Save, not on each tick (location items
+  // tab plan, task W4.2; design
+  // docs/features/locations/2026-12-18-location-items-tab-design.md, section 3)
+  const saveButton = async () =>
+    within(await screen.findByRole('main')).findByRole('button', {
+      name: 'Save',
+    })
+
+  it('user can put several items on a shelf with one Save', async () => {
+    // Given a selection shelf with Bread, and Milk and Eggs not on it
+    const bread = await makeItem('Bread')
+    const milk = await makeItem('Milk')
+    const eggs = await makeItem('Eggs')
+    const shelf = await createShelf({
+      name: 'Breakfast',
+      type: 'selection',
+      order: 0,
+      itemIds: [bread.id],
+    })
+    renderItemsTab(shelf.id)
+    const user = userEvent.setup()
+    expect(await saveButton()).toBeDisabled()
+
+    // When the user ticks Milk and Eggs: nothing is written yet
+    await user.click(await screen.findByLabelText('Add Milk'))
+    await user.click(screen.getByLabelText('Add Eggs'))
+    expect((await db.shelves.get(shelf.id))?.itemIds).toEqual([bread.id])
+
+    // And presses Save
+    await user.click(await saveButton())
+
+    // Then ONE list holds all three, each once, the saved one first
+    await waitFor(async () =>
+      expect((await db.shelves.get(shelf.id))?.itemIds).toEqual([
+        bread.id,
+        milk.id,
+        eggs.id,
+      ]),
+    )
+    await waitFor(async () => expect(await saveButton()).toBeDisabled())
+  })
+
+  it('user can take an item off a shelf with Save', async () => {
+    // Given a shelf with Bread and Milk
+    const bread = await makeItem('Bread')
+    const milk = await makeItem('Milk')
+    const shelf = await createShelf({
+      name: 'Breakfast',
+      type: 'selection',
+      order: 0,
+      itemIds: [bread.id, milk.id],
+    })
+    renderItemsTab(shelf.id)
+    const user = userEvent.setup()
+
+    // When the user unticks Bread: nothing is written yet
+    await user.click(await screen.findByLabelText('Remove Bread'))
+    expect((await db.shelves.get(shelf.id))?.itemIds).toHaveLength(2)
+
+    // And presses Save
+    await user.click(await saveButton())
+
+    // Then only Milk stays on the shelf
+    await waitFor(async () =>
+      expect((await db.shelves.get(shelf.id))?.itemIds).toEqual([milk.id]),
+    )
+  })
+
+  it('user can select all shown items and save them at once', async () => {
+    const shelf = await makeShelf()
+    const milk = await makeItem('Milk')
+    const eggs = await makeItem('Eggs')
+    renderItemsTab(shelf.id)
+    const user = userEvent.setup()
+    await screen.findByLabelText('Add Milk')
+
+    // When the user ticks "Select all shown" and saves
+    await user.click(screen.getByLabelText('Select all shown'))
+    await user.click(await saveButton())
+
+    // Then both items are on the shelf
+    await waitFor(async () =>
+      expect(
+        [...((await db.shelves.get(shelf.id))?.itemIds ?? [])].sort(),
+      ).toEqual([milk.id, eggs.id].sort()),
+    )
+  })
+
+  it('user sees a ticked row stay in its group until Save', async () => {
+    const bread = await makeItem('Bread')
+    await makeItem('Apple')
+    await makeItem('Cheese')
+    const shelf = await createShelf({
+      name: 'Breakfast',
+      type: 'selection',
+      order: 0,
+      itemIds: [bread.id],
+    })
+    renderItemsTab(shelf.id)
+    const user = userEvent.setup()
+    const order = () =>
+      screen
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+        .map((box) => box.getAttribute('aria-label'))
+
+    // When the user ticks Cheese
+    await user.click(await screen.findByLabelText('Add Cheese'))
+
+    // Then Cheese stays below Apple, in the group of the saved list
+    expect(order()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
+  })
+
+  it('user who leaves with ticks not saved is asked first', async () => {
+    const shelf = await makeShelf()
+    await makeItem('Milk')
+    renderItemsTab(shelf.id)
+    const user = userEvent.setup()
+    await user.click(await screen.findByLabelText('Add Milk'))
+
+    // When the user presses the Info tab
+    const tabs = screen.getByRole('navigation', { name: 'Shelf sections' })
+    await user.click(within(tabs).getByRole('link', { name: 'Info' }))
+
+    // Then the unsaved changes dialog asks first
+    expect(
+      await screen.findByRole('alertdialog', { name: /unsaved/i }),
+    ).toBeInTheDocument()
+  })
+
   it('user can create an item by typing a name and pressing Enter', async () => {
     // Given: a selection shelf with no items
     const shelf = await makeShelf()
@@ -340,7 +469,7 @@ describe('Shelf Detail - Items Tab', () => {
   // A failed save (docs/global/bugs/2026-11-19-bug-screens-ignore-save-errors.md).
   // Before the fix the write had a try/finally with no catch: an unhandled
   // rejection, and nothing on screen said the change was not saved.
-  it('user sees a message when adding an item to the shelf fails', async () => {
+  it('user keeps the ticks when saving the shelf fails', async () => {
     const rejections = watchUnhandledRejections()
     try {
       // Given a selection shelf and an item, and a database that refuses the write
@@ -352,18 +481,17 @@ describe('Shelf Detail - Items Tab', () => {
       )
       const user = userEvent.setup()
 
-      // When the user checks the item
+      // When the user checks the item and presses Save
       await user.click(await screen.findByLabelText('Add Milk'))
+      await user.click(await saveButton())
 
       // Then a message says the change was not saved
       expect(
         await screen.findByText('Could not save the change. Please try again.'),
       ).toBeInTheDocument()
-      // And the row is unchanged and can be pressed again
-      await waitFor(() =>
-        expect(screen.getByLabelText('Add Milk')).toBeEnabled(),
-      )
-      expect(screen.getByLabelText('Add Milk')).not.toBeChecked()
+      // And the tick stays, nothing is written, and Save can be pressed again
+      await waitFor(async () => expect(await saveButton()).toBeEnabled())
+      expect(screen.getByLabelText('Remove Milk')).toBeChecked()
       expect((await db.shelves.get(shelf.id))?.itemIds).toEqual([])
       await rejections.settle()
       expect(rejections.list).toEqual([])

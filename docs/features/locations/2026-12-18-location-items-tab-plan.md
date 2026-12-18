@@ -34,8 +34,8 @@ merged, unless the owner says L1 (server only) may run beside it.
 | S server | L1 `setLocationItems`, `setTagItems`, `setVendorItems` | `feature/location-items-l1-server` | `origin/develop` | – | ~450 | ✅ #680 merged, deployed (release W #682; see *As built: L1*) |
 | W web | W1 the location page becomes a layout with an Info child route (no visible change) | `feature/location-items-w1-page-layout` | after L1 merged | – | ~400 | ✅ #683 merged (see *As built: W1*) |
 | W web | W2 the location Items tab: tabs row, list, draft, Save, confirm, roles, local op | `feature/location-items-w2-items-tab` | after W1 merged | L1 deployed (ACTIVE), W1 | ~1000 | ✅ #685 merged (see *As built: W2*) |
-| W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | 🔄 #687 open (see *As built: W3*) |
-| W web | W4 the recipe and shelf Items tabs move to drafts | `feature/location-items-w4-recipe-shelf-drafts` | after W3 merged | W2 | ~700 | 🔲 |
+| W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | ✅ #687 merged (see *As built: W3*) |
+| W web | W4 the recipe and shelf Items tabs move to drafts | `feature/location-items-w4-recipe-shelf-drafts` | after W3 merged | W2 | ~700 | 🔄 #690 open (see *As built: W4*) |
 
 Sizes count changed lines of code, not tests, stories, docs or generated files. A PR that grows
 past its target is split at a task boundary, and the PR says so.
@@ -322,18 +322,47 @@ Design 2, 3.
 
 Design 2, 3.
 
-- [ ] **W4.1 Recipe.** `recipes/$id/items.tsx`: ticks and amounts in the draft (`amounts`); Save
+- [x] **W4.1 Recipe.** `recipes/$id/items.tsx`: ticks and amounts in the draft (`amounts`); Save
   sends ONE `updateRecipe` built from the latest saved list plus the draft. A new row gets
   `consumeAmount || 1`.
-- [ ] **W4.2 Shelf.** `shelves/$shelfId/items.tsx`: the draft; Save sends ONE `updateShelf`
+- [x] **W4.2 Shelf.** `shelves/$shelfId/items.tsx`: the draft; Save sends ONE `updateShelf`
   with `itemIds` from the latest saved list plus the draft (no repeated id). Household member:
   unchanged.
-- [ ] **W4.3 Design guide** rows for these two tabs.
+- [x] **W4.3 Design guide** rows for these two tabs.
 - Tests: the two `items.test.tsx` files; a recipe amount change writes nothing until Save.
 - E2E: `e2e/tests/settings/recipes.spec.ts`, `e2e/tests/settings/shelves.spec.ts` (local,
   cloud; page object `RecipeDetailPage.ts`), `e2e/tests/a11y.spec.ts` (local).
 - Screenshots: the recipe Items tab with a changed amount (Save on), before and after.
 - Gate: focused.
+
+### As built: W4 (2026-12-19, #690)
+
+- **`useItemTickDraft` gained the two options W4 needed:** `savedAmounts` (the draft keeps
+  `amounts`, a changed amount per ticked id, and `setAmount`) and `canAddId` (a row that may not
+  be ticked on). An amount counts only while its row is ticked and differs from the saved one;
+  that clean-up is stored, so a dropped amount does not come back when the saved amount moves
+  again. A changed amount alone makes the draft dirty, so the leave guard asks.
+- **The recipe tab:** Save sends ONE `updateRecipe` with `draft.shown` (the saved list of the
+  latest render plus the draft) and, for each id, the draft amount, else the saved amount, else
+  `consumeAmount || 1`. `canAddId` refuses a non-consumable item, so "Select all shown" leaves it
+  out; a saved old link to one keeps its tick and can be taken off and put back (the server
+  accepts a link the recipe already holds). The per-row spinner on the amount buttons is gone:
+  the whole list locks while Save runs.
+- **The shelf tab:** Save sends ONE `updateShelf` with `itemIds: draft.shown` (no repeated id;
+  saved order first, then the new ticks). A filter or system shelf has no draft and no Save.
+- **Create from search writes at once on both tabs, as before** (the same as W3): it sends the
+  SAVED list plus the new item, so the draft is not sent and stays a draft. Create is off while
+  a Save runs.
+- No server change. No `MAX_SET_ITEMS` note on these tabs: they do not send id lists to the new
+  mutations.
+
+**What the plan got wrong (W4):**
+
+| Plan said | What happened |
+|---|---|
+| Tests: "the two `items.test.tsx` files" | Also `saveFailed.cloud.test.tsx` (the recipe and shelf failures moved into the "a failed Save keeps the draft" table) and `unsavedDialogSave.cloud.test.tsx` (the dialog's Save for both tabs) |
+| `useItemTickDraft` only needs `amounts` | It also needed a per-row add rule (`canAddId`): the recipe tab must not tick a non-consumable item, and "Select all shown" must skip it |
+| E2E `shelves.spec.ts` covers the tab | It had no Items tab test. It gained *user can put two items on a selection shelf with one Save* (local and cloud) |
 
 ---
 

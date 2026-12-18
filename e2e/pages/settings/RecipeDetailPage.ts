@@ -50,6 +50,17 @@ export class RecipeDetailPage {
     return this.page.getByLabel(`Remove ${name}`)
   }
 
+  /**
+   * The Items tab's top bar Save, then wait until it is done. A tick or an
+   * amount changes only the draft (location items tab plan, task W4.1).
+   * TopBarSaveButton, aria-label "Save"
+   * (src/routes/settings/household/recipes/$id/items.tsx).
+   */
+  async saveItems() {
+    await this.page.getByRole('button', { name: 'Save' }).click()
+    await expectSaveDone(this.page)
+  }
+
   async toggleItem(name: string) {
     // Click whichever checkbox state is currently showing
     const addCheckbox = this.page.getByLabel(`Add ${name}`)

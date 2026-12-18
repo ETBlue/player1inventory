@@ -1,21 +1,28 @@
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import {
   NewItemDialog,
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
+import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
+import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useItems, useTags, useTagTypes } from '@/hooks'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSortData } from '@/hooks/useItemSortData'
+import { useItemTickDraft } from '@/hooks/useItemTickDraft'
 import { usePermissions } from '@/hooks/usePermissions'
+import { useRecipeLayout } from '@/hooks/useRecipeLayout'
 import { useRecipe, useRecipes, useUpdateRecipe } from '@/hooks/useRecipes'
+import { useLayoutTabSave } from '@/hooks/useRelationTabSave'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import { useSortFilter } from '@/hooks/useSortFilter'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
@@ -53,6 +60,7 @@ function RecipeItemsTab() {
   // assigned group with a checked box when it arrives.
   const { data: recipe, isLoading: recipeLoading } = useRecipe(recipeId)
   const updateRecipe = useUpdateRecipe()
+  const layout = useRecipeLayout()
   // Create from search opens Add Item (search Create design). Catalog only:
   // this page edits a global item↔recipe relation, so a new item is stocked
   // in no location. Consumable is fixed on: a recipe refuses an item that is
@@ -94,17 +102,90 @@ function RecipeItemsTab() {
     return map
   }, [allRecipes])
 
-  const [savingItemIds, setSavingItemIds] = useState<Set<string>>(new Set())
+  // ── The draft (location items tab plan, task W4.1; design
+  // docs/features/locations/2026-12-18-location-items-tab-design.md,
+  // section 3) ──
+  // A tick and an amount change only the draft. The top bar Save sends ONE
+  // `updateRecipe` with the whole list, built from the saved list of the
+  // latest render plus the draft.
+  const recipeItems = useMemo(() => recipe?.items ?? [], [recipe])
+  const saved = useMemo(
+    () => (recipeLoading ? [] : recipeItems.map((ri) => ri.itemId)),
+    [recipeItems, recipeLoading],
+  )
+  const savedAmounts = useMemo(
+    () =>
+      Object.fromEntries(
+        recipeItems.map((ri) => [ri.itemId, ri.defaultAmount]),
+      ),
+    [recipeItems],
+  )
+  const itemById = useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items],
+  )
+  // A non-consumable item cannot be ADDED: cooking is only for consumable
+  // items (owner decision 2026-11-26). A saved link made before the rule may
+  // still be taken off.
+  const canAddId = useCallback(
+    (id: string) => {
+      const item = itemById.get(id)
+      return item === undefined || isConsumable(item)
+    },
+    [itemById],
+  )
+  const draft = useItemTickDraft(
+    saved,
+    isLoading ? undefined : items.map((item) => item.id),
+    { canEdit: canEditCatalog, canAddId, savedAmounts },
+  )
+  // The form lock (design guide *Patterns › Forms*, *While a save runs*):
+  // ticks, amounts, Select all and Save are off while the Save runs.
+  const lock = useFormLock()
+  const saving = lock.locked || updateRecipe.isPending
 
-  const recipeItems = recipe?.items ?? []
+  // The amount a row shows: the person's change, else the saved amount, else
+  // the item's consume amount. `|| 1`: an item may carry consumeAmount 0, and
+  // defaultAmount 0 means "optional, unchecked" in cooking, so a new row
+  // would silently do nothing.
+  const amountOf = (itemId: string): number =>
+    draft.amounts[itemId] ??
+    savedAmounts[itemId] ??
+    (itemById.get(itemId)?.consumeAmount || 1)
 
-  const isAssigned = (itemId: string) =>
-    recipeItems.some((ri) => ri.itemId === itemId)
-
-  const getDefaultAmount = (itemId: string): number => {
-    const ri = recipeItems.find((ri) => ri.itemId === itemId)
-    return ri?.defaultAmount ?? 0
+  const write = async (): Promise<boolean> => {
+    // The list on screen now, so the end of the Save takes out of the draft
+    // only what was sent
+    const sent = draft.shown
+    try {
+      await updateRecipe.mutateAsync({
+        id: recipeId,
+        updates: {
+          items: sent.map((itemId) => ({
+            itemId,
+            defaultAmount: amountOf(itemId),
+          })),
+        },
+      })
+    } catch (err) {
+      // The draft stays, so the person can press Save again
+      showSaveError(err)
+      return false
+    }
+    draft.reset(sent)
+    toast.success(t('items.detail.saved'))
+    return true
   }
+  const save = async (): Promise<boolean> => {
+    if (!draft.dirty || !recipe) return false
+    return (await lock.run(write)) ?? false
+  }
+  const { canSave, saveSlot } = useLayoutTabSave(layout, {
+    dirty: draft.dirty,
+    isPending: saving,
+    canEdit: canEditCatalog,
+    save,
+  })
 
   const { sortBy, sortDirection, setSortBy, setSortDirection } =
     useSortFilter('recipe-items')
@@ -161,9 +242,12 @@ function RecipeItemsTab() {
 
   const displayItems = search.trim() ? searchedItems : recipeFiltered // trim guards whitespace-only input
 
-  // Assigned-first sort
-  const assignedItems = displayItems.filter((item) => isAssigned(item.id))
-  const unassignedItems = displayItems.filter((item) => !isAssigned(item.id))
+  // Assigned-first sort. The groups follow the SAVED list, not the draft, so
+  // a row does not jump to the other group under the finger (design
+  // section 3).
+  const savedSet = new Set(saved)
+  const assignedItems = displayItems.filter((item) => savedSet.has(item.id))
+  const unassignedItems = displayItems.filter((item) => !savedSet.has(item.id))
 
   const sortedAssigned = sortItems(
     assignedItems,
@@ -191,6 +275,20 @@ function RecipeItemsTab() {
   // item stocked only elsewhere arrives zeroed and a bare isInactive() would
   // sink it (the stockId trap in lib/quantityUtils.ts).
   const filteredItems = [...sortedAssigned, ...sortedUnassigned]
+  const shownIds = recipeLoading ? [] : filteredItems.map((item) => item.id)
+
+  // Select all shown: tri-state over the rows on screen. A row that may not
+  // be ticked (not consumable) does not count.
+  const selectableIds = shownIds.filter(
+    (id) => draft.isTicked(id) || canAddId(id),
+  )
+  const tickedCount = selectableIds.filter(draft.isTicked).length
+  const selectAllChecked: boolean | 'indeterminate' =
+    selectableIds.length > 0 && tickedCount === selectableIds.length
+      ? true
+      : tickedCount > 0
+        ? 'indeterminate'
+        : false
 
   const activeTagIds = useMemo(
     () => Object.values(filterState).flat(),
@@ -219,15 +317,14 @@ function RecipeItemsTab() {
     })
   }
 
-  // After Add Item created the item: add it to this recipe, as before
+  // After Add Item created the item: add it to this recipe at once, as
+  // before (not through the draft; the same as the tag and vendor tabs,
+  // whose create carries the relation). The write sends the SAVED list plus
+  // the new item, so the draft is not sent; it stays a draft.
   const addCreatedToRecipe = async (newItem: PantryItem) => {
     try {
       const newRecipeItems = [
         ...recipeItems,
-        // `|| 1` matches handleToggle below: an item may carry consumeAmount 0
-        // (explicitly set, imported, or created while 0 was the default), and
-        // defaultAmount 0 means "optional, unchecked" in cooking — the
-        // ingredient would silently do nothing.
         { itemId: newItem.id, defaultAmount: newItem.consumeAmount || 1 },
       ]
       await updateRecipe.mutateAsync({
@@ -241,242 +338,197 @@ function RecipeItemsTab() {
     }
   }
 
-  const handleToggle = async (itemId: string, consumeAmount: number) => {
-    if (savingItemIds.has(itemId)) return // guard against re-entrancy
-    const assigned = isAssigned(itemId)
-    // A non-consumable item cannot be ADDED: cooking is only for consumable
-    // items (owner decision 2026-11-26). Its checkbox is disabled too; this
-    // guard covers a press that gets past it. Removing an old link is allowed.
-    const item = items.find((i) => i.id === itemId)
-    if (!assigned && item && !isConsumable(item)) return
-
-    const newRecipeItems = assigned
-      ? recipeItems.filter((ri) => ri.itemId !== itemId)
-      : [...recipeItems, { itemId, defaultAmount: consumeAmount || 1 }]
-
-    setSavingItemIds((prev) => new Set(prev).add(itemId))
-    try {
-      await updateRecipe.mutateAsync({
-        id: recipeId,
-        updates: { items: newRecipeItems },
-      })
-    } catch (err) {
-      // Shown, not left unhandled: this runs straight off a click
-      showSaveError(err)
-    } finally {
-      setSavingItemIds((prev) => {
-        const next = new Set(prev)
-        next.delete(itemId)
-        return next
-      })
-    }
-  }
-
-  const handleDefaultAmountChange = async (
-    itemId: string,
-    newAmount: number,
-  ) => {
-    if (savingItemIds.has(itemId)) return
-    const newRecipeItems = recipeItems.map((ri) =>
-      ri.itemId === itemId ? { ...ri, defaultAmount: newAmount } : ri,
-    )
-
-    setSavingItemIds((prev) => new Set(prev).add(itemId))
-    try {
-      await updateRecipe.mutateAsync({
-        id: recipeId,
-        updates: { items: newRecipeItems },
-      })
-    } catch (err) {
-      // Shown, not left unhandled: this runs straight off a click
-      showSaveError(err)
-    } finally {
-      setSavingItemIds((prev) => {
-        const next = new Set(prev)
-        next.delete(itemId)
-        return next
-      })
-    }
-  }
-
-  const handleAdjustDefaultAmount = async (itemId: string, delta: number) => {
-    const item = items.find((i) => i.id === itemId)
+  const handleAdjustDefaultAmount = (itemId: string, delta: number) => {
+    const item = itemById.get(itemId)
     const step = (item?.consumeAmount ?? 0) > 0 ? (item?.consumeAmount ?? 1) : 1
-    const current = getDefaultAmount(itemId)
+    const current = amountOf(itemId)
     const next = roundToStep(Math.max(0, current + delta * step), step)
-    await handleDefaultAmountChange(itemId, next)
+    draft.setAmount(itemId, next)
   }
 
   return (
-    <div className="space-y-0 max-w-2xl mx-auto">
-      {/* The toolbar stays on screen while the list scrolls (bulk edit
+    // The lock reaches every part inside, also the portalled Save
+    <FormLockProvider lock={lock}>
+      <div className="space-y-0 max-w-2xl mx-auto">
+        <TopBarSaveButton
+          saveSlot={saveSlot}
+          onClick={save}
+          disabled={!canSave}
+          isLoading={saving}
+        />
+        {/* The toolbar stays on screen while the list scrolls (bulk edit
           polish, BP6): this tab lives in the page's scroll area, so the
           rows are sticky. Row 1 is the page's own toolbar. */}
-      <ListHeaderRows
-        sticky
-        row2={
-          <ItemListToolbar
-            variant="row2"
-            sortBy={sortBy}
-            sortDirection={sortDirection}
-            onSortChange={(field, direction) => {
-              setSortBy(field)
-              setSortDirection(direction)
-            }}
-            items={items}
-            vendors={vendors}
-            recipes={allRecipes}
-            onCreateFromSearch={
-              canEditCatalog ? addItemDialog.openWith : undefined
-            }
-            createReadOnlyNote={
-              roleKnown && !canEditCatalog
-                ? t('items.createReadOnly')
-                : undefined
-            }
-            hasExactMatch={hasExactMatch}
-            isCreating={updateRecipe.isPending}
-          />
-        }
-      />
-
-      {items.length === 0 && !search.trim() && (
-        <EmptyState
-          title={t('settings.recipes.items.empty.title')}
-          description={t('settings.recipes.items.empty.description')}
-        />
-      )}
-
-      {!recipeLoading &&
-        [
-          { key: 'assigned', items: sortedAssigned },
-          { key: 'unassigned', items: sortedUnassigned },
-        ].map(({ key, items }) => (
-          <Fragment key={key}>
-            {key === 'unassigned' &&
-              sortedAssigned.length > 0 &&
-              sortedUnassigned.length > 0 && (
-                <div className="h-px bg-accessory-default" />
-              )}
-            <div className="space-y-px">
-              {items.map((item) => {
-                const assigned = isAssigned(item.id)
-                // A non-consumable item shows a note under its row: why it
-                // cannot be added, or, for a link made before the rule, that
-                // cooking does not use it. The checkbox names the note.
-                const consumable = isConsumable(item)
-                const noteId = consumable
-                  ? undefined
-                  : `recipe-item-note-${item.id}`
-                const itemTags = (item.tagIds ?? [])
-                  .map((tid) => tagMap[tid])
-                  .filter((t): t is NonNullable<typeof t> => t != null)
-
-                return (
-                  <div
-                    key={item.id}
-                    className={
-                      key === 'assigned' ? 'bg-background-surface' : ''
-                    }
-                  >
-                    <ItemCard
-                      lastPurchaseDate={allPurchaseDates?.get(item.id)}
-                      mode="recipe-assignment"
-                      item={item}
-                      tags={itemTags}
-                      tagTypes={tagTypes}
-                      showTags={false}
-                      showTagSummary={false}
-                      showExpiration={false}
-                      // Global recipe↔item assignment page: never show the
-                      // active location's stock (quantity, unit, bar, severity
-                      // tint, inactive dimming).
-                      showStock={false}
-                      // The description line, on the Settings Items tabs only (notes
-                      // plan PR 6, design D7)
-                      showDescription
-                      vendors={vendorMap.get(item.id) ?? []}
-                      recipes={recipeMap.get(item.id) ?? []}
-                      onTagClick={handleTagClick}
-                      onVendorClick={toggleVendorId}
-                      onRecipeClick={toggleRecipeId}
-                      activeTagIds={activeTagIds}
-                      activeVendorIds={selectedVendorIds}
-                      activeRecipeIds={selectedRecipeIds}
-                      isChecked={assigned}
-                      onCheckboxToggle={() =>
-                        handleToggle(item.id, item.consumeAmount ?? 1)
-                      }
-                      {...(assigned
-                        ? { controlAmount: getDefaultAmount(item.id) }
-                        : {})}
-                      minControlAmount={0}
-                      onAmountChange={(delta) =>
-                        handleAdjustDefaultAmount(item.id, delta)
-                      }
-                      disabled={
-                        !canEditCatalog ||
-                        savingItemIds.has(item.id) ||
-                        (!consumable && !assigned)
-                      }
-                      isPending={savingItemIds.has(item.id)}
-                      controlsDescribedBy={noteId}
-                    />
-                    {noteId && (
-                      <p
-                        id={noteId}
-                        className="ml-10 px-3 pb-1 text-xs text-foreground-muted"
-                      >
-                        {assigned
-                          ? t('settings.recipes.items.notUsedInCooking')
-                          : t('settings.recipes.items.notConsumable')}
-                      </p>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </Fragment>
-        ))}
-      {filteredItems.length === 0 &&
-        (Object.values(filterState).some((ids) => ids.length > 0) ||
-          selectedVendorIds.length > 0 ||
-          selectedRecipeIds.length > 0 ||
-          consumableFilter !== 'all' ||
-          trackingUnitFilter.kind !== 'all') &&
-        !search.trim() && (
-          <p className="text-sm text-foreground-muted py-4 px-1">
-            {t('settings.tags.items.emptyFiltered')}
-          </p>
-        )}
-      {filteredItems.length === 0 && search.trim() && (
-        // A search that finds nothing says so and names the query (design
-        // guide *Patterns › Search*, *When nothing matches*)
-        <SearchNoMatch
-          query={search}
-          searchLabel={t('itemListToolbar.searchPlaceholder')}
-          onClear={() => setSearch('')}
-        />
-      )}
-      <NewItemDialog
-        {...addItemDialog.dialogProps}
-        // No navigation: the new item shows in this list, checked
-        onSuccess={(newItem) => void addCreatedToRecipe(newItem)}
-        context={{
-          catalogOnly: true,
-          consumable: true,
-          consumableNote: t('items.addDialog.context.recipeConsumable'),
-          ...(recipe
-            ? {
-                note: {
-                  text: t('items.addDialog.context.recipe'),
-                  target: displayName(recipe),
-                  targetClassName: 'capitalize',
-                },
+        <ListHeaderRows
+          sticky
+          row2={
+            <ItemListToolbar
+              variant="row2"
+              sortBy={sortBy}
+              sortDirection={sortDirection}
+              onSortChange={(field, direction) => {
+                setSortBy(field)
+                setSortDirection(direction)
+              }}
+              items={items}
+              vendors={vendors}
+              recipes={allRecipes}
+              onCreateFromSearch={
+                canEditCatalog && !saving ? addItemDialog.openWith : undefined
               }
-            : {}),
-        }}
-      />
-    </div>
+              createReadOnlyNote={
+                roleKnown && !canEditCatalog
+                  ? t('items.createReadOnly')
+                  : undefined
+              }
+              hasExactMatch={hasExactMatch}
+              isCreating={saving}
+            />
+          }
+          selectAll={
+            canEditCatalog ? (
+              <SelectAllCheckbox
+                checked={selectAllChecked}
+                disabled={selectableIds.length === 0 || saving}
+                onSelectShown={() => draft.setMany(shownIds, true)}
+                onDeselectShown={() => draft.setMany(shownIds, false)}
+              />
+            ) : undefined
+          }
+        />
+
+        {items.length === 0 && !search.trim() && (
+          <EmptyState
+            title={t('settings.recipes.items.empty.title')}
+            description={t('settings.recipes.items.empty.description')}
+          />
+        )}
+
+        {!recipeLoading &&
+          [
+            { key: 'assigned', items: sortedAssigned },
+            { key: 'unassigned', items: sortedUnassigned },
+          ].map(({ key, items }) => (
+            <Fragment key={key}>
+              {key === 'unassigned' &&
+                sortedAssigned.length > 0 &&
+                sortedUnassigned.length > 0 && (
+                  <div className="h-px bg-accessory-default" />
+                )}
+              <div className="space-y-px">
+                {items.map((item) => {
+                  const assigned = savedSet.has(item.id)
+                  const ticked = draft.isTicked(item.id)
+                  // A non-consumable item shows a note under its row: why it
+                  // cannot be added, or, for a link made before the rule, that
+                  // cooking does not use it. The checkbox names the note.
+                  const consumable = isConsumable(item)
+                  const noteId = consumable
+                    ? undefined
+                    : `recipe-item-note-${item.id}`
+                  const itemTags = (item.tagIds ?? [])
+                    .map((tid) => tagMap[tid])
+                    .filter((t): t is NonNullable<typeof t> => t != null)
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={
+                        key === 'assigned' ? 'bg-background-surface' : ''
+                      }
+                    >
+                      <ItemCard
+                        lastPurchaseDate={allPurchaseDates?.get(item.id)}
+                        mode="recipe-assignment"
+                        item={item}
+                        tags={itemTags}
+                        tagTypes={tagTypes}
+                        showTags={false}
+                        showTagSummary={false}
+                        showExpiration={false}
+                        // Global recipe↔item assignment page: never show the
+                        // active location's stock (quantity, unit, bar, severity
+                        // tint, inactive dimming).
+                        showStock={false}
+                        // The description line, on the Settings Items tabs only (notes
+                        // plan PR 6, design D7)
+                        showDescription
+                        vendors={vendorMap.get(item.id) ?? []}
+                        recipes={recipeMap.get(item.id) ?? []}
+                        onTagClick={handleTagClick}
+                        onVendorClick={toggleVendorId}
+                        onRecipeClick={toggleRecipeId}
+                        activeTagIds={activeTagIds}
+                        activeVendorIds={selectedVendorIds}
+                        activeRecipeIds={selectedRecipeIds}
+                        isChecked={ticked}
+                        onCheckboxToggle={() => draft.press(item.id)}
+                        {...(ticked
+                          ? { controlAmount: amountOf(item.id) }
+                          : {})}
+                        minControlAmount={0}
+                        onAmountChange={(delta) =>
+                          handleAdjustDefaultAmount(item.id, delta)
+                        }
+                        disabled={saving || !draft.canPress(item.id)}
+                        controlsDescribedBy={noteId}
+                      />
+                      {noteId && (
+                        <p
+                          id={noteId}
+                          className="ml-10 px-3 pb-1 text-xs text-foreground-muted"
+                        >
+                          {assigned
+                            ? t('settings.recipes.items.notUsedInCooking')
+                            : t('settings.recipes.items.notConsumable')}
+                        </p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </Fragment>
+          ))}
+        {filteredItems.length === 0 &&
+          (Object.values(filterState).some((ids) => ids.length > 0) ||
+            selectedVendorIds.length > 0 ||
+            selectedRecipeIds.length > 0 ||
+            consumableFilter !== 'all' ||
+            trackingUnitFilter.kind !== 'all') &&
+          !search.trim() && (
+            <p className="text-sm text-foreground-muted py-4 px-1">
+              {t('settings.tags.items.emptyFiltered')}
+            </p>
+          )}
+        {filteredItems.length === 0 && search.trim() && (
+          // A search that finds nothing says so and names the query (design
+          // guide *Patterns › Search*, *When nothing matches*)
+          <SearchNoMatch
+            query={search}
+            searchLabel={t('itemListToolbar.searchPlaceholder')}
+            onClear={() => setSearch('')}
+          />
+        )}
+        <NewItemDialog
+          {...addItemDialog.dialogProps}
+          // No navigation: the new item shows in this list, checked
+          onSuccess={(newItem) => void addCreatedToRecipe(newItem)}
+          context={{
+            catalogOnly: true,
+            consumable: true,
+            consumableNote: t('items.addDialog.context.recipeConsumable'),
+            ...(recipe
+              ? {
+                  note: {
+                    text: t('items.addDialog.context.recipe'),
+                    target: displayName(recipe),
+                    targetClassName: 'capitalize',
+                  },
+                }
+              : {}),
+          }}
+        />
+      </div>
+    </FormLockProvider>
   )
 }

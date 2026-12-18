@@ -167,6 +167,8 @@ describe('Household settings - a failed cloud save', () => {
   })
 
   describe('Items tabs', () => {
+    // The Items tabs save with the top bar Save (location items tab plan,
+    // tasks W3.2 and W4): a failed Save keeps the draft
     it.each([
       [
         'recipe',
@@ -182,29 +184,6 @@ describe('Household settings - a failed cloud save', () => {
           mutation: 'useUpdateShelfMutation',
         },
       ],
-    ])('user sees a message when the server refuses adding an item on the %s Items tab', async (_page, {
-      path,
-      mutation,
-    }) => {
-      const user = userEvent.setup()
-      // Given a server that refuses the write
-      cloudServer.failing.add(mutation)
-      renderPage(path)
-
-      // When the user checks Milk
-      await user.click(await screen.findByLabelText('Add Milk'))
-
-      // Then the write was sent, a message shows, and Milk is still unchecked
-      await expectSaveFailedAndNoRejection()
-      expect(cloudServer.calls[mutation]).toHaveLength(1)
-      await waitFor(() =>
-        expect(screen.getByLabelText('Add Milk')).not.toBeChecked(),
-      )
-    })
-
-    // The tag and vendor tabs save with the top bar Save (location items tab
-    // plan, task W3.2): a failed Save keeps the draft
-    it.each([
       [
         'tag',
         {
@@ -254,9 +233,12 @@ describe('Household settings - a failed cloud save', () => {
       cloudServer.failing.add('useUpdateRecipeMutation')
       renderPage('/settings/household/recipes/recipe-soup/items')
 
-      // When the user raises the amount of Noodles
+      // When the user raises the amount of Noodles and presses Save
       await user.click(
         await screen.findByLabelText('Increase quantity of Noodles'),
+      )
+      await user.click(
+        within(screen.getByRole('main')).getByRole('button', { name: 'Save' }),
       )
 
       // Then the write was sent, and a message shows
@@ -550,8 +532,11 @@ describe('Household settings - a failed cloud save', () => {
     )
     renderPage('/settings/household/recipes/recipe-soup/items')
 
-    // When the user checks Milk
+    // When the user checks Milk and presses Save
     await user.click(await screen.findByLabelText('Add Milk'))
+    await user.click(
+      within(screen.getByRole('main')).getByRole('button', { name: 'Save' }),
+    )
 
     // Then the write was sent and the refresh was tried
     await waitFor(() => expect(query).toHaveBeenCalled())

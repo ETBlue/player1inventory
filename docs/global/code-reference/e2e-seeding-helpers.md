@@ -150,7 +150,7 @@ and now run in both:
 
 | File | Tests in `cloud` | What the cloud run adds |
 |---|---|---|
-| `settings/shelves.spec.ts` | 1 | first real-SQL coverage of `shelf(id:)` (`apps/server/src/resolvers/shelf.resolver.ts:17`) and `deleteShelf` (`:50`) |
+| `settings/shelves.spec.ts` | 1 (more since; count with `--list`) | first real-SQL coverage of `shelf(id:)` (`apps/server/src/resolvers/shelf.resolver.ts:17`) and `deleteShelf` (`:50`). Since location items tab plan PR W4: *user can put two items on a selection shelf with one Save* runs `updateShelf(itemIds:)` from the Items tab's top bar Save and reads `shelves { itemIds }` back. `settings/recipes.spec.ts` presses the Items tab Save (`RecipeDetailPage.saveItems`) after each tick and amount change, then reloads |
 | `settings-global-pages.spec.ts` | 2 collected, 1 run (2 run since households H3a task 3.15) | no new resolver. Its second test skipped cloud until task 3.15, because the sidebar was the same markup in both modes. Since task 3.13 the 🏠 label shows the household name in cloud, so the test now runs there: it renames the household first and checks the label shows that name |
 | `unified-item-search.spec.ts` | 10 | first real-SQL coverage of **`applyShelfFilterPicks`** (`:85`) and of `updateShelf(itemIds:)` (`:38`) |
 
