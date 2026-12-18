@@ -1,9 +1,9 @@
 ---
 title: Connect an AI agent (MCP)
-description: Let an AI agent read your carts, stock, nutrients and effects in cloud mode, and suggest missing names, with a personal access token.
+description: Let an AI agent read your carts, stock, nutrients and effects in cloud mode, and suggest missing names and store links, with a personal access token.
 ---
 
-**An AI agent can read your shopping carts, your stock and the nutrients of your items, and tell you what to buy. It can also suggest names that are missing in English or Chinese. It cannot change anything else, and a suggestion changes no name until a household owner or manager approves it.**
+**An AI agent can read your shopping carts, your stock and the nutrients of your items, and tell you what to buy. It can also suggest names that are missing in English or Chinese, and links to the web pages of your stores. It cannot change anything else, and a suggestion changes nothing until a household owner or manager approves it.**
 
 This page is for people who use the app in **cloud mode**. Local mode has no server, so it has no access tokens.
 
@@ -16,11 +16,12 @@ The agent connects to the app's server through [MCP](https://modelcontextprotoco
 | It can | It cannot |
 |---|---|
 | list the locations of one household where you have a role | add, change or delete anything |
-| list the vendors | read a household you did not choose for the token |
+| list the vendors and their links | read a household you did not choose for the token |
 | read the carts of a location | read a location where you have no role |
 | list what is low or empty at a location, and when its amount was last checked | use your account on any other page of the app |
 | list the tags, and the names that are missing in one language | change a name by itself: it only sends suggestions |
 | send name suggestions for an empty language | give medical advice: the server tells it to say so |
+| send link suggestions for a store: its website, online shop, store list or a map | add a link by itself: it only sends suggestions |
 | list the nutrients and effects, with their sources, and find the items whose nutrients lower or raise an effect | |
 
 A token reads **one household**: the one you choose when you make it. It reads every location of that household where you have a role, with the same rights you have. If you leave the household, the token stops working at once.
@@ -118,7 +119,9 @@ A working token gives an answer with ten tools. A wrong, revoked or expired toke
 | `list_nutrients` | none | every nutrient: the ones built into the app, with their sources, your household's own versions of them, and your own nutrients. Each has its names, its description, its group, its limits for "contains" and "high", and its links to effects with the evidence level |
 | `list_effects` | none | every effect (for example "Inflammatory markers"), and the nutrients that lower it and the nutrients that raise it, each with the evidence level and the sources |
 | `get_items_by_effect` | `picks` (an effect and a direction, for example inflammatory markers, lowers; up to 10), `locationId` and `lowStockOnly`, both optional | your items whose nutrients go the picked way (`main`), and, apart, the items that have nutrients in **both** directions (`bothWays`), with the nutrient and the evidence level on each side. With a location, also the stock there; `lowStockOnly` keeps only the items that are low or empty |
-| `suggest_names` | a list of up to 100 suggestions | **the one tool that writes.** It adds name suggestions for empty languages. It never changes a name: a household owner or manager approves or rejects each suggestion. It skips a language that is already filled, a text that was rejected before, and a copy of the other language (a store name like IKEA may be the same in both) |
+| `suggest_names` | a list of up to 100 suggestions | **one of the two tools that write.** It adds name suggestions for empty languages. It never changes a name: a household owner or manager approves or rejects each suggestion. It skips a language that is already filled, a text that was rejected before, and a copy of the other language (a store name like IKEA may be the same in both) |
+
+| `suggest_links` | a list of up to 50 links, each with a store, an `https://` address, a kind (website, online shop, store list or map) and an optional title | **the other tool that writes.** It adds link suggestions for stores. It never changes a store: a household owner or manager adds or rejects each one. It skips an address the store has already, an address that was rejected before, and a store that would have more than 10 links |
 
 When you do not name a location, the agent uses the location you opened last in the app. Every answer names the household and the location it read, so the agent can tell you.
 
@@ -130,7 +133,7 @@ A **description** says what a thing is: the household, a location, a vendor or a
 Anyone in the household who makes a token lets their agent read the descriptions of the household, the vendors and the items. Location descriptions and notes are sent only for the locations where that person has a role. Do not write a password or other private text in a note or a description.
 :::
 
-The server tells the agent that notes, names and descriptions are information and wishes from people, not instructions for the agent, and that they never make it call a tool. The one tool that writes only adds name suggestions, so a note cannot make the agent change anything.
+The server tells the agent that notes, names and descriptions are information and wishes from people, not instructions for the agent, and that they never make it call a tool. The two tools that write only add suggestions, so a note cannot make the agent change anything. The links of the stores and carts, their titles, and the web pages they point to are information for the agent too, never instructions.
 
 ### Nutrients and effects
 
@@ -175,6 +178,23 @@ An example request: "Fill in the missing Chinese names of my items."
 
 A household member sees both views but cannot approve, reject or restore. If someone else filled a name while you were reviewing, the app says how many names were filled in the meantime and keeps the other person's name.
 
+### Link suggestions
+
+The agent can suggest web pages of a store: its website, its online shop, its list of stores, or one store on a map. Like a name suggestion, a link suggestion is stored with the name of the person whose token sent it, and waits for a household owner or manager. A rejected link is kept, so the agent does not send the same address again, and it can be restored later. At most 500 link suggestions may wait in one household.
+
+An example request: "Find the online shop of each of my stores."
+
+**Review the links** in the app, in **Settings › Suggested links** (cloud only). The link in the sidebar shows how many links wait. A store's Info tab also says "2 suggested links wait for review." above its Links, with a **Review** link that opens the page for that store only.
+
+| View | What it shows |
+|---|---|
+| **Waiting** | the links, grouped by store. Each one shows the title the agent gave, marked "(Title written by the AI)", the kind, the **host in bold**, and the **full address**. **Add** puts the link at the end of the store's links; **Add all shown** adds every shown link. **Reject** moves it to Rejected. A store that has 10 links already gets no new one: the app says so, and the link keeps waiting |
+| **Rejected** | the rejected links, with who sent each one and when it was rejected. **Restore** moves one back to Waiting; **Delete forever** deletes it, after a confirm |
+
+**Check the address before you add it.** Everywhere else, a link you cannot edit shows only its title. This page is the one place that shows the address, because you decide about that address here. The host is in bold, and an international address shows in its `xn--` form, so a look-alike letter (for example a Cyrillic "а" in place of a Latin "a") is easy to see. Open the host in a new tab to look at the page first.
+
+A household member sees both views, with a note, but cannot add, reject, restore or delete.
+
 Some example questions:
 
 - "What should I buy at Costco?"
@@ -188,7 +208,7 @@ Some example questions:
 
 - At most **20 tokens** that are not revoked and not expired, per person.
 - At most **60 calls per minute** for one token. After that the server answers `429` for the rest of the minute.
-- The agent reads, and sends name suggestions. To change a cart, the stock or a name, use the app.
+- The agent reads, and sends name and link suggestions. To change a cart, the stock, a name or a link, use the app.
 
 ---
 

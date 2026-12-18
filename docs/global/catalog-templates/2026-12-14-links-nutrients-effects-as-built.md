@@ -33,7 +33,11 @@
   activity), rejects, restores or deletes forever. `updateVendor` deletes the PENDING
   suggestions whose address the save stores. Not in backups (owner decision Q4). Code:
   `apps/server/src/lib/linkSuggestions.ts`, `resolvers/linkSuggestion.resolver.ts`.
-  Migration `20261221000000_add_link_suggestions`.
+  Migration `20261221000000_add_link_suggestions`. The web review (plan PR V2b, 2026-12-18)
+  is Settings › Suggested links, cloud only (`routes/settings/household/link-suggestions.tsx`,
+  `hooks/useLinkSuggestions.ts`): the one read-only place that shows a link's address (host
+  in bold, then the full address; design 4.8). Detail: `code-reference/routes-settings-pages.md`,
+  *The Suggested links page*.
   `Cart.links` is written by `setCartDescription` and by the cart imports
   (`forImport: true`: a broken link is dropped). **The item mirror:** `Item.wikidataUrl` stays for old bundles until
   plan PR L3/L4. The item writers use `itemLinksForWrite`, which writes the list and the
