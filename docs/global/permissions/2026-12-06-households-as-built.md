@@ -408,6 +408,28 @@ production** (2026-11-23, release #403, merge `16929909`). Where a paragraph bel
 >
 > **Deploying it needs two steps outside the code:** set `CLERK_WEBHOOK_SIGNING_SECRET` on the server, and add the endpoint in the Clerk dashboard with the events `user.created`, `user.updated` and `user.deleted`. Until the secret is set, the webhook answers 500. Until the endpoint is added, Clerk sends nothing. In both cases the safety net still creates every row on the user's next request.
 
+## The Settings Items tab writes (location Items tab plan PR L1, 2026-12-18)
+
+Three new mutations for the "tick, then Save" Items tabs
+([plan](../../features/locations/2026-12-18-location-items-tab-plan.md), PR L1). Each takes
+`addItemIds` and `removeItemIds`, only the person's own changes, and writes them in ONE
+transaction. Every check runs before it.
+
+| Mutation | Role | Activity |
+|---|---|---|
+| `setLocationItems(locationId, addItemIds, removeItemIds)` | location `participant` when it adds, `organizer` when it removes (owner decision Q2, 2026-12-18). A household role alone gives nothing. `requireLocationItems` for the added ids | `LOCATION_ITEMS_UNSTOCKED`, `details: { locationName, count }`, only when a stock row was deleted, LAST in the transaction |
+| `setTagItems(tagId, …)`, `setVendorItems(vendorId, …)` | household `manager`; the tag or vendor and every item through `requireCatalogIds` (a removed id that no row holds is allowed: the item was deleted in another tab) | none |
+
+- **One additive migration:** `20261222000000_add_location_items_unstocked` adds the enum
+  value. `LOCATION_ITEMS_REMOVED` stays "Remove all items". An older web bundle shows the new
+  action as "{actor} made a change".
+- No lock: none of the three writes a role or the owner, the same as `removeItemFromLocation`.
+- The lists: `setItemsProblem` and `MAX_SET_ITEMS` (1000 per list) in `@p1i/types`
+  (`BAD_USER_INPUT`, reasons `BULK_LIMIT`, `DUPLICATE_ID`).
+- The copy-on-add for many items is `ensureStockAtLocationMany`, and the three deletes are
+  `removeItemsFromLocation` (both in `lib/itemStockWrite.ts`; `removeItemFromLocation` calls
+  the second one too).
+
 ## Authorization: root `CLAUDE.md` text of 2026-12-14
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made

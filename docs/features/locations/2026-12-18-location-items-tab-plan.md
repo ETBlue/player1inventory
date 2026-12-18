@@ -31,7 +31,7 @@ merged, unless the owner says L1 (server only) may run beside it.
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| S server | L1 `setLocationItems`, `setTagItems`, `setVendorItems` | `feature/location-items-l1-server` | `origin/develop` | – | ~450 | 🔲 |
+| S server | L1 `setLocationItems`, `setTagItems`, `setVendorItems` | `feature/location-items-l1-server` | `origin/develop` | – | ~450 | 🔄 PR open (see *As built: L1*) |
 | W web | W1 the location page becomes a layout with an Info child route (no visible change) | `feature/location-items-w1-page-layout` | after L1 merged | – | ~400 | 🔲 |
 | W web | W2 the location Items tab: tabs row, list, draft, Save, confirm, roles, local op | `feature/location-items-w2-items-tab` | after W1 merged | L1 deployed (ACTIVE), W1 | ~1000 | 🔲 |
 | W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | 🔲 |
@@ -95,9 +95,9 @@ with `git log --oneline -1`; copy both `.env` files if the worktree was made by 
 
 Design 5 (*What Save does*), 6.
 
-- [ ] **L1.1 Limit and enum.** `MAX_SET_ITEMS = 1000` in `@p1i/types` with a comment.
+- [x] **L1.1 Limit and enum.** `MAX_SET_ITEMS = 1000` in `@p1i/types` with a comment.
   `LOCATION_ITEMS_UNSTOCKED` in `ActivityAction` (`activity.graphql`) with `count`.
-- [ ] **L1.2 `setLocationItems`** (`itemStock.graphql`, `itemStock.resolver.ts`). Checks before
+- [x] **L1.2 `setLocationItems`** (`itemStock.graphql`, `itemStock.resolver.ts`). Checks before
   the transaction: lists not both empty, no repeats, no id in both, each list ≤ `MAX_SET_ITEMS`
   (`BAD_USER_INPUT`, reasons `BULK_LIMIT`, `DUPLICATE_ID`); `participant` when adding,
   `organizer` when removing; `requireLocationItems` for the added ids. One `$transaction`: the add
@@ -112,17 +112,50 @@ Design 5 (*What Save does*), 6.
   kinds published; no event when nothing changed; one activity row with the right count.
   Mutations: drop the organizer check → red; drop the `recordActivity` call → red; publish
   inside the callback → the order test is red.
-- [ ] **L1.3 `setTagItems`, `setVendorItems`** (`tag.graphql`, `vendor.graphql` and their
+- [x] **L1.3 `setTagItems`, `setVendorItems`** (`tag.graphql`, `vendor.graphql` and their
   resolvers). `requireCatalogRole(ctx, 'manager')`, `requireCatalogIds` for the tag or vendor
   and every item, one transaction, `publishHouseholdChange(['CATALOG'])` after it when something
   changed. Tests: a member is `FORBIDDEN`; an item of another household is refused; add and
   remove in one call; an item that already has the tag is unchanged.
-- [ ] **L1.4 Guard and docs.** `live-publish.guard.test.ts`; the households as-built doc (the
+- [x] **L1.4 Guard and docs.** `live-publish.guard.test.ts`; the households as-built doc (the
   activity action), the live updates as-built doc (the new writers).
 - E2E: a new `e2e/tests/location-items-api.spec.ts` (cloud, `makeGql`): an organizer adds two
   items and removes one in one call, and the removed item's log is gone; a participant's removal
   is refused. No unit test runs these resolvers against real SQL, so this spec is the check.
 - Gate: focused (`pnpm gate`).
+
+### As built: L1 (2026-12-18)
+
+- **Per-entry, not whole lists.** All three mutations take `addItemIds` and `removeItemIds`
+  and apply them to the stored rows. Two people who tick different items both keep theirs
+  (design guide *Editing together*, rule 5). The recipe and shelf tabs (W4) still send whole
+  lists through `updateRecipe` and `updateShelf`: issue #676.
+- **Batch writes.** The add path is `ensureStockAtLocationMany` (three queries for the whole
+  list, the same copy-on-add rules, `createMany` with `skipDuplicates`), not one
+  `ensureStockAtLocation` per item. The remove path is `removeItemsFromLocation`, with
+  `itemId: { in }`; `removeItemFromLocation` calls it too. Both in `lib/itemStockWrite.ts`.
+- `setTagItems` and `setVendorItems` share `setCatalogItems` (`lib/setCatalogItems.ts`). A
+  removed id that no row holds is allowed (the item was deleted in another tab); another
+  household's id is `FORBIDDEN` in both lists.
+- `MAX_SET_ITEMS` (1000) and `setItemsProblem` are in `@p1i/types/src/setItems.ts`, so the
+  local op of W2 can use the same check. The whole built-in template has about 180 items.
+- Migration `20261222000000_add_location_items_unstocked` (one `ADD VALUE`). Activity
+  `details: { locationName, count }`; `count` is the number of stock rows deleted.
+- E2E: `e2e/tests/location-items-api.spec.ts`, 3 cloud tests (the third covers the tag and
+  vendor saves on real SQL).
+
+**What the plan got wrong (L1):**
+
+| Plan said | What happened |
+|---|---|
+| L1 is server only | The web's `KEY_BY_ACTION` is a `Record<ActivityAction, …>`, so the new enum value breaks the web type check after codegen. W2.8 (the activity text, EN and TW) moved into L1. |
+| nothing about the fakes | The log and cart row fakes took only a plain `itemId`; the stock fake had no `createMany`. Both were added. |
+| nothing about the migration list | `scripts/migrationDeploys.ts` must list every migration (`migrationDeploys.test.ts` fails otherwise). |
+| nothing about `lastCheckedWriters.guard.test.ts` | The new stock writer had to be listed (it opens rows at `null`). |
+| "publish inside the callback → red" as the rollback proof | The fake's rollback restores the whole store, so a write made OUTSIDE the transaction is also undone, and "move the add out of the transaction" stays green. The mutation used instead: run the callback with no transaction at all (red). |
+
+**Still open for W2:** the copy-on-add copies the due date (design, *What the design may have
+got wrong*). L1 keeps today's rule; nothing on screen was checked.
 
 ## PR W1 — the location page becomes a layout (release W)
 
