@@ -30,8 +30,8 @@ is merged; before L3 and N4 (owner answer 3). One feature PR at a time (root `CL
 |---|---|---|---|---|---|---|
 | S server | V1a the `map` kind, server side (kept out of the form) | `feature/vendor-links-v1a-map-kind` | `origin/develop` | N3b merged | ~150 | ✅ deployed (#668) in release #671 (merge `a1851fc8c`, 2026-12-18) |
 | S server | V1b link suggestions: model, GraphQL, `suggest_links`, `list_vendors` links, instructions | `feature/vendor-links-v1b-suggestions-server` | after V1a merged | V1a | ~1000 | ✅ deployed (#669) in release #671 (merge `a1851fc8c`, 2026-12-18) |
-| W web | V2a the `map` kind in the forms, the map host pick | `feature/vendor-links-v2a-map-kind-web` | after release S is ACTIVE on Railway | V1a deployed | ~200 | 🟡 PR open |
-| W web | V2b the Suggested links page, the Info tab line, the sidebar count | `feature/vendor-links-v2b-suggestions-web` | after V2a merged | V1b deployed, V2a | ~900 | 🔲 |
+| W web | V2a the `map` kind in the forms, the map host pick | `feature/vendor-links-v2a-map-kind-web` | after release S is ACTIVE on Railway | V1a deployed | ~200 | ✅ merged (#672) |
+| W web | V2b the Suggested links page, the Info tab line, the sidebar count | `feature/vendor-links-v2b-suggestions-web` | after V2a merged | V1b deployed, V2a | ~900 | 🟡 PR open (#675), ~930 changed code lines |
 | later | AI proposals for cart links | own design | – | V2b | – | 🔲 |
 
 Sizes count changed lines of code, not tests, stories, docs or generated files. A PR that
@@ -201,19 +201,19 @@ Design 3.
 
 Design 4.7.
 
-- [ ] **V2b.1 Hook.** `hooks/useLinkSuggestions.ts`: the query (cloud only; local mode answers
+- [x] **V2b.1 Hook.** `hooks/useLinkSuggestions.ts`: the query (cloud only; local mode answers
   an empty list) and the four writes. `LinkSuggestions` in `QUERIES_BY_KIND.CATALOG` and its
   comment table.
-- [ ] **V2b.2 Page.** `routes/settings/household/link-suggestions.tsx`: grouped by vendor,
+- [x] **V2b.2 Page.** `routes/settings/household/link-suggestions.tsx`: grouped by vendor,
   Waiting and Rejected, Add, Reject, Add all shown, Restore, Delete forever, the skipped
   count ("1 link was not added: the store has 10 links"). Each row: the AI title (marked as
   from the AI), the kind label, the host in bold, the full address. `ReadOnlyNote` for a
   `member`. A `vendor` search parameter filters to one vendor. Stories and story tests.
   Mutations: Add calls reject → red; the member sees Add → red.
-- [ ] **V2b.3 Entry points.** `HOUSEHOLD_SETTINGS_PAGES` gets the page with the waiting count,
+- [x] **V2b.3 Entry points.** `HOUSEHOLD_SETTINGS_PAGES` gets the page with the waiting count,
   hidden in local mode; the vendor Info tab line "{{count}} suggested links wait for review."
   with a link to the page for that vendor. `lib/layoutRules.ts` if the page has a Back button.
-- [ ] **V2b.4 Words.** The access tokens card text and `apps/design/src/content/docs/guides/mcp.mdx`:
+- [x] **V2b.4 Words.** The access tokens card text and `apps/design/src/content/docs/guides/mcp.mdx`:
   a token can send link suggestions. The design guide page for the review page and the rule
   that a reviewer sees the full address (design 4.8).
 - E2E (cloud): new `e2e/tests/mcp-link-suggestions.spec.ts` (`suggest_links` through `/mcp`,
@@ -221,6 +221,39 @@ Design 4.7.
   live update in a second tab, an axe scan with `e2e/helpers/axe.ts`);
   `account-tokens.spec.ts`; `settings-link-back.spec.ts` if the page has a Back button.
 - Before and after screenshots at 390 px.
+
+**As built (V2b):**
+
+- **What people see.** Settings › Suggested links (cloud only; local mode moves to
+  `/settings/household`, like Members), after Missing names, with the count of waiting links
+  in the sidebar and on the phone `/settings` card. The rows are grouped by store. Each row:
+  the AI title with "(Title written by the AI)", the kind, the host in bold as a link that
+  opens a new tab, the full address, and who sent it. A store's Info tab has the line
+  "2 suggested links wait for review." with **Review**, which opens the page for that store
+  only (`?vendor=<id>`, with **Show all stores**).
+- **A member** sees the page and the Info tab line, read only, with `ReadOnlyNote`. This
+  answers the open question below: the member sees the page.
+- **Add all shown** sends every shown id in one call; the hook splits at 500 ids, so there is
+  no "N more wait" message as on Missing names. A skipped Add says why: the store has 10
+  links (the suggestion keeps waiting), the store had the address (the suggestion is gone),
+  or the suggestion was gone.
+- **Reuse.** The Waiting/Rejected filter row moved out of `names.tsx` into
+  `components/shared/FilterGroup`; both pages use it. The row follows
+  `RejectedSuggestionLine` (the buttons are named after the host and the store; Delete
+  forever is a `DeleteButton` with a confirm). `VendorInfoForm` got an `aboveLinks` slot.
+- **The design guide.** No new page: `guides/mcp.mdx` has a *Link suggestions* section (the
+  review, the address check), and `patterns/forms.mdx` names the review page as the one
+  exception to "a read-only link never shows its address".
+- **Not changed:** `lib/layoutRules.ts` (its list-page pattern already covers the path) and
+  `settings-link-back.spec.ts` (it passes as it is). `settings-global-pages.spec.ts` got the
+  new sidebar link.
+
+**What the plan got wrong (V2b):**
+
+- The brief and the plan named `SuggestionList` for reuse. It is the combobox list under a
+  text field, not a review list; the review parts that were reused are the filter row and
+  the row pattern above.
+- V2b.3 asked to check `lib/layoutRules.ts`: no change was needed.
 
 ---
 
@@ -241,4 +274,5 @@ Design 4.7.
 
 - Whether `linkUrlKey` should also drop a trailing slash: the design keeps it. If agents send
   both forms of one address, change the key and add a migration that fills it again.
-- Whether a `member` should see the Suggested links page at all.
+- Whether a `member` should see the Suggested links page at all. V2b: yes, read only, like
+  Missing names.
