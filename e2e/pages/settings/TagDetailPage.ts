@@ -54,6 +54,16 @@ export class TagDetailPage {
     return this.page.getByLabel(`Remove ${name}`)
   }
 
+  /**
+   * The Items tab's top bar Save, then wait until it is done. A tick changes
+   * only the draft (location items tab plan, task W3.2). TopBarSaveButton,
+   * aria-label "Save" (src/routes/settings/household/tags/$id/items.tsx).
+   */
+  async saveItems() {
+    await this.page.getByRole('button', { name: 'Save' }).click()
+    await expectSaveDone(this.page)
+  }
+
   async toggleItem(name: string) {
     const addCheckbox = this.page.getByLabel(`Add ${name}`)
     const removeCheckbox = this.page.getByLabel(`Remove ${name}`)
