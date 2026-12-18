@@ -70,6 +70,7 @@ describe('HouseholdPageTitle', () => {
       'Nutrients',
       'Effects',
       'Missing names',
+      'Suggested links',
       'Activity',
     ])
     expect(screen.getByRole('option', { name: /Tags/ })).toHaveTextContent(
