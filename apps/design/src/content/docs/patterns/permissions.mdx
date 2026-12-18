@@ -75,6 +75,15 @@ So one person can be a household manager who may edit the catalog, and also a vi
 
 A few writes need a stronger role. For example, only an **organizer** may remove an item from a location, because that also deletes other people's logs.
 
+**The location Items tab** (Settings › Locations › a location › Items) follows the role at THAT location, not the active one:
+
+| Role at the location | Ticks | Select all | Create | Save | Note under the toolbar |
+|---|---|---|---|---|---|
+| organizer | every row | yes | with the catalog right | yes | – |
+| participant | rows not stocked there, and their own ticks of this draft. A saved tick is on and disabled | ticks only | with the catalog right | yes | "Only an organizer of `{location}` can remove an item from it." |
+| viewer | every row disabled (still shows what is stocked) | no | no | no | "Only a participant or organizer of `{location}` can change its items." |
+| no role (an owner or manager with "No access") | no Items tab | | | | |
+
 **The app only hides. The server checks every write.** Hiding a control keeps a person from pressing a button that would fail. It is not the protection.
 
 ---
