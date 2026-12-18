@@ -1,5 +1,8 @@
 # Deployment Stack Design
 
+> **Note (2026-12-18):** the production API address in this doc is out of date. See
+> [`2026-12-18-deploy-runbook-api-custom-domain.md`](2026-12-18-deploy-runbook-api-custom-domain.md).
+
 **Date:** 2026-04-10
 **Branch:** feature/deployment-stack
 **Brainstorming log:** `2026-04-10-brainstorming-deployment-stack.md`

@@ -9,6 +9,12 @@ with a personal access token (PR 2a). No tool writes, except `suggest_names` (si
 templates plan PR M1, below): it adds name suggestions and nothing else. Since catalog
 templates plan PR N1d the agent also reads nutrients, effects and items by effect.
 
+**Where the endpoint lives.** `/mcp` is on the same host as `/graphql`. In production that
+host is moving from the Railway address to `https://api.player1inventory.etblue.tw`, so
+the endpoint is `https://api.player1inventory.etblue.tw/mcp`. The old Railway address keeps
+working. The steps: [`../backend/2026-12-18-deploy-runbook-api-custom-domain.md`](../backend/2026-12-18-deploy-runbook-api-custom-domain.md).
+The app shows the URL from its own build setting (`mcpEndpointUrl()`), so no code names the host.
+
 ## The parts
 
 | File | What it does |
