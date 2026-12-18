@@ -6,6 +6,10 @@ import { BulkEditDialog } from '@/components/item/BulkEditDialog'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
+import {
+  NewItemDialog,
+  useAddItemDialog,
+} from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
@@ -19,7 +23,10 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { Button } from '@/components/ui/button'
 import { useItems, useQuickUpdateSave, useStockedItems } from '@/hooks'
-import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
+import {
+  useActiveLocationRights,
+  useCreateHere,
+} from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
@@ -37,6 +44,7 @@ import { pantrySwitcherGroups } from '@/lib/entitySwitcherGroups'
 import { aboutOf } from '@/lib/noteAbout'
 import { isInactive } from '@/lib/quantityUtils'
 import { cookingRecipe, nonConsumableItemIds } from '@/lib/recipeConsumables'
+import { showSaveError } from '@/lib/saveError'
 import { type SortDirection, type SortField, sortItems } from '@/lib/sortUtils'
 import { isConsumable, noteTargetOfGroup, type PantryItem } from '@/types'
 
@@ -52,6 +60,10 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   const language = useAppLanguage()
   const navigate = useNavigate()
   const isUnsorted = recipeId === 'unsorted'
+  // Creating from search also stocks the item here: a catalog right AND a
+  // location right, the same rule as the shelf view (households H5 F.5, F.6)
+  const { canCreate, createReadOnlyNote } = useCreateHere()
+  const addItemDialog = useAddItemDialog()
 
   const { data: allItems = [], isLoading: isItemsLoading } = useStockedItems()
   const { data: storedRecipes = [], isLoading: isRecipesLoading } = useRecipes()
@@ -70,6 +82,9 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   const { data: tagTypes = [] } = useTagTypes()
 
   const updateRecipe = useUpdateRecipe()
+  // Its own instance, so the toolbar's Create spins for this write only, not
+  // for the search tail's "Add to recipe" (which uses `updateRecipe`)
+  const addCreatedToRecipeWrite = useUpdateRecipe()
   const showStock = useShowStock()
 
   const {
@@ -263,7 +278,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   // `recipe.items` to append to, so bucket 2 is simply absent for that
   // render. A still-loading `useRecipes()` is NOT one of those cases: the
   // `<LoadingSpinner />` below returns before any tail is rendered.
-  const { tailProps, hasTail } = useItemSearchTailWiring({
+  const { tailProps, hasTail, hasExactGlobalMatch } = useItemSearchTailWiring({
     inGroupIds,
     query: search,
     renderItem: renderTailItemCard,
@@ -290,6 +305,33 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
       : {}),
     ...(isUnsorted ? { groupNote: renderRecipesNote } : {}),
   })
+
+  // Search Create (docs/features/items/2026-12-04-search-create-add-item-design.md):
+  // after Add Item created the item (stocked here), a real recipe page adds
+  // it to this recipe, the same way as the recipe's Items tab
+  // (`settings/household/recipes/$id/items.tsx`). It appends to the STORED
+  // items, not to `recipe.items`: that list hides old non-consumable links,
+  // and writing it back would delete them.
+  const addCreatedToRecipe = async (newItem: PantryItem) => {
+    const stored = storedRecipes.find((r) => r.id === recipeId)
+    if (isUnsorted || !stored) return
+    try {
+      await addCreatedToRecipeWrite.mutateAsync({
+        id: stored.id,
+        updates: {
+          items: [
+            ...stored.items,
+            // `|| 1`, not `?? 1`: `defaultAmount: 0` means "optional,
+            // unchecked" in cooking (see `handleAddToRecipe` above)
+            { itemId: newItem.id, defaultAmount: newItem.consumeAmount || 1 },
+          ],
+        },
+      })
+    } catch (err) {
+      // The item is created; only the recipe write failed
+      showSaveError(err)
+    }
+  }
 
   const handleSortChange = (field: SortField, dir: SortDirection) => {
     setSortBy(field)
@@ -467,6 +509,12 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
             isRelationsToggleEnabled={true}
             hideFiltersToggle={true}
             items={inScopeItems}
+            // Create from search opens Add Item, like the shelf view. No
+            // button, no Enter, and a note that says why without the rights.
+            onCreateFromSearch={canCreate ? addItemDialog.openWith : undefined}
+            createReadOnlyNote={createReadOnlyNote}
+            hasExactMatch={hasExactGlobalMatch}
+            isCreating={addCreatedToRecipeWrite.isPending}
           >
             {/* Select mode writes stock here: the location right (design B3) */}
             {canEditHere && (
@@ -542,6 +590,26 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
           onSave={bulk.onSave}
         />
       )}
+      <NewItemDialog
+        {...addItemDialog.dialogProps}
+        // No navigation: the new item shows in this list
+        onSuccess={(newItem) => void addCreatedToRecipe(newItem)}
+        context={
+          !isUnsorted && recipe
+            ? {
+                // A recipe refuses a non-consumable item (design D6)
+                consumable: true,
+                consumableNote: t('items.addDialog.context.recipeConsumable'),
+                note: {
+                  text: t('items.addDialog.context.recipe'),
+                  target: displayName(recipe),
+                  targetClassName: 'capitalize',
+                },
+              }
+            : // The "not in a recipe" page: create only, no follow-up
+              {}
+        }
+      />
       {quickUpdateItem && (
         <QuickUpdateDialog
           item={quickUpdateItem}
