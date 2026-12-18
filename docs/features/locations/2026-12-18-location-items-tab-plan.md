@@ -35,7 +35,7 @@ merged, unless the owner says L1 (server only) may run beside it.
 | W web | W1 the location page becomes a layout with an Info child route (no visible change) | `feature/location-items-w1-page-layout` | after L1 merged | – | ~400 | ✅ #683 merged (see *As built: W1*) |
 | W web | W2 the location Items tab: tabs row, list, draft, Save, confirm, roles, local op | `feature/location-items-w2-items-tab` | after W1 merged | L1 deployed (ACTIVE), W1 | ~1000 | ✅ #685 merged (see *As built: W2*) |
 | W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | ✅ #687 merged (see *As built: W3*) |
-| W web | W4 the recipe and shelf Items tabs move to drafts | `feature/location-items-w4-recipe-shelf-drafts` | after W3 merged | W2 | ~700 | 🔄 open (see *As built: W4*) |
+| W web | W4 the recipe and shelf Items tabs move to drafts | `feature/location-items-w4-recipe-shelf-drafts` | after W3 merged | W2 | ~700 | 🔄 #690 open (see *As built: W4*) |
 
 Sizes count changed lines of code, not tests, stories, docs or generated files. A PR that grows
 past its target is split at a task boundary, and the PR says so.
@@ -335,7 +335,7 @@ Design 2, 3.
 - Screenshots: the recipe Items tab with a changed amount (Save on), before and after.
 - Gate: focused.
 
-### As built: W4 (2026-12-19)
+### As built: W4 (2026-12-19, #690)
 
 - **`useItemTickDraft` gained the two options W4 needed:** `savedAmounts` (the draft keeps
   `amounts`, a changed amount per ticked id, and `setAmount`) and `canAddId` (a row that may not
