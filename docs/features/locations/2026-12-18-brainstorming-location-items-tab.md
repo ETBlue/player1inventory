@@ -20,6 +20,15 @@ Plan: [`2026-12-18-location-items-tab-plan.md`](2026-12-18-location-items-tab-pl
 | 4 | Who may add items at the location? | Participant and up (the recommended answer): the same rule as "Add to {location}" today. It is a stock write, not a catalog write. Others see the ticks disabled |
 | 5 | Should a tick save at once? | "do not add/remove immediately. let user tick/untick everything before clicking on the save button at the right of the top bar. follow the existing draft protection policy in design guide for the edit action in tabs. apply the draft feature (instead of sending request immediately on tick) for all tickable item list in settings. include these pages as the target of the draft protection rule in design guide" |
 
+| 6 (Q1) | When Save unticks items, show a confirm? | Confirm every removal (the recommended answer) |
+| 7 (Q2) | Who may untick a saved item? | Keep `organizer` (the recommended answer) |
+| 8 (Q3) | Should Create in the search tail stock the new item at the location? | Yes, through the draft (the recommended answer) |
+| 9 (Q4) | A household owner or manager with no role at the location? | No Items tab (the recommended answer) |
+
+Answers 6–9 were given on 2026-12-18, after the design was written (PR #674). Q5 ("Select all
+shown" on all five Items tabs) was not asked: it stays the default, and the owner may change it
+in the W2 review.
+
 ## Decisions
 
 | Topic | Decision | Why |
@@ -31,10 +40,9 @@ Plan: [`2026-12-18-location-items-tab-plan.md`](2026-12-18-location-items-tab-pl
 | The draft model | The one of the item page's Tags, Vendors and Recipes tabs (`useRelationDraft`) | It already handles live updates and a row created from the tab |
 | The write | One mutation, one transaction per Save. Three new mutations: `setLocationItems`, `setTagItems`, `setVendorItems` | Root `CLAUDE.md`: "A write to several rows is atomic in both modes … Never a loop of mutations." The tag and vendor tabs write one item per call today |
 | Added item | The copy-on-add of "Add to {location}": on-hand 0, active, the per-location target, refill point and due date copied from another location | Answer 3, and one rule for both ways of adding. Target and refill point live on `ItemStock`, per location, not on `Item` |
-| Who removes | `organizer`, as "Remove from {location}" today (pending Q2) | A removal deletes other people's logs (owner decision 2026-11-11) |
+| Who removes | `organizer`, as "Remove from {location}" today (decided 2026-12-18, Q2) | A removal deletes other people's logs (owner decision 2026-11-11) |
 | Release order | Server first, then the web | The web sends new mutations |
 
 ## Open questions
 
-Q1 to Q5 in the design, section 10. Each has a recommendation; the plan follows the
-recommendations.
+None. Q1–Q4 are decided (2026-12-18). Q5 is a default the owner may change in the W2 review.

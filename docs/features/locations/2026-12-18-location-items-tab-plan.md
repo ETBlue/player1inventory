@@ -19,8 +19,9 @@ into a layout with Info and Items tabs. The five Items tabs share one draft hook
 Design: [`2026-12-18-location-items-tab-design.md`](2026-12-18-location-items-tab-design.md).
 Brainstorming log: [`2026-12-18-brainstorming-location-items-tab.md`](2026-12-18-brainstorming-location-items-tab.md).
 
-**Start:** after the owner answers design section 10 (Q1–Q5). The plan is written with the
-recommended answers; a different answer changes the tasks named in that question's row below.
+**Start:** the owner answered Q1–Q4 on 2026-12-18 (design section 10), each with the
+recommended answer, so the plan stands as written. Q5 (Select all) is the default; the owner
+may change it in the W2 review, and the table below names the tasks that change then.
 **One feature PR at a time** (root `CLAUDE.md`): L1 starts after the vendor links PR V2b is
 merged, unless the owner says L1 (server only) may run beside it.
 
@@ -30,7 +31,7 @@ merged, unless the owner says L1 (server only) may run beside it.
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| S server | L1 `setLocationItems`, `setTagItems`, `setVendorItems` | `feature/location-items-l1-server` | `origin/develop` | owner answers | ~450 | 🔲 |
+| S server | L1 `setLocationItems`, `setTagItems`, `setVendorItems` | `feature/location-items-l1-server` | `origin/develop` | – | ~450 | 🔲 |
 | W web | W1 the location page becomes a layout with an Info child route (no visible change) | `feature/location-items-w1-page-layout` | after L1 merged | – | ~400 | 🔲 |
 | W web | W2 the location Items tab: tabs row, list, draft, Save, confirm, roles, local op | `feature/location-items-w2-items-tab` | after W1 merged | L1 deployed (ACTIVE), W1 | ~1000 | 🔲 |
 | W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | 🔲 |
@@ -56,7 +57,7 @@ this plan gets a new row.
 Every PR targets `develop`. Each starts in its own worktree in `.worktrees/`: check the base
 with `git log --oneline -1`; copy both `.env` files if the worktree was made by hand.
 
-**If the owner answers differently (design section 10):**
+**If an answer changes later (design section 10; Q1–Q4 decided 2026-12-18, Q5 a default):**
 
 | Question | Other answer | Tasks that change |
 |---|---|---|

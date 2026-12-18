@@ -6,8 +6,9 @@ in bulk for a new location in the same household?"
 Brainstorming log: [`2026-12-18-brainstorming-location-items-tab.md`](2026-12-18-brainstorming-location-items-tab.md).
 Plan: [`2026-12-18-location-items-tab-plan.md`](2026-12-18-location-items-tab-plan.md).
 
-State: **design written, waiting for the owner's answers to section 10.** Each open point
-has a recommendation. The plan is written with the recommended answers.
+State: **design approved (2026-12-18).** The owner answered Q1–Q4 the same day, each with the
+recommended answer (section 10). Q5 was not asked: it is the default, and the owner may change
+it in the W2 review.
 
 ---
 
@@ -103,7 +104,7 @@ Save the groups follow the new saved list.
 - **A household owner or manager with no role at the location ("No access") gets no Items tab.**
   The tab shows which items are stocked there, and they may not read that location's stock
   (`itemStocks` asks `viewer`; owner decision O24-A: the page "never shows the location's stock,
-  carts or logs"). See question Q4.
+  carts or logs"). Decided: Q4.
 
 ## 5. The location Items tab
 
@@ -132,7 +133,7 @@ the new item. On this tab the person came to choose what is stocked here, so:
 - Create needs `canEditCatalog`. A household `member` gets `items.createReadOnly` under the search
   row, as on the other tabs.
 
-See question Q3.
+Decided: Q3.
 
 ### What Save does
 
@@ -155,14 +156,14 @@ other people wrote). Save keeps both rules:
 - `addItemIds` not empty → `requireLocationRole(…, 'participant')`.
 - `removeItemIds` not empty → `requireLocationRole(…, 'organizer')`.
 
-A household role alone gives nothing here, the same as today. See questions Q2 and Q4.
+A household role alone gives nothing here, the same as today. Decided: Q2 and Q4.
 
 **Unticking an item that has stock.** Before the write, if the draft removes anything, a
 confirm opens (design guide *Confirms*). It lists each item to be removed with its on-hand amount
 at this location and "in a cart" when it has cart rows, items with stock first. It says that the
 item's history at {location} is deleted too. Confirm saves; Cancel goes back to the draft. The
 leave dialog's Save opens the same confirm on top of it (design guide *The unsaved changes
-dialog*, "If the save needs to ask something first"). See question Q1.
+dialog*, "If the save needs to ask something first"). Decided: Q1.
 
 **Live updates.** One `publishChange` after the commit, with the kinds really written: `STOCK`
 when a stock row was made or deleted, `LOG` when a log was deleted, `CART` when a cart row was
@@ -233,12 +234,15 @@ Local mode: everything on every location.
 - "Remove all items" stays in the Info tab's Danger zone.
 - No new third-party package.
 
-## 10. Questions for the owner
+## 10. Questions for the owner, and the answers
 
-| # | Question | Recommendation |
-|---|---|---|
-| Q1 | When Save unticks items, show a confirm? | **Yes, whenever the save removes at least one item.** List each one with its amount at {location} and "in a cart", items with stock first, and say their history there is deleted. A removal deletes the logs and cart rows too, not only the stock, so an item with 0 stock also loses data. |
-| Q2 | Who may untick (remove) an item? Today "Remove from {location}" asks `organizer`. | **Keep `organizer`.** A participant may tick new items and untick only their own unsaved ticks; saved ticks are disabled for them with a note. Lowering it to `participant` would let any participant delete everyone's logs of an item. |
-| Q3 | Create in the search tail: should the new item be stocked at this location? | **Yes, through the draft:** the item is created in the catalog at once, enters the draft ticked, and Save stocks it. The other four tabs keep creating without a tick. |
-| Q4 | A household owner or manager with no role at the location ("No access"): what do they see? | **No Items tab.** They may not read that location's stock today (decision O24-A), and stock writes ask a location role. Giving them the tab means a new rule: household managers write stock everywhere. |
-| Q5 | Select all on the five Items tabs (none has one today): add it? | **Yes,** the tri-state "Select all shown" of Select mode, acting on the draft only. It is the bulk tool the request is about, and it is safe because nothing is written before Save. |
+Owner answers, ETBlue, 2026-12-18: Q1–Q4 each took the recommendation below. Q5 was not
+asked: it is the default, and the owner may change it in the W2 review.
+
+| # | Question | Recommendation | Decision |
+|---|---|---|---|
+| Q1 | When Save unticks items, show a confirm? | **Yes, whenever the save removes at least one item.** List each one with its amount at {location} and "in a cart", items with stock first, and say their history there is deleted. A removal deletes the logs and cart rows too, not only the stock, so an item with 0 stock also loses data. | ✅ decided 2026-12-18: confirm every removal |
+| Q2 | Who may untick (remove) an item? Today "Remove from {location}" asks `organizer`. | **Keep `organizer`.** A participant may tick new items and untick only their own unsaved ticks; saved ticks are disabled for them with a note. Lowering it to `participant` would let any participant delete everyone's logs of an item. | ✅ decided 2026-12-18: keep `organizer` |
+| Q3 | Create in the search tail: should the new item be stocked at this location? | **Yes, through the draft:** the item is created in the catalog at once, enters the draft ticked, and Save stocks it. The other four tabs keep creating without a tick. | ✅ decided 2026-12-18: yes, through the draft |
+| Q4 | A household owner or manager with no role at the location ("No access"): what do they see? | **No Items tab.** They may not read that location's stock today (decision O24-A), and stock writes ask a location role. Giving them the tab means a new rule: household managers write stock everywhere. | ✅ decided 2026-12-18: no Items tab |
+| Q5 | Select all on the five Items tabs (none has one today): add it? | **Yes,** the tri-state "Select all shown" of Select mode, acting on the draft only. It is the bulk tool the request is about, and it is safe because nothing is written before Save. | default (not asked); the owner may change it in the W2 review |
