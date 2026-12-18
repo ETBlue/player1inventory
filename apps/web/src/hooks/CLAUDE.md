@@ -260,6 +260,7 @@ Reference:
 | `useRelationDraft` | unsaved presses of the item Tags, Vendors and Recipes tabs. `reset(sent)` takes out only the ids the Save sent |
 | `useRelationTabSave`, `useLayoutTabSave` (`useRelationTabSave.ts`) | connects such a tab to the item layout; the second to any detail layout |
 | `useItemTickDraft` | the draft of a Settings Items tab: Select all, and a saved tick a participant may not take off |
+| `useSetTagItems`, `useSetVendorItems` (`useSetCatalogItems.ts`) | the one-write Save of the tag and vendor Items tabs: only the person's own ticks |
 | `useDetailLeaveGuard` | leave guard for tabs, Back and the entity switcher |
 | `useAppNavigation` | `goBack()` with a fallback |
 | `useNavigationTracker` | records page visits; used once, in `__root.tsx` |

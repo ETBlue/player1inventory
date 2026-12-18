@@ -2,7 +2,7 @@
 
 Tag detail page at `/settings/household/tags/$id` with Info and Items tabs, mirroring vendor detail page pattern.
 
-**Tag detail page**: `src/routes/settings/household/tags/$id.tsx` — Tabbed layout (Info + Items; tabs in row 2 since 2026-12-07; see `routes/settings/CLAUDE.md`, *The tabs in row 2*). Info tab: edit tag name, tag type, and parent tag; Save is in the top bar (since 2026-12-07, issue #540; see `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*). Items tab: combined search+create input with a searchable checklist of all items showing their current tag assignments; saves immediately when a checkbox is clicked (no staged state, no Save button), same pattern as the vendor Items tab. Typing a name that matches no items reveals a `+ Create "<name>"` row — clicking it or pressing Enter creates the item inline (no dialog) and immediately assigns it to this tag; pressing Escape clears the input.
+**Tag detail page**: `src/routes/settings/household/tags/$id.tsx` — Tabbed layout (Info + Items; tabs in row 2 since 2026-12-07; see `routes/settings/CLAUDE.md`, *The tabs in row 2*). Info tab: edit tag name, tag type, and parent tag; Save is in the top bar (since 2026-12-07, issue #540; see `routes/settings/CLAUDE.md`, *Save in the top bar on the detail pages*). Items tab: combined search+create input with a searchable checklist of all items showing their current tag assignments; a tick changes only a draft, and the top bar Save writes every tick in one write (`useSetTagItems`, since location items tab plan PR W3). "Select all shown" ticks the shown rows. Rows keep their group (assigned / not) from the saved list until Save. Typing a name that matches no items reveals a `+ Create "<name>"` row — clicking it or pressing Enter creates the item inline (no dialog) and immediately assigns it to this tag; pressing Escape clears the input.
 
 The Items tab is a **global** assignment surface: rows carry `showStock={false}`, order is assigned-then-unassigned with no active/inactive split, and create-from-search opens Add Item (`NewItemDialog`) with a `context` (`catalogOnly: true` and this page's own part), so the new item is stocked in no location and a template can fill it (search Create design, 2026-12-04). See `settings/CLAUDE.md` for the three rules.
 
@@ -16,7 +16,7 @@ The Items tab is a **global** assignment surface: rows carry `showStock={false}`
 
 Uses `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` for accessible drag-and-drop.
 
-**Dirty state**: `src/hooks/useTagLayout.tsx` — same pattern as `useVendorLayout`. Navigation guard on parent layout applies only to the Info tab (tag name and type editing); the Items tab has no unsaved state. Leaving it with edits opens `UnsavedChangesDialog` (Cancel · Discard · Save); see `routes/settings/CLAUDE.md`, *The unsaved-changes dialog on the detail pages*.
+**Dirty state**: `src/hooks/useTagLayout.tsx` — same pattern as `useVendorLayout`. Navigation guard on parent layout covers the Info tab and the Items tab's draft. Leaving it with edits opens `UnsavedChangesDialog` (Cancel · Discard · Save); see `routes/settings/CLAUDE.md`, *The unsaved-changes dialog on the detail pages*.
 
 **Navigation:**
 
@@ -54,7 +54,7 @@ A household `member` may read the catalog but not change it. The server checks e
 
 - **List page:** no New Tag Type, no edit, no delete, no New Tag, and no drag between types. A `ReadOnlyNote` above the list says "Only a household owner or manager can add or change these." (`settings.catalogReadOnly`). It shows on an EMPTY page too (no tag types at all), because then the note is the only thing that says why there is no New Tag Type. Before the F.5 review it needed at least one tag type, and a member saw an empty page with no reason.
 - **Info tab:** the name is `readOnly`, the type and parent selects are disabled, no Save, no Delete, and the note "Only a household owner or manager can change this." (`settings.catalogReadOnlyItem`).
-- **Items tab:** the checkboxes are disabled. They still show which items carry the tag.
+- **Items tab:** the checkboxes are disabled, with no Save and no "Select all shown". They still show which items carry the tag.
 - **Add Tag dialog:** it opens only from New Tag, which a member does not see, so its form is never read only.
 - **View a tag type** (since 2026-12-09, design guide *Read only, never hidden*): instead of the pencil, a member gets a **View** button on each tag type card (`Eye` icon, named `settings.tags.tagType.viewLabel`, "View {name}"; only once `roleKnown`). It opens `EditTagTypeDialog readOnly`: title `settings.tags.tagType.viewTitle` ("Tag Type"), the `settings.catalogReadOnlyItem` note, the name read only, the colour select disabled (`ColorSelect disabled`), the full description read only, and a lone filled **Done** on the right (not "Close": the dialog's ✕ has that name). A tag type has no page, so before this a member read its description only as one cut-off line. Tests: `catalogReadOnly.test.tsx` (*and a tag type*, member and manager), `EditTagTypeDialog.stories.test.tsx` (`ReadOnly`).
 

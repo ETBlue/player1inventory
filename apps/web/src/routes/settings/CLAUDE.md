@@ -153,6 +153,11 @@ The four `…/$id/items` tabs must not read or write the stock of a location.
    `catalogOnly: true`. A dialog with a `context` only creates, so it cannot stock an existing item.
    Do not pass a `consumeAmount`.
 
+4. **The tag and vendor tabs (and the location tab) save with the top bar Save.** A tick changes
+   only a `useItemTickDraft` draft; the groups follow the SAVED list; `useLayoutTabSave` connects
+   the tab to its layout (leave guard, dialog Save). Design: `docs/features/locations/2026-12-18-location-items-tab-design.md`,
+   section 3. The recipe and shelf tabs still save each tick until plan PR W4.
+
 On the recipe tab a new link gets `defaultAmount: consumeAmount || 1`. An amount of 0 means "optional"
 in cooking.
 
