@@ -34,6 +34,10 @@ enum ActivityAction {
   # Catalog templates plan PR M1 (design 9.2): one approve click of
   # `applyNames` filled empty name languages. `count` holds how many.
   NAMES_FILLED
+  # Vendor links plan PR V1b (design 4.4): one acceptLinkSuggestions call
+  # added links to vendors. `count` holds how many. An older web bundle shows
+  # it as "{actor} made a change".
+  LINKS_ADDED
 }
 
 # How many rows of each kind one import sent. Only on an IMPORT entry. The

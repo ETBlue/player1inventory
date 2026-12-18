@@ -75,6 +75,22 @@ const ROUTES: Record<
     sample: '/settings/household/shelves/',
     level: 5,
   },
+  '/settings/household/nutrients': {
+    sample: '/settings/household/nutrients',
+    level: 5,
+  },
+  '/settings/household/nutrients/': {
+    sample: '/settings/household/nutrients/',
+    level: 5,
+  },
+  '/settings/household/effects': {
+    sample: '/settings/household/effects',
+    level: 5,
+  },
+  '/settings/household/effects/': {
+    sample: '/settings/household/effects/',
+    level: 5,
+  },
   '/settings/household/tags': {
     sample: '/settings/household/tags?q=dairy',
     level: 5,
@@ -129,6 +145,30 @@ const ROUTES: Record<
   },
   '/settings/household/shelves/$shelfId/notes': {
     sample: '/settings/household/shelves/s1/notes',
+    level: 6,
+  },
+  '/settings/household/nutrients/$ref': {
+    sample: '/settings/household/nutrients/b:x',
+    level: 6,
+  },
+  '/settings/household/nutrients/$ref/': {
+    sample: '/settings/household/nutrients/b:x/',
+    level: 6,
+  },
+  '/settings/household/nutrients/$ref/effects': {
+    sample: '/settings/household/nutrients/b:x/effects',
+    level: 6,
+  },
+  '/settings/household/effects/$ref': {
+    sample: '/settings/household/effects/b:x',
+    level: 6,
+  },
+  '/settings/household/effects/$ref/': {
+    sample: '/settings/household/effects/b:x/',
+    level: 6,
+  },
+  '/settings/household/effects/$ref/nutrients': {
+    sample: '/settings/household/effects/b:x/nutrients',
     level: 6,
   },
   '/settings/household/tags/$id': {

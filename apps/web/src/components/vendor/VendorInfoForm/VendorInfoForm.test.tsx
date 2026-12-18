@@ -370,11 +370,11 @@ describe('VendorInfoForm — links', () => {
 
   it('a household member sees the links read only', () => {
     render(<VendorInfoForm vendor={linked} onSave={vi.fn()} readOnly />)
-    // The address is a real link that opens in a new tab, not a text box
+    // The kind is a real link that opens in a new tab, not a text box
     expect(screen.queryByRole('textbox', { name: 'URL of link 1' })).toBeNull()
     expect(
-      screen.getByRole('link', { name: /^https:\/\/www\.costco\.com\.tw\// }),
-    ).toHaveAttribute('target', '_blank')
+      screen.getByRole('link', { name: 'Website (opens in a new tab)' }),
+    ).toHaveAttribute('href', 'https://www.costco.com.tw/')
     expect(screen.queryByRole('button', { name: 'Add link' })).toBeNull()
   })
 })

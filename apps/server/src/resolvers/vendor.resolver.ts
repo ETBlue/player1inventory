@@ -7,7 +7,7 @@ import {
   roleAtLeast,
   type LocationRole,
 } from '../lib/authz.js'
-import { cartIdFor, parseCartId } from '@p1i/types'
+import { cartIdFor, type Link, linkUrlKey, parseCartId } from '@p1i/types'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { descriptionForWrite } from '../lib/longText.js'
 import { linksForWrite, storedLinksOf } from '../lib/links.js'
@@ -149,10 +149,25 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
         names == null && name != null
           ? (await prisma.vendor.findFirst({ where: { id, householdId }, select: { names: true } }))?.names
           : undefined
-      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }), ...descriptionForWrite({ description }) , ...linksForWrite({ links }, { entity: 'vendor' }) }
+      const linksWrite = linksForWrite({ links }, { entity: 'vendor' })
+      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }), ...descriptionForWrite({ description }), ...linksWrite }
+      // The address keys of the links this write stores (vendor links plan PR
+      // V1b, task V1b.4; design 4.2, the last rule). A person who adds a
+      // suggested address by hand finishes that suggestion: its PENDING row
+      // is deleted in the same transaction. A rejected row stays.
+      const keys = (linksWrite.links ?? []).map((link: Link) => linkUrlKey(link.url))
       let saved: unknown
       try {
-        saved = await prisma.vendor.update({ where: { id }, data })
+        saved =
+          keys.length === 0
+            ? await prisma.vendor.update({ where: { id }, data })
+            : await prisma.$transaction(async (tx) => {
+                const row = await tx.vendor.update({ where: { id }, data })
+                await tx.linkSuggestion.deleteMany({
+                  where: { householdId, vendorId: id, state: 'pending', urlKey: { in: keys } },
+                })
+                return row
+              })
       } catch {
         throw new GraphQLError('Vendor not found', { extensions: { code: 'NOT_FOUND' } })
       }

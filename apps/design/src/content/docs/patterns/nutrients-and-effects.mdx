@@ -1,0 +1,106 @@
+---
+title: Nutrients and Effects
+description: The origin marks, household versions, item nutrients from the template, the Nutrients section of an item, and the caution line.
+---
+
+Nutrients and effects are built into the app, with cited sources. A household can
+replace a built-in value with its **household version**, and can add its **own**
+rows. Design: `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`,
+sections 10.2, 10.3.5, 10.9, 10.10 and 10.12.
+
+## Origin marks
+
+Every nutrient, effect and nutrient → effect link shows where its value comes from.
+The mark is a badge with a word, never only a colour.
+
+| Mark | When | Badge |
+|---|---|---|
+| **Built in** | the app's value, nobody changed it | neutral outline |
+| **Household version** | the household replaced the built-in value | secondary outline |
+| **Own** | the household made the row | primary outline |
+| **The built-in value changed** | the app changed its value after the household made its version | warning |
+
+- The list pages show the marks after the name. The sidebar link and the phone card
+  of Nutrients and Effects show the number of rows with **The built-in value
+  changed**, like the Missing names count.
+- An evidence level is a badge with its word too: "authorised claim", "systematic
+  review", "mixed or weak evidence", "added by the household". A direction shows
+  the arrow AND the word ("↓ lowers").
+
+## Source links
+
+**A source link says what it is about, not only where it is** (owner review of PR #664,
+2026-12-16). Each link has two lines:
+
+1. **The title, as the link**: what the link is about, in the app language. It opens in a
+   new tab. For example "Composition data (US)", "Meta-analysis: fish oil and inflammation
+   markers", "EU authorised health claims", "Diet advice: MAOI drugs and tyramine".
+2. **The source**, in small text: the page's own title, or the site or organization name
+   when the page has no title of its own (a PDF): "TFDA", "EFSA".
+
+The address itself is not shown: a person sees an address only where they can edit it
+(round 2, 2026-12-17).
+
+**Every source list is folded** (round 2): a small button "3 sources" with an arrow opens
+it, so a long page stays short. The same rule on the Info tab, under each limit, in the
+compare view, and on the link tabs. On a nutrient's Info tab a full-width line separates the
+links from the limits and their sources.
+
+The titles of the built-in links are written into the app's data, in EN and TW. Nobody
+fetches a page title while the app runs. A link a person added keeps the title they wrote,
+and shows the source name or the host under its address.
+
+## A built-in value is never edited in place
+
+- A built-in row shows read only, with **Make a household version** for an owner or
+  manager. The form then opens with the built-in values; Save stores only what
+  differs.
+- A household version shows both values side by side ("Built-in now" and "Your
+  household version"), with the fields that differ marked, and **Restore the
+  built-in value**. Restore always asks first, and the confirm shows both values.
+- When the built-in value changed, the page says which fields differ now and offers
+  **Keep the household version** and **Use the built-in value**. Nothing changes
+  without a person's choice.
+
+## The caution line
+
+Shown under the Effects list, on the effect and nutrient link tabs, above the derived effects
+in the Nutrients section of an item, and later under an active effect filter (key
+`effects.caution`):
+
+> Effects are what the linked sources report. Study results may not apply to you.
+> This is not medical advice. Ask a doctor or a dietitian about your own health.
+
+No text says "cures", "treats", "prevents" or "anti-inflammatory food". An effect is
+named as a body function or a marker ("Inflammatory markers") and a direction.
+
+## Item nutrients come from the template
+
+**Nutrients are a side feature** (owner change of 2026-12-17): they matter more to AI agents
+than to people. Only the template's food, drink and supplement items have them. **Nobody edits
+an item's nutrients by hand.** An item receives them from the template, as a whole (later also
+from AI suggestions).
+
+| When | What happens |
+|---|---|
+| A person picks a template item in "Add from template", in onboarding, or in Add Item | the item gets its template nutrients with it, the same way it gets its tags |
+| "Add from template" finds items the household already has that can get nutrients | it lists them under **Nutrients for items you have**, with ONE button, **Add nutrients**, for all of them. Nothing is written before the press |
+| A new app version changes a template item's nutrients | the items that got their nutrients from the template get the new values, as a whole |
+
+- A template nutrient whose amount is under both limits is not added: a stored nutrient always
+  has a level ("Contains" or "High in"), and every level counts for the effects.
+- There is no Accept or Decline, no declined list, and no level choice.
+
+## The Nutrients section of an item
+
+At the end of the item **Info** tab, **only when the item has nutrients**. A non-food item shows
+nothing.
+
+1. **Folded by default**: a button "Nutrients (2)" with an arrow, like a source list.
+2. Opened: one line saying the values come from the template, then each nutrient with its level
+   as a badge ("Contains", "High in"), its amount ("3.6 g per 100 g"), and its sources, folded.
+3. **Effects (derived)**: the caution line, then one line per effect and direction, for example
+   "Blood lipids ↓ lowers · authorised claim (Dietary fibre)", with the sources of the counted
+   links.
+
+Everything in the section is read only, for every role.

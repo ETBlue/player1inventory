@@ -52,6 +52,8 @@ rules here. Paths are under `apps/design/src/content/docs/`.
   write is `useRunTemplatePlan`. After a failure, Add again must write only what is missing.
 - Template links go only to a store that has no links. Never replace a household's links.
 - The stock box is off by default here, and writes only at the location it names.
+- Item nutrients are written only from the template, as a whole: with a picked item, or by
+  "Add nutrients" (`lib/templateNutrients.ts`). Never a nutrient editor.
 
 ### The Members page
 
@@ -219,4 +221,5 @@ tag count includes child tags, because the filter does.
 | detail pages: dialog, Save, tabs, Notes, switcher, names, descriptions, proposals | `household/{tags,vendors,recipes}/$id.tsx`, `household/shelves/$shelfId.tsx` | [routes-settings-detail-pages.md](../../../../../docs/global/code-reference/routes-settings-detail-pages.md) |
 | the four Items tabs | `household/{tags,vendors,recipes}/$id/items.tsx`, `household/shelves/$shelfId/items.tsx` | same |
 | shelves: list, member, filters tab | `household/shelves/` | [routes-settings-shelves.md](../../../../../docs/global/code-reference/routes-settings-shelves.md) |
+| nutrients, effects (one set of pages for both, `components/reference/`; household versions are never edited in place) | `household/{nutrients,effects}/` | design guide `patterns/nutrients-and-effects.mdx`; plan `docs/global/catalog-templates/2026-12-10-catalog-templates-plan.md`, *As built (PR N3a)* |
 | locations, tags, vendors, recipes | `household/<section>/` | [locations](household/locations/CLAUDE.md), [tags](household/tags/CLAUDE.md), [vendors](household/vendors/CLAUDE.md), [recipes](household/recipes/CLAUDE.md) |

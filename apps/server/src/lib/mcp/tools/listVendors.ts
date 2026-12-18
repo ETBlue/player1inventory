@@ -1,6 +1,9 @@
 import { HOUSEHOLD, VENDORS } from '../documents.js'
 import {
   type HouseholdRow,
+  type LinkAnswer,
+  type LinkQueryRow,
+  linkAnswers,
   type NamePair,
   namesMap,
   type PlaceRef,
@@ -20,11 +23,18 @@ export interface VendorQueryRow {
   names: NamePair[]
   /** Optional for small test fixtures; the query always selects it (notes plan PR 4). */
   description?: string | null
+  /** Optional for small test fixtures; the query always selects it (vendor links plan PR V1b). */
+  links?: LinkQueryRow[] | null
+}
+
+/** A vendor in the `list_vendors` answer: with its links (vendor links design 4.6). */
+export interface VendorWithLinks extends VendorWithDescription {
+  links: LinkAnswer[]
 }
 
 export interface ListVendorsAnswer {
   household: PlaceRef
-  vendors: VendorWithDescription[]
+  vendors: VendorWithLinks[]
 }
 
 /**
@@ -42,7 +52,11 @@ export function vendorsWithDescription(rows: readonly VendorQueryRow[]): VendorW
 
 /** The answer from the two query results. Pure. */
 export function shapeVendors(household: HouseholdRow, rows: readonly VendorQueryRow[]): ListVendorsAnswer {
-  return { household: placeRef(household), vendors: vendorsWithDescription(rows) }
+  const links = new Map(rows.map((row) => [row.id, linkAnswers(row.links)]))
+  return {
+    household: placeRef(household),
+    vendors: vendorsWithDescription(rows).map((v) => ({ ...v, links: links.get(v.id) ?? [] })),
+  }
 }
 
 export async function listVendors(query: QueryRunner): Promise<ListVendorsAnswer> {

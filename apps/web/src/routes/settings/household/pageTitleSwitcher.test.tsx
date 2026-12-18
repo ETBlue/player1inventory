@@ -68,6 +68,8 @@ const PAGES = [
   ['/settings/household/vendors', 'Vendors'],
   ['/settings/household/recipes', 'Recipes'],
   ['/settings/household/tags', 'Tags'],
+  ['/settings/household/nutrients', 'Nutrients'],
+  ['/settings/household/effects', 'Effects'],
   ['/settings/household/names', 'Missing names'],
 ] as const
 

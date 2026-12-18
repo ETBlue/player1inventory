@@ -536,6 +536,123 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
+// Settings > Nutrients and Settings > Effects (catalog templates plan PR
+// N3, design 10.9), at phone width, light and dark: the two lists, one
+// nutrient page (built in, with its limits), and the Nutrients tab of one
+// effect (the link list under the caution line). Each scan waits for a row
+// of the page first, so it never scans the loading state.
+const REFERENCE_PAGES = [
+  { path: '/settings/household/nutrients', ready: 'Calcium', open: false },
+  {
+    path: '/settings/household/nutrients/b:calcium',
+    ready: 'Make a household version',
+    open: false,
+  },
+  // The same page with every source list open (owner review of #664, round 2)
+  {
+    path: '/settings/household/nutrients/b:calcium',
+    ready: 'Make a household version',
+    open: true,
+  },
+  {
+    path: '/settings/household/effects',
+    ready: 'Inflammatory markers',
+    open: false,
+  },
+  {
+    path: '/settings/household/effects/b:inflammation/nutrients',
+    ready: 'Nutrients that lower it',
+    open: false,
+  },
+  {
+    path: '/settings/household/effects/b:inflammation/nutrients',
+    ready: 'Nutrients that lower it',
+    open: true,
+  },
+] as const
+for (const theme of ['light', 'dark'] as const) {
+  for (const { path, ready, open } of REFERENCE_PAGES) {
+    const state = open ? ', sources open' : ''
+    test(`user can view ${path} without accessibility violations (${theme}${state})`, async ({
+      page,
+    }) => {
+      await page.addInitScript((dark) => {
+        localStorage.setItem('e2e-skip-onboarding', 'true')
+        if (dark) localStorage.setItem('theme-preference', 'dark')
+      }, theme === 'dark')
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(path)
+      await expect(page.getByText(ready, { exact: true }).first()).toBeVisible()
+      if (open) {
+        // Open every folded source list ("3 sources", SourceList.tsx)
+        const folded = page.locator(
+          'button[aria-expanded="false"][aria-controls]',
+          { hasText: /^\d+ sources?$/ },
+        )
+        await expect(folded.first()).toBeVisible()
+        const count = await folded.count()
+        for (let i = 0; i < count; i++) await folded.first().click()
+        await expect(folded).toHaveCount(0)
+        await expect(page.locator('[data-source-list] a').first()).toBeVisible()
+      }
+
+      await injectAxe(page)
+      await checkA11y(page, undefined, AXE_OPTIONS)
+    })
+  }
+}
+
+// The item Info tab with its Nutrients section open, and Add from template
+// with "Add nutrients" (owner change of 2026-12-17), at phone width, light
+// and dark. "Brown Rice" matches the template row with fibre and protein.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can view template nutrients without accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    await page.addInitScript((dark) => {
+      localStorage.setItem('e2e-skip-onboarding', 'true')
+      if (dark) localStorage.setItem('theme-preference', 'dark')
+    }, theme === 'dark')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await seedLocalFixture(page, {
+      locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+      vendors: [],
+      tagTypes: [],
+      tags: [],
+      items: [{ id: 'item-brown-rice', name: 'Brown Rice' }],
+      stocks: [{ itemId: 'item-brown-rice', location: 'HOME' }],
+      shelves: [],
+      recipes: [],
+    })
+
+    // Add from template, with "Add nutrients"
+    await page.goto('/settings/household/template')
+    const section = page.getByRole('region', {
+      name: 'Nutrients for items you have',
+    })
+    await expect(section.getByText('Brown Rice')).toBeVisible()
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    // The item Info tab, the section and every source list open
+    await section.getByRole('button', { name: 'Add nutrients' }).click()
+    await expect(section).toHaveCount(0)
+    await page.goto('/items/item-brown-rice')
+    await page.getByRole('button', { name: 'Nutrients (2)' }).click()
+    const folded = page.locator(
+      'button[aria-expanded="false"][aria-controls]',
+      { hasText: /^\d+ sources?$/ },
+    )
+    await expect(folded.first()).toBeVisible()
+    const count = await folded.count()
+    for (let i = 0; i < count; i++) await folded.first().click()
+    await expect(folded).toHaveCount(0)
+    await expect(page.getByText('Blood Lipids')).toBeVisible()
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+}
+
 // Settings > Recipes list (/settings/household/recipes)
 test('user can view settings recipes list without accessibility violations', async ({
   page,
@@ -2869,7 +2986,13 @@ test.describe('links field a11y', () => {
           exact: true,
         }),
       ).toHaveValue('Taiwan site')
-      await expect(page.getByText('Coupons', { exact: true })).toBeVisible()
+      // The Other link's title is the link (owner review of #664, round 2)
+      await expect(
+        page.getByRole('link', {
+          name: 'Coupons (opens in a new tab)',
+          exact: true,
+        }),
+      ).toBeVisible()
 
       // Then there should be no violations
       await injectAxe(page)

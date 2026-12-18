@@ -286,6 +286,14 @@ describe('setCartDescription: what is written', () => {
     expect(storedRow()?.links).toEqual(STORED_LINKS)
   })
 
+  it('user can keep a map link on a cart (the place of the branch)', async () => {
+    const map = { url: 'https://maps.app.goo.gl/abc', kind: 'map' }
+    const res = await run({ l: LOC_HOME, v: 'ven_1', links: [map] }, ORG)
+
+    expect(res.errors).toBeUndefined()
+    expect(storedRow()?.links).toEqual([map])
+  })
+
   it('user can set links with a kind and a title', async () => {
     const res = await run(
       { l: LOC_HOME, v: 'ven_1', links: [{ url: 'https://example.com/shop', kind: 'online-shop', title: 'Shop' }] },

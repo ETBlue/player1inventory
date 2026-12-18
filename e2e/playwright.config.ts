@@ -157,6 +157,7 @@ const CLOUD_SPECS = [
   '**/tests/shelves.spec.ts',
   '**/settings/shelves.spec.ts',
   '**/settings-global-pages.spec.ts',
+  '**/tests/nutrients.spec.ts',
   '**/item-stock-input.spec.ts',
   '**/item-stock-pager.spec.ts',
   '**/cleanup-endpoint.spec.ts',
@@ -237,6 +238,9 @@ const CLOUD_SPECS = [
   // Name suggestions through /mcp and their review on real SQL, catalog
   // templates plan PR M1 (2026-12-11). Cloud only, no browser.
   '**/mcp-suggestions-api.spec.ts',
+  // Link suggestions through /mcp and their review on real SQL, vendor links
+  // plan PR V1b (2026-12-17). Cloud only, no browser.
+  '**/mcp-link-suggestions-api.spec.ts',
   // The review of AI name suggestions on the Missing names page, catalog
   // templates plan PR M2 (2026-12-13). Cloud only: local mode has no
   // stored suggestions.
@@ -389,6 +393,7 @@ export default defineConfig({
         '**/access-tokens-api.spec.ts',
         '**/mcp-shopping-api.spec.ts',
         '**/mcp-suggestions-api.spec.ts',
+        '**/mcp-link-suggestions-api.spec.ts',
         '**/mcp-suggestions.spec.ts',
         '**/account-tokens.spec.ts',
         '**/client-too-old.spec.ts',

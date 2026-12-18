@@ -50,6 +50,19 @@ export const LongDescription: Story = {
   },
 }
 
+// The Settings Notes tab: the same long text, never folded, no Show more.
+export const NotFolded: Story = {
+  args: {
+    kind: 'vendor',
+    fold: false,
+    about: {
+      placeName: 'Costco at Cabin',
+      description:
+        'The Neihu branch, 1 Main Street.\nPark on level B2, near the lift.\nThe bakery is at the back, on the left.\nCheck out at the self-service tills: they are faster.',
+    },
+  },
+}
+
 // Nothing written: nothing shows.
 export const Empty: Story = {
   args: { kind: 'vendor', about: { placeName: 'Costco' } },

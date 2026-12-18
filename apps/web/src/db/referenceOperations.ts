@@ -503,6 +503,36 @@ function amountRefusal(message: string, field: string): ReferenceWriteError {
   return new ReferenceWriteError('NUTRIENT_AMOUNT_INVALID', message, field)
 }
 
+/** One stored row from its write input; a bad unit, basis or amount is refused. */
+function itemNutrientRowOf(
+  itemId: string,
+  n: ItemNutrientWriteInput,
+  ref: ReferenceRef,
+): ItemNutrientRow {
+  if (n.unit != null && !(AMOUNT_UNITS as readonly string[]).includes(n.unit)) {
+    throw amountRefusal('The unit must be g, mg or µg.', 'unit')
+  }
+  if (
+    n.basis != null &&
+    !(AMOUNT_BASES as readonly string[]).includes(n.basis)
+  ) {
+    throw amountRefusal('The basis must be 100g or 100mL.', 'basis')
+  }
+  if (n.amount != null && !(Number.isFinite(n.amount) && n.amount >= 0)) {
+    throw amountRefusal('The amount must be 0 or more.', 'amount')
+  }
+  return {
+    id: crypto.randomUUID(),
+    itemId,
+    nutrientRef: refOf(ref),
+    level: n.level ?? 'contains',
+    ...(n.amount != null ? { amount: n.amount } : {}),
+    ...(n.unit != null ? { unit: n.unit as ItemNutrientRow['unit'] } : {}),
+    ...(n.basis != null ? { basis: n.basis as ItemNutrientRow['basis'] } : {}),
+    links: linksForLocalWrite(n.links ?? [], 'itemNutrient'),
+  }
+}
+
 /**
  * Replace the item's whole list, `declined` rows included. At most 100
  * nutrients; a nutrient in the list twice, a bad unit, basis or amount, or
@@ -532,35 +562,9 @@ export async function setItemNutrients(
     }
     seen.add(text)
   }
-  const rows: ItemNutrientRow[] = nutrients.map((n, i) => {
-    if (
-      n.unit != null &&
-      !(AMOUNT_UNITS as readonly string[]).includes(n.unit)
-    ) {
-      throw amountRefusal('The unit must be g, mg or µg.', 'unit')
-    }
-    if (
-      n.basis != null &&
-      !(AMOUNT_BASES as readonly string[]).includes(n.basis)
-    ) {
-      throw amountRefusal('The basis must be 100g or 100mL.', 'basis')
-    }
-    if (n.amount != null && !(Number.isFinite(n.amount) && n.amount >= 0)) {
-      throw amountRefusal('The amount must be 0 or more.', 'amount')
-    }
-    return {
-      id: crypto.randomUUID(),
-      itemId,
-      nutrientRef: refOf(refs[i] as ReferenceRef),
-      level: n.level ?? 'contains',
-      ...(n.amount != null ? { amount: n.amount } : {}),
-      ...(n.unit != null ? { unit: n.unit as ItemNutrientRow['unit'] } : {}),
-      ...(n.basis != null
-        ? { basis: n.basis as ItemNutrientRow['basis'] }
-        : {}),
-      links: linksForLocalWrite(n.links ?? [], 'itemNutrient'),
-    }
-  })
+  const rows = nutrients.map((n, i) =>
+    itemNutrientRowOf(itemId, n, refs[i] as ReferenceRef),
+  )
   await db.transaction(
     'rw',
     [db.itemNutrients, db.items, db.nutrients],
@@ -570,6 +574,42 @@ export async function setItemNutrients(
       // The whole list is replaced: a row not in the new list goes.
       await db.itemNutrients.where('itemId').equals(itemId).delete()
       await db.itemNutrients.bulkAdd(rows)
+    },
+  )
+}
+
+/**
+ * Replace the whole nutrient list of several items in ONE `rw` transaction:
+ * each listed item's stored rows go, its new rows come. The template writes
+ * item nutrients this way (owner change 2026-12-17, `lib/templateNutrients.ts`).
+ */
+export async function replaceItemNutrients(
+  entries: readonly {
+    itemId: string
+    rows: readonly ItemNutrientWriteInput[]
+  }[],
+): Promise<void> {
+  if (entries.length === 0) return
+  const built = entries.map(({ itemId, rows }) =>
+    rows.map((row) => {
+      const ref = refOrThrow(row.nutrientRef, 'nutrientRef')
+      return { ref, row: itemNutrientRowOf(itemId, row, ref) }
+    }),
+  )
+  await db.transaction(
+    'rw',
+    [db.itemNutrients, db.items, db.nutrients],
+    async () => {
+      for (const [i, entry] of entries.entries()) {
+        if (!(await db.items.get(entry.itemId))) {
+          throw new Error('Item not found')
+        }
+        await db.itemNutrients.where('itemId').equals(entry.itemId).delete()
+        for (const { ref, row } of built[i] ?? []) {
+          await checkRefExists('nutrient', ref)
+          await db.itemNutrients.add(row)
+        }
+      }
     },
   )
 }

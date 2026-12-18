@@ -829,7 +829,10 @@
         "nutrientsConverted": "{{actor}} 把標籤轉成了成分",
         "namesFilled_one": "{{actor}} 補上了 1 個缺少的名稱",
         "namesFilled_other": "{{actor}} 補上了 {{count}} 個缺少的名稱",
-        "namesFilledNoCount": "{{actor}} 補上了缺少的名稱"
+        "namesFilledNoCount": "{{actor}} 補上了缺少的名稱",
+        "linksAdded_one": "{{actor}} 加入了 1 個建議的商店連結",
+        "linksAdded_other": "{{actor}} 加入了 {{count}} 個建議的商店連結",
+        "linksAddedNoCount": "{{actor}} 加入了建議的商店連結"
       },
       "danger": {
         "title": "危險區域",
@@ -1327,6 +1330,46 @@
           "cartItems": "購物車內的商品"
         }
       }
+    },
+    "nutrients": {
+      "label": "成分",
+      "description": "內建成分的標準與資料來源，以及自訂成分",
+      "newButton": "新增成分",
+      "searchLabel": "搜尋成分",
+      "noMatch": "沒有符合的成分",
+      "notFound": "找不到成分",
+      "tabsLabel": "成分頁面",
+      "tabs": {
+        "info": "基本資訊",
+        "effects": "功效"
+      },
+      "effectCount_one": "{{count}} 項功效",
+      "effectCount_other": "{{count}} 項功效",
+      "noEffects": "這個成分沒有連結任何功效",
+      "deleteTitle": "刪除成分？",
+      "deleteBody": "將刪除「{{name}}」，它與功效和品項的連結也會一併刪除。它的子成分會移到最上層。"
+    },
+    "effects": {
+      "label": "功效",
+      "description": "所附資料來源對成分的報告內容",
+      "newButton": "新增功效",
+      "searchLabel": "搜尋功效",
+      "noMatch": "沒有符合的功效",
+      "notFound": "找不到功效",
+      "tabsLabel": "功效頁面",
+      "tabs": {
+        "info": "基本資訊",
+        "nutrients": "成分"
+      },
+      "lowersCount_one": "{{count}} 種成分會降低",
+      "lowersCount_other": "{{count}} 種成分會降低",
+      "raisesCount_one": "{{count}} 種成分會提高",
+      "raisesCount_other": "{{count}} 種成分會提高",
+      "lowersHeading": "會降低的成分",
+      "raisesHeading": "會提高的成分",
+      "noneLinked": "無",
+      "deleteTitle": "刪除功效？",
+      "deleteBody": "將刪除「{{name}}」，它與成分的連結也會一併刪除。"
     }
   },
   "missingNames": {
@@ -1518,7 +1561,17 @@
       "household": "家用品",
       "ready-meal": "即食餐點",
       "bread": "麵包"
-    }
+    },
+    "nutrients": {
+      "heading": "現有品項的營養素",
+      "hint_one": "模版有你現有 {{count}} 個品項的營養素：",
+      "hint_other": "模版有你現有 {{count}} 個品項的營養素：",
+      "add": "加入營養素",
+      "added_one": "已為 {{count}} 個品項加入營養素。",
+      "added_other": "已為 {{count}} 個品項加入營養素。",
+      "failed": "營養素沒有儲存，請再試一次。"
+    },
+    "nutrientsFailed": "品項已加入，但營養素沒有儲存。請到「從模版加入」按「加入營養素」再試一次。"
   },
   "locationSwitcher": {
     "triggerLabel": "切換據點（目前：{{name}}）",
@@ -1660,7 +1713,17 @@
       "list": "設定頁面"
     },
     "empty": "沒有符合的項目",
-    "current": "（目前）"
+    "current": "（目前）",
+    "nutrient": {
+      "hint": "切換到其他成分",
+      "search": "搜尋成分",
+      "list": "成分"
+    },
+    "effect": {
+      "hint": "切換到其他功效",
+      "search": "搜尋功效",
+      "list": "功效"
+    }
   },
   "notes": {
     "button": "便條",
@@ -1729,6 +1792,7 @@
       "website": "官網",
       "online-shop": "線上購物",
       "store-list": "門市據點",
+      "map": "地圖",
       "other": "其他網站",
       "custom": "自訂"
     },
@@ -1746,5 +1810,75 @@
     "other": "其他連結",
     "otherHint": "這個版本的 App 不認得這些連結的類型，會原樣保留。",
     "removeOther": "移除 {{name}} 的連結"
+  },
+  "nutrients": {
+    "origin": {
+      "builtIn": "內建",
+      "household": "家庭版本",
+      "own": "自訂"
+    },
+    "builtInChanged": "內建資料已更新"
+  },
+  "effects": {
+    "caution": "功效為所附資料來源的報告內容，研究結果不一定適用於每個人。這不是醫療建議，個人健康問題請詢問醫師或營養師。",
+    "direction": {
+      "lowers": "降低",
+      "raises": "提高"
+    },
+    "evidence": {
+      "authorised": "主管機關核准",
+      "review": "系統性回顧",
+      "mixed": "證據不一致或有限",
+      "household": "家庭自行新增"
+    }
+  },
+  "reference": {
+    "builtInHint": "這是 App 內建的資料，附有資料來源。若要採用其他來源，請建立家庭版本。你隨時可以還原成內建資料。",
+    "makeVersion": "建立家庭版本",
+    "makingHint": "修改欄位後按儲存。這個版本只有你的家庭使用。",
+    "compareHeading": "內建資料與家庭版本",
+    "builtInNow": "目前的內建資料",
+    "yourVersion": "你的家庭版本",
+    "differs": "不同",
+    "fields": {
+      "names": "名稱",
+      "description": "說明",
+      "links": "資料來源",
+      "limits": "標準"
+    },
+    "noSource": "沒有資料來源",
+    "sourceCount_one": "{{count}} 個來源",
+    "sourceCount_other": "{{count}} 個來源",
+    "changedBody": "你的家庭建立版本之後，內建資料已更新。目前不同的欄位：{{fields}}。",
+    "keep": "保留家庭版本",
+    "useBuiltIn": "改用內建資料",
+    "restore": "還原成內建資料",
+    "restoreTitle": "還原成內建資料？",
+    "restoreBody": "你的家庭版本會被刪除。品項的成分不變，並立即改用內建資料。",
+    "parent": "屬於",
+    "limitContains": "「含有」標準",
+    "limitHigh": "「高」標準",
+    "noLimit": "無",
+    "proposal": "建議值：沒有法規規定這個標準",
+    "per100g": "每 100 公克 {{value}} {{unit}}",
+    "per100mL": "每 100 毫升 {{value}} {{unit}}",
+    "per100kcal": "每 100 大卡 {{value}} {{unit}}",
+    "standardIds": "標準代碼",
+    "retired": "App 已不再列出這項：{{reason}}",
+    "hiddenLink": "你的家庭已隱藏",
+    "retiredLink": "已不再列出",
+    "infoods": "INFOODS：{{ids}}",
+    "fdc": "FoodData Central：{{ids}}"
+  },
+  "itemNutrients": {
+    "heading": "營養素",
+    "toggle": "營養素（{{count}}）",
+    "fromTemplate": "數值來自模版，以販售狀態每 100 公克或 100 毫升計。App 的模版更新時，數值也會跟著更新。",
+    "effectsHeading": "功效（推算）",
+    "effectsEmpty": "這些營養素沒有連結的功效。",
+    "level": {
+      "contains": "含有",
+      "high": "高含量"
+    }
   }
 }

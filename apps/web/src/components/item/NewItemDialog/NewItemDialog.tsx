@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Check, Plus } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { StockSettingsFields } from '@/components/item/StockSettingsFields'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
@@ -39,6 +40,7 @@ import {
   useDisplayName,
   useUnitName,
 } from '@/hooks/useDisplayName'
+import { useNutrients, useReplaceItemNutrients } from '@/hooks/useNutrients'
 import { usePermissions } from '@/hooks/usePermissions'
 import {
   type ConsumeValue,
@@ -65,6 +67,7 @@ import {
 } from '@/lib/nameField'
 import { pressOnEnter } from '@/lib/submitShortcut'
 import { useTemplate } from '@/lib/templateLoader'
+import { nutrientLimitsOf, templateNutrientRows } from '@/lib/templateNutrients'
 import {
   suggest,
   suggestionText,
@@ -213,6 +216,13 @@ export function NewItemDialog({
   // a pick: then the field has no fold and the typed text is the name (D3).
   const [names, setNames] = useState<LocalizedNames>({})
   const [picked, setPicked] = useState(false)
+  // The picked template item: Create adds its nutrients with the item, as a
+  // whole (owner change 2026-12-17, `lib/templateNutrients.ts`)
+  const [pickedTemplate, setPickedTemplate] = useState<
+    TemplateSuggestion<'item'>['template'] | undefined
+  >()
+  const nutrients = useNutrients()
+  const { replaceItemNutrients } = useReplaceItemNutrients()
   // The name fold, opened by a pick (B6, T12)
   const [nameFoldOpen, setNameFoldOpen] = useState(false)
 
@@ -407,6 +417,7 @@ export function NewItemDialog({
       setNameFoldOpen(true)
     }
     setPicked(true)
+    setPickedTemplate(entry.template)
     setNames(fill.names)
     setName(nameFieldText(fill.names, language))
     // A pick only ADDS tags: its own keys turn on, and every tag that is on
@@ -663,6 +674,7 @@ export function NewItemDialog({
     setName(initialName)
     setNames({})
     setPicked(false)
+    setPickedTemplate(undefined)
     setNameFoldOpen(false)
     setConsumable(true)
     setPackageUnitNames({})
@@ -785,6 +797,23 @@ export function NewItemDialog({
       return
     }
     if (!item) return
+    // The picked template item's nutrients. A failure keeps the item; the
+    // item then shows under "Add nutrients" in "Add from template"
+    const nutrientRows = templateNutrientRows(
+      pickedTemplate,
+      nutrientLimitsOf(nutrients.data),
+    )
+    if (nutrientRows.length > 0) {
+      await replaceItemNutrients([
+        {
+          itemId: (item as PantryItem).id,
+          rows: nutrientRows,
+          dropsRows: false,
+        },
+      ]).catch(() => {
+        toast.error(t('addFromTemplate.nutrientsFailed'))
+      })
+    }
     handleClose()
     if (onSuccess) {
       onSuccess(item as PantryItem)

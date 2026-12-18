@@ -254,6 +254,15 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   deleteNameSuggestions: { kinds: ['CATALOG'] },
   rejectNameProposals: { kinds: ['CATALOG'] },
   restoreNameProposals: { kinds: ['CATALOG'] },
+
+  // ── Link suggestions (vendor links plan PR V1b, design 4.4) ──
+  // Household-level CATALOG, after the commit; nothing when nothing changed.
+  // Tested in link-suggestions.resolver.test.ts. The MCP writer
+  // `suggest_links` is not a Mutation field; linkSuggestions.test.ts checks it.
+  acceptLinkSuggestions: { kinds: ['CATALOG'] },
+  rejectLinkSuggestions: { kinds: ['CATALOG'] },
+  restoreLinkSuggestions: { kinds: ['CATALOG'] },
+  deleteLinkSuggestions: { kinds: ['CATALOG'] },
 }
 
 /**

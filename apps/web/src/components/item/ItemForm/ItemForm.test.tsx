@@ -1598,7 +1598,7 @@ describe('ItemForm — readOnly (households H5 task F.5)', () => {
     expect(document.getElementById('links-1')).toBeNull()
     expect(
       screen.getByRole('link', {
-        name: 'https://www.wikidata.org/wiki/Q36465 (opens in a new tab)',
+        name: 'Wikidata (opens in a new tab)',
       }),
     ).toHaveAttribute('href', 'https://www.wikidata.org/wiki/Q36465')
     // And there is no Save button

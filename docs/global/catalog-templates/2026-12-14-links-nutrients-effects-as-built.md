@@ -15,6 +15,20 @@
   `LINK_KIND_INVALID`); imports pass `forImport: true` and DROP the link instead. A vendor
   link needs a kind. **A `cart` entity** (cart description plan PR 1) uses the vendor kinds
   and also needs a kind: `LINK_KINDS.cart = VENDOR_LINK_KINDS`, `LINK_KIND_REQUIRED.cart = true`.
+  **The `map` kind** (vendor links plan PR V1a, 2026-12-17): `VENDOR_LINK_KINDS` is `website`,
+  `online-shop`, `store-list`, `map`, so the server takes a map link on a vendor and a cart, and
+  refuses it on an item. Labels "Map" / 地圖. `LINK_KINDS_NOT_OFFERED = ['map']` keeps it out of
+  the `LinksField` dropdown until web release W (plan PR V2a deletes the list); a row that
+  already has a map link still lists and shows Map.
+  **Link suggestions** (vendor links plan PR V1b, 2026-12-17; design 4): an AI agent proposes
+  vendor links with the MCP tool `suggest_links` into the `LinkSuggestion` table (one row per
+  vendor and `urlKey`, in every state; `urlKey` is `linkUrlKey(url)` in `@p1i/types`, which
+  also has `isMapUrl` for plan PR V2a). A manager accepts (`acceptLinkSuggestions` appends to
+  the END of the stored list through `linksForWrite`, vendor rows locked, `LINKS_ADDED`
+  activity), rejects, restores or deletes forever. `updateVendor` deletes the PENDING
+  suggestions whose address the save stores. Not in backups (owner decision Q4). Code:
+  `apps/server/src/lib/linkSuggestions.ts`, `resolvers/linkSuggestion.resolver.ts`.
+  Migration `20261221000000_add_link_suggestions`.
   `Cart.links` is written by `setCartDescription` and by the cart imports
   (`forImport: true`: a broken link is dropped). **The item mirror:** `Item.wikidataUrl` stays for old bundles until
   plan PR L3/L4. The item writers use `itemLinksForWrite`, which writes the list and the
@@ -108,3 +122,13 @@
   `bulkCreateNutrientData` / `bulkUpsertNutrientData` after the other rows. A cloud backup
   is rebuilt from the merged reads: a household version gets a new id on each export, and
   `baseRev` is the built-in rev (one less when `builtInChangedSince`).
+- **Item nutrients come from the template** (plan PR N3b, owner change of 2026-12-17). Nobody
+  edits them by hand. A picked template item gets its template nutrients with it
+  (`useRunTemplatePlan`, Add Item); "Add nutrients" in "Add from template" gives them to the
+  household's items with none, in one call; at app start `useTemplateNutrientSync` rewrites the
+  STORED rows of items that follow the template when `TEMPLATE_NUTRIENTS_VERSION` changes, so the
+  MCP tools read the current values. The write is `useReplaceItemNutrients` (cloud: the existing
+  `bulkUpsertNutrientData`; no server change). The item Info tab shows them folded and read only.
+  Rules and the table of writes: `lib/templateNutrients.ts`; what people see: design guide
+  `patterns/nutrients-and-effects.mdx`; differences from the plan: the plan's
+  *As built (PR N3b)*.

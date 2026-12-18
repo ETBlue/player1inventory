@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   checkLinks,
   firstWikidataUrl,
+  isMapUrl,
   LINK_KIND_INVALID,
   LINK_KINDS,
   LINK_TITLE_MAX_LENGTH,
@@ -10,6 +11,7 @@ import {
   LINKS_TOO_MANY,
   linkKindOf,
   linkLabel,
+  linkUrlKey,
 } from '@p1i/types'
 
 // The pure link rules in `packages/types/src/links.ts` (catalog templates
@@ -152,6 +154,16 @@ describe('checkLinks', () => {
     expect(checkLinks(input, { entity: 'cart' })).toEqual({ links: input, problems: [] })
   })
 
+  // The map kind (vendor links design 2026-12-17, section 3): vendors and carts
+  // take it, items do not. The server takes it one release before the web
+  // form offers it.
+  it('takes a map link on a vendor and on a cart, and refuses it on an item', () => {
+    const input = [{ url: 'https://maps.app.goo.gl/abc', kind: 'map' }]
+    expect(checkLinks(input, { entity: 'vendor' })).toEqual({ links: input, problems: [] })
+    expect(checkLinks(input, { entity: 'cart' })).toEqual({ links: input, problems: [] })
+    expect(checkLinks(input, { entity: 'item' }).problems.map((p) => p.reason)).toEqual([LINK_KIND_INVALID])
+  })
+
   it('refuses "future-kind" by default (the server rule)', () => {
     const { links, problems } = checkLinks([{ url: 'https://shop.example.com/', kind: 'future-kind' }], {
       entity: 'vendor',
@@ -264,5 +276,70 @@ describe('firstWikidataUrl', () => {
   it('is null when no link is a Wikidata link', () => {
     expect(firstWikidataUrl([{ url: 'https://fdc.nal.usda.gov/food-details/1' }])).toBeNull()
     expect(firstWikidataUrl([])).toBeNull()
+  })
+})
+
+// Vendor links design 2026-12-17, 4.2 (plan PR V1b, task V1b.1): the compare
+// key of a link suggestion.
+describe('linkUrlKey', () => {
+  it('lower-cases the scheme and the host, and trims', () => {
+    expect(linkUrlKey('  HTTPS://Shop.Example.COM/Path  ')).toBe('https://shop.example.com/Path')
+  })
+
+  it('drops a default port and keeps another port', () => {
+    expect(linkUrlKey('https://shop.example.com:443/a')).toBe('https://shop.example.com/a')
+    expect(linkUrlKey('https://shop.example.com:8443/a')).toBe('https://shop.example.com:8443/a')
+  })
+
+  it('keeps the path, the query and a trailing slash as they are', () => {
+    expect(linkUrlKey('https://shop.example.com/a/')).toBe('https://shop.example.com/a/')
+    expect(linkUrlKey('https://shop.example.com/a')).toBe('https://shop.example.com/a')
+    expect(linkUrlKey('https://shop.example.com/A?q=B')).toBe('https://shop.example.com/A?q=B')
+  })
+
+  it('gives a host with no path a slash, so both forms are one key', () => {
+    expect(linkUrlKey('https://shop.example.com')).toBe(linkUrlKey('https://shop.example.com/'))
+  })
+
+  it('is the trimmed text when it is not a URL', () => {
+    expect(linkUrlKey(' not a url ')).toBe('not a url')
+  })
+})
+
+// Vendor links design 2026-12-17, 3.2 (plan PR V1b, task V1b.1): the hosts the
+// web form reads as a map (used from plan PR V2a).
+describe('isMapUrl', () => {
+  it.each([
+    ['https://maps.app.goo.gl/AbC123', 'Google Maps short link'],
+    ['https://goo.gl/maps/AbC123', 'Google Maps old short link'],
+    ['https://maps.google.com/?q=1', 'maps.google.com'],
+    ['https://maps.google.com.tw/maps?q=1', 'maps.google.com.tw'],
+    ['https://maps.google.co.jp/', 'maps.google.co.jp'],
+    ['https://maps.google.de/', 'maps.google.de'],
+    ['https://www.google.com/maps/place/x', 'www.google.com/maps'],
+    ['https://google.com/maps', 'google.com/maps'],
+    ['https://www.google.com.tw/maps/@25,121,15z', 'www.google.com.tw/maps'],
+    ['https://www.openstreetmap.org/node/1', 'OpenStreetMap'],
+    ['https://openstreetmap.org/#map=1/2/3', 'openstreetmap.org'],
+    ['https://osm.org/go/abc', 'OpenStreetMap short link'],
+    ['https://maps.apple.com/?q=x', 'Apple Maps'],
+    ['https://MAPS.APP.GOO.GL/x', 'any case of the host'],
+  ])('is true for %s (%s)', (url) => {
+    expect(isMapUrl(url)).toBe(true)
+  })
+
+  it.each([
+    ['https://www.google.com/search?q=maps', 'Google search'],
+    ['https://google.com/mapsearch', 'a path that only starts with the letters'],
+    ['https://goo.gl/abc', 'an old short link that is not a map'],
+    ['https://maps.example.com/x', 'another maps host'],
+    ['https://maps.google.example.com/', 'a look-alike Google host'],
+    ['https://google.evil.com/maps', 'google as a sub-domain of another site'],
+    ['https://www.google.example/maps', 'not a Google country domain'],
+    ['https://notopenstreetmap.org/', 'a look-alike OpenStreetMap host'],
+    ['https://apple.com/maps', 'Apple, not Apple Maps'],
+    ['not a url', 'not a URL'],
+  ])('is false for %s (%s)', (url) => {
+    expect(isMapUrl(url)).toBe(false)
   })
 })

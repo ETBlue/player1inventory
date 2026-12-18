@@ -19,7 +19,9 @@ export const HOUSEHOLD = parse(`query McpHousehold { household { id name descrip
 export const LOCATIONS = parse(`query McpLocations { locations { id name description myRole lastVisitedAt } }`)
 
 /** The vendors of the household, with both names and their descriptions. */
-export const VENDORS = parse(`query McpVendors { vendors { id ${NAMES} description } }`)
+// `links` since vendor links plan PR V1b (design 4.6): an agent sees which
+// links a vendor has before it calls `suggest_links`.
+export const VENDORS = parse(`query McpVendors { vendors { id ${NAMES} description links { url kind title } } }`)
 
 /**
  * Every note at one location (notes plan PR 4; design

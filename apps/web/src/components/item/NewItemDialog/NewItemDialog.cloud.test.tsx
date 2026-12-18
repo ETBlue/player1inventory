@@ -117,6 +117,13 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
     // This per-file factory REPLACES the one in `src/test/setup.ts` rather than
     // layering on it, so every Apollo hook the dialog's tree mounts has to be
     // stubbed here or the real hook runs and demands a provider.
+    // The reference reads of the template nutrients (owner change
+    // 2026-12-17): the built-in limits stand in while they load
+    useNutrientsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     useGetLocationsQuery: () => ({
       data: { locations: LOCATIONS },
       loading: false,

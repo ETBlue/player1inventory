@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useRefetchAfterWrite } from '@/apollo/refetchAfterWrite'
 import { db } from '@/db'
 import {
@@ -18,6 +18,7 @@ import {
   getLocalReference,
   keepReferenceOverride,
   removeNutrientEffect,
+  replaceItemNutrients,
   restoreReference,
   setItemNutrients,
   setNutrientEffect,
@@ -26,6 +27,8 @@ import {
   updateNutrient,
 } from '@/db/referenceOperations'
 import {
+  BulkUpsertNutrientDataDocument,
+  type BulkUpsertNutrientDataMutation,
   ConvertTagsToNutrientsDocument,
   type ConvertTagsToNutrientsMutation,
   CreateEffectDocument,
@@ -48,6 +51,7 @@ import {
   SetReferenceOverrideDocument,
   UpdateEffectDocument,
   UpdateNutrientDocument,
+  useAllItemNutrientsQuery,
   useEffectsQuery,
   useItemNutrientsQuery,
   useItemsByEffectQuery,
@@ -77,6 +81,7 @@ import {
   type TagConversionResult,
   type TagConversionRowInput,
 } from '@/lib/referenceWrites'
+import type { ItemNutrientReplace } from '@/lib/templateNutrients'
 import {
   type EffectPick,
   effectGroupsOf,
@@ -97,17 +102,19 @@ import { useDataMode } from './useDataMode'
 // | `useNutrients()` | `Nutrients` | `['reference']`: `getLocalReference` (`effectiveReference` over Dexie) |
 // | `useEffects()` | `Effects` | `['reference']`, the same read |
 // | `useItemNutrients(itemId)` | `ItemNutrients` | `['itemNutrients', itemId]` |
+// | `useAllItemNutrients()` | `AllItemNutrients` | `['allItemNutrients']` |
 // | `useItemsByEffect(picks)` | `ItemsByEffect` | `['itemsByEffect', picks]`: `effectGroupsOf` over every item |
 // | `useReferenceOverride()` | `SetReferenceOverride`, `KeepReferenceOverride`, `RestoreReference` | `setReferenceOverride`, `keepReferenceOverride`, `restoreReference` |
 // | `useOwnReferenceWrites()` | the own row mutations | the own row writers |
 // | `useSetItemNutrients()` | `SetItemNutrients` | `setItemNutrients` |
+// | `useReplaceItemNutrients()` | `BulkUpsertNutrientData` (`itemNutrients` only), `SetItemNutrients` for an item that loses a row | `replaceItemNutrients` |
 // | `useConvertTags()` | `ConvertTagsToNutrients` | `convertTagsToNutrients` |
 //
 // Cloud reads use `cache-and-network` with the usual pair of rules
 // (`hooks/CLAUDE.md`, *Cloud read fetch policy*). The live kind `CATALOG`
-// refetches the four reads (`QUERIES_BY_KIND.CATALOG`).
+// refetches the five reads (`QUERIES_BY_KIND.CATALOG`).
 //
-// After a cloud write the hook reads the four queries again by name
+// After a cloud write the hook reads the five queries again by name
 // (`refetchAfterWrite`); the conversion reads every active query (it also
 // changes tags and items). After a local write it invalidates the keys
 // above (the conversion: every key). A refusal with one of the shared
@@ -119,12 +126,14 @@ const REFERENCE_READS = [
   'Nutrients',
   'Effects',
   'ItemNutrients',
+  'AllItemNutrients',
   'ItemsByEffect',
 ] as const
 
 const LOCAL_REFERENCE_KEYS = [
   ['reference'],
   ['itemNutrients'],
+  ['allItemNutrients'],
   ['itemsByEffect'],
 ] as const
 
@@ -224,6 +233,60 @@ export function useItemNutrients(
   return {
     data: local.data,
     isLoading: !!itemId && local.isPending,
+    isError: local.isError,
+  }
+}
+
+/**
+ * The nutrients of every item, `declined` rows included, by item id. "Add
+ * from template" reads it to find the open suggestions of the household's
+ * items (design 10.3.5).
+ */
+export function useAllItemNutrients(): ReadResult<
+  Map<string, ItemNutrientView[]>
+> {
+  const { mode } = useDataMode()
+  const isCloud = mode === 'cloud'
+  const local = useQuery({
+    queryKey: ['allItemNutrients'],
+    queryFn: async () => {
+      const byItem = new Map<string, ItemNutrientView[]>()
+      for (const row of await getAllItemNutrients()) {
+        const list = byItem.get(row.itemId) ?? []
+        list.push(itemNutrientViewOfRow(row))
+        byItem.set(row.itemId, list)
+      }
+      return byItem
+    },
+    enabled: !isCloud,
+  })
+  const cloud = useAllItemNutrientsQuery({
+    skip: !isCloud,
+    fetchPolicy: 'cache-and-network',
+  })
+  const cloudItems = cloud.data?.items
+  const cloudMap = useMemo(
+    () =>
+      cloudItems
+        ? new Map(
+            cloudItems.map((item) => [
+              item.id,
+              item.nutrients.map(itemNutrientViewOfWire),
+            ]),
+          )
+        : undefined,
+    [cloudItems],
+  )
+  if (isCloud) {
+    return {
+      data: cloudMap,
+      isLoading: cloud.loading && !cloud.data,
+      isError: !!cloud.error && !cloud.data,
+    }
+  }
+  return {
+    data: local.data,
+    isLoading: local.isPending,
     isError: local.isError,
   }
 }
@@ -587,6 +650,75 @@ export function useSetItemNutrients() {
           })
         },
       ),
+    isPending,
+  }
+}
+
+function itemNutrientWire(n: ItemNutrientWriteInput) {
+  return definedKeys({
+    nutrientRef: n.nutrientRef,
+    level: n.level,
+    amount: n.amount,
+    unit: n.unit,
+    basis: n.basis,
+    links: linkInputs(n.links),
+  })
+}
+
+/**
+ * Replace the whole nutrient list of several items (the template's write,
+ * `lib/templateNutrients.ts`). Local: one `rw` transaction. Cloud: ONE
+ * `bulkUpsertNutrientData` call with only `itemNutrients` for the items that
+ * only gain or change rows; an item that also loses a row
+ * (`dropsRows`, only when a new app version removes a template nutrient)
+ * gets its own `setItemNutrients`. A row the server skips rejects the
+ * promise, so the caller can say the write failed.
+ */
+export function useReplaceItemNutrients() {
+  const client = useApolloClient()
+  const { run, isPending } = useReferenceWrite()
+  return {
+    replaceItemNutrients: (
+      entries: readonly ItemNutrientReplace[],
+    ): Promise<void> =>
+      entries.length === 0
+        ? Promise.resolve()
+        : run(
+            () => replaceItemNutrients(entries),
+            async () => {
+              const upserts = entries.filter((e) => !e.dropsRows)
+              const rows = upserts.flatMap((e) =>
+                e.rows.map((n) => ({
+                  itemId: e.itemId,
+                  ...itemNutrientWire(n),
+                })),
+              )
+              if (rows.length > 0) {
+                const answer =
+                  await client.mutate<BulkUpsertNutrientDataMutation>({
+                    mutation: BulkUpsertNutrientDataDocument,
+                    variables: {
+                      input: { itemNutrients: rows as never },
+                    },
+                  })
+                const skipped = answer.data?.bulkUpsertNutrientData.skipped ?? 0
+                if (skipped > 0) {
+                  throw new Error(
+                    `${skipped} item nutrient rows were not written`,
+                  )
+                }
+              }
+              for (const entry of entries.filter((e) => e.dropsRows)) {
+                await client.mutate({
+                  mutation: SetItemNutrientsDocument,
+                  variables: {
+                    itemId: entry.itemId,
+                    nutrients: entry.rows.map(itemNutrientWire) as never,
+                  },
+                })
+              }
+            },
+          ),
     isPending,
   }
 }

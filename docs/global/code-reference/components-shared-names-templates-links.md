@@ -107,7 +107,7 @@ functions in `lib/linkField.ts` (`linkRowError`, `linksHaveError`, `isOtherLink`
 | row labels | `RowLabel`, `w-10`, a real `<label htmlFor>`: the visible word (`links.rowTitle`, `links.rowUrl`) is `aria-hidden`, a `sr-only` text gives the full name (`links.titleOf`, `links.urlOf`). The title's error and counter line starts under the controls (`pl-12`) |
 | edit row 1 ("Title") | the kind dropdown (`data-link-kind`), the title input of a Custom link, and **Remove link {n}** on the right: `destructive-ghost`, `Trash2` (design guide *Components › Button*, *Delete or close*; it was `X`) |
 | edit row 2 ("URL") | the address (`textbox` "URL of link {n}", `type="url"`, placeholder `https://`), and on the right the Open icon link (`links.open`; `Button asChild`; the name is the title of a Custom link, else `linkLabel`: the source for an item, the host for a vendor). An empty slot is `h-8 w-8` |
-| the kind dropdown | (since plan PR L2d for items; since L2b for vendors) a `components/ui/select` combobox named "Kind of link {n}", `w-auto min-w-28 gap-2`. Options: `LINK_KINDS[entity]`, then **Custom** (`links.kinds.custom`, 自訂). Item: the source names (`linkLabel({ url: '', kind })`, a proper name in every language) and "Other site" (`links.kinds.other`, 其他網站). Vendor: Website, Online shop, Store list; a new row starts as Website. The value is `linkKindChoice(link, entity)`: Custom when the link has a title; else the stored kind; else, for an item, the kind read from the host; else `''`, which shows the placeholder "New link" (`links.newLink`, 新連結). A pick goes through `withLinkKind`: Custom keeps the stored kind and sets `title: ''`; any kind removes the title; an item pick equal to the host kind stores NO kind, so the link keeps following its address. Tests pick with a click on the combobox, then on the `option` |
+| the kind dropdown | (since plan PR L2d for items; since L2b for vendors) a `components/ui/select` combobox named "Kind of link {n}", `w-auto min-w-28 gap-2`. Options: `LINK_KINDS[entity]`, then **Custom** (`links.kinds.custom`, 自訂). Item: the source names (`linkLabel({ url: '', kind })`, a proper name in every language) and "Other site" (`links.kinds.other`, 其他網站). Vendor: Website, Online shop, Store list; a new row starts as Website. `map` (Map, 地圖) is a vendor kind too, but the dropdown leaves out every kind in `LINK_KINDS_NOT_OFFERED` unless it is the row's own kind (vendor links plan PR V1a; V2a removes the list). The value is `linkKindChoice(link, entity)`: Custom when the link has a title; else the stored kind; else, for an item, the kind read from the host; else `''`, which shows the placeholder "New link" (`links.newLink`, 新連結). A pick goes through `withLinkKind`: Custom keeps the stored kind and sets `title: ''`; any kind removes the title; an item pick equal to the host kind stores NO kind, so the link keeps following its address. Tests pick with a click on the combobox, then on the `option` |
 | Custom (plan PR L2d) | a link with a title (`isCustomLink`); nothing named "custom" is stored. Picking Custom shows a one-line `textbox` "Custom title of link {n}" (`links.customTitleOf`, placeholder `links.titlePlaceholder`, "Type a title" / 輸入標題) in row 1, after the dropdown, and moves the focus to it (`SelectContent`'s `onCloseAutoFocus`). Blank: `links.error.titleMissing`; the counter is `links.titleCount` (`aria-live="polite"`); over 100 `links.error.titleTooLong`. The Open icon link is named by the title ("Open Whole milk, per 100 g in a new tab"; white space folded to one space). A stored known kind WITH a title (L1b, L2c) shows as Custom and keeps its kind on a save that does not touch it |
 | Other links | a link whose kind this app does not know (`isOtherLink`; a vendor link with no kind too) is not an editable row. The address is a `LinkAddress`. Its place in the list is kept on save |
 | title length | `linkTitleLength` (cleaned, code points); a stored line break stays until the person edits the field (an `<input>` shows none) |
@@ -123,14 +123,21 @@ Enter in an address submits the form around it. Used by `ItemForm` (the Info sec
 `docs/global/notes/2026-12-12-notes-descriptions-everywhere-design.md`, P3) — a short
 read-only list of links. Props: `links`, `name` (names the list: `notes.about.linksOf`,
 "Links of {name}"), `entity?` (`vendor`, the default: the label is the vendor kind;
-`item`: the source), `className?`. A `<ul>`; each `<li>` is the custom title (else the kind,
-else "Other site" for a kind this app does not know) and the address. Nothing for an empty
-list. The same file exports **`LinkAddress`** (it was a private function of `LinksField`
-until PR B): an `https://` address is an `<a target="_blank" rel="noopener noreferrer">`
-with an `ExternalLink` icon and a `sr-only` "(opens in a new tab)"; anything else is plain
-text. `LinksField` (read only and its Other links) and `LinkList` both use it, so a link
-opens the same way everywhere. Used by `NoteAbout`. Stories `VendorLinks`,
-`OtherAndPlainText`, `LongAddress`; tests `LinkList.test.tsx`.
+`item`: the source), `builtInTitles?` (the nutrient and effect pages: a link with no title
+shows what the built-in source is about, `sourceLinkInfo(url).title[language]`; the nutrient and effect pages use it through `SourceList`, which folds the list behind a "3 sources" button),
+`className?`. A `<ul>`; each `<li>` is the custom title (else the built-in title, else the
+kind, else "Other site" for a kind this app does not know), then the address. Nothing for an
+empty list. The same file exports **`LinkAddress`** (it was a private function of `LinksField`
+until PR B). Props `url`, `title?`. Since the owner review of PR #664 (round 2) the TITLE is
+the link text (a line break as a space; the address only when there is no title): an
+`https://` address is an `<a target="_blank" rel="noopener noreferrer">` with an
+`ExternalLink` icon and a `sr-only` "(opens in a new tab)", so its name is "{title} (opens in
+a new tab)". The address is never shown as text there. Under it a small `data-link-source`
+line: the built-in source's page title (`sourceLinkInfo`), else `linkLabel({ url })` (the
+source name or the host), left out when it equals the title. Anything that is not `https://`
+is plain text: the title, then the address. `LinksField` (read only and its Other links),
+`LinkList` and `SourceList` use it, so a link opens the same way everywhere. Used by `NoteAbout`. Stories `VendorLinks`,
+`OtherAndPlainText`, `LongAddress`, `BuiltInSources`; tests `LinkList.test.tsx`.
 
 **`DescriptionLine`** (`src/components/shared/DescriptionLine/`, notes plan PR 6, D7) — the muted
 second line of a Settings list row (look: design guide `patterns/forms.mdx`, *A description field*,

@@ -1,8 +1,8 @@
 # Plan: a description and links on each cart
 
-Date: 2026-12-14. Status: 🔄 PR 1 (server) #651 deployed in release #654 (merge `a954b0267`, 2026-12-14), and Railway
+Date: 2026-12-14. Status: ✅ Deployed. PR 1 (server) #651 deployed in release #654 (merge `a954b0267`, 2026-12-14), and Railway
 shows it as active, so PRs 2 and 3 may be released when they are ready. PR 2 (web data) #656 is MERGED (`a176c80ac`,
-2026-12-15). PR 3 (web UI) is built and waits for review (2026-12-15). The owner answered Q1–Q5 on 2026-12-14, all as proposed
+2026-12-15). PR 3 (web UI) #657 is MERGED (`170fa56a2`, 2026-12-15). PRs 2 and 3 were deployed in release #661 (merge `82bccae30`, 2026-12-15). The owner answered Q1–Q5 on 2026-12-14, all as proposed
 (design, section 8), so the tasks below stand as written.
 Design: [`2026-12-14-cart-description-design.md`](2026-12-14-cart-description-design.md).
 Brainstorming log: [`2026-12-14-brainstorming-cart-description.md`](2026-12-14-brainstorming-cart-description.md).

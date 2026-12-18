@@ -184,6 +184,10 @@ export function alreadyMember(): GraphQLError {
  * proposal (`NameProposalRejection`, plan PR M1b): it has the same eight
  * target columns and the same CHECK, so it never exists without a catalog
  * row. Pinned there too ("a rejected template proposal is left out").
+ * A link suggestion (`LinkSuggestion`, vendor links plan PR V1b, design 4.3)
+ * is left out for the same reason: it always belongs to a vendor, and the
+ * vendor already makes the household non-empty. Pinned there too ("a link
+ * suggestion is left out").
  */
 export function emptyHouseholdWhere(
   userId: string,

@@ -1083,10 +1083,14 @@ test('user can export and re-import cloud nutrients and effects', async ({
   const gql = makeGql(request)
 
   // Given an item, a household version, an own nutrient with an own link,
-  // and two item nutrients
+  // and two item nutrients.
+  // The item's name must match NO template item. At app start
+  // `useTemplateNutrientSync` (plan PR N3b) gives an item whose rows have an
+  // amount the rows of its template item. The template's "Salmon" has no
+  // nutrients, so with that name the sync removed both rows before the export.
   const item = await gql<{ createItem: { id: string } }>(
     `mutation ($input: CreateItemInput!) { createItem(input: $input) { id } }`,
-    { input: { name: 'Salmon' } },
+    { input: { name: 'Smoked Fish Spread' } },
   )
   const itemId = item.createItem.id
   await gql(
