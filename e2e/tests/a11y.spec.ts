@@ -877,6 +877,7 @@ test('user can view the remove-from-location confirm of the Items tab without ac
   await expect(page.getByRole('alertdialog')).toContainText('Rice')
 
   // Then the dialog has no violations
+  await injectAxe(page)
   await checkDialogA11y(page, '[role="alertdialog"]')
 })
 
