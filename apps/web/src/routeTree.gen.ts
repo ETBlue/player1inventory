@@ -31,6 +31,7 @@ import { Route as SettingsHouseholdNutrientsRouteImport } from './routes/setting
 import { Route as SettingsHouseholdNamesRouteImport } from './routes/settings/household/names'
 import { Route as SettingsHouseholdMembersRouteImport } from './routes/settings/household/members'
 import { Route as SettingsHouseholdLocationsRouteImport } from './routes/settings/household/locations'
+import { Route as SettingsHouseholdLinkSuggestionsRouteImport } from './routes/settings/household/link-suggestions'
 import { Route as SettingsHouseholdEffectsRouteImport } from './routes/settings/household/effects'
 import { Route as SettingsHouseholdActivityRouteImport } from './routes/settings/household/activity'
 import { Route as ItemsIdVendorsRouteImport } from './routes/items/$id/vendors'
@@ -186,6 +187,12 @@ const SettingsHouseholdLocationsRoute =
   SettingsHouseholdLocationsRouteImport.update({
     id: '/settings/household/locations',
     path: '/settings/household/locations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SettingsHouseholdLinkSuggestionsRoute =
+  SettingsHouseholdLinkSuggestionsRouteImport.update({
+    id: '/settings/household/link-suggestions',
+    path: '/settings/household/link-suggestions',
     getParentRoute: () => rootRouteImport,
   } as any)
 const SettingsHouseholdEffectsRoute =
@@ -434,6 +441,7 @@ export interface FileRoutesByFullPath {
   '/items/$id/vendors': typeof ItemsIdVendorsRoute
   '/settings/household/activity': typeof SettingsHouseholdActivityRoute
   '/settings/household/effects': typeof SettingsHouseholdEffectsRouteWithChildren
+  '/settings/household/link-suggestions': typeof SettingsHouseholdLinkSuggestionsRoute
   '/settings/household/locations': typeof SettingsHouseholdLocationsRouteWithChildren
   '/settings/household/members': typeof SettingsHouseholdMembersRoute
   '/settings/household/names': typeof SettingsHouseholdNamesRoute
@@ -494,6 +502,7 @@ export interface FileRoutesByTo {
   '/items/$id/tags': typeof ItemsIdTagsRoute
   '/items/$id/vendors': typeof ItemsIdVendorsRoute
   '/settings/household/activity': typeof SettingsHouseholdActivityRoute
+  '/settings/household/link-suggestions': typeof SettingsHouseholdLinkSuggestionsRoute
   '/settings/household/members': typeof SettingsHouseholdMembersRoute
   '/settings/household/names': typeof SettingsHouseholdNamesRoute
   '/settings/household/template': typeof SettingsHouseholdTemplateRoute
@@ -546,6 +555,7 @@ export interface FileRoutesById {
   '/items/$id/vendors': typeof ItemsIdVendorsRoute
   '/settings/household/activity': typeof SettingsHouseholdActivityRoute
   '/settings/household/effects': typeof SettingsHouseholdEffectsRouteWithChildren
+  '/settings/household/link-suggestions': typeof SettingsHouseholdLinkSuggestionsRoute
   '/settings/household/locations': typeof SettingsHouseholdLocationsRouteWithChildren
   '/settings/household/members': typeof SettingsHouseholdMembersRoute
   '/settings/household/names': typeof SettingsHouseholdNamesRoute
@@ -611,6 +621,7 @@ export interface FileRouteTypes {
     | '/items/$id/vendors'
     | '/settings/household/activity'
     | '/settings/household/effects'
+    | '/settings/household/link-suggestions'
     | '/settings/household/locations'
     | '/settings/household/members'
     | '/settings/household/names'
@@ -671,6 +682,7 @@ export interface FileRouteTypes {
     | '/items/$id/tags'
     | '/items/$id/vendors'
     | '/settings/household/activity'
+    | '/settings/household/link-suggestions'
     | '/settings/household/members'
     | '/settings/household/names'
     | '/settings/household/template'
@@ -722,6 +734,7 @@ export interface FileRouteTypes {
     | '/items/$id/vendors'
     | '/settings/household/activity'
     | '/settings/household/effects'
+    | '/settings/household/link-suggestions'
     | '/settings/household/locations'
     | '/settings/household/members'
     | '/settings/household/names'
@@ -779,6 +792,7 @@ export interface RootRouteChildren {
   SettingsIndexRoute: typeof SettingsIndexRoute
   SettingsHouseholdActivityRoute: typeof SettingsHouseholdActivityRoute
   SettingsHouseholdEffectsRoute: typeof SettingsHouseholdEffectsRouteWithChildren
+  SettingsHouseholdLinkSuggestionsRoute: typeof SettingsHouseholdLinkSuggestionsRoute
   SettingsHouseholdLocationsRoute: typeof SettingsHouseholdLocationsRouteWithChildren
   SettingsHouseholdMembersRoute: typeof SettingsHouseholdMembersRoute
   SettingsHouseholdNamesRoute: typeof SettingsHouseholdNamesRoute
@@ -945,6 +959,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/household/locations'
       fullPath: '/settings/household/locations'
       preLoaderRoute: typeof SettingsHouseholdLocationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/household/link-suggestions': {
+      id: '/settings/household/link-suggestions'
+      path: '/settings/household/link-suggestions'
+      fullPath: '/settings/household/link-suggestions'
+      preLoaderRoute: typeof SettingsHouseholdLinkSuggestionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/household/effects': {
@@ -1502,6 +1523,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsIndexRoute: SettingsIndexRoute,
   SettingsHouseholdActivityRoute: SettingsHouseholdActivityRoute,
   SettingsHouseholdEffectsRoute: SettingsHouseholdEffectsRouteWithChildren,
+  SettingsHouseholdLinkSuggestionsRoute: SettingsHouseholdLinkSuggestionsRoute,
   SettingsHouseholdLocationsRoute: SettingsHouseholdLocationsRouteWithChildren,
   SettingsHouseholdMembersRoute: SettingsHouseholdMembersRoute,
   SettingsHouseholdNamesRoute: SettingsHouseholdNamesRoute,

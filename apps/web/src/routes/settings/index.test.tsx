@@ -212,6 +212,7 @@ describe('Settings page (/settings)', () => {
         '/settings/household/nutrients',
         '/settings/household/effects',
         '/settings/household/names',
+        '/settings/household/link-suggestions',
       ])
       expect(
         within(region).getByRole('link', { name: /Members/ }),

@@ -5,8 +5,10 @@ import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { VendorInfoForm } from '@/components/vendor/VendorInfoForm'
+import { VendorLinkSuggestionsNote } from '@/components/vendor/VendorLinkSuggestionsNote'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDisplayName } from '@/hooks/useDisplayName'
+import { useLinkSuggestions } from '@/hooks/useLinkSuggestions'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useVendorLayout } from '@/hooks/useVendorLayout'
 import {
@@ -33,6 +35,11 @@ function VendorInfoTab() {
   const { goBack } = useAppNavigation()
   const deleteVendor = useDeleteVendor()
   const { data: affectedItemCount = 0 } = useItemCountByVendor(id)
+  // The waiting link suggestions of this vendor (vendor links plan PR V2b).
+  // Cloud only: local mode answers `[]`, so no line shows
+  const { data: waitingLinks } = useLinkSuggestions('pending')
+  const waitingHere =
+    waitingLinks?.filter((row) => row.vendorId === id).length ?? 0
   // A household member sees this page read only (households H5 task F.5)
   const {
     canEditCatalog,
@@ -68,6 +75,9 @@ function VendorInfoTab() {
           vendor={vendor}
           // Template names while typing; not for a household member (P.2)
           templateSuggestions={canEditCatalog}
+          aboveLinks={
+            <VendorLinkSuggestionsNote vendorId={id} count={waitingHere} />
+          }
           onSave={(data) =>
             updateVendor
               // The whole names map: the form edited one language of it

@@ -89,12 +89,13 @@ afterEach(() => {
 })
 
 describe('AccessTokensCard', () => {
-  it('user sees that a token can also send name suggestions for review', () => {
-    // Catalog templates plan PR M2, task M2.2: the MCP tool `suggest_names`
+  it('user sees that a token can also send name and link suggestions for review', () => {
+    // Catalog templates plan PR M2, task M2.2: the MCP tool `suggest_names`;
+    // vendor links plan PR V2b: `suggest_links`
     renderCard()
     expect(
       screen.getByText(
-        /Let an AI agent read your carts and stock, and suggest missing names\. It cannot change anything else\. A household owner or manager reviews each suggestion on the Missing names page\./,
+        /Let an AI agent read your carts and stock, and suggest missing names and store links\. It cannot change anything else\. A household owner or manager reviews each suggestion on the Missing names page or the Suggested links page\./,
       ),
     ).toBeInTheDocument()
   })

@@ -38,7 +38,7 @@ describe('visibleHouseholdSettingsPages', () => {
     expect(paths(pages)).not.toContain('/settings/household/members')
   })
 
-  it('user in cloud who can read the activity sees all eleven pages, Members second and Activity last', () => {
+  it('user in cloud who can read the activity sees all twelve pages, Members second and Activity last', () => {
     const pages = visibleHouseholdSettingsPages({
       mode: 'cloud',
       canReadActivity: true,
@@ -54,6 +54,7 @@ describe('visibleHouseholdSettingsPages', () => {
       '/settings/household/nutrients',
       '/settings/household/effects',
       '/settings/household/names',
+      '/settings/household/link-suggestions',
       '/settings/household/activity',
     ])
   })

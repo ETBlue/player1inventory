@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DescriptionField } from '@/components/shared/DescriptionField'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
@@ -83,6 +83,12 @@ interface VendorInfoFormProps {
    * - `null`: the top bar has not mounted yet, so no Save shows.
    */
   saveSlot?: HTMLElement | null
+  /**
+   * Shown right above the Links field, not part of the form's data: the
+   * Info tab puts the "suggested links wait for review" line here (vendor
+   * links plan PR V2b).
+   */
+  aboveLinks?: ReactNode
 }
 
 export function VendorInfoForm({
@@ -95,6 +101,7 @@ export function VendorInfoForm({
   readOnly = false,
   templateSuggestions = false,
   saveSlot,
+  aboveLinks,
 }: VendorInfoFormProps) {
   const { t } = useTranslation()
   const formId = useId()
@@ -279,6 +286,8 @@ export function VendorInfoForm({
           // The page's read-only note says who can change it
           readOnlyHint={false}
         />
+        {/* "2 suggested links wait for review." (vendor links plan PR V2b) */}
+        {aboveLinks}
         {/* Each link with its kind: website, online shop or store list */}
         <LinksField
           id="vendor-links"
