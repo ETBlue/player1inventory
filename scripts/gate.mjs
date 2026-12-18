@@ -64,7 +64,14 @@ const HEAVY = join(SCRIPT_DIR, 'heavy.sh')
 //             packages/ files
 //   web-all   the whole web suite instead of `vitest related`
 //   web-ui    also build Storybook
-//   web-build also build the web app (pnpm --filter web build)
+//   web-build also build the web app (pnpm --filter web build). Every file
+//             that can change the web bundle: web source, the translations,
+//             the generated files, packages/, the web build config, the entry
+//             page and the PWA assets. NOT a web test, a story, a web test
+//             helper or the Storybook config (they are not in the bundle).
+//             Why: PR #685 passed the focused gate, but the Cloudflare Pages
+//             build failed (the main chunk crossed the PWA precache limit,
+//             `maximumFileSizeToCacheInBytes`). Owner rule, 2026-12-19.
 //   server    server tests + server build (type-check, esbuild bundle, start check)
 //   e2e       the e2e/ type-check; print the changed spec files
 //   scripts   the node --test script tests (pnpm test:spec)
@@ -85,7 +92,8 @@ export const RULES = [
   ['apps/web/tsconfig*.json', ['web'], 'a web TypeScript config (the web type-check)'],
   ['apps/server/{package.json,vitest.config.*,tsconfig*.json}', ['server'], 'a server dependency or config'],
   ['apps/design/{package.json,tsconfig*.json,astro.config.*}', ['design'], 'a design guide config'],
-  ['packages/*/{package.json,tsconfig*.json}', ['web', 'server', 'e2e'], 'a shared package config'],
+  ['packages/*/package.json', ['web', 'web-build', 'server', 'e2e'], 'a shared package config (the web bundles the package)'],
+  ['packages/*/tsconfig*.json', ['web', 'server', 'e2e'], 'a shared package TypeScript config'],
   ['e2e/tsconfig*.json', ['e2e'], 'the E2E TypeScript config'],
   ['{biome.jsonc,**/biome.json}', ['docs'], 'a Biome config (lint and check run anyway)'],
   ['codegen.*', ['codegen', 'web', 'server', 'e2e'], 'the GraphQL codegen config'],
@@ -103,16 +111,16 @@ export const RULES = [
 
   // Shared code and generated code: focused checks on both sides (owner rule,
   // 2026-12-15: the full gate runs only for a PR into main).
-  ['packages/**', ['web', 'server', 'e2e'], 'a shared package (web and server both use it)'],
+  ['packages/**', ['web', 'web-build', 'server', 'e2e'], 'a shared package (web and server both use it; the web bundles it)'],
   ['apps/server/src/schema/**', ['codegen', 'web', 'server', 'e2e'], 'the GraphQL schema (codegen for web and server)'],
   ['apps/server/prisma/**', ['server'], 'the Prisma schema or a migration'],
-  ['apps/web/src/generated/**', ['codegen', 'web'], 'a generated web file'],
+  ['apps/web/src/generated/**', ['codegen', 'web', 'web-build'], 'a generated web file'],
   ['apps/server/src/generated/**', ['codegen', 'server'], 'a generated server file'],
-  ['apps/web/src/routeTree.gen.ts', ['web'], 'the generated route tree'],
-  ['apps/web/src/apollo/operations/**', ['codegen', 'web'], 'a GraphQL document (codegen)'],
+  ['apps/web/src/routeTree.gen.ts', ['web', 'web-build'], 'the generated route tree'],
+  ['apps/web/src/apollo/operations/**', ['codegen', 'web', 'web-build'], 'a GraphQL document (codegen)'],
   ['apps/web/src/test/{setup,nodeWebStorage}.ts', ['web', 'web-all'], 'a web test setup file (every web test runs it)'],
   ['apps/web/src/test/**', ['web'], 'a web test helper'],
-  ['apps/web/src/i18n/**', ['web'], 'the translations'],
+  ['apps/web/src/i18n/**', ['web', 'web-build'], 'the translations'],
   ['apps/web/.storybook/**', ['web', 'web-all', 'web-ui'], 'the Storybook config (the story smoke tests use it)'],
   ['apps/web/{index.html,public/**}', ['web-build'], 'the web entry page or a PWA asset'],
 
@@ -121,15 +129,17 @@ export const RULES = [
   ['scripts/**', ['scripts'], 'a repo script'],
 
   // Web source. A test file first: changing a test does not need Storybook.
+  // A test and a story are not in the bundle, so they do not build the web app.
   ['apps/web/src/**/*.test.{ts,tsx}', ['web'], 'a web test'],
+  ['apps/web/src/**/*.stories.{ts,tsx}', ['web', 'web-ui'], 'a story (Storybook only, not in the web bundle)'],
   // The design guide imports these web files (apps/design/src, `@/…` imports).
   [
     'apps/web/src/{design-tokens/**,components/ui/**,components/shared/**,hooks/useTheme*}',
-    ['web', 'web-ui', 'design'],
+    ['web', 'web-ui', 'web-build', 'design'],
     'a web file the design guide imports too',
   ],
-  ['apps/web/src/**/*.{tsx,css}', ['web', 'web-ui'], 'a web component, page, story or style'],
-  ['apps/web/src/**', ['web'], 'web source'],
+  ['apps/web/src/**/*.{tsx,css}', ['web', 'web-ui', 'web-build'], 'a web component, page or style'],
+  ['apps/web/src/**', ['web', 'web-build'], 'web source'],
 
   // Server source.
   ['apps/server/{src,scripts}/**', ['server'], 'server source'],
@@ -217,11 +227,11 @@ export function e2eSpecsFor(files, areaSet, specFiles) {
     if (wordsOf(name).some((w) => words.has(w))) out.add(spec)
   }
   // UI changed: a component, page or style, the translations (they change
-  // the text on every page), the entry page or a PWA asset.
+  // the text on every page), the entry page or a PWA asset. Not `web-build`
+  // alone: every web source file builds the web app, also a plain .ts file.
   const ui =
     areaSet.has('web-ui') ||
-    areaSet.has('web-build') ||
-    files.some((f) => f.startsWith('apps/web/src/i18n/'))
+    files.some((f) => /^apps\/web\/(index\.html$|public\/|src\/i18n\/)/.test(f))
   if (ui) out.add('e2e/tests/a11y.spec.ts')
   return [...out].sort()
 }
