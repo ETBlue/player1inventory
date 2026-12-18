@@ -1,6 +1,9 @@
 import { useEffect } from 'react'
 import { useItemLayout } from './useItemLayout'
-import { useRegisterSaveControl } from './useSaveControl'
+import {
+  type RegisterSaveControl,
+  useRegisterSaveControl,
+} from './useSaveControl'
 
 export interface RelationTabSaveInput {
   /** The tab's draft differs from the saved list. */
@@ -40,13 +43,28 @@ export interface RelationTabSave {
  * Read only (`canEdit` false): it reports `dirty: false`, registers no
  * `SaveControl` and returns no slot.
  */
-export function useRelationTabSave({
-  dirty,
-  isPending,
-  canEdit,
-  save,
-}: RelationTabSaveInput): RelationTabSave {
-  const { registerDirtyState, registerSaveControl, saveSlot } = useItemLayout()
+export function useRelationTabSave(
+  input: RelationTabSaveInput,
+): RelationTabSave {
+  return useLayoutTabSave(useItemLayout(), input)
+}
+
+/** What a detail layout gives a tab that saves from the top bar. */
+export interface TabSaveLayout {
+  registerDirtyState: (dirty: boolean) => void
+  registerSaveControl: RegisterSaveControl
+  saveSlot: HTMLElement | null
+}
+
+/**
+ * `useRelationTabSave` for any detail layout (`useItemLayout`,
+ * `useLocationLayout`, …). The Settings Items tabs use it with their own
+ * layout (location items tab plan, task W2.3).
+ */
+export function useLayoutTabSave(
+  { registerDirtyState, registerSaveControl, saveSlot }: TabSaveLayout,
+  { dirty, isPending, canEdit, save }: RelationTabSaveInput,
+): RelationTabSave {
   const reportedDirty = canEdit && dirty
 
   useEffect(() => {
