@@ -33,8 +33,8 @@ merged, unless the owner says L1 (server only) may run beside it.
 |---|---|---|---|---|---|---|
 | S server | L1 `setLocationItems`, `setTagItems`, `setVendorItems` | `feature/location-items-l1-server` | `origin/develop` | – | ~450 | ✅ #680 merged, deployed (release W #682; see *As built: L1*) |
 | W web | W1 the location page becomes a layout with an Info child route (no visible change) | `feature/location-items-w1-page-layout` | after L1 merged | – | ~400 | ✅ #683 merged (see *As built: W1*) |
-| W web | W2 the location Items tab: tabs row, list, draft, Save, confirm, roles, local op | `feature/location-items-w2-items-tab` | after W1 merged | L1 deployed (ACTIVE), W1 | ~1000 | 🔄 #685 open (see *As built: W2*) |
-| W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | 🔲 |
+| W web | W2 the location Items tab: tabs row, list, draft, Save, confirm, roles, local op | `feature/location-items-w2-items-tab` | after W1 merged | L1 deployed (ACTIVE), W1 | ~1000 | ✅ #685 merged (see *As built: W2*) |
+| W web | W3 the tag and vendor Items tabs move to drafts | `feature/location-items-w3-tag-vendor-drafts` | after W2 merged | L1 deployed, W2 | ~700 | 🔄 #687 open (see *As built: W3*) |
 | W web | W4 the recipe and shelf Items tabs move to drafts | `feature/location-items-w4-recipe-shelf-drafts` | after W3 merged | W2 | ~700 | 🔲 |
 
 Sizes count changed lines of code, not tests, stories, docs or generated files. A PR that grows
@@ -272,12 +272,12 @@ Design 3, 4, 5. Needs L1 ACTIVE before release W.
 
 Design 2, 3.
 
-- [ ] **W3.1 Local ops and hooks.** `setTagItems`, `setVendorItems` in `db/operations.ts` (one
+- [x] **W3.1 Local ops and hooks.** `setTagItems`, `setVendorItems` in `db/operations.ts` (one
   `rw` transaction over `items`); `useSetTagItems`, `useSetVendorItems`, dual mode.
-- [ ] **W3.2 The tabs.** `tags/$id/items.tsx`, `vendors/$id/items.tsx`: `useItemTickDraft`,
+- [x] **W3.2 The tabs.** `tags/$id/items.tsx`, `vendors/$id/items.tsx`: `useItemTickDraft`,
   Select all, Save in the layout's save slot, groups by the saved list, the layout's leave guard.
   Create from search: unchanged (`catalogOnly`, not ticked). A household `member`: unchanged.
-- [ ] **W3.3 Design guide** rows for these two tabs (design section 8), and *While a save runs*.
+- [x] **W3.3 Design guide** rows for these two tabs (design section 8), and *While a save runs*.
 - Tests: update `items.test.tsx` of both tabs (a tick writes nothing; Save writes once);
   `catalogItemsReadOnly.test.tsx`; `unsavedDialogSave.cloud.test.tsx` gains an Items tab case.
 - E2E: `e2e/tests/settings/tags.spec.ts`, `e2e/tests/settings/vendors.spec.ts`,
@@ -286,6 +286,37 @@ Design 2, 3.
   `e2e/tests/a11y.spec.ts` (local).
 - Screenshots: the tag Items tab with a draft (Save on), before and after.
 - Gate: focused.
+
+### As built: W3 (2026-12-19, #687)
+
+- **Hooks:** `useSetTagItems`, `useSetVendorItems` in `hooks/useSetCatalogItems.ts`. Cloud
+  selects `id` and `tagIds` or `vendorIds`, so the cache updates each named item; then it reads
+  `GetItems` and the count queries again by name. Local: `setTagItems`, `setVendorItems` in
+  `db/operations.ts` (one shared body, one `rw` transaction over `items`). An id no item holds
+  is skipped in both lists (the server refuses an unknown ADDED id; locally the item list is the
+  only source, so a skip is enough).
+- **The tabs copy the location tab's shape:** `useItemTickDraft` with `canEdit: canEditCatalog`
+  (no `canRemoveSaved`: a household manager may untick anything), the form lock, Select all
+  over the shown rows, `TopBarSaveButton` in the layout's slot, `useLayoutTabSave`. No confirm:
+  a removal takes only the link. The too-many note reuses `settings.locations.items.tooMany`
+  (the text names no location).
+- **Create from search is unchanged:** the create itself carries the tag or vendor, so the new
+  item is saved with it at once and shows ticked. It does not enter the draft. Create is off
+  while a Save runs.
+- `test/setup.ts` stubs the two new mutation hooks: the tab tests render with no
+  `ApolloProvider`, and the real `useMutation` needs one.
+- E2E: `settings/tags.spec.ts` presses Save after a tick and reads the result after a reload;
+  `settings/vendors.spec.ts` gained *user can give a vendor to an item with one Save on the
+  Items tab* (local and cloud; cloud runs `setVendorItems` on real SQL). The vendor setup moved
+  into `seedShopAndMango`.
+
+**What the plan got wrong (W3):**
+
+| Plan said | What happened |
+|---|---|
+| `settings-global-pages.spec.ts` and `unsaved-dialog-save.spec.ts` tick on these tabs and need Save | Neither ticks on a tag or vendor Items tab (they only open it). They ran unchanged. The dialog's Save for an Items tab draft is covered in `unsavedDialogSave.cloud.test.tsx` |
+| page object `TagDetailPage.ts` only | There is no vendor detail page object; the new vendor test uses the labels directly |
+| "Create from search: unchanged (`catalogOnly`, not ticked)" | The create already sends the tag or vendor, so the new row IS ticked (and saved). Unchanged means that: it still writes at once, outside the draft |
 
 ## PR W4 — the recipe and shelf Items tabs move to drafts (release W)
 

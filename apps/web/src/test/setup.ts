@@ -260,6 +260,15 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // The tag and vendor Items tabs' Save (location items tab plan, W3.1)
+    useSetTagItemsMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      {},
+    ],
+    useSetVendorItemsMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      {},
+    ],
     useItemCountByTagQuery: () => ({
       data: undefined,
       loading: false,
