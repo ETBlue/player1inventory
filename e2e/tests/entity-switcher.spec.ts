@@ -547,7 +547,7 @@ test.describe('household settings pages on a phone', () => {
     expect(clipped).toBe(false)
 
     // When the user opens the title: the household sidebar's pages, in its
-    // order. Members and Activity are cloud only
+    // order. Members, Suggested links and Activity are cloud only
     await switcher(page, 'Tags').click()
     const cloud = baseURL === CLOUD_WEB_URL
     expect(await optionNames(page)).toEqual([
@@ -561,7 +561,7 @@ test.describe('household settings pages on a phone', () => {
       'Nutrients',
       'Effects',
       'Missing names',
-      ...(cloud ? ['Activity'] : []),
+      ...(cloud ? ['Suggested links', 'Activity'] : []),
     ])
 
     // And picks Vendors
