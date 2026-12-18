@@ -71,6 +71,11 @@ household member. The Vendors list does not show links. Tests: `VendorInfoForm.t
 (*links*), `vendors/$id.links.test.tsx`, `hooks/useVendors.test.ts`; E2E
 `settings/vendors.spec.ts` (*user can save one vendor link of each kind*, local and cloud).
 
+In cloud, a line above the Links field says how many AI link suggestions wait for this
+vendor (`VendorLinkSuggestionsNote`, through `VendorInfoForm`'s `aboveLinks`), with a link to
+Settings › Suggested links for this vendor. The form itself never adds a suggested link
+(`routes-settings-pages.md`, *The Suggested links page*).
+
 **Notes tab** (since 2026-12-12, notes descriptions plan PR A): a third tab, **Notes**
 (`vendors/$id/notes.tsx`), shows the note about this vendor (`vendor:<id>`) at every location
 the person has a role at, editable where they are a participant or organizer. See

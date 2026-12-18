@@ -216,7 +216,7 @@ tag count includes child tags, because the filter does.
 | Topic | Files | Reference |
 |---|---|---|
 | the route table, household name, title switcher, Switch to… | `index.tsx`, `household/index.tsx` | [routes-settings-pages.md](../../../../../docs/global/code-reference/routes-settings-pages.md) |
-| Add from template, Members, Activity, Missing names | `household/{template,members,activity,names}.tsx` | same |
+| Add from template, Members, Activity, Missing names, Suggested links | `household/{template,members,activity,names,link-suggestions}.tsx` | same |
 | cascade deletion | `db/operations.ts`, the server resolvers | same |
 | detail pages: dialog, Save, tabs, Notes, switcher, names, descriptions, proposals | `household/{tags,vendors,recipes}/$id.tsx`, `household/shelves/$shelfId.tsx` | [routes-settings-detail-pages.md](../../../../../docs/global/code-reference/routes-settings-detail-pages.md) |
 | the four Items tabs | `household/{tags,vendors,recipes}/$id/items.tsx`, `household/shelves/$shelfId/items.tsx` | same |
