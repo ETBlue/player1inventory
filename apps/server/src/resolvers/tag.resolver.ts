@@ -7,6 +7,7 @@ import {
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
+import { setCatalogItems } from '../lib/setCatalogItems.js'
 import { publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth } from '../context.js'
 import type { Resolvers, Tag, TagType } from '../generated/graphql.js'
@@ -64,6 +65,11 @@ export const tagResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Tag' | 'TagTy
     },
   },
   Mutation: {
+    // The tag Items tab's Save (location Items tab plan PR L1). The rules
+    // are on `setCatalogItems` (lib/setCatalogItems.ts).
+    setTagItems: (_, { tagId, addItemIds, removeItemIds }, ctx) =>
+      setCatalogItems(ctx, 'tag', tagId, addItemIds, removeItemIds),
+
     createTagType: async (_, { name, names, color, description }, ctx) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')

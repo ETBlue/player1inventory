@@ -88,6 +88,10 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // MCP plan PR 1c, task 1c.2. Only when at least one row was marked. No
   // LOG: a check writes no inventory log.
   markStockChecked: { kinds: ['STOCK'] },
+  // Location Items tab plan PR L1. The kinds really written: STOCK for a
+  // made or deleted row, LOG and CART for the removal's deletes. Nothing
+  // when every id was skipped. Tested in stock-live-publish.resolver.test.ts.
+  setLocationItems: { kinds: ['STOCK', 'LOG', 'CART'] },
   bulkCreateInventoryLogs: { kinds: ['LOG'] },
   bulkUpsertInventoryLogs: { kinds: ['LOG'] },
 
@@ -238,6 +242,10 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // when nothing moved. The two imports: in `finally`, once committed, only
   // when a row was written. Tested in the same file.
   mergeTags: { kinds: ['CATALOG'] },
+  // Location Items tab plan PR L1: after the commit, only when an item
+  // changed. Tested in catalog-live-publish.resolver.test.ts.
+  setTagItems: { kinds: ['CATALOG'] },
+  setVendorItems: { kinds: ['CATALOG'] },
   mergeNutrients: { kinds: ['CATALOG'] },
   convertTagsToNutrients: { kinds: ['CATALOG'] },
   bulkCreateNutrientData: { kinds: ['CATALOG'] },

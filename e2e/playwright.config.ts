@@ -229,6 +229,9 @@ const CLOUD_SPECS = [
   // markStockChecked and setStockFreshDays on real SQL, MCP plan PR 1c
   // (2026-12-07). Cloud only, no browser.
   '**/stock-checked-api.spec.ts',
+  // setLocationItems, setTagItems and setVendorItems on real SQL, location
+  // Items tab plan PR L1 (2026-12-18). Cloud only, no browser.
+  '**/location-items-api.spec.ts',
   // The personal access tokens on real SQL, MCP plan PR 2a (2026-12-07). Cloud
   // only, no browser.
   '**/access-tokens-api.spec.ts',
@@ -394,6 +397,7 @@ export default defineConfig({
         '**/bulk-update-items-api.spec.ts',
         '**/item-counts-api.spec.ts',
         '**/stock-checked-api.spec.ts',
+        '**/location-items-api.spec.ts',
         '**/access-tokens-api.spec.ts',
         '**/mcp-shopping-api.spec.ts',
         '**/mcp-suggestions-api.spec.ts',

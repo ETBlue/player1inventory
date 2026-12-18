@@ -12,6 +12,7 @@ import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { descriptionForWrite } from '../lib/longText.js'
 import { linksForWrite, storedLinksOf } from '../lib/links.js'
 import { prisma } from '../lib/prisma.js'
+import { setCatalogItems } from '../lib/setCatalogItems.js'
 import { locationsWithNotesOf } from '../lib/noteLocations.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireAuth } from '../context.js'
@@ -45,6 +46,11 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
     },
   },
   Mutation: {
+    // The vendor Items tab's Save (location Items tab plan PR L1). The rules
+    // are on `setCatalogItems` (lib/setCatalogItems.ts).
+    setVendorItems: (_, { vendorId, addItemIds, removeItemIds }, ctx) =>
+      setCatalogItems(ctx, 'vendor', vendorId, addItemIds, removeItemIds),
+
     // `locationId` is OPTIONAL since households H5 (review of task F.7). It
     // was required from PR 3b Task 4. There is still no default-location
     // fallback: when the web knows a location it sends the active one, so a

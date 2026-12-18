@@ -77,7 +77,9 @@ export class MissingCartError extends Error {
 const CART_ITEM_WHERE: WhereSpec = {
   id: 'in',
   cartId: 'in',
-  itemId: 'equals',
+  // A string, or `{ in: [...] }` since `setLocationItems` (location Items
+  // tab plan PR L1) deletes the rows of many items at one location.
+  itemId: 'in',
   // No `userId`, since households H3b task B.4: `CartItem.userId` means
   // "added by" and is never a scope (H3b plan, rule 13). A resolver that
   // still filters by it throws here instead of passing.
@@ -124,7 +126,7 @@ function cartItemMatches(
   where: Record<string, unknown>,
   carts: FakeCart[],
 ): boolean {
-  if (where.itemId !== undefined && row.itemId !== where.itemId) return false
+  if (!matchesIn(row.itemId, where.itemId)) return false
   if (!matchesIn(row.cartId, where.cartId)) return false
   if (!matchesIn(row.id, where.id)) return false
   if (where.quantity !== undefined && !matchesQuantity(row, where.quantity)) return false

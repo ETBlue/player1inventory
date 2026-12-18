@@ -42,6 +42,8 @@ const KEY_BY_ACTION: Record<ActivityAction, string> = {
   NAMES_FILLED: 'namesFilled',
   // Vendor links plan PR V1b (design 4.4).
   LINKS_ADDED: 'linksAdded',
+  // Location Items tab plan PR L1 (design 2026-12-18, section 5).
+  LOCATION_ITEMS_UNSTOCKED: 'locationItemsUnstocked',
 }
 
 const LOCATION_ROLES = new Set(['organizer', 'participant', 'viewer'])
@@ -123,6 +125,14 @@ export function activitySentence(entry: ActivityEntry, t: TFunction): string {
       return typeof entry.count === 'number'
         ? t(`${K}.linksAdded`, { actor, count: entry.count })
         : t(`${K}.linksAddedNoCount`, { actor })
+    case 'LOCATION_ITEMS_UNSTOCKED':
+      return typeof entry.count === 'number'
+        ? t(`${K}.locationItemsUnstocked`, {
+            actor,
+            count: entry.count,
+            location,
+          })
+        : t(`${K}.locationItemsUnstockedNoCount`, { actor, location })
     default:
       // An action this bundle does not know (a newer server) still reads
       // as a sentence.

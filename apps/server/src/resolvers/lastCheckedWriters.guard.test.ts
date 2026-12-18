@@ -64,6 +64,8 @@ const doesNotSetTheCheck: Record<string, string> = {
     'a unit switch or a Consumable-off conversion: the numbers are converted, not counted',
   'lib/itemStockWrite.ts › ensureStockAtLocation #1':
     'copy-on-add: the row opens at 0 with null, nobody counted it',
+  'lib/itemStockWrite.ts › ensureStockAtLocationMany #1':
+    'copy-on-add for many items (setLocationItems): the same as ensureStockAtLocation',
 }
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..')

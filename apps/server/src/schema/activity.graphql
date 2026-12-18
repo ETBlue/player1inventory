@@ -38,6 +38,12 @@ enum ActivityAction {
   # added links to vendors. `count` holds how many. An older web bundle shows
   # it as "{actor} made a change".
   LINKS_ADDED
+  # Location Items tab plan PR L1 (design 2026-12-18, section 5): one
+  # setLocationItems call removed items from a location. `count` holds how
+  # many, `locationName` the location's name. (LOCATION_ITEMS_REMOVED is
+  # "Remove all items".) An older web bundle shows it as "{actor} made a
+  # change".
+  LOCATION_ITEMS_UNSTOCKED
 }
 
 # How many rows of each kind one import sent. Only on an IMPORT entry. The

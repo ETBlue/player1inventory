@@ -26,7 +26,7 @@ describe('Activity page stories smoke tests', () => {
         'Olive Lin gave mia the Organizer role on my Kitchen',
       ),
     ).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem')).toHaveLength(24)
+    expect(screen.getAllByRole('listitem')).toHaveLength(25)
     expect(
       screen.getByText("Ben (deleted account)'s account was deleted"),
     ).toBeInTheDocument()

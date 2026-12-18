@@ -789,6 +789,24 @@ export function createStockFake() {
         ).map(copy)
       },
       create: async ({ data }: { data: Record<string, unknown> }) => copy(insert(data)),
+      // `setLocationItems` (location Items tab plan PR L1). Like Postgres:
+      // a row whose (itemId, locationId) pair is taken throws P2002, unless
+      // `skipDuplicates`, which skips it and leaves it out of `count`.
+      createMany: async ({
+        data,
+        skipDuplicates,
+      }: { data: Record<string, unknown>[]; skipDuplicates?: boolean }) => {
+        let count = 0
+        for (const row of data) {
+          const taken = state.itemStocks.some(
+            (s) => s.itemId === row.itemId && s.locationId === row.locationId,
+          )
+          if (taken && skipDuplicates) continue
+          insert(row)
+          count++
+        }
+        return { count }
+      },
       update: async ({ where, data }: { where: Where; data: Record<string, unknown> }) => {
         checkStockWhere(where)
         const row = state.itemStocks.find((s) => matchesStock(s, where, state.locations))
