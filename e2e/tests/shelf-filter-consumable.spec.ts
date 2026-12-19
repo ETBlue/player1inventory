@@ -271,6 +271,16 @@ async function openPicksDialog(page: Page, query: string, name: string) {
   return dialog
 }
 
+/**
+ * The top bar Save of the Filters tab (`TopBarSaveButton`, portalled into
+ * the shelf layout, routes/settings/household/shelves/$shelfId.tsx). Since
+ * 2026-12-19 the tab saves only on Save (design
+ * docs/features/shelf/2026-12-19-shelf-filters-save-design.md).
+ */
+function filtersSave(page: Page) {
+  return page.getByRole('button', { name: 'Save', exact: true })
+}
+
 /** The test shelf's Filters tab in settings. */
 async function gotoFilters(page: Page) {
   await page.goto(`/settings/household/shelves/${SHELF}/filters`)
@@ -338,8 +348,10 @@ test('user can make a recipe shelf Not consumable on the Filters tab', async ({
   ).toBeVisible()
   await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused()
 
-  // When the user confirms
+  // When the user confirms and presses Save
   await question.getByRole('button', { name: 'Remove and continue' }).click()
+  await expect(question).toHaveCount(0)
+  await filtersSave(page).click()
 
   // Then the stored rule is Not consumable, with no recipe filter
   await expect
@@ -388,24 +400,27 @@ test('user can turn a recipe filter on and off with the keyboard only', async ({
   // And presses Enter
   await page.keyboard.press('Enter')
 
-  // Then the recipe filter is stored and the badge shows it is on
+  // Then the badge shows it is on, in the draft, and keeps the focus
+  await expect(badge).toHaveAttribute('aria-pressed', 'true')
+  await expect(badge).toBeFocused()
+
+  // When the user presses Space, the badge is off again, and Space once
+  // more turns it on
+  await page.keyboard.press(' ')
+  await expect(badge).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press(' ')
+  await expect(badge).toHaveAttribute('aria-pressed', 'true')
+
+  // When the user presses Save
+  await filtersSave(page).click()
+
+  // Then the recipe filter is stored, and the badge kept its state through
+  // the save
   await expect
     .poll(async () => await readShelf(page, request, baseURL, SHELF))
     .toEqual({ name: 'Test Shelf', recipeIds: [BREAKFAST], consumable: null })
   await expect(badge).toHaveAttribute('aria-pressed', 'true')
-  // And the focus stayed on the badge through the save. A browser moves the
-  // focus away from an element that leaves the Tab order, which jsdom does
-  // not do, so only this test can see it.
-  await expect(badge).toBeFocused()
-
-  // When the user presses Space
-  await page.keyboard.press(' ')
-
-  // Then the recipe filter is gone again
-  await expect
-    .poll(async () => await readShelf(page, request, baseURL, SHELF))
-    .toEqual({ name: 'Test Shelf', recipeIds: [], consumable: null })
-  await expect(badge).toHaveAttribute('aria-pressed', 'false')
+  await expect(filtersSave(page)).toBeDisabled()
 })
 
 test('user can add a consumable item to a Not consumable shelf, and each location is converted', async ({
