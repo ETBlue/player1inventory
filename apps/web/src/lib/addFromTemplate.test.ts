@@ -372,6 +372,26 @@ describe('runTemplatePlanLocal', () => {
     expect(after.vendors).toHaveLength(2)
   })
 
+  it('user gets the template description of a general entry, in the app language', async () => {
+    // Given canned food, a general entry with a description, and rice
+    await addLocal({ itemKeys: ['canned-food', 'rice'], vendorKeys: [] })
+
+    // Then canned food has the EN description, and rice has none
+    const rows = await getAllItems()
+    const canned = must(rows.find((item) => item.name === 'Canned Food'))
+    expect(canned.description).toMatch(/^Replace this with the canned food/)
+    const rice = must(rows.find((item) => item.name === 'Rice'))
+    expect(rice.description).toBeUndefined()
+
+    // And a TW plan carries the TW text
+    const plan = planTemplateAdd(template, empty, {
+      itemKeys: ['canned-food'],
+      vendorKeys: [],
+      language: 'tw',
+    })
+    expect(must(plan.items[0]).description).toMatch(/^換成你常買的罐頭/)
+  })
+
   it('user can add items to the catalog only, with no stock row', async () => {
     await addLocal({ itemKeys: ['rice'], vendorKeys: [] })
     expect(await getAllItems()).toHaveLength(1)

@@ -49,7 +49,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | deployed (#618, `c606fc03`, release #621) |
 | B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | deployed (#620, release #621) |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | deployed (#619, release #621); the store rename was run on production 2026-12-12 |
-| C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the other batches 🔲 |
+| C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the emergency batch PR #693 open, waiting for the owner's review (2026-12-19); the other batches 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | deployed (#628, release #632; see *As built (PR T2)*) |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | deployed (#626, release #632) |
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
@@ -781,6 +781,26 @@ plan's content task writes the batch; the code PRs do not wait for it.
 ownership check of any new outdoor or hardware store (Q40). Each row names its sources
 (`emergencySources`). The owner answered Q30 to Q41 on 2026-12-11 (addendum section 6). Q35 and Q63: the batch
 sets no fixed 90-day warning and no new `expirationThreshold`.
+
+*As built (PR #693, 2026-12-19, branch `feature/templates-t1b-emergency`; waiting for the
+owner's review):* 87 new items at first (`data/template/items/emergency.ts`), an `emergency` entry on
+11 older items (the addendum's 10, plus `instant-rice` and `unsalted-mixed-nuts`, which
+came in #643), the 7 tags, and two stores that pass the Q40 check (Showba 小北百貨,
+home-goods; DECATHLON 迪卡儂, a new store kind `sports-outdoor`). 264 items after it. After
+the owner's first review: candy added (design 6.3.1 now names the exception), names put the
+variant last in brackets (design guide, *Copy Guidelines*), a new item kind `outdoor`, and
+14 new units (58; the one-time fill keeps its frozen 44, `FILL_UNITS`). After the second review: only a small difference is a variant;
+older items renamed to the rule with no list of old names (one active household); 6
+joined rows split into 14; "jar" is a second EN word of 罐. After the third review: an
+item uses its own name (草莓果醬, 保久乳 back), 3 general categories left out: 6 older
+items renamed, 92 new items. After the fourth review: 防災食品 broken into real items (餅乾
+added); 11 general entries keep a description that asks for a real product (a new
+`TemplateItem.description`, written by "Add from template"); a new tag Medicines 藥品: 95
+new items, 272 in all, 35 tags. Then 止痛藥, 止瀉藥, 胃藥 and 軟便劑 (Ready.gov; owner
+decision 2026-12-19, over Q41 for these four): 99 new items, 276 in all. No emergency type
+change: T1a already had the fields. Older rows are not renamed yet: the template matches
+household items by name. Rows, names, sources and open questions:
+[`2026-12-19-emergency-batch-sources.md`](2026-12-19-emergency-batch-sources.md).
 
 **The 義美 batch and the health rule** (PR #643, 2026-12-14). 41 items named after 義美
 products and 16 healthy everyday items, each with a source

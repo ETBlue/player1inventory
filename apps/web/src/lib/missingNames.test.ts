@@ -187,6 +187,51 @@ describe('missingNames', () => {
     expect(list[0]?.ownerNames).toEqual({ en: 'Juice', tw: '果汁' })
   })
 
+  // The unit table grew on 2026-12-19. The proposals read the live table,
+  // not the frozen copy of the one-time fill (`FILL_UNITS`, 44 rows).
+  it('proposes names for a unit added to the table after the one-time fill', () => {
+    // Given an item with a TW package unit 雙 and an EN measurement unit "cm"
+    const rows = catalog({
+      items: [
+        {
+          id: 'a',
+          names: { en: 'Socks', tw: '襪子' },
+          packageUnitNames: { tw: '雙' },
+          measurementUnitNames: { en: 'cm' },
+        },
+      ],
+    })
+
+    const list = missingNames(rows, template)
+
+    // Then 雙 gets "pair" and "cm" gets 公分
+    expect(list.map((line) => [line.field, line.proposal])).toEqual([
+      ['packageUnitNames', 'pair'],
+      ['measurementUnitNames', '公分'],
+    ])
+  })
+
+  it('proposes 罐 for the EN unit "jar", a second EN word of 罐', () => {
+    // Given an item with the EN package unit "jar"
+    const rows = catalog({
+      items: [
+        {
+          id: 'a',
+          names: { en: 'Jam', tw: '果醬' },
+          packageUnitNames: { en: 'jar' },
+          measurementUnitNames: {},
+        },
+      ],
+    })
+
+    const list = missingNames(rows, template)
+
+    // Then "jar" gets 罐
+    expect(list.map((line) => [line.existing, line.proposal])).toEqual([
+      ['jar', '罐'],
+    ])
+  })
+
   it('reads an old row with only the mirror name', () => {
     const rows = catalog({ vendors: [{ id: 'v', name: 'Costco' }] })
 

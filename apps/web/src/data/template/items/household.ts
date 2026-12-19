@@ -27,10 +27,18 @@ export const householdItems: TemplateItem[] = [
     amountPerPackage: 12,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'alcohol-75',
-    names: { en: '75% Alcohol', tw: '75%酒精' },
+    names: { en: 'Alcohol (75%)', tw: '酒精（75%）' },
     tagKeys: ['room-temperature', 'cleaning-and-sanitizing'],
     shopping: 'household',
     packageUnit: 'bottle',
@@ -38,10 +46,18 @@ export const householdItems: TemplateItem[] = [
     amountPerPackage: 500,
     targetUnit: 'package',
     consumeAmount: 0.25,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'aaa-batteries',
-    names: { en: 'AAA Batteries', tw: '4號電池' },
+    names: { en: 'Batteries (AAA)', tw: '電池（4號）' },
     tagKeys: ['room-temperature', 'household-supplies'],
     shopping: 'household',
     packageUnit: 'pack',
@@ -49,6 +65,14 @@ export const householdItems: TemplateItem[] = [
     amountPerPackage: 4,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd', 'nfa', 'ready-gov'],
+    },
   },
   {
     key: 'zipper-bags',
@@ -60,5 +84,7 @@ export const householdItems: TemplateItem[] = [
     amountPerPackage: 25,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: { packs: { 'go-bag': { in: 'package' } }, sources: ['mnd'] },
   },
 ]

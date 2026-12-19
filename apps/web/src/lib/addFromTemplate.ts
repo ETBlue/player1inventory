@@ -83,6 +83,7 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
     household: ['supermarket', 'hypermarket', 'home-goods'],
     'ready-meal': ['convenience'],
     bread: ['bakery', 'supermarket'],
+    outdoor: ['sports-outdoor', 'home-goods', 'hypermarket'],
   }
 
 /** The template rows the plan reads (a part of `loadTemplate()`'s answer). */
@@ -147,6 +148,8 @@ export interface PlannedItem extends NamedNew {
   tagIds: string[]
   vendorIds: string[]
   links: Link[]
+  /** The template description in the app language, if the row has one */
+  description?: string
   packageUnit?: string
   packageUnitNames?: LocalizedNames
   measurementUnit?: string
@@ -450,6 +453,9 @@ export function planTemplateAdd(
       tagIds: [...new Set(tagIds)],
       vendorIds,
       links: (item.links ?? []).map((link) => ({ ...link })),
+      ...(item.description !== undefined
+        ? { description: item.description[language] }
+        : {}),
       ...unitFields('packageUnit', item.packageUnit, language),
       ...unitFields('measurementUnit', item.measurementUnit, language),
       ...(item.amountPerPackage !== undefined

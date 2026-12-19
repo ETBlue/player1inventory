@@ -309,7 +309,7 @@ describe('useOnboardingSetup units and amounts', () => {
     expect(tofu.stock.targetQuantity).toBe(1)
 
     // Then 75% alcohol is counted by the bottle, a quarter at a time
-    const alcohol = await createdItem('75%酒精')
+    const alcohol = await createdItem('酒精（75%）')
     expect(alcohol.item.packageUnit).toBe('瓶')
     expect(alcohol.item.measurementUnit).toBe('毫升')
     expect(alcohol.item.amountPerPackage).toBe(500)

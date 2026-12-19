@@ -287,6 +287,31 @@ export const templateVendors: TemplateVendor[] = [
       { url: 'https://www.daiso.com.tw/Inside/Store', kind: 'store-list' },
     ],
   },
+  {
+    // Emergency supplies batch (addendum 4.8, owner answer Q40): a Taiwan
+    // household and hardware chain (Tainan, founded 1994). EN name from its
+    // own online shop, "Showba Online Shop"
+    key: 'showba',
+    names: { en: 'Showba', tw: '小北百貨' },
+    kind: 'home-goods',
+    links: [
+      { url: 'https://www.showba.com.tw', kind: 'website' },
+      { url: 'https://shop.showba.com.tw/v2/official', kind: 'online-shop' },
+      {
+        url: 'https://www.showba.com.tw/store_page?menuid=9',
+        kind: 'store-list',
+      },
+    ],
+  },
+  {
+    // Emergency supplies batch (Q40): Decathlon SA, France (the Mulliez
+    // family). It sells sports and outdoor gear (decathlon.tw: "超過80種運動";
+    // camping and hiking), so it has its own kind (owner review of #693)
+    key: 'decathlon',
+    names: { en: 'DECATHLON', tw: '迪卡儂' },
+    kind: 'sports-outdoor',
+    links: [{ url: 'https://www.decathlon.tw', kind: 'website' }],
+  },
 
   // Bakeries (design 6.5)
   {

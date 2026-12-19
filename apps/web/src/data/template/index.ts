@@ -10,6 +10,7 @@
 // The tags are the one exception: `./tags` is small and two readers need it
 // on every render, so they import `@/data/template/tags` directly.
 
+import { emergencyItems } from './items/emergency'
 import { foodItems } from './items/food'
 import { householdItems } from './items/household'
 import { personalCareItems } from './items/personalCare'
@@ -28,4 +29,5 @@ export const templateItems: TemplateItem[] = [
   ...foodItems,
   ...personalCareItems,
   ...householdItems,
+  ...emergencyItems,
 ]

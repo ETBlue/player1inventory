@@ -1587,7 +1587,8 @@
       "personal-care": "個人護理",
       "household": "家用品",
       "ready-meal": "即食餐點",
-      "bread": "麵包"
+      "bread": "麵包",
+      "outdoor": "戶外用品"
     },
     "nutrients": {
       "heading": "現有品項的營養素",

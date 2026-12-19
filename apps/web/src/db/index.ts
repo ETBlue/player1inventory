@@ -848,7 +848,7 @@ db.version(22)
 // - the template fill: a whole template name (trimmed, case-insensitive) gets
 //   the template's name in the other language (`fillMissingName`). Items,
 //   tags, tag types and vendors only: recipes and shelves have no template.
-//   Units: one call with `unitsTwToEn`, which holds all 44 units.
+//   Units: one call with `unitsTwToEn`, which holds the 44 frozen units (`FILL_UNITS`).
 //   `fillMissingName` tries both directions with the list it gets, and sets a
 //   language only when exactly ONE pair matches. That rule, not the choice of
 //   list, is why "piece" (14 TW units) gets no TW name. A second call with

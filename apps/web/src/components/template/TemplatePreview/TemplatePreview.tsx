@@ -30,6 +30,7 @@ const SHOPPING_ORDER: ShoppingKind[] = [
   'household',
   'ready-meal',
   'bread',
+  'outdoor',
 ]
 
 /**

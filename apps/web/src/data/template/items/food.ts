@@ -19,6 +19,11 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 3000,
     targetUnit: 'measurement',
     consumeAmount: 300,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: { 'home-stockpile': { in: 'package' } },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'eggs',
@@ -81,6 +86,11 @@ export const foodItems: TemplateItem[] = [
     packageUnit: 'pack',
     targetUnit: 'package',
     consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: { 'home-stockpile': { in: 'package' } },
+      sources: ['mnd', 'nfa'],
+    },
   },
   {
     key: 'soy-sauce',
@@ -103,6 +113,11 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 1000,
     targetUnit: 'measurement',
     consumeAmount: 15,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: { 'home-stockpile': { in: 'package' } },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'salt',
@@ -114,6 +129,11 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 1000,
     targetUnit: 'measurement',
     consumeAmount: 5,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: { 'home-stockpile': { in: 'package' } },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'bottled-water',
@@ -175,7 +195,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'frozen-udon',
-    names: { en: 'Frozen Udon', tw: '冷凍烏龍麵' },
+    names: { en: 'Udon (Frozen)', tw: '烏龍麵（冷凍）' },
     tagKeys: ['frozen', 'grains'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -192,6 +212,14 @@ export const foodItems: TemplateItem[] = [
     packageUnit: 'bowl',
     targetUnit: 'package',
     consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'oats',
@@ -730,7 +758,7 @@ export const foodItems: TemplateItem[] = [
   // docs/global/catalog-templates/2026-12-14-imei-name-sources.md.
   {
     key: 'plain-yogurt',
-    names: { en: 'Plain Yogurt', tw: '無糖優格' },
+    names: { en: 'Yogurt (Plain)', tw: '優格（無糖）' },
     tagKeys: ['refrigerated', 'produce'],
     shopping: 'food',
     packageUnit: 'box',
@@ -741,7 +769,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'unsweetened-green-tea',
-    names: { en: 'Unsweetened Green Tea', tw: '無糖綠茶' },
+    names: { en: 'Green Tea (Unsweetened)', tw: '綠茶（無糖）' },
     tagKeys: ['room-temperature', 'drinks'],
     shopping: 'food',
     packageUnit: 'bottle',
@@ -849,12 +877,20 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'unsalted-mixed-nuts',
-    names: { en: 'Unsalted Mixed Nuts', tw: '無調味綜合堅果' },
+    names: { en: 'Mixed Nuts (Unsalted)', tw: '綜合堅果（無調味）' },
     tagKeys: ['room-temperature', 'snacks'],
     shopping: 'food',
     packageUnit: 'pack',
     targetUnit: 'package',
     consumeAmount: 0.1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'walnuts',

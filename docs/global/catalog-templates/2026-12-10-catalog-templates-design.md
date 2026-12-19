@@ -404,6 +404,10 @@ Every new, changed or kept template row follows these rules:
    - a sports drink (運動飲料): it gives the salts and sugar the body needs during sports,
      like 鹽糖;
    - a very common everyday item even when it is unhealthy (泡麵).
+   - **emergency supplies that the official lists name** (owner decision, 2026-12-19, on
+     PR #693): candy (糖果) and chocolate (巧克力) are in the template as emergency food,
+     because the MND guide and the NFA go bag list recommend them as energy snacks. The
+     rule "no candy" still holds for every other row.
 
    The owner's words on the last two (2026-12-14): "keep 運動飲料 because there are
    compositions essential to human body (similar to 鹽糖, necessary when doing sports). keep
@@ -413,13 +417,34 @@ Every new, changed or kept template row follows these rules:
    characters. A Taigi-only word goes to the `taigi` language
    ([Taigi names design](2026-12-14-taigi-names-and-aliases-design.md)). No brand or
    product-line name.
-4. **EN names.** A plain, common grocery name. No parentheses.
+4. **EN names.** A plain, common grocery name. No parentheses, except for a variant (rule 7).
 5. **Sources.** Every new or renamed name has a source (a product page, a 萌典 entry, a
    government page or a Taiwanese retailer page), listed in a sources doc, for example
    [`2026-12-14-imei-name-sources.md`](2026-12-14-imei-name-sources.md).
 6. **Changing or removing a row is allowed.** Before you do it, check `templateMatch`
    (section 6.4), the packs (T4), recipes and tests that name the row. The frozen migration
    data never changes (section 6.2).
+7. **An item uses its own name; a variant goes last, in brackets** (owner decisions,
+   2026-12-19, on PR #693). In TW an item usually has its own name: 草莓果醬, 保久乳,
+   老花眼鏡. A variant in brackets is only for a plain name plus a small difference people
+   really say (瓶裝水（小）). A big difference is part of the name: 橄欖油 stays 橄欖油,
+   never 油（橄欖）. A general category with no single product (防災食品) is broken into
+   real items. A general entry of an official list (罐頭, 處方藥, 常用藥物) stays an item
+   only with a description that asks the person to replace it with the real product they
+   buy, and gives examples (owner decision 2026-12-19). The template item carries that
+   description in EN and TW (`TemplateItem.description`); "Add from template" writes the
+   app language's text to the new item.
+   The rule and its examples are in the design guide, *Voice & Tone › Copy Guidelines*,
+   *Item names*.
+8. **One row, one thing** (owner, 2026-12-19): a name never joins two things. 內衣褲與襪子
+   became 內衣, 內褲 and 襪子.
+
+**Renaming rows households already have** (owner decision, 2026-12-19, on PR #693): the
+older rows were renamed to rule 7 at once, with no list of old names. The template matches a
+household item by its name (section 6.4), so a household that added a row under its old
+name (無糖優格) no longer matches the new name (優格（無糖）): "Add from template" may offer
+the item again, and the Missing names page and the template nutrients no longer find it.
+The owner accepted this because production has one active household, the owner's own.
 
 What a removed row means for a household that already has it: nothing changes in its data.
 The household row stays. "Add from template" no longer offers that row, and the "Missing

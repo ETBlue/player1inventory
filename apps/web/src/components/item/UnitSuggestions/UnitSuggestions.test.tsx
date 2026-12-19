@@ -68,11 +68,15 @@ afterEach(async () => {
 })
 
 describe('matchUnits', () => {
-  it('finds the 14 rows named "piece" in EN', () => {
-    // The table has 14 TW measure words that map to EN "piece"
+  it('finds the 19 rows named "piece" in EN', () => {
+    // The table has 19 TW measure words that map to EN "piece"
     const pieces = templateUnits.filter((u) => u.names.en === 'piece')
-    expect(pieces).toHaveLength(14)
+    expect(pieces).toHaveLength(19)
     expect(matchUnits('piece')).toEqual(pieces)
+  })
+
+  it('finds 罐 by its second EN word, "jar"', () => {
+    expect(matchUnits('jar').map((u) => u.key)).toEqual(['can'])
   })
 
   it('matches either language, ignoring case and outer spaces', () => {
@@ -93,7 +97,7 @@ describe('matchUnits', () => {
 })
 
 describe('useUnitSuggestions', () => {
-  it('user typing "piece" in an EN app sees 14 rows', async () => {
+  it('user typing "piece" in an EN app sees 19 rows', async () => {
     // Given an EN app and an empty unit field
     const user = userEvent.setup()
     renderField()
@@ -101,9 +105,9 @@ describe('useUnitSuggestions', () => {
     // When the user types "piece"
     await user.type(combobox(), 'piece')
 
-    // Then 14 rows show, each "piece · <TW word>"
+    // Then 19 rows show, each "piece · <TW word>"
     const texts = optionTexts()
-    expect(texts).toHaveLength(14)
+    expect(texts).toHaveLength(19)
     expect(texts).toContain('piece · 顆')
     expect(texts).toContain('piece · 個')
     expect(combobox()).toHaveAttribute('aria-expanded', 'true')
@@ -259,14 +263,14 @@ describe('useUnitSuggestions', () => {
   it('a text that matches no row shows no list', async () => {
     const user = userEvent.setup()
     renderField()
-    await user.type(combobox(), 'jar')
+    await user.type(combobox(), 'barrel')
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
     expect(combobox()).toHaveAttribute('aria-expanded', 'false')
     expect(combobox()).not.toHaveAttribute('aria-controls')
   })
 
   it('typing in the fold does not open the list', async () => {
-    // Given an EN unit that matches 14 rows, with the list closed
+    // Given an EN unit that matches 19 rows, with the list closed
     const user = userEvent.setup()
     renderField({ initial: { en: 'piece' } })
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()

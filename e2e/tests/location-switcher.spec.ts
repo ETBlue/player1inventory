@@ -255,7 +255,7 @@ test('switching the active location re-scopes the pantry to stocked items', asyn
   const officeDialog = page.getByRole('dialog')
   await new PantryPage(page).getAddItemNameInput().fill('Yog')
   // Existing global item shows up as a selectable option. `exact`, because the
-  // template item "Plain Yogurt" is offered in the same list.
+  // template item "Yogurt (Plain)" is offered in the same list.
   await officeDialog
     .getByRole('option', { name: 'Yogurt', exact: true })
     .click()

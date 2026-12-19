@@ -1,5 +1,6 @@
 import { icons } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
+import { SHOPPING_STORE_KINDS } from '@/lib/addFromTemplate'
 import { templateMatchKey } from '@/lib/templateMatch'
 import {
   BUILT_IN_NUTRIENTS,
@@ -44,11 +45,11 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 27 tags, 177 items and 47 stores', () => {
+  it('has 2 tag types, 35 tags, 276 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
-    expect(templateTags).toHaveLength(27)
-    expect(templateItems).toHaveLength(177)
-    expect(templateVendors).toHaveLength(47)
+    expect(templateTags).toHaveLength(35)
+    expect(templateItems).toHaveLength(276)
+    expect(templateVendors).toHaveLength(49)
   })
 
   it('gives every row both names, not blank', () => {
@@ -244,6 +245,98 @@ const KEPT_STORE_NAMES: Record<string, { en: string; tw: string }> = {
 }
 
 describe('template v2 content rules (T1a.4)', () => {
+  // Design guide, Copy Guidelines, *Item names*: the variant goes last, in
+  // brackets: full-width in TW (瓶裝水（小）), ASCII with a space in EN
+  // (Bottled Water (Small)).
+  it('writes the brackets of a variant the right way in each language', () => {
+    const broken = templateItems.flatMap((item) => [
+      ...(/[()]/.test(item.names.tw) ? [`${item.key} tw: ASCII bracket`] : []),
+      ...(/[（）]/.test(item.names.en) ? [`${item.key} en: full-width`] : []),
+      ...(/\S\(/.test(item.names.en) ? [`${item.key} en: no space`] : []),
+    ])
+    expect(broken).toEqual([])
+  })
+
+  // Owner review of #693 (2026-12-19): in TW an item usually has its own
+  // name, and a general category is never an item. Wet wipes only clean.
+  it('uses the names people use, and no category as an item', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of ['營養口糧', '草莓果醬', '保久乳', '老花眼鏡', '麵條']) {
+      expect(tw.has(name), name).toBe(true)
+    }
+    // 防災食品 is many foods: the batch has the real ones
+    expect(tw.has('防災食品')).toBe(false)
+    for (const name of ['餅乾', '罐頭', '即食飯', '米餅', '調理包']) {
+      expect(tw.has(name), name).toBe(true)
+    }
+    const disinfects = templateItems.filter(
+      (item) => /消毒/.test(item.names.tw) && /濕紙巾/.test(item.names.tw),
+    )
+    expect(disinfects).toEqual([])
+  })
+
+  // Owner decision 2026-12-19 (design 6.3.1): a general entry of an
+  // official list stays an item only with a description that asks the
+  // person to replace it with a real product, and gives examples.
+  it('gives each general entry a description that asks for a real product', () => {
+    const general = [
+      'canned-food',
+      'dried-fruit',
+      'retort-pouch-meals',
+      'prescription-medicines',
+      'daily-medicines',
+      'wound-ointment',
+      'feminine-hygiene-products',
+      'baby-food',
+      'senior-friendly-food',
+      'pet-food',
+      'pet-toilet',
+    ]
+    const described = templateItems
+      .filter((item) => item.description !== undefined)
+      .map((item) => item.key)
+    expect([...described].sort()).toEqual([...general].sort())
+    for (const item of templateItems) {
+      if (item.description === undefined) continue
+      const { en, tw } = item.description
+      expect(en, item.key).toMatch(/^Replace this with /)
+      expect(tw, item.key).toMatch(/^換成/)
+      // At most 1000 characters, the item description limit
+      expect([...en].length, item.key).toBeLessThanOrEqual(1000)
+      expect([...tw].length, item.key).toBeLessThanOrEqual(1000)
+    }
+  })
+
+  // One row, one thing (owner, 2026-12-19): 內衣褲與襪子 is three rows,
+  // 內衣, 內褲 and 襪子. A name that joins two things with "and", "&", "/",
+  // 與, 和, 及 or 、 is two rows.
+  it('gives every item one thing, never two joined in one name', () => {
+    const broken = templateItems.flatMap((item) => [
+      ...(/ and |&|\//i.test(item.names.en) ? [`${item.key} en`] : []),
+      ...(/[與和及、/]/.test(item.names.tw) ? [`${item.key} tw`] : []),
+    ])
+    expect(broken).toEqual([])
+  })
+
+  // A store whose kind no item kind asks for is never linked to an item by
+  // its kind (owner review of #693: DECATHLON is a sports and outdoor
+  // store). Food makers and online shops are linked by no kind today, as
+  // before this rule.
+  it('links every store kind but food-maker and online to at least one item kind', () => {
+    const asked = new Set<string>([
+      ...Object.values(SHOPPING_STORE_KINDS).flat(),
+      'food-maker',
+      'online',
+    ])
+    const never = templateVendors
+      .filter((vendor) => !asked.has(vendor.kind))
+      .map((vendor) => `${vendor.key} (${vendor.kind})`)
+    expect(never).toEqual([])
+    expect(templateVendors.find((v) => v.key === 'decathlon')?.kind).toBe(
+      'sports-outdoor',
+    )
+  })
+
   it("keeps the 14 v1 stores, under the brand's own names", () => {
     const now = Object.fromEntries(
       templateVendors
@@ -360,11 +453,89 @@ describe('template v2 content rules (T1a.4)', () => {
   })
 })
 
-// Addendum 4.7. No emergency rows yet (the T1b emergency batch adds them),
-// so today these run over zero rows. Each was proved by adding a broken row
-// to the data (the PR lists the mutations).
-describe('template v2 emergency rules (T1a.7)', () => {
+// Addendum 4.7. The rows came in the T1b emergency batch
+// (`items/emergency.ts`, and an `emergency` entry on 11 older rows). Each
+// rule was proved by adding a broken row to the data (the PRs list the
+// mutations).
+describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
   const emergencyRows = templateItems.filter((item) => item.emergency)
+
+  // Addendum 3: 98 rows. Candy is in: the official lists name it (design
+  // 6.3.1, owner decision 2026-12-19). Six rows that held several things
+  // became 14 rows. 防災食品 is broken into real items (餅乾 is new);
+  // 外傷藥膏 and 常用藥物 stay, with a description (owner, 2026-12-19):
+  // 95 new rows and 11 older rows. Then four medicines Ready.gov names
+  // (owner decision 2026-12-19, over Q41): 99 new rows.
+  it('has 110 emergency rows: 99 new and 11 older rows', () => {
+    expect(emergencyRows).toHaveLength(110)
+  })
+
+  // Owner decision 2026-12-19 (over Q41, which left out items found only in
+  // foreign lists): the four medicines Ready.gov names are items
+  it('has the four Ready.gov medicines, tagged Medicines, sold at drugstores', () => {
+    for (const key of [
+      'pain-relievers',
+      'anti-diarrhea-medicine',
+      'antacids',
+      'laxatives',
+    ]) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.tagKeys, key).toContain('medicines')
+      expect(item?.shopping, key).toBe('personal-care')
+      expect(item?.emergency?.sources, key).toEqual(['ready-gov'])
+    }
+  })
+
+  it('puts every emergency row in at least one pack', () => {
+    const broken = emergencyRows
+      .filter((item) => Object.keys(item.emergency?.packs ?? {}).length === 0)
+      .map((item) => item.key)
+    expect(broken).toEqual([])
+  })
+
+  // Addendum 4.5: a tool never expires; anything else has a printed date
+  // or no date. No row sets a warning (owner answers Q35 and Q63).
+  it('sets no expiry warning, and never a date on a tool', () => {
+    const broken = emergencyRows
+      .filter(
+        (item) =>
+          item.expirationThreshold !== undefined ||
+          (item.consumable === false && item.expirationMode === 'date'),
+      )
+      .map((item) => item.key)
+    expect(broken).toEqual([])
+  })
+
+  // The only amounts of the official lists (addendum 2.4, Q33): the go bag
+  // holds 2 bottles of 600 mL per person, the home 3 L per person per day
+  // (全民安全指引, mnd). Amounts are in the row's measurement unit.
+  it('gives the two water rows the amounts of the MND guide', () => {
+    const small = templateItems.find((i) => i.key === 'drinking-water-small')
+    const large = templateItems.find((i) => i.key === 'drinking-water-large')
+    expect([small?.measurementUnit, small?.amountPerPackage]).toEqual([
+      'ml',
+      600,
+    ])
+    expect(small?.emergency?.packs['go-bag']).toEqual({
+      perPerson: 1200,
+      in: 'measurement',
+    })
+    expect(large?.measurementUnit).toBe('l')
+    expect(large?.emergency?.packs['home-stockpile']).toEqual({
+      perPersonPerDay: 3,
+      in: 'measurement',
+    })
+    const withAmount = emergencyRows
+      .filter((item) =>
+        Object.values(item.emergency?.packs ?? {}).some(
+          (pack) =>
+            pack?.perPerson !== undefined ||
+            pack?.perPersonPerDay !== undefined,
+        ),
+      )
+      .map((item) => item.key)
+    expect(withAmount).toEqual(['drinking-water-small', 'drinking-water-large'])
+  })
 
   it('gives every emergency entry at least one known source', () => {
     const known = Object.keys(emergencySources)
