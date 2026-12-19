@@ -14,6 +14,7 @@ import { addHouseholdMember } from '../helpers/cloudUsers'
 import type { Fixture, FixtureFilterConfig } from '../helpers/fixture'
 import { seedLocalFixture } from '../helpers/localSeed'
 import { readRows } from '../helpers/locationSeed'
+import { expectSaveDone } from '../helpers/saveDone'
 import { readStockAt } from '../helpers/stockReadback'
 import { newUserContext } from '../helpers/userContext'
 import { AddItemDialog } from '../pages/AddItemDialog'
@@ -352,6 +353,7 @@ test('user can make a recipe shelf Not consumable on the Filters tab', async ({
   await question.getByRole('button', { name: 'Remove and continue' }).click()
   await expect(question).toHaveCount(0)
   await filtersSave(page).click()
+  await expectSaveDone(page)
 
   // Then the stored rule is Not consumable, with no recipe filter
   await expect
@@ -744,6 +746,9 @@ async function scanEverything(
     page.getByText('Recipes hold consumable items only.'),
   ).toBeVisible()
   await checkA11y(page, undefined, AXE_OPTIONS)
+  // Save the draft, so the shelf is Not consumable for step 4
+  await filtersSave(page).click()
+  await expectSaveDone(page)
 
   // 3. The create shelf dialog with the Consumable menu open
   await page.goto('/settings/household/shelves')
