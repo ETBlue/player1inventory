@@ -3,19 +3,21 @@
 Date: 2026-12-19. Branch: `feature/templates-t1b-household`. Design:
 [catalog templates design](2026-12-10-catalog-templates-design.md), sections 6.1 to 6.4
 and 6.3.1. Plan: [catalog templates plan](2026-12-10-catalog-templates-plan.md), PR T1b.
-PR #697. Status: 🚧 waiting for the owner's review (Q28).
+PR #697. Status: 🚧 waiting for the owner's review (Q28). Changed after the owner's first
+review (2026-12-19): 衛生紙 split in two, 14 more rows, a Worship Supplies tag, and the
+`household` item kind also links drugstores and warehouse stores. See *Owner review of
+2026-12-19*.
 
 ## What the batch adds
 
 | Part | Count | Where |
 |---|---|---|
-| New template items | 51 | `apps/web/src/data/template/items/household.ts` |
-| New tags | 1: Laundry 洗衣用品, a child of Household (icon `washing-machine`) | `tags.ts`, `tagIcons.ts` |
-| New stores, units, item kinds | none | |
-| Older rows changed | none | |
-| Template after the batch | 327 items (276 + 51), 36 tags | |
-
-No code change. The content tests did not need a new rule.
+| New template items | 65 (51, then 14 the owner asked for) | `apps/web/src/data/template/items/household.ts` |
+| New tags | 2: Laundry 洗衣用品 (icon `washing-machine`) and Worship Supplies 祭祀用品 (icon `flame`), children of Household | `tags.ts`, `tagIcons.ts` |
+| Older rows changed | 衛生紙 became two rows: 衛生紙（抽取式） and 衛生紙（捲筒式） | `household.ts` |
+| Store rule changed | `household` items also link the picked drugstores and warehouse stores | `lib/addFromTemplate.ts` (`SHOPPING_STORE_KINDS`), design 6.2 |
+| New stores, units | none | |
+| Template after the batch | 342 items (276 + 51 + 14 + 1 from the split), 37 tags | |
 
 ## Rules used
 
@@ -29,13 +31,15 @@ No code change. The content tests did not need a new rule.
   store: the generic word inside a product name (for example "科克蘭 超濃縮清新香洗衣精" gives
   洗衣精). Words in 萌典 cite it too.
 - **Store kinds.** Every row is `shopping: 'household'`, so "Pick your stores" links it to
-  the picked supermarket, hypermarket and home-goods stores (design 6.2).
+  the picked supermarket, hypermarket, home-goods, drugstore and warehouse stores (design
+  6.2; the last two since the owner's review of 2026-12-19). This holds for the older
+  household rows too (the emergency batch has many).
 - **Tools** (`consumable: false`): things that are counted, not used up: hangers,
   clothespins, mop, broom, dustpan, toilet brush, food containers, rechargeable batteries,
   extension cord, storage boxes, compression bags. Things that wear out and are thrown away
   (sponges, cloths, light bulbs) stay consumable.
-- **Expiry.** `expirationMode: 'disabled'` on every row, except the three 環境用藥 rows
-  (殺蟲劑, 蚊香, 液體電蚊香): `'date'`. A search result (not opened: the law pages refused the
+- **Expiry.** `expirationMode: 'disabled'` on every row, except the four 環境用藥 rows
+  (殺蟲劑, 蚊香, 液體電蚊香, 蟑螂藥): `'date'`. A search result (not opened: the law pages refused the
   fetch) quotes 環境用藥管理法: a product past its 有效期限 is a 劣質環境用藥, so the label
   prints the date. No row sets `expirationThreshold` (owner answers Q35, Q63).
 - **Units.** From the unit table (`data/units.ts`, 58 units). A pack of countable things
@@ -78,23 +82,50 @@ All read on 2026-12-19.
 | TP | Taipei City rules on 專用垃圾袋 (search result; the page is a PDF export): https://laws.gov.taipei/law/LawSearch/LawExport/FL027198?type=0 |
 | E | The 環境用藥 expiry rule, seen in a search result only (see *Expiry* above) |
 
+## Owner review of 2026-12-19
+
+The owner's answers to the first six questions:
+
+| Question | Answer | What was done |
+|---|---|---|
+| 1. Expiry on the pest control rows | Keep it; "is there any other items that should be tracked in expiry date?" | Kept. The check is in *Expiry check* below; no row changed |
+| 2. 漂白水 with no date | OK | No change |
+| 3. 專用垃圾袋 | "leave it" | Kept as it is |
+| 4. 衛生紙 | Split into 抽取式 and 捲筒式 | Two rows (below). Both keep the emergency entry (MND names 衛生紙, either form), so the emergency rows are 111. The tag (Kitchen Supplies) did not change |
+| 5. Drugstores and Costco | Yes | `household` now links `drugstore` and `warehouse` stores too. A test pins the whole kind-to-store table |
+| 6. The 14 left-out items | Add them | 14 rows (below). 線香 and 金紙 get a new child tag, Worship Supplies 祭祀用品 |
+
+A household that has an item named 衛生紙 no longer matches a template row by that name
+(design 6.4). The owner accepted this kind of rename for #693 (one active household).
+
+### Expiry check
+
+Which household rows carry a printed date. Costco Taiwan shows a 保存期限 line ("至少距有效日期前
+N日以上") on the product pages of items that print an expiry date. "Search" = read in a web
+search result that quotes the page; "opened" = the page itself was read.
+
+| Item | Date printed | Why it matters | Recommend | Source |
+|---|---|---|---|---|
+| 殺蟲劑, 蚊香, 液體電蚊香, 蟑螂藥 | yes | 環境用藥管理法: a product past its 有效期限 is a 劣質環境用藥 | track (as now) | search: laws page, not opened |
+| 酒精（75%） | yes | a licensed medicine product; one alcohol swab license says 保存期限 5年 | track | search: Costco p/108252 |
+| 電池（3號）, 電池（4號）, 鈕扣電池 | yes | a battery past its date may not hold its charge; matters for the emergency packs | track | search: Costco p/50666, p/176073 (至少距有效日期前90日以上) |
+| 除濕劑 | yes | it also works only 1 to 3 months once opened, which a date does not show | leave off (the open period matters more) | opened: Costco p/69406 |
+| 漂白水 | yes | weaker with time | off (owner, 2026-12-19) | search: Costco p/126863 (180日) |
+| 洗碗精, 洗衣精, 洗衣粉 | yes | they only get weaker, slowly | leave off | search: Costco p/1677453, p/1899662 (1080日), p/1889510 |
+| 柔軟精, 清潔劑, 洗衣膠囊 and the other cleaners | not checked one by one; likely like the detergents | as above | leave off | none |
+| 衛生紙, 紙巾, 鋁箔紙, 垃圾袋, bags, tape, tools | no date found | they do not go bad | off | search: Costco 91401 page shows no 保存期限 |
+
+Not in the template, so not checked: 防蚊液 (a personal care row for a later batch).
+
 ## Open questions for the owner
 
-1. **Pest control rows.** 殺蟲劑, 蚊香 and 液體電蚊香 track an expiry date. Keep the date, or
-   turn it off like the other rows?
-2. **漂白水 (bleach).** It loses strength in storage, but the batch found no page that says a
-   TW label prints a date. Keep it with no date?
-3. **專用垃圾袋** (City Trash Bags) is only for the cities that charge by the bag (Taipei, New
-   Taipei). Keep it, or leave it out of a template for all of Taiwan?
-4. **衛生紙.** The older row counts it in rolls (捲, 12 a bag). In Taiwan 衛生紙 usually means
-   抽取式衛生紙, sold in packs. Change the older row to packs (包), and add 捲筒衛生紙 as its own
-   row? The older row is also tagged Kitchen Supplies; move it to Household Supplies?
-5. **Drugstores and Costco.** `household` links only supermarkets, hypermarkets and
-   home-goods stores. POYA, COSMED and Costco sell most of these rows too. Add `drugstore`
-   or `warehouse` to the `household` kind (a code change, its own PR)?
-6. **Left out, for want of a checked page or as rare:** 玻璃清潔劑, 芳香劑, 橡膠手套, 鋼絲球,
-   透明膠帶, 雙面膠, 封箱膠帶, 鈕扣電池, 環保購物袋, 紙杯, 免洗筷, 蟑螂藥, 線香, 金紙. Add any of them
-   in a later batch?
+1. **Expiry:** track 酒精（75%） and the batteries (電池（3號）, 電池（4號）, 鈕扣電池) by date, as
+   the table recommends? (No row was changed.)
+2. **衛生紙 tags:** both rows are still tagged Kitchen Supplies. Move them to Household
+   Supplies?
+3. **Worship goods and drugstores:** 線香 and 金紙 are `household` rows, so they now link
+   drugstores and Costco too, which may not sell them. Keep, or give worship goods their own
+   item kind later?
 
 ## The rows
 
@@ -193,3 +224,32 @@ row is counted in pieces. Tags: the template tag keys (every row also has
 | `rubber-bands` | Rubber Bands | 橡皮筋 | pack 包 | household-supplies |  | disabled | M |
 | `storage-boxes` | Storage Boxes | 收納箱 | 個 | household-supplies | tool | disabled | CS |
 | `compression-storage-bags` | Compression Storage Bags | 壓縮收納袋 | pack 包 of 3 個 | household-supplies | tool | disabled | CS |
+
+#### Toilet paper (the older 衛生紙 row, split)
+
+| Key | EN | TW | Unit | Tags | Tool | Expiry | Sources |
+|---|---|---|---|---|---|---|---|
+| `toilet-paper-pull-out` | Toilet Paper (Soft Pack) | 衛生紙（抽取式） | bag 袋 of 12 包 | kitchen-supplies |  | not set | CP ("抽取式衛生紙"); emergency: mnd |
+| `toilet-paper-rolls` | Toilet Paper (Rolls) | 衛生紙（捲筒式） | bag 袋 of 12 捲 | kitchen-supplies |  | not set | CP ("捲筒衛生紙"); emergency: mnd |
+
+#### Owner request of 2026-12-19 (14 rows)
+
+"Owner request" = the owner asked for the row on 2026-12-19 and no page with the exact
+word was opened. A page seen only in a search result is named, marked "search".
+
+| Key | EN | TW | Unit | Tags | Tool | Expiry | Sources |
+|---|---|---|---|---|---|---|---|
+| `glass-cleaner` | Glass Cleaner | 玻璃清潔劑 | bottle 瓶 | cleaning-and-sanitizing |  | disabled | owner request |
+| `air-freshener` | Air Freshener | 芳香劑 | bottle 瓶 | household-supplies |  | disabled | owner request; search: tw.my-best.com/3997 (室內芳香劑) |
+| `rubber-gloves` | Rubber Gloves | 橡膠手套 | 雙 | cleaning-and-sanitizing |  | disabled | owner request |
+| `steel-wool-scrubbers` | Steel Wool Scrubbers | 鋼絲球 | pack 包 of 3 個 | cleaning-and-sanitizing |  | disabled | owner request (萌典 has 鋼絲刷, not 鋼絲球) |
+| `clear-tape` | Clear Tape | 透明膠帶 | 卷 | household-supplies |  | disabled | owner request; M (膠帶) |
+| `double-sided-tape` | Double-Sided Tape | 雙面膠 | 卷 | household-supplies |  | disabled | owner request |
+| `packing-tape` | Packing Tape | 封箱膠帶 | 卷 | household-supplies |  | disabled | owner request; search: student.hlc.edu.tw tape guide (封箱膠帶) |
+| `coin-batteries` | Coin Batteries | 鈕扣電池 | pack 包 of 2 顆 | household-supplies |  | disabled | search: udn.com/news/story/7266/9598062 (鈕扣電池) |
+| `reusable-shopping-bags` | Reusable Shopping Bags | 環保購物袋 | 個 | household-supplies | tool | disabled | owner request; M (購物袋) |
+| `paper-cups` | Paper Cups | 紙杯 | pack 包 of 50 個 | kitchen-supplies |  | disabled | owner request |
+| `disposable-chopsticks` | Disposable Chopsticks | 免洗筷 | pack 包 of 100 雙 | kitchen-supplies |  | disabled | owner request |
+| `cockroach-bait` | Cockroach Bait | 蟑螂藥 | box 盒 | household-supplies |  | date | owner request (a hospital leaflet writes 殺蟑藥) |
+| `incense-sticks` | Incense Sticks | 線香 | pack 包 | worship-supplies |  | disabled | M (線香) |
+| `joss-paper` | Joss Paper | 金紙 | pack 包 | worship-supplies |  | disabled | owner request; search: cw.com.tw/article/5084033 (金紙) |

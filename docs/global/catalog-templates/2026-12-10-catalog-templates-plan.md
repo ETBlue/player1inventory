@@ -806,9 +806,12 @@ household items by name. Rows, names, sources and open questions:
 for the owner's review): 51 new items in `data/template/items/household.ts` (kitchen
 cleaning, laundry, cleaners by surface, cleaning tools, damp and pests, paper goods, kitchen
 wraps and bags, small home supplies) and a new child tag Laundry 洗衣用品 under Household
-(icon `washing-machine`). 327 items and 36 tags after it. Every row is `shopping:
-'household'`; tools are `consumable: false`; only the three 環境用藥 rows (殺蟲劑, 蚊香,
-液體電蚊香) track a date. No nutrients, no links, no descriptions, no code change. Rows,
+(icon `washing-machine`). Every row is `shopping: 'household'`; tools are
+`consumable: false`; only the 環境用藥 rows (殺蟲劑, 蚊香, 液體電蚊香, 蟑螂藥) track a date.
+After the owner's first review (2026-12-19): 衛生紙 split into 抽取式 and 捲筒式, 14 more
+rows the owner asked for, a Worship Supplies 祭祀用品 tag, and `household` items also link
+drugstores and warehouse stores (`SHOPPING_STORE_KINDS`, design 6.2). 342 items and 37
+tags after it. No nutrients, links or descriptions. Rows,
 sources and open questions:
 [`2026-12-19-household-batch-sources.md`](2026-12-19-household-batch-sources.md).
 
