@@ -59,7 +59,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | E2 web | M2b "Delete forever", stored template rejections in cloud, a local Dexie store for template rejections with backups | `feature/templates-m2b-suggestions-keep-web` | after M1b is ACTIVE on Railway and M2 merged | M1b deployed, M2 | ~600 | deployed (#641, release #654 (merge `a954b0267`, 2026-12-14); see *As built (PR M2b)*) |
 
 | E or later web | M2c AI and template name suggestions in a dropdown on each entity's name fields (Info tabs, tag type dialog, unit fields), with source and the New mark; reuses `SuggestionList` (owner clarification of #636, 2026-12-13; the v2 dropdown of the Missing names page, commit `af273e84`, is a start) | `feature/templates-m2c-name-dropdown` | after #636 is merged (one feature PR at a time) | M2 merged, M1b | ~500 | deployed (#639, release #654 (merge `a954b0267`, 2026-12-14); see *As built (PR M2c)*) |
-| F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
+| F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | ✅ PR open (see *As built (PR L3)*) |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | deployed (#627, Dexie v26, release #632) |
 | H | N3a Settings › Nutrients and Effects (task N3.1 and its part of N3.4) | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 (built: about 1,460 code lines without comments) | ✅ deployed (#664) in release #671 (merge `a1851fc8c`, 2026-12-18), see *As built (PR N3a)* |
 | H | N3b item nutrients from the template (owner change 2026-12-17: tasks N3.2 and N3.3 as changed, the rest of N3.4) | `feature/templates-n3b-item-nutrients` | after N3a merged | N3a | ~1000 | ✅ deployed (#666) in release #671 (merge `a1851fc8c`, 2026-12-18), see *As built (PR N3b)* |
@@ -1180,17 +1180,27 @@ with an EN name only; `e2e/tests/catalog-names.spec.ts`, Tofu's TW fold input).
 
 Design 5.3 S3.
 
-- [ ] **L3.1** Check by hand that no deployed bundle after release B selects `wikidataUrl`
+- [x] **L3.1** Check by hand that no deployed bundle after release B selects `wikidataUrl`
   (`git grep wikidataUrl -- apps/web/src/apollo`). Remove `Item.wikidataUrl` and the
   `wikidataUrl` input fields from `item.graphql` and `import.graphql`. Keep the column.
   The resolvers keep writing the mirror column from `links` until L4.
-- [ ] **L3.2** Bump `CLIENT_API_LEVEL` to `2` in `packages/types/src/clientApiLevel.ts`. Test
+- [x] **L3.2** Bump `CLIENT_API_LEVEL` to `2` in `packages/types/src/clientApiLevel.ts`. Test
   `clientApiLevel` tests and `e2e/tests/client-too-old.spec.ts` still pass (the E2E minimum is
   set by `E2E_MIN_CLIENT_API_LEVEL`).
-- [ ] **L3.3** Docs: root `CLAUDE.md`, *The client API level*: level 2 and why.
+- [x] **L3.3** Docs: root `CLAUDE.md`, *The client API level*: level 2 and why.
 - E2E: `e2e/tests/item-management.spec.ts`, `e2e/tests/settings/import-export-cloud.spec.ts`,
   `e2e/tests/client-too-old.spec.ts` (cloud).
 - Gate: full.
+
+**As built (PR L3, 2026-12-19).** Where the code differs from the tasks:
+
+| The plan said | What was built, and why |
+|---|---|
+| L3.1 "the resolvers keep writing the mirror column from `links`" | done. The old "only `wikidataUrl`" path of `itemLinksForWrite` was removed too: no input can carry the field now, so it was dead code. With it went `storedItemLinksOf` and the `links` read of `readStoredItemNames` |
+| L3.1 (not in the plan) | `e2e/tests/links-api.spec.ts` sent and selected `wikidataUrl`. Its old-bundle tests now check that such a request is refused and the stored links stay |
+| L3.2 "bump to `2`" | `2`: the level was still `1`. The cloud E2E minimum (`E2E_MIN_CLIENT_API_LEVEL`) went from `1` to `2` too, so every cloud spec checks that the web sends level 2; `client-too-old.spec.ts` now also checks that level 1 is refused |
+| L3.3 "root `CLAUDE.md`, *The client API level*" | root `CLAUDE.md` holds only the rule, which did not change. The level table is in `docs/global/permissions/2026-12-06-households-as-built.md`, *The client API level*, and in the comment on `CLIENT_API_LEVEL` |
+| Gate: full | the focused `pnpm gate`: a PR into `develop` runs the full gate only for a PR into `main` (owner rule, 2026-12-15) |
 
 ## PR N2 — web data for nutrients (release H)
 

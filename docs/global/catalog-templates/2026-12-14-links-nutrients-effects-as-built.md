@@ -39,14 +39,16 @@
   in bold, then the full address; design 4.8). Detail: `code-reference/routes-settings-pages.md`,
   *The Suggested links page*.
   `Cart.links` is written by `setCartDescription` and by the cart imports
-  (`forImport: true`: a broken link is dropped). **The item mirror:** `Item.wikidataUrl` stays for old bundles until
-  plan PR L3/L4. The item writers use `itemLinksForWrite`, which writes the list and the
-  mirror together (the first link whose kind, given or read from the host, is `wikidata`).
-  A write with only `wikidataUrl` (an old bundle or backup) replaces only the Wikidata
-  links of the STORED list, so it must read that list first (`readStoredItemNames`,
-  `storedItemLinksOf`). Migration `20261214000000_add_links`. The list rule for a
-  `wikidataUrl`-only write is `linksWithWikidataUrl` (`@p1i/types`, since PR L2), shared with
-  the local writers; `storedLinksOf` moved to `@p1i/types` too. **The link title** (plan PR
+  (`forImport: true`: a broken link is dropped). **The item mirror:** the `wikidataUrl` COLUMN stays until plan PR L4.
+  The item writers use `itemLinksForWrite`, which writes the list and the mirror column
+  together (the first link whose kind, given or read from the host, is `wikidata`).
+  **Since plan PR L3 (client API level 2)** GraphQL has no `Item.wikidataUrl` and no
+  `wikidataUrl` input field, so a request that sends one fails validation. The old
+  "only `wikidataUrl`" write path (and its read of the stored list, `storedItemLinksOf`)
+  went with it: a write with no `links` writes neither column. The web turns an old backup
+  file's `wikidataUrl` into `links` before it sends the row (`lib/linkBackup.ts`).
+  Migration `20261214000000_add_links`. `linksWithWikidataUrl` (`@p1i/types`, since PR L2)
+  is now used only by the local writers; `storedLinksOf` moved to `@p1i/types` too. **The link title** (plan PR
   L1b, owner request 2026-12-11): optional text a person writes about one link, shown
   above the kind. `checkLinks` cleans it with `normalizeText`, a blank one is no title, at
   most 100 code points (`LINK_TITLE_MAX_LENGTH`): a direct write is `BAD_USER_INPUT`,
@@ -72,7 +74,7 @@
   (`apps/web/src/db/CLAUDE.md`, *v25*); the item and vendor Info tabs show `LinksField`
   (`components/shared/`; since PR L2b two rows per link, a trash icon, a vendor kind
   dropdown); the web documents select `links`, never the item's `wikidataUrl`,
-  and the web never SENDS `wikidataUrl` (so PR L3 can drop the field). Backups write `links`
+  and the web never SENDS `wikidataUrl` (so PR L3 could drop the field). Backups write `links`
   on every item, vendor and cart; an old file's item `wikidataUrl` imports as a one-link list, and
   a broken link is dropped and counted on the import card, never refusing the file
   (`lib/linkBackup.ts`).
