@@ -186,9 +186,11 @@ pressable. A press must write nothing.
 
 - **Build every save with `buildFilterConfig(shelf.filterConfig, patch)`**, the Info rename too (with
   `{}`). A copy made by hand drops the rule, and cloud then deletes it.
-- Turn every control off while `updateShelf.isPending`: a second press would build from the old config.
+- The tab is a draft with the top bar Save (`useFilterConfigDraft` + `useLayoutTabSave`, design
+  `docs/features/shelf/2026-12-19-shelf-filters-save-design.md`). Every control is off while the
+  Save runs (the form lock).
 - "Not consumable" and recipe filters cannot be together. `ClearRecipeFiltersDialog` asks, and the
-  confirm writes ONE config. `AddShelfDialog` has the same rule.
+  confirm changes the draft; Save writes ONE config. `AddShelfDialog` has the same rule.
 
 ### Shelf filters tab: the badges work with the keyboard
 
