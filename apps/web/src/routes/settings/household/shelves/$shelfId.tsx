@@ -79,7 +79,7 @@ function ShelfDetailLayoutInner() {
         }
         icon={<ShelvingUnit className="h-4 w-4 text-foreground-muted" />}
         onBack={guard.back}
-        // Row 1: back, the switcher, the type badge and the Info tab's Save.
+        // Row 1: back, the switcher, the type badge and the tab's Save.
         // The badge stays in row 1 (at the right end, before Save) because
         // it says what the shelf IS, like the title; row 2 holds only tabs
         // (design guide, *Patterns › Detail Page Top Bar*).
@@ -101,10 +101,11 @@ function ShelfDetailLayoutInner() {
                   : t('settings.shelves.type.selection')}
               </Badge>
             )}
-            {/* The Info tab's Save (design guide, *Patterns › Forms*,
-                *Save in the top bar*; issue #540). The Info form portals
-                it into this element; the other tabs leave it empty.
-                `contents`, so an empty slot adds no flex gap. */}
+            {/* The tab's Save (design guide, *Patterns › Forms*,
+                *Save in the top bar*; issue #540). The Info form, the
+                Items tab and the Filters tab portal it into this element;
+                the Notes tab leaves it empty. `contents`, so an empty slot
+                adds no flex gap. */}
             <div ref={setSaveSlot} className="contents" />
           </>
         }
@@ -171,8 +172,8 @@ function ShelfDetailLayoutInner() {
         <Outlet key={router.state.location.pathname} />
       </LayoutInnerPages>
 
-      {/* Cancel · Discard · Save (design 2026-11-25). Save runs the Info
-          form's own save and goes where the user pressed only when it
+      {/* Cancel · Discard · Save (design 2026-11-25). Save runs the open
+          tab's own save and goes where the user pressed only when it
           worked. */}
       <UnsavedChangesDialog
         open={guard.dialogOpen}
