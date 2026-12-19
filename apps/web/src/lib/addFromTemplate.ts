@@ -91,6 +91,10 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
     'ready-meal': ['convenience'],
     bread: ['bakery', 'supermarket'],
     outdoor: ['sports-outdoor', 'home-goods', 'hypermarket'],
+    // Worship goods: supermarkets and hypermarkets have a worship aisle.
+    // Most home-goods stores (IKEA, NITORI, MUJI) and drugstores do not, so
+    // 小北百貨 is a fixed store on the rows instead (owner review of #697)
+    worship: ['supermarket', 'hypermarket'],
   }
 
 /** The template rows the plan reads (a part of `loadTemplate()`'s answer). */

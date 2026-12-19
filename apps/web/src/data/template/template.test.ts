@@ -308,6 +308,18 @@ describe('template v2 content rules (T1a.4)', () => {
     }
   })
 
+  // Owner answer 2026-12-19 on #697: worship goods are their own item kind,
+  // and 小北百貨 sells them
+  it('gives incense and joss paper the worship kind and 小北百貨', () => {
+    const worship = templateItems
+      .filter((item) => item.shopping === 'worship')
+      .map((item) => [item.key, item.fixedVendorKeys])
+    expect(worship).toEqual([
+      ['incense-sticks', ['showba']],
+      ['joss-paper', ['showba']],
+    ])
+  })
+
   // Owner decision 2026-12-19 (design 6.3.1): a general entry of an
   // official list stays an item only with a description that asks the
   // person to replace it with a real product, and gives examples.
