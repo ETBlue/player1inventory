@@ -11,8 +11,13 @@
  * raise `MIN_CLIENT_API_LEVEL` on the server
  * (`apps/server/src/lib/clientApiLevel.ts`). See root `CLAUDE.md`,
  * *Changing the GraphQL schema*.
+ *
+ * | Level | Since | Why |
+ * |---|---|---|
+ * | 1 | the client version check (2026-12-10) | the first level |
+ * | 2 | catalog templates plan PR L3 | `Item.wikidataUrl` and the `wikidataUrl` input fields were removed; a bundle of level 1 can still send them |
  */
-export const CLIENT_API_LEVEL = 1
+export const CLIENT_API_LEVEL = 2
 
 /** The HTTP header that carries the level on every `/graphql` request. */
 export const CLIENT_API_LEVEL_HEADER = 'x-client-api-level'

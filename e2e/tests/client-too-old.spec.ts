@@ -16,8 +16,8 @@ import { cleanupCloudData } from '../helpers/cloudTeardown'
 //
 // The client version check (design
 // docs/global/pwa/2026-12-10-client-version-check-design.md), on the real
-// server. The cloud E2E server runs with `E2E_MIN_CLIENT_API_LEVEL=1`
-// (`playwright.config.ts`), so a request or socket below level 1 is refused.
+// server. The cloud E2E server runs with `E2E_MIN_CLIENT_API_LEVEL=2`
+// (`playwright.config.ts`), so a request or socket below level 2 is refused.
 //
 // | Test | What                                                              |
 // |------|-------------------------------------------------------------------|
@@ -149,8 +149,9 @@ test('server refuses a request below the minimum with CLIENT_TOO_OLD, before it 
     }
   }
 
-  // No header (a web from before the check) and level 0: refused
-  for (const level of [undefined, '0']) {
+  // No header (a web from before the check), level 0, and level 1 (a web
+  // from before plan PR L3 removed `Item.wikidataUrl`): refused
+  for (const level of [undefined, '0', '1']) {
     const answer = await send(OLD_QUERY, level)
     expect(answer.errors?.[0]?.extensions?.code).toBe(CLIENT_TOO_OLD)
     // 200, so Apollo Client reads it as a GraphQL error (design D4)
