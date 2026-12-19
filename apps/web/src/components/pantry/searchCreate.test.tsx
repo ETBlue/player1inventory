@@ -97,10 +97,17 @@ describe('pantry vendor view: create from search', () => {
     renderAt(`/?groupBy=vendor&id=${vendor.id}&q=Butter`)
     expect(await screen.findByText(/Nothing matches/)).toBeInTheDocument()
 
-    // When the user presses Create, then Create in Add Item
-    const dialog = await createFromSearch('Butter')
-    // (Add Item says where the item goes)
+    // When the user presses Create
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Create item' }))
+    // Then Add Item says where the item goes. Checked BEFORE its Create
+    // press: a successful save closes the dialog, so after the press the
+    // dialog may already be gone.
+    const dialog = await screen.findByRole('dialog', { name: 'Add Item' })
     expect(within(dialog).getByText('Costco')).toBeInTheDocument()
+
+    // When the user presses Create in Add Item
+    await createInAddItemDialog(user, 'Butter')
 
     // Then Butter is created with this vendor, and stocked here
     await waitFor(async () => {
@@ -112,8 +119,18 @@ describe('pantry vendor view: create from search', () => {
       .equals(butter?.id ?? '')
       .toArray()
     expect(stocks.map((s) => s.locationId)).toEqual([DEFAULT_LOCATION_ID])
-    // And it shows in the vendor view
-    expect(await screen.findByText('Butter')).toBeInTheDocument()
+    // And it shows in the vendor list, not in the search tail. Wait for the
+    // end state: in local mode the tail reads `useItems()` and the list reads
+    // `useStockedItems()`, two queries that refetch on their own after the
+    // create. When `useItems()` lands first, Butter is in the tail for one
+    // render, then moves to the list as a NEW element. A `findByText` here
+    // could catch the tail row, which is gone by the next line.
+    await waitFor(() => {
+      expect(screen.getByText('Butter')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Apply Costco: Butter' }),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('user can create an item from the No vendor view search', async () => {
