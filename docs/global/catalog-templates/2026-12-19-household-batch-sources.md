@@ -102,6 +102,11 @@ Unit: the package unit, then the measurement unit and the amount a package holds
 row is counted in pieces. Tags: the template tag keys (every row also has
 `room-temperature`). Tool = `consumable: false`. Store kinds: every row is `household`
 (supermarket, hypermarket, home-goods).
+
+#### Kitchen cleaning
+
+| Key | EN | TW | Unit | Tags | Tool | Expiry | Sources |
+|---|---|---|---|---|---|---|---|
 | `dishwasher-tablets` | Dishwasher Tablets | 洗碗錠 | box 盒 of 30 錠 | cleaning-and-sanitizing |  | disabled | C1 |
 | `scrub-sponges` | Scrub Sponges | 菜瓜布 | pack 包 of 3 個 | cleaning-and-sanitizing |  | disabled | C4, M |
 | `kitchen-cleaner` | Kitchen Cleaner | 廚房清潔劑 | bottle 瓶 | cleaning-and-sanitizing |  | disabled | C3 |
