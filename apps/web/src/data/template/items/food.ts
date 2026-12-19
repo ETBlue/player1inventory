@@ -288,7 +288,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'strawberry-jam',
-    names: { en: 'Jam (Strawberry)', tw: '果醬（草莓）' },
+    names: { en: 'Strawberry Jam', tw: '草莓果醬' },
     tagKeys: ['refrigerated', 'sweets'],
     shopping: 'food',
     packageUnit: 'bottle',
@@ -396,7 +396,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'uht-milk',
-    names: { en: 'Milk (UHT)', tw: '牛奶（保久乳）' },
+    names: { en: 'UHT Milk', tw: '保久乳' },
     tagKeys: ['room-temperature', 'drinks'],
     shopping: 'food',
     packageUnit: 'pack',

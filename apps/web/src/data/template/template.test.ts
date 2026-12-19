@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 34 tags, 272 items and 49 stores', () => {
+  it('has 2 tag types, 34 tags, 269 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(34)
-    expect(templateItems).toHaveLength(272)
+    expect(templateItems).toHaveLength(269)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -257,6 +257,22 @@ describe('template v2 content rules (T1a.4)', () => {
     expect(broken).toEqual([])
   })
 
+  // Owner review of #693 (2026-12-19): in TW an item usually has its own
+  // name, and a general category is never an item. Wet wipes only clean.
+  it('uses the names people use, and no category as an item', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of ['營養口糧', '草莓果醬', '保久乳', '老花眼鏡', '麵條']) {
+      expect(tw.has(name), name).toBe(true)
+    }
+    for (const name of ['防災食品', '外傷藥膏', '常用藥物']) {
+      expect(tw.has(name), name).toBe(false)
+    }
+    const disinfects = templateItems.filter(
+      (item) => /消毒/.test(item.names.tw) && /濕紙巾/.test(item.names.tw),
+    )
+    expect(disinfects).toEqual([])
+  })
+
   // One row, one thing (owner, 2026-12-19): 內衣褲與襪子 is three rows,
   // 內衣, 內褲 and 襪子. A name that joins two things with "and", "&", "/",
   // 與, 和, 及 or 、 is two rows.
@@ -412,9 +428,10 @@ describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
 
   // Addendum 3: 98 rows. Candy is in: the official lists name it (design
   // 6.3.1, owner decision 2026-12-19). Six rows that held several things
-  // became 14 rows (owner, 2026-12-19): 95 new rows and 11 older rows.
-  it('has 106 emergency rows: 95 new and 11 older rows', () => {
-    expect(emergencyRows).toHaveLength(106)
+  // became 14 rows, and 3 general categories are not items (owner,
+  // 2026-12-19): 92 new rows and 11 older rows.
+  it('has 103 emergency rows: 92 new and 11 older rows', () => {
+    expect(emergencyRows).toHaveLength(103)
   })
 
   it('puts every emergency row in at least one pack', () => {

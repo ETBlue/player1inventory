@@ -11,8 +11,10 @@
 // guideline names candy: the official lists name it (design 6.3.1, owner
 // decision 2026-12-19).
 //
-// Names: the thing first, the variant last in brackets, so variants sort
-// together (design guide, Voice & Tone › Copy Guidelines, *Item names*).
+// Names: the name people in Taiwan use for the item (營養口糧, 老花眼鏡).
+// Only a plain name plus a small difference people really say gets the
+// difference last in brackets (瓶裝水（小）). A general category is never an
+// item (design guide, Voice & Tone › Copy Guidelines, *Item names*).
 //
 // Each row names its official lists (`emergencySources`). An amount comes
 // only from a source (addendum 4.4, Q34); a row with no amount gets the
@@ -93,7 +95,7 @@ export const emergencyItems: TemplateItem[] = [
   },
   {
     key: 'ration-biscuits',
-    names: { en: 'Ration Biscuits', tw: '口糧餅乾' },
+    names: { en: 'Ration Biscuits', tw: '營養口糧' },
     tagKeys: ['room-temperature', 'snacks'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -106,23 +108,6 @@ export const emergencyItems: TemplateItem[] = [
         'home-stockpile': { in: 'package' },
       },
       sources: ['mnd', 'nfa'],
-    },
-  },
-  {
-    key: 'emergency-food',
-    names: { en: 'Emergency Food', tw: '防災食品' },
-    tagKeys: ['room-temperature', 'prepared'],
-    shopping: 'food',
-    packageUnit: 'pack',
-    targetUnit: 'package',
-    consumeAmount: 1,
-    expirationMode: 'date',
-    emergency: {
-      packs: {
-        'go-bag': { in: 'package' },
-        'home-stockpile': { in: 'package' },
-      },
-      sources: ['nfa', 'nfa-news'],
     },
   },
   {
@@ -208,8 +193,8 @@ export const emergencyItems: TemplateItem[] = [
     },
   },
   {
-    key: 'dried-noodles',
-    names: { en: 'Noodles (Dried)', tw: '麵條（乾）' },
+    key: 'noodles',
+    names: { en: 'Noodles', tw: '麵條' },
     tagKeys: ['room-temperature', 'grains'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -251,8 +236,8 @@ export const emergencyItems: TemplateItem[] = [
     },
   },
   {
-    key: 'disinfecting-wipes',
-    names: { en: 'Disinfecting Wipes', tw: '消毒濕紙巾' },
+    key: 'wet-wipes',
+    names: { en: 'Wet Wipes', tw: '濕紙巾' },
     tagKeys: ['room-temperature', 'cleansing'],
     shopping: 'personal-care',
     packageUnit: 'pack',
@@ -349,23 +334,6 @@ export const emergencyItems: TemplateItem[] = [
     },
   },
   {
-    key: 'wound-ointment',
-    names: { en: 'Wound Ointment', tw: '外傷藥膏' },
-    tagKeys: ['room-temperature', 'first-aid'],
-    shopping: 'personal-care',
-    packageUnit: 'piece-tiao',
-    targetUnit: 'package',
-    consumeAmount: 1,
-    expirationMode: 'date',
-    emergency: {
-      packs: {
-        'go-bag': { in: 'package' },
-        'home-stockpile': { in: 'package' },
-      },
-      sources: ['mnd', 'mnd-en'],
-    },
-  },
-  {
     key: 'povidone-iodine',
     names: { en: 'Povidone-Iodine', tw: '優碘' },
     tagKeys: ['room-temperature', 'first-aid'],
@@ -439,23 +407,6 @@ export const emergencyItems: TemplateItem[] = [
     },
   },
   {
-    key: 'daily-medicines',
-    names: { en: 'Daily Medicines', tw: '常用藥物' },
-    tagKeys: ['room-temperature', 'first-aid'],
-    shopping: 'personal-care',
-    packageUnit: 'box',
-    targetUnit: 'package',
-    consumeAmount: 1,
-    expirationMode: 'date',
-    emergency: {
-      packs: {
-        'go-bag': { in: 'package' },
-        'home-stockpile': { in: 'package' },
-      },
-      sources: ['mnd', 'nfa', 'ready-gov'],
-    },
-  },
-  {
     key: 'prescription-medicines',
     names: { en: 'Prescription Medicines', tw: '處方藥' },
     tagKeys: ['room-temperature', 'first-aid'],
@@ -506,7 +457,7 @@ export const emergencyItems: TemplateItem[] = [
   },
   {
     key: 'spare-glasses',
-    names: { en: 'Glasses (Spare)', tw: '眼鏡（備用）' },
+    names: { en: 'Spare Glasses', tw: '備用眼鏡' },
     tagKeys: ['room-temperature', 'medical-supplies'],
     shopping: 'personal-care',
     packageUnit: 'pair-fu',
@@ -524,7 +475,7 @@ export const emergencyItems: TemplateItem[] = [
   },
   {
     key: 'disposable-contact-lenses',
-    names: { en: 'Contact Lenses (Disposable)', tw: '隱形眼鏡（拋棄式）' },
+    names: { en: 'Disposable Contact Lenses', tw: '拋棄式隱形眼鏡' },
     tagKeys: ['room-temperature', 'medical-supplies'],
     shopping: 'personal-care',
     packageUnit: 'box',
@@ -724,7 +675,7 @@ export const emergencyItems: TemplateItem[] = [
   },
   {
     key: 'portable-gas-stove',
-    names: { en: 'Portable Gas Stove', tw: '卡式爐' },
+    names: { en: 'Portable Gas Stove', tw: '卡式瓦斯爐' },
     tagKeys: ['room-temperature', 'light-and-power'],
     shopping: 'outdoor',
     packageUnit: 'piece-tai',
@@ -754,7 +705,7 @@ export const emergencyItems: TemplateItem[] = [
   // E. Communication and documents (addendum 3.6)
   {
     key: 'portable-radio',
-    names: { en: 'Radio (Portable)', tw: '收音機（可攜式）' },
+    names: { en: 'Portable Radio', tw: '攜帶式收音機' },
     tagKeys: ['room-temperature', 'communication'],
     shopping: 'household',
     packageUnit: 'piece-tai',
@@ -922,7 +873,7 @@ export const emergencyItems: TemplateItem[] = [
   },
   {
     key: 'spare-keys',
-    names: { en: 'Keys (Spare)', tw: '鑰匙（備份）' },
+    names: { en: 'Spare Keys', tw: '備用鑰匙' },
     tagKeys: ['room-temperature', 'documents'],
     shopping: 'household',
     packageUnit: 'set-tao',
@@ -1089,7 +1040,7 @@ export const emergencyItems: TemplateItem[] = [
   // G. Clothing and warmth (addendum 3.8)
   {
     key: 'light-raincoat',
-    names: { en: 'Raincoat (Light)', tw: '雨衣（輕便）' },
+    names: { en: 'Light Raincoat', tw: '輕便雨衣' },
     tagKeys: ['room-temperature', 'clothing-and-warmth'],
     shopping: 'outdoor',
     packageUnit: 'piece-jian',
@@ -1103,7 +1054,7 @@ export const emergencyItems: TemplateItem[] = [
   },
   {
     key: 'light-jacket',
-    names: { en: 'Jacket (Light)', tw: '外套（輕便）' },
+    names: { en: 'Light Jacket', tw: '薄外套' },
     tagKeys: ['room-temperature', 'clothing-and-warmth'],
     shopping: 'outdoor',
     packageUnit: 'piece-jian',
@@ -1187,7 +1138,7 @@ export const emergencyItems: TemplateItem[] = [
   },
   {
     key: 'compact-sleeping-bag',
-    names: { en: 'Sleeping Bag (Compact)', tw: '睡袋（小型）' },
+    names: { en: 'Compressible Sleeping Bag', tw: '壓縮睡袋' },
     tagKeys: ['room-temperature', 'clothing-and-warmth'],
     shopping: 'outdoor',
     packageUnit: 'piece-ge',
@@ -1248,7 +1199,7 @@ export const emergencyItems: TemplateItem[] = [
   },
   {
     key: 'walking-shoes',
-    names: { en: 'Shoes (Walking)', tw: '鞋子（輕便耐走）' },
+    names: { en: 'Walking Shoes', tw: '輕便耐走鞋' },
     tagKeys: ['room-temperature', 'clothing-and-warmth'],
     shopping: 'outdoor',
     packageUnit: 'pair-shuang',
@@ -1476,8 +1427,8 @@ export const emergencyItems: TemplateItem[] = [
     },
   },
   {
-    key: 'pet-waste-supplies',
-    names: { en: 'Pet Waste Supplies', tw: '寵物排泄用品' },
+    key: 'pet-toilet',
+    names: { en: 'Pet Toilet', tw: '寵物廁所' },
     tagKeys: ['room-temperature', 'household-supplies'],
     shopping: 'household',
     packageUnit: 'pack',
