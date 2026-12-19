@@ -424,11 +424,13 @@ Every new, changed or kept template row follows these rules:
 6. **Changing or removing a row is allowed.** Before you do it, check `templateMatch`
    (section 6.4), the packs (T4), recipes and tests that name the row. The frozen migration
    data never changes (section 6.2).
-7. **The variant goes last, in brackets** (owner decisions, 2026-12-19, on PR #693):
-   瓶裝水（小）, Bottled Water (Small). Only a small difference is a variant (size, how it is
-   kept, flavour, strength). A big difference is part of the name: 橄欖油 stays 橄欖油, never
-   油（橄欖）. The rule and its examples are in the design guide, *Voice & Tone › Copy
-   Guidelines*, *Item names*.
+7. **An item uses its own name; a variant goes last, in brackets** (owner decisions,
+   2026-12-19, on PR #693). In TW an item usually has its own name: 草莓果醬, 保久乳,
+   老花眼鏡. A variant in brackets is only for a plain name plus a small difference people
+   really say (瓶裝水（小）). A big difference is part of the name: 橄欖油 stays 橄欖油,
+   never 油（橄欖）. A general category (常用藥物, 外傷藥膏, 防災食品) is never an item.
+   The rule and its examples are in the design guide, *Voice & Tone › Copy Guidelines*,
+   *Item names*.
 8. **One row, one thing** (owner, 2026-12-19): a name never joins two things. 內衣褲與襪子
    became 內衣, 內褲 and 襪子.
 
