@@ -80,7 +80,14 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
   {
     food: ['supermarket', 'hypermarket', 'warehouse'],
     'personal-care': ['drugstore'],
-    household: ['supermarket', 'hypermarket', 'home-goods'],
+    // Drugstores and warehouse stores: owner review of #697 (2026-12-19)
+    household: [
+      'supermarket',
+      'hypermarket',
+      'home-goods',
+      'drugstore',
+      'warehouse',
+    ],
     'ready-meal': ['convenience'],
     bread: ['bakery', 'supermarket'],
     outdoor: ['sports-outdoor', 'home-goods', 'hypermarket'],

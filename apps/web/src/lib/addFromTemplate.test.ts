@@ -23,6 +23,7 @@ import {
   type HouseholdCatalog,
   planTemplateAdd,
   runTemplatePlanLocal,
+  SHOPPING_STORE_KINDS,
   type TemplateRows,
 } from './addFromTemplate'
 
@@ -261,6 +262,56 @@ describe('planTemplateAdd', () => {
       idOf('POYA'),
       idOf('Costco'),
     ])
+  })
+
+  // Owner review of #697 (2026-12-19): drugstores (POYA, COSMED) and
+  // warehouse stores (Costco) sell household goods too
+  it('links a household item to the picked supermarket, drugstore and warehouse store', () => {
+    const dishSoap: TemplateItem = {
+      key: 'dish-soap',
+      names: { en: 'Dish Soap', tw: '洗碗精' },
+      tagKeys: [],
+      shopping: 'household',
+      targetUnit: 'package',
+      consumeAmount: 1,
+    }
+    const plan = planTemplateAdd(
+      { ...small, templateItems: [...items, dishSoap] },
+      empty,
+      {
+        itemKeys: ['dish-soap'],
+        vendorKeys: ['px-mart', 'poya', 'costco'],
+        language: 'en',
+      },
+      counter(),
+    )
+    const idOf = (en: string) =>
+      must(plan.vendors.find((v) => v.names.en === en)).id
+    const soap = must(plan.items.find((i) => i.key === 'dish-soap'))
+    expect(soap.vendorIds).toEqual([
+      idOf('PX Mart'),
+      idOf('POYA'),
+      idOf('Costco'),
+    ])
+  })
+
+  // The whole kind-to-store table, so a change to one kind cannot move
+  // another kind's stores without this test failing
+  it('keeps the store kinds of every item kind', () => {
+    expect(SHOPPING_STORE_KINDS).toEqual({
+      food: ['supermarket', 'hypermarket', 'warehouse'],
+      'personal-care': ['drugstore'],
+      household: [
+        'supermarket',
+        'hypermarket',
+        'home-goods',
+        'drugstore',
+        'warehouse',
+      ],
+      'ready-meal': ['convenience'],
+      bread: ['bakery', 'supermarket'],
+      outdoor: ['sports-outdoor', 'home-goods', 'hypermarket'],
+    })
   })
 
   it('uses the oldest of several matching stores, and says so', () => {

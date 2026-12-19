@@ -64,7 +64,8 @@ export interface TemplateVendor {
 /**
  * Which kind of store sells an item, for "Pick your stores" (design 6.2):
  * `food` → supermarket, hypermarket, warehouse; `personal-care` → drugstore;
- * `household` → supermarket, hypermarket, home-goods; `ready-meal` →
+ * `household` → supermarket, hypermarket, home-goods, drugstore,
+ * warehouse; `ready-meal` →
  * convenience; `bread` → bakery, supermarket; `outdoor` (camping and
  * emergency gear) → sports-outdoor, home-goods, hypermarket.
  */
