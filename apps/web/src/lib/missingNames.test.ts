@@ -211,6 +211,27 @@ describe('missingNames', () => {
     ])
   })
 
+  it('proposes 罐 for the EN unit "jar", a second EN word of 罐', () => {
+    // Given an item with the EN package unit "jar"
+    const rows = catalog({
+      items: [
+        {
+          id: 'a',
+          names: { en: 'Jam', tw: '果醬' },
+          packageUnitNames: { en: 'jar' },
+          measurementUnitNames: {},
+        },
+      ],
+    })
+
+    const list = missingNames(rows, template)
+
+    // Then "jar" gets 罐
+    expect(list.map((line) => [line.existing, line.proposal])).toEqual([
+      ['jar', '罐'],
+    ])
+  })
+
   it('reads an old row with only the mirror name', () => {
     const rows = catalog({ vendors: [{ id: 'v', name: 'Costco' }] })
 

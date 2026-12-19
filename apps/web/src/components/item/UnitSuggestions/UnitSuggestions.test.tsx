@@ -75,6 +75,10 @@ describe('matchUnits', () => {
     expect(matchUnits('piece')).toEqual(pieces)
   })
 
+  it('finds 罐 by its second EN word, "jar"', () => {
+    expect(matchUnits('jar').map((u) => u.key)).toEqual(['can'])
+  })
+
   it('matches either language, ignoring case and outer spaces', () => {
     expect(matchUnits(' ML ').map((u) => u.key)).toEqual(['ml'])
     expect(matchUnits('瓶').map((u) => u.key)).toEqual(['bottle'])
@@ -259,7 +263,7 @@ describe('useUnitSuggestions', () => {
   it('a text that matches no row shows no list', async () => {
     const user = userEvent.setup()
     renderField()
-    await user.type(combobox(), 'jar')
+    await user.type(combobox(), 'barrel')
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
     expect(combobox()).toHaveAttribute('aria-expanded', 'false')
     expect(combobox()).not.toHaveAttribute('aria-controls')

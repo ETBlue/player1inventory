@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { templateUnits } from './units'
+import { type TemplateUnit, templateUnits } from './units'
 
 // The rows whose EN name another row also uses. The one-time fill (PR 2's
 // migration and PR 3's Dexie upgrade) must never fill a TW unit name from
@@ -107,6 +107,20 @@ describe('templateUnits', () => {
       en: 'tael (37.5 g)',
       tw: '兩',
     })
+  })
+
+  // Owner answer on #693 (2026-12-19): "jar" is 罐 too, as a second EN word
+  it('knows "jar" as a second EN word of 罐, and of no other row', () => {
+    const withJar = templateUnits.filter((u) =>
+      ((u as TemplateUnit).aliases?.en ?? []).includes('jar'),
+    )
+    expect(withJar.map((u) => u.names)).toEqual([{ en: 'can', tw: '罐' }])
+    // An alias is never the EN name of another row
+    const names = new Set<string>(templateUnits.map((u) => u.names.en))
+    const clash = templateUnits.flatMap((u) =>
+      ((u as TemplateUnit).aliases?.en ?? []).filter((a) => names.has(a)),
+    )
+    expect(clash).toEqual([])
   })
 
   it('has a "pack" row, the unit shown when an item has none', () => {

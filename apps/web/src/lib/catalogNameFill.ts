@@ -29,7 +29,7 @@ import {
   FILL_VENDORS,
   type FrozenPair,
 } from '@/data/catalogNameFillPairs'
-import { templateUnits } from '@/data/units'
+import { type TemplateUnit, templateUnits } from '@/data/units'
 import type { LocalizedNames } from '@/types'
 
 export type FillPair = { en: string; tw: string }
@@ -100,7 +100,13 @@ export function catalogNameFill(): CatalogNameFill {
  * its frozen copy (`FILL_UNITS`).
  */
 export function unitNamePairs(): { twToEn: FillPair[]; enToTw: FillPair[] } {
-  return unitLists(pairsOf(templateUnits))
+  const { twToEn, enToTw } = unitLists(pairsOf(templateUnits))
+  // An EN alias ("jar" for 罐) proposes the row's TW name. TW to EN keeps
+  // the row's own EN name.
+  const aliases: FillPair[] = templateUnits.flatMap((unit: TemplateUnit) =>
+    (unit.aliases?.en ?? []).map((en) => ({ en, tw: unit.names.tw })),
+  )
+  return { twToEn, enToTw: [...enToTw, ...aliases].sort(byEn) }
 }
 
 function isSet(value: string | undefined): boolean {

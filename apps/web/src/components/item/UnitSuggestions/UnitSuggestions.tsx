@@ -42,11 +42,20 @@ import {
   namesInclude,
 } from '@/types'
 
-/** The table rows whose names contain `text`, in table order. */
+/**
+ * The table rows whose names, or EN aliases ("jar" for 罐), contain `text`,
+ * in table order.
+ */
 export function matchUnits(text: string): TemplateUnit[] {
   const query = text.trim()
   if (query === '') return []
-  return templateUnits.filter((unit) => namesInclude(unit.names, query))
+  return templateUnits.filter(
+    (unit: TemplateUnit) =>
+      namesInclude(unit.names, query) ||
+      (unit.aliases?.en ?? []).some((alias) =>
+        namesInclude({ en: alias }, query),
+      ),
+  )
 }
 
 /** A row's text: "app name · other name", for example "piece · 顆". */

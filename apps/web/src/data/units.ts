@@ -33,13 +33,25 @@ export interface TemplateUnit {
   group: UnitGroup
   // Every row has both names (decision D9).
   names: Required<LocalizedNames>
+  /**
+   * Other EN words for the same unit (owner answer on #693, 2026-12-19:
+   * "jar" is 罐 too). The unit suggestions find a row by them, and the
+   * Missing names page proposes the row's TW name for them. The row's own
+   * EN name stays the one the app writes.
+   */
+  aliases?: { en?: readonly string[] }
 }
 
 export const templateUnits = [
   { key: 'pack', group: 'container', names: { en: 'pack', tw: '包' } },
   { key: 'bag', group: 'container', names: { en: 'bag', tw: '袋' } },
   { key: 'bottle', group: 'container', names: { en: 'bottle', tw: '瓶' } },
-  { key: 'can', group: 'container', names: { en: 'can', tw: '罐' } },
+  {
+    key: 'can',
+    group: 'container',
+    names: { en: 'can', tw: '罐' },
+    aliases: { en: ['jar'] },
+  },
   { key: 'box', group: 'container', names: { en: 'box', tw: '盒' } },
   { key: 'case', group: 'container', names: { en: 'case', tw: '箱' } },
   { key: 'tub', group: 'container', names: { en: 'tub', tw: '桶' } },
