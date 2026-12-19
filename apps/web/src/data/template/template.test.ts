@@ -44,10 +44,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 27 tags, 177 items and 49 stores', () => {
+  it('has 2 tag types, 34 tags, 263 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
-    expect(templateTags).toHaveLength(27)
-    expect(templateItems).toHaveLength(177)
+    expect(templateTags).toHaveLength(34)
+    expect(templateItems).toHaveLength(263)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -360,11 +360,68 @@ describe('template v2 content rules (T1a.4)', () => {
   })
 })
 
-// Addendum 4.7. No emergency rows yet (the T1b emergency batch adds them),
-// so today these run over zero rows. Each was proved by adding a broken row
-// to the data (the PR lists the mutations).
-describe('template v2 emergency rules (T1a.7)', () => {
+// Addendum 4.7. The rows came in the T1b emergency batch
+// (`items/emergency.ts`, and an `emergency` entry on 11 older rows). Each
+// rule was proved by adding a broken row to the data (the PRs list the
+// mutations).
+describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
   const emergencyRows = templateItems.filter((item) => item.emergency)
+
+  // Addendum 3: 98 rows, less candy (design 6.3.1 names candy)
+  it('has 97 emergency rows: 86 new and 11 older rows', () => {
+    expect(emergencyRows).toHaveLength(97)
+  })
+
+  it('puts every emergency row in at least one pack', () => {
+    const broken = emergencyRows
+      .filter((item) => Object.keys(item.emergency?.packs ?? {}).length === 0)
+      .map((item) => item.key)
+    expect(broken).toEqual([])
+  })
+
+  // Addendum 4.5: a tool never expires; anything else has a printed date
+  // or no date. No row sets a warning (owner answers Q35 and Q63).
+  it('sets no expiry warning, and never a date on a tool', () => {
+    const broken = emergencyRows
+      .filter(
+        (item) =>
+          item.expirationThreshold !== undefined ||
+          (item.consumable === false && item.expirationMode === 'date'),
+      )
+      .map((item) => item.key)
+    expect(broken).toEqual([])
+  })
+
+  // The only amounts of the official lists (addendum 2.4, Q33): the go bag
+  // holds 2 bottles of 600 mL per person, the home 3 L per person per day
+  // (全民安全指引, mnd). Amounts are in the row's measurement unit.
+  it('gives the two water rows the amounts of the MND guide', () => {
+    const small = templateItems.find((i) => i.key === 'drinking-water-small')
+    const large = templateItems.find((i) => i.key === 'drinking-water-large')
+    expect([small?.measurementUnit, small?.amountPerPackage]).toEqual([
+      'ml',
+      600,
+    ])
+    expect(small?.emergency?.packs['go-bag']).toEqual({
+      perPerson: 1200,
+      in: 'measurement',
+    })
+    expect(large?.measurementUnit).toBe('l')
+    expect(large?.emergency?.packs['home-stockpile']).toEqual({
+      perPersonPerDay: 3,
+      in: 'measurement',
+    })
+    const withAmount = emergencyRows
+      .filter((item) =>
+        Object.values(item.emergency?.packs ?? {}).some(
+          (pack) =>
+            pack?.perPerson !== undefined ||
+            pack?.perPersonPerDay !== undefined,
+        ),
+      )
+      .map((item) => item.key)
+    expect(withAmount).toEqual(['drinking-water-small', 'drinking-water-large'])
+  })
 
   it('gives every emergency entry at least one known source', () => {
     const known = Object.keys(emergencySources)

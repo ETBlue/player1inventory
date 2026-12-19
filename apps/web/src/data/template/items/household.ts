@@ -27,6 +27,14 @@ export const householdItems: TemplateItem[] = [
     amountPerPackage: 12,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'alcohol-75',
@@ -38,6 +46,14 @@ export const householdItems: TemplateItem[] = [
     amountPerPackage: 500,
     targetUnit: 'package',
     consumeAmount: 0.25,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'aaa-batteries',
@@ -49,6 +65,14 @@ export const householdItems: TemplateItem[] = [
     amountPerPackage: 4,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd', 'nfa', 'ready-gov'],
+    },
   },
   {
     key: 'zipper-bags',
@@ -60,5 +84,7 @@ export const householdItems: TemplateItem[] = [
     amountPerPackage: 25,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: { packs: { 'go-bag': { in: 'package' } }, sources: ['mnd'] },
   },
 ]

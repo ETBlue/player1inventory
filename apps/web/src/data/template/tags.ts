@@ -1,7 +1,7 @@
 // The template tag types and tags (catalog templates design 6.2; plan PR
 // T1a). The ONLY template data in the main bundle: `lib/applyTemplate.ts`
 // matches household tags against it on every render, and
-// `lib/templateTagCreate.ts` creates from it. It is small (2 types, 27
+// `lib/templateTagCreate.ts` creates from it. It is small (2 types, 34
 // tags). Items, stores and sources load on demand (`lib/templateLoader.ts`).
 //
 // A row may be changed or removed (catalog templates design 6.3). The
@@ -223,6 +223,56 @@ const tagRows = [
     typeKey: 'category',
     parentKey: 'household',
     icon: 'package',
+  },
+  // Emergency supplies (addendum 4.6, owner answer Q37): a branch for the
+  // non-food emergency rows. Food and hygiene rows keep their usual tags.
+  {
+    key: 'emergency-supplies',
+    names: { en: 'Emergency Supplies', tw: '防災用品' },
+    typeKey: 'category',
+    icon: 'siren',
+  },
+  {
+    key: 'light-and-power',
+    names: { en: 'Light and Power', tw: '照明與電力' },
+    typeKey: 'category',
+    parentKey: 'emergency-supplies',
+    icon: 'flashlight',
+  },
+  {
+    key: 'communication',
+    names: { en: 'Communication', tw: '通訊' },
+    typeKey: 'category',
+    parentKey: 'emergency-supplies',
+    icon: 'radio',
+  },
+  {
+    key: 'first-aid',
+    names: { en: 'First Aid', tw: '急救' },
+    typeKey: 'category',
+    parentKey: 'emergency-supplies',
+    icon: 'heart-pulse',
+  },
+  {
+    key: 'tools',
+    names: { en: 'Tools', tw: '工具' },
+    typeKey: 'category',
+    parentKey: 'emergency-supplies',
+    icon: 'wrench',
+  },
+  {
+    key: 'clothing-and-warmth',
+    names: { en: 'Clothing and Warmth', tw: '衣物保暖' },
+    typeKey: 'category',
+    parentKey: 'emergency-supplies',
+    icon: 'shirt',
+  },
+  {
+    key: 'documents',
+    names: { en: 'Documents', tw: '證件文件' },
+    typeKey: 'category',
+    parentKey: 'emergency-supplies',
+    icon: 'file-text',
   },
 ] as const satisfies readonly TemplateTag[]
 

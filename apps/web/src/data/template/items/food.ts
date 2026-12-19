@@ -19,6 +19,11 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 3000,
     targetUnit: 'measurement',
     consumeAmount: 300,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: { 'home-stockpile': { in: 'package' } },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'eggs',
@@ -81,6 +86,11 @@ export const foodItems: TemplateItem[] = [
     packageUnit: 'pack',
     targetUnit: 'package',
     consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: { 'home-stockpile': { in: 'package' } },
+      sources: ['mnd', 'nfa'],
+    },
   },
   {
     key: 'soy-sauce',
@@ -103,6 +113,11 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 1000,
     targetUnit: 'measurement',
     consumeAmount: 15,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: { 'home-stockpile': { in: 'package' } },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'salt',
@@ -114,6 +129,11 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 1000,
     targetUnit: 'measurement',
     consumeAmount: 5,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: { 'home-stockpile': { in: 'package' } },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'bottled-water',
@@ -192,6 +212,14 @@ export const foodItems: TemplateItem[] = [
     packageUnit: 'bowl',
     targetUnit: 'package',
     consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'oats',
@@ -855,6 +883,14 @@ export const foodItems: TemplateItem[] = [
     packageUnit: 'pack',
     targetUnit: 'package',
     consumeAmount: 0.1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd'],
+    },
   },
   {
     key: 'walnuts',

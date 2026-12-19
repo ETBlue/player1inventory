@@ -114,6 +114,14 @@ export const personalCareItems: TemplateItem[] = [
     amountPerPackage: 50,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd', 'nfa', 'ready-gov'],
+    },
   },
   {
     key: 'floss-picks',

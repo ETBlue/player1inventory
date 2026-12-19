@@ -2,7 +2,7 @@
 // docs/global/catalog-templates/2026-12-10-emergency-supplies-addendum.md,
 // section 2; format in section 4.7). Loaded on demand with the template.
 //
-// No emergency rows yet: they come in the T1b emergency batch. Every
+// The rows came in the T1b emergency batch (`items/emergency.ts`). Every
 // `emergency` entry of an item names at least one of these keys, and an
 // amount (`perPerson`, `perPersonPerDay`) never rests only on `kuma-news`:
 // a news report about a product is not an amount (`template.test.ts`).
