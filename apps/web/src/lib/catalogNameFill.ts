@@ -25,6 +25,7 @@ import {
   FILL_ITEMS,
   FILL_TAG_TYPES,
   FILL_TAGS,
+  FILL_UNITS,
   FILL_VENDORS,
   type FrozenPair,
 } from '@/data/catalogNameFillPairs'
@@ -38,7 +39,7 @@ export interface CatalogNameFill {
   tags: FillPair[]
   items: FillPair[]
   vendors: FillPair[]
-  // All 44 units. Matched on `tw` only: its `en` repeats ("piece", "bunch").
+  // The 44 frozen units (`FILL_UNITS`). Matched on `tw` only: its `en` repeats ("piece", "bunch").
   unitsTwToEn: FillPair[]
   // Only the units whose EN name is used by one row: 28.
   unitsEnToTw: FillPair[]
@@ -66,20 +67,40 @@ function frozen(pairs: readonly FrozenPair[]): FillPair[] {
   return pairs.map(([en, tw]) => ({ en, tw })).sort(byEn)
 }
 
-export function catalogNameFill(): CatalogNameFill {
-  const units = pairsOf(templateUnits)
+/** Both unit lists of one unit table: TW to EN all, EN to TW only an EN name of one row */
+function unitLists(units: FillPair[]): {
+  twToEn: FillPair[]
+  enToTw: FillPair[]
+} {
   const enCount = new Map<string, number>()
   for (const unit of units) {
     enCount.set(key(unit.en), (enCount.get(key(unit.en)) ?? 0) + 1)
   }
   return {
+    twToEn: units,
+    enToTw: units.filter((unit) => enCount.get(key(unit.en)) === 1),
+  }
+}
+
+export function catalogNameFill(): CatalogNameFill {
+  const units = unitLists(frozen(FILL_UNITS))
+  return {
     tagTypes: frozen(FILL_TAG_TYPES),
     tags: frozen(FILL_TAGS),
     items: frozen(FILL_ITEMS),
     vendors: frozen(FILL_VENDORS),
-    unitsTwToEn: units,
-    unitsEnToTw: units.filter((unit) => enCount.get(key(unit.en)) === 1),
+    unitsTwToEn: units.twToEn,
+    unitsEnToTw: units.enToTw,
   }
+}
+
+/**
+ * The same two unit lists, from the LIVE unit table (`data/units.ts`), for
+ * the unit name proposals of the Missing names page. The one-time fill keeps
+ * its frozen copy (`FILL_UNITS`).
+ */
+export function unitNamePairs(): { twToEn: FillPair[]; enToTw: FillPair[] } {
+  return unitLists(pairsOf(templateUnits))
 }
 
 function isSet(value: string | undefined): boolean {

@@ -32,7 +32,7 @@
 //   the row, field, language and the TRIMMED text: a rejection of one text
 //   does not hide another.
 
-import { catalogNameFill, type FillPair } from '@/lib/catalogNameFill'
+import { type FillPair, unitNamePairs } from '@/lib/catalogNameFill'
 import { namesOrLegacy } from '@/lib/catalogRows'
 import type { Template } from '@/lib/templateLoader'
 import { templateMatchKey } from '@/lib/templateMatch'
@@ -357,8 +357,7 @@ function unitProposal(
   missing: NameLanguage,
 ): string | undefined {
   if (!unitPairs) {
-    const fill = catalogNameFill()
-    unitPairs = { twToEn: fill.unitsTwToEn, enToTw: fill.unitsEnToTw }
+    unitPairs = unitNamePairs()
   }
   const from: NameLanguage = missing === 'tw' ? 'en' : 'tw'
   const pairs = missing === 'tw' ? unitPairs.enToTw : unitPairs.twToEn
