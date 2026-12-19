@@ -783,11 +783,15 @@ ownership check of any new outdoor or hardware store (Q40). Each row names its s
 sets no fixed 90-day warning and no new `expirationThreshold`.
 
 *As built (PR #693, 2026-12-19, branch `feature/templates-t1b-emergency`; waiting for the
-owner's review):* 86 new items (`data/template/items/emergency.ts`), an `emergency` entry on
+owner's review):* 87 new items (`data/template/items/emergency.ts`), an `emergency` entry on
 11 older items (the addendum's 10, plus `instant-rice` and `unsalted-mixed-nuts`, which
-came in #643), candy left out (design 6.3.1), the 7 tags, and two stores that pass the Q40
-check (Showba 小北百貨, DECATHLON 迪卡儂, kind `home-goods`). 263 items after it. No type
-change: T1a already had the fields. Rows, names, sources and four open questions:
+came in #643), the 7 tags, and two stores that pass the Q40 check (Showba 小北百貨,
+home-goods; DECATHLON 迪卡儂, a new store kind `sports-outdoor`). 264 items after it. After
+the owner's first review: candy added (design 6.3.1 now names the exception), names put the
+variant last in brackets (design guide, *Copy Guidelines*), a new item kind `outdoor`, and
+14 new units (58; the one-time fill keeps its frozen 44, `FILL_UNITS`). No emergency type
+change: T1a already had the fields. Older rows are not renamed yet: the template matches
+household items by name. Rows, names, sources and open questions:
 [`2026-12-19-emergency-batch-sources.md`](2026-12-19-emergency-batch-sources.md).
 
 **The 義美 batch and the health rule** (PR #643, 2026-12-14). 41 items named after 義美
