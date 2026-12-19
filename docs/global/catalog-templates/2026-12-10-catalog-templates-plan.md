@@ -793,7 +793,10 @@ variant last in brackets (design guide, *Copy Guidelines*), a new item kind `out
 older items renamed to the rule with no list of old names (one active household); 6
 joined rows split into 14; "jar" is a second EN word of 罐. After the third review: an
 item uses its own name (草莓果醬, 保久乳 back), 3 general categories left out: 6 older
-items renamed, 92 new items, 269 in all. No emergency type
+items renamed, 92 new items. After the fourth review: 防災食品 broken into real items (餅乾
+added); 11 general entries keep a description that asks for a real product (a new
+`TemplateItem.description`, written by "Add from template"); a new tag Medicines 藥品: 95
+new items, 272 in all, 35 tags. No emergency type
 change: T1a already had the fields. Older rows are not renamed yet: the template matches
 household items by name. Rows, names, sources and open questions:
 [`2026-12-19-emergency-batch-sources.md`](2026-12-19-emergency-batch-sources.md).
