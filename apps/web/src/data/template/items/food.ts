@@ -195,7 +195,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'frozen-udon',
-    names: { en: 'Frozen Udon', tw: '冷凍烏龍麵' },
+    names: { en: 'Udon (Frozen)', tw: '烏龍麵（冷凍）' },
     tagKeys: ['frozen', 'grains'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -288,7 +288,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'strawberry-jam',
-    names: { en: 'Strawberry Jam', tw: '草莓果醬' },
+    names: { en: 'Jam (Strawberry)', tw: '果醬（草莓）' },
     tagKeys: ['refrigerated', 'sweets'],
     shopping: 'food',
     packageUnit: 'bottle',
@@ -396,7 +396,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'uht-milk',
-    names: { en: 'UHT Milk', tw: '保久乳' },
+    names: { en: 'Milk (UHT)', tw: '牛奶（保久乳）' },
     tagKeys: ['room-temperature', 'drinks'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -758,7 +758,7 @@ export const foodItems: TemplateItem[] = [
   // docs/global/catalog-templates/2026-12-14-imei-name-sources.md.
   {
     key: 'plain-yogurt',
-    names: { en: 'Plain Yogurt', tw: '無糖優格' },
+    names: { en: 'Yogurt (Plain)', tw: '優格（無糖）' },
     tagKeys: ['refrigerated', 'produce'],
     shopping: 'food',
     packageUnit: 'box',
@@ -769,7 +769,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'unsweetened-green-tea',
-    names: { en: 'Unsweetened Green Tea', tw: '無糖綠茶' },
+    names: { en: 'Green Tea (Unsweetened)', tw: '綠茶（無糖）' },
     tagKeys: ['room-temperature', 'drinks'],
     shopping: 'food',
     packageUnit: 'bottle',
@@ -877,7 +877,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'unsalted-mixed-nuts',
-    names: { en: 'Unsalted Mixed Nuts', tw: '無調味綜合堅果' },
+    names: { en: 'Mixed Nuts (Unsalted)', tw: '綜合堅果（無調味）' },
     tagKeys: ['room-temperature', 'snacks'],
     shopping: 'food',
     packageUnit: 'pack',

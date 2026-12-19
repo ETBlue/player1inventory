@@ -629,7 +629,7 @@ describe('NewItemDialog - the list waits while an IME composes (search gaps)', (
   })
 
   // The household row "Milk", not a template row: template rows read
-  // "EN · TW", and the template has "UHT Milk" and "Black Soy Milk"
+  // "EN · TW", and the template has "Milk (UHT)" and "Black Soy Milk"
   // since plan PR T1b
   const householdMilk = /^Milk(?!.*·)/
 

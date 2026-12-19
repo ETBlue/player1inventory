@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 34 tags, 264 items and 49 stores', () => {
+  it('has 2 tag types, 34 tags, 272 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(34)
-    expect(templateItems).toHaveLength(264)
+    expect(templateItems).toHaveLength(272)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -257,6 +257,17 @@ describe('template v2 content rules (T1a.4)', () => {
     expect(broken).toEqual([])
   })
 
+  // One row, one thing (owner, 2026-12-19): 內衣褲與襪子 is three rows,
+  // 內衣, 內褲 and 襪子. A name that joins two things with "and", "&", "/",
+  // 與, 和, 及 or 、 is two rows.
+  it('gives every item one thing, never two joined in one name', () => {
+    const broken = templateItems.flatMap((item) => [
+      ...(/ and |&|\//i.test(item.names.en) ? [`${item.key} en`] : []),
+      ...(/[與和及、/]/.test(item.names.tw) ? [`${item.key} tw`] : []),
+    ])
+    expect(broken).toEqual([])
+  })
+
   // A store whose kind no item kind asks for is never linked to an item by
   // its kind (owner review of #693: DECATHLON is a sports and outdoor
   // store). Food makers and online shops are linked by no kind today, as
@@ -400,9 +411,10 @@ describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
   const emergencyRows = templateItems.filter((item) => item.emergency)
 
   // Addendum 3: 98 rows. Candy is in: the official lists name it (design
-  // 6.3.1, owner decision 2026-12-19)
-  it('has 98 emergency rows: 87 new and 11 older rows', () => {
-    expect(emergencyRows).toHaveLength(98)
+  // 6.3.1, owner decision 2026-12-19). Six rows that held several things
+  // became 14 rows (owner, 2026-12-19): 95 new rows and 11 older rows.
+  it('has 106 emergency rows: 95 new and 11 older rows', () => {
+    expect(emergencyRows).toHaveLength(106)
   })
 
   it('puts every emergency row in at least one pack', () => {
