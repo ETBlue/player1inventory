@@ -15,31 +15,32 @@ import { makeGql } from '../utils/cloud'
 //
 //   | Test | What it proves on real SQL |
 //   |------|----------------------------|
-//   | 1    | `createItem` with two links: the JSONB array is stored in order and read back; `wikidataUrl` is the first Wikidata link |
-//   | 2    | `updateItem` with `wikidataUrl` only (an old bundle): the Wikidata link is replaced, the other link stays |
+//   | 1    | `createItem` with two links: the JSONB array is stored in order and read back |
+//   | 2    | `updateItem` with the removed `wikidataUrl` field (plan PR L3) is refused, and the stored links stay |
 //   | 3    | `createVendor` with three kinds; `updateVendor` with no `links` keeps them |
 //   | 4    | `createVendor` with a link without a kind is refused (LINK_KIND_INVALID), and no vendor is written |
 //   | 5    | `bulkCreateItems` and `bulkCreateVendors` drop an http:// link and keep the row |
-//   | 6    | `bulkUpsertItems` from an old backup (`wikidataUrl` only) keeps the other stored links |
-//   | 7    | link titles (plan PR L1b): stored in the JSONB array and read back; an old bundle's `wikidataUrl` save and a vendor rename keep them |
+//   | 6    | `bulkUpsertItems` with a row that has no `links` keeps the stored links; a row with the removed `wikidataUrl` field is refused |
+//   | 7    | link titles (plan PR L1b): stored in the JSONB array and read back; an item save and a vendor rename with no `links` keep them |
 //   | 8    | a title over 100 code points: `createVendor` is refused (LINK_TITLE_TOO_LONG); `bulkCreateItems` keeps the link without its title |
 //   | 9    | cart description plan PR 1: an organizer writes a cart description and links with `setCartDescription`, `allCarts` reads them back |
 //   | 10   | the same write by a participant is `FORBIDDEN`, and nothing is stored |
 //
-// Test 6 is the one the unit tests cannot prove. The upsert reads the stored
-// lists with `findMany({ select: { id, links } })` (`storedItemLinksOf` in
-// apps/server/src/resolvers/import.resolver.ts), and `ownedRowFake` ignores
-// `select`. The same holds for `updateItem`'s `readStoredItemNames` (test 2).
+// Plan PR L3 removed `Item.wikidataUrl` and the `wikidataUrl` input fields
+// from GraphQL (client API level 2). The server still writes the column as a
+// mirror of `links`, but no request can read it, so this file checks only
+// `links`. The mirror is checked in the server unit tests
+// (apps/server/src/resolvers/item-links.resolver.test.ts).
 //
-// No browser: the web documents do not select `links` yet (plan PR L2).
+// No browser: this file checks the API only.
 // Cloud only: it is in `CLOUD_SPECS` and in the `local` project's `testIgnore`
 // (e2e/playwright.config.ts). Not in `NEON_SPECS`: no lock, race or socket.
 
 type Link = { url: string; kind: string | null }
-type LinkedItem = { id: string; wikidataUrl: string | null; links: Link[] }
+type LinkedItem = { id: string; links: Link[] }
 type LinkedVendor = { id: string; links: Link[] }
 
-const ITEM_FIELDS = 'id wikidataUrl links { url kind }'
+const ITEM_FIELDS = 'id links { url kind }'
 const VENDOR_FIELDS = 'id links { url kind }'
 
 const CREATE_ITEM = `mutation ($input: CreateItemInput!) {
@@ -76,14 +77,17 @@ const STORES = { url: 'https://www.pxmart.com.tw/stores', kind: 'store-list' }
 const MAP = { url: 'https://maps.app.goo.gl/pxmartNeihu', kind: 'map' }
 const ISO = '2026-12-01T00:00:00.000Z'
 
-/** `makeGql` throws the GraphQL errors as JSON text. This matches the refusal. */
+/** `makeGql` throws the GraphQL errors as JSON text. These match the refusals. */
+// A request that names the removed field fails GraphQL validation
+// ("Field \"wikidataUrl\" is not defined by type ...").
+const NO_WIKIDATA_URL_FIELD = /wikidataUrl/
 const LINK_KIND_INVALID = /"reason":"LINK_KIND_INVALID"/
 const LINK_TITLE_TOO_LONG = /"reason":"LINK_TITLE_TOO_LONG"/
 
 // The link title (plan PR L1b). Only tests 7 and 8 select it, so the
 // `toEqual` checks of tests 1 to 6 stay as they were.
 type TitledLink = Link & { title: string | null }
-const TITLED_ITEM_FIELDS = 'id wikidataUrl links { url kind title }'
+const TITLED_ITEM_FIELDS = 'id links { url kind title }'
 const TITLED_VENDOR_FIELDS = 'id links { url kind title }'
 const GET_TITLED_ITEM = `query ($id: ID!) { item(id: $id) { ${TITLED_ITEM_FIELDS} } }`
 const GET_TITLED_VENDORS = `query { vendors { ${TITLED_VENDOR_FIELDS} } }`
@@ -120,15 +124,14 @@ test('user can create an item with two links, in order', async ({
   })
 
   // Then both links come back in order, with no kind (read from the host
-  // later), and the mirror is the Wikidata link, not the first link
+  // later)
   expect(item.links).toEqual([
     { url: FDC, kind: null },
     { url: WIKI, kind: null },
   ])
-  expect(item.wikidataUrl).toBe(WIKI)
 })
 
-test('user keeps the other links when an old app saves only the Wikidata URL', async ({
+test('user keeps the links when a request sends the removed Wikidata URL field', async ({
   request,
 }) => {
   const gql = makeGql(request)
@@ -138,21 +141,22 @@ test('user keeps the other links when an old app saves only the Wikidata URL', a
     input: { name: 'Milk', links: [{ url: FDC }, { url: WIKI }] },
   })
 
-  // When an old web bundle saves a new Wikidata URL, with no `links`
-  await gql(UPDATE_ITEM, {
-    id: createItem.id,
-    input: { wikidataUrl: WIKI_NEW },
-  })
+  // When a request sends a new Wikidata URL in the old `wikidataUrl` field
+  await expect(
+    gql(UPDATE_ITEM, {
+      id: createItem.id,
+      input: { wikidataUrl: WIKI_NEW },
+    }),
+  ).rejects.toThrow(NO_WIKIDATA_URL_FIELD)
 
-  // Then the Wikidata link is replaced in its place, and the other link stays
+  // Then the request is refused, and both stored links stay as they were
   const { item } = await gql<{ item: LinkedItem }>(GET_ITEM, {
     id: createItem.id,
   })
   expect(item.links).toEqual([
     { url: FDC, kind: null },
-    { url: WIKI_NEW, kind: null },
+    { url: WIKI, kind: null },
   ])
-  expect(item.wikidataUrl).toBe(WIKI_NEW)
 })
 
 test('user can create a vendor with three kinds of links, and a rename keeps them', async ({
@@ -252,14 +256,13 @@ test('user can import an item and a vendor with an http:// link, which is droppe
     id: 'e2e-links-item',
   })
   expect(item.links).toEqual([{ url: WIKI, kind: null }])
-  expect(item.wikidataUrl).toBe(WIKI)
   const { vendors } = await gql<{ vendors: LinkedVendor[] }>(GET_VENDORS)
   expect(vendors.find((v) => v.id === 'e2e-links-vendor')?.links).toEqual([
     SHOP,
   ])
 })
 
-test('user keeps the other links when an old backup replaces an item', async ({
+test('user keeps the stored links when a backup row with no links replaces an item', async ({
   request,
 }) => {
   const gql = makeGql(request)
@@ -271,23 +274,29 @@ test('user keeps the other links when an old backup replaces an item', async ({
     ],
   })
 
-  // When an old backup (no `links`, only `wikidataUrl`) replaces it
+  // When a row with the removed `wikidataUrl` field tries to replace it
+  await expect(
+    gql(BULK_UPSERT_ITEMS, {
+      items: [importItem('e2e-links-upsert', { wikidataUrl: WIKI_NEW })],
+    }),
+  ).rejects.toThrow(NO_WIKIDATA_URL_FIELD)
+  // And a row with no `links` replaces it (the web sends an old file's
+  // `wikidataUrl` as `links`, and a file with neither as no key)
   await gql(BULK_UPSERT_ITEMS, {
-    items: [importItem('e2e-links-upsert', { wikidataUrl: WIKI_NEW })],
+    items: [importItem('e2e-links-upsert', { name: 'Whole milk' })],
   })
 
-  // Then the stored FoodData Central link stays, and the Wikidata link is the new one
+  // Then both stored links stay, in order
   const { item } = await gql<{ item: LinkedItem }>(GET_ITEM, {
     id: 'e2e-links-upsert',
   })
   expect(item.links).toEqual([
     { url: FDC, kind: null },
-    { url: WIKI_NEW, kind: null },
+    { url: WIKI, kind: null },
   ])
-  expect(item.wikidataUrl).toBe(WIKI_NEW)
 })
 
-test('user can save a title on a link, and an old app keeps it', async ({
+test('user can save a title on a link, and a save with no links keeps it', async ({
   request,
 }) => {
   const gql = makeGql(request)
@@ -308,20 +317,22 @@ test('user can save a title on a link, and an old app keeps it', async ({
     { name: 'PX Mart', links: [SITE, { ...SHOP, title: 'Order before 3 pm' }] },
   )
 
-  // When an old web bundle saves the same Wikidata URL (no `links`, no titles)
-  await gql(UPDATE_ITEM, { id: createItem.id, input: { wikidataUrl: WIKI } })
-  // And an old bundle renames the vendor (no `links`)
+  // When the item is renamed (no `links`, no titles)
+  await gql(UPDATE_ITEM, {
+    id: createItem.id,
+    input: { name: 'Whole milk' },
+  })
+  // And the vendor is renamed (no `links`)
   await gql(UPDATE_VENDOR, { id: createVendor.id, name: 'PX' })
 
   // Then both titles of the item are still stored, trimmed
   const { item } = await gql<{
-    item: { id: string; wikidataUrl: string | null; links: TitledLink[] }
+    item: { id: string; links: TitledLink[] }
   }>(GET_TITLED_ITEM, { id: createItem.id })
   expect(item.links).toEqual([
     { url: FDC, kind: null, title: 'Raw milk' },
     { url: WIKI, kind: null, title: 'Milk page' },
   ])
-  expect(item.wikidataUrl).toBe(WIKI)
   // And the vendor's title too; a link with no title reads null
   const { vendors } = await gql<{
     vendors: { id: string; links: TitledLink[] }[]

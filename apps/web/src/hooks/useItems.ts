@@ -228,7 +228,7 @@ export function toUpdateItemInput(
     note: _note,
     // Never sent since catalog templates plan PR L2: the web sends `links`,
     // and the server writes the `wikidataUrl` mirror from it. Plan PR L3
-    // removes the input field, so a bundle that sent it would then fail.
+    // removed the input field, so a request that sent it would fail.
     wikidataUrl: _wikidataUrl,
     // Sent through `linksVar` below, rebuilt as `{ url, kind? }`
     links: _links,

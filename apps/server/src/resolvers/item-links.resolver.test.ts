@@ -6,20 +6,21 @@ import { typeDefs } from '../schema/index.js'
 
 // ─── What this file covers ───────────────────────────────────────────────────
 //
-// `Item.links` and its mirror `Item.wikidataUrl` (catalog templates design
-// 2026-12-10, 5.2 and 5.3 step S1; plan PR L1, task L1.5), through every item
-// writer: `createItem`, `updateItem`, `bulkCreateItems`, `bulkUpsertItems`.
+// `Item.links` and its mirror COLUMN `wikidataUrl` (catalog templates design
+// 2026-12-10, 5.2 and 5.3 steps S1 and S3; plan PR L1, task L1.5, and PR L3),
+// through every item writer: `createItem`, `updateItem`, `bulkCreateItems`,
+// `bulkUpsertItems`.
 //
-// | The write sends | `links` | `wikidataUrl` |
+// | The write sends | `links` | the `wikidataUrl` column |
 // |---|---|---|
 // | `links` | the checked list | the first Wikidata link, else null |
-// | only `wikidataUrl` (an old bundle or an old backup) | the stored list, its Wikidata links replaced | as sent |
-// | neither | kept | kept |
+// | no `links` | kept | kept |
+// | `wikidataUrl` (an old bundle or backup) | refused by GraphQL: plan PR L3 removed the field |
 //
 // The stored item starts with THREE links of two kinds (a FoodData Central
-// link first), so "replace the whole list" and "replace only the Wikidata
-// links" give different answers, and "the first link" and "the first
-// Wikidata link" do too.
+// link first), so "the first link" and "the first Wikidata link" give
+// different answers. The column is read from the fake's rows: GraphQL has no
+// `Item.wikidataUrl` since plan PR L3.
 
 vi.mock('../lib/prisma.js', async () => {
   const { createOwnedRowFake } = await import('../test/ownedRowFake.js')
@@ -135,7 +136,7 @@ const rowOf = (id: string) => {
   return row
 }
 
-const FIELDS = '{ id wikidataUrl links { url kind } }'
+const FIELDS = '{ id links { url kind } }'
 const CREATE = `mutation ($input: CreateItemInput!) { createItem(input: $input) ${FIELDS} }`
 const UPDATE = `mutation ($input: UpdateItemInput!) { updateItem(id: "item-1", input: $input) ${FIELDS} }`
 const BULK_CREATE = `mutation ($items: [ItemInput!]!) { bulkCreateItems(items: $items) ${FIELDS} }`
@@ -159,7 +160,6 @@ describe('item links: createItem', () => {
     const created = result.data?.createItem as { id: string }
     expect(rowOf(created.id)).toMatchObject({ links: [{ url: FDC }, { url: WIKI }], wikidataUrl: WIKI })
     expect(created).toMatchObject({
-      wikidataUrl: WIKI,
       links: [
         { url: FDC, kind: null },
         { url: WIKI, kind: null },
@@ -167,12 +167,19 @@ describe('item links: createItem', () => {
     })
   })
 
-  it('an old bundle that sends only wikidataUrl gets it as the one link', async () => {
+  it('a create that sends the removed wikidataUrl field is refused, and nothing is written', async () => {
     const result = await exec(CREATE, { input: { name: 'Eggs', wikidataUrl: WIKI } })
 
-    expect(result.errors).toBeUndefined()
-    const id = (result.data?.createItem as { id: string }).id
-    expect(rowOf(id)).toMatchObject({ links: [{ url: WIKI }], wikidataUrl: WIKI })
+    expect(result.errors?.[0]?.message).toMatch(/wikidataUrl/)
+    expect(store.state.rows).toHaveLength(1)
+  })
+
+  it('Item has no wikidataUrl field any more', async () => {
+    const result = await exec('{ __type(name: "Item") { fields { name } } }')
+
+    const names = (result.data?.__type as { fields: { name: string }[] }).fields.map((f) => f.name)
+    expect(names).toContain('links')
+    expect(names).not.toContain('wikidataUrl')
   })
 
   it('a create with neither writes an empty list and no mirror', async () => {
@@ -207,18 +214,11 @@ describe('item links: updateItem', () => {
     expect(rowOf('item-1')).toMatchObject({ links: [{ url: OFF }], wikidataUrl: null })
   })
 
-  it('an old bundle that sends only wikidataUrl replaces the Wikidata link and keeps the others', async () => {
+  it('an update that sends the removed wikidataUrl field is refused, and the row is kept', async () => {
     const result = await exec(UPDATE, { input: { wikidataUrl: WIKI_NEW } })
 
-    expect(result.errors).toBeUndefined()
-    expect(rowOf('item-1')).toMatchObject({ links: [{ url: FDC }, { url: WIKI_NEW }, { url: OFF }], wikidataUrl: WIKI_NEW })
-  })
-
-  it('an old bundle that sends wikidataUrl null removes only the Wikidata link', async () => {
-    const result = await exec(UPDATE, { input: { wikidataUrl: null } })
-
-    expect(result.errors).toBeUndefined()
-    expect(rowOf('item-1')).toMatchObject({ links: [{ url: FDC }, { url: OFF }], wikidataUrl: null })
+    expect(result.errors?.[0]?.message).toMatch(/wikidataUrl/)
+    expect(rowOf('item-1')).toMatchObject({ links: STORED_LINKS, wikidataUrl: WIKI })
   })
 
   it('an update with neither field keeps the list and the mirror', async () => {
@@ -247,11 +247,13 @@ describe('item links: bulkCreateItems', () => {
     expect(rowOf('item-new')).toMatchObject({ links: [{ url: WIKI }], wikidataUrl: WIKI })
   })
 
-  it('an old backup with only wikidataUrl gets it as the one link', async () => {
+  it('an import row that sends the removed wikidataUrl field is refused', async () => {
+    // The web turns an old backup's `wikidataUrl` into `links` before it
+    // sends the row (apps/web/src/lib/linkBackup.ts).
     const result = await exec(BULK_CREATE, { items: [importRow('item-new', { wikidataUrl: WIKI })] })
 
-    expect(result.errors).toBeUndefined()
-    expect(rowOf('item-new')).toMatchObject({ links: [{ url: WIKI }], wikidataUrl: WIKI })
+    expect(result.errors?.[0]?.message).toMatch(/wikidataUrl/)
+    expect(store.state.rows).toHaveLength(1)
   })
 
   it('an old backup with neither gets an empty list', async () => {
@@ -270,11 +272,11 @@ describe('item links: bulkUpsertItems', () => {
     expect(rowOf('item-1')).toMatchObject({ links: [{ url: OFF }, { url: WIKI_NEW }], wikidataUrl: WIKI_NEW })
   })
 
-  it('a replace from an old backup with only wikidataUrl keeps the other stored links', async () => {
+  it('a replace that sends the removed wikidataUrl field is refused, and the row is kept', async () => {
     const result = await exec(BULK_UPSERT, { items: [importRow('item-1', { wikidataUrl: WIKI_NEW })] })
 
-    expect(result.errors).toBeUndefined()
-    expect(rowOf('item-1')).toMatchObject({ links: [{ url: FDC }, { url: WIKI_NEW }, { url: OFF }], wikidataUrl: WIKI_NEW })
+    expect(result.errors?.[0]?.message).toMatch(/wikidataUrl/)
+    expect(rowOf('item-1')).toMatchObject({ links: STORED_LINKS, wikidataUrl: WIKI })
   })
 
   it('a replace with neither keeps the stored list', async () => {

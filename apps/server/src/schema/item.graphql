@@ -6,11 +6,10 @@ type Item {
   names: [LocalizedName!]!
   # The item's links, in order (catalog templates design 2026-12-10, 5.1).
   # An empty list when there are none.
+  # The old `wikidataUrl` field was removed in catalog templates plan PR L3
+  # (client API level 2). The server still writes the `wikidataUrl` column as
+  # a mirror of `links` until plan PR L4 drops it.
   links: [Link!]!
-  # The MIRROR of `links` for old web bundles: the URL of the first link whose
-  # kind (given, or read from the host) is `wikidata`, else null. Plan PR L3
-  # removes the field.
-  wikidataUrl: String
   # What this item is (design 2026-12-07, descriptions and notes, D1 and D4).
   # Plain text, at most 1000 code points. Null = no description. Its old
   # name `note` was removed in notes PR 8.
@@ -168,13 +167,9 @@ input CreateItemInput {
   estimatedDueDays: Int
   expirationThreshold: Int
   expirationMode: String
-  # An old bundle sends only this. It replaces the Wikidata links of the
-  # stored list and keeps the others; null or blank removes them. Ignored
-  # when `links` is sent.
-  wikidataUrl: String
   # The whole list (catalog templates design 2026-12-10, 5.2). Absent or
-  # null keeps the stored list; [] clears it. When sent, it wins over
-  # `wikidataUrl`, and `wikidataUrl` is written as its mirror.
+  # null keeps the stored list; [] clears it. The server writes the
+  # `wikidataUrl` column as its mirror (the input field went in plan PR L3).
   links: [LinkInput!]
   # The item description (descriptions and notes, D4). Absent keeps the
   # stored text; null or blank clears it.
@@ -203,13 +198,9 @@ input UpdateItemInput {
   estimatedDueDays: Int
   expirationThreshold: Int
   expirationMode: String
-  # An old bundle sends only this. It replaces the Wikidata links of the
-  # stored list and keeps the others; null or blank removes them. Ignored
-  # when `links` is sent.
-  wikidataUrl: String
   # The whole list (catalog templates design 2026-12-10, 5.2). Absent or
-  # null keeps the stored list; [] clears it. When sent, it wins over
-  # `wikidataUrl`, and `wikidataUrl` is written as its mirror.
+  # null keeps the stored list; [] clears it. The server writes the
+  # `wikidataUrl` column as its mirror (the input field went in plan PR L3).
   links: [LinkInput!]
   # The item description (descriptions and notes, D4). Absent keeps the
   # stored text; null or blank clears it.

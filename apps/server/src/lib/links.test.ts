@@ -148,7 +148,7 @@ describe('itemLinksForWrite', () => {
   })
 
   it('a write with links and no Wikidata link writes a null mirror', () => {
-    expect(itemLinksForWrite({ links: [{ url: FDC }], wikidataUrl: WIKI })).toEqual({
+    expect(itemLinksForWrite({ links: [{ url: FDC }] })).toEqual({
       links: [{ url: FDC }],
       wikidataUrl: null,
     })
@@ -160,71 +160,11 @@ describe('itemLinksForWrite', () => {
     )
   })
 
-  it('writes nothing when neither field is sent', () => {
-    expect(itemLinksForWrite({ stored: [{ url: WIKI }] })).toEqual({})
-  })
-
-  it('an old-bundle wikidataUrl replaces the Wikidata entries in place and keeps the others', () => {
-    const stored = [{ url: FDC }, { url: WIKI }, { url: OFF }, { url: 'https://www.wikidata.org/wiki/Q9' }]
-    expect(itemLinksForWrite({ wikidataUrl: WIKI_2, stored })).toEqual({
-      links: [{ url: FDC }, { url: WIKI_2 }, { url: OFF }],
-      wikidataUrl: WIKI_2,
-    })
-  })
-
-  it('an old-bundle wikidataUrl keeps the titles of the stored links, and of the same Wikidata link', () => {
-    // An old bundle sends the item's wikidataUrl back unchanged on every save.
-    const stored = [
-      { url: FDC, title: 'Raw milk' },
-      { url: WIKI, title: 'Milk (Q8495)' },
-    ]
-    expect(itemLinksForWrite({ wikidataUrl: WIKI, stored })).toEqual({
-      links: [
-        { url: FDC, title: 'Raw milk' },
-        { url: WIKI, title: 'Milk (Q8495)' },
-      ],
-      wikidataUrl: WIKI,
-    })
-    // A NEW Wikidata URL does not take the old link's title: it was about the old URL.
-    expect(itemLinksForWrite({ wikidataUrl: WIKI_2, stored }).links).toEqual([
-      { url: FDC, title: 'Raw milk' },
-      { url: WIKI_2 },
-    ])
-  })
-
-  it('an old-bundle wikidataUrl is added at the end when there was none', () => {
-    expect(itemLinksForWrite({ wikidataUrl: WIKI, stored: [{ url: FDC }] })).toEqual({
-      links: [{ url: FDC }, { url: WIKI }],
-      wikidataUrl: WIKI,
-    })
-  })
-
-  it('an old-bundle wikidataUrl on a create (nothing stored) is the one link', () => {
-    expect(itemLinksForWrite({ wikidataUrl: WIKI })).toEqual({ links: [{ url: WIKI }], wikidataUrl: WIKI })
-  })
-
-  it('an old-bundle null or blank wikidataUrl removes the Wikidata entries only', () => {
-    const stored = [{ url: WIKI }, { url: FDC }]
-    expect(itemLinksForWrite({ wikidataUrl: null, stored })).toEqual({ links: [{ url: FDC }], wikidataUrl: null })
-    expect(itemLinksForWrite({ wikidataUrl: '', stored })).toEqual({ links: [{ url: FDC }], wikidataUrl: '' })
-  })
-
-  it('an old-bundle http:// wikidataUrl is not refused: the column takes it, the list does not', () => {
-    const stored = [{ url: WIKI }, { url: FDC }]
-    expect(itemLinksForWrite({ wikidataUrl: 'http://www.wikidata.org/wiki/Q1', stored })).toEqual({
-      links: [{ url: FDC }],
-      wikidataUrl: 'http://www.wikidata.org/wiki/Q1',
-    })
-  })
-
-  it('an old-bundle wikidataUrl does not repeat a URL stored under another kind', () => {
-    const stored = [{ url: WIKI, kind: 'other' }, { url: FDC }]
-    expect(itemLinksForWrite({ wikidataUrl: WIKI, stored }).links).toEqual([{ url: FDC }, { url: WIKI }])
-  })
-
-  it('a list full of other links gets no room for the old-bundle URL', () => {
-    const stored = Array.from({ length: 10 }, (_, i) => ({ url: `https://example.com/${i}` }))
-    expect(itemLinksForWrite({ wikidataUrl: WIKI, stored })).toEqual({ links: stored, wikidataUrl: WIKI })
+  it('writes nothing when no links are sent', () => {
+    // No input has a `wikidataUrl` since plan PR L3, so there is no
+    // old-bundle path: no `links` means neither column is written.
+    expect(itemLinksForWrite({})).toEqual({})
+    expect(itemLinksForWrite({ links: null })).toEqual({})
   })
 
   it('a direct write with a broken link is refused; forImport drops it', () => {
