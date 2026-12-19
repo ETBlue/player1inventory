@@ -44,11 +44,11 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 27 tags, 177 items and 47 stores', () => {
+  it('has 2 tag types, 27 tags, 177 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(27)
     expect(templateItems).toHaveLength(177)
-    expect(templateVendors).toHaveLength(47)
+    expect(templateVendors).toHaveLength(49)
   })
 
   it('gives every row both names, not blank', () => {
