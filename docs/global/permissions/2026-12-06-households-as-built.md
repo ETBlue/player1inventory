@@ -558,13 +558,24 @@ header counts as level 0. The server refuses a level below `MIN_CLIENT_API_LEVEL
 close code `4426`), BEFORE it validates the query, and the web shows a full-page "Reload"
 screen. `/mcp` is not checked.
 
+| `CLIENT_API_LEVEL` | Since | Why |
+|---|---|---|
+| `1` | the client version check (2026-12-10) | the first level |
+| `2` | catalog templates plan PR L3 (2026-12-19) | `Item.wikidataUrl` and the `wikidataUrl` item input fields were removed. Only bundles from before release B (2026-12-11) used them |
+
+`MIN_CLIENT_API_LEVEL` is still `0`. Plan PR L4 raises it to `2`, in a later release, after
+the level log shows no level 1. Until then a level 1 tab keeps working.
+
 - **Bump `CLIENT_API_LEVEL` by hand** in a PR that removes or changes a field, argument or
   input field that a deployed web bundle uses.
 - **Raise `MIN_CLIENT_API_LEVEL` only in a LATER release** than the one that ships the web
   with the new level. Before you raise it, read the hourly `client-api-level via=… level=…
   requests=… refused=…` log lines (`lib/clientLevelLog.ts`) and check the old levels are gone.
-- Cloud E2E runs with the minimum at `1` (`E2E_MIN_CLIENT_API_LEVEL`, read only in E2E mode),
-  so a request in `e2e/` must send the level too (`makeGql` does).
+- Cloud E2E runs with the minimum at `2` since plan PR L3 (`E2E_MIN_CLIENT_API_LEVEL` in
+  `e2e/playwright.config.ts`, read only in E2E mode), so a request in `e2e/` must send the
+  level too (`makeGql` does). It is a number, not `CLIENT_API_LEVEL`: raise it by hand with
+  each bump, so a bump undone by mistake fails every cloud spec. An "old level" request in a
+  spec must send a level below it.
 - The server's `cors()` has no fixed list of allowed headers (`lib/cors.ts`), so a new web
   header passes the preflight of an old server. `cors.preflight.test.ts` checks it.
 

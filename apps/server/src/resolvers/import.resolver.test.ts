@@ -350,13 +350,13 @@ const BULK_UPSERT_ITEMS = `
 // existing tests keep their narrow selection sets.
 const BULK_CREATE_ITEMS_WITH_DESCRIPTION = `
   mutation BulkCreateItems($items: [ItemInput!]!) {
-    bulkCreateItems(items: $items) { id description wikidataUrl }
+    bulkCreateItems(items: $items) { id description links { url } }
   }
 `
 
 const BULK_UPSERT_ITEMS_WITH_DESCRIPTION = `
   mutation BulkUpsertItems($items: [ItemInput!]!) {
-    bulkUpsertItems(items: $items) { id description wikidataUrl }
+    bulkUpsertItems(items: $items) { id description links { url } }
   }
 `
 
@@ -639,13 +639,15 @@ describe('bulkUpsertItems', () => {
 // transaction and makes "Home" again, so its tests moved to
 // `clearAllData.resolver.test.ts`, which runs on `householdWorld`.
 
-// ─── description and wikidataUrl through the import path (issue #335) ────────
+// ─── description and the Wikidata link through the import path (issue #335) ──
 //
-// `ItemInput` declares both fields, so a cloud backup carries them. Issue #335
-// added `note`; notes PR 8 removed it, and `description` is its new name (the
-// web reads an old file's `note` as `description`). The resolvers pass
-// `wikidataUrl` through inside their `...rest` spread and write `description`
-// through `descriptionForWrite`, so these tests assert on the PAYLOAD Prisma
+// `ItemInput` declares `description` and `links`, so a cloud backup carries
+// them. Issue #335 added `note` and `wikidataUrl`; notes PR 8 removed `note`
+// (the web reads an old file's `note` as `description`), and catalog templates
+// plan PR L3 removed the `wikidataUrl` input (the web reads an old file's
+// `wikidataUrl` as a link). The resolvers write `description` through
+// `descriptionForWrite` and the links with their `wikidataUrl` mirror column
+// through `itemLinksForWrite`, so these tests assert on the PAYLOAD Prisma
 // was handed — a read-back assertion alone would pass against a resolver that
 // dropped them, because `p.item.create` is a recorder whose resolved row the
 // test supplies.
@@ -654,7 +656,7 @@ describe('bulkUpsertItems', () => {
 // separate destructures, so a future `const { description, ...rest }` in one
 // of them would leave the other green.
 
-describe('bulkCreateItems — description and wikidataUrl', () => {
+describe('bulkCreateItems — description and the Wikidata link', () => {
   it('user can restore a backup whose item carries a description and a Wikidata URL', async () => {
     // Given no existing item, and a `create` that echoes what it is handed
     // instead of inventing a row
@@ -665,6 +667,7 @@ describe('bulkCreateItems — description and wikidataUrl', () => {
     p.item.findUniqueOrThrow.mockImplementation(async () => ({
       ...makePrismaItem('item_note_1', 'Milk'),
       description: BACKUP_DESCRIPTION,
+      links: [{ url: BACKUP_WIKIDATA_URL }],
       wikidataUrl: BACKUP_WIKIDATA_URL,
     }))
 
@@ -678,7 +681,7 @@ describe('bulkCreateItems — description and wikidataUrl', () => {
               id: 'item_note_1',
               name: 'Milk',
               description: BACKUP_DESCRIPTION,
-              wikidataUrl: BACKUP_WIKIDATA_URL,
+              links: [{ url: BACKUP_WIKIDATA_URL }],
             }),
           ],
         },
@@ -692,15 +695,16 @@ describe('bulkCreateItems — description and wikidataUrl', () => {
       expect(response.body.singleResult.errors).toBeUndefined()
       const items = response.body.singleResult.data?.bulkCreateItems as Array<{
         description: string | null
-        wikidataUrl: string | null
+        links: { url: string }[]
       }>
       expect(items[0].description).toBe(BACKUP_DESCRIPTION)
-      expect(items[0].wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
+      expect(items[0].links).toEqual([{ url: BACKUP_WIKIDATA_URL }])
     }
     const data = p.item.create.mock.calls[0][0].data
     expect(data.description).toBe(BACKUP_DESCRIPTION)
     // Notes PR 8: the old `note` column is gone, so nothing writes it.
     expect(Object.keys(data)).not.toContain('note')
+    expect(data.links).toEqual([{ url: BACKUP_WIKIDATA_URL }])
     expect(data.wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
   })
 
@@ -730,7 +734,7 @@ describe('bulkCreateItems — description and wikidataUrl', () => {
   })
 })
 
-describe('bulkUpsertItems — description and wikidataUrl', () => {
+describe('bulkUpsertItems — description and the Wikidata link', () => {
   it('user can re-import a backup and keep the description and the Wikidata URL', async () => {
     // Given an upsert that echoes its `create` payload
     p.item.upsert.mockImplementation(async (args: { create: Record<string, unknown> }) => args.create)
@@ -741,6 +745,7 @@ describe('bulkUpsertItems — description and wikidataUrl', () => {
     p.item.findUniqueOrThrow.mockImplementation(async () => ({
       ...makePrismaItem('item_note_3', 'Milk'),
       description: BACKUP_DESCRIPTION,
+      links: [{ url: BACKUP_WIKIDATA_URL }],
       wikidataUrl: BACKUP_WIKIDATA_URL,
     }))
 
@@ -754,7 +759,7 @@ describe('bulkUpsertItems — description and wikidataUrl', () => {
               id: 'item_note_3',
               name: 'Milk',
               description: BACKUP_DESCRIPTION,
-              wikidataUrl: BACKUP_WIKIDATA_URL,
+              links: [{ url: BACKUP_WIKIDATA_URL }],
             }),
           ],
         },
@@ -772,15 +777,17 @@ describe('bulkUpsertItems — description and wikidataUrl', () => {
       expect(response.body.singleResult.errors).toBeUndefined()
       const items = response.body.singleResult.data?.bulkUpsertItems as Array<{
         description: string | null
-        wikidataUrl: string | null
+        links: { url: string }[]
       }>
       expect(items[0].description).toBe(BACKUP_DESCRIPTION)
-      expect(items[0].wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
+      expect(items[0].links).toEqual([{ url: BACKUP_WIKIDATA_URL }])
     }
     const args = p.item.upsert.mock.calls[0][0]
     expect(args.create.description).toBe(BACKUP_DESCRIPTION)
+    expect(args.create.links).toEqual([{ url: BACKUP_WIKIDATA_URL }])
     expect(args.create.wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
     expect(args.update.description).toBe(BACKUP_DESCRIPTION)
+    expect(args.update.links).toEqual([{ url: BACKUP_WIKIDATA_URL }])
     expect(args.update.wikidataUrl).toBe(BACKUP_WIKIDATA_URL)
   })
 })

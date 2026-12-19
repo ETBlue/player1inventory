@@ -98,9 +98,6 @@ export type StoredItemNames = {
   packageUnitNames: unknown
   measurementUnitNames: unknown
   description?: string | null
-  // The stored link list, read when an old bundle sends only `wikidataUrl`:
-  // that write replaces the Wikidata links and keeps the others.
-  links?: unknown
 }
 
 /**
@@ -114,9 +111,7 @@ export function needsStoredItemNames(input: UpdateItemInput): boolean {
     (input.packageUnitNames == null && input.packageUnit != null) ||
     (input.measurementUnitNames == null && input.measurementUnit != null) ||
     // The description: D5 compares with the stored text.
-    input.description !== undefined ||
-    // An old bundle's `wikidataUrl` alone edits the stored link list.
-    (input.links == null && input.wikidataUrl !== undefined)
+    input.description !== undefined
   )
 }
 
@@ -135,21 +130,8 @@ export async function readStoredItemNames(
   if (!needsStoredItemNames(input)) return null
   return db.item.findFirst({
     where: { id, householdId },
-    select: { names: true, packageUnitNames: true, measurementUnitNames: true, description: true, links: true },
+    select: { names: true, packageUnitNames: true, measurementUnitNames: true, description: true },
   })
-}
-
-/**
- * The `links` and `wikidataUrl` part of an item update. An old bundle's
- * `wikidataUrl` alone needs the stored list; a caller that did not read it
- * (`stored` is null) would replace the whole list, so that throws instead.
- * `readStoredItemNames` reads it whenever `needsStoredItemNames` says so.
- */
-function itemLinksWrite(input: UpdateItemInput, stored: StoredItemNames | null) {
-  if (input.links == null && input.wikidataUrl !== undefined && stored === null) {
-    throw new Error('buildItemUpdateData: a wikidataUrl-only write needs the stored links (readStoredItemNames)')
-  }
-  return itemLinksForWrite({ links: input.links, wikidataUrl: input.wikidataUrl, stored: stored?.links })
 }
 
 /**
@@ -158,7 +140,7 @@ function itemLinksWrite(input: UpdateItemInput, stored: StoredItemNames | null) 
  * Only keys the input actually CARRIED become columns. An absent key means
  * "leave it alone". A key present with null means "clear it" for a NULLABLE
  * column (`amountPerPackage`, `estimatedDueDays`, `expirationThreshold`,
- * `wikidataUrl`, and the two units through `unitNamesForWrite`), and
+ * and the two units through `unitNamesForWrite`), and
  * "leave it alone" for a NOT NULL column (`consumeAmount`, `targetUnit`,
  * `expirationMode`, `consumable`), which cannot be cleared.
  *
@@ -212,12 +194,10 @@ export function buildItemUpdateData(
     // NOT NULL column (default 'disabled', which is "no expiration"): `null`
     // means "leave it".
     ...(expirationMode !== undefined ? { expirationMode: toExpirationMode(expirationMode) } : {}),
-    // The links and their mirror `wikidataUrl` (catalog templates design
-    // 2026-12-10, 5.3 step S1), always together (lib/links.ts). `links`
-    // wins; `wikidataUrl` alone (an old bundle) edits only the Wikidata links
-    // of the stored list, and is written as it arrived: null clears the
-    // column (issue #335), a string sets it.
-    ...itemLinksWrite(rest, stored),
+    // The links and their mirror column `wikidataUrl` (catalog templates
+    // design 2026-12-10, 5.3), always together (lib/links.ts). No `links`:
+    // neither is written. The input has no `wikidataUrl` since plan PR L3.
+    ...itemLinksForWrite({ links: rest.links }),
     // The description (notes design D4): absent leaves it alone, null or
     // blank clears it. D5: the 1000 limit is checked only when the text
     // differs from `stored`.
@@ -333,7 +313,7 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
       // writes nothing. A create with neither field stores an empty list
       // (written out: the fakes do not apply the column default) and no
       // mirror.
-      const linkData = itemLinksForWrite({ links: rest.links, wikidataUrl: rest.wikidataUrl })
+      const linkData = itemLinksForWrite({ links: rest.links })
 
       // Issue #273: every tag and vendor the new item points at must be the
       // household's. Checked BEFORE the item is created, so a refused call

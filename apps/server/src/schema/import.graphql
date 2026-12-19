@@ -21,13 +21,14 @@ input ItemInput {
   id: ID!
   name: String!
   names: [LocalizedNameInput!]
-  # Both optional, and both must be here or a cloud backup silently drops them
-  # on restore (issue #335).
-  wikidataUrl: String
-  # Optional (catalog templates design 2026-12-10, 5.2). Absent keeps the
+  # `links` and `description` are both optional, and both must be here or a
+  # cloud backup silently drops them on restore (issue #335).
+  # `links`: optional (catalog templates design 2026-12-10, 5.2). Absent keeps the
   # stored list on upsert (an old backup has no such key). A broken link is
-  # DROPPED, the row is written. When sent, `wikidataUrl` is written as its
-  # mirror; when absent, an old file's `wikidataUrl` becomes the Wikidata link.
+  # DROPPED, the row is written. The server writes the `wikidataUrl` column
+  # as its mirror. An old file's `wikidataUrl` is turned into a link by the
+  # web before it is sent (lib/linkBackup.ts); the input field went in plan
+  # PR L3.
   links: [LinkInput!]
   # No length check here (decision D5: an old item text may be long). The
   # old name `note` was removed in notes PR 8; the web reads an old file's

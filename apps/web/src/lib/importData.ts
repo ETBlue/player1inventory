@@ -1501,7 +1501,7 @@ export function toItemInput(item: Record<string, unknown>): ItemInputShape {
     // old file's `wikidataUrl` as a one-link list; a broken link is dropped.
     // No key when the row has neither, so an upsert keeps the stored list.
     // `wikidataUrl` itself is never sent: the server writes the mirror, and
-    // plan PR L3 removes the input field. Optional on `ItemInput`, so only
+    // plan PR L3 removed the input field. Optional on `ItemInput`, so only
     // the unit tests in importData.test.ts keep it here.
     ...linkImportField(item, 'item'),
     // `description`, read as `description ?? note` (an old file has only
