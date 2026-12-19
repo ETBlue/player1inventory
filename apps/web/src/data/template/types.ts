@@ -46,6 +46,8 @@ export type StoreKind =
   | 'bakery'
   | 'food-maker'
   | 'online'
+  /** Sports and outdoor gear: camping, hiking (added for DECATHLON, 2026-12-19) */
+  | 'sports-outdoor'
 
 /** The vendor link kinds of `@p1i/types` (`VENDOR_LINK_KINDS`). No template store has a `map` link (a chain has no single address); it is here for type safety (plan PR V2a). */
 export type VendorLinkKind = 'website' | 'online-shop' | 'store-list' | 'map'
@@ -63,7 +65,8 @@ export interface TemplateVendor {
  * Which kind of store sells an item, for "Pick your stores" (design 6.2):
  * `food` → supermarket, hypermarket, warehouse; `personal-care` → drugstore;
  * `household` → supermarket, hypermarket, home-goods; `ready-meal` →
- * convenience; `bread` → bakery, supermarket.
+ * convenience; `bread` → bakery, supermarket; `outdoor` (camping and
+ * emergency gear) → sports-outdoor, home-goods, hypermarket.
  */
 export type ShoppingKind =
   | 'food'
@@ -71,6 +74,7 @@ export type ShoppingKind =
   | 'household'
   | 'ready-meal'
   | 'bread'
+  | 'outdoor'
 
 /**
  * One nutrient amount on an item (design 10.3.5): the raw amount AS SOLD and

@@ -83,6 +83,7 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
     household: ['supermarket', 'hypermarket', 'home-goods'],
     'ready-meal': ['convenience'],
     bread: ['bakery', 'supermarket'],
+    outdoor: ['sports-outdoor', 'home-goods', 'hypermarket'],
   }
 
 /** The template rows the plan reads (a part of `loadTemplate()`'s answer). */

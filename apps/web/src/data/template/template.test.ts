@@ -1,5 +1,6 @@
 import { icons } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
+import { SHOPPING_STORE_KINDS } from '@/lib/addFromTemplate'
 import { templateMatchKey } from '@/lib/templateMatch'
 import {
   BUILT_IN_NUTRIENTS,
@@ -44,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 34 tags, 263 items and 49 stores', () => {
+  it('has 2 tag types, 34 tags, 264 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(34)
-    expect(templateItems).toHaveLength(263)
+    expect(templateItems).toHaveLength(264)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -244,6 +245,37 @@ const KEPT_STORE_NAMES: Record<string, { en: string; tw: string }> = {
 }
 
 describe('template v2 content rules (T1a.4)', () => {
+  // Design guide, Copy Guidelines, *Item names*: the variant goes last, in
+  // brackets: full-width in TW (瓶裝水（小）), ASCII with a space in EN
+  // (Bottled Water (Small)).
+  it('writes the brackets of a variant the right way in each language', () => {
+    const broken = templateItems.flatMap((item) => [
+      ...(/[()]/.test(item.names.tw) ? [`${item.key} tw: ASCII bracket`] : []),
+      ...(/[（）]/.test(item.names.en) ? [`${item.key} en: full-width`] : []),
+      ...(/\S\(/.test(item.names.en) ? [`${item.key} en: no space`] : []),
+    ])
+    expect(broken).toEqual([])
+  })
+
+  // A store whose kind no item kind asks for is never linked to an item by
+  // its kind (owner review of #693: DECATHLON is a sports and outdoor
+  // store). Food makers and online shops are linked by no kind today, as
+  // before this rule.
+  it('links every store kind but food-maker and online to at least one item kind', () => {
+    const asked = new Set<string>([
+      ...Object.values(SHOPPING_STORE_KINDS).flat(),
+      'food-maker',
+      'online',
+    ])
+    const never = templateVendors
+      .filter((vendor) => !asked.has(vendor.kind))
+      .map((vendor) => `${vendor.key} (${vendor.kind})`)
+    expect(never).toEqual([])
+    expect(templateVendors.find((v) => v.key === 'decathlon')?.kind).toBe(
+      'sports-outdoor',
+    )
+  })
+
   it("keeps the 14 v1 stores, under the brand's own names", () => {
     const now = Object.fromEntries(
       templateVendors
@@ -367,9 +399,10 @@ describe('template v2 content rules (T1a.4)', () => {
 describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
   const emergencyRows = templateItems.filter((item) => item.emergency)
 
-  // Addendum 3: 98 rows, less candy (design 6.3.1 names candy)
-  it('has 97 emergency rows: 86 new and 11 older rows', () => {
-    expect(emergencyRows).toHaveLength(97)
+  // Addendum 3: 98 rows. Candy is in: the official lists name it (design
+  // 6.3.1, owner decision 2026-12-19)
+  it('has 98 emergency rows: 87 new and 11 older rows', () => {
+    expect(emergencyRows).toHaveLength(98)
   })
 
   it('puts every emergency row in at least one pack', () => {

@@ -297,15 +297,19 @@ export const templateVendors: TemplateVendor[] = [
     links: [
       { url: 'https://www.showba.com.tw', kind: 'website' },
       { url: 'https://shop.showba.com.tw/v2/official', kind: 'online-shop' },
+      {
+        url: 'https://www.showba.com.tw/store_page?menuid=9',
+        kind: 'store-list',
+      },
     ],
   },
   {
     // Emergency supplies batch (Q40): Decathlon SA, France (the Mulliez
-    // family). Sports and outdoor goods; no "outdoor" store kind exists, so
-    // it is a home-goods store for now (an open question for the owner)
+    // family). It sells sports and outdoor gear (decathlon.tw: "超過80種運動";
+    // camping and hiking), so it has its own kind (owner review of #693)
     key: 'decathlon',
     names: { en: 'DECATHLON', tw: '迪卡儂' },
-    kind: 'home-goods',
+    kind: 'sports-outdoor',
     links: [{ url: 'https://www.decathlon.tw', kind: 'website' }],
   },
 

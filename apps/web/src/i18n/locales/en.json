@@ -1587,7 +1587,8 @@
       "personal-care": "Personal care",
       "household": "Household",
       "ready-meal": "Ready meals",
-      "bread": "Bread"
+      "bread": "Bread",
+      "outdoor": "Outdoor gear"
     },
     "nutrients": {
       "heading": "Nutrients for items you have",
