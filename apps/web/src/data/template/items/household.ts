@@ -18,9 +18,31 @@ export const householdItems: TemplateItem[] = [
     targetUnit: 'package',
     consumeAmount: 0.1,
   },
+  // 衛生紙 split in two (owner review of #697, 2026-12-19). Both keep the
+  // emergency entry: the MND list names 衛生紙, either form.
   {
-    key: 'toilet-paper',
-    names: { en: 'Toilet Paper', tw: '衛生紙' },
+    key: 'toilet-paper-pull-out',
+    names: { en: 'Toilet Paper (Soft Pack)', tw: '衛生紙（抽取式）' },
+    tagKeys: ['room-temperature', 'kitchen-supplies'],
+    shopping: 'household',
+    packageUnit: 'bag',
+    measurementUnit: 'pack',
+    amountPerPackage: 12,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+    // Emergency supplies batch (addendum 3)
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd'],
+    },
+  },
+  // The rolls: counted as the older 衛生紙 row was
+  {
+    key: 'toilet-paper-rolls',
+    names: { en: 'Toilet Paper (Rolls)', tw: '衛生紙（捲筒式）' },
     tagKeys: ['room-temperature', 'kitchen-supplies'],
     shopping: 'household',
     packageUnit: 'bag',

@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 36 tags, 327 items and 49 stores', () => {
+  it('has 2 tag types, 36 tags, 328 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(36)
-    expect(templateItems).toHaveLength(327)
+    expect(templateItems).toHaveLength(328)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -275,6 +275,17 @@ describe('template v2 content rules (T1a.4)', () => {
     expect(disinfects).toEqual([])
   })
 
+  // Owner review of #697 (2026-12-19): 衛生紙 is two items, told apart
+  // by their form, and both keep the emergency entry of the older row
+  it('has 衛生紙 in two forms, both in the emergency packs', () => {
+    const byTw = (tw: string) =>
+      templateItems.find((item) => item.names.tw === tw)
+    expect(byTw('衛生紙')).toBeUndefined()
+    for (const tw of ['衛生紙（抽取式）', '衛生紙（捲筒式）']) {
+      expect(byTw(tw)?.emergency?.sources, tw).toEqual(['mnd'])
+    }
+  })
+
   // Owner decision 2026-12-19 (design 6.3.1): a general entry of an
   // official list stays an item only with a description that asks the
   // person to replace it with a real product, and gives examples.
@@ -466,8 +477,10 @@ describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
   // 外傷藥膏 and 常用藥物 stay, with a description (owner, 2026-12-19):
   // 95 new rows and 11 older rows. Then four medicines Ready.gov names
   // (owner decision 2026-12-19, over Q41): 99 new rows.
-  it('has 110 emergency rows: 99 new and 11 older rows', () => {
-    expect(emergencyRows).toHaveLength(110)
+  // Owner review of #697 (2026-12-19): 衛生紙 became two rows, 抽取式 and
+  // 捲筒式, and both keep its emergency entry: 12 older rows.
+  it('has 111 emergency rows: 99 new and 12 older rows', () => {
+    expect(emergencyRows).toHaveLength(111)
   })
 
   // Owner decision 2026-12-19 (over Q41, which left out items found only in
