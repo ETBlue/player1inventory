@@ -810,8 +810,10 @@ wraps and bags, small home supplies) and a new child tag Laundry 洗衣用品 un
 `consumable: false`; only the 環境用藥 rows (殺蟲劑, 蚊香, 液體電蚊香, 蟑螂藥) track a date.
 After the owner's first review (2026-12-19): 衛生紙 split into 抽取式 and 捲筒式, 14 more
 rows the owner asked for, a Worship Supplies 祭祀用品 tag, and `household` items also link
-drugstores and warehouse stores (`SHOPPING_STORE_KINDS`, design 6.2). 342 items and 37
-tags after it. No nutrients, links or descriptions. Rows,
+drugstores and warehouse stores (`SHOPPING_STORE_KINDS`, design 6.2). Second round: 酒精（75%）
+and the batteries track a date, both 衛生紙 rows are Household Supplies, and a new item kind
+`worship` (祭祀用品: supermarket, hypermarket; 小北百貨 fixed) for 線香 and 金紙. 342 items and
+37 tags after it. No nutrients, links or descriptions. Rows,
 sources and open questions:
 [`2026-12-19-household-batch-sources.md`](2026-12-19-household-batch-sources.md).
 

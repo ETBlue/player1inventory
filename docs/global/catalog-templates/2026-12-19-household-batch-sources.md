@@ -15,7 +15,7 @@ review (2026-12-19): 衛生紙 split in two, 14 more rows, a Worship Supplies ta
 | New template items | 65 (51, then 14 the owner asked for) | `apps/web/src/data/template/items/household.ts` |
 | New tags | 2: Laundry 洗衣用品 (icon `washing-machine`) and Worship Supplies 祭祀用品 (icon `flame`), children of Household | `tags.ts`, `tagIcons.ts` |
 | Older rows changed | 衛生紙 became two rows: 衛生紙（抽取式） and 衛生紙（捲筒式） | `household.ts` |
-| Store rule changed | `household` items also link the picked drugstores and warehouse stores | `lib/addFromTemplate.ts` (`SHOPPING_STORE_KINDS`), design 6.2 |
+| Store rule changed | `household` items also link the picked drugstores and warehouse stores; a new item kind `worship` (supermarket, hypermarket) | `lib/addFromTemplate.ts` (`SHOPPING_STORE_KINDS`), design 6.2 |
 | New stores, units | none | |
 | Template after the batch | 342 items (276 + 51 + 14 + 1 from the split), 37 tags | |
 
@@ -39,7 +39,8 @@ review (2026-12-19): 衛生紙 split in two, 14 more rows, a Worship Supplies ta
   extension cord, storage boxes, compression bags. Things that wear out and are thrown away
   (sponges, cloths, light bulbs) stay consumable.
 - **Expiry.** `expirationMode: 'disabled'` on every row, except the four 環境用藥 rows
-  (殺蟲劑, 蚊香, 液體電蚊香, 蟑螂藥): `'date'`. A search result (not opened: the law pages refused the
+  (殺蟲劑, 蚊香, 液體電蚊香, 蟑螂藥), and (owner answer 2026-12-19) 酒精（75%）, 電池（4號） and
+  鈕扣電池: `'date'`. A search result (not opened: the law pages refused the
   fetch) quotes 環境用藥管理法: a product past its 有效期限 is a 劣質環境用藥, so the label
   prints the date. No row sets `expirationThreshold` (owner answers Q35, Q63).
 - **Units.** From the unit table (`data/units.ts`, 58 units). A pack of countable things
@@ -117,15 +118,26 @@ search result that quotes the page; "opened" = the page itself was read.
 
 Not in the template, so not checked: 防蚊液 (a personal care row for a later batch).
 
+## Owner answers, second round (2026-12-19)
+
+| Question | Answer | What was done |
+|---|---|---|
+| Track 酒精（75%） and the batteries by date? | Yes | 酒精（75%）, 電池（4號） and 鈕扣電池 now track a date (電池（3號） already did). No warning days (Q35, Q63). The emergency packs are not changed: they read no expiry field |
+| Move both 衛生紙 rows to Household Supplies? | Yes | Done |
+| Worship goods and drugstores | Their own item kind | A new item kind `worship`, "Worship supplies" 祭祀用品. "Pick your stores" links it to supermarkets and hypermarkets. 線香 and 金紙 have 小北百貨 as a fixed store |
+| 專用垃圾袋 "leave it" | Keep the row as it is | No change |
+
+Why these stores for `worship`: in Taiwan, supermarkets (PX Mart) and hypermarkets (大全聯,
+愛買) have a worship aisle with 金紙 and 線香. Of the template's home-goods stores, only
+小北百貨 sells them; IKEA, NITORI, HOLA, MUJI, Test Rite and DAISO do not. So 小北百貨 is a
+fixed store on the two rows (it links only when the person picks it), not the whole
+home-goods kind. Drugstores and Costco usually do not sell them. This comes from knowledge of
+Taiwan shops: no store page that lists 金紙 was found (searched 2026-12-19). Online shops
+(momo, Yahoo) sell them, but online stores are never linked by kind.
+
 ## Open questions for the owner
 
-1. **Expiry:** track 酒精（75%） and the batteries (電池（3號）, 電池（4號）, 鈕扣電池) by date, as
-   the table recommends? (No row was changed.)
-2. **衛生紙 tags:** both rows are still tagged Kitchen Supplies. Move them to Household
-   Supplies?
-3. **Worship goods and drugstores:** 線香 and 金紙 are `household` rows, so they now link
-   drugstores and Costco too, which may not sell them. Keep, or give worship goods their own
-   item kind later?
+None.
 
 ## The rows
 
@@ -229,8 +241,8 @@ row is counted in pieces. Tags: the template tag keys (every row also has
 
 | Key | EN | TW | Unit | Tags | Tool | Expiry | Sources |
 |---|---|---|---|---|---|---|---|
-| `toilet-paper-pull-out` | Toilet Paper (Soft Pack) | 衛生紙（抽取式） | bag 袋 of 12 包 | kitchen-supplies |  | not set | CP ("抽取式衛生紙"); emergency: mnd |
-| `toilet-paper-rolls` | Toilet Paper (Rolls) | 衛生紙（捲筒式） | bag 袋 of 12 捲 | kitchen-supplies |  | not set | CP ("捲筒衛生紙"); emergency: mnd |
+| `toilet-paper-pull-out` | Toilet Paper (Soft Pack) | 衛生紙（抽取式） | bag 袋 of 12 包 | household-supplies |  | not set | CP ("抽取式衛生紙"); emergency: mnd |
+| `toilet-paper-rolls` | Toilet Paper (Rolls) | 衛生紙（捲筒式） | bag 袋 of 12 捲 | household-supplies |  | not set | CP ("捲筒衛生紙"); emergency: mnd |
 
 #### Owner request of 2026-12-19 (14 rows)
 
@@ -246,10 +258,10 @@ word was opened. A page seen only in a search result is named, marked "search".
 | `clear-tape` | Clear Tape | 透明膠帶 | 卷 | household-supplies |  | disabled | owner request; M (膠帶) |
 | `double-sided-tape` | Double-Sided Tape | 雙面膠 | 卷 | household-supplies |  | disabled | owner request |
 | `packing-tape` | Packing Tape | 封箱膠帶 | 卷 | household-supplies |  | disabled | owner request; search: student.hlc.edu.tw tape guide (封箱膠帶) |
-| `coin-batteries` | Coin Batteries | 鈕扣電池 | pack 包 of 2 顆 | household-supplies |  | disabled | search: udn.com/news/story/7266/9598062 (鈕扣電池) |
+| `coin-batteries` | Coin Batteries | 鈕扣電池 | pack 包 of 2 顆 | household-supplies |  | date | search: udn.com/news/story/7266/9598062 (鈕扣電池) |
 | `reusable-shopping-bags` | Reusable Shopping Bags | 環保購物袋 | 個 | household-supplies | tool | disabled | owner request; M (購物袋) |
 | `paper-cups` | Paper Cups | 紙杯 | pack 包 of 50 個 | kitchen-supplies |  | disabled | owner request |
 | `disposable-chopsticks` | Disposable Chopsticks | 免洗筷 | pack 包 of 100 雙 | kitchen-supplies |  | disabled | owner request |
 | `cockroach-bait` | Cockroach Bait | 蟑螂藥 | box 盒 | household-supplies |  | date | owner request (a hospital leaflet writes 殺蟑藥) |
-| `incense-sticks` | Incense Sticks | 線香 | pack 包 | worship-supplies |  | disabled | M (線香) |
-| `joss-paper` | Joss Paper | 金紙 | pack 包 | worship-supplies |  | disabled | owner request; search: cw.com.tw/article/5084033 (金紙) |
+| `incense-sticks` | Incense Sticks | 線香 | pack 包 | worship-supplies; kind `worship`, fixed store 小北百貨 |  | disabled | M (線香) |
+| `joss-paper` | Joss Paper | 金紙 | pack 包 | worship-supplies; kind `worship`, fixed store 小北百貨 |  | disabled | owner request; search: cw.com.tw/article/5084033 (金紙) |
