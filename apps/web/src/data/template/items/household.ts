@@ -23,7 +23,7 @@ export const householdItems: TemplateItem[] = [
   {
     key: 'toilet-paper-pull-out',
     names: { en: 'Toilet Paper (Soft Pack)', tw: '衛生紙（抽取式）' },
-    tagKeys: ['room-temperature', 'kitchen-supplies'],
+    tagKeys: ['room-temperature', 'household-supplies'],
     shopping: 'household',
     packageUnit: 'bag',
     measurementUnit: 'pack',
@@ -43,7 +43,7 @@ export const householdItems: TemplateItem[] = [
   {
     key: 'toilet-paper-rolls',
     names: { en: 'Toilet Paper (Rolls)', tw: '衛生紙（捲筒式）' },
-    tagKeys: ['room-temperature', 'kitchen-supplies'],
+    tagKeys: ['room-temperature', 'household-supplies'],
     shopping: 'household',
     packageUnit: 'bag',
     measurementUnit: 'roll',
@@ -68,6 +68,7 @@ export const householdItems: TemplateItem[] = [
     measurementUnit: 'ml',
     amountPerPackage: 500,
     targetUnit: 'package',
+    expirationMode: 'date',
     consumeAmount: 0.25,
     // Emergency supplies batch (addendum 3)
     emergency: {
@@ -87,6 +88,7 @@ export const householdItems: TemplateItem[] = [
     measurementUnit: 'piece-ke',
     amountPerPackage: 4,
     targetUnit: 'measurement',
+    expirationMode: 'date',
     consumeAmount: 1,
     // Emergency supplies batch (addendum 3)
     emergency: {
@@ -755,7 +757,7 @@ export const householdItems: TemplateItem[] = [
     amountPerPackage: 2,
     targetUnit: 'measurement',
     consumeAmount: 1,
-    expirationMode: 'disabled',
+    expirationMode: 'date',
   },
   {
     key: 'reusable-shopping-bags',

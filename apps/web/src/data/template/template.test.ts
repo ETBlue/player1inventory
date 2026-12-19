@@ -283,6 +283,28 @@ describe('template v2 content rules (T1a.4)', () => {
     expect(byTw('衛生紙')).toBeUndefined()
     for (const tw of ['衛生紙（抽取式）', '衛生紙（捲筒式）']) {
       expect(byTw(tw)?.emergency?.sources, tw).toEqual(['mnd'])
+      // Owner answer 2026-12-19: Household Supplies, not Kitchen Supplies
+      expect(byTw(tw)?.tagKeys, tw).toContain('household-supplies')
+      expect(byTw(tw)?.tagKeys, tw).not.toContain('kitchen-supplies')
+    }
+  })
+
+  // Owner answer 2026-12-19 on #697: these print an expiry date worth
+  // tracking. No warning days (owner answers Q35 and Q63).
+  it('tracks the date of 75% alcohol, batteries and pest control goods', () => {
+    for (const key of [
+      'alcohol-75',
+      'aa-batteries',
+      'aaa-batteries',
+      'coin-batteries',
+      'insecticide-spray',
+      'mosquito-coils',
+      'liquid-mosquito-repellent',
+      'cockroach-bait',
+    ]) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.expirationMode, key).toBe('date')
+      expect(item?.expirationThreshold, key).toBeUndefined()
     }
   })
 
