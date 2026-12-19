@@ -49,17 +49,27 @@ Tests: `shelves/index.test.tsx` (*empty state*), `household/catalogReadOnly.test
 
 There is no shelves `CLAUDE.md`, so the member rules are here. A household `member` gets no Add shelf, no delete and no drag handles on `/settings/household/shelves`, with the `settings.catalogReadOnly` note above the list. The shelf Info tab is read only with the `settings.catalogReadOnlyItem` note. The Items tab checkboxes are disabled. On a filter shelf's Filters tab every badge (tag, vendor, recipe) shows what is selected, is `aria-disabled`, is not in the Tab order, and a press writes nothing. The Consumable radio group shows the rule, turned off (`disabled`), and names the `settings.catalogReadOnlyItem` note above it in `aria-describedby` (since shelf consumable PR B task B.5); since task B.8 each radio names it too. While the role is unknown: design guide `patterns/permissions.mdx`, *While the role is unknown*. Tests: `routes/settings/household/catalogReadOnly.test.tsx`, `catalogDetailReadOnly.test.tsx`, `catalogItemsReadOnly.test.tsx`.
 
+### Shelf filters tab: the draft and the top bar Save (since 2026-12-19)
+
+Owner request 2026-12-19. Design: `docs/features/shelf/2026-12-19-shelf-filters-save-design.md`.
+The Consumable choice and every badge change a draft (`useFilterConfigDraft`). Save in the shelf
+layout's top bar (`TopBarSaveButton` into `useShelfLayout().saveSlot`, through
+`useLayoutTabSave`) sends ONE `updateShelf` with `draft.config`. Leaving with a draft opens the
+layout's `UnsavedChangesDialog`; its Save runs the same save. A failed save shows `showSaveError`
+and keeps the draft. A household member gets no Save. Tests: `filters.test.tsx`,
+`useFilterConfigDraft.test.ts`; E2E `e2e/tests/shelf-filter-consumable.spec.ts`.
+
 ### Shelf filters tab: the Consumable rule (shelf consumable PR B, task B.5)
 
 Design `docs/features/shelf/2026-12-01-shelf-filter-consumable-design.md`, decisions C17 to C21.
 
 | Part | What |
 |---|---|
-| Consumable section | FIRST on the tab. A `RadioGroup` (labelled by its heading) with All, Consumable and Not consumable (`itemFilters.consumable.*`), each with a count from `filterItemsByConsumable` over `useItems()`. Saved at once. All is no rule |
+| Consumable section | FIRST on the tab. A `RadioGroup` (labelled by its heading) with All, Consumable and Not consumable (`itemFilters.consumable.*`), each with a count from `filterItemsByConsumable` over `useItems()`. A draft, saved with the top bar Save (since 2026-12-19; until then saved at once). All is no rule |
 | Recipes while Not consumable | the note `settings.shelves.filters.recipesNeedConsumable` under the heading. Each recipe badge names it in `aria-describedby`. An unselected badge is `aria-disabled` and faded, and `toggleRecipe` refuses to ADD. A selected badge (old data) can still be pressed to remove it |
-| Not consumable with recipes chosen | `ClearRecipeFiltersDialog` asks first. Cancel writes nothing. Confirm writes ONE `filterConfig` with the rule and no `recipeIds` |
-| while a save is in flight | every control is off (`updateShelf.isPending`; since task B.8, the B.5 review). Each save builds from the cached config, so a second press before the first save was read back would build from the old config and, in cloud, delete a rule just chosen |
-| every save | `buildFilterConfig(shelf.filterConfig, patch)` (`lib/shelfUtils.ts`). The Info tab's rename uses `buildFilterConfig(shelf.filterConfig, {})`. A hand-made copy would drop the rule, and in cloud `toGqlFilterConfig` then sends `consumable: null`, which deletes it |
+| Not consumable with recipes chosen | `ClearRecipeFiltersDialog` asks first (the recipes SHOWN in the draft). Cancel changes nothing. Confirm sets the rule and takes every recipe out, in the draft; Save then writes ONE `filterConfig` with the rule and no `recipeIds` |
+| while the Save runs | every control and Save are off (the form lock, `useFormLock`, plus `updateShelf.isPending`). The badges stay in the Tab order |
+| every save | `buildFilterConfig(shelf.filterConfig, patch)` (`lib/shelfUtils.ts`); the Filters tab gets it from `useFilterConfigDraft().config`. The Info tab's rename uses `buildFilterConfig(shelf.filterConfig, {})`. A hand-made copy would drop the rule, and in cloud `toGqlFilterConfig` then sends `consumable: null`, which deletes it |
 
 `AddShelfDialog` has the same rule: a `ConsumableFilterDropdown` after the recipe dropdown, the recipe dropdown turned off (`disabled`) with the same note, and the same question. Tests: `filters.test.tsx` (*consumable rule*), `$shelfId/index.test.tsx` (the rename keeps the rule), `components/shelf/AddShelfDialog/AddShelfDialog.test.tsx`.
 

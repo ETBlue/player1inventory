@@ -40,6 +40,8 @@ Not in scope, because they are not "tick to save" lists:
 - Add from template (`template.tsx`): picks are already a draft, written by **Add**.
 - Missing names (`names.tsx`): already has its own Save.
 - Shelf › Filters: pressable badges that build a filter, not an item list. They keep saving at once.
+  **Changed 2026-12-19 (owner request):** the Filters tab now has the same draft and top bar
+  Save. Design: [`../shelf/2026-12-19-shelf-filters-save-design.md`](../shelf/2026-12-19-shelf-filters-save-design.md).
 - Nutrient and effect pages: no item ticks.
 - The item page's Tags, Vendors and Recipes tabs already use a draft and a top bar Save
   (item relations save, 2026-11-27). This design copies that model.
@@ -230,7 +232,9 @@ Local mode: everything on every location.
 
 - The item page's Stock tab ("Add to {location}", "Remove from {location}") and the pantry's
   Add dialog keep their single writes.
-- The Shelf › Filters tab saves at once.
+- The Shelf › Filters tab saves at once. **Changed 2026-12-19 (owner request):** it now saves
+  with the top bar Save
+  ([`../shelf/2026-12-19-shelf-filters-save-design.md`](../shelf/2026-12-19-shelf-filters-save-design.md)).
 - "Remove all items" stays in the Info tab's Danger zone.
 - No new third-party package.
 

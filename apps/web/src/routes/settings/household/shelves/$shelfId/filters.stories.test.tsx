@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './filters.stories'
 
@@ -39,6 +39,10 @@ describe('ShelfFiltersTab stories smoke tests', () => {
     expect(
       await screen.findByRole('button', { name: /pancakes \(2\)/i }),
     ).toBeInTheDocument()
+    // The top bar Save is there, and off while nothing changed
+    expect(
+      within(screen.getByRole('main')).getByRole('button', { name: 'Save' }),
+    ).toBeDisabled()
   })
 
   it('NotConsumable renders the chosen rule and the recipe note', async () => {

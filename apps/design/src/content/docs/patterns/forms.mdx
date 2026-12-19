@@ -60,7 +60,9 @@ Nothing typed during a save is lost, or marked as saved when it was not.
   Save, and no lock.
 - **A tick list with a Save locks too.** The Settings Items tabs (location,
   tag, vendor, recipe, shelf): the ticks, the recipe amounts, "Select all
-  shown" and Create from search are off while their Save runs.
+  shown" and Create from search are off while their Save runs. The same for
+  the shelf Filters tab: the Consumable choice and every badge are off while
+  its Save runs.
 - **The unsaved changes dialog is inside the page's lock.** Its Save, Discard
   and Cancel lock too ([The unsaved changes dialog](#the-unsaved-changes-dialog)).
 - **The lock starts on the press, never on `mutation.isPending`.** `isPending`
@@ -209,6 +211,7 @@ renamed a location in a dialog.)
 | Settings › Locations › a location › Items | the ticked items (stocked at that location). A removal asks first: a confirm lists each item with its amount at the location and "in a cart" | stays |
 | Settings › Tags, Vendors › a tag or vendor › Items | the ticked items (the items that have that tag or vendor). No confirm: a removal takes only the link, and the item stays. A household member sees the ticks read only, with no Save | stays |
 | Settings › Recipes, Shelves › a recipe or selection shelf › Items | the ticked items, and on a recipe the amounts. No confirm: a removal takes only the link. A recipe takes only consumable items, so "Select all shown" leaves the others out. A household member sees the ticks read only, with no Save | stays |
+| Settings › Shelves › a filter shelf › Filters | the Consumable choice and the pressed tag, vendor and recipe badges, sent in one write. Not consumable with recipes chosen still asks first; its confirm takes the recipes out of the draft. A household member sees the filters read only, with no Save. Until 2026-12-19 each press saved at once (owner request 2026-12-19) | stays |
 
 The settings Info pages of a tag, vendor, recipe and shelf moved to this pattern on
 2026-12-07 (issue #540). Until then their Save sat at the bottom of the form and
