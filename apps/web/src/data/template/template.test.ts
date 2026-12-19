@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 34 tags, 269 items and 49 stores', () => {
+  it('has 2 tag types, 35 tags, 272 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
-    expect(templateTags).toHaveLength(34)
-    expect(templateItems).toHaveLength(269)
+    expect(templateTags).toHaveLength(35)
+    expect(templateItems).toHaveLength(272)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -264,13 +264,47 @@ describe('template v2 content rules (T1a.4)', () => {
     for (const name of ['營養口糧', '草莓果醬', '保久乳', '老花眼鏡', '麵條']) {
       expect(tw.has(name), name).toBe(true)
     }
-    for (const name of ['防災食品', '外傷藥膏', '常用藥物']) {
-      expect(tw.has(name), name).toBe(false)
+    // 防災食品 is many foods: the batch has the real ones
+    expect(tw.has('防災食品')).toBe(false)
+    for (const name of ['餅乾', '罐頭', '即食飯', '米餅', '調理包']) {
+      expect(tw.has(name), name).toBe(true)
     }
     const disinfects = templateItems.filter(
       (item) => /消毒/.test(item.names.tw) && /濕紙巾/.test(item.names.tw),
     )
     expect(disinfects).toEqual([])
+  })
+
+  // Owner decision 2026-12-19 (design 6.3.1): a general entry of an
+  // official list stays an item only with a description that asks the
+  // person to replace it with a real product, and gives examples.
+  it('gives each general entry a description that asks for a real product', () => {
+    const general = [
+      'canned-food',
+      'dried-fruit',
+      'retort-pouch-meals',
+      'prescription-medicines',
+      'daily-medicines',
+      'wound-ointment',
+      'feminine-hygiene-products',
+      'baby-food',
+      'senior-friendly-food',
+      'pet-food',
+      'pet-toilet',
+    ]
+    const described = templateItems
+      .filter((item) => item.description !== undefined)
+      .map((item) => item.key)
+    expect([...described].sort()).toEqual([...general].sort())
+    for (const item of templateItems) {
+      if (item.description === undefined) continue
+      const { en, tw } = item.description
+      expect(en, item.key).toMatch(/^Replace this with /)
+      expect(tw, item.key).toMatch(/^換成/)
+      // At most 1000 characters, the item description limit
+      expect([...en].length, item.key).toBeLessThanOrEqual(1000)
+      expect([...tw].length, item.key).toBeLessThanOrEqual(1000)
+    }
   })
 
   // One row, one thing (owner, 2026-12-19): 內衣褲與襪子 is three rows,
@@ -428,10 +462,11 @@ describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
 
   // Addendum 3: 98 rows. Candy is in: the official lists name it (design
   // 6.3.1, owner decision 2026-12-19). Six rows that held several things
-  // became 14 rows, and 3 general categories are not items (owner,
-  // 2026-12-19): 92 new rows and 11 older rows.
-  it('has 103 emergency rows: 92 new and 11 older rows', () => {
-    expect(emergencyRows).toHaveLength(103)
+  // became 14 rows. 防災食品 is broken into real items (餅乾 is new);
+  // 外傷藥膏 and 常用藥物 stay, with a description (owner, 2026-12-19):
+  // 95 new rows and 11 older rows.
+  it('has 106 emergency rows: 95 new and 11 older rows', () => {
+    expect(emergencyRows).toHaveLength(106)
   })
 
   it('puts every emergency row in at least one pack', () => {

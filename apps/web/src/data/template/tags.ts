@@ -201,6 +201,15 @@ const tagRows = [
     parentKey: 'health-and-beauty',
     icon: 'bandage',
   },
+  // Owner review of #693 (2026-12-19): the medicines of the emergency lists
+  // (常用藥物, 處方藥) and the real ones a household puts in their place
+  {
+    key: 'medicines',
+    names: { en: 'Medicines', tw: '藥品' },
+    typeKey: 'category',
+    parentKey: 'health-and-beauty',
+    icon: 'pill',
+  },
 
   // Under household
   {

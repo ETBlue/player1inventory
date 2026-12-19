@@ -134,6 +134,14 @@ export interface TemplateItem {
   key: string
   /** Both names of the row (decision D9). */
   names: Required<LocalizedNames>
+  /**
+   * The item's description, in both languages, plain text (owner decision
+   * 2026-12-19, design 6.3.1). A general entry of an official list (罐頭,
+   * 處方藥) keeps a description that asks the person to replace it with the
+   * real product they buy, with examples. "Add from template" writes the
+   * app language's text to the new item's `description`.
+   */
+  description?: Required<LocalizedNames>
   /** A typo here fails `tsc`: the type is the union of the tag keys. */
   tagKeys: TemplateTagKey[]
   /** A key of the unit table (`units.ts`), not a name. */

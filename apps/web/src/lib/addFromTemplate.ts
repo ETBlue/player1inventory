@@ -148,6 +148,8 @@ export interface PlannedItem extends NamedNew {
   tagIds: string[]
   vendorIds: string[]
   links: Link[]
+  /** The template description in the app language, if the row has one */
+  description?: string
   packageUnit?: string
   packageUnitNames?: LocalizedNames
   measurementUnit?: string
@@ -451,6 +453,9 @@ export function planTemplateAdd(
       tagIds: [...new Set(tagIds)],
       vendorIds,
       links: (item.links ?? []).map((link) => ({ ...link })),
+      ...(item.description !== undefined
+        ? { description: item.description[language] }
+        : {}),
       ...unitFields('packageUnit', item.packageUnit, language),
       ...unitFields('measurementUnit', item.measurementUnit, language),
       ...(item.amountPerPackage !== undefined

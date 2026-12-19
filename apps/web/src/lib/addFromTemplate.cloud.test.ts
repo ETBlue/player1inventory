@@ -115,6 +115,24 @@ describe('runTemplatePlanCloud', () => {
     )
   })
 
+  it('user can add a general entry in cloud, and its description is sent', async () => {
+    // Given canned food, a general entry with a description
+    const plan = planTemplateAdd(template, household, {
+      itemKeys: ['canned-food'],
+      vendorKeys: [],
+      language: 'tw',
+    })
+    const { client, mutate } = fakeClient()
+
+    // When the plan runs
+    await runTemplatePlanCloud(client, plan)
+
+    // Then the item import carries the TW description
+    const call = must(callsOf(mutate).find((c) => c.name === 'BulkCreateItems'))
+    const sent = must(call.variables.items) as { description?: string }[]
+    expect(must(sent[0]).description).toMatch(/^換成你常買的罐頭/)
+  })
+
   it('sends at most 50 rows a call', async () => {
     const plan = planTemplateAdd(template, household, {
       itemKeys: template.templateItems.map((item) => item.key),

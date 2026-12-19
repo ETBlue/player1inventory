@@ -62,6 +62,10 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'canned-food',
     names: { en: 'Canned Food', tw: '罐頭' },
+    description: {
+      en: 'Replace this with the canned food you buy, for example: meat sauce, tuna, corn, fruit, congee.',
+      tw: '換成你常買的罐頭，例如：肉醬罐頭、鮪魚罐頭、玉米粒罐頭、水果罐頭、粥罐頭。',
+    },
     tagKeys: ['room-temperature', 'prepared'],
     shopping: 'food',
     packageUnit: 'can',
@@ -91,6 +95,23 @@ export const emergencyItems: TemplateItem[] = [
         'home-stockpile': { in: 'package' },
       },
       sources: ['mnd'],
+    },
+  },
+  {
+    key: 'biscuits',
+    names: { en: 'Biscuits', tw: '餅乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 1,
+    expirationMode: 'date',
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['nfa', 'nfa-news'],
     },
   },
   {
@@ -130,6 +151,10 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'dried-fruit',
     names: { en: 'Dried Fruit', tw: '果乾' },
+    description: {
+      en: 'Replace this with the dried fruit you buy, for example: dried mango, banana chips, dried cranberries.',
+      tw: '換成你常買的果乾，例如：芒果乾、香蕉乾、蔓越莓乾。',
+    },
     tagKeys: ['room-temperature', 'snacks'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -181,6 +206,10 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'retort-pouch-meals',
     names: { en: 'Retort Pouch Meals', tw: '調理包' },
+    description: {
+      en: 'Replace this with the ready meals you buy, for example: curry, braised pork, congee.',
+      tw: '換成你常買的調理包，例如：咖哩調理包、滷肉調理包、粥品調理包。',
+    },
     tagKeys: ['room-temperature', 'prepared'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -255,6 +284,10 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'feminine-hygiene-products',
     names: { en: 'Feminine Hygiene Products', tw: '生理用品' },
+    description: {
+      en: 'Replace this with the period products you use, for example: pads, tampons, a menstrual cup.',
+      tw: '換成你用的生理用品，例如：衛生棉、衛生棉條、月亮杯。',
+    },
     tagKeys: ['room-temperature', 'cleansing'],
     shopping: 'personal-care',
     packageUnit: 'pack',
@@ -334,6 +367,27 @@ export const emergencyItems: TemplateItem[] = [
     },
   },
   {
+    key: 'wound-ointment',
+    names: { en: 'Wound Ointment', tw: '外傷藥膏' },
+    description: {
+      en: 'Replace this with the ointment you keep, for example: antibiotic ointment, burn cream, petroleum jelly.',
+      tw: '換成你常備的藥膏，例如：抗生素藥膏、燙傷藥膏、凡士林。',
+    },
+    tagKeys: ['room-temperature', 'first-aid'],
+    shopping: 'personal-care',
+    packageUnit: 'piece-tiao',
+    targetUnit: 'package',
+    consumeAmount: 1,
+    expirationMode: 'date',
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd', 'mnd-en'],
+    },
+  },
+  {
     key: 'povidone-iodine',
     names: { en: 'Povidone-Iodine', tw: '優碘' },
     tagKeys: ['room-temperature', 'first-aid'],
@@ -407,9 +461,34 @@ export const emergencyItems: TemplateItem[] = [
     },
   },
   {
+    key: 'daily-medicines',
+    names: { en: 'Daily Medicines', tw: '常用藥物' },
+    description: {
+      en: 'Replace this with the medicines your family uses, one item for each medicine, for example: a fever and pain reliever, a stomach medicine, a cold medicine, an allergy medicine.',
+      tw: '換成家人常用的藥，一種藥一個品項，例如：退燒止痛藥、腸胃藥、感冒藥、過敏藥。',
+    },
+    tagKeys: ['room-temperature', 'first-aid', 'medicines'],
+    shopping: 'personal-care',
+    packageUnit: 'box',
+    targetUnit: 'package',
+    consumeAmount: 1,
+    expirationMode: 'date',
+    emergency: {
+      packs: {
+        'go-bag': { in: 'package' },
+        'home-stockpile': { in: 'package' },
+      },
+      sources: ['mnd', 'nfa', 'ready-gov'],
+    },
+  },
+  {
     key: 'prescription-medicines',
     names: { en: 'Prescription Medicines', tw: '處方藥' },
-    tagKeys: ['room-temperature', 'first-aid'],
+    description: {
+      en: "Replace this with each family member's own prescription medicines, one item for each medicine.",
+      tw: '換成每位家人自己的處方藥，一種藥一個品項。',
+    },
+    tagKeys: ['room-temperature', 'first-aid', 'medicines'],
     shopping: 'personal-care',
     packageUnit: 'box',
     targetUnit: 'package',
@@ -1271,6 +1350,10 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'baby-food',
     names: { en: 'Baby Food', tw: '嬰兒食品' },
+    description: {
+      en: 'Replace this with the food your baby eats, for example: fruit purée, rice cereal, baby snacks.',
+      tw: '換成寶寶吃的食品，例如：果泥、米精、寶寶餅乾。',
+    },
     tagKeys: ['room-temperature', 'prepared'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -1322,6 +1405,10 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'senior-friendly-food',
     names: { en: 'Senior-Friendly Food', tw: '銀髮友善食品' },
+    description: {
+      en: 'Replace this with the food your older family members eat, for example: soft food, thickened drinks, nutrition drinks.',
+      tw: '換成長輩吃的食品，例如：軟質食品、增稠飲品、營養補充飲品。',
+    },
     tagKeys: ['room-temperature', 'prepared'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -1411,6 +1498,10 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'pet-food',
     names: { en: 'Pet Food', tw: '寵物食品' },
+    description: {
+      en: "Replace this with your pet's food, one item for each animal, for example: dry dog food, wet cat food.",
+      tw: '換成你的寵物吃的食品，每種動物一個品項，例如：狗乾糧、貓罐頭。',
+    },
     tagKeys: ['room-temperature', 'household-supplies'],
     shopping: 'food',
     packageUnit: 'bag',
@@ -1429,6 +1520,10 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'pet-toilet',
     names: { en: 'Pet Toilet', tw: '寵物廁所' },
+    description: {
+      en: "Replace this with your pet's toilet supplies, for example: cat litter, pee pads, a litter box.",
+      tw: '換成你的寵物用的廁所用品，例如：貓砂、尿布墊、貓砂盆。',
+    },
     tagKeys: ['room-temperature', 'household-supplies'],
     shopping: 'household',
     packageUnit: 'pack',
