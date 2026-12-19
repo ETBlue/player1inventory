@@ -424,11 +424,20 @@ Every new, changed or kept template row follows these rules:
 6. **Changing or removing a row is allowed.** Before you do it, check `templateMatch`
    (section 6.4), the packs (T4), recipes and tests that name the row. The frozen migration
    data never changes (section 6.2).
-7. **The variant goes last, in brackets** (owner decision, 2026-12-19, on PR #693):
-   瓶裝水（小）, Bottled Water (Small). The rule and its examples are in the design guide,
-   *Voice & Tone › Copy Guidelines*, *Item names*. A row that households may already have
-   is not renamed yet: the template matches a household item by its name, so a rename needs
-   a way to keep the old name matching first (an open question on #693).
+7. **The variant goes last, in brackets** (owner decisions, 2026-12-19, on PR #693):
+   瓶裝水（小）, Bottled Water (Small). Only a small difference is a variant (size, how it is
+   kept, flavour, strength). A big difference is part of the name: 橄欖油 stays 橄欖油, never
+   油（橄欖）. The rule and its examples are in the design guide, *Voice & Tone › Copy
+   Guidelines*, *Item names*.
+8. **One row, one thing** (owner, 2026-12-19): a name never joins two things. 內衣褲與襪子
+   became 內衣, 內褲 and 襪子.
+
+**Renaming rows households already have** (owner decision, 2026-12-19, on PR #693): the
+older rows were renamed to rule 7 at once, with no list of old names. The template matches a
+household item by its name (section 6.4), so a household that added a row under its old
+name (無糖優格) no longer matches the new name (優格（無糖）): "Add from template" may offer
+the item again, and the Missing names page and the template nutrients no longer find it.
+The owner accepted this because production has one active household, the owner's own.
 
 What a removed row means for a household that already has it: nothing changes in its data.
 The household row stays. "Add from template" no longer offers that row, and the "Missing
