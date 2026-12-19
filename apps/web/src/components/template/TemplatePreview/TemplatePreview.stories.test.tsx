@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './TemplatePreview.stories'
 
-const { Default, CatalogOnly, NothingToAdd, AddFailed } =
+const { Default, CatalogOnly, NothingToAdd, AddFailed, WorshipGoods } =
   composeStories(stories)
 
 describe('TemplatePreview stories smoke tests', () => {
@@ -40,5 +40,13 @@ describe('TemplatePreview stories smoke tests', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The rows added so far stay',
     )
+  })
+
+  // Owner review of #697 (2026-12-19): worship goods are their own kind
+  it('WorshipGoods lists the worship stores apart from the household stores', () => {
+    render(<WorshipGoods />)
+    const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(lines).toContain('Worship supplies: PX Mart, Showba')
+    expect(lines).toContain('Household: PX Mart, POYA, Showba')
   })
 })

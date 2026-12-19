@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 35 tags, 276 items and 49 stores', () => {
+  it('has 2 tag types, 37 tags, 342 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
-    expect(templateTags).toHaveLength(35)
-    expect(templateItems).toHaveLength(276)
+    expect(templateTags).toHaveLength(37)
+    expect(templateItems).toHaveLength(342)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -275,6 +275,51 @@ describe('template v2 content rules (T1a.4)', () => {
     expect(disinfects).toEqual([])
   })
 
+  // Owner review of #697 (2026-12-19): 衛生紙 is two items, told apart
+  // by their form, and both keep the emergency entry of the older row
+  it('has 衛生紙 in two forms, both in the emergency packs', () => {
+    const byTw = (tw: string) =>
+      templateItems.find((item) => item.names.tw === tw)
+    expect(byTw('衛生紙')).toBeUndefined()
+    for (const tw of ['衛生紙（抽取式）', '衛生紙（捲筒式）']) {
+      expect(byTw(tw)?.emergency?.sources, tw).toEqual(['mnd'])
+      // Owner answer 2026-12-19: Household Supplies, not Kitchen Supplies
+      expect(byTw(tw)?.tagKeys, tw).toContain('household-supplies')
+      expect(byTw(tw)?.tagKeys, tw).not.toContain('kitchen-supplies')
+    }
+  })
+
+  // Owner answer 2026-12-19 on #697: these print an expiry date worth
+  // tracking. No warning days (owner answers Q35 and Q63).
+  it('tracks the date of 75% alcohol, batteries and pest control goods', () => {
+    for (const key of [
+      'alcohol-75',
+      'aa-batteries',
+      'aaa-batteries',
+      'coin-batteries',
+      'insecticide-spray',
+      'mosquito-coils',
+      'liquid-mosquito-repellent',
+      'cockroach-bait',
+    ]) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.expirationMode, key).toBe('date')
+      expect(item?.expirationThreshold, key).toBeUndefined()
+    }
+  })
+
+  // Owner answer 2026-12-19 on #697: worship goods are their own item kind,
+  // and 小北百貨 sells them
+  it('gives incense and joss paper the worship kind and 小北百貨', () => {
+    const worship = templateItems
+      .filter((item) => item.shopping === 'worship')
+      .map((item) => [item.key, item.fixedVendorKeys])
+    expect(worship).toEqual([
+      ['incense-sticks', ['showba']],
+      ['joss-paper', ['showba']],
+    ])
+  })
+
   // Owner decision 2026-12-19 (design 6.3.1): a general entry of an
   // official list stays an item only with a description that asks the
   // person to replace it with a real product, and gives examples.
@@ -466,8 +511,10 @@ describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
   // 外傷藥膏 and 常用藥物 stay, with a description (owner, 2026-12-19):
   // 95 new rows and 11 older rows. Then four medicines Ready.gov names
   // (owner decision 2026-12-19, over Q41): 99 new rows.
-  it('has 110 emergency rows: 99 new and 11 older rows', () => {
-    expect(emergencyRows).toHaveLength(110)
+  // Owner review of #697 (2026-12-19): 衛生紙 became two rows, 抽取式 and
+  // 捲筒式, and both keep its emergency entry: 12 older rows.
+  it('has 111 emergency rows: 99 new and 12 older rows', () => {
+    expect(emergencyRows).toHaveLength(111)
   })
 
   // Owner decision 2026-12-19 (over Q41, which left out items found only in

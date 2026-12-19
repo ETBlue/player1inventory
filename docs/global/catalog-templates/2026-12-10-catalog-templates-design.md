@@ -339,9 +339,11 @@ The kind-to-store rule of "Pick your stores" (owner answer 9):
 |---|---|
 | `food` | `supermarket`, `hypermarket`, `warehouse` |
 | `personal-care` | `drugstore` |
-| `household` | `supermarket`, `hypermarket`, `home-goods` |
+| `household` | `supermarket`, `hypermarket`, `home-goods`, `drugstore`, `warehouse` (the last two: owner review of PR #697, 2026-12-19) |
 | `ready-meal` | `convenience` |
 | `bread` | `bakery`, `supermarket` |
+| `outdoor` | `sports-outdoor`, `home-goods`, `hypermarket` (PR #693) |
+| `worship` | `supermarket`, `hypermarket` (線香, 金紙; 小北百貨 as a fixed store on the rows; owner review of PR #697, 2026-12-19) |
 
 `online` and `food-maker` stores are never linked by kind. Only `fixedVendorKeys` links them,
 and only when the person picked that store.

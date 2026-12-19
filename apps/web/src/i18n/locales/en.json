@@ -1588,7 +1588,8 @@
       "household": "Household",
       "ready-meal": "Ready meals",
       "bread": "Bread",
-      "outdoor": "Outdoor gear"
+      "outdoor": "Outdoor gear",
+      "worship": "Worship supplies"
     },
     "nutrients": {
       "heading": "Nutrients for items you have",

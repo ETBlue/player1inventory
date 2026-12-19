@@ -1,7 +1,7 @@
 // The template tag types and tags (catalog templates design 6.2; plan PR
 // T1a). The ONLY template data in the main bundle: `lib/applyTemplate.ts`
 // matches household tags against it on every render, and
-// `lib/templateTagCreate.ts` creates from it. It is small (2 types, 34
+// `lib/templateTagCreate.ts` creates from it. It is small (2 types, 37
 // tags). Items, stores and sources load on demand (`lib/templateLoader.ts`).
 //
 // A row may be changed or removed (catalog templates design 6.3). The
@@ -232,6 +232,22 @@ const tagRows = [
     typeKey: 'category',
     parentKey: 'household',
     icon: 'package',
+  },
+  // Household goods batch (plan PR T1b, 2026-12-19): the laundry aisle
+  {
+    key: 'laundry',
+    names: { en: 'Laundry', tw: '洗衣用品' },
+    typeKey: 'category',
+    parentKey: 'household',
+    icon: 'washing-machine',
+  },
+  // Owner review of #697 (2026-12-19): incense and joss paper
+  {
+    key: 'worship-supplies',
+    names: { en: 'Worship Supplies', tw: '祭祀用品' },
+    typeKey: 'category',
+    parentKey: 'household',
+    icon: 'flame',
   },
   // Emergency supplies (addendum 4.6, owner answer Q37): a branch for the
   // non-food emergency rows. Food and hygiene rows keep their usual tags.

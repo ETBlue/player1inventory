@@ -64,9 +64,11 @@ export interface TemplateVendor {
 /**
  * Which kind of store sells an item, for "Pick your stores" (design 6.2):
  * `food` → supermarket, hypermarket, warehouse; `personal-care` → drugstore;
- * `household` → supermarket, hypermarket, home-goods; `ready-meal` →
+ * `household` → supermarket, hypermarket, home-goods, drugstore,
+ * warehouse; `ready-meal` →
  * convenience; `bread` → bakery, supermarket; `outdoor` (camping and
- * emergency gear) → sports-outdoor, home-goods, hypermarket.
+ * emergency gear) → sports-outdoor, home-goods, hypermarket; `worship` (線香,
+ * 金紙) → supermarket, hypermarket.
  */
 export type ShoppingKind =
   | 'food'
@@ -75,6 +77,8 @@ export type ShoppingKind =
   | 'ready-meal'
   | 'bread'
   | 'outdoor'
+  /** 線香, 金紙 (owner review of #697, 2026-12-19) */
+  | 'worship'
 
 /**
  * One nutrient amount on an item (design 10.3.5): the raw amount AS SOLD and
