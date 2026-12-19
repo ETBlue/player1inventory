@@ -49,7 +49,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | deployed (#618, `c606fc03`, release #621) |
 | B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | deployed (#620, release #621) |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | deployed (#619, release #621); the store rename was run on production 2026-12-12 |
-| C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the emergency batch merged (#693, 2026-12-19); the household goods batch PR open, waiting for the owner's review (2026-12-19); the other batches 🔲 |
+| C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the emergency batch merged (#693, 2026-12-19); the household goods batch PR #697 open, waiting for the owner's review (2026-12-19); the other batches 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | deployed (#628, release #632; see *As built (PR T2)*) |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | deployed (#626, release #632) |
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
@@ -802,7 +802,7 @@ change: T1a already had the fields. Older rows are not renamed yet: the template
 household items by name. Rows, names, sources and open questions:
 [`2026-12-19-emergency-batch-sources.md`](2026-12-19-emergency-batch-sources.md).
 
-**The household goods batch** (2026-12-19, branch `feature/templates-t1b-household`; waiting
+**The household goods batch** (PR #697, 2026-12-19, branch `feature/templates-t1b-household`; waiting
 for the owner's review): 51 new items in `data/template/items/household.ts` (kitchen
 cleaning, laundry, cleaners by surface, cleaning tools, damp and pests, paper goods, kitchen
 wraps and bags, small home supplies) and a new child tag Laundry 洗衣用品 under Household

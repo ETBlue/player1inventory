@@ -3,7 +3,7 @@
 Date: 2026-12-19. Branch: `feature/templates-t1b-household`. Design:
 [catalog templates design](2026-12-10-catalog-templates-design.md), sections 6.1 to 6.4
 and 6.3.1. Plan: [catalog templates plan](2026-12-10-catalog-templates-plan.md), PR T1b.
-Status: 🚧 waiting for the owner's review (Q28).
+PR #697. Status: 🚧 waiting for the owner's review (Q28).
 
 ## What the batch adds
 
