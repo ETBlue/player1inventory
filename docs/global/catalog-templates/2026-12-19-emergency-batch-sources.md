@@ -6,21 +6,24 @@ Date: 2026-12-19. Branch: `feature/templates-t1b-emergency`. Design:
 6.3 and 6.3.1. Plan: [catalog templates plan](2026-12-10-catalog-templates-plan.md), PR T1b.
 Status: 🚧 waiting for the owner's review (Q28). Changed after the owner's first review
 (2026-12-19): candy added, the name rule "variant last, in brackets", a sports and
-outdoor store kind for DECATHLON, 14 new units.
+outdoor store kind for DECATHLON, 14 new units. Second review (2026-12-19): only a small
+difference is a variant, 8 older rows renamed, 6 joined rows split into 14, "jar" on 罐.
 
 ## What the batch adds
 
 | Part | Count | Where |
 |---|---|---|
-| New template items | 87 | `apps/web/src/data/template/items/emergency.ts` |
+| New template items | 95 | `apps/web/src/data/template/items/emergency.ts` |
 | Older items that gain an `emergency` entry | 11 | their own area files (`food.ts`, `personalCare.ts`, `household.ts`) |
 | New tags | 7: Emergency Supplies 防災用品 and 6 child tags | `tags.ts` |
 | New stores | 2: Showba 小北百貨 (home-goods), DECATHLON 迪卡儂 (a new kind, sports-outdoor) | `vendors.ts` |
-| New units | 14 (58 in all) | `data/units.ts` |
+| New units | 14 (58 in all), and "jar" as a second EN word of 罐 | `data/units.ts` |
 | New item kind for "Pick your stores" | `outdoor` (Outdoor gear 戶外用品) | `lib/addFromTemplate.ts` |
-| Template items after the batch | 264 (177 + 87) | |
+| Older items renamed to the name rule | 8 | `food.ts`, `household.ts` |
+| Template items after the batch | 272 (177 + 95) | |
 
-98 rows of the addendum = 87 new + 11 older rows. The addendum counted 10 older rows; since
+98 rows of the addendum = 87 new + 11 older rows. Six of the 87 held several things; they
+became 14 rows, so the batch has 95 new rows. The addendum counted 10 older rows; since
 then the template got `instant-rice` and `unsalted-mixed-nuts` (PR #643), so the batch links
 those two instead of adding a copy.
 
@@ -42,12 +45,15 @@ The `emergencySources` URLs did not change.
 
 ## Rules used
 
-- **Names.** The thing first, the variant last in brackets (owner decision 2026-12-19;
+- **Names.** The thing first, a small variant last in brackets (owner decisions 2026-12-19;
   design guide, *Voice & Tone › Copy Guidelines*, *Item names*): 瓶裝水（小）, Bottled Water
-  (Small); 電池（3號）, Batteries (AA). A fixed everyday word stays whole (暖暖包, 瑞士刀,
-  三角巾, 卡式爐). TW: the word of the official list, without its own notes. Where the list
-  joins several things in one phrase, the row takes a short everyday name (身分證、健保卡、存摺影本
-  → 證件影本). EN: the MND English guide where it has the item, else a plain grocery name.
+  (Small); 電池（3號）, Batteries (AA). Only a small difference is a variant (size, how it is
+  kept, flavour, strength). A big difference stays in the name: 老花眼鏡, 工作手套, 嬰兒奶粉,
+  助聽器電池, 寵物食品. A fixed everyday word stays whole (暖暖包, 瑞士刀, 三角巾, 卡式爐).
+  TW: the word of the official list, without its own notes. EN: the MND English guide where
+  it has the item, else a plain grocery name.
+- **One row, one thing.** A list entry that names several things is one row each (owner,
+  2026-12-19). Each new row keeps the sources, tag, pack and unit of the entry.
 - **No brands, no product origin** (design 6.1, Q41).
 - **Amounts only from a source** (addendum 4.4, Q34). Only the two water rows have one. The
   other rows have none, so the packs (PR T4) give them "1 package per person".
@@ -74,22 +80,21 @@ The `emergencySources` URLs did not change.
 |---|---|---|---|
 | Candy 糖果 | new row | new row | design 6.3.1 names candy, but the official lists recommend it: owner decision 2026-12-19, now written in 6.3.1 |
 | Instant rice 即食飯 | new row | links the older row `instant-rice` | the template has it since PR #643 |
-| Mixed nuts 綜合堅果 | new row | links the older row `unsalted-mixed-nuts` (無調味綜合堅果) | the template has it since PR #643; the unsalted one fits the health rule |
+| Mixed nuts 綜合堅果 | new row | links the older row `unsalted-mixed-nuts` (now 綜合堅果（無調味）) | the template has it since PR #643; the unsalted one fits the health rule |
 | Small water bottle | "飲用水（小瓶）", 2 bottles a person | 瓶裝水（小） Bottled Water (Small), counted in mL: 600 mL a bottle, 1,200 mL a person | the name rule; and a test allows only `alcohol-75` to have a measurement unit and be counted by the bottle (decision D21). 1,200 mL = 2 × 600 mL, the same amount |
 | Large water bottle | "飲用水（大瓶）" | 瓶裝水（大） Bottled Water (Large), 2 L a bottle (the Q33 default), 3 L a person a day | the name rule |
 | Pain reliever 止痛藥 | ME and R | 痠痛貼布 Pain Relief Patches, ME only | ME names a "pain relief patch or ointment", not a pill. R names only "non-prescription medications" |
-| Copies of ID 身分證、健保卡、存摺影本 | | 證件影本 ID Document Copies | a short name; the sources are the same |
 | Helmet 頭盔（安全帽） | | 安全帽 Helmet | the everyday word; the NFA poster says 安全帽 |
 | Rope 繩索（傘繩） | | 繩索 Rope | no parentheses |
 | Work gloves | 工作手套（防切割、耐磨） | 工作手套 Work Gloves | no parentheses |
 | Foil blanket | 緊急保暖毯（鋁箔毯） | 緊急保暖毯 Emergency Foil Blanket | no parentheses |
-| Map and contacts | 避難地圖與聯絡資訊（紙本） | 避難地圖與聯絡資訊 Evacuation Map and Contacts | no parentheses |
-| Variants (size, kind, use, who it is for) | 小毛巾, 老花眼鏡, 成人紙尿褲, … | 毛巾（小）, 眼鏡（老花）, 紙尿褲（成人）, … | the name rule; see the tables below |
-| Portable water filter | 簡易式淨水器, `personal-care` | 淨水器（簡易）, a tool, `outdoor` | a tool more than a hygiene item |
-| Infant formula 奶粉 | | 奶粉（嬰兒） | 奶粉 alone is also adult milk powder |
+| Small variants | 小毛巾, 小毛毯, 備用眼鏡, … | 毛巾（小）, 毛毯（小）, 眼鏡（備用）, … | the name rule; see the tables below |
+| Joined entries | 內衣褲、襪子; 紙筆; 少量現金與零錢; 避難地圖與聯絡資訊; 身分證、健保卡、存摺影本; 常用藥物、個人處方藥 | 14 rows: 內衣, 內褲, 襪子; 筆記本, 筆; 現金, 零錢; 避難地圖, 緊急聯絡資訊; 身分證影本, 健保卡影本, 存摺影本; 常用藥物, 處方藥 | one row, one thing |
+| Portable water filter | 簡易式淨水器, `personal-care` | 簡易淨水器, a tool, `outdoor` | a tool more than a hygiene item |
+| Infant formula 奶粉 | | 嬰兒奶粉 | 奶粉 alone is also adult milk powder |
 | Baby, older adult and pet food | `personal-care` (4.8) | `food` | they are food; the stores that sell food sell them |
-| AA batteries | | 電池（3號）, tag Light and Power | the older AAA row keeps its name 4號電池 and its tag (older rows are not renamed in this PR) |
-| Leash 牽繩 | | EN Leash (Pet) | so the EN name says what it is |
+| AA batteries | | 電池（3號）, tag Light and Power | the older AAA row is renamed 電池（4號） and keeps its tag |
+| Leash 牽繩 | | EN Pet Leash | so the EN name says what it is |
 
 ## Stores (owner answer Q40)
 
@@ -106,23 +111,39 @@ the EN name) and store list `https://www.showba.com.tw/store_page?menuid=9` (the
 links, 2026-12-19). DECATHLON, website `https://www.decathlon.tw` (the site is also its
 online shop); no store list link was found.
 
+## Older rows renamed (owner decision, 2026-12-19)
+
+| Key | EN before → after | TW before → after |
+|---|---|---|
+| `frozen-udon` | Frozen Udon → Udon (Frozen) | 冷凍烏龍麵 → 烏龍麵（冷凍） |
+| `plain-yogurt` | Plain Yogurt → Yogurt (Plain) | 無糖優格 → 優格（無糖） |
+| `unsweetened-green-tea` | Unsweetened Green Tea → Green Tea (Unsweetened) | 無糖綠茶 → 綠茶（無糖） |
+| `unsalted-mixed-nuts` | Unsalted Mixed Nuts → Mixed Nuts (Unsalted) | 無調味綜合堅果 → 綜合堅果（無調味） |
+| `uht-milk` | UHT Milk → Milk (UHT) | 保久乳 → 牛奶（保久乳） |
+| `strawberry-jam` | Strawberry Jam → Jam (Strawberry) | 草莓果醬 → 果醬（草莓） |
+| `aaa-batteries` | AAA Batteries → Batteries (AAA) | 4號電池 → 電池（4號） |
+| `alcohol-75` | 75% Alcohol → Alcohol (75%) | 75%酒精 → 酒精（75%） |
+
+Kept on purpose, because the difference is big (it says what the thing is): the oils (橄欖油
+and the others), the vinegars (米醋, 烏醋), 全麥吐司, 黑豆奶, 雞胸肉, 即食飯.
+
+**Why no list of old names:** the template finds a household item by its name (design 6.4).
+A household that added 無糖優格 from the template no longer matches 優格（無糖）: "Add from
+template" may offer it again, and the Missing names page and the template nutrients no longer
+find it. The owner accepted this (2026-12-19) because production has one active household,
+the owner's own.
+
 ## Open questions for the owner
 
-1. **Older template rows with the variant first** are not renamed yet. The template finds a
-   household's item by its NAME (`templateMatchKey`, design 6.4): "Already added", the
-   nutrients of an item that follows the template, and the Missing names proposals all
-   match by name. A household that added 無糖優格 from the template would lose that match
-   if the template row became 優格（無糖）. A rename needs a list of old names that still
-   match (an `aliases` field read by the match) first. The candidates are in the PR body.
-2. **"jar" as a unit.** In Taiwan a jar is 瓶 or 罐, and both names already belong to
-   bottle and can. A unit row has one EN and one TW name, and TW names are unique. So
-   "jar" needs a second EN name on 瓶 or 罐 (unit aliases), not a new row.
+None.
 
 ## The rows
 
 Letters: M = MND guide (zh), ME = MND guide (en), N = NFA, Nn = NFA as reported, K = Kuma
 Academy kit as reported, R = Ready.gov. Packs: G = go bag, H = home stockpile. "tool" =
 `consumable: false`. Tags are the template tag keys.
+
+
 
 
 #### A. Water and food
@@ -133,8 +154,8 @@ Academy kit as reported, R = Ready.gov. Packs: G = go bag, H = home stockpile. "
 | `drinking-water-large` | Bottled Water (Large) | 瓶裝水（大） | bottle 瓶 of 2 L | drinks | H (3 L a person a day) | M, R |
 | `canned-food` | Canned Food | 罐頭 | can 罐 | prepared | G, H | M, N |
 | `rice-crackers` | Rice Crackers | 米餅 | pack 包 | snacks | G, H | M |
-| `ration-biscuits` | Biscuits (Ration) | 餅乾（口糧） | pack 包 | snacks | G, H | M, N |
-| `emergency-food` | Food (Emergency) | 食品（防災） | pack 包 | prepared | G, H | N, Nn |
+| `ration-biscuits` | Ration Biscuits | 口糧餅乾 | pack 包 | snacks | G, H | M, N |
+| `emergency-food` | Emergency Food | 防災食品 | pack 包 | prepared | G, H | N, Nn |
 | `nutrition-bars` | Nutrition Bars | 營養棒 | pack 包 | snacks | G, H | M |
 | `dried-fruit` | Dried Fruit | 果乾 | pack 包 | snacks | G, H | M |
 | `chocolate` | Chocolate | 巧克力 | pack 包 | sweets | G, H | M, N |
@@ -147,34 +168,35 @@ Academy kit as reported, R = Ready.gov. Packs: G = go bag, H = home stockpile. "
 | `cooking-oil` (older row) | Cooking Oil | 油 | as before | as before | H | M |
 | `salt` (older row) | Salt | 鹽 | as before | as before | H | M |
 | `instant-rice` (older row) | Instant Rice | 即食飯 | as before | as before | G, H | M |
-| `unsalted-mixed-nuts` (older row) | Unsalted Mixed Nuts | 無調味綜合堅果 | as before | as before | G, H | M |
+| `unsalted-mixed-nuts` (older row) | Mixed Nuts (Unsalted) | 綜合堅果（無調味） | as before | as before | G, H | M |
 
 #### B. Hygiene
 
 | Key | EN | TW | Unit | Tag | Packs | Sources |
 |---|---|---|---|---|---|---|
 | `tissues` | Tissues | 面紙 | pack 包 | cleansing | G | N, ME |
-| `disinfecting-wipes` | Wet Wipes (Disinfecting) | 濕紙巾（消毒） | pack 包 | cleansing | G, H | M, N, R |
+| `disinfecting-wipes` | Disinfecting Wipes | 消毒濕紙巾 | pack 包 | cleansing | G, H | M, N, R |
 | `feminine-hygiene-products` | Feminine Hygiene Products | 生理用品 | pack 包 | cleansing | G, H; period | M, N, R |
 | `soap` | Soap | 肥皂 | piece 塊 | cleansing | G | N, R |
 | `small-towel` | Towel (Small) | 毛巾（小） | piece 條 | cleansing, tool | G | M, N |
-| `portable-water-filter` | Water Filter (Portable) | 淨水器（簡易） | piece 個 | tools, tool; outdoor gear | G, H | M, K |
+| `portable-water-filter` | Portable Water Filter | 簡易淨水器 | piece 個 | tools, tool; outdoor gear | G, H | M, K |
 | `face-masks` (older row) | Face Masks | 口罩 | as before | as before | G, H | M, N, R |
 | `toilet-paper` (older row) | Toilet Paper | 衛生紙 | as before | as before | G, H | M |
-| `alcohol-75` (older row) | 75% Alcohol | 75%酒精 | as before | as before | G, H | M |
+| `alcohol-75` (older row) | Alcohol (75%) | 酒精（75%） | as before | as before | G, H | M |
 
 #### C. First aid and medicine
 
 | Key | EN | TW | Unit | Tag | Packs | Sources |
 |---|---|---|---|---|---|---|
 | `first-aid-kit` | First Aid Kit | 急救箱 | piece 個 | first-aid, tool | H | M, R |
-| `wound-ointment` | Ointment (Wound) | 藥膏（外傷） | piece 條 | first-aid | G, H | M, ME |
+| `wound-ointment` | Wound Ointment | 外傷藥膏 | piece 條 | first-aid | G, H | M, ME |
 | `povidone-iodine` | Povidone-Iodine | 優碘 | bottle 瓶 | first-aid | G | N |
 | `gauze` | Gauze | 紗布 | pack 包 | first-aid | G, H | M, N, K |
-| `elastic-bandage` | Bandage (Elastic) | 繃帶（彈性） | roll 捲 | first-aid | G, H | M, K |
+| `elastic-bandage` | Elastic Bandage | 彈性繃帶 | roll 捲 | first-aid | G, H | M, K |
 | `triangular-bandage` | Triangular Bandage | 三角巾 | piece 條 | first-aid | G | K |
 | `cotton-swabs` | Cotton Swabs | 棉花棒 | pack 包 | first-aid | G | N, K |
-| `daily-medicines` | Medicines (Daily) | 藥物（常用） | box 盒 | first-aid | G, H | M, N, R |
+| `daily-medicines` | Daily Medicines | 常用藥物 | box 盒 | first-aid | G, H | M, N, R |
+| `prescription-medicines` | Prescription Medicines | 處方藥 | box 盒 | first-aid | G, H | M, R |
 | `pain-relief-patches` | Pain Relief Patches | 痠痛貼布 | pack 包 | first-aid | G, H | ME |
 | `thermometer` | Thermometer | 體溫計 | piece 支 | first-aid, tool | G | M, N, ME |
 | `spare-glasses` | Glasses (Spare) | 眼鏡（備用） | pair 副 | medical-supplies, tool | G, H | M, R |
@@ -187,17 +209,17 @@ Academy kit as reported, R = Ready.gov. Packs: G = go bag, H = home stockpile. "
 |---|---|---|---|---|---|---|
 | `flashlight` | Flashlight | 手電筒 | piece 支 | light-and-power, tool; outdoor gear | G, H | M, N, R |
 | `headlamp` | Headlamp | 頭燈 | piece 個 | light-and-power, tool; outdoor gear | G, H | M |
-| `led-lantern` | Lantern (LED) | 手提燈（LED） | piece 盞 | light-and-power, tool; outdoor gear | H | M |
+| `led-lantern` | LED Lantern | LED手提燈 | piece 盞 | light-and-power, tool; outdoor gear | H | M |
 | `water-activated-lamp` | Water-Activated Lamp | 水光燈 | piece 個 | light-and-power, tool | G | K |
 | `aa-batteries` | Batteries (AA) | 電池（3號） | pack 包 of 4 piece | light-and-power | G, H | M, N, R |
 | `power-bank` | Power Bank | 行動電源 | piece 個 | light-and-power, tool | G, H | M, Nn, R |
 | `charging-cable` | Charging Cable | 充電線 | piece 條 | light-and-power, tool | G, H | M, R |
-| `hand-crank-generator` | Generator (Hand-Crank) | 發電機（手搖） | piece 台 | light-and-power, tool | G, H | M |
+| `hand-crank-generator` | Hand-Crank Generator | 手搖發電機 | piece 台 | light-and-power, tool | G, H | M |
 | `lighter` | Lighter | 打火機 | piece 個 | light-and-power | G | M, N, ME |
 | `matches` | Matches | 火柴 | box 盒 | light-and-power | G | M, R |
-| `portable-gas-stove` | Gas Stove (Portable) | 卡式爐 | piece 台 | light-and-power, tool; outdoor gear | H | M |
-| `gas-canisters` | Gas Canisters | 瓦斯罐（卡式） | can 罐 | light-and-power; outdoor gear | H | M |
-| `aaa-batteries` (older row) | AAA Batteries | 4號電池 | as before | as before | G, H | M, N, R |
+| `portable-gas-stove` | Portable Gas Stove | 卡式爐 | piece 台 | light-and-power, tool; outdoor gear | H | M |
+| `gas-canisters` | Gas Canisters | 卡式瓦斯罐 | can 罐 | light-and-power; outdoor gear | H | M |
+| `aaa-batteries` (older row) | Batteries (AAA) | 電池（4號） | as before | as before | G, H | M, N, R |
 
 #### E. Communication and documents
 
@@ -205,10 +227,15 @@ Academy kit as reported, R = Ready.gov. Packs: G = go bag, H = home stockpile. "
 |---|---|---|---|---|---|---|
 | `portable-radio` | Radio (Portable) | 收音機（可攜式） | piece 台 | communication, tool | G, H | M, N, R |
 | `whistle` | Whistle | 哨子 | piece 個 | communication, tool; outdoor gear | G | M, N, K, R |
-| `evacuation-map-and-contacts` | Evacuation Map and Contacts | 避難地圖與聯絡資訊 | sheet 張 | documents, tool | G | M, N, R |
-| `paper-and-pen` | Paper and Pen | 紙筆 | set 組 | documents, tool | G | M, N, R |
-| `id-document-copies` | ID Document Copies | 證件影本 | set 組 | documents, tool | G | M, N, R |
-| `cash-and-coins` | Cash and Coins | 現金與零錢 | set 組 | documents, tool | G | M, N, R |
+| `evacuation-map` | Evacuation Map | 避難地圖 | sheet 張 | documents, tool | G | M, N, R |
+| `emergency-contacts` | Emergency Contact List | 緊急聯絡資訊 | sheet 張 | documents, tool | G | M, ME |
+| `notebook` | Notebook | 筆記本 | piece 本 | documents, tool | G | M, N, R |
+| `pens` | Pens | 筆 | piece 支 | documents, tool | G | M, N, R |
+| `id-card-copy` | ID Card Copy | 身分證影本 | sheet 張 | documents, tool | G | M, N |
+| `nhi-card-copy` | NHI Card Copy | 健保卡影本 | sheet 張 | documents, tool | G | M, N |
+| `bankbook-copy` | Bankbook Copy | 存摺影本 | sheet 張 | documents, tool | G | M, N |
+| `cash` | Cash | 現金 | sheet 張 | documents, tool | G | M, N, R |
+| `coins` | Coins | 零錢 | piece 枚 | documents, tool | G | M, N, ME |
 | `spare-keys` | Keys (Spare) | 鑰匙（備份） | set 套 | documents, tool | G | N |
 
 #### F. Tools
@@ -216,14 +243,14 @@ Academy kit as reported, R = Ready.gov. Packs: G = go bag, H = home stockpile. "
 | Key | EN | TW | Unit | Tag | Packs | Sources |
 |---|---|---|---|---|---|---|
 | `backpack` | Backpack | 後背包 | piece 個 | tools, tool; outdoor gear | G | M, N |
-| `work-gloves` | Gloves (Work) | 手套（工作） | pair 雙 | tools, tool | G, H | M, N, K |
+| `work-gloves` | Work Gloves | 工作手套 | pair 雙 | tools, tool | G, H | M, N, K |
 | `plastic-bags` | Plastic Bags | 塑膠袋 | pack 包 | tools | G, H | M, R |
 | `cling-wrap` | Cling Wrap | 保鮮膜 | roll 捲 | kitchen-supplies | H | M |
-| `cloth-tape` | Tape (Cloth) | 膠帶（布） | roll 卷 | tools | H | M, R |
+| `cloth-tape` | Cloth Tape | 布膠帶 | roll 卷 | tools | H | M, R |
 | `helmet` | Helmet | 安全帽 | piece 頂 | tools, tool | G | M, N |
 | `swiss-army-knife` | Swiss Army Knife | 瑞士刀 | piece 個 | tools, tool; outdoor gear | G | M, N, ME |
 | `can-opener` | Can Opener | 開罐器 | piece 個 | tools, tool | G | M, N, R |
-| `reusable-utensils` | Utensils (Reusable) | 餐具（環保） | set 套 | tools, tool; outdoor gear | G | M, R |
+| `reusable-utensils` | Reusable Utensils | 環保餐具 | set 套 | tools, tool; outdoor gear | G | M, R |
 | `rope` | Rope | 繩索 | piece 條 | tools, tool; outdoor gear | G | N, K |
 | `zipper-bags` (older row) | Zipper Bags | 夾鏈袋 | as before | as before | G | M |
 
@@ -233,8 +260,10 @@ Academy kit as reported, R = Ready.gov. Packs: G = go bag, H = home stockpile. "
 |---|---|---|---|---|---|---|
 | `light-raincoat` | Raincoat (Light) | 雨衣（輕便） | piece 件 | clothing-and-warmth; outdoor gear | G | M, N, ME |
 | `light-jacket` | Jacket (Light) | 外套（輕便） | piece 件 | clothing-and-warmth, tool; outdoor gear | G | M, N, ME |
-| `underwear-and-socks` | Underwear and Socks | 內衣褲與襪子 | set 套 | clothing-and-warmth, tool | G | N |
-| `emergency-foil-blanket` | Blanket (Emergency Foil) | 保暖毯（鋁箔） | sheet 張 | clothing-and-warmth, tool; outdoor gear | G | M, K |
+| `undershirts` | Undershirts | 內衣 | piece 件 | clothing-and-warmth, tool | G | N |
+| `underpants` | Underpants | 內褲 | piece 件 | clothing-and-warmth, tool | G | N, Nn |
+| `socks` | Socks | 襪子 | pair 雙 | clothing-and-warmth, tool | G | N |
+| `emergency-foil-blanket` | Emergency Foil Blanket | 緊急保暖毯 | sheet 張 | clothing-and-warmth, tool; outdoor gear | G | M, K |
 | `small-blanket` | Blanket (Small) | 毛毯（小） | piece 條 | clothing-and-warmth, tool | G | N, ME |
 | `compact-sleeping-bag` | Sleeping Bag (Compact) | 睡袋（小型） | piece 個 | clothing-and-warmth, tool; outdoor gear | G | M, N, ME, R |
 | `hand-warmers` | Hand Warmers | 暖暖包 | pack 包 | clothing-and-warmth | G | N |
@@ -247,28 +276,28 @@ Academy kit as reported, R = Ready.gov. Packs: G = go bag, H = home stockpile. "
 
 | Key | EN | TW | Unit | Tag | Packs | Sources |
 |---|---|---|---|---|---|---|
-| `infant-formula` | Milk Powder (Infant) | 奶粉（嬰兒） | can 罐 | drinks | G, H; baby | M, N, R |
-| `baby-bottles` | Bottles (Baby) | 奶瓶 | piece 個 | household-supplies, tool | G, H; baby | M, N, R |
+| `infant-formula` | Infant Formula | 嬰兒奶粉 | can 罐 | drinks | G, H; baby | M, N, R |
+| `baby-bottles` | Baby Bottles | 奶瓶 | piece 個 | household-supplies, tool | G, H; baby | M, N, R |
 | `diapers` | Diapers | 紙尿褲 | pack 包 | personal-care | G, H; baby | M, N, R |
-| `baby-food` | Food (Baby) | 食品（嬰兒） | pack 包 | prepared | G, H; baby | N, ME |
+| `baby-food` | Baby Food | 嬰兒食品 | pack 包 | prepared | G, H; baby | N, ME |
 | `pacifier` | Pacifier | 奶嘴 | piece 個 | household-supplies, tool | G; baby | ME |
-| `baby-carrier` | Carrier (Baby) | 背帶（嬰兒） | piece 個 | household-supplies, tool | G; baby | N, ME |
+| `baby-carrier` | Baby Carrier | 嬰兒背帶 | piece 個 | household-supplies, tool | G; baby | N, ME |
 
 #### I. Older adults
 
 | Key | EN | TW | Unit | Tag | Packs | Sources |
 |---|---|---|---|---|---|---|
-| `senior-friendly-food` | Food (Senior-Friendly) | 食品（銀髮友善） | pack 包 | prepared | G, H; older-adult | M, Nn |
+| `senior-friendly-food` | Senior-Friendly Food | 銀髮友善食品 | pack 包 | prepared | G, H; older-adult | M, Nn |
 | `denture-cleaner` | Denture Cleaner | 假牙清潔劑 | box 盒 | oral-health | G, H; older-adult | M |
-| `hearing-aid-batteries` | Batteries (Hearing Aid) | 電池（助聽器） | pack 包 | medical-supplies | G, H; older-adult | M, ME |
-| `adult-diapers` | Diapers (Adult) | 紙尿褲（成人） | pack 包 | personal-care | G, H; older-adult | Nn, ME |
-| `reading-glasses` | Glasses (Reading) | 眼鏡（老花） | pair 副 | medical-supplies, tool | G; older-adult | Nn, ME |
+| `hearing-aid-batteries` | Hearing Aid Batteries | 助聽器電池 | pack 包 | medical-supplies | G, H; older-adult | M, ME |
+| `adult-diapers` | Adult Diapers | 成人紙尿褲 | pack 包 | personal-care | G, H; older-adult | Nn, ME |
+| `reading-glasses` | Reading Glasses | 老花眼鏡 | pair 副 | medical-supplies, tool | G; older-adult | Nn, ME |
 
 #### J. Pets
 
 | Key | EN | TW | Unit | Tag | Packs | Sources |
 |---|---|---|---|---|---|---|
-| `pet-food` | Food (Pet) | 食品（寵物） | bag 袋 | household-supplies | G, H; pet | M, ME, R |
-| `pet-waste-supplies` | Waste Supplies (Pet) | 排泄用品（寵物） | pack 包 | household-supplies | G, H; pet | M |
-| `pet-leash` | Leash (Pet) | 牽繩 | piece 條 | household-supplies, tool | G; pet | M, Nn, ME |
-| `pet-carrier` | Carrier (Pet) | 外出籠（寵物） | piece 個 | household-supplies, tool | G; pet | Nn, ME |
+| `pet-food` | Pet Food | 寵物食品 | bag 袋 | household-supplies | G, H; pet | M, ME, R |
+| `pet-waste-supplies` | Pet Waste Supplies | 寵物排泄用品 | pack 包 | household-supplies | G, H; pet | M |
+| `pet-leash` | Pet Leash | 牽繩 | piece 條 | household-supplies, tool | G; pet | M, Nn, ME |
+| `pet-carrier` | Pet Carrier | 寵物外出籠 | piece 個 | household-supplies, tool | G; pet | Nn, ME |
