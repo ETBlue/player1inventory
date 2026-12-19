@@ -505,6 +505,10 @@ the rows are then ordinary template items that "Pick items yourself" can add, wi
 | Q40 | Add outdoor or hardware stores (for example 迪卡儂 Decathlon, 小北百貨) to the store list, after the ownership check of design 6.6.0? | **Research them in the T1b emergency batch; add only those that pass the rule.** Not checked yet | As suggested. |
 | Q41 | Leave out the items found only in foreign lists or only in unverified reports (tourniquet 止血帶, fire extinguisher, a wrench for the gas, electrolyte powder), and do nothing about "made in China" for products? | **Yes.** No verified Taiwan source; a household can add them. The template has no brands, so product origin does not apply. If Kuma publishes a checklist later, the batch can add its rows | As suggested. |
 
+*Owner decision 2026-12-19 (PR #693), over Q41 for four items only:* 止痛藥, 止瀉藥,
+胃藥 and 軟便劑, which only Ready.gov names, are template items. The rest of Q41 holds.
+
+
 ## 7. Known gaps
 
 - **Kuma Academy:** no checklist of its own was read. Its site gave no text to a fetch, and

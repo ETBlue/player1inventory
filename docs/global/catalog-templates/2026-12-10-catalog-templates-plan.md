@@ -796,7 +796,8 @@ item uses its own name (草莓果醬, 保久乳 back), 3 general categories left
 items renamed, 92 new items. After the fourth review: 防災食品 broken into real items (餅乾
 added); 11 general entries keep a description that asks for a real product (a new
 `TemplateItem.description`, written by "Add from template"); a new tag Medicines 藥品: 95
-new items, 272 in all, 35 tags. No emergency type
+new items, 272 in all, 35 tags. Then 止痛藥, 止瀉藥, 胃藥 and 軟便劑 (Ready.gov; owner
+decision 2026-12-19, over Q41 for these four): 99 new items, 276 in all. No emergency type
 change: T1a already had the fields. Older rows are not renamed yet: the template matches
 household items by name. Rows, names, sources and open questions:
 [`2026-12-19-emergency-batch-sources.md`](2026-12-19-emergency-batch-sources.md).

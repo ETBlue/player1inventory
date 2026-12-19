@@ -11,24 +11,26 @@ difference is a variant, older rows renamed, 6 joined rows split into 14, "jar" 
 Third review (2026-12-19): an item uses its own name (草莓果醬, 保久乳 back). Fourth review
 (2026-12-19): 防災食品 broken into real items (餅乾 added); 11 general entries, 常用藥物 and
 外傷藥膏 among them, are items with a description that asks for a real product; a new tag
-Medicines 藥品.
+Medicines 藥品. Then: 止痛藥, 止瀉藥, 胃藥 and 軟便劑 added from Ready.gov (owner decision
+2026-12-19, over Q41 for these four).
 
 ## What the batch adds
 
 | Part | Count | Where |
 |---|---|---|
-| New template items | 95 | `apps/web/src/data/template/items/emergency.ts` |
+| New template items | 99 | `apps/web/src/data/template/items/emergency.ts` |
 | Older items that gain an `emergency` entry | 11 | their own area files (`food.ts`, `personalCare.ts`, `household.ts`) |
 | New tags | 7: Emergency Supplies 防災用品 and 6 child tags | `tags.ts` |
 | New stores | 2: Showba 小北百貨 (home-goods), DECATHLON 迪卡儂 (a new kind, sports-outdoor) | `vendors.ts` |
 | New units | 14 (58 in all), and "jar" as a second EN word of 罐 | `data/units.ts` |
 | New item kind for "Pick your stores" | `outdoor` (Outdoor gear 戶外用品) | `lib/addFromTemplate.ts` |
 | Older items renamed to the name rule | 6 | `food.ts`, `household.ts` |
-| Template items after the batch | 272 (177 + 95) | |
+| Template items after the batch | 276 (177 + 99) | |
 
 98 rows of the addendum = 87 new + 11 older rows. Six of the 87 held several things; they
 became 14 rows. 防災食品 is a category: it is broken into the real foods of the lists, and
-餅乾 is the one not in the batch yet. So the batch has 95 new rows. The addendum counted 10 older rows; since
+餅乾 is the one not in the batch yet. Then the four medicines Ready.gov names were added
+(owner decision 2026-12-19, over Q41). So the batch has 99 new rows. The addendum counted 10 older rows; since
 then the template got `instant-rice` and `unsalted-mixed-nuts` (PR #643), so the batch links
 those two instead of adding a copy.
 
@@ -94,7 +96,8 @@ The `emergencySources` URLs did not change.
 | Foil blanket | 緊急保暖毯（鋁箔毯） | 緊急保暖毯 Emergency Foil Blanket | no parentheses |
 | Small variants | 小毛巾, 小毛毯 | 毛巾（小）, 毛毯（小） | the name rule (open question 1) |
 | 防災食品 (owner decision 2026-12-19) | 防災食品 (Nn) | no row: the real foods instead. MND names 罐頭, 即食飯, 米餅, 口糧餅乾, 營養棒, 果乾, 堅果, 巧克力, 糖果, 調理包, 米, 泡麵, 乾麵條 (all in the batch); NFA and Nn name 餅乾 (new row `biscuits`) | a category names many foods; tags hold the category |
-| 外傷藥膏, 常用藥物 (owner decision 2026-12-19) | 外傷藥膏 (M), 常用藥物 (M, Nn) | items with a description that asks for the real products, with examples. Tags: First Aid 急救; 常用藥物 and 處方藥 also Medicines 藥品 (new) | no Taiwan list names a single ointment or medicine; Ready.gov's medicines are foreign-only (Q41) |
+| 外傷藥膏, 常用藥物 (owner decision 2026-12-19) | 外傷藥膏 (M), 常用藥物 (M, Nn) | items with a description that asks for the real products, with examples. Tags: First Aid 急救; 常用藥物 and 處方藥 also Medicines 藥品 (new) | no Taiwan list names a single ointment or medicine |
+| Medicines named only by Ready.gov (owner decision 2026-12-19, over Q41 for these four) | pain relievers, anti-diarrhea medication, antacids, laxatives (R) | 止痛藥 Pain Relievers, 止瀉藥 Anti-Diarrhea Medicine, 胃藥 Antacids, 軟便劑 Laxatives: group C, tags First Aid and Medicines, drugstores, go bag and home | 胃藥 is the word people use in Taiwan; 制酸劑 is the pharmacy term. 常用藥物 now asks for the other medicines |
 | Wet wipes | 濕紙巾, 消毒濕紙巾 | 濕紙巾 Wet Wipes | wet wipes are not sterile; they only clean (owner, 2026-12-19) |
 | Joined entries | 內衣褲、襪子; 紙筆; 少量現金與零錢; 避難地圖與聯絡資訊; 身分證、健保卡、存摺影本; 個人處方藥 | 14 rows: 內衣, 內褲, 襪子; 筆記本, 筆; 現金, 零錢; 避難地圖, 緊急聯絡資訊; 身分證影本, 健保卡影本, 存摺影本; 處方藥 (常用藥物 later left out as a category) | one row, one thing |
 | Portable water filter | 簡易式淨水器, `personal-care` | 簡易淨水器, a tool, `outdoor` | a tool more than a hygiene item |
@@ -156,23 +159,21 @@ the new item's description, in local and cloud mode.
 | `senior-friendly-food` | 換成長輩吃的食品，例如：軟質食品、增稠飲品、營養補充飲品。 | Replace this with the food your older family members eat, for example: soft food, thickened drinks, nutrition drinks. |
 | `pet-food` | 換成你的寵物吃的食品，每種動物一個品項，例如：狗乾糧、貓罐頭。 | Replace this with your pet's food, one item for each animal, for example: dry dog food, wet cat food. |
 | `pet-toilet` | 換成你的寵物用的廁所用品，例如：貓砂、尿布墊、貓砂盆。 | Replace this with your pet's toilet supplies, for example: cat litter, pee pads, a litter box. |
-| `daily-medicines` | 換成家人常用的藥，一種藥一個品項，例如：退燒止痛藥、腸胃藥、感冒藥、過敏藥。 | Replace this with the medicines your family uses, one item for each medicine, for example: a fever and pain reliever, a stomach medicine, a cold medicine, an allergy medicine. |
+| `daily-medicines` | 換成家人常用的其他藥品，一種藥一個品項，例如：退燒藥、感冒藥、過敏藥、暈車藥。 | Replace this with the other medicines your family uses, one item for each medicine, for example: a fever reducer, a cold medicine, an allergy medicine, a motion sickness medicine. |
 | `wound-ointment` | 換成你常備的藥膏，例如：抗生素藥膏、燙傷藥膏、凡士林。 | Replace this with the ointment you keep, for example: antibiotic ointment, burn cream, petroleum jelly. |
 
 ## Open questions for the owner
 
-1. **Medicines named only by Ready.gov (US).** Ready.gov names pain relievers,
-   anti-diarrhea medicine, antacids and laxatives. No Taiwan list names a single medicine,
-   and Q41 leaves out items found only in foreign lists. So 常用藥物 stays one item with a
-   description. Add 止痛藥, 止瀉藥, 胃藥 and 軟便劑 as items anyway?
-2. **Wound ointment.** No list names a single ointment (MND: 外傷藥膏; its home page:
-   急救箱 with 藥膏). So 外傷藥膏 stays one item with a description. OK?
+None. The owner answered both on 2026-12-19: add the four Ready.gov medicines; 外傷藥膏
+stays one item with a description.
 
 ## The rows
 
 Letters: M = MND guide (zh), ME = MND guide (en), N = NFA, Nn = NFA as reported, K = Kuma
 Academy kit as reported, R = Ready.gov. Packs: G = go bag, H = home stockpile. "tool" =
 `consumable: false`. Tags are the template tag keys.
+
+
 
 
 
@@ -231,6 +232,10 @@ Academy kit as reported, R = Ready.gov. Packs: G = go bag, H = home stockpile. "
 | `triangular-bandage` | Triangular Bandage | 三角巾 | piece 條 | first-aid | G | K |
 | `cotton-swabs` | Cotton Swabs | 棉花棒 | pack 包 | first-aid | G | N, K |
 | `daily-medicines` | Daily Medicines | 常用藥物 | box 盒 | first-aid,medicines | G, H | M, N, R |
+| `pain-relievers` | Pain Relievers | 止痛藥 | box 盒 | first-aid,medicines | G, H | R |
+| `anti-diarrhea-medicine` | Anti-Diarrhea Medicine | 止瀉藥 | box 盒 | first-aid,medicines | G, H | R |
+| `antacids` | Antacids | 胃藥 | box 盒 | first-aid,medicines | G, H | R |
+| `laxatives` | Laxatives | 軟便劑 | box 盒 | first-aid,medicines | G, H | R |
 | `prescription-medicines` | Prescription Medicines | 處方藥 | box 盒 | first-aid,medicines | G, H | M, R |
 | `pain-relief-patches` | Pain Relief Patches | 痠痛貼布 | pack 包 | first-aid | G, H | ME |
 | `thermometer` | Thermometer | 體溫計 | piece 支 | first-aid, tool | G | M, N, ME |
