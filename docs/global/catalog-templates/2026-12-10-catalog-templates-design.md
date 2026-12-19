@@ -428,7 +428,12 @@ Every new, changed or kept template row follows these rules:
    2026-12-19, on PR #693). In TW an item usually has its own name: 草莓果醬, 保久乳,
    老花眼鏡. A variant in brackets is only for a plain name plus a small difference people
    really say (瓶裝水（小）). A big difference is part of the name: 橄欖油 stays 橄欖油,
-   never 油（橄欖）. A general category (常用藥物, 外傷藥膏, 防災食品) is never an item.
+   never 油（橄欖）. A general category with no single product (防災食品) is broken into
+   real items. A general entry of an official list (罐頭, 處方藥, 常用藥物) stays an item
+   only with a description that asks the person to replace it with the real product they
+   buy, and gives examples (owner decision 2026-12-19). The template item carries that
+   description in EN and TW (`TemplateItem.description`); "Add from template" writes the
+   app language's text to the new item.
    The rule and its examples are in the design guide, *Voice & Tone › Copy Guidelines*,
    *Item names*.
 8. **One row, one thing** (owner, 2026-12-19): a name never joins two things. 內衣褲與襪子
