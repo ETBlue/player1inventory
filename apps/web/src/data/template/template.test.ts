@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 35 tags, 272 items and 49 stores', () => {
+  it('has 2 tag types, 35 tags, 276 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(35)
-    expect(templateItems).toHaveLength(272)
+    expect(templateItems).toHaveLength(276)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -464,9 +464,26 @@ describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
   // 6.3.1, owner decision 2026-12-19). Six rows that held several things
   // became 14 rows. 防災食品 is broken into real items (餅乾 is new);
   // 外傷藥膏 and 常用藥物 stay, with a description (owner, 2026-12-19):
-  // 95 new rows and 11 older rows.
-  it('has 106 emergency rows: 95 new and 11 older rows', () => {
-    expect(emergencyRows).toHaveLength(106)
+  // 95 new rows and 11 older rows. Then four medicines Ready.gov names
+  // (owner decision 2026-12-19, over Q41): 99 new rows.
+  it('has 110 emergency rows: 99 new and 11 older rows', () => {
+    expect(emergencyRows).toHaveLength(110)
+  })
+
+  // Owner decision 2026-12-19 (over Q41, which left out items found only in
+  // foreign lists): the four medicines Ready.gov names are items
+  it('has the four Ready.gov medicines, tagged Medicines, sold at drugstores', () => {
+    for (const key of [
+      'pain-relievers',
+      'anti-diarrhea-medicine',
+      'antacids',
+      'laxatives',
+    ]) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.tagKeys, key).toContain('medicines')
+      expect(item?.shopping, key).toBe('personal-care')
+      expect(item?.emergency?.sources, key).toEqual(['ready-gov'])
+    }
   })
 
   it('puts every emergency row in at least one pack', () => {
