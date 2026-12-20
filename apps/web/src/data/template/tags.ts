@@ -1,7 +1,7 @@
 // The template tag types and tags (catalog templates design 6.2; plan PR
 // T1a). The ONLY template data in the main bundle: `lib/applyTemplate.ts`
 // matches household tags against it on every render, and
-// `lib/templateTagCreate.ts` creates from it. It is small (2 types, 37
+// `lib/templateTagCreate.ts` creates from it. It is small (2 types, 38
 // tags). Items, stores and sources load on demand (`lib/templateLoader.ts`).
 //
 // A row may be changed or removed (catalog templates design 6.3). The
@@ -132,6 +132,14 @@ const tagRows = [
     typeKey: 'category',
     parentKey: 'food-and-dining',
     icon: 'croissant',
+  },
+  // Owner review of #699 (2026-12-21): flours, starches, yeast, baking powder
+  {
+    key: 'baking-supplies',
+    names: { en: 'Baking Supplies', tw: '烘焙材料' },
+    typeKey: 'category',
+    parentKey: 'food-and-dining',
+    icon: 'chef-hat',
   },
 
   // Under produce

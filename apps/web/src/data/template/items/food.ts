@@ -1,6 +1,6 @@
 // Food other than produce: eggs, tofu, meat, grains, seasonings, drinks,
 // snacks, sweets, bread and prepared food (catalog templates plan PR T1a).
-// The "more food" batch (T1b, 2026-12-21) adds 93 rows at the end; names and
+// The "more food" batch (T1b, 2026-12-21) adds 98 rows at the end; names and
 // sources: docs/global/catalog-templates/2026-12-21-food-batch-sources.md.
 //
 // Any row may be changed or removed
@@ -1154,11 +1154,11 @@ export const foodItems: TemplateItem[] = [
     consumeAmount: 0.1,
     expirationMode: 'disabled',
   },
-  // More food batch (T1b, 2026-12-21): baking and cooking powders
+  // More food batch (T1b, 2026-12-21): baking supplies
   {
     key: 'all-purpose-flour',
     names: { en: 'All-Purpose Flour', tw: '中筋麵粉' },
-    tagKeys: ['room-temperature', 'grains'],
+    tagKeys: ['room-temperature', 'baking-supplies'],
     shopping: 'food',
     packageUnit: 'pack',
     measurementUnit: 'g',
@@ -1170,7 +1170,7 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'bread-flour',
     names: { en: 'Bread Flour', tw: '高筋麵粉' },
-    tagKeys: ['room-temperature', 'grains'],
+    tagKeys: ['room-temperature', 'baking-supplies'],
     shopping: 'food',
     packageUnit: 'pack',
     measurementUnit: 'g',
@@ -1182,7 +1182,7 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'cake-flour',
     names: { en: 'Cake Flour', tw: '低筋麵粉' },
-    tagKeys: ['room-temperature', 'grains'],
+    tagKeys: ['room-temperature', 'baking-supplies'],
     shopping: 'food',
     packageUnit: 'pack',
     measurementUnit: 'g',
@@ -1194,7 +1194,7 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'potato-starch',
     names: { en: 'Potato Starch', tw: '太白粉' },
-    tagKeys: ['room-temperature', 'seasonings'],
+    tagKeys: ['room-temperature', 'baking-supplies'],
     shopping: 'food',
     packageUnit: 'pack',
     targetUnit: 'package',
@@ -1204,7 +1204,7 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'sweet-potato-starch',
     names: { en: 'Sweet Potato Starch', tw: '地瓜粉' },
-    tagKeys: ['room-temperature', 'seasonings'],
+    tagKeys: ['room-temperature', 'baking-supplies'],
     shopping: 'food',
     packageUnit: 'pack',
     targetUnit: 'package',
@@ -1214,7 +1214,7 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'cornstarch',
     names: { en: 'Cornstarch', tw: '玉米粉' },
-    tagKeys: ['room-temperature', 'seasonings'],
+    tagKeys: ['room-temperature', 'baking-supplies'],
     shopping: 'food',
     packageUnit: 'pack',
     targetUnit: 'package',
@@ -1224,7 +1224,7 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'yeast',
     names: { en: 'Yeast', tw: '酵母粉' },
-    tagKeys: ['room-temperature', 'seasonings'],
+    tagKeys: ['room-temperature', 'baking-supplies'],
     shopping: 'food',
     packageUnit: 'pack',
     targetUnit: 'package',
@@ -1234,7 +1234,7 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'baking-powder',
     names: { en: 'Baking Powder', tw: '泡打粉' },
-    tagKeys: ['room-temperature', 'seasonings'],
+    tagKeys: ['room-temperature', 'baking-supplies'],
     shopping: 'food',
     packageUnit: 'can',
     targetUnit: 'package',
@@ -1244,7 +1244,7 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'butter',
     names: { en: 'Butter', tw: '奶油' },
-    tagKeys: ['refrigerated', 'produce'],
+    tagKeys: ['refrigerated', 'produce', 'baking-supplies'],
     shopping: 'food',
     packageUnit: 'box',
     targetUnit: 'package',
@@ -1254,7 +1254,7 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'whipping-cream',
     names: { en: 'Whipping Cream', tw: '鮮奶油' },
-    tagKeys: ['refrigerated', 'produce'],
+    tagKeys: ['refrigerated', 'produce', 'baking-supplies'],
     shopping: 'food',
     packageUnit: 'box',
     targetUnit: 'package',
@@ -1374,7 +1374,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'dried-shiitake',
-    names: { en: 'Dried Shiitake', tw: '乾香菇' },
+    names: { en: 'Shiitake (Dried)', tw: '香菇（乾）' },
     tagKeys: ['room-temperature', 'mushrooms'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -1712,7 +1712,7 @@ export const foodItems: TemplateItem[] = [
     consumeAmount: 10,
     expirationMode: 'disabled',
   },
-  // More food batch (T1b, 2026-12-21): frozen vegetables and wrappers
+  // More food batch (T1b, 2026-12-21): frozen vegetables, fruit and wrappers
   {
     key: 'mixed-vegetables',
     names: { en: 'Mixed Vegetables', tw: '三色豆' },
@@ -1729,6 +1729,18 @@ export const foodItems: TemplateItem[] = [
     key: 'corn-kernels',
     names: { en: 'Corn Kernels', tw: '玉米粒' },
     tagKeys: ['frozen', 'vegetables'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    measurementUnit: 'g',
+    amountPerPackage: 500,
+    targetUnit: 'measurement',
+    consumeAmount: 100,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'frozen-blueberries',
+    names: { en: 'Blueberries (Frozen)', tw: '藍莓（冷凍）' },
+    tagKeys: ['frozen', 'fruits'],
     shopping: 'food',
     packageUnit: 'pack',
     measurementUnit: 'g',
@@ -1897,6 +1909,40 @@ export const foodItems: TemplateItem[] = [
     consumeAmount: 1,
     expirationMode: 'disabled',
   },
+  {
+    key: 'oolong-tea-leaves',
+    names: { en: 'Oolong Tea Leaves', tw: '烏龍茶葉' },
+    tagKeys: ['room-temperature', 'drinks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'green-tea-bags',
+    names: { en: 'Green Tea Bags', tw: '綠茶包' },
+    tagKeys: ['room-temperature', 'drinks'],
+    shopping: 'food',
+    packageUnit: 'box',
+    measurementUnit: 'pack',
+    amountPerPackage: 100,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'black-tea-bags',
+    names: { en: 'Black Tea Bags', tw: '紅茶包' },
+    tagKeys: ['room-temperature', 'drinks'],
+    shopping: 'food',
+    packageUnit: 'box',
+    measurementUnit: 'pack',
+    amountPerPackage: 50,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+    expirationMode: 'disabled',
+  },
   // More food batch (T1b, 2026-12-21): bread
   {
     key: 'baguette',
@@ -1904,6 +1950,16 @@ export const foodItems: TemplateItem[] = [
     tagKeys: ['room-temperature', 'bakery'],
     shopping: 'bread',
     packageUnit: 'piece-tiao',
+    targetUnit: 'package',
+    consumeAmount: 1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'multigrain-bread',
+    names: { en: 'Multigrain Bread', tw: '雜糧麵包' },
+    tagKeys: ['room-temperature', 'bakery'],
+    shopping: 'bread',
+    packageUnit: 'piece-ge',
     targetUnit: 'package',
     consumeAmount: 1,
     expirationMode: 'disabled',

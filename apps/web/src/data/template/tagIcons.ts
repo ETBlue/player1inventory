@@ -49,6 +49,7 @@ export const TEMPLATE_TAG_ICONS = [
   'shopping-basket',
   'washing-machine',
   'flame',
+  'chef-hat',
   // Emergency groups (addendum 4.6, Q37)
   'siren',
   'flashlight',

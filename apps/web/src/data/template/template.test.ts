@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 37 tags, 495 items and 49 stores', () => {
+  it('has 2 tag types, 38 tags, 500 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
-    expect(templateTags).toHaveLength(37)
-    expect(templateItems).toHaveLength(495)
+    expect(templateTags).toHaveLength(38)
+    expect(templateItems).toHaveLength(500)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -339,6 +339,32 @@ describe('template v2 content rules (T1a.4)', () => {
       expect(item, key).toBeDefined()
       expect(item?.expirationMode ?? 'disabled', key).toBe('disabled')
     }
+  })
+
+  // Owner review of #699 (2026-12-21): a Baking Supplies tag holds the
+  // flours, starches, yeast and baking powder; butter and cream keep
+  // Produce too
+  it('puts the baking rows under Baking Supplies', () => {
+    const baking = templateItems
+      .filter((item) => item.tagKeys.includes('baking-supplies'))
+      .map((item) => item.key)
+    expect([...baking].sort()).toEqual(
+      [
+        'all-purpose-flour',
+        'bread-flour',
+        'cake-flour',
+        'potato-starch',
+        'sweet-potato-starch',
+        'cornstarch',
+        'yeast',
+        'baking-powder',
+        'butter',
+        'whipping-cream',
+      ].sort(),
+    )
+    const tag = templateTags.find((row) => row.key === 'baking-supplies')
+    expect(tag?.parentKey).toBe('food-and-dining')
+    expect(tag?.names).toEqual({ en: 'Baking Supplies', tw: '烘焙材料' })
   })
 
   // Owner answer 2026-12-19 on #697: worship goods are their own item kind,
