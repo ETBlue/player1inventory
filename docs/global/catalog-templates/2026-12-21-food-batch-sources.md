@@ -134,14 +134,12 @@ does not show products without a browser.
 | 8. Search-only wrapper rows | Keep | No change |
 | 9. 地瓜粉 | Use the common product name | Kept TW 地瓜粉 and EN Sweet Potato Starch. Taiwan packs print 地瓜粉 (W). In English, export packs print "Sweet Potato Starch" (Yi Feng, Imperial Taste) or "Sweet Potato Flour"; one shop notes a pack that prints "Tapioca Starch" for the same product (search: https://en.umall.com.au/products/yi-feng-sweet-potato-starch-400g, https://www.desertcart.tw/products/709398569-sweet-potato-starch-14oz.md). Sweet Potato Starch is the most common |
 
-## Open questions for the owner
+## Owner review of 2026-12-21, round 2
 
-1. **Bread and the date.** 吐司, 全麥吐司, 貝果, 蔥花麵包, 法國麵包 and 雜糧麵包 track no
-   date. Packaged supermarket bread prints a date and goes bad in days; bakery bread often
-   has no printed date. Track a date on the bread rows?
-2. **The older 紅茶 row.** `black-tea` (紅茶, Black Tea) is counted as one pack, like a
-   boxed drink. With 紅茶包 now a separate row, keep 紅茶 as the drink, or rename it to say
-   so?
+| Question | Answer | What was done |
+|---|---|---|
+| 1. Bread and the date | No date | No change: 吐司, 全麥吐司, 貝果, 蔥花麵包, 法國麵包 and 雜糧麵包 stay without a date |
+| 2. The older 紅茶 row | Rename it so it reads apart from 紅茶包 | `black-tea` is now 紅茶（鋁箔包）, EN Black Tea (Drink Box). The row is counted in packs, one pack a time, so it is the small boxed drink. Taiwan shops call that pack a 鋁箔包 (the 麥香紅茶 kind). The bracket holds only the pack, by name rule 7. A household that added the old 紅茶 by name no longer matches this row; the owner accepted this (one active household) |
 
 ## The rows
 

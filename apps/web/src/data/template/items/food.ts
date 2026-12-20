@@ -417,7 +417,8 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'black-tea',
-    names: { en: 'Black Tea', tw: '紅茶' },
+    // Owner review of #699 (2026-12-21): the boxed drink, apart from 紅茶包
+    names: { en: 'Black Tea (Drink Box)', tw: '紅茶（鋁箔包）' },
     tagKeys: ['room-temperature', 'drinks'],
     shopping: 'food',
     packageUnit: 'pack',
