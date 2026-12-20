@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 37 tags, 402 items and 49 stores', () => {
+  it('has 2 tag types, 37 tags, 495 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(37)
-    expect(templateItems).toHaveLength(402)
+    expect(templateItems).toHaveLength(495)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -305,6 +305,39 @@ describe('template v2 content rules (T1a.4)', () => {
       const item = templateItems.find((row) => row.key === key)
       expect(item?.expirationMode, key).toBe('date')
       expect(item?.expirationThreshold, key).toBeUndefined()
+    }
+  })
+
+  // The food batch of 2026-12-21: only fresh dairy, eggs, wrappers, yeast
+  // and a fresh drink track a printed date. Frozen meat, dry goods and
+  // seasonings do not. No warning days (owner answers Q35 and Q63).
+  it('tracks the date of the perishable rows of the food batch only', () => {
+    const tracked = [
+      'yeast',
+      'butter',
+      'whipping-cream',
+      'century-eggs',
+      'salted-eggs',
+      'tea-eggs',
+      'tofu-skin',
+      'cheese-slices',
+      'shredded-cheese',
+      'greek-yogurt',
+      'dumpling-wrappers',
+      'wonton-wrappers',
+      'spring-roll-wrappers',
+      'turnip-cake',
+      'sour-plum-drink',
+    ]
+    for (const key of tracked) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.expirationMode, key).toBe('date')
+      expect(item?.expirationThreshold, key).toBeUndefined()
+    }
+    for (const key of ['ground-pork', 'peeled-shrimp', 'soy-sauce', 'pasta']) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item, key).toBeDefined()
+      expect(item?.expirationMode ?? 'disabled', key).toBe('disabled')
     }
   })
 
