@@ -3,17 +3,19 @@
 Date: 2026-12-20. Branch: `feature/templates-t1b-personal-care`. Design:
 [catalog templates design](2026-12-10-catalog-templates-design.md), sections 6.1 to 6.4
 and 6.3.1. Plan: [catalog templates plan](2026-12-10-catalog-templates-plan.md), PR T1b.
-PR #698. Status: 🚧 waiting for the owner's review (Q28).
+PR #698. Status: 🚧 waiting for the owner's review (Q28). Changed after the owner's first
+review (2026-12-21): `personal-care` items also link supermarkets, hypermarkets and
+warehouse stores; 6 more rows; 乳液 is Face Lotion in EN. See *Owner review of 2026-12-21*.
 
 ## What the batch adds
 
 | Part | Count | Where |
 |---|---|---|
-| New template items | 54 | `apps/web/src/data/template/items/personalCare.ts` |
+| New template items | 60 (54, then 6 the owner asked for) | `apps/web/src/data/template/items/personalCare.ts` |
 | New tags, stores, units | none | |
-| Older rows changed | none | |
-| Code changed | none (the item count in `template.test.ts`) | |
-| Template after the batch | 396 items (342 + 54), 37 tags | |
+| Older rows changed | 乳液: EN name Lotion → Face Lotion (TW unchanged) | `personalCare.ts` |
+| Store rule changed | `personal-care` items also link the picked supermarkets, hypermarkets and warehouse stores | `lib/addFromTemplate.ts` (`SHOPPING_STORE_KINDS`), design 6.2 |
+| Template after the batch | 402 items (342 + 60), 37 tags | |
 
 ## Rules used
 
@@ -29,8 +31,10 @@ used*, with these points for this batch:
 - **Not a brand.** 安心褲 is the product name of one brand, so the row is 褲型衛生棉 (the
   generic word on the same page). OK繃 started as a brand but is the common word: a
   health page lists it next to 透氣膠帶 and 生理食鹽水 (S8).
-- **Item kind.** Every row is `shopping: 'personal-care'`. Today that kind links only the
-  picked drugstores (`SHOPPING_STORE_KINDS`). See open question 1.
+- **Item kind.** Every row is `shopping: 'personal-care'`. Since the owner's review of
+  2026-12-21 that kind links the picked drugstores, supermarkets, hypermarkets and
+  warehouse stores (`SHOPPING_STORE_KINDS`). This holds for the older personal care rows
+  too, the emergency ones included.
 - **Tags.** Washing and period care: Cleansing 個人清潔 (like the older 沐浴乳 and 生理用品).
   Care, styling and shaving: Personal Care 個人保養. Teeth: Oral Health 口腔保健. Things a
   first aid or medicine shelf holds: Medical Supplies 醫療用品. Every row also has Room
@@ -41,8 +45,8 @@ used*, with these points for this batch:
 - **Expiry.** In Taiwan every cosmetic prints a date: 化粧品衛生安全管理法 article 7 asks
   for 製造日期 with 有效期間 or 保存期限 (search result: laws.gov.taipei FL013795). A
   cosmetic is used up long before that date and only gets weaker, so the cosmetics stay
-  off, like the detergents of the household batch. Six rows track a date: five sterile or
-  medical rows and 防蚊液. See *Expiry check*. No row sets `expirationThreshold` (Q35, Q63).
+  off, like the detergents of the household batch. Seven rows track a date: five sterile or
+  medical rows, 防蚊液 and 保險套. See *Expiry check*. No row sets `expirationThreshold` (Q35, Q63).
 - **Units.** A pack of countable things is counted in the piece unit: masks, pads, cotton
   pads, swabs, plasters. A liquid or a cream is counted by the package (`consumeAmount`
   0.1). The pack sizes are common sizes, not a source.
@@ -70,6 +74,7 @@ result; the page itself was not opened.
 | CA | Costco Taiwan, 醫療常備品: https://www.costco.com.tw/c/70404 |
 | CN | Costco Taiwan, 保健護理: https://www.costco.com.tw/c/70405 |
 | CW | Costco Taiwan, 賣場-個人衛生用品: https://www.costco.com.tw/c/WH0703 |
+| CC | Costco Taiwan menu, 保險套 (c/70402), on https://www.costco.com.tw/Health-Beauty/c/80 |
 | CT | Costco Taiwan menu, 毛巾、浴巾 (c/60401), on https://www.costco.com.tw/Health-Beauty/c/80 |
 | M | 萌典 (MOE dictionary), `https://www.moedict.tw/<word>`: 牙刷, 牙線, 漱口水, 梳子, 浴帽, 浴巾, 指甲剪, 耳塞, 卸妝 |
 | S1 | Search: bella.tw, 乾洗髮推薦: https://www.bella.tw/articles/hair/52218/2025-dry-shampoo |
@@ -94,6 +99,7 @@ result; the page itself was not opened.
 | OK繃 | yes (a sterile pad) | sterile; the older 紗布 row already tracks a date | track | S8; label not checked |
 | 生理食鹽水 | yes | sterile, no preservative | track | S9 |
 | 隱形眼鏡保養液, 隱形眼鏡潤濕液 | yes (medical devices) | sterile; used in the eye | track | CN; label not checked |
+| 保險套 | yes (a medical device) | it can break or tear after its date | track (owner, 2026-12-21) | CC; label not checked |
 | 退熱貼 | likely | only a comfort item; the gel dries after opening, which a date does not show | leave off | S10 |
 | 透氣膠帶, 痘痘貼, 耳溫槍耳套 | not checked | not sterile (CA says 未滅菌) or nothing to spoil | leave off | CA |
 | Cosmetics: 潤髮乳, 化妝水, 面霜, 護手霜, 牙膏 kinds, 漱口水… | yes (law, L) | used up long before the date; only weaker | leave off | L |
@@ -101,19 +107,19 @@ result; the page itself was not opened.
 
 The older 防曬乳 row already tracks a date (emergency batch). It is not changed.
 
+## Owner review of 2026-12-21
+
+| Question | Answer | What was done |
+|---|---|---|
+| 1. `personal-care` links only drugstores | Yes, also supermarkets, hypermarkets and Costco | `SHOPPING_STORE_KINDS` and its tests; design 6.2 |
+| 2. 吸油面紙, 修眉刀, 髮圈, 爽身粉 (no page found) | Add them anyway | 4 rows. Source: owner request. 修眉刀 and 髮圈 are counted in pieces and used up (they get dull or lost) |
+| 3. 保險套; 身體乳 and 乳液 | Add both; keep 乳液 for the face | 保險套 tracks a date. 身體乳 added. 乳液 keeps its TW name; its EN name is now Face Lotion, so the two rows read apart. A household item named "Lotion" no longer matches it by the EN name; the TW name still matches |
+| 4. Razors as tools | Yes | No change |
+| 5. The 8 search-result names | Keep them | No change |
+
 ## Open questions for the owner
 
-1. **Item kind `personal-care` links only drugstores.** Most rows are also sold at
-   supermarkets, hypermarkets and Costco (every C page above is Costco). Should
-   `personal-care` also link `supermarket`, `hypermarket` and `warehouse`? This is a code
-   change (`SHOPPING_STORE_KINDS` and its test), like the `household` change of #697.
-2. **Left out: no page found.** 吸油面紙, 修眉刀, 髮圈, 爽身粉. Add them anyway?
-3. **Left out on purpose.** 保險套 (Costco has a 保險套 category, c/70402): add it, with a
-   date? 身體乳: the older 乳液 row may mean face or body lotion. Add 身體乳 and keep 乳液
-   for the face?
-4. **Razors.** 刮鬍刀 and 除毛刀 are tools (the handle); 刮鬍刀片 is used up. OK?
-5. **Weak sources.** 髮蠟, 刮鬍泡, 止汗劑, 乾洗髮, 乾洗手, 月亮杯, 卸妝油 and 卸妝水 come
-   only from search results (S1 to S7). Keep them?
+None.
 
 ## The rows
 
@@ -132,6 +138,7 @@ row is counted in pieces. Tags: the template tag keys (every row also has
 | `hair-wax` | Hair Wax | 髮蠟 | can 罐 | personal-care |  | disabled | S2 |
 | `comb` | Comb | 梳子 | piece-ge 個 | personal-care | tool | disabled | M |
 | `shower-cap` | Shower Cap | 浴帽 | piece-ge 個 | cleansing | tool | disabled | M |
+| `hair-ties` | Hair Ties | 髮圈 | pack 包 of 10 條 | personal-care |  | disabled | owner request (2026-12-21) |
 
 #### Bath and body
 
@@ -144,6 +151,8 @@ row is counted in pieces. Tags: the template tag keys (every row also has
 | `bath-towel` | Bath Towel | 浴巾 | piece-tiao 條 | cleansing | tool | disabled | M, CT |
 | `antiperspirant` | Antiperspirant | 止汗劑 | bottle 瓶 | personal-care |  | disabled | S4 |
 | `hand-cream` | Hand Cream | 護手霜 | piece-tiao 條 | personal-care |  | disabled | CB |
+| `body-lotion` | Body Lotion | 身體乳 | bottle 瓶 | personal-care |  | disabled | owner request (2026-12-21); CB (潤膚乳) |
+| `baby-powder` | Baby Powder | 爽身粉 | bottle 瓶 | personal-care |  | disabled | owner request (2026-12-21) |
 | `insect-repellent` | Insect Repellent | 防蚊液 | bottle 瓶 | personal-care |  | date | CN |
 
 #### Skin and face
@@ -160,6 +169,7 @@ row is counted in pieces. Tags: the template tag keys (every row also has
 | `cotton-pads` | Cotton Pads | 化妝棉 | pack 包 of 100 片 | personal-care |  | disabled | CM |
 | `lip-balm` | Lip Balm | 護唇膏 | piece-zhi-stick 支 | personal-care |  | disabled | CN, CM (潤唇膏) |
 | `acne-patches` | Acne Patches | 痘痘貼 | box 盒 of 24 片 | medical-supplies |  | disabled | CA |
+| `oil-blotting-sheets` | Oil Blotting Sheets | 吸油面紙 | pack 包 of 100 張 | personal-care |  | disabled | owner request (2026-12-21) |
 
 #### Oral care
 
@@ -183,6 +193,7 @@ row is counted in pieces. Tags: the template tag keys (every row also has
 | `razor-blades` | Razor Blades | 刮鬍刀片 | pack 包 of 4 片 | personal-care |  | disabled | C9 |
 | `shaving-foam` | Shaving Foam | 刮鬍泡 | can 罐 | personal-care |  | disabled | S6 |
 | `womens-razor` | Women's Razor | 除毛刀 | piece-zhi-stick 支 | personal-care | tool | disabled | CM (仕女除毛刀) |
+| `eyebrow-razors` | Eyebrow Razors | 修眉刀 | pack 包 of 3 支 | personal-care |  | disabled | owner request (2026-12-21) |
 
 #### Period care
 
@@ -209,4 +220,4 @@ row is counted in pieces. Tags: the template tag keys (every row also has
 | `contact-lens-drops` | Contact Lens Rewetting Drops | 隱形眼鏡潤濕液 | bottle 瓶 | medical-supplies |  | date | CN |
 | `ear-thermometer-covers` | Ear Thermometer Covers | 耳溫槍耳套 | box 盒 of 40 個 | medical-supplies |  | disabled | CA (耳溫槍…耳套) |
 | `cooling-gel-patches` | Cooling Gel Patches | 退熱貼 | box 盒 of 16 片 | medical-supplies |  | disabled | S10 |
-
+| `condoms` | Condoms | 保險套 | box 盒 of 12 個 | medical-supplies |  | date | CC; owner request (2026-12-21) |

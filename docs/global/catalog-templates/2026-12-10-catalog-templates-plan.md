@@ -822,8 +822,10 @@ for the owner's review): 54 new items in `data/template/items/personalCare.ts` (
 and body, skin and face, oral care, shaving, period care, hands and small health supplies).
 Every row is `shopping: 'personal-care'`; no new tag, store or unit; tools are
 `consumable: false`; five sterile or medical rows and 防蚊液 track a date, the cosmetics do
-not. 396 items after it. Open question: `personal-care` links only drugstores. Rows, sources
-and open questions:
+not. After the owner's first review (2026-12-21): `personal-care` items also link
+supermarkets, hypermarkets and warehouse stores (`SHOPPING_STORE_KINDS`, design 6.2); 6 more
+rows (吸油面紙, 修眉刀, 髮圈, 爽身粉, 身體乳, 保險套 with a date); 乳液 is Face Lotion in EN.
+402 items after it. Rows, sources and answers:
 [`2026-12-20-personal-care-batch-sources.md`](2026-12-20-personal-care-batch-sources.md).
 
 **The 義美 batch and the health rule** (PR #643, 2026-12-14). 41 items named after 義美
