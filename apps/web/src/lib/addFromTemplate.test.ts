@@ -242,11 +242,22 @@ describe('planTemplateAdd', () => {
   })
 
   it('links an item to the picked stores of its kind, and to its picked fixed stores', () => {
+    // A food item with a drugstore as its fixed store: food never links a
+    // drugstore by kind, so POYA can only come from the fixed store
+    const crackersAtPoya: TemplateItem = {
+      key: 'crackers-at-poya',
+      names: { en: 'Rice Crackers', tw: '米果' },
+      tagKeys: [],
+      shopping: 'food',
+      fixedVendorKeys: ['poya'],
+      targetUnit: 'package',
+      consumeAmount: 1,
+    }
     const plan = planTemplateAdd(
-      small,
+      { ...small, templateItems: [...items, crackersAtPoya] },
       empty,
       {
-        itemKeys: ['rice', 'toothpaste'],
+        itemKeys: ['rice', 'toothpaste', 'crackers-at-poya'],
         vendorKeys: ['px-mart', 'poya', 'costco'],
         language: 'en',
       },
@@ -257,11 +268,15 @@ describe('planTemplateAdd', () => {
     const byKey = (key: string) => must(plan.items.find((i) => i.key === key))
     // Food: supermarket and warehouse, not the drugstore
     expect(byKey('rice').vendorIds).toEqual([idOf('PX Mart'), idOf('Costco')])
-    // Personal care: the drugstore, and Costco as a fixed store
-    expect(byKey('toothpaste').vendorIds).toEqual([
-      idOf('POYA'),
-      idOf('Costco'),
-    ])
+    // Food with a fixed drugstore: the kind's stores and POYA
+    expect([...byKey('crackers-at-poya').vendorIds].sort()).toEqual(
+      [idOf('PX Mart'), idOf('POYA'), idOf('Costco')].sort(),
+    )
+    // Personal care: the drugstore, the supermarket and the warehouse store
+    // (owner review of #698, 2026-12-21)
+    expect([...byKey('toothpaste').vendorIds].sort()).toEqual(
+      [idOf('PX Mart'), idOf('POYA'), idOf('Costco')].sort(),
+    )
   })
 
   // Owner review of #697 (2026-12-19): drugstores (POYA, COSMED) and
@@ -300,7 +315,7 @@ describe('planTemplateAdd', () => {
   it('keeps the store kinds of every item kind', () => {
     expect(SHOPPING_STORE_KINDS).toEqual({
       food: ['supermarket', 'hypermarket', 'warehouse'],
-      'personal-care': ['drugstore'],
+      'personal-care': ['drugstore', 'supermarket', 'hypermarket', 'warehouse'],
       household: [
         'supermarket',
         'hypermarket',
