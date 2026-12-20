@@ -11,11 +11,11 @@ rows track their date. See *Owner review of 2026-12-21*.
 
 | Part | Count | Where |
 |---|---|---|
-| New template items | 98 (93, then 5 the owner asked for) | the end of `apps/web/src/data/template/items/food.ts` |
+| New template items | 100 (93, then 7 the owner asked for) | the end of `apps/web/src/data/template/items/food.ts` |
 | New tag | Baking Supplies 烘焙材料 (icon `chef-hat`), a child of Food & Dining | `tags.ts`, `tagIcons.ts` |
 | New stores, units, item kinds | none | |
 | Older rows changed | 8 fresh food rows track their date: 牛奶, 雞蛋, 豆腐, 豆干, 豆漿, 優格（無糖）, 仙草茶, 甜粿 | `food.ts` |
-| Template after the batch | 500 items (402 + 98), 38 tags | |
+| Template after the batch | 502 items (402 + 100), 38 tags | |
 
 Rows by area:
 
@@ -28,7 +28,7 @@ Rows by area:
 | Meat and seafood | 14 |
 | Frozen vegetables, fruit and wrappers | 7 |
 | Canned and pickled | 3 |
-| Drinks | 11 |
+| Drinks | 13 |
 | Bread | 2 |
 
 ## Rules used
@@ -140,7 +140,8 @@ does not show products without a browser.
 |---|---|---|
 | 1. Bread and the date | No date | No change: 吐司, 全麥吐司, 貝果, 蔥花麵包, 法國麵包 and 雜糧麵包 stay without a date |
 | 2. The older 紅茶 row | Rename it so it reads apart from the tea bags; the owner also suggested 紅茶（茶包） | `black-tea` is now 紅茶（鋁箔包）, EN Black Tea (Drink Box). The row is counted in packs, one pack a time, so it is the small boxed drink. Taiwan shops call that pack a 鋁箔包 (the 麥香紅茶 kind). The bracket holds only the pack, by name rule 7. A household that added the old 紅茶 by name no longer matches this row; the owner accepted this (one active household) |
-| 2b. The tea rows | 紅茶（茶包） (owner) | 紅茶包 → 紅茶（茶包） (Black Tea (Tea Bags)). For the same form, so all forms of one tea sort together: 綠茶包 → 綠茶（茶包） (Green Tea (Tea Bags)), 烏龍茶葉 → 烏龍茶（茶葉） (Oolong Tea (Loose Leaf)). The bracket holds only the form, by name rule 7 |
+| 2b. The tea rows | 紅茶（茶包） (owner) | 紅茶包 → 紅茶（茶包） (Black Tea (Tea Bags)). For the same form, so all forms of one tea sort together: 綠茶包 → 綠茶（茶包） (Green Tea (Tea Bags)), 烏龍茶葉 → 烏龍茶（茶葉） (Oolong Tea (Loose Leaves)). The bracket holds only the form, by name rule 7 |
+| 2c. Loose tea | Add 紅茶（茶葉） and 綠茶（茶葉）; keep the drink row | 2 new rows, Black Tea (Loose Leaves) and Green Tea (Loose Leaves), with the units, tags and no date of 烏龍茶（茶葉）. The drink row stays as 紅茶（鋁箔包） |
 
 ## The rows
 
@@ -280,7 +281,9 @@ row is counted in pieces or grams. Tags: the template tag keys. Item kind: `food
 | `winter-melon-tea` | Winter Melon Tea | 冬瓜茶 | pack | room-temperature, drinks | disabled | W; S6 |
 | `sour-plum-drink` | Sour Plum Drink | 酸梅湯 | bottle of 946 ml | refrigerated, drinks | date | M, CJ (酸梅汁), W |
 | `green-herb-tea` | Green Herb Tea | 青草茶 | bottle | room-temperature, drinks | disabled | W; S6 |
-| `oolong-tea-leaves` | Oolong Tea (Loose Leaf) | 烏龍茶（茶葉） | pack | room-temperature, drinks | disabled | M (烏龍茶, 茶葉), W (凍頂烏龍茶, 高山烏龍茶); owner request (2026-12-21) |
+| `oolong-tea-leaves` | Oolong Tea (Loose Leaves) | 烏龍茶（茶葉） | pack | room-temperature, drinks | disabled | M (烏龍茶, 茶葉), W (凍頂烏龍茶, 高山烏龍茶); owner request (2026-12-21) |
+| `black-tea-leaves` | Black Tea (Loose Leaves) | 紅茶（茶葉） | pack | room-temperature, drinks | disabled | M (紅茶, 茶葉); owner request (2026-12-21) |
+| `green-tea-leaves` | Green Tea (Loose Leaves) | 綠茶（茶葉） | pack | room-temperature, drinks | disabled | M (綠茶, 茶葉); owner request (2026-12-21) |
 | `green-tea-bags` | Green Tea (Tea Bags) | 綠茶（茶包） | box of 100 pack | room-temperature, drinks | disabled | M (綠茶, 茶包), W (茉香綠茶包); owner request (2026-12-21) |
 | `black-tea-bags` | Black Tea (Tea Bags) | 紅茶（茶包） | box of 50 pack | room-temperature, drinks | disabled | M (紅茶, 茶包), W (阿薩姆紅茶防潮包); owner request (2026-12-21) |
 

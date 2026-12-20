@@ -1,6 +1,6 @@
 // Food other than produce: eggs, tofu, meat, grains, seasonings, drinks,
 // snacks, sweets, bread and prepared food (catalog templates plan PR T1a).
-// The "more food" batch (T1b, 2026-12-21) adds 98 rows at the end; names and
+// The "more food" batch (T1b, 2026-12-21) adds 100 rows at the end; names and
 // sources: docs/global/catalog-templates/2026-12-21-food-batch-sources.md.
 //
 // Any row may be changed or removed
@@ -1928,7 +1928,28 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'oolong-tea-leaves',
-    names: { en: 'Oolong Tea (Loose Leaf)', tw: '烏龍茶（茶葉）' },
+    names: { en: 'Oolong Tea (Loose Leaves)', tw: '烏龍茶（茶葉）' },
+    tagKeys: ['room-temperature', 'drinks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  // Owner review of #699 (2026-12-21): loose black and green tea, like oolong
+  {
+    key: 'black-tea-leaves',
+    names: { en: 'Black Tea (Loose Leaves)', tw: '紅茶（茶葉）' },
+    tagKeys: ['room-temperature', 'drinks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'green-tea-leaves',
+    names: { en: 'Green Tea (Loose Leaves)', tw: '綠茶（茶葉）' },
     tagKeys: ['room-temperature', 'drinks'],
     shopping: 'food',
     packageUnit: 'pack',
