@@ -310,9 +310,18 @@ describe('template v2 content rules (T1a.4)', () => {
 
   // The food batch of 2026-12-21: only fresh dairy, eggs, wrappers, yeast
   // and a fresh drink track a printed date. Frozen meat, dry goods and
-  // seasonings do not. No warning days (owner answers Q35 and Q63).
-  it('tracks the date of the perishable rows of the food batch only', () => {
+  // seasonings do not. No warning days (owner answers Q35 and Q63). Owner
+  // review of #699: the older fresh food rows track their date too.
+  it('tracks the date of fresh food rows only', () => {
     const tracked = [
+      'milk',
+      'eggs',
+      'tofu',
+      'dried-tofu',
+      'soy-milk',
+      'plain-yogurt',
+      'herbal-jelly-tea',
+      'sweet-rice-cake',
       'yeast',
       'butter',
       'whipping-cream',
@@ -334,7 +343,14 @@ describe('template v2 content rules (T1a.4)', () => {
       expect(item?.expirationMode, key).toBe('date')
       expect(item?.expirationThreshold, key).toBeUndefined()
     }
-    for (const key of ['ground-pork', 'peeled-shrimp', 'soy-sauce', 'pasta']) {
+    for (const key of [
+      'ground-pork',
+      'peeled-shrimp',
+      'chicken-breast',
+      'soy-sauce',
+      'pasta',
+      'uht-milk',
+    ]) {
       const item = templateItems.find((row) => row.key === key)
       expect(item, key).toBeDefined()
       expect(item?.expirationMode ?? 'disabled', key).toBe('disabled')

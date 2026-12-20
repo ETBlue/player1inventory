@@ -37,6 +37,8 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 10,
     targetUnit: 'measurement',
     consumeAmount: 2,
+    // Owner review of #699 (2026-12-21): a fresh food tracks its date
+    expirationMode: 'date',
   },
   {
     key: 'milk',
@@ -48,6 +50,8 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 936,
     targetUnit: 'measurement',
     consumeAmount: 250,
+    // Owner review of #699 (2026-12-21): a fresh food tracks its date
+    expirationMode: 'date',
   },
   {
     key: 'chicken-breast',
@@ -79,6 +83,8 @@ export const foodItems: TemplateItem[] = [
     packageUnit: 'box',
     targetUnit: 'package',
     consumeAmount: 1,
+    // Owner review of #699 (2026-12-21): a fresh food tracks its date
+    expirationMode: 'date',
   },
   {
     key: 'instant-noodles',
@@ -156,6 +162,8 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 2000,
     targetUnit: 'measurement',
     consumeAmount: 200,
+    // Owner review of #699 (2026-12-21): a fresh food tracks its date
+    expirationMode: 'date',
   },
   {
     key: 'chicken-thigh',
@@ -336,6 +344,8 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 946,
     targetUnit: 'measurement',
     consumeAmount: 200,
+    // Owner review of #699 (2026-12-21): a fresh food tracks its date
+    expirationMode: 'date',
   },
   {
     key: 'sports-drink',
@@ -670,6 +680,8 @@ export const foodItems: TemplateItem[] = [
     packageUnit: 'pack',
     targetUnit: 'package',
     consumeAmount: 0.25,
+    // Owner review of #699 (2026-12-21): a fresh food tracks its date
+    expirationMode: 'date',
   },
   {
     key: 'steamed-buns',
@@ -768,6 +780,8 @@ export const foodItems: TemplateItem[] = [
     amountPerPackage: 400,
     targetUnit: 'measurement',
     consumeAmount: 100,
+    // Owner review of #699 (2026-12-21): a fresh food tracks its date
+    expirationMode: 'date',
   },
   {
     key: 'unsweetened-green-tea',
@@ -788,6 +802,8 @@ export const foodItems: TemplateItem[] = [
     packageUnit: 'pack',
     targetUnit: 'package',
     consumeAmount: 1,
+    // Owner review of #699 (2026-12-21): a fresh food tracks its date
+    expirationMode: 'date',
   },
   {
     key: 'mackerel',
