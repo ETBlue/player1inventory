@@ -3,30 +3,33 @@
 Date: 2026-12-21. Branch: `feature/templates-t1b-food`. Design:
 [catalog templates design](2026-12-10-catalog-templates-design.md), sections 6.1 to 6.4
 and 6.3.1. Plan: [catalog templates plan](2026-12-10-catalog-templates-plan.md), PR T1b.
-PR #699. Status: 🚧 waiting for the owner's review (Q28).
+PR #699. Status: 🚧 waiting for the owner's review (Q28). Changed after the owner's first
+review (2026-12-21): a Baking Supplies tag, 5 more rows, 香菇（乾）, and the older fresh food
+rows track their date. See *Owner review of 2026-12-21*.
 
 ## What the batch adds
 
 | Part | Count | Where |
 |---|---|---|
-| New template items | 93 | the end of `apps/web/src/data/template/items/food.ts` |
-| New tags, stores, units, item kinds | none | |
-| Older rows changed | none | |
-| Template after the batch | 495 items (402 + 93), 37 tags | |
+| New template items | 98 (93, then 5 the owner asked for) | the end of `apps/web/src/data/template/items/food.ts` |
+| New tag | Baking Supplies 烘焙材料 (icon `chef-hat`), a child of Food & Dining | `tags.ts`, `tagIcons.ts` |
+| New stores, units, item kinds | none | |
+| Older rows changed | 8 fresh food rows track their date: 牛奶, 雞蛋, 豆腐, 豆干, 豆漿, 優格（無糖）, 仙草茶, 甜粿 | `food.ts` |
+| Template after the batch | 500 items (402 + 98), 38 tags | |
 
 Rows by area:
 
 | Area | Rows |
 |---|---|
 | Seasonings and sauces | 25 |
-| Baking and cooking powders | 10 |
+| Baking supplies | 10 |
 | Noodles, grains and dry goods | 18 |
 | Eggs, tofu and dairy | 8 |
 | Meat and seafood | 14 |
-| Frozen vegetables and wrappers | 6 |
+| Frozen vegetables, fruit and wrappers | 7 |
 | Canned and pickled | 3 |
-| Drinks | 8 |
-| Bread | 1 |
+| Drinks | 11 |
+| Bread | 2 |
 
 ## Rules used
 
@@ -44,7 +47,7 @@ batch:
   Guidelines › Item names*). Each TW name is the generic word in a Taiwan shop's product
   names or in 萌典, with no brand. Items with their own name keep it: 中筋麵粉, 高筋麵粉 and
   低筋麵粉 (three different flours), 黑麻油, 豬梅花, 鮪魚罐頭, 希臘優格. No row needs
-  brackets. No row is a general category, so no row has a description. 鮪魚罐頭 is one of
+  brackets but 香菇（乾） and 藍莓（冷凍） (owner, 2026-12-21: how it is kept). No row is a general category, so no row has a description. 鮪魚罐頭 is one of
   the examples in the description of the older general entry 罐頭.
 - **Healthier eating** (design 6.3.1 rule 2). Seasonings and toppings are eaten in small
   amounts (美乃滋, 烤肉醬, 黑糖, 蜂蜜). 冬瓜茶, 酸梅湯 and 青草茶 are Taiwanese traditional
@@ -52,8 +55,9 @@ batch:
   sweet mixes (鬆餅粉, 可可粉), 湯圓. See *Open questions*.
 - **Item kind.** Every row is `shopping: 'food'` (supermarkets, hypermarkets, warehouse
   stores), except 法國麵包: `bread` (bakeries, supermarkets), like 吐司.
-- **Tags** follow the older food rows. Seasonings, starches, yeast and baking powder:
-  Seasonings. Flours, noodles, rice, seeds, wrappers, 蘿蔔糕 and 餛飩: Grains. Eggs, tofu and
+- **Tags** follow the older food rows. Flours, starches, yeast and baking powder: Baking
+  Supplies (owner, 2026-12-21); butter and cream: Produce and Baking Supplies. Seasonings:
+  Seasonings. Noodles, rice, seeds, wrappers, 蘿蔔糕 and 餛飩: Grains. Eggs, tofu and
   dairy: Produce (like 雞蛋 and 優格（無糖）). Meat and seafood, dried shrimp and fish:
   Meat (like 鯖魚). Each row also has one preservation tag.
 - **Units.** A seasoning is counted by the package (`consumeAmount` 0.1, like 米醋). Flour,
@@ -63,7 +67,7 @@ batch:
   page.
 - **Expiry.** Only where a printed date matters: fresh dairy, eggs, fresh tofu skin, fresh
   wrappers, 蘿蔔糕, 酸梅湯 (a fresh drink) and yeast. 15 rows. Every other row is
-  `disabled`. No row sets `expirationThreshold` (Q35, Q63). See *Expiry check*.
+  `disabled`. Since the owner's review, 8 older fresh food rows track their date too. No row sets `expirationThreshold` (Q35, Q63). See *Expiry check*.
 
 ## Sources
 
@@ -116,30 +120,28 @@ does not show products without a browser.
 | Seasonings, flours, dry goods, canned food, coffee, bottled drinks | yes | they keep long, or only get weaker | leave off | none |
 | 蛤蜊 | no (sold live) | bought fresh, eaten the same day | off | none |
 
+## Owner review of 2026-12-21
+
+| Question | Answer | What was done |
+|---|---|---|
+| 1. 奶油: one row or two | One row | No change |
+| 2. Older fresh rows with no date | Yes, they track a date | 牛奶, 雞蛋, 豆腐, 豆干, 豆漿, 優格（無糖）, and by the same rule 仙草茶 (a cold fresh drink) and 甜粿 (kept cold) now have `expirationMode: 'date'`. Checked and left off: 草莓果醬 (keeps long once opened), 黑豆奶, 糙米奶, 保久乳 and the other long-life drinks, frozen rows, 酸菜, the bread rows (see the new question), the produce rows (no printed date) |
+| 3. Frozen meat and seafood with no date | OK | No change |
+| 4. 乾香菇, 水餃皮 | 香菇（乾）; keep 水餃皮 | 乾香菇 → 香菇（乾）, EN Shiitake (Dried) |
+| 5. 美乃滋 | Keep | No change |
+| 6. A baking tag | Yes | New tag Baking Supplies 烘焙材料, child of Food & Dining, icon `chef-hat` (added to the icon list). Moved into it: 中筋麵粉, 高筋麵粉, 低筋麵粉 (from Grains), 太白粉, 地瓜粉, 玉米粉, 酵母粉, 泡打粉 (from Seasonings). 奶油 and 鮮奶油 keep Produce and also get Baking Supplies |
+| 7. Left-out rows | Add tea leaves, 雜糧麵包, frozen 藍莓 | 5 rows: 烏龍茶葉, 綠茶包, 紅茶包 (one thing each: loose oolong is how oolong is usually bought; green and black tea are usually bought as bags, W), 雜糧麵包 (bread kind; no shop page found), 藍莓（冷凍） (the bracket rule: frozen is how it is kept; a fresh 藍莓 row can sit next to it later) |
+| 8. Search-only wrapper rows | Keep | No change |
+| 9. 地瓜粉 | Use the common product name | Kept TW 地瓜粉 and EN Sweet Potato Starch. Taiwan packs print 地瓜粉 (W). In English, export packs print "Sweet Potato Starch" (Yi Feng, Imperial Taste) or "Sweet Potato Flour"; one shop notes a pack that prints "Tapioca Starch" for the same product (search: https://en.umall.com.au/products/yi-feng-sweet-potato-starch-400g, https://www.desertcart.tw/products/709398569-sweet-potato-starch-14oz.md). Sweet Potato Starch is the most common |
+
 ## Open questions for the owner
 
-1. **Butter.** One row 奶油, or two rows 奶油（有鹽） and 奶油（無鹽）? Shops sell both (W:
-   安佳有鹽奶油; CR: 無鹽奶油).
-2. **Older food rows with no expiry setting.** 牛奶, 雞蛋, 豆腐, 豆干, 豆漿, 優格（無糖）,
-   仙草茶 and the older frozen meat rows have no `expirationMode`, so they track no date.
-   Should the fresh ones (milk, eggs, tofu, yogurt, soy milk) track a date like this batch?
-3. **Frozen meat and seafood.** This batch tracks no date on them, like the older frozen
-   meat rows. OK?
-4. **乾香菇 and 水餃皮.** The bracket rule puts "how it is kept" in brackets (烏龍麵（冷凍）),
-   but people say 乾香菇 and buy it as its own product, so the row is 乾香菇. The search
-   source writes 餃子皮; the row is 水餃皮, the everyday word, next to the older 水餃 row.
-   Keep both names?
-5. **美乃滋.** Costco writes 美奶滋; 萬家福 and most products write 美乃滋. The row is 美乃滋.
-6. **A Baking tag?** Flours are under Grains; starches, yeast and baking powder under
-   Seasonings. Add a Baking Supplies 烘焙材料 tag instead?
-7. **Left out.** Add any of these? Processed meat: 貢丸, 香腸, 培根, 火腿 (health rule 2);
-   湯圓 (a traditional sweet); 米漿 (W lists only 糙米漿, close to the older 糙米奶 row);
-   tea leaves such as 烏龍茶 (the name is also a bottled drink); 脆瓜 (next to 花瓜);
-   雜糧麵包 (no source found); frozen 藍莓 (fruit, a produce row).
-8. **Search-only rows.** 水餃皮, 餛飩皮 and 潤餅皮 come only from search results (S1, S2;
-   潤餅 is in 萌典). Keep them?
-9. **地瓜粉.** Most 地瓜粉 sold in Taiwan is tapioca starch (W: 日正寶島地瓜粉 (木薯粉)).
-   The row keeps the word people use; the EN name is Sweet Potato Starch. OK?
+1. **Bread and the date.** 吐司, 全麥吐司, 貝果, 蔥花麵包, 法國麵包 and 雜糧麵包 track no
+   date. Packaged supermarket bread prints a date and goes bad in days; bakery bread often
+   has no printed date. Track a date on the bread rows?
+2. **The older 紅茶 row.** `black-tea` (紅茶, Black Tea) is counted as one pack, like a
+   boxed drink. With 紅茶包 now a separate row, keep 紅茶 as the drink, or rename it to say
+   so?
 
 ## The rows
 
@@ -177,20 +179,20 @@ row is counted in pieces or grams. Tags: the template tag keys. Item kind: `food
 | `white-vinegar` | White Vinegar | 白醋 | bottle | room-temperature, seasonings | disabled | M, W |
 | `fermented-black-beans` | Fermented Black Beans | 豆豉 | pack | room-temperature, seasonings | disabled | M, W |
 
-#### Baking and cooking powders
+#### Baking supplies
 
 | Key | EN | TW | Unit | Tags | Expiry | Sources |
 |---|---|---|---|---|---|---|
-| `all-purpose-flour` | All-Purpose Flour | 中筋麵粉 | pack of 1000 g | room-temperature, grains | disabled | M, CB, W |
-| `bread-flour` | Bread Flour | 高筋麵粉 | pack of 1000 g | room-temperature, grains | disabled | M, CB, W |
-| `cake-flour` | Cake Flour | 低筋麵粉 | pack of 1000 g | room-temperature, grains | disabled | M, W |
-| `potato-starch` | Potato Starch | 太白粉 | pack | room-temperature, seasonings | disabled | M, W |
-| `sweet-potato-starch` | Sweet Potato Starch | 地瓜粉 | pack | room-temperature, seasonings | disabled | W |
-| `cornstarch` | Cornstarch | 玉米粉 | pack | room-temperature, seasonings | disabled | W |
-| `yeast` | Yeast | 酵母粉 | pack | room-temperature, seasonings | date | M (酵母), W |
-| `baking-powder` | Baking Powder | 泡打粉 | can | room-temperature, seasonings | disabled | W |
-| `butter` | Butter | 奶油 | box | refrigerated, produce | date | M, CR (無鹽奶油), W |
-| `whipping-cream` | Whipping Cream | 鮮奶油 | box | refrigerated, produce | date | M, W |
+| `all-purpose-flour` | All-Purpose Flour | 中筋麵粉 | pack of 1000 g | room-temperature, baking-supplies | disabled | M, CB, W |
+| `bread-flour` | Bread Flour | 高筋麵粉 | pack of 1000 g | room-temperature, baking-supplies | disabled | M, CB, W |
+| `cake-flour` | Cake Flour | 低筋麵粉 | pack of 1000 g | room-temperature, baking-supplies | disabled | M, W |
+| `potato-starch` | Potato Starch | 太白粉 | pack | room-temperature, baking-supplies | disabled | M, W |
+| `sweet-potato-starch` | Sweet Potato Starch | 地瓜粉 | pack | room-temperature, baking-supplies | disabled | W; search: Yi Feng and Imperial Taste packs print Sweet Potato Starch |
+| `cornstarch` | Cornstarch | 玉米粉 | pack | room-temperature, baking-supplies | disabled | W |
+| `yeast` | Yeast | 酵母粉 | pack | room-temperature, baking-supplies | date | M (酵母), W |
+| `baking-powder` | Baking Powder | 泡打粉 | can | room-temperature, baking-supplies | disabled | W |
+| `butter` | Butter | 奶油 | box | refrigerated, produce, baking-supplies | date | M, CR (無鹽奶油), W |
+| `whipping-cream` | Whipping Cream | 鮮奶油 | box | refrigerated, produce, baking-supplies | date | M, W |
 
 #### Noodles, grains and dry goods
 
@@ -206,7 +208,7 @@ row is counted in pieces or grams. Tags: the template tag keys. Item kind: `food
 | `millet` | Millet | 小米 | pack of 600 g | room-temperature, grains | disabled | M, W |
 | `quinoa` | Quinoa | 藜麥 | pack of 500 g | room-temperature, grains | disabled | CN |
 | `lotus-seeds` | Lotus Seeds | 蓮子 | pack | room-temperature, grains | disabled | M, W |
-| `dried-shiitake` | Dried Shiitake | 乾香菇 | pack | room-temperature, mushrooms | disabled | M (香菇), W (高山香菇) |
+| `dried-shiitake` | Shiitake (Dried) | 香菇（乾） | pack | room-temperature, mushrooms | disabled | M (香菇), W (高山香菇) |
 | `white-fungus` | White Fungus | 白木耳 | pack | room-temperature, mushrooms | disabled | M, W |
 | `dried-shrimp` | Dried Shrimp | 蝦米 | pack | room-temperature, meat | disabled | M |
 | `dried-anchovies` | Dried Anchovies | 小魚乾 | pack | room-temperature, meat | disabled | W (two rows only) |
@@ -247,12 +249,13 @@ row is counted in pieces or grams. Tags: the template tag keys. Item kind: `food
 | `fish-balls` | Fish Balls | 魚丸 | pack of 20 piece-ke | frozen, prepared | disabled | M, W |
 | `wontons` | Wontons | 餛飩 | pack of 20 piece-ge | frozen, grains | disabled | M, CF (鮮蝦雲吞), W |
 
-#### Frozen vegetables and wrappers
+#### Frozen vegetables, fruit and wrappers
 
 | Key | EN | TW | Unit | Tags | Expiry | Sources |
 |---|---|---|---|---|---|---|
 | `mixed-vegetables` | Mixed Vegetables | 三色豆 | pack of 500 g | frozen, vegetables | disabled | W (三色混蔬), S3, CV (冷凍蔬菜) |
 | `corn-kernels` | Corn Kernels | 玉米粒 | pack of 500 g | frozen, vegetables | disabled | W |
+| `frozen-blueberries` | Blueberries (Frozen) | 藍莓（冷凍） | pack of 500 g | frozen, fruits | disabled | W (冷凍藍莓); owner request (2026-12-21) |
 | `dumpling-wrappers` | Dumpling Wrappers | 水餃皮 | pack | refrigerated, grains | date | S1 (餃子皮) |
 | `wonton-wrappers` | Wonton Wrappers | 餛飩皮 | pack | refrigerated, grains | date | S1 |
 | `spring-roll-wrappers` | Spring Roll Wrappers | 潤餅皮 | pack | refrigerated, grains | date | M (潤餅), S2 |
@@ -278,9 +281,14 @@ row is counted in pieces or grams. Tags: the template tag keys. Item kind: `food
 | `winter-melon-tea` | Winter Melon Tea | 冬瓜茶 | pack | room-temperature, drinks | disabled | W; S6 |
 | `sour-plum-drink` | Sour Plum Drink | 酸梅湯 | bottle of 946 ml | refrigerated, drinks | date | M, CJ (酸梅汁), W |
 | `green-herb-tea` | Green Herb Tea | 青草茶 | bottle | room-temperature, drinks | disabled | W; S6 |
+| `oolong-tea-leaves` | Oolong Tea Leaves | 烏龍茶葉 | pack | room-temperature, drinks | disabled | M (烏龍茶, 茶葉), W (凍頂烏龍茶, 高山烏龍茶); owner request (2026-12-21) |
+| `green-tea-bags` | Green Tea Bags | 綠茶包 | box of 100 pack | room-temperature, drinks | disabled | M (綠茶, 茶包), W (茉香綠茶包); owner request (2026-12-21) |
+| `black-tea-bags` | Black Tea Bags | 紅茶包 | box of 50 pack | room-temperature, drinks | disabled | M (紅茶, 茶包), W (阿薩姆紅茶防潮包); owner request (2026-12-21) |
 
 #### Bread
 
 | Key | EN | TW | Unit | Tags | Expiry | Sources |
 |---|---|---|---|---|---|---|
 | `baguette` | Baguette | 法國麵包 | piece-tiao | room-temperature, bakery | disabled | W |
+| `multigrain-bread` | Multigrain Bread | 雜糧麵包 | piece-ge | room-temperature, bakery | disabled | owner request (2026-12-21); M (雜糧, 麵包); no shop page found |
+
