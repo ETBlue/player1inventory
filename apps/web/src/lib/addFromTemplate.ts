@@ -79,7 +79,9 @@ import { templateMatchKey } from './templateMatch'
 export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
   {
     food: ['supermarket', 'hypermarket', 'warehouse'],
-    'personal-care': ['drugstore'],
+    // Supermarkets, hypermarkets and warehouse stores: owner review of #698
+    // (2026-12-21)
+    'personal-care': ['drugstore', 'supermarket', 'hypermarket', 'warehouse'],
     // Drugstores and warehouse stores: owner review of #697 (2026-12-19)
     household: [
       'supermarket',

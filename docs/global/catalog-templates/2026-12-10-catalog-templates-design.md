@@ -338,7 +338,7 @@ The kind-to-store rule of "Pick your stores" (owner answer 9):
 | `shopping` | Linked to the chosen stores of kind |
 |---|---|
 | `food` | `supermarket`, `hypermarket`, `warehouse` |
-| `personal-care` | `drugstore` |
+| `personal-care` | `drugstore`, `supermarket`, `hypermarket`, `warehouse` (the last three: owner review of PR #698, 2026-12-21) |
 | `household` | `supermarket`, `hypermarket`, `home-goods`, `drugstore`, `warehouse` (the last two: owner review of PR #697, 2026-12-19) |
 | `ready-meal` | `convenience` |
 | `bread` | `bakery`, `supermarket` |
