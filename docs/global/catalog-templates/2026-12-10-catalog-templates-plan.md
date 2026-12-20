@@ -834,7 +834,7 @@ sauces, baking and cooking powders, noodles and dry goods, eggs, tofu and dairy,
 seafood, frozen vegetables and wrappers, canned food, drinks, bread). No new store, unit or
 item kind; 15 perishable rows track a date. After the owner's first review (2026-12-21): a
 Baking Supplies 烘焙材料 tag (flours, starches, yeast, baking powder; butter and cream too),
-5 more rows (烏龍茶葉, 綠茶包, 紅茶包, 雜糧麵包, 藍莓（冷凍）), 乾香菇 is 香菇（乾）, and 8 older
+5 more rows (烏龍茶（茶葉）, 綠茶（茶包）, 紅茶（茶包）, 雜糧麵包, 藍莓（冷凍）), 乾香菇 is 香菇（乾）, and 8 older
 fresh food rows (牛奶, 雞蛋, 豆腐, 豆干, 豆漿, 優格（無糖）, 仙草茶, 甜粿) track their date.
 500 items and 38 tags after it. Rows, sources and open questions:
 [`2026-12-21-food-batch-sources.md`](2026-12-21-food-batch-sources.md).

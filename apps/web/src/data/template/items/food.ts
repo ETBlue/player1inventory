@@ -417,7 +417,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'black-tea',
-    // Owner review of #699 (2026-12-21): the boxed drink, apart from 紅茶包
+    // Owner review of #699 (2026-12-21): the boxed drink, apart from 紅茶（茶包）
     names: { en: 'Black Tea (Drink Box)', tw: '紅茶（鋁箔包）' },
     tagKeys: ['room-temperature', 'drinks'],
     shopping: 'food',
@@ -1928,7 +1928,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'oolong-tea-leaves',
-    names: { en: 'Oolong Tea Leaves', tw: '烏龍茶葉' },
+    names: { en: 'Oolong Tea (Loose Leaf)', tw: '烏龍茶（茶葉）' },
     tagKeys: ['room-temperature', 'drinks'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -1938,7 +1938,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'green-tea-bags',
-    names: { en: 'Green Tea Bags', tw: '綠茶包' },
+    names: { en: 'Green Tea (Tea Bags)', tw: '綠茶（茶包）' },
     tagKeys: ['room-temperature', 'drinks'],
     shopping: 'food',
     packageUnit: 'box',
@@ -1950,7 +1950,7 @@ export const foodItems: TemplateItem[] = [
   },
   {
     key: 'black-tea-bags',
-    names: { en: 'Black Tea Bags', tw: '紅茶包' },
+    names: { en: 'Black Tea (Tea Bags)', tw: '紅茶（茶包）' },
     tagKeys: ['room-temperature', 'drinks'],
     shopping: 'food',
     packageUnit: 'box',
