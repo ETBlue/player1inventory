@@ -48,6 +48,20 @@ const worship = planTemplateAdd(
   makeId,
 )
 
+// Pet goods and a household item, with a supermarket, a drugstore, a
+// home-goods store and Costco picked: pet goods skip the drugstore and the
+// home-goods store (baby, kids and pets batch, 2026-12-21)
+const pets = planTemplateAdd(
+  template,
+  noStores,
+  {
+    itemKeys: ['cat-litter-tofu', 'dish-soap'],
+    vendorKeys: ['px-mart', 'poya', 'ikea', 'costco'],
+    language: 'en',
+  },
+  makeId,
+)
+
 const meta: Meta<typeof TemplatePreview> = {
   title: 'Components/Template/TemplatePreview',
   component: TemplatePreview,
@@ -88,4 +102,9 @@ export const AddFailed: Story = { args: { error: true } }
 /** Worship goods: supermarkets, hypermarkets and 小北百貨, not drugstores */
 export const WorshipGoods: Story = {
   args: { plan: worship, household: noStores, stockLocationName: undefined },
+}
+
+/** Pet goods: supermarkets, hypermarkets and warehouse stores only */
+export const PetSupplies: Story = {
+  args: { plan: pets, household: noStores, stockLocationName: undefined },
 }

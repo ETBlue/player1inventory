@@ -2,6 +2,8 @@
 // snacks, sweets, bread and prepared food (catalog templates plan PR T1a).
 // The "more food" batch (T1b, 2026-12-21) adds 100 rows at the end; names and
 // sources: docs/global/catalog-templates/2026-12-21-food-batch-sources.md.
+// The snacks part of the baby, kids and pets batch (T1b, 2026-12-21) adds 10
+// rows after them: docs/global/catalog-templates/2026-12-21-baby-pets-snacks-batch-sources.md.
 //
 // Any row may be changed or removed
 // (catalog templates design 6.3, the content guideline). The one-time name fill
@@ -2001,5 +2003,111 @@ export const foodItems: TemplateItem[] = [
     targetUnit: 'package',
     consumeAmount: 1,
     expirationMode: 'disabled',
+  },
+  // Snacks batch (T1b, 2026-12-21; owner: "focus on nuts or more
+  // natural/healthy items"): dried fruit with no added sugar as a rule,
+  // nuts and seeds, and a plain yoghurt drink. Names and sources:
+  // docs/global/catalog-templates/2026-12-21-baby-pets-snacks-batch-sources.md
+  {
+    key: 'dried-mango',
+    names: { en: 'Dried Mango', tw: '芒果乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-pineapple',
+    names: { en: 'Dried Pineapple', tw: '鳳梨乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-figs',
+    names: { en: 'Dried Figs', tw: '無花果乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dates',
+    names: { en: 'Dates', tw: '椰棗' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-longan',
+    names: { en: 'Dried Longan', tw: '龍眼乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-persimmons',
+    names: { en: 'Dried Persimmons', tw: '柿餅' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-sweet-potato',
+    names: { en: 'Dried Sweet Potato', tw: '地瓜乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'roasted-chestnuts',
+    names: { en: 'Roasted Chestnuts', tw: '甘栗仁' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'pine-nuts',
+    names: { en: 'Pine Nuts', tw: '松子' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'drinkable-yogurt-plain',
+    names: { en: 'Drinkable Yogurt (Plain)', tw: '優酪乳（無糖）' },
+    tagKeys: ['refrigerated', 'drinks'],
+    shopping: 'food',
+    packageUnit: 'bottle',
+    measurementUnit: 'ml',
+    amountPerPackage: 900,
+    targetUnit: 'measurement',
+    consumeAmount: 200,
+    expirationMode: 'date',
   },
 ]

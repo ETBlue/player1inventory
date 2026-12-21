@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 38 tags, 502 items and 49 stores', () => {
+  it('has 2 tag types, 40 tags, 544 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
-    expect(templateTags).toHaveLength(38)
-    expect(templateItems).toHaveLength(502)
+    expect(templateTags).toHaveLength(40)
+    expect(templateItems).toHaveLength(544)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -337,6 +337,20 @@ describe('template v2 content rules (T1a.4)', () => {
       'spring-roll-wrappers',
       'turnip-cake',
       'sour-plum-drink',
+      // The baby, kids and pets batch (2026-12-21): baby food, a plain
+      // yoghurt drink, and pet food and treats
+      'growing-up-milk',
+      'rice-cereal',
+      'fruit-puree',
+      'baby-rice-crackers',
+      'drinkable-yogurt-plain',
+      'dry-dog-food',
+      'dry-cat-food',
+      'canned-dog-food',
+      'canned-cat-food',
+      'cat-food-pouches',
+      'lickable-cat-treats',
+      'dental-chews',
     ]
     for (const key of tracked) {
       const item = templateItems.find((row) => row.key === key)
@@ -350,6 +364,9 @@ describe('template v2 content rules (T1a.4)', () => {
       'soy-sauce',
       'pasta',
       'uht-milk',
+      'dried-mango',
+      'cat-litter-tofu',
+      'diaper-pants',
     ]) {
       const item = templateItems.find((row) => row.key === key)
       expect(item, key).toBeDefined()
@@ -393,6 +410,70 @@ describe('template v2 content rules (T1a.4)', () => {
       ['incense-sticks', ['showba']],
       ['joss-paper', ['showba']],
     ])
+  })
+
+  // The baby, kids and pets batch (2026-12-21): pet goods have their own
+  // item kind and a Pet Supplies tag, and the two always go together, so a
+  // pet row is never offered to drugstores or home-goods stores
+  it('gives every pet row the pet kind and the Pet Supplies tag', () => {
+    const byKind = templateItems
+      .filter((item) => item.shopping === 'pet')
+      .map((item) => item.key)
+    const byTag = templateItems
+      .filter((item) => item.tagKeys.includes('pet-supplies'))
+      .map((item) => item.key)
+    expect(byKind).toEqual(byTag)
+    expect(byKind).toHaveLength(20)
+    for (const key of ['pet-food', 'pet-toilet', 'cat-litter-tofu']) {
+      expect(byKind, key).toContain(key)
+    }
+    const tag = templateTags.find((row) => row.key === 'pet-supplies')
+    expect(tag?.parentKey).toBeUndefined()
+    expect(tag?.names).toEqual({ en: 'Pet Supplies', tw: '寵物用品' })
+  })
+
+  // The baby, kids and pets batch (2026-12-21): a top-level Baby & Kids tag
+  // on the new baby rows and on the older baby and kids rows
+  it('puts the baby and kids rows under Baby & Kids', () => {
+    const baby = templateItems
+      .filter((item) => item.tagKeys.includes('baby-and-kids'))
+      .map((item) => item.key)
+    expect(baby).toHaveLength(25)
+    for (const key of [
+      'infant-formula',
+      'diapers',
+      'kids-toothpaste',
+      'diaper-pants',
+      'rice-cereal',
+    ]) {
+      expect(baby, key).toContain(key)
+    }
+    const tag = templateTags.find((row) => row.key === 'baby-and-kids')
+    expect(tag?.parentKey).toBeUndefined()
+    expect(tag?.names).toEqual({ en: 'Baby & Kids', tw: '嬰幼兒用品' })
+  })
+
+  // Owner (2026-12-21): snacks are nuts and natural or healthy items
+  // (design 6.3.1 rule 2). These were left out on purpose: fried, salted
+  // or sugary snacks, and processed meat.
+  it('leaves out sugary, salted and fried snacks', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of [
+      '洋芋片',
+      '爆米花',
+      '蔓越莓乾',
+      '藍莓乾',
+      '香蕉乾',
+      '葵瓜子',
+      '牛肉乾',
+      '蜜餞',
+      '杏仁小魚',
+    ]) {
+      expect(tw.has(name), name).toBe(false)
+    }
+    for (const name of ['芒果乾', '無花果乾', '甘栗仁', '松子']) {
+      expect(tw.has(name), name).toBe(true)
+    }
   })
 
   // Owner decision 2026-12-19 (design 6.3.1): a general entry of an

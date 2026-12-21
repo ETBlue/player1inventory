@@ -299,7 +299,7 @@ export const personalCareItems: TemplateItem[] = [
   {
     key: 'baby-shampoo-body-wash',
     names: { en: 'Baby Head-to-Toe Wash', tw: '嬰兒洗髮沐浴精' },
-    tagKeys: ['room-temperature', 'cleansing'],
+    tagKeys: ['room-temperature', 'cleansing', 'baby-and-kids'],
     shopping: 'personal-care',
     packageUnit: 'bottle',
     targetUnit: 'package',
@@ -514,7 +514,7 @@ export const personalCareItems: TemplateItem[] = [
   {
     key: 'kids-toothbrush',
     names: { en: "Kids' Toothbrush", tw: '兒童牙刷' },
-    tagKeys: ['room-temperature', 'oral-health'],
+    tagKeys: ['room-temperature', 'oral-health', 'baby-and-kids'],
     shopping: 'personal-care',
     packageUnit: 'piece-zhi-stick',
     targetUnit: 'package',
@@ -536,7 +536,7 @@ export const personalCareItems: TemplateItem[] = [
   {
     key: 'kids-toothpaste',
     names: { en: "Kids' Toothpaste", tw: '兒童牙膏' },
-    tagKeys: ['room-temperature', 'oral-health'],
+    tagKeys: ['room-temperature', 'oral-health', 'baby-and-kids'],
     shopping: 'personal-care',
     packageUnit: 'piece-tiao',
     targetUnit: 'package',
