@@ -3,7 +3,7 @@
 Date: 2026-12-21. Branch: `feature/templates-t1b-baby-pets-snacks`. Design:
 [catalog templates design](2026-12-10-catalog-templates-design.md), sections 6.2, 6.3.1 and
 6.6.1. Plan: [catalog templates plan](2026-12-10-catalog-templates-plan.md), PR T1b.
-Status: 🚧 waiting for the owner's review (Q28).
+PR #700. Status: 🚧 waiting for the owner's review (Q28).
 
 The owner picked the three areas on 2026-12-21: baby and kids, pet supplies, and snacks
 ("for snacks, focus on nuts or more natural/healthy items").
