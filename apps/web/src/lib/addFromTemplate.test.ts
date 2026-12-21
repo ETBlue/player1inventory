@@ -327,6 +327,7 @@ describe('planTemplateAdd', () => {
       bread: ['bakery', 'supermarket'],
       outdoor: ['sports-outdoor', 'home-goods', 'hypermarket'],
       worship: ['supermarket', 'hypermarket'],
+      pet: ['supermarket', 'hypermarket', 'warehouse'],
     })
   })
 

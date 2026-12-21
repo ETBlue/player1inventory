@@ -69,7 +69,8 @@ export interface TemplateVendor {
  * warehouse; `ready-meal` →
  * convenience; `bread` → bakery, supermarket; `outdoor` (camping and
  * emergency gear) → sports-outdoor, home-goods, hypermarket; `worship` (線香,
- * 金紙) → supermarket, hypermarket.
+ * 金紙) → supermarket, hypermarket; `pet` (pet food, litter, pads) →
+ * supermarket, hypermarket, warehouse.
  */
 export type ShoppingKind =
   | 'food'
@@ -80,6 +81,8 @@ export type ShoppingKind =
   | 'outdoor'
   /** 線香, 金紙 (owner review of #697, 2026-12-19) */
   | 'worship'
+  /** Pet food and pet care goods (baby, kids and pets batch, 2026-12-21) */
+  | 'pet'
 
 /**
  * One nutrient amount on an item (design 10.3.5): the raw amount AS SOLD and

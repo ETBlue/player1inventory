@@ -97,6 +97,10 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
     // Most home-goods stores (IKEA, NITORI, MUJI) and drugstores do not, so
     // 小北百貨 is a fixed store on the rows instead (owner review of #697)
     worship: ['supermarket', 'hypermarket'],
+    // Pet goods: supermarkets and hypermarkets have a pet aisle, and Costco
+    // sells pet food, litter and pads (costco.com.tw/c/WH16). Pet stores
+    // are not template stores yet (baby, kids and pets batch, 2026-12-21)
+    pet: ['supermarket', 'hypermarket', 'warehouse'],
   }
 
 /** The template rows the plan reads (a part of `loadTemplate()`'s answer). */
