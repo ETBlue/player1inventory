@@ -344,6 +344,7 @@ The kind-to-store rule of "Pick your stores" (owner answer 9):
 | `bread` | `bakery`, `supermarket` |
 | `outdoor` | `sports-outdoor`, `home-goods`, `hypermarket` (PR #693) |
 | `worship` | `supermarket`, `hypermarket` (線香, 金紙; 小北百貨 as a fixed store on the rows; owner review of PR #697, 2026-12-19) |
+| `pet` | `supermarket`, `hypermarket`, `warehouse` (pet food, litter, pads; the baby, kids and pets batch, 2026-12-21; pet stores are an open question of that batch) |
 
 `online` and `food-maker` stores are never linked by kind. Only `fixedVendorKeys` links them,
 and only when the person picked that store.
