@@ -215,7 +215,7 @@ Every row has the `food` kind. Every row but the last has the `snacks` tag, `pac
 
 | Key | EN | TW | Expiry | Sources |
 |---|---|---|---|---|
-| `dried-mango` | Dried Mango | 芒果乾 | disabled | S3 |
+| `dried-mango` | Dried Mango | 芒果乾 | disabled | S3 (search only) |
 | `dried-pineapple` | Dried Pineapple | 鳳梨乾 | disabled | S3, S4 (search only) |
 | `dried-figs` | Dried Figs | 無花果乾 | disabled | M (無花果), S3 |
 | `dates` | Dates | 椰棗 | disabled | S3; CN (棗乾) |
