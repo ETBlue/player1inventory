@@ -170,7 +170,7 @@ export const MatchingExisting: Story = {
 
 // Query with no catalog match — the "Create" option + package-unit field appear.
 export const CreateNew: Story = {
-  render: () => <DialogHarness initialName="Sparkling Water" />,
+  render: () => <DialogHarness initialName="Kombucha" />,
 }
 
 // Query exactly matches an item already stocked here ("Milk") — the sole
@@ -293,7 +293,7 @@ export const NotConsumable: Story = {
 // at the bottom of the dialog.
 export const PhoneHeight: Story = {
   globals: { viewport: { value: 'mobile1', isRotated: false } },
-  render: () => <DialogHarness initialName="Sparkling Water" withTags />,
+  render: () => <DialogHarness initialName="Kombucha" withTags />,
 }
 
 // Cloud mode behaves exactly as local does since PR 2 Task 9b — the dialog no

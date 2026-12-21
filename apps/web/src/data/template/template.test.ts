@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 37 tags, 402 items and 49 stores', () => {
+  it('has 2 tag types, 38 tags, 502 items and 49 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
-    expect(templateTags).toHaveLength(37)
-    expect(templateItems).toHaveLength(402)
+    expect(templateTags).toHaveLength(38)
+    expect(templateItems).toHaveLength(502)
     expect(templateVendors).toHaveLength(49)
   })
 
@@ -306,6 +306,81 @@ describe('template v2 content rules (T1a.4)', () => {
       expect(item?.expirationMode, key).toBe('date')
       expect(item?.expirationThreshold, key).toBeUndefined()
     }
+  })
+
+  // The food batch of 2026-12-21: only fresh dairy, eggs, wrappers, yeast
+  // and a fresh drink track a printed date. Frozen meat, dry goods and
+  // seasonings do not. No warning days (owner answers Q35 and Q63). Owner
+  // review of #699: the older fresh food rows track their date too.
+  it('tracks the date of fresh food rows only', () => {
+    const tracked = [
+      'milk',
+      'eggs',
+      'tofu',
+      'dried-tofu',
+      'soy-milk',
+      'plain-yogurt',
+      'herbal-jelly-tea',
+      'sweet-rice-cake',
+      'yeast',
+      'butter',
+      'whipping-cream',
+      'century-eggs',
+      'salted-eggs',
+      'tea-eggs',
+      'tofu-skin',
+      'cheese-slices',
+      'shredded-cheese',
+      'greek-yogurt',
+      'dumpling-wrappers',
+      'wonton-wrappers',
+      'spring-roll-wrappers',
+      'turnip-cake',
+      'sour-plum-drink',
+    ]
+    for (const key of tracked) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.expirationMode, key).toBe('date')
+      expect(item?.expirationThreshold, key).toBeUndefined()
+    }
+    for (const key of [
+      'ground-pork',
+      'peeled-shrimp',
+      'chicken-breast',
+      'soy-sauce',
+      'pasta',
+      'uht-milk',
+    ]) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item, key).toBeDefined()
+      expect(item?.expirationMode ?? 'disabled', key).toBe('disabled')
+    }
+  })
+
+  // Owner review of #699 (2026-12-21): a Baking Supplies tag holds the
+  // flours, starches, yeast and baking powder; butter and cream keep
+  // Produce too
+  it('puts the baking rows under Baking Supplies', () => {
+    const baking = templateItems
+      .filter((item) => item.tagKeys.includes('baking-supplies'))
+      .map((item) => item.key)
+    expect([...baking].sort()).toEqual(
+      [
+        'all-purpose-flour',
+        'bread-flour',
+        'cake-flour',
+        'potato-starch',
+        'sweet-potato-starch',
+        'cornstarch',
+        'yeast',
+        'baking-powder',
+        'butter',
+        'whipping-cream',
+      ].sort(),
+    )
+    const tag = templateTags.find((row) => row.key === 'baking-supplies')
+    expect(tag?.parentKey).toBe('food-and-dining')
+    expect(tag?.names).toEqual({ en: 'Baking Supplies', tw: '烘焙材料' })
   })
 
   // Owner answer 2026-12-19 on #697: worship goods are their own item kind,

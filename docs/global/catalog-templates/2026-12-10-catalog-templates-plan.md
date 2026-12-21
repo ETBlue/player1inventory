@@ -49,7 +49,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | deployed (#618, `c606fc03`, release #621) |
 | B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | deployed (#620, release #621) |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | deployed (#619, release #621); the store rename was run on production 2026-12-12 |
-| C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the emergency batch merged (#693, 2026-12-19); the household goods batch merged (#697, 2026-12-19); the personal care batch PR #698 open, waiting for the owner's review (2026-12-20); the other batches 🔲 |
+| C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the emergency batch merged (#693, 2026-12-19); the household goods batch merged (#697, 2026-12-19); the personal care batch merged (#698, 2026-12-21); the more food batch PR #699 open, waiting for the owner's review (2026-12-21); the other batches 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | deployed (#628, release #632; see *As built (PR T2)*) |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | deployed (#626, release #632) |
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
@@ -817,8 +817,8 @@ and the batteries track a date, both 衛生紙 rows are Household Supplies, and 
 sources and open questions:
 [`2026-12-19-household-batch-sources.md`](2026-12-19-household-batch-sources.md).
 
-**The personal care batch** (PR #698, 2026-12-20, branch `feature/templates-t1b-personal-care`; waiting
-for the owner's review): 54 new items in `data/template/items/personalCare.ts` (hair, bath
+**The personal care batch** (PR #698, 2026-12-20, branch `feature/templates-t1b-personal-care`; merged
+2026-12-21): 54 new items in `data/template/items/personalCare.ts` (hair, bath
 and body, skin and face, oral care, shaving, period care, hands and small health supplies).
 Every row is `shopping: 'personal-care'`; no new tag, store or unit; tools are
 `consumable: false`; five sterile or medical rows and 防蚊液 track a date, the cosmetics do
@@ -827,6 +827,18 @@ supermarkets, hypermarkets and warehouse stores (`SHOPPING_STORE_KINDS`, design 
 rows (吸油面紙, 修眉刀, 髮圈, 爽身粉, 身體乳, 保險套 with a date); 乳液 is Face Lotion in EN.
 402 items after it. Rows, sources and answers:
 [`2026-12-20-personal-care-batch-sources.md`](2026-12-20-personal-care-batch-sources.md).
+
+**The more food batch** (PR #699, 2026-12-21, branch `feature/templates-t1b-food`; waiting for the
+owner's review): 100 new items at the end of `data/template/items/food.ts` (seasonings and
+sauces, baking and cooking powders, noodles and dry goods, eggs, tofu and dairy, meat and
+seafood, frozen vegetables and wrappers, canned food, drinks, bread). No new store, unit or
+item kind; 15 perishable rows track a date. After the owner's first review (2026-12-21): a
+Baking Supplies 烘焙材料 tag (flours, starches, yeast, baking powder; butter and cream too),
+5 more rows (烏龍茶（茶葉）, 綠茶（茶包）, 紅茶（茶包）, 雜糧麵包, 藍莓（冷凍）), 乾香菇 is 香菇（乾）, and 8 older
+fresh food rows (牛奶, 雞蛋, 豆腐, 豆干, 豆漿, 優格（無糖）, 仙草茶, 甜粿) track their date.
+After round 2: 紅茶（茶葉）, 綠茶（茶葉） added, the tea rows named by tea with the form in brackets, the older 紅茶 drink is 紅茶（鋁箔包）; bread keeps no date.
+502 items and 38 tags after it. Rows, sources and open questions:
+[`2026-12-21-food-batch-sources.md`](2026-12-21-food-batch-sources.md).
 
 **The 義美 batch and the health rule** (PR #643, 2026-12-14). 41 items named after 義美
 products and 16 healthy everyday items, each with a source

@@ -171,8 +171,9 @@ describe('NewItemDialog stories smoke tests', () => {
       await screen.findByRole('button', { name: 'Preservation: Refrigerated' }),
     ).toBeInTheDocument()
     expect(
-      // ^: the template row "Peanut Butter · 花生醬" matches /Butter/ too
-      await screen.findByRole('option', { name: /^Butter/ }),
+      // Only the household row: the template rows "Peanut Butter · 花生醬"
+      // and "Butter · 奶油" (food batch, 2026-12-21) match /Butter/ too
+      await screen.findByRole('option', { name: /^Butter(?! ·)/ }),
     ).toHaveAttribute('aria-disabled', 'true')
   })
 
@@ -195,7 +196,7 @@ describe('NewItemDialog stories smoke tests', () => {
   it('PhoneHeight keeps Create outside the scrolling body', async () => {
     render(<PhoneHeight />)
     const create = await screen.findByRole('button', {
-      name: 'Create "Sparkling Water"',
+      name: 'Create "Kombucha"',
     })
     const body = screen
       .getByRole('combobox', { name: /^name$/i })
@@ -215,13 +216,17 @@ describe('NewItemDialog stories smoke tests', () => {
   it('MatchingExisting lists a selectable existing item', async () => {
     render(<MatchingExisting />)
     // "Butter" exists globally but is not stocked here → selectable option
-    expect(await screen.findByRole('option', { name: /butter/i })).toBeEnabled()
+    // Only the household row: the template row "Peanut Butter · 花生醬"
+    // matches /butter/ too, once the template has loaded
+    expect(
+      await screen.findByRole('option', { name: /^Butter(?! ·)/ }),
+    ).toBeEnabled()
   })
 
   it('CreateNew offers a Create option for an unmatched name', async () => {
     render(<CreateNew />)
     expect(
-      await screen.findByRole('option', { name: /create .*sparkling water/i }),
+      await screen.findByRole('option', { name: /create .*kombucha/i }),
     ).toBeInTheDocument()
   })
 
