@@ -3,7 +3,9 @@
 Date: 2026-12-21. Branch: `feature/templates-t1b-baby-pets-snacks`. Design:
 [catalog templates design](2026-12-10-catalog-templates-design.md), sections 6.2, 6.3.1 and
 6.6.1. Plan: [catalog templates plan](2026-12-10-catalog-templates-plan.md), PR T1b.
-PR #700. Status: 🚧 waiting for the owner's review (Q28).
+PR #700. Status: 🚧 waiting for the owner's review (Q28). Changed after the owner's first
+review (2026-12-22): pet and baby stores and item kinds, a new health rule (nothing mostly
+made in China), 甘栗仁 and 松子 out, 奶嘴 → 安撫奶嘴. See *Owner review of 2026-12-22*.
 
 The owner picked the three areas on 2026-12-21: baby and kids, pet supplies, and snacks
 ("for snacks, focus on nuts or more natural/healthy items").
@@ -12,12 +14,14 @@ The owner picked the three areas on 2026-12-21: baby and kids, pet supplies, and
 
 | Part | Count | Where |
 |---|---|---|
-| New template items | 42 | `items/babyKids.ts` (16), `items/pets.ts` (16), the end of `items/food.ts` (10) |
+| New template items | 40 | `items/babyKids.ts` (16), `items/pets.ts` (16), the end of `items/food.ts` (8) |
 | New tags | Baby & Kids 嬰幼兒用品 (icon `baby`), Pet Supplies 寵物用品 (icon `paw-print`), both top level | `tags.ts` (both icons were already in the icon list) |
-| New item kind | `pet`, "Pet supplies" 寵物用品: supermarkets, hypermarkets, warehouse stores | `types.ts`, `lib/addFromTemplate.ts`, the locale files |
-| New stores, units | none | |
-| Older rows changed | 9 baby and kids rows get the Baby & Kids tag; 4 pet rows get the Pet Supplies tag and the `pet` kind. No older row is renamed | `emergency.ts`, `personalCare.ts` |
-| Template after the batch | 544 items (502 + 42), 40 tags | |
+| New item kinds | `pet`, "Pet supplies" 寵物用品: pet stores, supermarkets, hypermarkets, warehouse stores. `baby`, "Baby & kids" 嬰幼兒用品: baby stores, drugstores, supermarkets, hypermarkets, warehouse stores | `types.ts`, `lib/addFromTemplate.ts`, the locale files |
+| New store kinds | `pet` and `baby`: the keys of the [vendor categories design](../../features/vendors/2026-12-19-vendor-categories-design.md), section 3 | `types.ts` |
+| New stores | 寵物公園, 東森寵物, 汪喵星球 (pet); 麗嬰房, 宜兒樂 (baby) | `vendors.ts`; design 6.6.1 |
+| New units | none | |
+| Older rows changed | 9 baby and kids rows get the Baby & Kids tag and the `baby` kind; 4 pet rows get the Pet Supplies tag and the `pet` kind, and lose Household Supplies; 奶嘴 → 安撫奶嘴 | `emergency.ts`, `personalCare.ts` |
+| Template after the batch | 542 items (502 + 40), 40 tags, 54 stores (49 + 5) | |
 
 Rows by area:
 
@@ -25,7 +29,7 @@ Rows by area:
 |---|---|
 | Baby and kids | 16 |
 | Pet supplies (dogs and cats) | 16 |
-| Snacks | 10 |
+| Snacks | 8 |
 
 ## Rules used
 
@@ -35,7 +39,7 @@ The rules of the earlier batches ([emergency](2026-12-19-emergency-batch-sources
 [more food](2026-12-21-food-batch-sources.md)) and their owner reviews, with these points for
 this batch:
 
-- **What is new.** The emergency batch already has 嬰兒奶粉, 奶瓶, 紙尿褲, 嬰兒食品, 奶嘴,
+- **What is new.** The emergency batch already has 嬰兒奶粉, 奶瓶, 紙尿褲, 嬰兒食品, 安撫奶嘴,
   嬰兒背帶, 寵物食品, 寵物廁所, 牽繩 and 寵物外出籠. The personal care batch has
   嬰兒洗髮沐浴精, 兒童牙刷, 兒童牙膏 and 爽身粉. The food rows have 杏仁果, 腰果, 夏威夷豆,
   核桃, 開心果, 南瓜子, 花生, 綜合堅果（無調味）, 葡萄乾, 紅棗, 枸杞, 海苔 and 米餅. No new row
@@ -44,32 +48,39 @@ this batch:
   尿布墊…). The general rows stay, with their descriptions.
 - **Names** (design 6.3.1 rules 3, 4, 7 and 8). The generic word in Taiwan shop product names
   or in 萌典, with no brand. Own names stay own names: 拉拉褲 (not 紙尿褲（褲型）), 成長奶粉,
-  狗飼料, 貓罐頭, 潔牙骨, 甘栗仁, 柿餅. Brackets only for a small difference:
+  狗飼料, 貓罐頭, 潔牙骨, 柿餅. Brackets only for a small difference:
   - the three cat litters differ only by material, so they sort together:
     貓砂（豆腐砂）, 貓砂（礦砂）, 貓砂（木屑砂）;
   - 優酪乳（無糖）, like the older 優格（無糖）.
-- **奶瓶奶嘴, not 奶嘴.** In TW 奶嘴 means both the bottle nipple and the pacifier (萌典). The
-  older row 奶嘴 is the pacifier (EN Pacifier). The new row for the bottle nipple uses the
-  shop word 奶瓶奶嘴, so the two never mix. See open question 2.
+- **奶瓶奶嘴 and 安撫奶嘴.** In TW 奶嘴 means both the bottle nipple and the pacifier (萌典).
+  The new row for the bottle nipple uses the shop word 奶瓶奶嘴. The older row 奶嘴 (the
+  pacifier, EN Pacifier) is now 安撫奶嘴 (owner, 2026-12-22). A household that added 奶嘴 by
+  name no longer matches the row; the owner accepted this before (design 6.3.1).
 - **Healthier eating** (design 6.3.1 rule 2; owner for this batch: "nuts or more
-  natural/healthy items"). Dried fruit that is usually sold with no added sugar, nuts and
-  seeds sold plain, and a plain yoghurt drink. Left out: see *Left out on purpose*. A
-  content test fails if a left-out name comes back.
-- **Item kinds.** Baby care goods are `personal-care` (drugstores, supermarkets,
-  hypermarkets, Costco), like the older 奶瓶 and 紙尿褲. Baby food is `food`. 奶瓶清潔劑 and
-  嬰兒洗衣精 are `household`, like 洗碗精 and 洗衣精. Every pet row is the new `pet` kind.
+  natural/healthy items"). Dried fruit that is usually sold with no added sugar, and a plain
+  yoghurt drink. Left out: see *Left out on purpose*. A content test fails if a left-out
+  name comes back.
+- **Not mostly made in China** (owner rule, 2026-12-22, now in design 6.3.1 rule 2): leave
+  out a food that is mostly made in China, because of its food safety record. The owner's
+  examples: 甘栗仁 and 海帶芽 (海帶芽 is not a template row). See *Origin check*.
+- **Item kinds.** Every pet row has the `pet` kind, and every Baby & Kids row has the
+  `baby` kind; a test checks that the kind and the tag always go together.
 - **Why a `pet` item kind.** Before this batch the pet rows were `food` or `household`, so
   "Pick your stores" linked 貓砂 and 牽繩 to IKEA, NITORI and the drugstores, which do not
-  sell them. Pet goods are sold in the pet aisle of supermarkets and hypermarkets, and at
-  Costco (CP). The kind is ready for a pet store kind later (open question 1).
-- **Why no baby item kind.** Baby goods are sold where personal care goods are sold:
-  drugstores, supermarkets, hypermarkets and Costco (CB, CW). The baby stores are an open
-  question.
+  sell them. Pet goods are sold at pet stores, in the pet aisle of supermarkets and
+  hypermarkets, and at Costco (CP).
+- **Why a `baby` item kind** (owner review, 2026-12-22: add baby stores). Without it, the
+  baby stores would get no item. Baby goods are sold at baby stores and where personal care
+  goods are sold: drugstores, supermarkets, hypermarkets and Costco (CB, CW). So the `baby`
+  kind links `baby`, `drugstore`, `supermarket`, `hypermarket` and `warehouse` stores. It
+  covers baby food too (the baby stores sell formula and baby food). 奶瓶清潔劑 and
+  嬰兒洗衣精 lose the home-goods stores, which do not sell them.
 - **Tags.** Two new top-level categories, because these rows are food, care and household
   goods at once. A row keeps its usual category too where it has one (米精 also Grains,
   成長奶粉 also Drinks, 奶瓶清潔劑 also Cleaning & Sanitizing, 兒童口罩 also Medical Supplies,
-  嬰兒洗衣精 also Laundry), like 奶油 has Produce and Baking Supplies. The older baby, kids
-  and pet rows get the new tag and keep their old tags.
+  嬰兒洗衣精 also Laundry), like 奶油 has Produce and Baking Supplies. The older baby and kids
+  rows get the new tag and keep their old tags. The 4 older pet rows get Pet Supplies and
+  lose Household Supplies (owner, 2026-12-22).
 - **Units.** Counted in pieces when one is used at a time: 拉拉褲 (片), 儲乳袋 (個),
   防溢乳墊 (片), 兒童口罩 (片), 貓肉泥 (條), 潔牙骨 (根), 寵物尿布墊 (片), 拾便袋 (個).
   Dry pet food in grams, like 米. The pack sizes are common sizes, not a source: a person
@@ -100,13 +111,31 @@ not opened. Costco Taiwan category pages: the product names on the first page.
 | S5 | Search: mybest, 嬰兒洗衣精 ranking: https://tw.my-best.com/114446 |
 | E | The description of the older general row (owner-approved, emergency batch): 嬰兒食品 names 果泥, 米精, 寶寶餅乾; 寵物食品 names 狗乾糧, 貓罐頭; 寵物廁所 names 貓砂, 尿布墊, 貓砂盆 |
 
-Stores checked but not added (open question 1): 寵物公園 (萬達寵物, Taiwan, listed 6968;
-about 145 stores; 統一 bought about 10% in 2025-07) and 東森寵物 (東森 group, Taiwan; over
-110 stores). Their own sites could not be found or opened by a script; only news pages and
-their App Store pages were found (search: https://wantrich.chinatimes.com/news/20251021900589-420101,
-https://www.bnext.com.tw/article/72967/et-pet-dec-22-mag). 麗嬰房's site refused the fetch
-(HTTP 403). No owner from China was found for any of them, but the shareholder lists were
-not checked.
+| O1 | Costco Taiwan, Kirkland 生松子 680 g, product page: 產地 中國 (search): https://www.costco.com.tw/Food-Dining/Snacks/p/1516751 |
+| O2 | Search: TVBS 健康2.0 and the consumer foundation, 枸杞: Taiwan grows almost none, over 90% is imported from China: https://health.tvbs.com.tw/nutrition/357011 |
+| O3 | Search: TVBS 健康2.0, 新埔柿餅 vs Chinese 柿餅 (Chinese 柿餅 are sold in Taiwan, some as fakes of 新埔柿餅): https://health.tvbs.com.tw/nutrition/358130 |
+| O4 | Search: Costco Taiwan, 樂益活 愛犬六角潔牙骨 product page: 產地 越南: https://www.costco.com.tw/Household-Baby-Toys/p/996070 |
+| O5 | Search: FDA border rejections of Chinese 南瓜子仁 and 紅棗 (single lots; no share of the market): https://www.fda.gov.tw/UnsafeFood/UnsafeFoodContent.aspx?id=5320 |
+
+### The stores (owner review of 2026-12-22)
+
+Each URL was opened by a script on 2026-12-22, unless noted. Official pages only. The store
+kind keys `pet` and `baby` are the keys of the vendor categories design, section 3.
+
+| Kind | TW | EN | Website | Online shop | Store list | Owner |
+|---|---|---|---|---|---|---|
+| pet | 寵物公園 | PetPark (its site title) | https://www.wonderpet.asia | https://shop.petpark.com.tw | https://www.wonderpet.asia/store_locations/ | 萬達寵物 (6968), Taiwan; about 145 stores; 統一 bought about 10% in 2025-07 (search: https://wantrich.chinatimes.com/news/20251021900589-420101) |
+| pet | 東森寵物 | 東森寵物 (no EN name on its site) | https://www.etipets.com | none found (app only) | https://www.etipets.com/store | 東森 group, Taiwan (its about page) |
+| pet | 汪喵星球 | DogCatStar (its site title) | https://www.dogcatstar.com (also its online shop) | the same site | none: its "store" page lists partner shops | a Taiwan pet food brand; shareholders not checked |
+| baby | 麗嬰房 | Les Enphants | https://www.lesenphants.com.tw (HTTP 403 to a script; the address is from search results of its own pages) | the same site | not found | 麗嬰房 (2911), Taiwan; shareholders not checked |
+| baby | 宜兒樂 | 宜兒樂 (no EN name on its site) | https://www.126baby.com.tw | none found | https://www.126baby.com.tw/contact/ | a southern Taiwan chain, about 20 stores (search: https://www.wishmobile.com/story/126baby); company not checked |
+
+Not added:
+
+- **寵物主義** (owner's example): no official site, store list or news page was found, by
+  search or by guessing its address. It may be a small chain or another name. Open question 1.
+- 嬰之房 (2 stores in Taichung and Changhua; its site shows a browser check page) and
+  other small chains: too small, or not confirmed.
 
 ## Expiry check
 
@@ -118,8 +147,8 @@ medicines). No row sets `expirationThreshold` (Q35, Q63).
 | 成長奶粉, 米精, 果泥, 寶寶米餅 | yes | baby food and formula; like 嬰兒奶粉 and 嬰兒食品 | `date` | CW, E |
 | 優酪乳（無糖） | yes | fresh dairy, like 優格（無糖） | `date` | M |
 | 狗飼料, 貓飼料, 狗罐頭, 貓罐頭, 貓餐包, 貓肉泥, 潔牙骨 | yes | pet food goes stale or bad; like the emergency 寵物食品 row | `date` | CD, CT |
-| Dried fruit, nuts, 甘栗仁 | yes | they keep for months; like the older nut and dried fruit rows | `disabled` | none |
-| 護臀膏 | yes | a cream used up in weeks; like the older creams | `disabled` (open question 4) | none |
+| Dried fruit | yes | they keep for months; like the older nut and dried fruit rows | `disabled` | none |
+| 護臀膏 | yes | a cream used up in weeks; like the older creams | `disabled` (owner, 2026-12-22: no date) | none |
 | Wipes, diapers, litter, pads, care goods, tools | some | they keep, or only dry out | `disabled` | none |
 
 ## Left out on purpose
@@ -133,30 +162,69 @@ medicines). No row sets `expirationThreshold` (Q35, Q63).
 | 蜜餞, 話梅 | sugared and salted |
 | 榛果, 美國胡桃 | not found as a plain product in a Taiwan shop; 胡桃 in 萌典 is the walnut (核桃 is already a row) |
 | 嬰兒乳液 | no source found that Taiwan shops sell it apart from 乳液 |
-| 紙尿褲 by size | open question 5 |
+| 紙尿褲 by size | owner, 2026-12-22: no size rows |
+| 甘栗仁, 松子 | mostly made in China (owner rule, 2026-12-22). See *Origin check* |
+
+## Origin check (owner rule of 2026-12-22)
+
+Checked for every food row of this batch: where the product sold in Taiwan is usually made.
+"Not found" = no source found; the row stays until a source shows it is mostly made in
+China.
+
+| Row | Usually made in | Result | Source |
+|---|---|---|---|
+| 甘栗仁 | China (the owner's example) | **removed** | owner |
+| 松子 | China (Costco's own pack: 產地 中國; China is the largest grower) | **removed** | O1 |
+| 芒果乾 | Taiwan (玉井 愛文), the Philippines, Thailand | kept | S3 |
+| 鳳梨乾 | Taiwan | kept | S3, S4 |
+| 無花果乾 | Turkey, Greece, Iran | kept | S3 |
+| 椰棗 | the Middle East | kept | S3 |
+| 柿餅 | Taiwan (新埔), but Chinese 柿餅 are also sold, some as fakes | kept; open question 2 | O3 |
+| 龍眼乾 | Taiwan (東山), Thailand | kept; not checked by a source | none |
+| 地瓜乾 | Taiwan | kept; not found | none |
+| 優酪乳（無糖） | Taiwan dairies | kept | none needed |
+| 成長奶粉 | imported (Europe, New Zealand, US) or Taiwan | kept; not checked by a source | none |
+| 米精, 果泥, 寶寶米餅 | various | kept; not found | none |
+| Pet food and treats (7 rows) | US, Thailand, Taiwan; 潔牙骨 at Costco: Vietnam | kept; mostly not found | O4 |
+
+**Non-food rows.** Many manufactured goods sold in Taiwan (brushes, bibs, bags, litter
+boxes) are made in China. The rule is about food safety, so it was applied to food only. See
+open question 3.
+
+## Owner review of 2026-12-22
+
+| Question | Answer | What was done |
+|---|---|---|
+| Health rule | Leave out items mostly made in China (examples 甘栗仁, 海帶芽) | Rule added to design 6.3.1 rule 2 and here. 甘栗仁 and 松子 removed. Every food row checked (*Origin check*). Older rows: open question 1 |
+| 1. Pet stores | Yes, like 寵物主義, 汪喵星球 | Store kind `pet`. Stores 寵物公園, 東森寵物, 汪喵星球. 寵物主義 not found. The `pet` item kind also links pet stores |
+| 2. 奶嘴 | Rename to 安撫奶嘴 | Done (EN stays Pacifier) |
+| 3. Borderline snacks | Still open with the owner | No change |
+| 4. 護臀膏 date | No | No change |
+| 5. Diaper sizes | No | No change |
+| 6. Baby stores | Yes | Store kind `baby`. Stores 麗嬰房, 宜兒樂. A new item kind `baby` on every Baby & Kids row (25) |
+| 7. Household Supplies on pet rows | Remove | Done on 寵物食品, 寵物廁所, 牽繩, 寵物外出籠 |
 
 ## Open questions for the owner
 
-1. **Pet stores.** Add a store kind `pet-store` and the chains 寵物公園 and 東森寵物, and link
-   the `pet` kind to it? Both are Taiwan companies with over 100 stores each. Their official
-   sites could not be checked by a script, so the links would need a check by hand.
-   Recommend: yes, in a small follow-up after you confirm the two sites.
-2. **The older 奶嘴 row.** It is the pacifier (EN Pacifier), but in TW 奶嘴 is also the bottle
-   nipple. Rename it to 安撫奶嘴, the shop word for the pacifier? A household that added 奶嘴
-   would no longer match (one active household). Recommend: yes.
-3. **Borderline snacks.** Add 蔓越莓乾 (usually sweetened), 葵瓜子 (usually seasoned), or
-   plain 爆米花? Recommend: no.
-4. **護臀膏 and the date.** Some are sold as medicines (藥膏). Track the date? Recommend: no,
-   like the other creams.
-5. **Diaper sizes.** Rows by size (紙尿褲（NB）, 紙尿褲（S）, … 紙尿褲（XXL）, and 拉拉褲 by
-   size)? A baby changes size every few months, so a household would add a new item each
-   time. The batch keeps one 紙尿褲 row (the older emergency row) and one 拉拉褲 row; the size
-   can go in the item's own name or description. Recommend: no size rows.
-6. **Baby stores.** Add a baby store kind with chains such as 麗嬰房? Baby goods sell well at
-   drugstores, supermarkets and Costco already. Recommend: not now.
-7. **Older pet rows.** 寵物食品, 寵物廁所, 牽繩 and 寵物外出籠 now have the `pet` kind and the
-   Pet Supplies tag, and keep Household Supplies. Drop Household Supplies from them?
-   Recommend: yes, but it is your call.
+1. **Older rows that may be mostly made in China.** Not removed yet. Evidence:
+
+   | Row | File | Evidence |
+   |---|---|---|
+   | 枸杞 | `food.ts` | strong: over 90% of what Taiwan sells is from China (O2) |
+   | 紅棗 | `food.ts` | China lots at the border (O5); Taiwan grows some (苗栗 公館); no share found |
+   | 南瓜子 | `food.ts` | China lots at the border (O5); no share found |
+   | 八角, 花椒 | `food.ts` | grown mostly in China (and Vietnam for 八角); no Taiwan shop source checked |
+   | 紫菜 | `food.ts` | grown in Japan, Korea and China; Taiwan grows a little (農業部, search); no share found |
+   | 香菇（乾）, 白木耳, 蓮子, 蝦米 | `food.ts` | Taiwan grows or makes them, but imports from China are common; not checked |
+   | 海帶芽 | – | not a template row |
+
+   Recommend: remove 枸杞 now; check the others with real product pages before removing.
+2. **柿餅.** Taiwan-made (新埔) 柿餅 is common, but Chinese 柿餅 are sold too. Keep it?
+   Recommend: keep.
+3. **Non-food goods made in China.** Apply the rule to non-food goods too (奶瓶刷, 圍兜,
+   貓砂盆 and many household rows)? Recommend: no; the rule is about food safety.
+4. **寵物主義.** Its official site could not be found. Is it the name of a chain, and does it
+   have a website?
 
 ## The rows
 
@@ -168,22 +236,22 @@ row is counted in pieces or grams. Tags: the template tag keys (every row also h
 
 | Key | EN | TW | Unit | Tags | Kind | Tool | Expiry | Sources |
 |---|---|---|---|---|---|---|---|---|
-| `diaper-pants` | Diaper Pants | 拉拉褲 | pack of 36 片 | baby-and-kids | personal-care |  | disabled | CB |
-| `baby-wipes` | Baby Wipes | 嬰兒濕紙巾 | pack | baby-and-kids | personal-care |  | disabled | CB (純水嬰兒濕巾) |
-| `diaper-rash-cream` | Diaper Rash Cream | 護臀膏 | 條 | baby-and-kids | personal-care |  | disabled | S1 (search only) |
-| `bottle-nipples` | Bottle Nipples | 奶瓶奶嘴 | pack of 2 個 | baby-and-kids | personal-care |  | disabled | M (奶嘴), S1 (search only) |
-| `bottle-brush` | Bottle Brush | 奶瓶刷 | 支 | baby-and-kids | personal-care |  | disabled | S1 (search only) |
-| `bottle-cleanser` | Baby Bottle Cleanser | 奶瓶清潔劑 | bottle | baby-and-kids, cleaning-and-sanitizing | household |  | disabled | S1 (search only) |
-| `breast-milk-storage-bags` | Breast Milk Storage Bags | 儲乳袋 | box of 30 個 | baby-and-kids | personal-care |  | disabled | S1 (母乳袋; search only) |
-| `nursing-pads` | Nursing Pads | 防溢乳墊 | box of 36 片 | baby-and-kids | personal-care |  | disabled | S1 (溢乳墊; search only) |
-| `bibs` | Bibs | 圍兜 | 件 | baby-and-kids | personal-care | tool | disabled | M |
-| `gauze-washcloths` | Gauze Washcloths | 紗布巾 | 條 | baby-and-kids | personal-care | tool | disabled | S1 (search only) |
-| `growing-up-milk` | Growing-Up Milk | 成長奶粉 | can | baby-and-kids, drinks | food |  | date | M (奶粉), CW (成長配方) |
-| `rice-cereal` | Rice Cereal | 米精 | box | baby-and-kids, grains | food |  | date | E |
-| `fruit-puree` | Fruit Purée | 果泥 | pack | baby-and-kids, prepared | food |  | date | E |
-| `baby-rice-crackers` | Baby Rice Crackers | 寶寶米餅 | pack | baby-and-kids, snacks | food |  | date | E (寶寶餅乾) |
-| `kids-face-masks` | Kids' Face Masks | 兒童口罩 | box of 50 片 | baby-and-kids, medical-supplies | personal-care |  | disabled | M (口罩); like 兒童牙膏 |
-| `baby-laundry-detergent` | Baby Laundry Detergent | 嬰兒洗衣精 | bottle | baby-and-kids, laundry | household |  | disabled | S5 (search only) |
+| `diaper-pants` | Diaper Pants | 拉拉褲 | pack of 36 片 | baby-and-kids | baby |  | disabled | CB |
+| `baby-wipes` | Baby Wipes | 嬰兒濕紙巾 | pack | baby-and-kids | baby |  | disabled | CB (純水嬰兒濕巾) |
+| `diaper-rash-cream` | Diaper Rash Cream | 護臀膏 | 條 | baby-and-kids | baby |  | disabled | S1 (search only) |
+| `bottle-nipples` | Bottle Nipples | 奶瓶奶嘴 | pack of 2 個 | baby-and-kids | baby |  | disabled | M (奶嘴), S1 (search only) |
+| `bottle-brush` | Bottle Brush | 奶瓶刷 | 支 | baby-and-kids | baby |  | disabled | S1 (search only) |
+| `bottle-cleanser` | Baby Bottle Cleanser | 奶瓶清潔劑 | bottle | baby-and-kids, cleaning-and-sanitizing | baby |  | disabled | S1 (search only) |
+| `breast-milk-storage-bags` | Breast Milk Storage Bags | 儲乳袋 | box of 30 個 | baby-and-kids | baby |  | disabled | S1 (母乳袋; search only) |
+| `nursing-pads` | Nursing Pads | 防溢乳墊 | box of 36 片 | baby-and-kids | baby |  | disabled | S1 (溢乳墊; search only) |
+| `bibs` | Bibs | 圍兜 | 件 | baby-and-kids | baby | tool | disabled | M |
+| `gauze-washcloths` | Gauze Washcloths | 紗布巾 | 條 | baby-and-kids | baby | tool | disabled | S1 (search only) |
+| `growing-up-milk` | Growing-Up Milk | 成長奶粉 | can | baby-and-kids, drinks | baby |  | date | M (奶粉), CW (成長配方) |
+| `rice-cereal` | Rice Cereal | 米精 | box | baby-and-kids, grains | baby |  | date | E |
+| `fruit-puree` | Fruit Purée | 果泥 | pack | baby-and-kids, prepared | baby |  | date | E |
+| `baby-rice-crackers` | Baby Rice Crackers | 寶寶米餅 | pack | baby-and-kids, snacks | baby |  | date | E (寶寶餅乾) |
+| `kids-face-masks` | Kids' Face Masks | 兒童口罩 | box of 50 片 | baby-and-kids, medical-supplies | baby |  | disabled | M (口罩); like 兒童牙膏 |
+| `baby-laundry-detergent` | Baby Laundry Detergent | 嬰兒洗衣精 | bottle | baby-and-kids, laundry | baby |  | disabled | S5 (search only) |
 
 #### Pet supplies
 
@@ -211,7 +279,7 @@ Every row has the `pet-supplies` tag and the `pet` kind.
 #### Snacks
 
 Every row has the `food` kind. Every row but the last has the `snacks` tag, `pack`,
-`consumeAmount` 0.1 and no date, like the older nut rows.
+`consumeAmount` 0.1 and no date, like the older dried fruit rows.
 
 | Key | EN | TW | Expiry | Sources |
 |---|---|---|---|---|
@@ -222,13 +290,12 @@ Every row has the `food` kind. Every row but the last has the `snacks` tag, `pac
 | `dried-longan` | Dried Longan | 龍眼乾 | disabled | M |
 | `dried-persimmons` | Dried Persimmons | 柿餅 | disabled | M |
 | `dried-sweet-potato` | Dried Sweet Potato | 地瓜乾 | disabled | S4 (search only) |
-| `roasted-chestnuts` | Roasted Chestnuts | 甘栗仁 | disabled | M (栗子), CN (有機甘栗仁), S4 |
-| `pine-nuts` | Pine Nuts | 松子 | disabled | M |
 | `drinkable-yogurt-plain` | Drinkable Yogurt (Plain) | 優酪乳（無糖） | date | M (優酪乳); bottle of 900 mL, `refrigerated`, `drinks` |
 
 #### Older rows changed
 
 | Row | Change |
 |---|---|
-| 嬰兒奶粉, 奶瓶, 紙尿褲, 嬰兒食品, 奶嘴, 嬰兒背帶 (emergency); 嬰兒洗髮沐浴精, 兒童牙刷, 兒童牙膏 (personal care) | + Baby & Kids tag |
-| 寵物食品 (was `food`), 寵物廁所, 牽繩, 寵物外出籠 (were `household`) | + Pet Supplies tag; item kind `pet` |
+| 嬰兒奶粉, 奶瓶, 紙尿褲, 嬰兒食品, 嬰兒背帶 (emergency); 嬰兒洗髮沐浴精, 兒童牙刷, 兒童牙膏 (personal care) | + Baby & Kids tag; item kind `baby` |
+| 奶嘴 (emergency) | renamed 安撫奶嘴; + Baby & Kids tag; item kind `baby` |
+| 寵物食品 (was `food`), 寵物廁所, 牽繩, 寵物外出籠 (were `household`) | + Pet Supplies tag, − Household Supplies tag; item kind `pet` |
