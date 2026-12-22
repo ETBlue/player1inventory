@@ -347,6 +347,15 @@ export const templateVendors: TemplateVendor[] = [
     kind: 'pet',
     links: [{ url: 'https://www.dogcatstar.com', kind: 'website' }],
   },
+  {
+    // 寵物主義國際有限公司, New Taipei (its own 商店簡介 page). An online
+    // shop since 2002; its site is the shop. The site lists no stores and
+    // writes no EN name (owner review of #700, round 3)
+    key: 'petism',
+    names: { en: '寵物主義', tw: '寵物主義' },
+    kind: 'pet',
+    links: [{ url: 'https://www.petism.com', kind: 'website' }],
+  },
 
   // Baby and mother stores (owner review of #700, 2026-12-22)
   {

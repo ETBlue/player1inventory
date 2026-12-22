@@ -45,11 +45,11 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 40 tags, 548 items and 54 stores', () => {
+  it('has 2 tag types, 40 tags, 544 items and 55 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(40)
-    expect(templateItems).toHaveLength(548)
-    expect(templateVendors).toHaveLength(54)
+    expect(templateItems).toHaveLength(544)
+    expect(templateVendors).toHaveLength(55)
   })
 
   it('gives every row both names, not blank', () => {
@@ -477,6 +477,10 @@ describe('template v2 content rules (T1a.4)', () => {
       '藍莓乾',
       '香蕉乾',
       '葵瓜子',
+      // Owner review of #700, round 3: no sunflower seeds at all
+      '葵瓜子（無調味）',
+      // the older row is now 南瓜子（無調味）
+      '南瓜子',
       '牛肉乾',
       '蜜餞',
     ]) {
@@ -488,19 +492,29 @@ describe('template v2 content rules (T1a.4)', () => {
       '蔓越莓乾（無加糖）',
       '藍莓乾（無加糖）',
       '香蕉乾（無加糖）',
-      '葵瓜子（無調味）',
       '南瓜子（無調味）',
       '杏仁小魚',
     ]) {
       expect(tw.has(name), name).toBe(true)
     }
+    // the older pumpkin-seeds row keeps its key and gets the new name
+    expect(
+      templateItems.filter((item) => item.names.tw === '南瓜子（無調味）'),
+    ).toEqual([expect.objectContaining({ key: 'pumpkin-seeds' })])
   })
 
   // Owner review of #700 (2026-12-22): leave out items that are mostly
   // made in China, because of its food safety record
   it('leaves out food that is mostly made in China', () => {
     const tw = new Set(templateItems.map((item) => item.names.tw))
-    for (const name of ['甘栗仁', '松子', '海帶芽']) {
+    for (const name of [
+      '甘栗仁',
+      '松子',
+      '海帶芽',
+      // round 3: checked on Taiwan sources
+      '枸杞',
+      '紅棗',
+    ]) {
       expect(tw.has(name), name).toBe(false)
     }
   })
@@ -521,7 +535,12 @@ describe('template v2 content rules (T1a.4)', () => {
       templateVendors
         .filter((vendor) => vendor.kind === kind)
         .map((vendor) => vendor.names.tw)
-    expect(byKind('pet')).toEqual(['寵物公園', '東森寵物', '汪喵星球'])
+    expect(byKind('pet')).toEqual([
+      '寵物公園',
+      '東森寵物',
+      '汪喵星球',
+      '寵物主義',
+    ])
     expect(byKind('baby')).toEqual(['麗嬰房', '宜兒樂'])
   })
 

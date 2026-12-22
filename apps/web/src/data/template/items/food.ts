@@ -2,7 +2,7 @@
 // snacks, sweets, bread and prepared food (catalog templates plan PR T1a).
 // The "more food" batch (T1b, 2026-12-21) adds 100 rows at the end; names and
 // sources: docs/global/catalog-templates/2026-12-21-food-batch-sources.md.
-// The snacks part of the baby, kids and pets batch (T1b, 2026-12-21) adds 14
+// The snacks part of the baby, kids and pets batch (T1b, 2026-12-21) adds 12
 // rows after them: docs/global/catalog-templates/2026-12-21-baby-pets-snacks-batch-sources.md.
 //
 // Any row may be changed or removed
@@ -631,17 +631,8 @@ export const foodItems: TemplateItem[] = [
     consumeAmount: 0.1,
   },
   {
-    key: 'dried-red-dates',
-    names: { en: 'Dried Red Dates', tw: '紅棗' },
-    tagKeys: ['room-temperature', 'snacks'],
-    shopping: 'food',
-    packageUnit: 'pack',
-    targetUnit: 'package',
-    consumeAmount: 0.1,
-  },
-  {
     key: 'pumpkin-seeds',
-    names: { en: 'Pumpkin Seeds', tw: '南瓜子' },
+    names: { en: 'Pumpkin Seeds (Unseasoned)', tw: '南瓜子（無調味）' },
     tagKeys: ['room-temperature', 'snacks'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -1452,16 +1443,6 @@ export const foodItems: TemplateItem[] = [
     expirationMode: 'disabled',
   },
   {
-    key: 'goji-berries',
-    names: { en: 'Goji Berries', tw: '枸杞' },
-    tagKeys: ['room-temperature', 'snacks'],
-    shopping: 'food',
-    packageUnit: 'pack',
-    targetUnit: 'package',
-    consumeAmount: 0.1,
-    expirationMode: 'disabled',
-  },
-  {
     key: 'pistachios',
     names: { en: 'Pistachios', tw: '開心果' },
     tagKeys: ['room-temperature', 'snacks'],
@@ -2105,26 +2086,6 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'dried-bananas-unsweetened',
     names: { en: 'Dried Bananas (Unsweetened)', tw: '香蕉乾（無加糖）' },
-    tagKeys: ['room-temperature', 'snacks'],
-    shopping: 'food',
-    packageUnit: 'pack',
-    targetUnit: 'package',
-    consumeAmount: 0.1,
-    expirationMode: 'disabled',
-  },
-  {
-    key: 'sunflower-seeds-unseasoned',
-    names: { en: 'Sunflower Seeds (Unseasoned)', tw: '葵瓜子（無調味）' },
-    tagKeys: ['room-temperature', 'snacks'],
-    shopping: 'food',
-    packageUnit: 'pack',
-    targetUnit: 'package',
-    consumeAmount: 0.1,
-    expirationMode: 'disabled',
-  },
-  {
-    key: 'pumpkin-seeds-unseasoned',
-    names: { en: 'Pumpkin Seeds (Unseasoned)', tw: '南瓜子（無調味）' },
     tagKeys: ['room-temperature', 'snacks'],
     shopping: 'food',
     packageUnit: 'pack',
