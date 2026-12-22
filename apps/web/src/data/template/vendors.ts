@@ -313,6 +313,62 @@ export const templateVendors: TemplateVendor[] = [
     links: [{ url: 'https://www.decathlon.tw', kind: 'website' }],
   },
 
+  // Pet stores (owner review of #700, 2026-12-22). Taiwan companies. Each
+  // URL was opened by a script on 2026-12-22.
+  {
+    // 萬達寵物 (6968), Taiwan; 統一 bought about 10% in 2025-07
+    key: 'petpark',
+    names: { en: 'PetPark', tw: '寵物公園' },
+    kind: 'pet',
+    links: [
+      { url: 'https://www.wonderpet.asia', kind: 'website' },
+      { url: 'https://shop.petpark.com.tw', kind: 'online-shop' },
+      {
+        url: 'https://www.wonderpet.asia/store_locations/',
+        kind: 'store-list',
+      },
+    ],
+  },
+  {
+    // 東森 group, Taiwan. No EN name on its site, so EN is the TW name
+    key: 'etpet',
+    names: { en: '東森寵物', tw: '東森寵物' },
+    kind: 'pet',
+    links: [
+      { url: 'https://www.etipets.com', kind: 'website' },
+      { url: 'https://www.etipets.com/store', kind: 'store-list' },
+    ],
+  },
+  {
+    // A Taiwan pet food brand; its site is also its online shop. Its
+    // "store" page lists partner shops, not its own stores, so no store list
+    key: 'dogcatstar',
+    names: { en: 'DogCatStar', tw: '汪喵星球' },
+    kind: 'pet',
+    links: [{ url: 'https://www.dogcatstar.com', kind: 'website' }],
+  },
+
+  // Baby and mother stores (owner review of #700, 2026-12-22)
+  {
+    // 麗嬰房 (2911), Taiwan. Its site refuses a script (HTTP 403); the
+    // address is from search results of its own pages
+    key: 'les-enphants',
+    names: { en: 'Les Enphants', tw: '麗嬰房' },
+    kind: 'baby',
+    links: [{ url: 'https://www.lesenphants.com.tw', kind: 'website' }],
+  },
+  {
+    // A southern Taiwan chain (Kaohsiung, Tainan, Chiayi). No EN name on
+    // its site, so EN is the TW name
+    key: '126baby',
+    names: { en: '宜兒樂', tw: '宜兒樂' },
+    kind: 'baby',
+    links: [
+      { url: 'https://www.126baby.com.tw', kind: 'website' },
+      { url: 'https://www.126baby.com.tw/contact/', kind: 'store-list' },
+    ],
+  },
+
   // Bakeries (design 6.5)
   {
     key: 'sunmerry',

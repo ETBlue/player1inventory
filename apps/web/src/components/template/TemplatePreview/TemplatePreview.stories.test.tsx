@@ -60,7 +60,7 @@ describe('TemplatePreview stories smoke tests', () => {
   it('PetSupplies lists the pet stores apart from the household stores', () => {
     render(<PetSupplies />)
     const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
-    expect(lines).toContain('Pet supplies: PX Mart, Costco')
+    expect(lines).toContain('Pet supplies: PX Mart, Costco, PetPark')
     expect(lines).toContain('Household: PX Mart, Costco, POYA, IKEA')
   })
 })

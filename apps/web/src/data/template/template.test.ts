@@ -45,11 +45,11 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 40 tags, 544 items and 49 stores', () => {
+  it('has 2 tag types, 40 tags, 542 items and 54 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(40)
-    expect(templateItems).toHaveLength(544)
-    expect(templateVendors).toHaveLength(49)
+    expect(templateItems).toHaveLength(542)
+    expect(templateVendors).toHaveLength(54)
   })
 
   it('gives every row both names, not blank', () => {
@@ -427,17 +427,27 @@ describe('template v2 content rules (T1a.4)', () => {
     for (const key of ['pet-food', 'pet-toilet', 'cat-litter-tofu']) {
       expect(byKind, key).toContain(key)
     }
+    // Owner review of #700: the older pet rows lost Household Supplies
+    const household = templateItems
+      .filter((item) => item.shopping === 'pet')
+      .filter((item) => item.tagKeys.includes('household-supplies'))
+    expect(household).toEqual([])
     const tag = templateTags.find((row) => row.key === 'pet-supplies')
     expect(tag?.parentKey).toBeUndefined()
     expect(tag?.names).toEqual({ en: 'Pet Supplies', tw: '寵物用品' })
   })
 
   // The baby, kids and pets batch (2026-12-21): a top-level Baby & Kids tag
-  // on the new baby rows and on the older baby and kids rows
-  it('puts the baby and kids rows under Baby & Kids', () => {
+  // on the new baby rows and on the older baby and kids rows. Owner review
+  // of #700: they have the baby item kind too, so baby stores sell them
+  it('puts the baby and kids rows under Baby & Kids, with the baby kind', () => {
     const baby = templateItems
       .filter((item) => item.tagKeys.includes('baby-and-kids'))
       .map((item) => item.key)
+    const byKind = templateItems
+      .filter((item) => item.shopping === 'baby')
+      .map((item) => item.key)
+    expect(byKind).toEqual(baby)
     expect(baby).toHaveLength(25)
     for (const key of [
       'infant-formula',
@@ -471,9 +481,38 @@ describe('template v2 content rules (T1a.4)', () => {
     ]) {
       expect(tw.has(name), name).toBe(false)
     }
-    for (const name of ['芒果乾', '無花果乾', '甘栗仁', '松子']) {
+    for (const name of ['芒果乾', '無花果乾']) {
       expect(tw.has(name), name).toBe(true)
     }
+  })
+
+  // Owner review of #700 (2026-12-22): leave out items that are mostly
+  // made in China, because of its food safety record
+  it('leaves out food that is mostly made in China', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of ['甘栗仁', '松子', '海帶芽']) {
+      expect(tw.has(name), name).toBe(false)
+    }
+  })
+
+  // Owner review of #700 (2026-12-22): in TW 奶嘴 is also the bottle
+  // nipple, so the pacifier is 安撫奶嘴
+  it('names the pacifier 安撫奶嘴, apart from 奶瓶奶嘴', () => {
+    const byKey = (key: string) =>
+      templateItems.find((item) => item.key === key)?.names
+    expect(byKey('pacifier')).toEqual({ en: 'Pacifier', tw: '安撫奶嘴' })
+    expect(byKey('bottle-nipples')?.tw).toBe('奶瓶奶嘴')
+  })
+
+  // Owner review of #700 (2026-12-22): pet stores and baby stores, with the
+  // keys of the vendor categories design (docs/features/vendors/)
+  it('has the pet stores and the baby stores', () => {
+    const byKind = (kind: string) =>
+      templateVendors
+        .filter((vendor) => vendor.kind === kind)
+        .map((vendor) => vendor.names.tw)
+    expect(byKind('pet')).toEqual(['寵物公園', '東森寵物', '汪喵星球'])
+    expect(byKind('baby')).toEqual(['麗嬰房', '宜兒樂'])
   })
 
   // Owner decision 2026-12-19 (design 6.3.1): a general entry of an

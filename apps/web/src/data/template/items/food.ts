@@ -2,7 +2,7 @@
 // snacks, sweets, bread and prepared food (catalog templates plan PR T1a).
 // The "more food" batch (T1b, 2026-12-21) adds 100 rows at the end; names and
 // sources: docs/global/catalog-templates/2026-12-21-food-batch-sources.md.
-// The snacks part of the baby, kids and pets batch (T1b, 2026-12-21) adds 10
+// The snacks part of the baby, kids and pets batch (T1b, 2026-12-21) adds 8
 // rows after them: docs/global/catalog-templates/2026-12-21-baby-pets-snacks-batch-sources.md.
 //
 // Any row may be changed or removed
@@ -2006,7 +2006,8 @@ export const foodItems: TemplateItem[] = [
   },
   // Snacks batch (T1b, 2026-12-21; owner: "focus on nuts or more
   // natural/healthy items"): dried fruit with no added sugar as a rule,
-  // nuts and seeds, and a plain yoghurt drink. Names and sources:
+  // and a plain yoghurt drink. Nothing mostly made in China (owner review
+  // of #700: 甘栗仁 and 松子 are out). Names and sources:
   // docs/global/catalog-templates/2026-12-21-baby-pets-snacks-batch-sources.md
   {
     key: 'dried-mango',
@@ -2071,26 +2072,6 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'dried-sweet-potato',
     names: { en: 'Dried Sweet Potato', tw: '地瓜乾' },
-    tagKeys: ['room-temperature', 'snacks'],
-    shopping: 'food',
-    packageUnit: 'pack',
-    targetUnit: 'package',
-    consumeAmount: 0.1,
-    expirationMode: 'disabled',
-  },
-  {
-    key: 'roasted-chestnuts',
-    names: { en: 'Roasted Chestnuts', tw: '甘栗仁' },
-    tagKeys: ['room-temperature', 'snacks'],
-    shopping: 'food',
-    packageUnit: 'pack',
-    targetUnit: 'package',
-    consumeAmount: 0.1,
-    expirationMode: 'disabled',
-  },
-  {
-    key: 'pine-nuts',
-    names: { en: 'Pine Nuts', tw: '松子' },
     tagKeys: ['room-temperature', 'snacks'],
     shopping: 'food',
     packageUnit: 'pack',

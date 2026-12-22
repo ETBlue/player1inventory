@@ -48,6 +48,10 @@ export type StoreKind =
   | 'online'
   /** Sports and outdoor gear: camping, hiking (added for DECATHLON, 2026-12-19) */
   | 'sports-outdoor'
+  /** Pet stores (owner review of #700). The key of the vendor categories design */
+  | 'pet'
+  /** Baby and mother stores (owner review of #700). The key of the vendor categories design */
+  | 'baby'
 
 /** The vendor link kinds of `@p1i/types` (`VENDOR_LINK_KINDS`). No template store has a `map` link (a chain has no single address); it is here for type safety (plan PR V2a). */
 export type VendorLinkKind = 'website' | 'online-shop' | 'store-list' | 'map'
@@ -69,8 +73,9 @@ export interface TemplateVendor {
  * warehouse; `ready-meal` →
  * convenience; `bread` → bakery, supermarket; `outdoor` (camping and
  * emergency gear) → sports-outdoor, home-goods, hypermarket; `worship` (線香,
- * 金紙) → supermarket, hypermarket; `pet` (pet food, litter, pads) →
- * supermarket, hypermarket, warehouse.
+ * 金紙) → supermarket, hypermarket; `pet` (pet food, litter, pads) → pet,
+ * supermarket, hypermarket, warehouse; `baby` (baby and kids goods) → baby,
+ * drugstore, supermarket, hypermarket, warehouse.
  */
 export type ShoppingKind =
   | 'food'
@@ -83,6 +88,8 @@ export type ShoppingKind =
   | 'worship'
   /** Pet food and pet care goods (baby, kids and pets batch, 2026-12-21) */
   | 'pet'
+  /** Baby and kids goods (owner review of #700, 2026-12-22) */
+  | 'baby'
 
 /**
  * One nutrient amount on an item (design 10.3.5): the raw amount AS SOLD and
