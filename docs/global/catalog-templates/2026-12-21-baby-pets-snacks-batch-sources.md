@@ -14,14 +14,14 @@ The owner picked the three areas on 2026-12-21: baby and kids, pet supplies, and
 
 | Part | Count | Where |
 |---|---|---|
-| New template items | 40 | `items/babyKids.ts` (16), `items/pets.ts` (16), the end of `items/food.ts` (8) |
+| New template items | 46 | `items/babyKids.ts` (16), `items/pets.ts` (16), the end of `items/food.ts` (14) |
 | New tags | Baby & Kids 嬰幼兒用品 (icon `baby`), Pet Supplies 寵物用品 (icon `paw-print`), both top level | `tags.ts` (both icons were already in the icon list) |
 | New item kinds | `pet`, "Pet supplies" 寵物用品: pet stores, supermarkets, hypermarkets, warehouse stores. `baby`, "Baby & kids" 嬰幼兒用品: baby stores, drugstores, supermarkets, hypermarkets, warehouse stores | `types.ts`, `lib/addFromTemplate.ts`, the locale files |
 | New store kinds | `pet` and `baby`: the keys of the [vendor categories design](../../features/vendors/2026-12-19-vendor-categories-design.md), section 3 | `types.ts` |
 | New stores | 寵物公園, 東森寵物, 汪喵星球 (pet); 麗嬰房, 宜兒樂 (baby) | `vendors.ts`; design 6.6.1 |
 | New units | none | |
 | Older rows changed | 9 baby and kids rows get the Baby & Kids tag and the `baby` kind; 4 pet rows get the Pet Supplies tag and the `pet` kind, and lose Household Supplies; 奶嘴 → 安撫奶嘴 | `emergency.ts`, `personalCare.ts` |
-| Template after the batch | 542 items (502 + 40), 40 tags, 54 stores (49 + 5) | |
+| Template after the batch | 548 items (502 + 46), 40 tags, 54 stores (49 + 5) | |
 
 Rows by area:
 
@@ -29,7 +29,7 @@ Rows by area:
 |---|---|
 | Baby and kids | 16 |
 | Pet supplies (dogs and cats) | 16 |
-| Snacks | 8 |
+| Snacks | 14 |
 
 ## Rules used
 
@@ -155,9 +155,8 @@ medicines). No row sets `expirationThreshold` (Q35, Q63).
 
 | Left out | Why |
 |---|---|
-| 洋芋片, 爆米花, 香蕉乾 (usually fried), 杏仁小魚 (sugared) | deep-fried or sugared snacks (rule 2) |
-| 蔓越莓乾, 藍莓乾 | almost always sold with added sugar (CN: even the "減少砂糖" pack has sugar). Open question 3 |
-| 葵瓜子 | in Taiwan 瓜子 are cooked with seasoning (萌典). Open question 3 |
+| 洋芋片, 爆米花 | deep-fried or sugared snacks (rule 2) |
+| 蔓越莓乾, 藍莓乾, 香蕉乾, 葵瓜子 (the plain names) | usually sugared, fried or seasoned (CN: even the "減少砂糖" cranberry pack has sugar; 萌典: 瓜子 are cooked with seasoning). The unsweetened and unseasoned forms are rows since the owner's round 2 |
 | 牛肉乾, 豬肉乾, 鱈魚香絲 | processed meat, like the food batch |
 | 蜜餞, 話梅 | sugared and salted |
 | 榛果, 美國胡桃 | not found as a plain product in a Taiwan shop; 胡桃 in 萌典 is the walnut (核桃 is already a row) |
@@ -204,6 +203,31 @@ open question 3.
 | 6. Baby stores | Yes | Store kind `baby`. Stores 麗嬰房, 宜兒樂. A new item kind `baby` on every Baby & Kids row (25) |
 | 7. Household Supplies on pet rows | Remove | Done on 寵物食品, 寵物廁所, 牽繩, 寵物外出籠 |
 
+## Owner review of 2026-12-22, round 2 (snacks)
+
+The owner asked why the left-out snacks were called unhealthy. The answer: the fruit and
+seeds themselves are fine; the usual products in Taiwan shops add sugar (dried cranberries
+and blueberries are sweetened because the fruit is sour), are fried (banana chips), or are
+cooked with salt and seasoning (瓜子). 南瓜子 was never left out: it was already a row.
+
+| Question | Answer | What was done |
+|---|---|---|
+| 3a. Unsweetened and unseasoned forms | Add | 5 rows, the bracket is the flavour (name rule 7): 蔓越莓乾（無加糖）, 藍莓乾（無加糖）, 香蕉乾（無加糖）, 葵瓜子（無調味）, 南瓜子（無調味）. The plain names stay out (a test checks it) |
+| 3b. 杏仁小魚 | Add | 1 row, its own name. Most packs add sugar and soy sauce: 義美's 小魚杏仁 uses Japanese fish and US almonds (search: https://24h.pchome.com.tw/prod/DBACDS-A900K3KBX); 聯華's pack lists 小魚干, 糖, 麥芽寡醣, 芝麻, 海苔, made in Taiwan (search: https://www.costco.com.tw/p/132365). The owner chose to include it; a household picks the brand |
+
+Origin check of the 6 rows (owner rule of 2026-12-22):
+
+| Row | Usually made in | Result | Source |
+|---|---|---|---|
+| 蔓越莓乾（無加糖）, 藍莓乾（無加糖） | the US and Canada (where the fruit is grown) | kept | CN (Ocean Spray, Kirkland packs); not checked on a product page |
+| 香蕉乾（無加糖） | Taiwan, the Philippines, Thailand | kept; not found | none |
+| 葵瓜子（無調味） | mixed: many plain packs online are Chinese brands (洽洽, 三胖蛋), and Chinese 瓜子 have been sold in Taiwan since 2002; Taiwan makers (盛香珍) sell seasoned ones | kept; **open question 5** | search: https://news.tvbs.com.tw/world/106220 ; https://www.costco.com.tw/p/143619 |
+| 南瓜子（無調味） | several plain packs say 產地 台灣; one Chinese lot was rejected at the border | kept | search: https://tw.my-best.com/118017 ; O5 |
+| 杏仁小魚 | Taiwan makers (義美, 聯華), with Japanese fish and US almonds | kept | see above |
+
+**Two pumpkin seed rows.** The older row 南瓜子 (EN Pumpkin Seeds) stays, next to the new
+南瓜子（無調味）. See open question 6.
+
 ## Open questions for the owner
 
 1. **Older rows that may be mostly made in China.** Not removed yet. Evidence:
@@ -225,6 +249,12 @@ open question 3.
    貓砂盆 and many household rows)? Recommend: no; the rule is about food safety.
 4. **寵物主義.** Its official site could not be found. Is it the name of a chain, and does it
    have a website?
+5. **葵瓜子（無調味）.** Many plain sunflower seed packs are Chinese brands, but no market
+   share was found. Keep it under the China rule? Recommend: keep, and check real shop
+   pages in a later round.
+6. **南瓜子 and 南瓜子（無調味）.** Two rows for nearly the same product. Rename the older
+   row to 南瓜子（無調味） and drop the new one? Recommend: yes (a household that added
+   南瓜子 by name would no longer match the row).
 
 ## The rows
 
@@ -290,6 +320,12 @@ Every row has the `food` kind. Every row but the last has the `snacks` tag, `pac
 | `dried-longan` | Dried Longan | 龍眼乾 | disabled | M |
 | `dried-persimmons` | Dried Persimmons | 柿餅 | disabled | M |
 | `dried-sweet-potato` | Dried Sweet Potato | 地瓜乾 | disabled | S4 (search only) |
+| `dried-cranberries-unsweetened` | Dried Cranberries (Unsweetened) | 蔓越莓乾（無加糖） | disabled | owner (2026-12-22); CN |
+| `dried-blueberries-unsweetened` | Dried Blueberries (Unsweetened) | 藍莓乾（無加糖） | disabled | owner (2026-12-22); CN |
+| `dried-bananas-unsweetened` | Dried Bananas (Unsweetened) | 香蕉乾（無加糖） | disabled | owner (2026-12-22) |
+| `sunflower-seeds-unseasoned` | Sunflower Seeds (Unseasoned) | 葵瓜子（無調味） | disabled | owner (2026-12-22); M (瓜子) |
+| `pumpkin-seeds-unseasoned` | Pumpkin Seeds (Unseasoned) | 南瓜子（無調味） | disabled | owner (2026-12-22) |
+| `almond-fish-snack` | Almond Fish Snack | 杏仁小魚 | disabled | owner (2026-12-22); search (義美, 聯華 packs) |
 | `drinkable-yogurt-plain` | Drinkable Yogurt (Plain) | 優酪乳（無糖） | date | M (優酪乳); bottle of 900 mL, `refrigerated`, `drinks` |
 
 #### Older rows changed
