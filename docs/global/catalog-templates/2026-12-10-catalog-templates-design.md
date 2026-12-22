@@ -420,8 +420,10 @@ Every new, changed or kept template row follows these rules:
    **Not mostly made in China** (owner rule, 2026-12-22, on PR #700): leave out a food
    that is mostly made in China, because of its food safety record (most such products
    sold in Taiwan come from China). Owner examples: 甘栗仁, 海帶芽. The evidence for each
-   row is in its batch sources doc; older rows that may break this rule are an open
-   question in the [baby, kids, pets and snacks batch doc](2026-12-21-baby-pets-snacks-batch-sources.md).
+   row is in its batch sources doc. The rule is for food only (owner, round 3). Older
+   rows were checked in round 3 of PR #700: 枸杞 and 紅棗 were removed, the rest kept
+   ([baby, kids, pets and snacks batch doc](2026-12-21-baby-pets-snacks-batch-sources.md)).
+   "Mostly" needs a Taiwan source with a share of the market.
 3. **TW names.** The everyday Taiwan word. Prefer 義美's wording when 義美 uses the right
    characters. A Taigi-only word goes to the `taigi` language
    ([Taigi names design](2026-12-14-taigi-names-and-aliases-design.md)). No brand or
@@ -582,6 +584,7 @@ longer exist under that name):
 | pet | PetPark | 寵物公園 | https://www.wonderpet.asia | https://shop.petpark.com.tw | https://www.wonderpet.asia/store_locations/ | 萬達寵物 (6968), Taiwan; 統一 about 10% since 2025-07 (search, [Want Rich][st-wantrich-petpark]) | added on PR #700 |
 | pet | – (no EN name found) | 東森寵物 | https://www.etipets.com | none found (the app only) | https://www.etipets.com/store | 東森 group, Taiwan (its own about page) | added on PR #700 |
 | pet | DogCatStar | 汪喵星球 | https://www.dogcatstar.com | the same site | none (its store page lists partner shops) | Taiwan pet food brand; shareholders not checked | added on PR #700 |
+| pet | 寵物主義 | 寵物主義 | https://www.petism.com | the same site | none (online only) | 寵物主義國際有限公司, New Taipei, Taiwan (its 商店簡介 page); shareholders not checked | added on PR #700, round 3 (the owner gave the site) |
 | baby | Les Enphants | 麗嬰房 | https://www.lesenphants.com.tw (403 to a script; found by search) | the same site | not verified | 麗嬰房 (2911), Taiwan; shareholders not checked | added on PR #700 |
 | baby | – (no EN name found) | 宜兒樂 | https://www.126baby.com.tw | none found | https://www.126baby.com.tw/contact/ | a southern Taiwan chain, about 20 stores (search); company not verified | added on PR #700 |
 | bakery | SUNMERRY | 聖瑪莉 | https://www.sunmerry.com.tw | https://www.sunmerry.com.tw (the same site) | https://www.sunmerry.com.tw/zh-TW/pages/locations | Taiwan; owner not verified | about 30 stores |

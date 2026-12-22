@@ -14,14 +14,14 @@ The owner picked the three areas on 2026-12-21: baby and kids, pet supplies, and
 
 | Part | Count | Where |
 |---|---|---|
-| New template items | 46 | `items/babyKids.ts` (16), `items/pets.ts` (16), the end of `items/food.ts` (14) |
+| New template items | 44 | `items/babyKids.ts` (16), `items/pets.ts` (16), the end of `items/food.ts` (12) |
 | New tags | Baby & Kids 嬰幼兒用品 (icon `baby`), Pet Supplies 寵物用品 (icon `paw-print`), both top level | `tags.ts` (both icons were already in the icon list) |
 | New item kinds | `pet`, "Pet supplies" 寵物用品: pet stores, supermarkets, hypermarkets, warehouse stores. `baby`, "Baby & kids" 嬰幼兒用品: baby stores, drugstores, supermarkets, hypermarkets, warehouse stores | `types.ts`, `lib/addFromTemplate.ts`, the locale files |
 | New store kinds | `pet` and `baby`: the keys of the [vendor categories design](../../features/vendors/2026-12-19-vendor-categories-design.md), section 3 | `types.ts` |
-| New stores | 寵物公園, 東森寵物, 汪喵星球 (pet); 麗嬰房, 宜兒樂 (baby) | `vendors.ts`; design 6.6.1 |
+| New stores | 寵物公園, 東森寵物, 汪喵星球, 寵物主義 (pet); 麗嬰房, 宜兒樂 (baby) | `vendors.ts`; design 6.6.1 |
 | New units | none | |
-| Older rows changed | 9 baby and kids rows get the Baby & Kids tag and the `baby` kind; 4 pet rows get the Pet Supplies tag and the `pet` kind, and lose Household Supplies; 奶嘴 → 安撫奶嘴 | `emergency.ts`, `personalCare.ts` |
-| Template after the batch | 548 items (502 + 46), 40 tags, 54 stores (49 + 5) | |
+| Older rows changed | 9 baby and kids rows get the Baby & Kids tag and the `baby` kind; 4 pet rows get the Pet Supplies tag and the `pet` kind, and lose Household Supplies; 奶嘴 → 安撫奶嘴; 南瓜子 → 南瓜子（無調味）; 枸杞 and 紅棗 removed | `emergency.ts`, `personalCare.ts`, `food.ts` |
+| Template after the batch | 544 items (502 + 44 − 2 older rows removed), 40 tags, 55 stores (49 + 6) | |
 
 Rows by area:
 
@@ -116,6 +116,13 @@ not opened. Costco Taiwan category pages: the product names on the first page.
 | O3 | Search: TVBS 健康2.0, 新埔柿餅 vs Chinese 柿餅 (Chinese 柿餅 are sold in Taiwan, some as fakes of 新埔柿餅): https://health.tvbs.com.tw/nutrition/358130 |
 | O4 | Search: Costco Taiwan, 樂益活 愛犬六角潔牙骨 product page: 產地 越南: https://www.costco.com.tw/Household-Baby-Toys/p/996070 |
 | O5 | Search: FDA border rejections of Chinese 南瓜子仁 and 紅棗 (single lots; no share of the market): https://www.fda.gov.tw/UnsafeFood/UnsafeFoodContent.aspx?id=5320 |
+| O6 | Search: 農業部 teaching material on 紅棗 (106–108 averages): Taiwan's own dried 紅棗 is under 2% of what Taiwan uses; about 98% is imported from China; about 3,240 t imported a year: https://fae.moa.gov.tw/files/kids_edu_material/2381/A001_1.pdf (the file now gives 404 to a script; quoted from search results) |
+| O7 | 台灣農學會報 20(2), 2020 (opened): Taiwan grew 983 t of fresh 紅棗 in 2017; China grows over 90% of the world's 紅棗: https://kmweb.moa.gov.tw/redirect_files.php?id=181323 |
+| O8 | Search: 八角, 花椒: many FDA border rejections of Chinese lots (for example 八角碎 with Sudan dye, 2025); a Taiwan-made 五香粉 at Costco; no share of the market: https://www.fda.gov.tw/UnsafeFood/UnsafeFoodContent.aspx?id=5557 |
+| O9 | Search: 蓮子: about 60–70% of dried 蓮子 is imported (a news report, no named statistic); 白木耳: no share found: https://www.foodnext.net/news/newssafe/paper/5593753774 |
+| O10 | Search: 香菇（乾）: Taiwan does not allow Chinese 香菇 imports (tariff quota); estimates of imports vary (40% to 90%), mostly from Vietnam, with claims of Chinese goods relabelled; a check of 120 shop packs found 116 labels correct: https://www.moa.gov.tw/faq_view.php?id=24 |
+| O11 | Search: 蝦米: one Taichung case of Chinese 蝦米 relabelled as Vietnamese (2018); no share. 紫菜: grown in China, Japan and Korea; no share: https://news.tvbs.com.tw/life/893051 |
+| P1 | 寵物主義 official site, opened by a script on 2026-12-22: title 寵物主義; 商店簡介 page: an online pet shop since 2002; company 寵物主義國際有限公司; address in 新北市泰山區; no store list, no EN name: https://www.petism.com/page/about/index.aspx?kind=1 |
 
 ### The stores (owner review of 2026-12-22)
 
@@ -127,13 +134,14 @@ kind keys `pet` and `baby` are the keys of the vendor categories design, section
 | pet | 寵物公園 | PetPark (its site title) | https://www.wonderpet.asia | https://shop.petpark.com.tw | https://www.wonderpet.asia/store_locations/ | 萬達寵物 (6968), Taiwan; about 145 stores; 統一 bought about 10% in 2025-07 (search: https://wantrich.chinatimes.com/news/20251021900589-420101) |
 | pet | 東森寵物 | 東森寵物 (no EN name on its site) | https://www.etipets.com | none found (app only) | https://www.etipets.com/store | 東森 group, Taiwan (its about page) |
 | pet | 汪喵星球 | DogCatStar (its site title) | https://www.dogcatstar.com (also its online shop) | the same site | none: its "store" page lists partner shops | a Taiwan pet food brand; shareholders not checked |
+| pet | 寵物主義 | 寵物主義 (no EN name on its site) | https://www.petism.com (also its online shop) | the same site | none: online only, one company address | 寵物主義國際有限公司, New Taipei, Taiwan (its 商店簡介 page, P1); shareholders not checked |
 | baby | 麗嬰房 | Les Enphants | https://www.lesenphants.com.tw (HTTP 403 to a script; the address is from search results of its own pages) | the same site | not found | 麗嬰房 (2911), Taiwan; shareholders not checked |
 | baby | 宜兒樂 | 宜兒樂 (no EN name on its site) | https://www.126baby.com.tw | none found | https://www.126baby.com.tw/contact/ | a southern Taiwan chain, about 20 stores (search: https://www.wishmobile.com/story/126baby); company not checked |
 
 Not added:
 
-- **寵物主義** (owner's example): no official site, store list or news page was found, by
-  search or by guessing its address. It may be a small chain or another name. Open question 1.
+- **寵物主義** was not found in round 1. The owner gave its site in round 3, and it is now
+  a row (above).
 - 嬰之房 (2 stores in Taichung and Changhua; its site shows a browser check page) and
   other small chains: too small, or not confirmed.
 
@@ -156,7 +164,7 @@ medicines). No row sets `expirationThreshold` (Q35, Q63).
 | Left out | Why |
 |---|---|
 | 洋芋片, 爆米花 | deep-fried or sugared snacks (rule 2) |
-| 蔓越莓乾, 藍莓乾, 香蕉乾, 葵瓜子 (the plain names) | usually sugared, fried or seasoned (CN: even the "減少砂糖" cranberry pack has sugar; 萌典: 瓜子 are cooked with seasoning). The unsweetened and unseasoned forms are rows since the owner's round 2 |
+| 蔓越莓乾, 藍莓乾, 香蕉乾, 葵瓜子 (the plain names); 葵瓜子（無調味） (owner, round 3) | usually sugared, fried or seasoned (CN: even the "減少砂糖" cranberry pack has sugar; 萌典: 瓜子 are cooked with seasoning). The unsweetened and unseasoned forms are rows since the owner's round 2 |
 | 牛肉乾, 豬肉乾, 鱈魚香絲 | processed meat, like the food batch |
 | 蜜餞, 話梅 | sugared and salted |
 | 榛果, 美國胡桃 | not found as a plain product in a Taiwan shop; 胡桃 in 萌典 is the walnut (核桃 is already a row) |
@@ -178,7 +186,7 @@ China.
 | 鳳梨乾 | Taiwan | kept | S3, S4 |
 | 無花果乾 | Turkey, Greece, Iran | kept | S3 |
 | 椰棗 | the Middle East | kept | S3 |
-| 柿餅 | Taiwan (新埔), but Chinese 柿餅 are also sold, some as fakes | kept; open question 2 | O3 |
+| 柿餅 | Taiwan (新埔), but Chinese 柿餅 are also sold, some as fakes | kept (owner, round 3) | O3 |
 | 龍眼乾 | Taiwan (東山), Thailand | kept; not checked by a source | none |
 | 地瓜乾 | Taiwan | kept; not found | none |
 | 優酪乳（無糖） | Taiwan dairies | kept | none needed |
@@ -221,40 +229,41 @@ Origin check of the 6 rows (owner rule of 2026-12-22):
 |---|---|---|---|
 | 蔓越莓乾（無加糖）, 藍莓乾（無加糖） | the US and Canada (where the fruit is grown) | kept | CN (Ocean Spray, Kirkland packs); not checked on a product page |
 | 香蕉乾（無加糖） | Taiwan, the Philippines, Thailand | kept; not found | none |
-| 葵瓜子（無調味） | mixed: many plain packs online are Chinese brands (洽洽, 三胖蛋), and Chinese 瓜子 have been sold in Taiwan since 2002; Taiwan makers (盛香珍) sell seasoned ones | kept; **open question 5** | search: https://news.tvbs.com.tw/world/106220 ; https://www.costco.com.tw/p/143619 |
+| 葵瓜子（無調味） | mixed: many plain packs online are Chinese brands (洽洽, 三胖蛋), and Chinese 瓜子 have been sold in Taiwan since 2002; Taiwan makers (盛香珍) sell seasoned ones | removed (owner, round 3) | search: https://news.tvbs.com.tw/world/106220 ; https://www.costco.com.tw/p/143619 |
 | 南瓜子（無調味） | several plain packs say 產地 台灣; one Chinese lot was rejected at the border | kept | search: https://tw.my-best.com/118017 ; O5 |
 | 杏仁小魚 | Taiwan makers (義美, 聯華), with Japanese fish and US almonds | kept | see above |
 
-**Two pumpkin seed rows.** The older row 南瓜子 (EN Pumpkin Seeds) stays, next to the new
-南瓜子（無調味）. See open question 6.
+**Two pumpkin seed rows** (round 2) are one row since round 3: the older row is renamed
+南瓜子（無調味）.
 
-## Open questions for the owner
+## Owner review of 2026-12-22, round 3
 
-1. **Older rows that may be mostly made in China.** Not removed yet. Evidence:
+| Question | Owner's answer | What changed |
+|---|---|---|
+| 1. Older rows that may be mostly made in China | Check each on Taiwan sources; remove the confirmed ones | 枸杞 and 紅棗 removed. The others are kept (table below) |
+| 2. 柿餅 | Keep | No change |
+| 3. The China rule for non-food goods | No: food only | No change |
+| 4. 寵物主義 | Its site is https://www.petism.com | Added as a `pet` store (website link only; it is an online shop with no store list and no EN name) |
+| 5. 葵瓜子（無調味） | Remove | Row removed. The test blocks 葵瓜子 and 葵瓜子（無調味） |
+| 6. 南瓜子 and 南瓜子（無調味） | Yes | The older row (key `pumpkin-seeds`) is renamed 南瓜子（無調味） (EN Pumpkin Seeds (Unseasoned)). The new row is dropped. A test checks that the name belongs to the older key and that plain 南瓜子 is gone |
 
-   | Row | File | Evidence |
-   |---|---|---|
-   | 枸杞 | `food.ts` | strong: over 90% of what Taiwan sells is from China (O2) |
-   | 紅棗 | `food.ts` | China lots at the border (O5); Taiwan grows some (苗栗 公館); no share found |
-   | 南瓜子 | `food.ts` | China lots at the border (O5); no share found |
-   | 八角, 花椒 | `food.ts` | grown mostly in China (and Vietnam for 八角); no Taiwan shop source checked |
-   | 紫菜 | `food.ts` | grown in Japan, Korea and China; Taiwan grows a little (農業部, search); no share found |
-   | 香菇（乾）, 白木耳, 蓮子, 蝦米 | `food.ts` | Taiwan grows or makes them, but imports from China are common; not checked |
-   | 海帶芽 | – | not a template row |
+**The origin check of round 3.** "Confirmed" means a Taiwan source gives a share of the
+market, and most of it is from China.
 
-   Recommend: remove 枸杞 now; check the others with real product pages before removing.
-2. **柿餅.** Taiwan-made (新埔) 柿餅 is common, but Chinese 柿餅 are sold too. Keep it?
-   Recommend: keep.
-3. **Non-food goods made in China.** Apply the rule to non-food goods too (奶瓶刷, 圍兜,
-   貓砂盆 and many household rows)? Recommend: no; the rule is about food safety.
-4. **寵物主義.** Its official site could not be found. Is it the name of a chain, and does it
-   have a website?
-5. **葵瓜子（無調味）.** Many plain sunflower seed packs are Chinese brands, but no market
-   share was found. Keep it under the China rule? Recommend: keep, and check real shop
-   pages in a later round.
-6. **南瓜子 and 南瓜子（無調味）.** Two rows for nearly the same product. Rename the older
-   row to 南瓜子（無調味） and drop the new one? Recommend: yes (a household that added
-   南瓜子 by name would no longer match the row).
+| Row | Evidence | Source | Result |
+|---|---|---|---|
+| 枸杞 | over 90% imported from China; Taiwan grows almost none | O2 | removed |
+| 紅棗 | about 98% of dried 紅棗 is imported from China (農業部); Taiwan's own dried 紅棗 is under 2% | O6, O7, O5 | removed |
+| 南瓜子 | several plain packs say 產地 台灣; one Chinese lot was rejected at the border; no share | O5, search https://tw.my-best.com/118017 | kept (renamed 南瓜子（無調味）) |
+| 八角, 花椒 | many Chinese lots at the border; no share found | O8 | kept |
+| 紫菜 | grown in China, Japan and Korea; no share found | O11 | kept |
+| 香菇（乾） | Chinese 香菇 may not be imported; imports are mostly from Vietnam, with claims of relabelling; shop label check mostly correct | O10 | kept |
+| 白木耳 | no share found | O9 | kept |
+| 蓮子 | about 60–70% imported, but the source names no country and no statistic | O9 | kept |
+| 蝦米 | one relabelling case; no share | O11 | kept |
+
+Not checked: 桂圓紅棗茶 (a drink row; its 紅棗 may be imported, but the row is the drink),
+薏仁, 小米, 冬粉. A test now blocks 枸杞 and 紅棗.
 
 ## The rows
 
@@ -323,8 +332,6 @@ Every row has the `food` kind. Every row but the last has the `snacks` tag, `pac
 | `dried-cranberries-unsweetened` | Dried Cranberries (Unsweetened) | 蔓越莓乾（無加糖） | disabled | owner (2026-12-22); CN |
 | `dried-blueberries-unsweetened` | Dried Blueberries (Unsweetened) | 藍莓乾（無加糖） | disabled | owner (2026-12-22); CN |
 | `dried-bananas-unsweetened` | Dried Bananas (Unsweetened) | 香蕉乾（無加糖） | disabled | owner (2026-12-22) |
-| `sunflower-seeds-unseasoned` | Sunflower Seeds (Unseasoned) | 葵瓜子（無調味） | disabled | owner (2026-12-22); M (瓜子) |
-| `pumpkin-seeds-unseasoned` | Pumpkin Seeds (Unseasoned) | 南瓜子（無調味） | disabled | owner (2026-12-22) |
 | `almond-fish-snack` | Almond Fish Snack | 杏仁小魚 | disabled | owner (2026-12-22); search (義美, 聯華 packs) |
 | `drinkable-yogurt-plain` | Drinkable Yogurt (Plain) | 優酪乳（無糖） | date | M (優酪乳); bottle of 900 mL, `refrigerated`, `drinks` |
 
@@ -334,4 +341,6 @@ Every row has the `food` kind. Every row but the last has the `snacks` tag, `pac
 |---|---|
 | 嬰兒奶粉, 奶瓶, 紙尿褲, 嬰兒食品, 嬰兒背帶 (emergency); 嬰兒洗髮沐浴精, 兒童牙刷, 兒童牙膏 (personal care) | + Baby & Kids tag; item kind `baby` |
 | 奶嘴 (emergency) | renamed 安撫奶嘴; + Baby & Kids tag; item kind `baby` |
+| 南瓜子 (food, key `pumpkin-seeds`) | renamed 南瓜子（無調味） (owner, round 3) |
+| 枸杞, 紅棗 (food) | removed: mostly made in China (owner, round 3) |
 | 寵物食品 (was `food`), 寵物廁所, 牽繩, 寵物外出籠 (were `household`) | + Pet Supplies tag, − Household Supplies tag; item kind `pet` |
