@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 40 tags, 542 items and 54 stores', () => {
+  it('has 2 tag types, 40 tags, 548 items and 54 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(40)
-    expect(templateItems).toHaveLength(542)
+    expect(templateItems).toHaveLength(548)
     expect(templateVendors).toHaveLength(54)
   })
 
@@ -465,7 +465,9 @@ describe('template v2 content rules (T1a.4)', () => {
 
   // Owner (2026-12-21): snacks are nuts and natural or healthy items
   // (design 6.3.1 rule 2). These were left out on purpose: fried, salted
-  // or sugary snacks, and processed meat.
+  // or sugary snacks, and processed meat. Owner review of #700: the
+  // unsweetened and unseasoned forms are in, in brackets, and 杏仁小魚 too;
+  // the plain names (usually sugared or seasoned) stay out.
   it('leaves out sugary, salted and fried snacks', () => {
     const tw = new Set(templateItems.map((item) => item.names.tw))
     for (const name of [
@@ -477,11 +479,19 @@ describe('template v2 content rules (T1a.4)', () => {
       '葵瓜子',
       '牛肉乾',
       '蜜餞',
-      '杏仁小魚',
     ]) {
       expect(tw.has(name), name).toBe(false)
     }
-    for (const name of ['芒果乾', '無花果乾']) {
+    for (const name of [
+      '芒果乾',
+      '無花果乾',
+      '蔓越莓乾（無加糖）',
+      '藍莓乾（無加糖）',
+      '香蕉乾（無加糖）',
+      '葵瓜子（無調味）',
+      '南瓜子（無調味）',
+      '杏仁小魚',
+    ]) {
       expect(tw.has(name), name).toBe(true)
     }
   })

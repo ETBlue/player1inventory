@@ -2,7 +2,7 @@
 // snacks, sweets, bread and prepared food (catalog templates plan PR T1a).
 // The "more food" batch (T1b, 2026-12-21) adds 100 rows at the end; names and
 // sources: docs/global/catalog-templates/2026-12-21-food-batch-sources.md.
-// The snacks part of the baby, kids and pets batch (T1b, 2026-12-21) adds 8
+// The snacks part of the baby, kids and pets batch (T1b, 2026-12-21) adds 14
 // rows after them: docs/global/catalog-templates/2026-12-21-baby-pets-snacks-batch-sources.md.
 //
 // Any row may be changed or removed
@@ -2072,6 +2072,69 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'dried-sweet-potato',
     names: { en: 'Dried Sweet Potato', tw: '地瓜乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  // Owner review of #700 (2026-12-22): the unsweetened and unseasoned
+  // forms of four snacks (the bracket is the flavour, name rule 7), and
+  // 杏仁小魚 (most packs add sugar and soy sauce; the owner chose it)
+  {
+    key: 'dried-cranberries-unsweetened',
+    names: { en: 'Dried Cranberries (Unsweetened)', tw: '蔓越莓乾（無加糖）' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-blueberries-unsweetened',
+    names: { en: 'Dried Blueberries (Unsweetened)', tw: '藍莓乾（無加糖）' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-bananas-unsweetened',
+    names: { en: 'Dried Bananas (Unsweetened)', tw: '香蕉乾（無加糖）' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'sunflower-seeds-unseasoned',
+    names: { en: 'Sunflower Seeds (Unseasoned)', tw: '葵瓜子（無調味）' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'pumpkin-seeds-unseasoned',
+    names: { en: 'Pumpkin Seeds (Unseasoned)', tw: '南瓜子（無調味）' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'almond-fish-snack',
+    names: { en: 'Almond Fish Snack', tw: '杏仁小魚' },
     tagKeys: ['room-temperature', 'snacks'],
     shopping: 'food',
     packageUnit: 'pack',
