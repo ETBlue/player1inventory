@@ -1593,7 +1593,8 @@
       "pet": "寵物用品",
       "baby": "嬰幼兒用品",
       "medicine": "藥品",
-      "otc-medicine": "成藥",
+      "otc-medicine": "乙類成藥",
+      "special-food": "特殊營養食品",
       "no-store": "不在店家販售"
     },
     "nutrients": {

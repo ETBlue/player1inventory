@@ -125,8 +125,9 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
     // kitchen batch, 2026-12-23). Owner review of #701: 康是美, 丁丁, 日藥本舖
     // and 松本清 are pharmacies too
     medicine: ['pharmacy'],
-    // 乙類成藥 (綠油精, 白花油…) may also be sold by general shops (owner
-    // review of #701, round 1)
+    // Only 乙類成藥 (綠油精, 白花油…) may also be sold by general shops. A
+    // 甲類成藥 needs a pharmacist, so it is `medicine` (owner review of #701,
+    // rounds 1 and 2)
     'otc-medicine': [
       'pharmacy',
       'drugstore',
@@ -134,6 +135,9 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
       'hypermarket',
       'convenience',
     ],
+    // 特殊營養食品 (口服電解液): pharmacies and drugstores; 全聯 does not sell
+    // it (owner review of #701, round 2)
+    'special-food': ['pharmacy', 'drugstore'],
     // 桶裝瓦斯: gas companies deliver it; no template store sells it
     'no-store': [],
   }

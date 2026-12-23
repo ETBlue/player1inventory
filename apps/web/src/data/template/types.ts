@@ -82,8 +82,8 @@ export interface TemplateVendor {
  * supermarket, hypermarket, warehouse; `baby` (baby and kids goods) → baby,
  * drugstore, pharmacy, supermarket, hypermarket, warehouse; `medicine`
  * (處方藥, 指示藥 and 甲類成藥: a pharmacist sells them) → pharmacy;
- * `otc-medicine` (乙類成藥) → pharmacy, drugstore, supermarket, hypermarket,
- * convenience; `no-store` (桶裝瓦斯) → none.
+ * `otc-medicine` (乙類成藥 only) → pharmacy, drugstore, supermarket,
+ * hypermarket, convenience; `special-food` (口服電解液) → pharmacy, drugstore; `no-store` (桶裝瓦斯) → none.
  */
 export type ShoppingKind =
   | 'food'
@@ -101,10 +101,16 @@ export type ShoppingKind =
   /** Medicines a pharmacist sells (medicine, drinks and kitchen batch, 2026-12-23) */
   | 'medicine'
   /**
-   * 乙類成藥: medicines that general shops may sell too (owner review of
-   * #701, round 1)
+   * 乙類成藥 only: medicines that general shops may sell too (owner review
+   * of #701, rounds 1 and 2). A 甲類成藥 needs a pharmacist: `medicine`. The
+   * key says "otc" but the kind holds 乙類 only
    */
   | 'otc-medicine'
+  /**
+   * 特殊營養食品 such as 口服電解液: pharmacies and drugstores only (owner
+   * review of #701, round 2)
+   */
+  | 'special-food'
   /** Sold by no store kind of the template, e.g. 桶裝瓦斯 (owner review of #701) */
   | 'no-store'
 

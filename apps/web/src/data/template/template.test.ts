@@ -591,7 +591,14 @@ describe('template v2 content rules (T1a.4)', () => {
       templateItems
         .filter((item) => item.shopping === 'otc-medicine')
         .map((item) => item.names.tw),
-    ).toEqual(['綠油精', '白花油', '曼秀雷敦'])
+    ).toEqual(['痠痛藥膏', '綠油精', '白花油', '曼秀雷敦'])
+    // Round 2: 胃藥 (most are 甲類成藥), 正露丸 and 撒隆巴斯 stay at pharmacies
+    for (const tw of ['胃藥', '正露丸', '撒隆巴斯']) {
+      expect(
+        templateItems.find((item) => item.names.tw === tw)?.shopping,
+        tw,
+      ).toBe('medicine')
+    }
     expect(SHOPPING_STORE_KINDS.medicine).toEqual(['pharmacy'])
     expect(SHOPPING_STORE_KINDS['otc-medicine']).toEqual([
       'pharmacy',
@@ -707,6 +714,23 @@ describe('template v2 content rules (T1a.4)', () => {
       const item = templateItems.find((row) => row.key === key)
       expect(item?.packageUnit, key).toBe('piece-ba')
     }
+  })
+
+  // Owner review of #701, round 2: 口服電解液 is a special food that
+  // pharmacies and drugstores sell, not 全聯; it still tracks its date
+  it('sends 口服電解液 to pharmacies and drugstores only', () => {
+    const ors = templateItems.find((item) => item.names.tw === '口服電解液')
+    expect(ors?.shopping).toBe('special-food')
+    expect(ors?.expirationMode).toBe('date')
+    expect(SHOPPING_STORE_KINDS['special-food']).toEqual([
+      'pharmacy',
+      'drugstore',
+    ])
+    expect(
+      templateItems
+        .filter((item) => item.shopping === 'special-food')
+        .map((item) => item.key),
+    ).toEqual(['oral-rehydration-solution'])
   })
 
   // Owner review of #701, round 1: 桶裝瓦斯 is delivered by gas companies,

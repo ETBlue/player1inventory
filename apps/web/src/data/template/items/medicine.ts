@@ -7,8 +7,8 @@
 // #701). The older rows (止痛藥, 胃藥, 優碘, 紗布, OK繃, 體溫計…) stay in
 // `emergency.ts` and `personalCare.ts`. A row tagged Medicines has the
 // `medicine` item kind (處方藥, 指示藥, 甲類成藥: under 藥事法 only where a
-// pharmacist works, so pharmacies only) or the `otc-medicine` kind (乙類成藥:
-// general shops too). Medical supplies keep the `personal-care` kind.
+// pharmacist works, so pharmacies only) or the `otc-medicine` kind (乙類成藥
+// only: general shops too). Medical supplies keep the `personal-care` kind.
 // Any row may be changed or removed (catalog templates design 6.3).
 
 import type { TemplateItem } from '../types'
@@ -77,11 +77,13 @@ export const medicineItems: TemplateItem[] = [
     consumeAmount: 0.1,
     expirationMode: 'date',
   },
+  // 乙類成藥 for many products, but the level depends on the product
+  // (owner review of #701, round 2: TVBS, MOHW)
   {
     key: 'pain-relief-cream',
     names: { en: 'Pain Relief Cream', tw: '痠痛藥膏' },
     tagKeys: ['room-temperature', 'medicines'],
-    shopping: 'medicine',
+    shopping: 'otc-medicine',
     packageUnit: 'piece-tiao',
     targetUnit: 'package',
     consumeAmount: 0.1,
@@ -270,12 +272,13 @@ export const medicineItems: TemplateItem[] = [
     consumeAmount: 1,
     expirationMode: 'disabled',
   },
-  // A special food (特殊營養食品), not a medicine (owner review of #701)
+  // A special food (特殊營養食品), not a medicine (owner review of #701).
+  // Round 2: pharmacies and drugstores only; 全聯 does not sell it
   {
     key: 'oral-rehydration-solution',
     names: { en: 'Oral Rehydration Solution', tw: '口服電解液' },
     tagKeys: ['room-temperature', 'medical-supplies'],
-    shopping: 'personal-care',
+    shopping: 'special-food',
     packageUnit: 'bottle',
     targetUnit: 'package',
     consumeAmount: 0.1,

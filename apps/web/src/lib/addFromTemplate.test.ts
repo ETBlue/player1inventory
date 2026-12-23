@@ -351,6 +351,7 @@ describe('planTemplateAdd', () => {
         'hypermarket',
         'convenience',
       ],
+      'special-food': ['pharmacy', 'drugstore'],
       'no-store': [],
     })
   })

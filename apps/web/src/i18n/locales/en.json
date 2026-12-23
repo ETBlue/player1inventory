@@ -1593,7 +1593,8 @@
       "pet": "Pet supplies",
       "baby": "Baby & kids",
       "medicine": "Medicines",
-      "otc-medicine": "Over-the-counter medicines",
+      "otc-medicine": "Class B over-the-counter medicines",
+      "special-food": "Special nutrition foods",
       "no-store": "Not sold in stores"
     },
     "nutrients": {
