@@ -347,7 +347,8 @@ The kind-to-store rule of "Pick your stores" (owner answer 9):
 | `pet` | `pet`, `supermarket`, `hypermarket`, `warehouse` (pet food, litter, pads; the baby, kids and pets batch, 2026-12-21; pet stores: owner review of PR #700, 2026-12-22) |
 | `baby` | `baby`, `drugstore`, `pharmacy`, `supermarket`, `hypermarket`, `warehouse` (baby and kids goods; owner review of PR #700, 2026-12-22; `pharmacy`: 2026-12-23) |
 | `medicine` | `pharmacy` (處方藥, 指示藥 and 甲類成藥: under 藥事法 only where a pharmacist works; the medicine, drinks and kitchen batch, 2026-12-23, [batch doc](2026-12-23-medicine-drinks-kitchen-batch-sources.md)) |
-| `otc-medicine` | `pharmacy`, `drugstore`, `supermarket`, `hypermarket`, `convenience` (乙類成藥 such as 綠油精: general shops may sell them; owner review of #701, round 1) |
+| `otc-medicine` | `pharmacy`, `drugstore`, `supermarket`, `hypermarket`, `convenience` (乙類成藥 only, such as 綠油精: general shops may sell them; label 乙類成藥 / "Class B over-the-counter medicines"; owner review of #701, rounds 1 and 2) |
+| `special-food` | `pharmacy`, `drugstore` (特殊營養食品 such as 口服電解液; 全聯 does not sell it; owner review of #701, round 2) |
 | `no-store` | none (桶裝瓦斯: gas companies deliver it; owner review of #701, round 1) |
 
 `online` and `food-maker` stores are never linked by kind. Only `fixedVendorKeys` links them,
@@ -452,16 +453,19 @@ Every new, changed or kept template row follows these rules:
    *Item names*.
 8. **One row, one thing** (owner, 2026-12-19): a name never joins two things. 內衣褲與襪子
    became 內衣, 內褲 and 襪子.
-9. **Medicines** (owner brief, 2026-12-23; owner review of #701, round 1): only medicines
+9. **Medicines** (owner brief, 2026-12-23; owner review of #701, rounds 1 and 2): only medicines
    sold without a prescription, by their generic TW name (感冒藥, 眼藥水). A brand name is a
    row only when people use it for the product and the owner accepts it (普拿疼, 綠油精,
    白花油, 正露丸, 曼秀雷敦, 撒隆巴斯). Each tracks its printed date. **Where it is sold
    follows the level of the medicine under 藥事法** (the Pharmaceutical Affairs Act; MOHW:
-   https://mohw.gov.tw/cp-16-25008-1.html): 處方藥, 指示藥 and 甲類成藥 are sold only where
-   a pharmacist works, so the row has the `medicine` kind (pharmacies only). 乙類成藥 may
-   also be sold by general shops, so the row has the `otc-medicine` kind (pharmacies,
-   drugstores, supermarkets, hypermarkets, convenience stores). A row whose level no source
-   confirms stays `medicine`. The level of each row and its source are in the
+   https://mohw.gov.tw/cp-16-25008-1.html). There are three levels:
+   - 處方藥 and 指示藥: sold only by a pharmacist.
+   - 甲類成藥: sold only at a pharmacy, or at a drugstore where a pharmacist works.
+   - 乙類成藥: may also be sold by general shops.
+
+   A row of the first two levels has the `medicine` kind (pharmacies only). Only a 乙類成藥
+   row has the `otc-medicine` kind (pharmacies, drugstores, supermarkets, hypermarkets,
+   convenience stores). A row whose level no source confirms stays `medicine`. The level of each row and its source are in the
    [medicine, drinks and kitchen batch doc](2026-12-23-medicine-drinks-kitchen-batch-sources.md).
 
 **Renaming rows households already have** (owner decision, 2026-12-19, on PR #693): the

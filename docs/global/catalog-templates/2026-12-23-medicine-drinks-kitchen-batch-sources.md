@@ -49,7 +49,8 @@ with these points for this batch:
   one thing (design 6.3.1 rule 8).
 - **Why a `medicine` item kind.** Taiwan has three classes of medicine (TFDA, source F1):
   處方藥 (prescription), 指示藥 (sold without a prescription, but only where a pharmacist
-  or 藥劑生 works) and 成藥 (甲類 only at a pharmacy; 乙類 also at general shops). Most
+  or 藥劑生 works) and 成藥 (甲類 only at a pharmacy, or a drugstore where a pharmacist
+  works; 乙類 also at general shops). Most
   medicines a household keeps (cold medicine, fever and pain medicine, eye drops) are
   指示藥 (F2). Before this batch the medicine rows had the `personal-care` kind, so "Pick
   your stores" linked 止痛藥 to 全聯, 寶雅 and Costco, which do not sell it. The `medicine`
@@ -315,13 +316,16 @@ units** (58 + 1).
 | 12 | 口內膏 | No change |
 | 13 | With the postfix | 燕麥奶 → 燕麥奶（無加糖）, EN "Oat Milk (Unsweetened)" |
 | 14 | 國寶茶 | No change (南非國寶茶) |
-| 15 | The law | A second medicine kind, `otc-medicine` (成藥, EN "Over-the-counter medicines"), for 乙類成藥. Design 6.3.1 rule 9 |
+| 15 | The law | A second medicine kind, `otc-medicine`, for 乙類成藥 only (round 2 renamed its labels to 乙類成藥 / "Class B over-the-counter medicines"). Design 6.3.1 rule 9 |
 
 ### The law: where a medicine may be sold
 
 藥事法 (the Pharmaceutical Affairs Act) and the Ministry of Health and Welfare (MOHW):
-處方藥, 指示藥 and 甲類成藥 are sold only by pharmacists, at a pharmacy or a drug dealer.
-乙類成藥 are safer and general shops may sell them, without a pharmacist.
+- 處方藥 and 指示藥: sold only by a pharmacist.
+- 甲類成藥: sold only at a pharmacy, or at a drugstore where a pharmacist works.
+- 乙類成藥: safer; general shops may sell them, without a pharmacist.
+
+(Round 1 first wrote 甲類成藥 together with 指示藥. Round 2 corrected it.)
 Source: MOHW, https://mohw.gov.tw/cp-16-25008-1.html.
 
 - `medicine` kind → pharmacies only.
@@ -376,4 +380,32 @@ three juices stay in.
    them to general shops?
 3. **Generic rows with 乙類成藥 products** (for example 痠痛藥膏, some 胃藥): they stay
    pharmacies only. Is that right?
+
+## Owner review, round 2
+
+Date: 2026-12-23. The owner answered the three questions of round 1, and corrected the
+law text. Template counts do not change (628 items, 59 units).
+
+| Point | Answer | Change |
+|---|---|---|
+| 口服電解液 | Pharmacies and drugstores only. A 2026 article says 全聯 does not sell it and points to pharmacies ([R1]) | New item kind `special-food` (特殊營養食品, EN "Special nutrition foods"): `pharmacy`, `drugstore`. The row keeps its date |
+| 正露丸, 撒隆巴斯 | Keep at pharmacies only | No change (`medicine`) |
+| 胃藥 | Keep at pharmacies only. TFDA: most 胃腸藥 are 甲類成藥, sold only at a pharmacy or a drugstore with a pharmacist; some are 指示藥 ([R2]) | No change (`medicine`) |
+| 痠痛藥膏 | Move to 乙類成藥. External creams and balms are often 乙類成藥 ([R3], [R4]). **The level depends on the product** | `otc-medicine` |
+| The law | Only 乙類成藥 may be sold in general shops. 甲類成藥 needs a pharmacy or a drugstore with a pharmacist | The `otc-medicine` labels: TW 乙類成藥, EN "Class B over-the-counter medicines". Design 6.3.1 rule 9 and this doc list the three levels |
+
+[R1]: https://baliman.tw/blog/post/%E9%9B%BB%E8%A7%A3%E8%B3%AA%E7%B2%89%E5%85%A8%E8%81%AF
+[R2]: https://www.fda.gov.tw/TC/newsContent.aspx?cid=4&id=t623365
+[R3]: https://health.tvbs.com.tw/medical/352344
+[R4]: https://www.mohw.gov.tw/cp-7183-81248-1.html
+
+Row-level update to the table in round 1: 痠痛藥膏, 乙類成藥 for many products (the level
+depends on the product), `otc-medicine`, sources [R3] and [R4].
+
+**The key `otc-medicine` stays.** Only the labels changed. The key is never stored in a
+database or sent to the server: it lives only in the template code and its tests. A rename
+would be safe but would touch eight files and the docs for no change people see. The code
+comment on the key says it holds 乙類 only.
+
+No question is open after this round.
 
