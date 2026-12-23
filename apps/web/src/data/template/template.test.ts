@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 40 tags, 628 items and 55 stores', () => {
+  it('has 2 tag types, 40 tags, 735 items and 55 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(40)
-    expect(templateItems).toHaveLength(628)
+    expect(templateItems).toHaveLength(735)
     expect(templateVendors).toHaveLength(55)
   })
 
@@ -742,6 +742,108 @@ describe('template v2 content rules (T1a.4)', () => {
         .map((item) => item.key),
     ).toEqual(['lpg-cylinder'])
     expect(SHOPPING_STORE_KINDS['no-store']).toEqual([])
+  })
+
+  // The frozen food, sauces and supplements batch (2026-12-24). Under TW law
+  // a supplement is food, not medicine (MOHW; the batch sources doc), so it
+  // has the `personal-care` kind and never a medicine kind. Each one tracks
+  // its printed date, the older ones too
+  it('gives every supplement the Supplements tag, a food kind and a date', () => {
+    const supplements = templateItems.filter((item) =>
+      item.tagKeys.includes('supplements'),
+    )
+    expect(supplements).toHaveLength(34)
+    for (const item of supplements) {
+      expect(item.shopping, item.key).toBe('personal-care')
+      expect(item.tagKeys, item.key).not.toContain('medicines')
+      expect(item.expirationMode, item.key).toBe('date')
+      expect(item.expirationThreshold, item.key).toBeUndefined()
+    }
+    for (const key of ['vitamin-c', 'fish-oil', 'lutein', 'chicken-essence']) {
+      expect(
+        supplements.map((item) => item.key),
+        key,
+      ).toContain(key)
+    }
+  })
+
+  // 褪黑激素 is a medicine in Taiwan (MOHW, 1996), not a food. Owner review
+  // of #702, round 1: 紅麴, 酵素, 鐵劑 and 納豆激酶 are out too
+  it('leaves out melatonin, red yeast rice, enzymes, iron and nattokinase', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of [
+      '褪黑激素',
+      '紅麴',
+      '紅麴膠囊',
+      '酵素',
+      '鐵劑',
+      '納豆激酶',
+    ]) {
+      expect(tw.has(name), name).toBe(false)
+    }
+  })
+
+  // Owner review of #702, round 1: herbs used as 中藥 (many come from China)
+  // are not cooking rows
+  it('leaves out Chinese herbs used for cooking', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of ['陳皮', '甘草', '草果', '桂皮', '當歸']) {
+      expect(tw.has(name), name).toBe(false)
+    }
+  })
+
+  // Design 6.3.1 rule 2: frozen food only in plain, low-processed forms;
+  // no fried or heavily processed food. Owner review of #702, round 1: the
+  // sweet dressings and processed hot pot foods are in
+  it('leaves out fried and heavily processed frozen food', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of [
+      '雞塊',
+      '熱狗',
+      '鑫鑫腸',
+      '薯條',
+      '甜不辣',
+      '黑輪',
+      '炸雞',
+      '雞排',
+      '披薩',
+      '冰淇淋',
+    ]) {
+      expect(tw.has(name), name).toBe(false)
+    }
+    for (const name of [
+      '青花菜（冷凍）',
+      '鍋貼',
+      '湯圓',
+      '燕餃',
+      '蔥油餅',
+      '醬油（薄鹽）',
+      '胡麻醬',
+      '味精',
+      '苦茶油',
+      '孜然粉',
+      '芥末',
+    ]) {
+      expect(tw.has(name), name).toBe(true)
+    }
+  })
+
+  // Owner review of #702, round 1: convenience store food is eaten at
+  // once, not kept at home, so no row has the `ready-meal` kind. Frozen rows
+  // keep for months and track no date
+  it('has no convenience store food, and no date on frozen rows', () => {
+    expect(
+      templateItems.filter((item) => item.shopping === 'ready-meal'),
+    ).toEqual([])
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of ['飯糰', '三明治', '生菜沙拉', '便當', '地瓜（蒸）']) {
+      expect(tw.has(name), name).toBe(false)
+    }
+    for (const key of ['frozen-broccoli', 'potstickers', 'white-shrimp']) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.tagKeys, key).toContain('frozen')
+      expect(item?.expirationMode, key).toBe('disabled')
+    }
   })
 
   // Owner decision 2026-12-19 (design 6.3.1): a general entry of an

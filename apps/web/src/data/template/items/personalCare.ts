@@ -37,6 +37,7 @@ export const personalCareItems: TemplateItem[] = [
     amountPerPackage: 100,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    expirationMode: 'date',
   },
   {
     key: 'vitamin-d3',
@@ -48,6 +49,7 @@ export const personalCareItems: TemplateItem[] = [
     amountPerPackage: 120,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    expirationMode: 'date',
   },
   {
     key: 'b-complex',
@@ -59,6 +61,7 @@ export const personalCareItems: TemplateItem[] = [
     amountPerPackage: 60,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    expirationMode: 'date',
   },
   {
     key: 'fish-oil',
@@ -70,6 +73,7 @@ export const personalCareItems: TemplateItem[] = [
     amountPerPackage: 120,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    expirationMode: 'date',
   },
   {
     key: 'probiotics',
@@ -81,6 +85,7 @@ export const personalCareItems: TemplateItem[] = [
     amountPerPackage: 60,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    expirationMode: 'date',
   },
   {
     key: 'multivitamin',
@@ -92,6 +97,7 @@ export const personalCareItems: TemplateItem[] = [
     amountPerPackage: 100,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    expirationMode: 'date',
   },
   {
     key: 'zinc',
@@ -103,6 +109,7 @@ export const personalCareItems: TemplateItem[] = [
     amountPerPackage: 120,
     targetUnit: 'measurement',
     consumeAmount: 1,
+    expirationMode: 'date',
   },
   {
     key: 'face-masks',
@@ -177,6 +184,7 @@ export const personalCareItems: TemplateItem[] = [
     amountPerPackage: 300,
     targetUnit: 'measurement',
     consumeAmount: 30,
+    expirationMode: 'date',
   },
   {
     key: 'collagen',
@@ -186,6 +194,7 @@ export const personalCareItems: TemplateItem[] = [
     packageUnit: 'box',
     targetUnit: 'package',
     consumeAmount: 0.1,
+    expirationMode: 'date',
   },
   // New in the personal care batch (2026-12-20, plan PR T1b). Every row has
   // its source page in

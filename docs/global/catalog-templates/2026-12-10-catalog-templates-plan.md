@@ -49,7 +49,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | deployed (#618, `c606fc03`, release #621) |
 | B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | deployed (#620, release #621) |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | deployed (#619, release #621); the store rename was run on production 2026-12-12 |
-| C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the emergency batch merged (#693, 2026-12-19); the household goods batch merged (#697, 2026-12-19); the personal care batch merged (#698, 2026-12-21); the more food batch merged (#699, 2026-12-21); the baby, kids, pets and snacks batch merged (#700, merge `3e65e4952`, 2026-12-23); the medicine, drinks and kitchen batch PR #701 open (2026-12-23), waiting for the owner's review; the other batches 🔲 |
+| C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the emergency batch merged (#693, 2026-12-19); the household goods batch merged (#697, 2026-12-19); the personal care batch merged (#698, 2026-12-21); the more food batch merged (#699, 2026-12-21); the baby, kids, pets and snacks batch merged (#700, merge `3e65e4952`, 2026-12-23); the medicine, drinks and kitchen batch merged (#701, merge `2f0fd0c20`, 2026-12-23); the frozen food, sauces and supplements batch PR #702 open (2026-12-24), waiting for the owner's review; the other batches 🔲 |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | deployed (#628, release #632; see *As built (PR T2)*) |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | deployed (#626, release #632) |
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
@@ -839,6 +839,18 @@ fresh food rows (牛奶, 雞蛋, 豆腐, 豆干, 豆漿, 優格（無糖）, 仙
 After round 2: 紅茶（茶葉）, 綠茶（茶葉） added, the tea rows named by tea with the form in brackets, the older 紅茶 drink is 紅茶（鋁箔包）; bread keeps no date.
 502 items and 38 tags after it. Rows, sources and open questions:
 [`2026-12-21-food-batch-sources.md`](2026-12-21-food-batch-sources.md).
+
+**The frozen food, sauces and supplements batch** (PR #702, 2026-12-24, branch
+`feature/templates-t1b-frozen-sauces-supplements`; waiting for the owner's review): new
+items in three new files, `data/template/items/frozenReady.ts` (frozen vegetables, fruit
+and fish, dumplings, hot pot foods, ready-to-eat food), `items/seasonings.ts` (sauces,
+Taiwanese pickles, oils, spices, stock powders) and `items/supplements.ts`. No new tag,
+unit, store or item kind. Supplements are food under TW law, so they keep `personal-care`
+(design 6.3.1 rule 10); every supplement, old and new, tracks its date. After the owner's
+first review (2026-12-24): no convenience store food (no row uses `ready-meal`), more hot
+pot foods, sweet dressings, MSG and stock powders; 納豆激酶 out. 107 new items, 735 items
+after it. Rows, sources and answers:
+[`2026-12-24-frozen-sauces-supplements-batch-sources.md`](2026-12-24-frozen-sauces-supplements-batch-sources.md).
 
 **The 義美 batch and the health rule** (PR #643, 2026-12-14). 41 items named after 義美
 products and 16 healthy everyday items, each with a source
