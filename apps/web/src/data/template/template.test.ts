@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 40 tags, 628 items and 55 stores', () => {
+  it('has 2 tag types, 40 tags, 722 items and 55 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(40)
-    expect(templateItems).toHaveLength(628)
+    expect(templateItems).toHaveLength(722)
     expect(templateVendors).toHaveLength(55)
   })
 
@@ -742,6 +742,97 @@ describe('template v2 content rules (T1a.4)', () => {
         .map((item) => item.key),
     ).toEqual(['lpg-cylinder'])
     expect(SHOPPING_STORE_KINDS['no-store']).toEqual([])
+  })
+
+  // The frozen food, sauces and supplements batch (2026-12-24). Under TW law
+  // a supplement is food, not medicine (MOHW; the batch sources doc), so it
+  // has the `personal-care` kind and never a medicine kind. Each one tracks
+  // its printed date, the older ones too
+  it('gives every supplement the Supplements tag, a food kind and a date', () => {
+    const supplements = templateItems.filter((item) =>
+      item.tagKeys.includes('supplements'),
+    )
+    expect(supplements).toHaveLength(35)
+    for (const item of supplements) {
+      expect(item.shopping, item.key).toBe('personal-care')
+      expect(item.tagKeys, item.key).not.toContain('medicines')
+      expect(item.expirationMode, item.key).toBe('date')
+      expect(item.expirationThreshold, item.key).toBeUndefined()
+    }
+    for (const key of ['vitamin-c', 'fish-oil', 'lutein', 'chicken-essence']) {
+      expect(
+        supplements.map((item) => item.key),
+        key,
+      ).toContain(key)
+    }
+  })
+
+  // 褪黑激素 is a medicine in Taiwan (MOHW, 1996), not a food. 紅麴 is out
+  // until the owner decides (the 2024 recall; the batch sources doc)
+  it('leaves out melatonin and red yeast rice', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of ['褪黑激素', '紅麴', '紅麴膠囊', '酵素']) {
+      expect(tw.has(name), name).toBe(false)
+    }
+  })
+
+  // Design 6.3.1 rule 2: frozen food only in plain, low-processed forms;
+  // no fried or heavily processed food, and no sauce that is mostly sugar
+  it('leaves out fried and heavily processed frozen food and sugary sauces', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of [
+      '雞塊',
+      '熱狗',
+      '鑫鑫腸',
+      '薯條',
+      '甜不辣',
+      '黑輪',
+      '炸雞',
+      '雞排',
+      '披薩',
+      '冰淇淋',
+      '千島醬',
+      '沙拉醬',
+      '韓式辣椒醬',
+      '胡麻醬',
+    ]) {
+      expect(tw.has(name), name).toBe(false)
+    }
+    for (const name of [
+      '青花菜（冷凍）',
+      '鍋貼',
+      '湯圓',
+      '醬油（薄鹽）',
+      '苦茶油',
+      '孜然粉',
+    ]) {
+      expect(tw.has(name), name).toBe(true)
+    }
+  })
+
+  // The convenience store rows are fresh food for a day or two: the
+  // `ready-meal` kind (convenience stores) and a printed date. Frozen rows
+  // keep for months and track no date
+  it('gives convenience store food the ready-meal kind and a date', () => {
+    const readyMeals = templateItems.filter(
+      (item) => item.shopping === 'ready-meal',
+    )
+    expect(readyMeals.map((item) => item.names.tw)).toEqual([
+      '飯糰',
+      '三明治',
+      '生菜沙拉',
+      '地瓜（蒸）',
+      '玉米（蒸）',
+    ])
+    for (const item of readyMeals) {
+      expect(item.expirationMode, item.key).toBe('date')
+    }
+    expect(SHOPPING_STORE_KINDS['ready-meal']).toEqual(['convenience'])
+    for (const key of ['frozen-broccoli', 'potstickers', 'white-shrimp']) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.tagKeys, key).toContain('frozen')
+      expect(item?.expirationMode, key).toBe('disabled')
+    }
   })
 
   // Owner decision 2026-12-19 (design 6.3.1): a general entry of an

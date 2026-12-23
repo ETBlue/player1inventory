@@ -13,11 +13,14 @@
 import { babyKidsItems } from './items/babyKids'
 import { emergencyItems } from './items/emergency'
 import { foodItems } from './items/food'
+import { frozenReadyItems } from './items/frozenReady'
 import { householdItems } from './items/household'
 import { medicineItems } from './items/medicine'
 import { personalCareItems } from './items/personalCare'
 import { petItems } from './items/pets'
 import { produceItems } from './items/produce'
+import { seasoningItems } from './items/seasonings'
+import { supplementItems } from './items/supplements'
 import type { TemplateItem } from './types'
 
 export { emergencySources } from './emergencySources'
@@ -30,7 +33,10 @@ export { templateVendors } from './vendors'
 export const templateItems: TemplateItem[] = [
   ...produceItems,
   ...foodItems,
+  ...frozenReadyItems,
+  ...seasoningItems,
   ...personalCareItems,
+  ...supplementItems,
   ...householdItems,
   ...medicineItems,
   ...babyKidsItems,
