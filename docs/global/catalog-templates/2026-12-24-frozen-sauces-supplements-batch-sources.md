@@ -3,7 +3,7 @@
 Date: 2026-12-24. Branch: `feature/templates-t1b-frozen-sauces-supplements`. Design:
 [catalog templates design](2026-12-10-catalog-templates-design.md), sections 6.2, 6.3.1 and
 6.6.1. Plan: [catalog templates plan](2026-12-10-catalog-templates-plan.md), PR T1b.
-Status: 🚧 waiting for the owner's review.
+PR #702. Status: 🚧 waiting for the owner's review.
 
 The owner picked the three areas on 2026-12-23: frozen and ready food, sauces and spices,
 and health supplements.
