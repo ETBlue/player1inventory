@@ -421,7 +421,7 @@ Every new, changed or kept template row follows these rules:
    that is mostly made in China, because of its food safety record (most such products
    sold in Taiwan come from China). Owner examples: 甘栗仁, 海帶芽. The evidence for each
    row is in its batch sources doc. The rule is for food only (owner, round 3). Older
-   rows were checked in round 3 of PR #700: 枸杞 and 紅棗 were removed, the rest kept
+   rows were checked in round 3 of PR #700: 枸杞 and 紅棗 were removed (and 桂圓紅棗茶, made with 紅棗, in round 4), the rest kept; 柿餅 stays with a note to look for 產地 台灣
    ([baby, kids, pets and snacks batch doc](2026-12-21-baby-pets-snacks-batch-sources.md)).
    "Mostly" needs a Taiwan source with a share of the market.
 3. **TW names.** The everyday Taiwan word. Prefer 義美's wording when 義美 uses the right

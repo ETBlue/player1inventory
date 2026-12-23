@@ -21,7 +21,7 @@ The owner picked the three areas on 2026-12-21: baby and kids, pet supplies, and
 | New stores | 寵物公園, 東森寵物, 汪喵星球, 寵物主義 (pet); 麗嬰房, 宜兒樂 (baby) | `vendors.ts`; design 6.6.1 |
 | New units | none | |
 | Older rows changed | 9 baby and kids rows get the Baby & Kids tag and the `baby` kind; 4 pet rows get the Pet Supplies tag and the `pet` kind, and lose Household Supplies; 奶嘴 → 安撫奶嘴; 南瓜子 → 南瓜子（無調味）; 枸杞 and 紅棗 removed | `emergency.ts`, `personalCare.ts`, `food.ts` |
-| Template after the batch | 544 items (502 + 44 − 2 older rows removed), 40 tags, 55 stores (49 + 6) | |
+| Template after the batch | 543 items (502 + 44 − 3 older rows removed), 40 tags, 55 stores (49 + 6) | |
 
 Rows by area:
 
@@ -121,6 +121,8 @@ not opened. Costco Taiwan category pages: the product names on the first page.
 | O8 | Search: 八角, 花椒: many FDA border rejections of Chinese lots (for example 八角碎 with Sudan dye, 2025); a Taiwan-made 五香粉 at Costco; no share of the market: https://www.fda.gov.tw/UnsafeFood/UnsafeFoodContent.aspx?id=5557 |
 | O9 | Search: 蓮子: about 60–70% of dried 蓮子 is imported (a news report, no named statistic); 白木耳: no share found: https://www.foodnext.net/news/newssafe/paper/5593753774 |
 | O10 | Search: 香菇（乾）: Taiwan does not allow Chinese 香菇 imports (tariff quota); estimates of imports vary (40% to 90%), mostly from Vietnam, with claims of Chinese goods relabelled; a check of 120 shop packs found 116 labels correct: https://www.moa.gov.tw/faq_view.php?id=24 |
+| O12 | Search: 今周刊, after Taiwan joined the WTO cheap Chinese 柿餅 were imported: https://www.businesstoday.com.tw/article/category/183016/post/200806120024/ |
+| O13 | Search: 自由時報, 新埔 makes over 80% of Taiwan's 柿餅: https://news.ltn.com.tw/news/life/breakingnews/5571716 |
 | O11 | Search: 蝦米: one Taichung case of Chinese 蝦米 relabelled as Vietnamese (2018); no share. 紫菜: grown in China, Japan and Korea; no share: https://news.tvbs.com.tw/life/893051 |
 | P1 | 寵物主義 official site, opened by a script on 2026-12-22: title 寵物主義; 商店簡介 page: an online pet shop since 2002; company 寵物主義國際有限公司; address in 新北市泰山區; no store list, no EN name: https://www.petism.com/page/about/index.aspx?kind=1 |
 
@@ -186,7 +188,7 @@ China.
 | 鳳梨乾 | Taiwan | kept | S3, S4 |
 | 無花果乾 | Turkey, Greece, Iran | kept | S3 |
 | 椰棗 | the Middle East | kept | S3 |
-| 柿餅 | Taiwan (新埔), but Chinese 柿餅 are also sold, some as fakes | kept (owner, round 3) | O3 |
+| 柿餅 | Taiwan (新埔), but Chinese 柿餅 are also sold, some as fakes | kept with a description (owner, rounds 3 and 4) | O3, O12, O13 |
 | 龍眼乾 | Taiwan (東山), Thailand | kept; not checked by a source | none |
 | 地瓜乾 | Taiwan | kept; not found | none |
 | 優酪乳（無糖） | Taiwan dairies | kept | none needed |
@@ -262,8 +264,14 @@ market, and most of it is from China.
 | 蓮子 | about 60–70% imported, but the source names no country and no statistic | O9 | kept |
 | 蝦米 | one relabelling case; no share | O11 | kept |
 
-Not checked: 桂圓紅棗茶 (a drink row; its 紅棗 may be imported, but the row is the drink),
-薏仁, 小米, 冬粉. A test now blocks 枸杞 and 紅棗.
+Not checked: 薏仁, 小米, 冬粉. A test now blocks 枸杞 and 紅棗.
+
+## Owner review of 2026-12-23, round 4
+
+| Question | Owner's answer | What changed |
+|---|---|---|
+| Is 柿餅 mostly from China? | Not confirmed: Chinese 柿餅 are sold in Taiwan, some as 新埔 柿餅 (O3), and cheap imports came after the WTO (O12), but 新埔 makes over 80% of Taiwan's own 柿餅 (O13) and no market share was found. Keep it, with a description | The row gets a description. TW: 台灣賣的柿餅很多是進口的。購買時請看標示，選產地台灣（例如新埔）的柿餅。 EN: Many dried persimmons sold in Taiwan are imported. Look for "產地 台灣" (made in Taiwan, for example in Xinpu 新埔) on the label. A test checks it |
+| 桂圓紅棗茶 | Remove: it is made with 紅棗, which the China rule removed | Row removed (key `longan-red-date-tea`). The China test blocks it |
 
 ## The rows
 
@@ -327,7 +335,7 @@ Every row has the `food` kind. Every row but the last has the `snacks` tag, `pac
 | `dried-figs` | Dried Figs | 無花果乾 | disabled | M (無花果), S3 |
 | `dates` | Dates | 椰棗 | disabled | S3; CN (棗乾) |
 | `dried-longan` | Dried Longan | 龍眼乾 | disabled | M |
-| `dried-persimmons` | Dried Persimmons | 柿餅 | disabled | M |
+| `dried-persimmons` | Dried Persimmons | 柿餅 | disabled | M; description since round 4 (O3, O12, O13) |
 | `dried-sweet-potato` | Dried Sweet Potato | 地瓜乾 | disabled | S4 (search only) |
 | `dried-cranberries-unsweetened` | Dried Cranberries (Unsweetened) | 蔓越莓乾（無加糖） | disabled | owner (2026-12-22); CN |
 | `dried-blueberries-unsweetened` | Dried Blueberries (Unsweetened) | 藍莓乾（無加糖） | disabled | owner (2026-12-22); CN |
@@ -343,4 +351,5 @@ Every row has the `food` kind. Every row but the last has the `snacks` tag, `pac
 | 奶嘴 (emergency) | renamed 安撫奶嘴; + Baby & Kids tag; item kind `baby` |
 | 南瓜子 (food, key `pumpkin-seeds`) | renamed 南瓜子（無調味） (owner, round 3) |
 | 枸杞, 紅棗 (food) | removed: mostly made in China (owner, round 3) |
+| 桂圓紅棗茶 (food) | removed: made with 紅棗 (owner, round 4) |
 | 寵物食品 (was `food`), 寵物廁所, 牽繩, 寵物外出籠 (were `household`) | + Pet Supplies tag, − Household Supplies tag; item kind `pet` |
