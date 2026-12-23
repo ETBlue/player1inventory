@@ -244,7 +244,7 @@ describe('search Create opens Add Item', APP_TEST_TIMEOUT, () => {
     ).toHaveValue('mil')
 
     // When the user picks the Milk template and presses Create. findByRole:
-    // the template loads on demand (614 rows), and on a loaded machine the
+    // the template loads on demand (over 600 rows), and on a loaded machine the
     // option was not there yet when the dialog opened
     await user.click(
       await within(dialog).findByRole('option', { name: 'Milk · 牛奶' }),

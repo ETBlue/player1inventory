@@ -18,7 +18,7 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
     localStorage.removeItem(LANGUAGE_STORAGE_KEY)
   })
 
-  // AllItems renders every template row (614 since the medicine, drinks and
+  // AllItems renders every template row (over 600 since the medicine, drinks and
   // kitchen batch). Under a full-suite run on a loaded machine the language
   // switch and the filter tests went past the 5 s default, in every one of
   // four gate runs; alone they take under 3 s.
