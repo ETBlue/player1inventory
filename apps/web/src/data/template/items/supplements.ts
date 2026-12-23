@@ -159,18 +159,6 @@ export const supplementItems: TemplateItem[] = [
     expirationMode: 'date',
   },
   {
-    key: 'nattokinase',
-    names: { en: 'Nattokinase', tw: '納豆激酶' },
-    tagKeys: ['room-temperature', 'supplements'],
-    shopping: 'personal-care',
-    packageUnit: 'bottle',
-    measurementUnit: 'capsule',
-    amountPerPackage: 60,
-    targetUnit: 'measurement',
-    consumeAmount: 1,
-    expirationMode: 'date',
-  },
-  {
     key: 'cranberry-capsules',
     names: { en: 'Cranberry (Capsules)', tw: '蔓越莓（膠囊）' },
     tagKeys: ['room-temperature', 'supplements'],

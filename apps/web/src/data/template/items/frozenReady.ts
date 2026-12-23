@@ -4,7 +4,9 @@
 //
 // Only plain, low-processed forms (design 6.3.1 rule 2): frozen vegetables,
 // fruit and fish, dumplings that are boiled, steamed or pan-fried. Fried and
-// heavily processed foods (雞塊, 熱狗, 薯條, 甜不辣) are left out. The older
+// heavily processed foods (雞塊, 熱狗, 薯條, 甜不辣) are left out. No
+// convenience store food: it is eaten at once, not kept (owner review of
+// #702, round 1). The older
 // frozen rows (水餃, 餛飩, 魚丸, 三色豆, 鯛魚片…) stay in `food.ts`.
 // Any row may be changed or removed (catalog templates design 6.3).
 
@@ -160,7 +162,8 @@ export const frozenReadyItems: TemplateItem[] = [
     expirationMode: 'disabled',
   },
   // Frozen dumplings, buns and rice dishes, like the older 水餃 and 餛飩.
-  // Boiled, steamed or pan-fried, never deep-fried
+  // Boiled, steamed or pan-fried, never deep-fried. 蔥油餅 and
+  // 手抓餅: owner review of #702, round 1
   {
     key: 'potstickers',
     names: { en: 'Potstickers', tw: '鍋貼' },
@@ -222,6 +225,30 @@ export const frozenReadyItems: TemplateItem[] = [
     expirationMode: 'disabled',
   },
   {
+    key: 'scallion-oil-pancakes',
+    names: { en: 'Scallion Oil Pancakes', tw: '蔥油餅' },
+    tagKeys: ['frozen', 'grains'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    measurementUnit: 'slice',
+    amountPerPackage: 5,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'hand-pulled-pancakes',
+    names: { en: 'Hand-Pulled Pancakes', tw: '手抓餅' },
+    tagKeys: ['frozen', 'grains'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    measurementUnit: 'slice',
+    amountPerPackage: 5,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+    expirationMode: 'disabled',
+  },
+  {
     key: 'glutinous-rice-balls',
     names: { en: 'Glutinous Rice Balls', tw: '湯圓' },
     tagKeys: ['frozen', 'grains'],
@@ -269,7 +296,8 @@ export const frozenReadyItems: TemplateItem[] = [
     consumeAmount: 1,
     expirationMode: 'date',
   },
-  // Hot pot foods, like the older 魚丸. Fried ones (甜不辣, 黑輪) are left out
+  // Hot pot foods, like the older 魚丸. Fried ones (甜不辣, 黑輪) are left out.
+  // 燕餃, 魚餃, 蟹肉棒, 百頁豆腐: owner review of #702, round 1
   {
     key: 'pork-balls',
     names: { en: 'Pork Balls', tw: '貢丸' },
@@ -290,6 +318,54 @@ export const frozenReadyItems: TemplateItem[] = [
     packageUnit: 'pack',
     measurementUnit: 'piece-ge',
     amountPerPackage: 20,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'swallow-dumplings',
+    names: { en: 'Swallow Dumplings', tw: '燕餃' },
+    tagKeys: ['frozen', 'prepared'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    measurementUnit: 'piece-ge',
+    amountPerPackage: 20,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'fish-dumplings',
+    names: { en: 'Fish Dumplings', tw: '魚餃' },
+    tagKeys: ['frozen', 'prepared'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    measurementUnit: 'piece-ge',
+    amountPerPackage: 20,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'crab-sticks',
+    names: { en: 'Crab Sticks', tw: '蟹肉棒' },
+    tagKeys: ['frozen', 'prepared'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    measurementUnit: 'piece-tiao',
+    amountPerPackage: 20,
+    targetUnit: 'measurement',
+    consumeAmount: 1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'baiye-tofu',
+    names: { en: 'Baiye Tofu', tw: '百頁豆腐' },
+    tagKeys: ['frozen', 'produce'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    measurementUnit: 'piece-tiao',
+    amountPerPackage: 1,
     targetUnit: 'measurement',
     consumeAmount: 1,
     expirationMode: 'disabled',
@@ -346,58 +422,6 @@ export const frozenReadyItems: TemplateItem[] = [
     measurementUnit: 'piece-ke',
     amountPerPackage: 2,
     targetUnit: 'measurement',
-    consumeAmount: 1,
-    expirationMode: 'date',
-  },
-  // Convenience store food (the `ready-meal` kind: convenience stores).
-  // Bought for the same day or the next, so each tracks its date
-  {
-    key: 'rice-balls',
-    names: { en: 'Rice Balls', tw: '飯糰' },
-    tagKeys: ['refrigerated', 'cooked'],
-    shopping: 'ready-meal',
-    packageUnit: 'piece-ge',
-    targetUnit: 'package',
-    consumeAmount: 1,
-    expirationMode: 'date',
-  },
-  {
-    key: 'sandwiches',
-    names: { en: 'Sandwiches', tw: '三明治' },
-    tagKeys: ['refrigerated', 'cooked'],
-    shopping: 'ready-meal',
-    packageUnit: 'piece-ge',
-    targetUnit: 'package',
-    consumeAmount: 1,
-    expirationMode: 'date',
-  },
-  {
-    key: 'green-salad',
-    names: { en: 'Green Salad', tw: '生菜沙拉' },
-    tagKeys: ['refrigerated', 'cooked'],
-    shopping: 'ready-meal',
-    packageUnit: 'box',
-    targetUnit: 'package',
-    consumeAmount: 1,
-    expirationMode: 'date',
-  },
-  {
-    key: 'steamed-sweet-potato',
-    names: { en: 'Sweet Potato (Steamed)', tw: '地瓜（蒸）' },
-    tagKeys: ['room-temperature', 'cooked'],
-    shopping: 'ready-meal',
-    packageUnit: 'piece-tiao',
-    targetUnit: 'package',
-    consumeAmount: 1,
-    expirationMode: 'date',
-  },
-  {
-    key: 'steamed-corn',
-    names: { en: 'Corn (Steamed)', tw: '玉米（蒸）' },
-    tagKeys: ['room-temperature', 'cooked'],
-    shopping: 'ready-meal',
-    packageUnit: 'piece-gen',
-    targetUnit: 'package',
     consumeAmount: 1,
     expirationMode: 'date',
   },
