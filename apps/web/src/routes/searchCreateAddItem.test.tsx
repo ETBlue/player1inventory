@@ -253,8 +253,12 @@ describe('search Create opens Add Item', APP_TEST_TIMEOUT, () => {
       within(dialog).getByRole('button', { name: 'Create "Milk"' }),
     )
 
-    // Then the item has the template's names and units
-    await waitFor(async () => expect(await db.items.count()).toBe(1))
+    // Then the item has the template's names and units. 5 s, not the 1 s
+    // default: under a load average of 50 the save took longer than 1 s
+    // (PR #701 pre-push runs)
+    await waitFor(async () => expect(await db.items.count()).toBe(1), {
+      timeout: 5_000,
+    })
     const [item] = await db.items.toArray()
     if (!item) throw new Error('no item')
     expect(item.names).toEqual({ en: 'Milk', tw: '牛奶' })
