@@ -2,6 +2,8 @@
 // snacks, sweets, bread and prepared food (catalog templates plan PR T1a).
 // The "more food" batch (T1b, 2026-12-21) adds 100 rows at the end; names and
 // sources: docs/global/catalog-templates/2026-12-21-food-batch-sources.md.
+// The snacks part of the baby, kids and pets batch (T1b, 2026-12-21) adds 12
+// rows after them: docs/global/catalog-templates/2026-12-21-baby-pets-snacks-batch-sources.md.
 //
 // Any row may be changed or removed
 // (catalog templates design 6.3, the content guideline). The one-time name fill
@@ -426,15 +428,6 @@ export const foodItems: TemplateItem[] = [
     consumeAmount: 1,
   },
   {
-    key: 'longan-red-date-tea',
-    names: { en: 'Longan Red Date Tea', tw: '桂圓紅棗茶' },
-    tagKeys: ['room-temperature', 'drinks'],
-    shopping: 'food',
-    packageUnit: 'pack',
-    targetUnit: 'package',
-    consumeAmount: 1,
-  },
-  {
     key: 'almond-tea',
     names: { en: 'Almond Tea', tw: '杏仁茶' },
     tagKeys: ['room-temperature', 'drinks'],
@@ -629,17 +622,8 @@ export const foodItems: TemplateItem[] = [
     consumeAmount: 0.1,
   },
   {
-    key: 'dried-red-dates',
-    names: { en: 'Dried Red Dates', tw: '紅棗' },
-    tagKeys: ['room-temperature', 'snacks'],
-    shopping: 'food',
-    packageUnit: 'pack',
-    targetUnit: 'package',
-    consumeAmount: 0.1,
-  },
-  {
     key: 'pumpkin-seeds',
-    names: { en: 'Pumpkin Seeds', tw: '南瓜子' },
+    names: { en: 'Pumpkin Seeds (Unseasoned)', tw: '南瓜子（無調味）' },
     tagKeys: ['room-temperature', 'snacks'],
     shopping: 'food',
     packageUnit: 'pack',
@@ -1450,16 +1434,6 @@ export const foodItems: TemplateItem[] = [
     expirationMode: 'disabled',
   },
   {
-    key: 'goji-berries',
-    names: { en: 'Goji Berries', tw: '枸杞' },
-    tagKeys: ['room-temperature', 'snacks'],
-    shopping: 'food',
-    packageUnit: 'pack',
-    targetUnit: 'package',
-    consumeAmount: 0.1,
-    expirationMode: 'disabled',
-  },
-  {
     key: 'pistachios',
     names: { en: 'Pistachios', tw: '開心果' },
     tagKeys: ['room-temperature', 'snacks'],
@@ -2001,5 +1975,141 @@ export const foodItems: TemplateItem[] = [
     targetUnit: 'package',
     consumeAmount: 1,
     expirationMode: 'disabled',
+  },
+  // Snacks batch (T1b, 2026-12-21; owner: "focus on nuts or more
+  // natural/healthy items"): dried fruit with no added sugar as a rule,
+  // and a plain yoghurt drink. Nothing mostly made in China (owner review
+  // of #700: 甘栗仁 and 松子 are out). Names and sources:
+  // docs/global/catalog-templates/2026-12-21-baby-pets-snacks-batch-sources.md
+  {
+    key: 'dried-mango',
+    names: { en: 'Dried Mango', tw: '芒果乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-pineapple',
+    names: { en: 'Dried Pineapple', tw: '鳳梨乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-figs',
+    names: { en: 'Dried Figs', tw: '無花果乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dates',
+    names: { en: 'Dates', tw: '椰棗' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-longan',
+    names: { en: 'Dried Longan', tw: '龍眼乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-persimmons',
+    names: { en: 'Dried Persimmons', tw: '柿餅' },
+    // Owner review of #700, round 4: many 柿餅 in Taiwan are imported, some
+    // sold as 新埔 柿餅; no market share was found, so the row stays with a note
+    description: {
+      en: 'Many dried persimmons sold in Taiwan are imported. Look for "產地 台灣" (made in Taiwan, for example in Xinpu 新埔) on the label.',
+      tw: '台灣賣的柿餅很多是進口的。購買時請看標示，選產地台灣（例如新埔）的柿餅。',
+    },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-sweet-potato',
+    names: { en: 'Dried Sweet Potato', tw: '地瓜乾' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  // Owner review of #700 (2026-12-22): the unsweetened and unseasoned
+  // forms of four snacks (the bracket is the flavour, name rule 7), and
+  // 杏仁小魚 (most packs add sugar and soy sauce; the owner chose it)
+  {
+    key: 'dried-cranberries-unsweetened',
+    names: { en: 'Dried Cranberries (Unsweetened)', tw: '蔓越莓乾（無加糖）' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-blueberries-unsweetened',
+    names: { en: 'Dried Blueberries (Unsweetened)', tw: '藍莓乾（無加糖）' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'dried-bananas-unsweetened',
+    names: { en: 'Dried Bananas (Unsweetened)', tw: '香蕉乾（無加糖）' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'almond-fish-snack',
+    names: { en: 'Almond Fish Snack', tw: '杏仁小魚' },
+    tagKeys: ['room-temperature', 'snacks'],
+    shopping: 'food',
+    packageUnit: 'pack',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
+  {
+    key: 'drinkable-yogurt-plain',
+    names: { en: 'Drinkable Yogurt (Plain)', tw: '優酪乳（無糖）' },
+    tagKeys: ['refrigerated', 'drinks'],
+    shopping: 'food',
+    packageUnit: 'bottle',
+    measurementUnit: 'ml',
+    amountPerPackage: 900,
+    targetUnit: 'measurement',
+    consumeAmount: 200,
+    expirationMode: 'date',
   },
 ]

@@ -1589,7 +1589,9 @@
       "ready-meal": "即食餐點",
       "bread": "麵包",
       "outdoor": "戶外用品",
-      "worship": "祭祀用品"
+      "worship": "祭祀用品",
+      "pet": "寵物用品",
+      "baby": "嬰幼兒用品"
     },
     "nutrients": {
       "heading": "現有品項的營養素",

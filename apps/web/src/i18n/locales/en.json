@@ -1589,7 +1589,9 @@
       "ready-meal": "Ready meals",
       "bread": "Bread",
       "outdoor": "Outdoor gear",
-      "worship": "Worship supplies"
+      "worship": "Worship supplies",
+      "pet": "Pet supplies",
+      "baby": "Baby & kids"
     },
     "nutrients": {
       "heading": "Nutrients for items you have",

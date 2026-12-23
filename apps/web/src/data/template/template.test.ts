@@ -45,11 +45,11 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 38 tags, 502 items and 49 stores', () => {
+  it('has 2 tag types, 40 tags, 543 items and 55 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
-    expect(templateTags).toHaveLength(38)
-    expect(templateItems).toHaveLength(502)
-    expect(templateVendors).toHaveLength(49)
+    expect(templateTags).toHaveLength(40)
+    expect(templateItems).toHaveLength(543)
+    expect(templateVendors).toHaveLength(55)
   })
 
   it('gives every row both names, not blank', () => {
@@ -337,6 +337,20 @@ describe('template v2 content rules (T1a.4)', () => {
       'spring-roll-wrappers',
       'turnip-cake',
       'sour-plum-drink',
+      // The baby, kids and pets batch (2026-12-21): baby food, a plain
+      // yoghurt drink, and pet food and treats
+      'growing-up-milk',
+      'rice-cereal',
+      'fruit-puree',
+      'baby-rice-crackers',
+      'drinkable-yogurt-plain',
+      'dry-dog-food',
+      'dry-cat-food',
+      'canned-dog-food',
+      'canned-cat-food',
+      'cat-food-pouches',
+      'lickable-cat-treats',
+      'dental-chews',
     ]
     for (const key of tracked) {
       const item = templateItems.find((row) => row.key === key)
@@ -350,6 +364,9 @@ describe('template v2 content rules (T1a.4)', () => {
       'soy-sauce',
       'pasta',
       'uht-milk',
+      'dried-mango',
+      'cat-litter-tofu',
+      'diaper-pants',
     ]) {
       const item = templateItems.find((row) => row.key === key)
       expect(item, key).toBeDefined()
@@ -395,6 +412,140 @@ describe('template v2 content rules (T1a.4)', () => {
     ])
   })
 
+  // The baby, kids and pets batch (2026-12-21): pet goods have their own
+  // item kind and a Pet Supplies tag, and the two always go together, so a
+  // pet row is never offered to drugstores or home-goods stores
+  it('gives every pet row the pet kind and the Pet Supplies tag', () => {
+    const byKind = templateItems
+      .filter((item) => item.shopping === 'pet')
+      .map((item) => item.key)
+    const byTag = templateItems
+      .filter((item) => item.tagKeys.includes('pet-supplies'))
+      .map((item) => item.key)
+    expect(byKind).toEqual(byTag)
+    expect(byKind).toHaveLength(20)
+    for (const key of ['pet-food', 'pet-toilet', 'cat-litter-tofu']) {
+      expect(byKind, key).toContain(key)
+    }
+    // Owner review of #700: the older pet rows lost Household Supplies
+    const household = templateItems
+      .filter((item) => item.shopping === 'pet')
+      .filter((item) => item.tagKeys.includes('household-supplies'))
+    expect(household).toEqual([])
+    const tag = templateTags.find((row) => row.key === 'pet-supplies')
+    expect(tag?.parentKey).toBeUndefined()
+    expect(tag?.names).toEqual({ en: 'Pet Supplies', tw: '寵物用品' })
+  })
+
+  // The baby, kids and pets batch (2026-12-21): a top-level Baby & Kids tag
+  // on the new baby rows and on the older baby and kids rows. Owner review
+  // of #700: they have the baby item kind too, so baby stores sell them
+  it('puts the baby and kids rows under Baby & Kids, with the baby kind', () => {
+    const baby = templateItems
+      .filter((item) => item.tagKeys.includes('baby-and-kids'))
+      .map((item) => item.key)
+    const byKind = templateItems
+      .filter((item) => item.shopping === 'baby')
+      .map((item) => item.key)
+    expect(byKind).toEqual(baby)
+    expect(baby).toHaveLength(25)
+    for (const key of [
+      'infant-formula',
+      'diapers',
+      'kids-toothpaste',
+      'diaper-pants',
+      'rice-cereal',
+    ]) {
+      expect(baby, key).toContain(key)
+    }
+    const tag = templateTags.find((row) => row.key === 'baby-and-kids')
+    expect(tag?.parentKey).toBeUndefined()
+    expect(tag?.names).toEqual({ en: 'Baby & Kids', tw: '嬰幼兒用品' })
+  })
+
+  // Owner (2026-12-21): snacks are nuts and natural or healthy items
+  // (design 6.3.1 rule 2). These were left out on purpose: fried, salted
+  // or sugary snacks, and processed meat. Owner review of #700: the
+  // unsweetened and unseasoned forms are in, in brackets, and 杏仁小魚 too;
+  // the plain names (usually sugared or seasoned) stay out.
+  it('leaves out sugary, salted and fried snacks', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of [
+      '洋芋片',
+      '爆米花',
+      '蔓越莓乾',
+      '藍莓乾',
+      '香蕉乾',
+      '葵瓜子',
+      // Owner review of #700, round 3: no sunflower seeds at all
+      '葵瓜子（無調味）',
+      // the older row is now 南瓜子（無調味）
+      '南瓜子',
+      '牛肉乾',
+      '蜜餞',
+    ]) {
+      expect(tw.has(name), name).toBe(false)
+    }
+    for (const name of [
+      '芒果乾',
+      '無花果乾',
+      '蔓越莓乾（無加糖）',
+      '藍莓乾（無加糖）',
+      '香蕉乾（無加糖）',
+      '南瓜子（無調味）',
+      '杏仁小魚',
+    ]) {
+      expect(tw.has(name), name).toBe(true)
+    }
+    // the older pumpkin-seeds row keeps its key and gets the new name
+    expect(
+      templateItems.filter((item) => item.names.tw === '南瓜子（無調味）'),
+    ).toEqual([expect.objectContaining({ key: 'pumpkin-seeds' })])
+  })
+
+  // Owner review of #700 (2026-12-22): leave out items that are mostly
+  // made in China, because of its food safety record
+  it('leaves out food that is mostly made in China', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of [
+      '甘栗仁',
+      '松子',
+      '海帶芽',
+      // round 3: checked on Taiwan sources
+      '枸杞',
+      '紅棗',
+      // round 4: it is made with 紅棗
+      '桂圓紅棗茶',
+    ]) {
+      expect(tw.has(name), name).toBe(false)
+    }
+  })
+
+  // Owner review of #700 (2026-12-22): in TW 奶嘴 is also the bottle
+  // nipple, so the pacifier is 安撫奶嘴
+  it('names the pacifier 安撫奶嘴, apart from 奶瓶奶嘴', () => {
+    const byKey = (key: string) =>
+      templateItems.find((item) => item.key === key)?.names
+    expect(byKey('pacifier')).toEqual({ en: 'Pacifier', tw: '安撫奶嘴' })
+    expect(byKey('bottle-nipples')?.tw).toBe('奶瓶奶嘴')
+  })
+
+  // Owner review of #700 (2026-12-22): pet stores and baby stores, with the
+  // keys of the vendor categories design (docs/features/vendors/)
+  it('has the pet stores and the baby stores', () => {
+    const byKind = (kind: string) =>
+      templateVendors
+        .filter((vendor) => vendor.kind === kind)
+        .map((vendor) => vendor.names.tw)
+    expect(byKind('pet')).toEqual([
+      '寵物公園',
+      '東森寵物',
+      '汪喵星球',
+      '寵物主義',
+    ])
+    expect(byKind('baby')).toEqual(['麗嬰房', '宜兒樂'])
+  })
+
   // Owner decision 2026-12-19 (design 6.3.1): a general entry of an
   // official list stays an item only with a description that asks the
   // person to replace it with a real product, and gives examples.
@@ -412,15 +563,23 @@ describe('template v2 content rules (T1a.4)', () => {
       'pet-food',
       'pet-toilet',
     ]
+    // Rows with a note on where the food comes from (the China rule,
+    // owner review of #700, round 4)
+    const originNotes = ['dried-persimmons']
     const described = templateItems
       .filter((item) => item.description !== undefined)
       .map((item) => item.key)
-    expect([...described].sort()).toEqual([...general].sort())
+    expect([...described].sort()).toEqual([...general, ...originNotes].sort())
     for (const item of templateItems) {
       if (item.description === undefined) continue
       const { en, tw } = item.description
-      expect(en, item.key).toMatch(/^Replace this with /)
-      expect(tw, item.key).toMatch(/^換成/)
+      if (originNotes.includes(item.key)) {
+        expect(tw, item.key).toContain('產地台灣')
+        expect(en, item.key).toContain('made in Taiwan')
+      } else {
+        expect(en, item.key).toMatch(/^Replace this with /)
+        expect(tw, item.key).toMatch(/^換成/)
+      }
       // At most 1000 characters, the item description limit
       expect([...en].length, item.key).toBeLessThanOrEqual(1000)
       expect([...tw].length, item.key).toBeLessThanOrEqual(1000)

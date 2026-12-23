@@ -257,6 +257,21 @@ const tagRows = [
     parentKey: 'household',
     icon: 'flame',
   },
+  // Baby, kids and pets batch (plan PR T1b, 2026-12-21): two top-level
+  // categories. Their rows are food, care and household goods at once, so
+  // each row keeps its usual category too where it has one.
+  {
+    key: 'baby-and-kids',
+    names: { en: 'Baby & Kids', tw: '嬰幼兒用品' },
+    typeKey: 'category',
+    icon: 'baby',
+  },
+  {
+    key: 'pet-supplies',
+    names: { en: 'Pet Supplies', tw: '寵物用品' },
+    typeKey: 'category',
+    icon: 'paw-print',
+  },
   // Emergency supplies (addendum 4.6, owner answer Q37): a branch for the
   // non-food emergency rows. Food and hygiene rows keep their usual tags.
   {

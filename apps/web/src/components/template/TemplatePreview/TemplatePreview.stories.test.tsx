@@ -3,8 +3,14 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './TemplatePreview.stories'
 
-const { Default, CatalogOnly, NothingToAdd, AddFailed, WorshipGoods } =
-  composeStories(stories)
+const {
+  Default,
+  CatalogOnly,
+  NothingToAdd,
+  AddFailed,
+  WorshipGoods,
+  PetSupplies,
+} = composeStories(stories)
 
 describe('TemplatePreview stories smoke tests', () => {
   it('Default lists the new items, the stock line and the store that gets links', () => {
@@ -48,5 +54,13 @@ describe('TemplatePreview stories smoke tests', () => {
     const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
     expect(lines).toContain('Worship supplies: PX Mart, Showba')
     expect(lines).toContain('Household: PX Mart, POYA, Showba')
+  })
+
+  // Baby, kids and pets batch (2026-12-21): pet goods are their own kind
+  it('PetSupplies lists the pet stores apart from the household stores', () => {
+    render(<PetSupplies />)
+    const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(lines).toContain('Pet supplies: PX Mart, Costco, PetPark')
+    expect(lines).toContain('Household: PX Mart, Costco, POYA, IKEA')
   })
 })
