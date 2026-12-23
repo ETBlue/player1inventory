@@ -257,6 +257,21 @@ const tagRows = [
     parentKey: 'household',
     icon: 'flame',
   },
+  // Stationery and home tools batch (plan PR T1b, 2026-12-24)
+  {
+    key: 'stationery',
+    names: { en: 'Stationery', tw: '文具' },
+    typeKey: 'category',
+    parentKey: 'household',
+    icon: 'pencil',
+  },
+  {
+    key: 'home-tools',
+    names: { en: 'Home Tools', tw: '五金工具' },
+    typeKey: 'category',
+    parentKey: 'household',
+    icon: 'hammer',
+  },
   // Baby, kids and pets batch (plan PR T1b, 2026-12-21): two top-level
   // categories. Their rows are food, care and household goods at once, so
   // each row keeps its usual category too where it has one.

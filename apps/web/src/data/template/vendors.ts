@@ -315,7 +315,19 @@ export const templateVendors: TemplateVendor[] = [
     kind: 'sports-outdoor',
     links: [{ url: 'https://www.decathlon.tw', kind: 'website' }],
   },
-
+  {
+    // Stationery and home tools batch (2026-12-24): a Taiwan hardware and
+    // repair chain, 101 stores in 2026-12 (ctee 2026-12-06). EN name from the
+    // footer of its site, "ZhenYu Hardware Co., Ltd."
+    key: 'zhenyu',
+    names: { en: 'ZhenYu Hardware', tw: '振宇五金' },
+    kind: 'hardware',
+    links: [
+      { url: 'https://www.ald.com.tw', kind: 'website' },
+      { url: 'https://shop.zhenyu.com.tw/tw', kind: 'online-shop' },
+      { url: 'https://www.ald.com.tw/information/', kind: 'store-list' },
+    ],
+  },
   // Pet stores (owner review of #700, 2026-12-22). Taiwan companies. Each
   // URL was opened by a script on 2026-12-22.
   {

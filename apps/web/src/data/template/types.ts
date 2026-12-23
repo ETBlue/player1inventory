@@ -57,6 +57,11 @@ export type StoreKind =
    * and kitchen batch, 2026-12-23). The key of the vendor categories design
    */
   | 'pharmacy'
+  /**
+   * Hardware and DIY stores (stationery and home tools batch, 2026-12-24).
+   * The key of the vendor categories design
+   */
+  | 'hardware'
 
 /** The vendor link kinds of `@p1i/types` (`VENDOR_LINK_KINDS`). No template store has a `map` link (a chain has no single address); it is here for type safety (plan PR V2a). */
 export type VendorLinkKind = 'website' | 'online-shop' | 'store-list' | 'map'
@@ -83,7 +88,10 @@ export interface TemplateVendor {
  * drugstore, pharmacy, supermarket, hypermarket, warehouse; `medicine`
  * (處方藥, 指示藥 and 甲類成藥: a pharmacist sells them) → pharmacy;
  * `otc-medicine` (乙類成藥 only) → pharmacy, drugstore, supermarket,
- * hypermarket, convenience; `special-food` (口服電解液) → pharmacy, drugstore; `no-store` (桶裝瓦斯) → none.
+ * hypermarket, convenience; `special-food` (口服電解液) → pharmacy, drugstore; `no-store` (桶裝瓦斯) → none;
+ * `stationery` (pens, tape, paper, desk tools) → supermarket, hypermarket,
+ * home-goods, drugstore, warehouse; `hardware` (hand tools and repair
+ * supplies) → hardware, home-goods, hypermarket.
  */
 export type ShoppingKind =
   | 'food'
@@ -113,6 +121,10 @@ export type ShoppingKind =
   | 'special-food'
   /** Sold by no store kind of the template, e.g. 桶裝瓦斯 (owner review of #701) */
   | 'no-store'
+  /** Pens, tape, paper and desk tools (stationery and home tools batch, 2026-12-24) */
+  | 'stationery'
+  /** Hand tools and repair supplies (stationery and home tools batch, 2026-12-24) */
+  | 'hardware'
 
 /**
  * One nutrient amount on an item (design 10.3.5): the raw amount AS SOLD and

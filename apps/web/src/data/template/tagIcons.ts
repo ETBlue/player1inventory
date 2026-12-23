@@ -50,6 +50,9 @@ export const TEMPLATE_TAG_ICONS = [
   'washing-machine',
   'flame',
   'chef-hat',
+  // Stationery and home tools batch (2026-12-24)
+  'pencil',
+  'hammer',
   // Emergency groups (addendum 4.6, Q37)
   'siren',
   'flashlight',

@@ -45,11 +45,11 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 40 tags, 735 items and 55 stores', () => {
+  it('has 2 tag types, 42 tags, 787 items and 56 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
-    expect(templateTags).toHaveLength(40)
-    expect(templateItems).toHaveLength(735)
-    expect(templateVendors).toHaveLength(55)
+    expect(templateTags).toHaveLength(42)
+    expect(templateItems).toHaveLength(787)
+    expect(templateVendors).toHaveLength(56)
   })
 
   it('gives every row both names, not blank', () => {
@@ -297,6 +297,8 @@ describe('template v2 content rules (T1a.4)', () => {
       'aa-batteries',
       'aaa-batteries',
       'coin-batteries',
+      'd-batteries',
+      '9v-batteries',
       'insecticide-spray',
       'mosquito-coils',
       'liquid-mosquito-repellent',
@@ -716,6 +718,55 @@ describe('template v2 content rules (T1a.4)', () => {
     }
   })
 
+  // Stationery and home tools batch (2026-12-24): hand tools and desk
+  // tools are bought once and not used up, with no date. A tool counted
+  // with 把 uses 把
+  it('keeps hand tools and desk tools as tools, counted in 把', () => {
+    const tools = [
+      'scissors',
+      'utility-knife',
+      'screwdriver-phillips',
+      'screwdriver-flat',
+      'hammer',
+      'needle-nose-pliers',
+      'combination-pliers',
+      'adjustable-wrench',
+      'hot-glue-gun',
+      'electric-drill',
+      'step-ladder',
+    ]
+    for (const key of [...tools, 'stapler', 'tape-measure', 'toolbox']) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.consumable, key).toBe(false)
+      expect(item?.expirationMode, key).toBe('disabled')
+    }
+    for (const key of tools) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.packageUnit, key).toBe('piece-ba')
+    }
+  })
+
+  // Stationery and home tools batch (2026-12-24): stationery goes to the
+  // stationery kind, home tools to the hardware kind; neither goes to
+  // pharmacies. 振宇五金 is the hardware store
+  it('sends stationery and home tools to their own store kinds', () => {
+    const byTag = (tag: string) =>
+      templateItems.filter((item) => item.tagKeys.some((key) => key === tag))
+    expect(byTag('stationery').length).toBeGreaterThan(0)
+    expect(byTag('home-tools').length).toBeGreaterThan(0)
+    for (const item of byTag('stationery')) {
+      expect(item.shopping, item.key).toBe('stationery')
+    }
+    for (const item of byTag('home-tools')) {
+      expect(item.shopping, item.key).toBe('hardware')
+    }
+    expect(SHOPPING_STORE_KINDS.stationery).not.toContain('pharmacy')
+    expect(SHOPPING_STORE_KINDS.hardware).not.toContain('pharmacy')
+    expect(templateVendors.find((v) => v.key === 'zhenyu')?.kind).toBe(
+      'hardware',
+    )
+  })
+
   // Owner decision 2026-12-24: the 萬家福 EN name as its website title
   // writes it, and each store links to its own page
   it('names 萬家福 PROSPERiTY-PLAZA and links each 統一 store to its own page', () => {
@@ -880,6 +931,10 @@ describe('template v2 content rules (T1a.4)', () => {
       'senior-friendly-food',
       'pet-food',
       'pet-toilet',
+      // Stationery and home tools batch (2026-12-24): the model depends on
+      // the printer
+      'ink-cartridge',
+      'toner-cartridge',
     ]
     // Rows with a note on where the food comes from (the China rule,
     // owner review of #700, round 4)

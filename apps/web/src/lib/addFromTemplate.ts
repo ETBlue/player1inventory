@@ -140,6 +140,19 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
     'special-food': ['pharmacy', 'drugstore'],
     // 桶裝瓦斯: gas companies deliver it; no template store sells it
     'no-store': [],
+    // Stationery: supermarkets, hypermarkets, home-goods stores, drugstores
+    // and Costco sell it; pharmacies do not (stationery and home tools
+    // batch, 2026-12-24, the batch sources doc)
+    stationery: [
+      'supermarket',
+      'hypermarket',
+      'home-goods',
+      'drugstore',
+      'warehouse',
+    ],
+    // Hand tools and repair supplies: hardware stores (振宇五金),
+    // home-goods stores (特力屋, 小北百貨, 大創) and hypermarkets
+    hardware: ['hardware', 'home-goods', 'hypermarket'],
   }
 
 /** The template rows the plan reads (a part of `loadTemplate()`'s answer). */
