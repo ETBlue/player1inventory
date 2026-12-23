@@ -338,14 +338,15 @@ The kind-to-store rule of "Pick your stores" (owner answer 9):
 | `shopping` | Linked to the chosen stores of kind |
 |---|---|
 | `food` | `supermarket`, `hypermarket`, `warehouse` |
-| `personal-care` | `drugstore`, `supermarket`, `hypermarket`, `warehouse` (the last three: owner review of PR #698, 2026-12-21) |
-| `household` | `supermarket`, `hypermarket`, `home-goods`, `drugstore`, `warehouse` (the last two: owner review of PR #697, 2026-12-19) |
+| `personal-care` | `drugstore`, `pharmacy`, `supermarket`, `hypermarket`, `warehouse` (the last three: owner review of PR #698, 2026-12-21; `pharmacy`: the medicine, drinks and kitchen batch, 2026-12-23) |
+| `household` | `supermarket`, `hypermarket`, `home-goods`, `drugstore`, `pharmacy`, `warehouse` (`drugstore` and `warehouse`: owner review of PR #697, 2026-12-19; `pharmacy`: 2026-12-23) |
 | `ready-meal` | `convenience` |
 | `bread` | `bakery`, `supermarket` |
 | `outdoor` | `sports-outdoor`, `home-goods`, `hypermarket` (PR #693) |
 | `worship` | `supermarket`, `hypermarket` (線香, 金紙; 小北百貨 as a fixed store on the rows; owner review of PR #697, 2026-12-19) |
 | `pet` | `pet`, `supermarket`, `hypermarket`, `warehouse` (pet food, litter, pads; the baby, kids and pets batch, 2026-12-21; pet stores: owner review of PR #700, 2026-12-22) |
-| `baby` | `baby`, `drugstore`, `supermarket`, `hypermarket`, `warehouse` (baby and kids goods; owner review of PR #700, 2026-12-22) |
+| `baby` | `baby`, `drugstore`, `pharmacy`, `supermarket`, `hypermarket`, `warehouse` (baby and kids goods; owner review of PR #700, 2026-12-22; `pharmacy`: 2026-12-23) |
+| `medicine` | `pharmacy` (every row tagged Medicines: in Taiwan most medicines sold without a prescription, 指示藥, need a pharmacist; the medicine, drinks and kitchen batch, 2026-12-23, [batch doc](2026-12-23-medicine-drinks-kitchen-batch-sources.md)) |
 
 `online` and `food-maker` stores are never linked by kind. Only `fixedVendorKeys` links them,
 and only when the person picked that store.
@@ -449,6 +450,11 @@ Every new, changed or kept template row follows these rules:
    *Item names*.
 8. **One row, one thing** (owner, 2026-12-19): a name never joins two things. 內衣褲與襪子
    became 內衣, 內褲 and 襪子.
+9. **Medicines** (owner brief, 2026-12-23): only medicines sold without a prescription, by
+   their generic TW name (感冒藥, 眼藥水), never a brand (普拿疼 is a question for the
+   owner). Each tracks its printed date. A row tagged Medicines has the `medicine` item kind
+   (pharmacies only, section 6.2)
+   ([medicine, drinks and kitchen batch doc](2026-12-23-medicine-drinks-kitchen-batch-sources.md)).
 
 **Renaming rows households already have** (owner decision, 2026-12-19, on PR #693): the
 older rows were renamed to rule 7 at once, with no list of old names. The template matches a
@@ -571,8 +577,8 @@ longer exist under that name):
 | convenience | OK mart | OK超商 | https://www.okmart.com.tw | OK mall (a section of the site) | https://www.okmart.com.tw/convenient_shopSearch | 三商家購, 100% since 2026-03-27 ([bnext 93290][st-bnext-okmart]) | |
 | drugstore | COSMED | 康是美 | https://www.cosmed.com.tw | https://shop.cosmed.com.tw | not verified | 統一超商 group ([uptogo][st-uptogo-cosmed]) | "100%" not verified |
 | drugstore | POYA | 寶雅 | https://www.poya.com.tw | https://www.poyabuy.com.tw | https://www.poya.com.tw/store/ | listed 5904, founder 陳建造 ([udn][st-udn-poya]) | shareholder table not checked |
-| drugstore | Great Tree Pharmacy | 大樹藥局 | https://www.greattree.com.tw | https://shop.greattree.com.tw | https://www.greattree.com.tw/stores | listed 6469; no ownership source found | not verified |
-| drugstore | Medfirst | 杏一 | https://www.medfirst.com.tw | https://www.medfirst.com.tw (the same site) | not verified | listed 4175 杏一醫療用品; parent not verified | |
+| pharmacy | Great Tree Pharmacy | 大樹藥局 | https://www.greattree.com.tw | https://shop.greattree.com.tw | https://www.greattree.com.tw/stores | listed 6469; no ownership source found | not verified; kind `pharmacy` since 2026-12-23 (was `drugstore`) |
+| pharmacy | Medfirst | 杏一 | https://www.medfirst.com.tw | https://www.medfirst.com.tw (the same site) | not verified | listed 4175 杏一醫療用品; parent not verified | kind `pharmacy` since 2026-12-23 (was `drugstore`) |
 | drugstore | Norbel | 丁丁連鎖藥妝 | https://www.norbelbaby.com.tw | https://norbelbaby.cyberbiz.co | not verified | 諾貝兒 (6844); Qisda 佳世達 (Taiwan) over 40% ([bnext 78550][st-bnext-norbel]) | 106 stores in 2025-11 |
 | drugstore | Japan Medical | 日藥本舖 | https://www.jpmed.com.tw | https://www.jpmed.com.tw (the same site) | not verified | Taiwan founder; two articles name different founders ([GVM 69692][st-gvm-jpmed]) | not verified |
 | drugstore | Matsumoto Kiyoshi | 松本清 | no source found | none found | none found | Japan, MatsukiyoCocokara; partner 台隆 (MOU 2017, [Taipei Times][st-taipeitimes-mk]) | still operating: not verified |
