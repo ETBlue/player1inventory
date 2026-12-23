@@ -10,8 +10,8 @@ import * as stories from './TemplateItemsBrowser.stories'
 
 const { AllItems, WithSelections } = composeStories(stories)
 
-// AllItems renders every template row (735 since the frozen food, sauces and
-// supplements batch). Tests outside the AllItems block render it too, so
+// AllItems renders every template row (787 since the stationery and home
+// tools batch). Tests outside the AllItems block render it too, so
 // the whole file waits 15 s: under a loaded machine "user hears whether the
 // Filters toggle is on" and the layout test went past 5 s (two gate runs of
 // #702); alone they pass.
