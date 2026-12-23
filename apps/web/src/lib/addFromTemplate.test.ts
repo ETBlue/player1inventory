@@ -344,6 +344,14 @@ describe('planTemplateAdd', () => {
         'warehouse',
       ],
       medicine: ['pharmacy'],
+      'otc-medicine': [
+        'pharmacy',
+        'drugstore',
+        'supermarket',
+        'hypermarket',
+        'convenience',
+      ],
+      'no-store': [],
     })
   })
 

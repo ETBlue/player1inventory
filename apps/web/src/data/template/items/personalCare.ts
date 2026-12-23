@@ -848,4 +848,16 @@ export const personalCareItems: TemplateItem[] = [
     consumeAmount: 1,
     expirationMode: 'date',
   },
+  // Owner review of #701, round 1: 凡士林 is skin care, not a medicine.
+  // People call petroleum jelly by this name
+  {
+    key: 'petroleum-jelly',
+    names: { en: 'Petroleum Jelly', tw: '凡士林' },
+    tagKeys: ['room-temperature', 'personal-care'],
+    shopping: 'personal-care',
+    packageUnit: 'can',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'disabled',
+  },
 ]

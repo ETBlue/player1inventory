@@ -1592,7 +1592,9 @@
       "worship": "Worship supplies",
       "pet": "Pet supplies",
       "baby": "Baby & kids",
-      "medicine": "Medicines"
+      "medicine": "Medicines",
+      "otc-medicine": "Over-the-counter medicines",
+      "no-store": "Not sold in stores"
     },
     "nutrients": {
       "heading": "Nutrients for items you have",

@@ -24,6 +24,7 @@ const PIECE_KEYS = [
   'piece-ding',
   'piece-ben',
   'piece-zhan',
+  'piece-ba',
 ]
 // Other EN names that two rows share: one EN word, two TW measure words
 const SHARED_PAIRS: Record<string, string[]> = {
@@ -40,8 +41,8 @@ function enCount(en: string): number {
 }
 
 describe('templateUnits', () => {
-  it('has 58 rows', () => {
-    expect(templateUnits).toHaveLength(58)
+  it('has 59 rows', () => {
+    expect(templateUnits).toHaveLength(59)
   })
 
   it('has the right number of rows in each group', () => {
@@ -54,7 +55,7 @@ describe('templateUnits', () => {
       volume: 4,
       length: 2,
       measure: 7,
-      piece: 19,
+      piece: 20,
     })
   })
 
@@ -63,9 +64,15 @@ describe('templateUnits', () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
-  it('has a unique TW name on every row', () => {
+  // One exception (owner review of #701, 2026-12-23): 把 is a bunch
+  // (一把菠菜) and a tool with a handle (一把菜刀), two rows with two EN names
+  it('has a unique TW name on every row, except 把', () => {
     const tw = templateUnits.map((u) => u.names.tw)
-    expect(new Set(tw).size).toBe(tw.length)
+    const repeated = tw.filter((name, i) => tw.indexOf(name) !== i)
+    expect(repeated).toEqual(['把'])
+    expect(
+      templateUnits.filter((u) => u.names.tw === '把').map((u) => u.key),
+    ).toEqual(['bunch-ba', 'piece-ba'])
   })
 
   it('has a non-blank EN and TW name on every row', () => {
@@ -75,12 +82,12 @@ describe('templateUnits', () => {
     }
   })
 
-  it('shares an EN name only on the 19 "piece" rows and the 8 rows of bunch, pair, set and roll', () => {
+  it('shares an EN name only on the 20 "piece" rows and the 8 rows of bunch, pair, set and roll', () => {
     const shared = templateUnits
       .filter((u) => enCount(u.names.en) > 1)
       .map((u) => u.key)
     const expected = [...PIECE_KEYS, ...Object.values(SHARED_PAIRS).flat()]
-    expect(shared).toHaveLength(27)
+    expect(shared).toHaveLength(28)
     expect([...shared].sort()).toEqual(expected.sort())
     for (const key of PIECE_KEYS) {
       expect(templateUnits.find((u) => u.key === key)?.names.en).toBe('piece')

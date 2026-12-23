@@ -2,12 +2,13 @@
 // batch, 2026-12-23). Names and sources:
 // docs/global/catalog-templates/2026-12-23-medicine-drinks-kitchen-batch-sources.md.
 //
-// Only medicines sold without a prescription, by their generic TW name, no
-// brand. The older rows (止痛藥, 胃藥, 優碘, 紗布, OK繃, 體溫計…) stay in
+// Only medicines sold without a prescription, by their generic TW name.
+// Six brand names people use for one product are rows too (owner review of
+// #701). The older rows (止痛藥, 胃藥, 優碘, 紗布, OK繃, 體溫計…) stay in
 // `emergency.ts` and `personalCare.ts`. A row tagged Medicines has the
-// `medicine` item kind: in Taiwan most of these medicines (指示藥) are sold
-// only where a pharmacist works, so "Pick your stores" links them to
-// pharmacies only. Medical supplies keep the `personal-care` kind.
+// `medicine` item kind (處方藥, 指示藥, 甲類成藥: under 藥事法 only where a
+// pharmacist works, so pharmacies only) or the `otc-medicine` kind (乙類成藥:
+// general shops too). Medical supplies keep the `personal-care` kind.
 // Any row may be changed or removed (catalog templates design 6.3).
 
 import type { TemplateItem } from '../types'
@@ -126,6 +127,80 @@ export const medicineItems: TemplateItem[] = [
     consumeAmount: 0.1,
     expirationMode: 'date',
   },
+  // Owner review of #701, round 1 (2026-12-23): 退燒藥 is its own row, apart
+  // from the older 止痛藥, and six names people use for one product. Their
+  // level under 藥事法 is in the batch doc
+  {
+    key: 'fever-reducers',
+    names: { en: 'Fever Reducers', tw: '退燒藥' },
+    tagKeys: ['room-temperature', 'medicines'],
+    shopping: 'medicine',
+    packageUnit: 'box',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'date',
+  },
+  {
+    key: 'panadol',
+    names: { en: 'Panadol', tw: '普拿疼' },
+    tagKeys: ['room-temperature', 'medicines'],
+    shopping: 'medicine',
+    packageUnit: 'box',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'date',
+  },
+  {
+    key: 'seirogan',
+    names: { en: 'Seirogan', tw: '正露丸' },
+    tagKeys: ['room-temperature', 'medicines'],
+    shopping: 'medicine',
+    packageUnit: 'bottle',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'date',
+  },
+  {
+    key: 'salonpas',
+    names: { en: 'Salonpas', tw: '撒隆巴斯' },
+    tagKeys: ['room-temperature', 'medicines'],
+    shopping: 'medicine',
+    packageUnit: 'box',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'date',
+  },
+  // 乙類成藥: general shops may sell them too (the `otc-medicine` kind)
+  {
+    key: 'green-oil',
+    names: { en: 'Green Oil', tw: '綠油精' },
+    tagKeys: ['room-temperature', 'medicines'],
+    shopping: 'otc-medicine',
+    packageUnit: 'bottle',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'date',
+  },
+  {
+    key: 'white-flower-oil',
+    names: { en: 'White Flower Oil', tw: '白花油' },
+    tagKeys: ['room-temperature', 'medicines'],
+    shopping: 'otc-medicine',
+    packageUnit: 'bottle',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'date',
+  },
+  {
+    key: 'mentholatum',
+    names: { en: 'Mentholatum', tw: '曼秀雷敦' },
+    tagKeys: ['room-temperature', 'medicines'],
+    shopping: 'otc-medicine',
+    packageUnit: 'can',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'date',
+  },
   // Wound care: sterile goods print a date, like the older OK繃 and 紗布
   {
     key: 'plasters-waterproof',
@@ -194,6 +269,17 @@ export const medicineItems: TemplateItem[] = [
     targetUnit: 'measurement',
     consumeAmount: 1,
     expirationMode: 'disabled',
+  },
+  // A special food (特殊營養食品), not a medicine (owner review of #701)
+  {
+    key: 'oral-rehydration-solution',
+    names: { en: 'Oral Rehydration Solution', tw: '口服電解液' },
+    tagKeys: ['room-temperature', 'medical-supplies'],
+    shopping: 'personal-care',
+    packageUnit: 'bottle',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
+    expirationMode: 'date',
   },
   // Eyes and nose
   {

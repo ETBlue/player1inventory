@@ -985,7 +985,7 @@ export const householdItems: TemplateItem[] = [
     names: { en: 'Kitchen Knife', tw: '菜刀' },
     tagKeys: ['room-temperature', 'kitchen-supplies'],
     shopping: 'household',
-    packageUnit: 'piece-ge',
+    packageUnit: 'piece-ba',
     targetUnit: 'package',
     consumeAmount: 1,
     consumable: false,
@@ -1029,7 +1029,7 @@ export const householdItems: TemplateItem[] = [
     names: { en: 'Kitchen Scissors', tw: '料理剪刀' },
     tagKeys: ['room-temperature', 'kitchen-supplies'],
     shopping: 'household',
-    packageUnit: 'piece-ge',
+    packageUnit: 'piece-ba',
     targetUnit: 'package',
     consumeAmount: 1,
     consumable: false,
@@ -1111,6 +1111,18 @@ export const householdItems: TemplateItem[] = [
     targetUnit: 'package',
     consumeAmount: 1,
     consumable: false,
+    expirationMode: 'disabled',
+  },
+  // Owner review of #701, round 1: gas companies deliver it, so no
+  // template store sells it (the `no-store` kind)
+  {
+    key: 'lpg-cylinder',
+    names: { en: 'LPG Cylinder', tw: '桶裝瓦斯' },
+    tagKeys: ['room-temperature', 'kitchen-supplies'],
+    shopping: 'no-store',
+    packageUnit: 'tub',
+    targetUnit: 'package',
+    consumeAmount: 0.1,
     expirationMode: 'disabled',
   },
 ]

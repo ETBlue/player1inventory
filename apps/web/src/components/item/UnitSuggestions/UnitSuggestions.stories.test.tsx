@@ -14,10 +14,10 @@ afterEach(async () => {
 // Each list story is mounted with Testing Library (so its cleanup unmounts
 // it, popover portal included), then its `play` types in the field.
 describe('UnitSuggestions stories smoke tests', () => {
-  it('EnglishPiece lists 19 "piece" rows', async () => {
+  it('EnglishPiece lists 20 "piece" rows', async () => {
     const { container } = render(<EnglishPiece />)
     await EnglishPiece.play?.({ canvasElement: container } as never)
-    expect(await screen.findAllByRole('option')).toHaveLength(19)
+    expect(await screen.findAllByRole('option')).toHaveLength(20)
     expect(
       screen.getByRole('option', { name: 'piece · 顆' }),
     ).toBeInTheDocument()

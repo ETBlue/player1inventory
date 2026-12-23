@@ -1592,7 +1592,9 @@
       "worship": "祭祀用品",
       "pet": "寵物用品",
       "baby": "嬰幼兒用品",
-      "medicine": "藥品"
+      "medicine": "藥品",
+      "otc-medicine": "成藥",
+      "no-store": "不在店家販售"
     },
     "nutrients": {
       "heading": "現有品項的營養素",

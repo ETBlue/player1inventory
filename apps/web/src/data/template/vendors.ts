@@ -179,7 +179,7 @@ export const templateVendors: TemplateVendor[] = [
   {
     key: 'cosmed',
     names: { en: 'COSMED', tw: '康是美' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [
       { url: 'https://www.cosmed.com.tw', kind: 'website' },
       { url: 'https://shop.cosmed.com.tw', kind: 'online-shop' },
@@ -215,7 +215,7 @@ export const templateVendors: TemplateVendor[] = [
     // www.norbelbaby.com.tw forwards to the cyberbiz shop
     key: 'norbel',
     names: { en: 'Norbel', tw: '丁丁連鎖藥妝' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [
       { url: 'https://www.norbelbaby.com.tw', kind: 'website' },
       { url: 'https://norbelbaby.cyberbiz.co', kind: 'online-shop' },
@@ -224,13 +224,13 @@ export const templateVendors: TemplateVendor[] = [
   {
     key: 'japan-medical',
     names: { en: 'Japan Medical', tw: '日藥本舖' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [{ url: 'https://www.jpmed.com.tw', kind: 'website' }],
   },
   {
     key: 'matsumoto-kiyoshi',
     names: { en: 'Matsumoto Kiyoshi', tw: '松本清' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [],
   },
 

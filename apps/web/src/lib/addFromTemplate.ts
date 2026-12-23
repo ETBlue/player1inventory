@@ -120,11 +120,22 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
       'hypermarket',
       'warehouse',
     ],
-    // Medicines: in Taiwan most medicines sold without a prescription
-    // (指示藥) need a pharmacist, so only pharmacies sell them (TFDA). Not
-    // supermarkets or drugstores without one (medicine, drinks and kitchen
-    // batch, 2026-12-23)
+    // Medicines: under 藥事法 a 處方藥, 指示藥 or 甲類成藥 is sold only where
+    // a pharmacist works, so only pharmacies get them (medicine, drinks and
+    // kitchen batch, 2026-12-23). Owner review of #701: 康是美, 丁丁, 日藥本舖
+    // and 松本清 are pharmacies too
     medicine: ['pharmacy'],
+    // 乙類成藥 (綠油精, 白花油…) may also be sold by general shops (owner
+    // review of #701, round 1)
+    'otc-medicine': [
+      'pharmacy',
+      'drugstore',
+      'supermarket',
+      'hypermarket',
+      'convenience',
+    ],
+    // 桶裝瓦斯: gas companies deliver it; no template store sells it
+    'no-store': [],
   }
 
 /** The template rows the plan reads (a part of `loadTemplate()`'s answer). */

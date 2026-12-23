@@ -81,7 +81,9 @@ export interface TemplateVendor {
  * 金紙) → supermarket, hypermarket; `pet` (pet food, litter, pads) → pet,
  * supermarket, hypermarket, warehouse; `baby` (baby and kids goods) → baby,
  * drugstore, pharmacy, supermarket, hypermarket, warehouse; `medicine`
- * (medicines a pharmacist sells, every row tagged Medicines) → pharmacy.
+ * (處方藥, 指示藥 and 甲類成藥: a pharmacist sells them) → pharmacy;
+ * `otc-medicine` (乙類成藥) → pharmacy, drugstore, supermarket, hypermarket,
+ * convenience; `no-store` (桶裝瓦斯) → none.
  */
 export type ShoppingKind =
   | 'food'
@@ -98,6 +100,13 @@ export type ShoppingKind =
   | 'baby'
   /** Medicines a pharmacist sells (medicine, drinks and kitchen batch, 2026-12-23) */
   | 'medicine'
+  /**
+   * 乙類成藥: medicines that general shops may sell too (owner review of
+   * #701, round 1)
+   */
+  | 'otc-medicine'
+  /** Sold by no store kind of the template, e.g. 桶裝瓦斯 (owner review of #701) */
+  | 'no-store'
 
 /**
  * One nutrient amount on an item (design 10.3.5): the raw amount AS SOLD and
