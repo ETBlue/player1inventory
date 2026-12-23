@@ -350,6 +350,8 @@ The kind-to-store rule of "Pick your stores" (owner answer 9):
 | `otc-medicine` | `pharmacy`, `drugstore`, `supermarket`, `hypermarket`, `convenience` (乙類成藥 only, such as 綠油精: general shops may sell them; label 乙類成藥 / "Class B over-the-counter medicines"; owner review of #701, rounds 1 and 2) |
 | `special-food` | `pharmacy`, `drugstore` (特殊營養食品 such as 口服電解液; 全聯 does not sell it; owner review of #701, round 2) |
 | `no-store` | none (桶裝瓦斯: gas companies deliver it; owner review of #701, round 1) |
+| `stationery` | `supermarket`, `hypermarket`, `home-goods`, `drugstore`, `warehouse` (pens, tape, paper, desk tools; not pharmacies; the stationery and home tools batch, 2026-12-24, [batch doc](2026-12-24-stationery-tools-batch-sources.md)) |
+| `hardware` | `hardware`, `home-goods`, `hypermarket` (hand tools and repair supplies; the store kind `hardware` is the key of the vendor categories design; the same batch) |
 
 `online` and `food-maker` stores are never linked by kind. Only `fixedVendorKeys` links them,
 and only when the person picked that store.
@@ -478,6 +480,13 @@ Every new, changed or kept template row follows these rules:
     (owner review of #702, round 1: processed hot pot foods, sweet dressings, MSG and stock
     powders are in; 紅麴, 酵素, 鐵劑, 納豆激酶 and herbs used as 中藥 are out). Rows
     and sources: [frozen food, sauces and supplements batch doc](2026-12-24-frozen-sauces-supplements-batch-sources.md).
+11. **Stationery and home tools** (owner brief, 2026-12-24): only things a household uses
+    up or keeps at home. Stationery has the `stationery` kind and home tools the `hardware`
+    kind (6.2). A tool (scissors, a hammer, a stapler) is bought once: `consumable: false`
+    and no date, and a tool counted with 把 uses the unit 把. Of these rows only batteries
+    track a printed date. Printer ink and toner are general entries with a description,
+    because the cartridge depends on the printer. Rows and sources:
+    [stationery and home tools batch doc](2026-12-24-stationery-tools-batch-sources.md).
 
 **Renaming rows households already have** (owner decision, 2026-12-19, on PR #693): the
 older rows were renamed to rule 7 at once, with no list of old names. The template matches a
@@ -585,8 +594,8 @@ longer exist under that name):
 |---|---|---|---|---|---|---|---|
 | supermarket | PX Mart | 全聯福利中心 | https://www.pxmart.com.tw | https://pxbox.es.pxmart.com.tw (全電商, the PXGo app's new name) | https://www.pxmart.com.tw/customer-service/stores | 全聯實業, Taiwan, 林敏雄 ([bnext 65452][st-bnext-px-rt]) | |
 | hypermarket | MEGA PXMART | 大全聯 | https://www.pxmart.com.tw/mega | same 全電商 | the PX Mart store list (not verified that it lists 大全聯) | PX Mart ([bnext 83910][st-bnext-mega]) | formerly 大潤發 |
-| hypermarket | PROSPERiTY PLAZA | 萬家福 | https://www.uni-prosperity.com.tw | https://online.uni-prosperity.com.tw | https://www.uni-prosperity.com.tw/stores/ | 統一企業 70%, 統一超商 30% ([CNA][st-cna-prosperity]) | formerly 家樂福 |
-| supermarket | Uni-PROSPERiTY | 樂家康 | https://www.uni-prosperity.com.tw | https://online.uni-prosperity.com.tw | https://www.uni-prosperity.com.tw/stores/ | as 萬家福 | formerly Carrefour Market and 頂好 |
+| hypermarket | PROSPERiTY-PLAZA | 萬家福 | https://www.uni-prosperity.com.tw/hyper/ | https://online.uni-prosperity.com.tw | https://www.uni-prosperity.com.tw/stores/ | 統一企業 70%, 統一超商 30% ([CNA][st-cna-prosperity]) | formerly 家樂福. EN name and website: owner decision 2026-12-24 (the owner read "Welcome to PROSPERiTY-PLAZA" on the site; a script found that spelling only in the logo file `PROSPERiTY-PLAZA-LOGO.png`; was "PROSPERiTY PLAZA" and the site root) |
+| supermarket | Uni-PROSPERiTY | 樂家康 | https://www.uni-prosperity.com.tw/market/ | https://online.uni-prosperity.com.tw | https://www.uni-prosperity.com.tw/stores/ | as 萬家福 | formerly Carrefour Market and 頂好. Website: owner decision 2026-12-24 (was the site root) |
 | supermarket | Mia C'bon | Mia C'bon | https://www.miacbon.com.tw | not verified | not verified (a section of the site) | 統一 group, through 康達盛通 ([udn][st-udn-miacbon]) | |
 | supermarket | Simple Mart | 美廉社 | https://www.simplemart.com.tw (browser check page) | not verified | not verified | 三商家購 (2945), Mercuries group; to be renamed 眾聯投控 on 2027-01-01 ([bnext 93127][st-bnext-simplemart]) | share percentages not verified |
 | hypermarket | a.mart | 愛買 | https://www.fe-amart.com.tw (the owner's URL) | https://shopping.friday.tw/1/699.html (its friDay shop, linked from the official site) | https://www.fe-amart.com.tw/index.php/store | Far Eastern group ([CNA][st-cna-amart]) | not its Shopee shop (6.6.0) |
@@ -610,6 +619,7 @@ longer exist under that name):
 | home-goods | HOLA / Test Rite | HOLA 和樂家居 / 特力屋 | https://www.hola.com.tw, https://www.trplus.com.tw | the same sites | https://www.hola.com.tw/store-finder (the trplus store finder gives 404) | 特力集團 (2908); 特力屋 on the emerging market (7867) ([bnext 84754][st-bnext-testrite]) | two brands: the plan decides one row or two |
 | home-goods | MUJI | 無印良品 | https://www.muji.tw (loads, content not checked; muji.com/tw did not load) | not verified | not verified | Ryohin Keikaku (Japan) bought back 統一超商's shares in 2013 ([Cardu][st-cardu-muji]) | |
 | home-goods | DAISO | 大創百貨 | https://www.daiso.com.tw | https://shop.daiso.com.tw | https://www.daiso.com.tw/Inside/Store | 台灣大創百貨: a joint venture of Daiso Japan and 邱永漢 in 2001 ([Business Today][st-bt-daiso]); current shares not verified | |
+| hardware | ZhenYu Hardware | 振宇五金 | https://www.ald.com.tw | https://shop.zhenyu.com.tw/tw (ALD Shop) | https://www.ald.com.tw/information/ | 振宇五金股份有限公司, Taiwan, chair 曾善; 101 stores in 2026-12 ([batch doc](2026-12-24-stationery-tools-batch-sources.md)) | added in the stationery and home tools batch (2026-12-24); EN name from the site footer |
 | pet | PetPark | 寵物公園 | https://www.wonderpet.asia | https://shop.petpark.com.tw | https://www.wonderpet.asia/store_locations/ | 萬達寵物 (6968), Taiwan; 統一 about 10% since 2025-07 (search, [Want Rich][st-wantrich-petpark]) | added on PR #700 |
 | pet | – (no EN name found) | 東森寵物 | https://www.etipets.com | none found (the app only) | https://www.etipets.com/store | 東森 group, Taiwan (its own about page) | added on PR #700 |
 | pet | DogCatStar | 汪喵星球 | https://www.dogcatstar.com | the same site | none (its store page lists partner shops) | Taiwan pet food brand; shareholders not checked | added on PR #700 |
