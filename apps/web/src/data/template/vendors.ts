@@ -45,8 +45,10 @@ export const templateVendors: TemplateVendor[] = [
   },
   {
     key: 'prosperity-plaza',
-    // EN name and website: owner decision 2026-12-24. The page title reads
-    // "Welcome to PROSPERiTY-PLAZA"; /hyper/ is the 萬家福 page
+    // EN name and website: owner decision 2026-12-24 (the owner read
+    // "Welcome to PROSPERiTY-PLAZA" on the site). On 2026-12-24 a script
+    // found the spelling only in the logo file, PROSPERiTY-PLAZA-LOGO.png.
+    // /hyper/ is the 萬家福 page
     names: { en: 'PROSPERiTY-PLAZA', tw: '萬家福' },
     kind: 'hypermarket',
     links: [
