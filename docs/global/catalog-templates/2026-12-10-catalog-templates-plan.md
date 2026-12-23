@@ -841,14 +841,15 @@ After round 2: 紅茶（茶葉）, 綠茶（茶葉） added, the tea rows named 
 [`2026-12-21-food-batch-sources.md`](2026-12-21-food-batch-sources.md).
 
 **The frozen food, sauces and supplements batch** (PR #702, 2026-12-24, branch
-`feature/templates-t1b-frozen-sauces-supplements`; waiting for the owner's review): 94 new
-items in three new files, `data/template/items/frozenReady.ts` (33: frozen vegetables, fruit
-and fish, dumplings, hot pot foods, ready-to-eat and convenience store food),
-`items/seasonings.ts` (35: sauces, Taiwanese pickles, oils, spices) and
-`items/supplements.ts` (26). No new tag, unit, store or item kind; the 5 convenience store
-rows are the first to use `ready-meal`. Supplements are food under TW law, so they keep
-`personal-care` (design 6.3.1 rule 10); every supplement, old and new, tracks its date. 722
-items after it. Rows, sources and open questions:
+`feature/templates-t1b-frozen-sauces-supplements`; waiting for the owner's review): new
+items in three new files, `data/template/items/frozenReady.ts` (frozen vegetables, fruit
+and fish, dumplings, hot pot foods, ready-to-eat food), `items/seasonings.ts` (sauces,
+Taiwanese pickles, oils, spices, stock powders) and `items/supplements.ts`. No new tag,
+unit, store or item kind. Supplements are food under TW law, so they keep `personal-care`
+(design 6.3.1 rule 10); every supplement, old and new, tracks its date. After the owner's
+first review (2026-12-24): no convenience store food (no row uses `ready-meal`), more hot
+pot foods, sweet dressings, MSG and stock powders; 納豆激酶 out. 107 new items, 735 items
+after it. Rows, sources and answers:
 [`2026-12-24-frozen-sauces-supplements-batch-sources.md`](2026-12-24-frozen-sauces-supplements-batch-sources.md).
 
 **The 義美 batch and the health rule** (PR #643, 2026-12-14). 41 items named after 義美

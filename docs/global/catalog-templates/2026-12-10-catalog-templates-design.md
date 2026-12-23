@@ -340,7 +340,7 @@ The kind-to-store rule of "Pick your stores" (owner answer 9):
 | `food` | `supermarket`, `hypermarket`, `warehouse` |
 | `personal-care` | `drugstore`, `pharmacy`, `supermarket`, `hypermarket`, `warehouse` (the last three: owner review of PR #698, 2026-12-21; `pharmacy`: the medicine, drinks and kitchen batch, 2026-12-23). Health supplements use it too: they are food, not medicine (rule 10 of 6.3.1) |
 | `household` | `supermarket`, `hypermarket`, `home-goods`, `drugstore`, `pharmacy`, `warehouse` (`drugstore` and `warehouse`: owner review of PR #697, 2026-12-19; `pharmacy`: 2026-12-23) |
-| `ready-meal` | `convenience` (first used by the 5 convenience store rows of the frozen food, sauces and supplements batch, 2026-12-24: 飯糰, 三明治, 生菜沙拉, 地瓜（蒸）, 玉米（蒸）) |
+| `ready-meal` | `convenience` (no row uses it: convenience store food is eaten at once, not kept at home; owner review of #702, round 1) |
 | `bread` | `bakery`, `supermarket` |
 | `outdoor` | `sports-outdoor`, `home-goods`, `hypermarket` (PR #693) |
 | `worship` | `supermarket`, `hypermarket` (線香, 金紙; 小北百貨 as a fixed store on the rows; owner review of PR #697, 2026-12-19) |
@@ -474,7 +474,9 @@ Every new, changed or kept template row follows these rules:
     https://mohw.gov.tw/cp-2625-19359-1.html), so it has the `personal-care` kind, never a
     medicine kind or the Medicines tag. Each tracks its printed date. 褪黑激素 is a medicine
     in Taiwan and is never a supplement row. Frozen food follows rule 2: plain, low-processed
-    forms only (frozen vegetables, fish, boiled or steamed dumplings), no fried food. Rows
+    forms only (frozen vegetables, fish, boiled or steamed dumplings), no deep-fried food
+    (owner review of #702, round 1: processed hot pot foods, sweet dressings, MSG and stock
+    powders are in; 紅麴, 酵素, 鐵劑, 納豆激酶 and herbs used as 中藥 are out). Rows
     and sources: [frozen food, sauces and supplements batch doc](2026-12-24-frozen-sauces-supplements-batch-sources.md).
 
 **Renaming rows households already have** (owner decision, 2026-12-19, on PR #693): the

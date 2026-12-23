@@ -3,7 +3,8 @@
 Date: 2026-12-24. Branch: `feature/templates-t1b-frozen-sauces-supplements`. Design:
 [catalog templates design](2026-12-10-catalog-templates-design.md), sections 6.2, 6.3.1 and
 6.6.1. Plan: [catalog templates plan](2026-12-10-catalog-templates-plan.md), PR T1b.
-PR #702. Status: 🚧 waiting for the owner's review.
+PR #702. Status: 🚧 owner review round 1 applied (2026-12-24); see *Owner review, round 1*
+at the end. The counts and tables above that section are from before that round.
 
 The owner picked the three areas on 2026-12-23: frozen and ready food, sauces and spices,
 and health supplements.
@@ -284,3 +285,81 @@ row is counted in pieces or grams. "fridge" = `refrigerated`, "freezer" = `froze
 12. **山葵醬 or 芥末 or 哇沙米?** People say 芥末 for wasabi, but 黃芥末醬 is also 芥末.
     Now 山葵醬.
 13. **The 9 older supplements now track their date.** Is that right?
+
+## Owner review, round 1
+
+Date: 2026-12-24. The owner answered the 13 questions above. This section is the record.
+After this round the batch has **107 new items** (34 frozen and ready food, 48 sauces, oils
+and spices, 25 supplements). The template has **735 items** (628 + 107), 40 tags, 55
+stores and 59 units.
+
+### Answers and what changed
+
+| Q | Answer | Change |
+|---|---|---|
+| 1 | Keep one row | 湯圓 stays as it is |
+| 2 | Keep and add all | New rows 燕餃, 魚餃, 蟹肉棒, 百頁豆腐 (frozen) |
+| 3 | Add | New rows 蔥油餅 (EN "Scallion Oil Pancakes") and 手抓餅 ("Hand-Pulled Pancakes"), frozen. EN differs from the older 蔥抓餅 "Scallion Pancakes" |
+| 4 | Leave convenience store food out: it is eaten at once, not kept at home | 飯糰, 三明治, 生菜沙拉, 地瓜（蒸）, 玉米（蒸） removed. No 便當. No row has the `ready-meal` kind again. A test checks it |
+| 5 | Add | New rows 胡麻醬, 韓式辣椒醬, 沙拉醬 (EN "Sweet Salad Dressing", apart from the older 美乃滋), 千島醬. The test no longer blocks them |
+| 6 | Add all | New rows 味精, 雞粉, 高湯塊, 香菇粉, 柴魚粉 (EN "Dashi Powder", apart from the older 柴魚片), 豬油, 白醬, 紹興酒 (for cooking), 二砂糖. None was an older row |
+| 7 | Not sure; check | No change. See *Expiry: the law* |
+| 8 | No: they are used as 中藥 and many come from China | 陳皮, 甘草, 草果, 桂皮, 當歸 stay out. A test blocks them |
+| 9 | Check its shop | No change: supplements keep the hypermarket link. See *Hypermarkets and supplements* |
+| 10 | All out | 納豆激酶 removed. 紅麴, 酵素, 鐵劑 and 納豆激酶 are blocked by a test |
+| 11 | No brand names; 雞精 and 綜合維他命 are clear enough | No change. 綜合維他命 is an older row (`multivitamin`, personal care batch) |
+| 12 | 芥末 | 山葵醬 → 芥末 (EN "Wasabi") |
+| 13 | Keep | The 9 older supplements keep their date |
+
+### Expiry: the law
+
+TW law requires a printed 有效日期 on every packaged food, frozen food too
+(市售包裝冷凍食品標示規定: https://faolex.fao.org/docs/pdf/tw171462.pdf). But a frozen pack
+keeps for many months, and the owner chose no date for frozen meat in #699. So the frozen
+rows and the sauces still track no date; fridge rows (鹽麴, 年糕, 鴨血) and 滴雞精 do. The
+owner may still change this.
+
+### Hypermarkets and supplements
+
+Carrefour Taiwan was renamed on 2026-07-01: its hypermarkets are 萬家福 and its supermarkets
+樂家康 (https://finance.technews.tw/2026/06/30/costco-becomes-taiwan-only-foreign-owned-hypermarket-chain/).
+Its online shop (online.carrefour.com.tw now goes to https://online.uni-prosperity.com.tw/)
+has the categories 保健食品 and 葉黃素．維他命. So hypermarkets sell supplements, and the
+`personal-care` kind stays. This PR renames no store: the owner decides that separately.
+
+### Origin check of the new rows
+
+No source found gives China's share for any new row: all **unconfirmed: kept**. 紹興酒 sold in
+Taiwan is mostly made by 台酒 in 埔里 (not checked with a source). 味精 is made by Taiwan
+makers (味丹, 味全; not checked with a source).
+
+### New rows
+
+Every row: kind `food`, expiry `disabled`. Sauces have Room Temperature and Seasonings.
+
+| Key | EN | TW | Unit | Tags |
+|---|---|---|---|---|
+| `scallion-oil-pancakes` | Scallion Oil Pancakes | 蔥油餅 | pack of 5 片 | Frozen, Grains |
+| `hand-pulled-pancakes` | Hand-Pulled Pancakes | 手抓餅 | pack of 5 片 | Frozen, Grains |
+| `swallow-dumplings` | Swallow Dumplings | 燕餃 | pack of 20 個 | Frozen, Prepared Food |
+| `fish-dumplings` | Fish Dumplings | 魚餃 | pack of 20 個 | Frozen, Prepared Food |
+| `crab-sticks` | Crab Sticks | 蟹肉棒 | pack of 20 條 | Frozen, Prepared Food |
+| `baiye-tofu` | Baiye Tofu | 百頁豆腐 | pack of 1 條 | Frozen, Produce |
+| `white-sauce` | White Sauce | 白醬 | can | Seasonings |
+| `sesame-dressing` | Sesame Dressing | 胡麻醬 | bottle | Seasonings |
+| `gochujang` | Gochujang | 韓式辣椒醬 | can | Seasonings |
+| `sweet-salad-dressing` | Sweet Salad Dressing | 沙拉醬 | bottle | Seasonings |
+| `thousand-island-dressing` | Thousand Island Dressing | 千島醬 | bottle | Seasonings |
+| `shaoxing-wine` | Shaoxing Wine | 紹興酒 | bottle | Seasonings |
+| `lard` | Lard | 豬油 | can | Seasonings |
+| `msg` | MSG | 味精 | pack | Seasonings |
+| `chicken-powder` | Chicken Powder | 雞粉 | can | Seasonings |
+| `stock-cubes` | Stock Cubes | 高湯塊 | box | Seasonings |
+| `mushroom-seasoning` | Mushroom Seasoning | 香菇粉 | can | Seasonings |
+| `dashi-powder` | Dashi Powder | 柴魚粉 | pack | Seasonings |
+| `light-brown-sugar` | Light Brown Sugar | 二砂糖 | pack | Seasonings |
+
+Removed: `rice-balls`, `sandwiches`, `green-salad`, `steamed-sweet-potato`, `steamed-corn`,
+`nattokinase`. Renamed: `wasabi` 山葵醬 → 芥末.
+
+No question is open after this round.
