@@ -45,10 +45,12 @@ export const templateVendors: TemplateVendor[] = [
   },
   {
     key: 'prosperity-plaza',
-    names: { en: 'PROSPERiTY PLAZA', tw: '萬家福' },
+    // EN name and website: owner decision 2026-12-24. The page title reads
+    // "Welcome to PROSPERiTY-PLAZA"; /hyper/ is the 萬家福 page
+    names: { en: 'PROSPERiTY-PLAZA', tw: '萬家福' },
     kind: 'hypermarket',
     links: [
-      { url: 'https://www.uni-prosperity.com.tw', kind: 'website' },
+      { url: 'https://www.uni-prosperity.com.tw/hyper/', kind: 'website' },
       { url: 'https://online.uni-prosperity.com.tw', kind: 'online-shop' },
       { url: 'https://www.uni-prosperity.com.tw/stores/', kind: 'store-list' },
     ],
@@ -58,7 +60,8 @@ export const templateVendors: TemplateVendor[] = [
     names: { en: 'Uni-PROSPERiTY', tw: '樂家康' },
     kind: 'supermarket',
     links: [
-      { url: 'https://www.uni-prosperity.com.tw', kind: 'website' },
+      // The 樂家康 page (owner decision 2026-12-24)
+      { url: 'https://www.uni-prosperity.com.tw/market/', kind: 'website' },
       { url: 'https://online.uni-prosperity.com.tw', kind: 'online-shop' },
       { url: 'https://www.uni-prosperity.com.tw/stores/', kind: 'store-list' },
     ],

@@ -716,6 +716,24 @@ describe('template v2 content rules (T1a.4)', () => {
     }
   })
 
+  // Owner decision 2026-12-24: the 萬家福 EN name as its website title
+  // writes it, and each store links to its own page
+  it('names 萬家福 PROSPERiTY-PLAZA and links each 統一 store to its own page', () => {
+    const vendor = (key: string) => templateVendors.find((v) => v.key === key)
+    expect(vendor('prosperity-plaza')?.names).toEqual({
+      en: 'PROSPERiTY-PLAZA',
+      tw: '萬家福',
+    })
+    const website = (key: string) =>
+      vendor(key)?.links.find((link) => link.kind === 'website')?.url
+    expect(website('prosperity-plaza')).toBe(
+      'https://www.uni-prosperity.com.tw/hyper/',
+    )
+    expect(website('uni-prosperity')).toBe(
+      'https://www.uni-prosperity.com.tw/market/',
+    )
+  })
+
   // Owner review of #701, round 2: 口服電解液 is a special food that
   // pharmacies and drugstores sell, not 全聯; it still tracks its date
   it('sends 口服電解液 to pharmacies and drugstores only', () => {
