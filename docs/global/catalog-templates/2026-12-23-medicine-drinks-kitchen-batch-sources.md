@@ -3,7 +3,7 @@
 Date: 2026-12-23. Branch: `feature/templates-t1b-medicine-drinks-kitchen`. Design:
 [catalog templates design](2026-12-10-catalog-templates-design.md), sections 6.2, 6.3.1 and
 6.6.1. Plan: [catalog templates plan](2026-12-10-catalog-templates-plan.md), PR T1b.
-Status: 🚧 waiting for the owner's review (Q28). The open questions are at the end.
+PR #701. Status: 🚧 waiting for the owner's review (Q28). The open questions are at the end.
 
 The owner picked the three areas on 2026-12-23: medicine and first aid, drinks, and kitchen
 supplies.
