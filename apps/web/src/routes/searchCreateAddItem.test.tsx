@@ -243,9 +243,11 @@ describe('search Create opens Add Item', APP_TEST_TIMEOUT, () => {
       within(dialog).getByRole('combobox', { name: /^name$/i }),
     ).toHaveValue('mil')
 
-    // When the user picks the Milk template and presses Create
+    // When the user picks the Milk template and presses Create. findByRole:
+    // the template loads on demand (614 rows), and on a loaded machine the
+    // option was not there yet when the dialog opened
     await user.click(
-      within(dialog).getByRole('option', { name: 'Milk · 牛奶' }),
+      await within(dialog).findByRole('option', { name: 'Milk · 牛奶' }),
     )
     await user.click(
       within(dialog).getByRole('button', { name: 'Create "Milk"' }),
