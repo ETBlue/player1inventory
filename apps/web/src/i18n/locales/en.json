@@ -1591,7 +1591,11 @@
       "outdoor": "Outdoor gear",
       "worship": "Worship supplies",
       "pet": "Pet supplies",
-      "baby": "Baby & kids"
+      "baby": "Baby & kids",
+      "medicine": "Medicines",
+      "otc-medicine": "Class B over-the-counter medicines",
+      "special-food": "Special nutrition foods",
+      "no-store": "Not sold in stores"
     },
     "nutrients": {
       "heading": "Nutrients for items you have",

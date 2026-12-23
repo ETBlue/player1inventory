@@ -81,13 +81,22 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
     food: ['supermarket', 'hypermarket', 'warehouse'],
     // Supermarkets, hypermarkets and warehouse stores: owner review of #698
     // (2026-12-21)
-    'personal-care': ['drugstore', 'supermarket', 'hypermarket', 'warehouse'],
+    // Pharmacies: the medicine, drinks and kitchen batch (2026-12-23). 大樹藥局
+    // and 杏一 moved from `drugstore` to `pharmacy` and keep their items
+    'personal-care': [
+      'drugstore',
+      'pharmacy',
+      'supermarket',
+      'hypermarket',
+      'warehouse',
+    ],
     // Drugstores and warehouse stores: owner review of #697 (2026-12-19)
     household: [
       'supermarket',
       'hypermarket',
       'home-goods',
       'drugstore',
+      'pharmacy',
       'warehouse',
     ],
     'ready-meal': ['convenience'],
@@ -103,7 +112,34 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
     pet: ['pet', 'supermarket', 'hypermarket', 'warehouse'],
     // Baby and kids goods: baby stores, and where personal care goods are
     // sold (owner review of #700, 2026-12-22)
-    baby: ['baby', 'drugstore', 'supermarket', 'hypermarket', 'warehouse'],
+    baby: [
+      'baby',
+      'drugstore',
+      'pharmacy',
+      'supermarket',
+      'hypermarket',
+      'warehouse',
+    ],
+    // Medicines: under 藥事法 a 處方藥, 指示藥 or 甲類成藥 is sold only where
+    // a pharmacist works, so only pharmacies get them (medicine, drinks and
+    // kitchen batch, 2026-12-23). Owner review of #701: 康是美, 丁丁, 日藥本舖
+    // and 松本清 are pharmacies too
+    medicine: ['pharmacy'],
+    // Only 乙類成藥 (綠油精, 白花油…) may also be sold by general shops. A
+    // 甲類成藥 needs a pharmacist, so it is `medicine` (owner review of #701,
+    // rounds 1 and 2)
+    'otc-medicine': [
+      'pharmacy',
+      'drugstore',
+      'supermarket',
+      'hypermarket',
+      'convenience',
+    ],
+    // 特殊營養食品 (口服電解液): pharmacies and drugstores; 全聯 does not sell
+    // it (owner review of #701, round 2)
+    'special-food': ['pharmacy', 'drugstore'],
+    // 桶裝瓦斯: gas companies deliver it; no template store sells it
+    'no-store': [],
   }
 
 /** The template rows the plan reads (a part of `loadTemplate()`'s answer). */

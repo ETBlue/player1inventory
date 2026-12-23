@@ -18,7 +18,11 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
     localStorage.removeItem(LANGUAGE_STORAGE_KEY)
   })
 
-  describe('AllItems', () => {
+  // AllItems renders every template row (over 600 since the medicine, drinks and
+  // kitchen batch). Under a full-suite run on a loaded machine the language
+  // switch and the filter tests went past the 5 s default, in every one of
+  // four gate runs; alone they take under 3 s.
+  describe('AllItems', { timeout: 15_000 }, () => {
     it('user sees the template item names in English', () => {
       // Given the app language is English (the test default)
       // When the items browser is rendered

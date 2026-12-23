@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 40 tags, 543 items and 55 stores', () => {
+  it('has 2 tag types, 40 tags, 628 items and 55 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(40)
-    expect(templateItems).toHaveLength(543)
+    expect(templateItems).toHaveLength(628)
     expect(templateVendors).toHaveLength(55)
   })
 
@@ -351,6 +351,12 @@ describe('template v2 content rules (T1a.4)', () => {
       'cat-food-pouches',
       'lickable-cat-treats',
       'dental-chews',
+      // The medicine, drinks and kitchen batch (2026-12-23): fresh milks
+      // and 米漿
+      'milk-low-fat',
+      'soy-milk-unsweetened',
+      'goat-milk',
+      'rice-peanut-milk',
     ]
     for (const key of tracked) {
       const item = templateItems.find((row) => row.key === key)
@@ -367,6 +373,8 @@ describe('template v2 content rules (T1a.4)', () => {
       'dried-mango',
       'cat-litter-tofu',
       'diaper-pants',
+      'oat-milk',
+      'ground-coffee',
     ]) {
       const item = templateItems.find((row) => row.key === key)
       expect(item, key).toBeDefined()
@@ -516,6 +524,9 @@ describe('template v2 content rules (T1a.4)', () => {
       '紅棗',
       // round 4: it is made with 紅棗
       '桂圓紅棗茶',
+      // The medicine, drinks and kitchen batch (2026-12-23): almost all
+      // 普洱茶 sold in Taiwan comes from China (the batch sources doc)
+      '普洱茶',
     ]) {
       expect(tw.has(name), name).toBe(false)
     }
@@ -544,6 +555,193 @@ describe('template v2 content rules (T1a.4)', () => {
       '寵物主義',
     ])
     expect(byKind('baby')).toEqual(['麗嬰房', '宜兒樂'])
+  })
+
+  // The medicine, drinks and kitchen batch (2026-12-23) and the owner's
+  // round 1 on #701: under 藥事法 a 處方藥, 指示藥 or 甲類成藥 is sold only
+  // where a pharmacist works (the `medicine` kind: pharmacies only). A
+  // 乙類成藥 may be sold by general shops too (the `otc-medicine` kind). A
+  // row tagged Medicines has one of the two kinds, and only those rows do.
+  // Every medicine tracks its printed date, with no warning days (Q35, Q63).
+  it('gives every Medicines row a medicine kind and a date', () => {
+    const isMedicineKind = (kind: string) =>
+      kind === 'medicine' || kind === 'otc-medicine'
+    const byKind = templateItems
+      .filter((item) => isMedicineKind(item.shopping))
+      .map((item) => item.key)
+    const byTag = templateItems
+      .filter((item) => item.tagKeys.includes('medicines'))
+      .map((item) => item.key)
+    expect(byKind).toEqual(byTag)
+    expect(byKind).toHaveLength(24)
+    for (const key of ['cold-medicine', 'eye-drops', 'pain-relievers']) {
+      expect(byKind, key).toContain(key)
+    }
+    for (const item of templateItems) {
+      if (!isMedicineKind(item.shopping)) continue
+      expect(item.expirationMode, item.key).toBe('date')
+      expect(item.expirationThreshold, item.key).toBeUndefined()
+    }
+  })
+
+  // Owner review of #701, round 1: only the rows a source shows as 乙類成藥
+  // go to general shops; every other medicine goes to pharmacies only
+  it('sends only 乙類成藥 to supermarkets and convenience stores', () => {
+    expect(
+      templateItems
+        .filter((item) => item.shopping === 'otc-medicine')
+        .map((item) => item.names.tw),
+    ).toEqual(['痠痛藥膏', '綠油精', '白花油', '曼秀雷敦'])
+    // Round 2: 胃藥 (most are 甲類成藥), 正露丸 and 撒隆巴斯 stay at pharmacies
+    for (const tw of ['胃藥', '正露丸', '撒隆巴斯']) {
+      expect(
+        templateItems.find((item) => item.names.tw === tw)?.shopping,
+        tw,
+      ).toBe('medicine')
+    }
+    expect(SHOPPING_STORE_KINDS.medicine).toEqual(['pharmacy'])
+    expect(SHOPPING_STORE_KINDS['otc-medicine']).toEqual([
+      'pharmacy',
+      'drugstore',
+      'supermarket',
+      'hypermarket',
+      'convenience',
+    ])
+  })
+
+  // The key of the vendor categories design (docs/features/vendors/).
+  // Owner review of #701, round 1: 康是美, 丁丁, 日藥本舖 and 松本清 have a
+  // pharmacist too. 寶雅 has none
+  it('has the pharmacies', () => {
+    const byKind = (kind: string) =>
+      templateVendors
+        .filter((vendor) => vendor.kind === kind)
+        .map((vendor) => vendor.names.tw)
+    expect(byKind('pharmacy')).toEqual([
+      '康是美',
+      '大樹藥局',
+      '杏一',
+      '丁丁連鎖藥妝',
+      '日藥本舖',
+      '松本清',
+    ])
+    expect(byKind('drugstore')).toEqual(['寶雅'])
+  })
+
+  // Owner review of #701, round 1: six brand names people use for one
+  // product are rows. 凡士林 is skin care, not a medicine
+  it('has the six brand names the owner accepted, and 凡士林 as skin care', () => {
+    const byTw = (tw: string) =>
+      templateItems.find((item) => item.names.tw === tw)
+    for (const name of [
+      '普拿疼',
+      '綠油精',
+      '白花油',
+      '正露丸',
+      '曼秀雷敦',
+      '撒隆巴斯',
+    ]) {
+      expect(byTw(name)?.tagKeys, name).toContain('medicines')
+    }
+    expect(byTw('凡士林')?.tagKeys).not.toContain('medicines')
+    expect(byTw('凡士林')?.shopping).toBe('personal-care')
+    // A brand the owner did not name stays out
+    expect(byTw('斯斯')).toBeUndefined()
+  })
+
+  // Design 6.3.1 rule 2: bottled drinks only in their unsweetened form; no
+  // soda, milk tea or alcohol (owner review of #701: no alcohol). 100% juice
+  // and unsalted tomato juice are in (owner review of #701)
+  it('has unsweetened drinks, and no sugary drink or alcohol', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of [
+      '汽水',
+      '可樂',
+      '奶茶',
+      '果汁',
+      '乳酸飲料',
+      '烏龍茶',
+      '燕麥奶',
+      '豆漿（含糖）',
+      '寶礦力',
+      '舒跑',
+      '啤酒',
+      '紅酒',
+      '高粱酒',
+    ]) {
+      expect(tw.has(name), name).toBe(false)
+    }
+    for (const name of [
+      '烏龍茶（無糖）',
+      '紅茶（無糖）',
+      '豆漿（無糖）',
+      '杏仁奶（無糖）',
+      '燕麥奶（無加糖）',
+      '黑咖啡',
+      '柳橙汁（100%）',
+      '番茄汁（無加鹽）',
+    ]) {
+      expect(tw.has(name), name).toBe(true)
+    }
+  })
+
+  // Owner review of #701, round 1: kitchen appliances are not in the
+  // template
+  it('leaves out kitchen appliances', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of ['電鍋', '氣炸鍋', '熱水瓶']) {
+      expect(tw.has(name), name).toBe(false)
+    }
+  })
+
+  // Pots, pans, knives and tableware are bought once and not used up.
+  // Owner review of #701: a knife and scissors are counted in 把
+  it('keeps kitchen tools and medical devices as tools', () => {
+    for (const key of [
+      'wok',
+      'frying-pan',
+      'kitchen-knife',
+      'cutting-board',
+      'chopsticks',
+      'ear-thermometer',
+      'blood-pressure-monitor',
+    ]) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.consumable, key).toBe(false)
+      expect(item?.expirationMode, key).toBe('disabled')
+    }
+    for (const key of ['kitchen-knife', 'kitchen-scissors']) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.packageUnit, key).toBe('piece-ba')
+    }
+  })
+
+  // Owner review of #701, round 2: 口服電解液 is a special food that
+  // pharmacies and drugstores sell, not 全聯; it still tracks its date
+  it('sends 口服電解液 to pharmacies and drugstores only', () => {
+    const ors = templateItems.find((item) => item.names.tw === '口服電解液')
+    expect(ors?.shopping).toBe('special-food')
+    expect(ors?.expirationMode).toBe('date')
+    expect(SHOPPING_STORE_KINDS['special-food']).toEqual([
+      'pharmacy',
+      'drugstore',
+    ])
+    expect(
+      templateItems
+        .filter((item) => item.shopping === 'special-food')
+        .map((item) => item.key),
+    ).toEqual(['oral-rehydration-solution'])
+  })
+
+  // Owner review of #701, round 1: 桶裝瓦斯 is delivered by gas companies,
+  // so no store kind gets it
+  it('gives 桶裝瓦斯 no store', () => {
+    expect(
+      templateItems
+        .filter((item) => item.shopping === 'no-store')
+        .map((item) => item.key),
+    ).toEqual(['lpg-cylinder'])
+    expect(SHOPPING_STORE_KINDS['no-store']).toEqual([])
   })
 
   // Owner decision 2026-12-19 (design 6.3.1): a general entry of an
@@ -753,7 +951,9 @@ describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
 
   // Owner decision 2026-12-19 (over Q41, which left out items found only in
   // foreign lists): the four medicines Ready.gov names are items
-  it('has the four Ready.gov medicines, tagged Medicines, sold at drugstores', () => {
+  // The medicine, drinks and kitchen batch (2026-12-23): medicines have the
+  // medicine kind, so pharmacies sell them
+  it('has the four Ready.gov medicines, tagged Medicines, sold at pharmacies', () => {
     for (const key of [
       'pain-relievers',
       'anti-diarrhea-medicine',
@@ -762,7 +962,7 @@ describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
     ]) {
       const item = templateItems.find((row) => row.key === key)
       expect(item?.tagKeys, key).toContain('medicines')
-      expect(item?.shopping, key).toBe('personal-care')
+      expect(item?.shopping, key).toBe('medicine')
       expect(item?.emergency?.sources, key).toEqual(['ready-gov'])
     }
   })

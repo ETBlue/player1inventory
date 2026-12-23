@@ -10,6 +10,7 @@ const {
   AddFailed,
   WorshipGoods,
   PetSupplies,
+  Medicines,
 } = composeStories(stories)
 
 describe('TemplatePreview stories smoke tests', () => {
@@ -62,5 +63,14 @@ describe('TemplatePreview stories smoke tests', () => {
     const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
     expect(lines).toContain('Pet supplies: PX Mart, Costco, PetPark')
     expect(lines).toContain('Household: PX Mart, Costco, POYA, IKEA')
+  })
+
+  // Medicine, drinks and kitchen batch (2026-12-23): a pharmacist sells
+  // medicines, so only the pharmacy gets them
+  it('Medicines lists only the pharmacy for medicines', () => {
+    render(<Medicines />)
+    const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(lines).toContain('Medicines: Great Tree Pharmacy')
+    expect(lines).toContain('Personal care: PX Mart, POYA, Great Tree Pharmacy')
   })
 })

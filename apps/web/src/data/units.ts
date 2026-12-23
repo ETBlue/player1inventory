@@ -110,6 +110,10 @@ export const templateUnits = [
   { key: 'piece-ding', group: 'piece', names: { en: 'piece', tw: '頂' } },
   { key: 'piece-ben', group: 'piece', names: { en: 'piece', tw: '本' } },
   { key: 'piece-zhan', group: 'piece', names: { en: 'piece', tw: '盞' } },
+  // A tool with a handle: 菜刀, 剪刀 (owner review of #701, 2026-12-23). The
+  // TW word is the same as `bunch-ba` (一把菠菜), so the Missing names page
+  // proposes no EN name for a household unit 把: it cannot tell which.
+  { key: 'piece-ba', group: 'piece', names: { en: 'piece', tw: '把' } },
 ] as const satisfies readonly TemplateUnit[]
 
 // The union of the keys, so a typo in a template item's unit fails `tsc`.

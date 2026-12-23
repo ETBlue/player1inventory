@@ -315,12 +315,19 @@ describe('planTemplateAdd', () => {
   it('keeps the store kinds of every item kind', () => {
     expect(SHOPPING_STORE_KINDS).toEqual({
       food: ['supermarket', 'hypermarket', 'warehouse'],
-      'personal-care': ['drugstore', 'supermarket', 'hypermarket', 'warehouse'],
+      'personal-care': [
+        'drugstore',
+        'pharmacy',
+        'supermarket',
+        'hypermarket',
+        'warehouse',
+      ],
       household: [
         'supermarket',
         'hypermarket',
         'home-goods',
         'drugstore',
+        'pharmacy',
         'warehouse',
       ],
       'ready-meal': ['convenience'],
@@ -328,7 +335,24 @@ describe('planTemplateAdd', () => {
       outdoor: ['sports-outdoor', 'home-goods', 'hypermarket'],
       worship: ['supermarket', 'hypermarket'],
       pet: ['pet', 'supermarket', 'hypermarket', 'warehouse'],
-      baby: ['baby', 'drugstore', 'supermarket', 'hypermarket', 'warehouse'],
+      baby: [
+        'baby',
+        'drugstore',
+        'pharmacy',
+        'supermarket',
+        'hypermarket',
+        'warehouse',
+      ],
+      medicine: ['pharmacy'],
+      'otc-medicine': [
+        'pharmacy',
+        'drugstore',
+        'supermarket',
+        'hypermarket',
+        'convenience',
+      ],
+      'special-food': ['pharmacy', 'drugstore'],
+      'no-store': [],
     })
   })
 
