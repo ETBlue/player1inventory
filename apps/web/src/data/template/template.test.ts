@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 40 tags, 544 items and 55 stores', () => {
+  it('has 2 tag types, 40 tags, 543 items and 55 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(40)
-    expect(templateItems).toHaveLength(544)
+    expect(templateItems).toHaveLength(543)
     expect(templateVendors).toHaveLength(55)
   })
 
@@ -514,6 +514,8 @@ describe('template v2 content rules (T1a.4)', () => {
       // round 3: checked on Taiwan sources
       '枸杞',
       '紅棗',
+      // round 4: it is made with 紅棗
+      '桂圓紅棗茶',
     ]) {
       expect(tw.has(name), name).toBe(false)
     }
@@ -561,15 +563,23 @@ describe('template v2 content rules (T1a.4)', () => {
       'pet-food',
       'pet-toilet',
     ]
+    // Rows with a note on where the food comes from (the China rule,
+    // owner review of #700, round 4)
+    const originNotes = ['dried-persimmons']
     const described = templateItems
       .filter((item) => item.description !== undefined)
       .map((item) => item.key)
-    expect([...described].sort()).toEqual([...general].sort())
+    expect([...described].sort()).toEqual([...general, ...originNotes].sort())
     for (const item of templateItems) {
       if (item.description === undefined) continue
       const { en, tw } = item.description
-      expect(en, item.key).toMatch(/^Replace this with /)
-      expect(tw, item.key).toMatch(/^換成/)
+      if (originNotes.includes(item.key)) {
+        expect(tw, item.key).toContain('產地台灣')
+        expect(en, item.key).toContain('made in Taiwan')
+      } else {
+        expect(en, item.key).toMatch(/^Replace this with /)
+        expect(tw, item.key).toMatch(/^換成/)
+      }
       // At most 1000 characters, the item description limit
       expect([...en].length, item.key).toBeLessThanOrEqual(1000)
       expect([...tw].length, item.key).toBeLessThanOrEqual(1000)

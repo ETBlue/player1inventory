@@ -428,15 +428,6 @@ export const foodItems: TemplateItem[] = [
     consumeAmount: 1,
   },
   {
-    key: 'longan-red-date-tea',
-    names: { en: 'Longan Red Date Tea', tw: '桂圓紅棗茶' },
-    tagKeys: ['room-temperature', 'drinks'],
-    shopping: 'food',
-    packageUnit: 'pack',
-    targetUnit: 'package',
-    consumeAmount: 1,
-  },
-  {
     key: 'almond-tea',
     names: { en: 'Almond Tea', tw: '杏仁茶' },
     tagKeys: ['room-temperature', 'drinks'],
@@ -2043,6 +2034,12 @@ export const foodItems: TemplateItem[] = [
   {
     key: 'dried-persimmons',
     names: { en: 'Dried Persimmons', tw: '柿餅' },
+    // Owner review of #700, round 4: many 柿餅 in Taiwan are imported, some
+    // sold as 新埔 柿餅; no market share was found, so the row stays with a note
+    description: {
+      en: 'Many dried persimmons sold in Taiwan are imported. Look for "產地 台灣" (made in Taiwan, for example in Xinpu 新埔) on the label.',
+      tw: '台灣賣的柿餅很多是進口的。購買時請看標示，選產地台灣（例如新埔）的柿餅。',
+    },
     tagKeys: ['room-temperature', 'snacks'],
     shopping: 'food',
     packageUnit: 'pack',
