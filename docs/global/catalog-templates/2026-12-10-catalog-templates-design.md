@@ -346,7 +346,9 @@ The kind-to-store rule of "Pick your stores" (owner answer 9):
 | `worship` | `supermarket`, `hypermarket` (線香, 金紙; 小北百貨 as a fixed store on the rows; owner review of PR #697, 2026-12-19) |
 | `pet` | `pet`, `supermarket`, `hypermarket`, `warehouse` (pet food, litter, pads; the baby, kids and pets batch, 2026-12-21; pet stores: owner review of PR #700, 2026-12-22) |
 | `baby` | `baby`, `drugstore`, `pharmacy`, `supermarket`, `hypermarket`, `warehouse` (baby and kids goods; owner review of PR #700, 2026-12-22; `pharmacy`: 2026-12-23) |
-| `medicine` | `pharmacy` (every row tagged Medicines: in Taiwan most medicines sold without a prescription, 指示藥, need a pharmacist; the medicine, drinks and kitchen batch, 2026-12-23, [batch doc](2026-12-23-medicine-drinks-kitchen-batch-sources.md)) |
+| `medicine` | `pharmacy` (處方藥, 指示藥 and 甲類成藥: under 藥事法 only where a pharmacist works; the medicine, drinks and kitchen batch, 2026-12-23, [batch doc](2026-12-23-medicine-drinks-kitchen-batch-sources.md)) |
+| `otc-medicine` | `pharmacy`, `drugstore`, `supermarket`, `hypermarket`, `convenience` (乙類成藥 such as 綠油精: general shops may sell them; owner review of #701, round 1) |
+| `no-store` | none (桶裝瓦斯: gas companies deliver it; owner review of #701, round 1) |
 
 `online` and `food-maker` stores are never linked by kind. Only `fixedVendorKeys` links them,
 and only when the person picked that store.
@@ -450,11 +452,17 @@ Every new, changed or kept template row follows these rules:
    *Item names*.
 8. **One row, one thing** (owner, 2026-12-19): a name never joins two things. 內衣褲與襪子
    became 內衣, 內褲 and 襪子.
-9. **Medicines** (owner brief, 2026-12-23): only medicines sold without a prescription, by
-   their generic TW name (感冒藥, 眼藥水), never a brand (普拿疼 is a question for the
-   owner). Each tracks its printed date. A row tagged Medicines has the `medicine` item kind
-   (pharmacies only, section 6.2)
-   ([medicine, drinks and kitchen batch doc](2026-12-23-medicine-drinks-kitchen-batch-sources.md)).
+9. **Medicines** (owner brief, 2026-12-23; owner review of #701, round 1): only medicines
+   sold without a prescription, by their generic TW name (感冒藥, 眼藥水). A brand name is a
+   row only when people use it for the product and the owner accepts it (普拿疼, 綠油精,
+   白花油, 正露丸, 曼秀雷敦, 撒隆巴斯). Each tracks its printed date. **Where it is sold
+   follows the level of the medicine under 藥事法** (the Pharmaceutical Affairs Act; MOHW:
+   https://mohw.gov.tw/cp-16-25008-1.html): 處方藥, 指示藥 and 甲類成藥 are sold only where
+   a pharmacist works, so the row has the `medicine` kind (pharmacies only). 乙類成藥 may
+   also be sold by general shops, so the row has the `otc-medicine` kind (pharmacies,
+   drugstores, supermarkets, hypermarkets, convenience stores). A row whose level no source
+   confirms stays `medicine`. The level of each row and its source are in the
+   [medicine, drinks and kitchen batch doc](2026-12-23-medicine-drinks-kitchen-batch-sources.md).
 
 **Renaming rows households already have** (owner decision, 2026-12-19, on PR #693): the
 older rows were renamed to rule 7 at once, with no list of old names. The template matches a
@@ -575,13 +583,13 @@ longer exist under that name):
 | convenience | FamilyMart | 全家便利商店 | https://www.family.com.tw | https://www.family.com.tw/enterprise/mall/ (not loaded) | https://www.family.com.tw/Marketing/zh/Map | FamilyMart Japan 45.0%, 萬寶開發 19.4%, 光泉 5.3% ([IR deck 2025 Q1][st-family-ir]) | |
 | convenience | Hi-Life | 萊爾富 | https://www.hilife.com.tw (403) | not verified | not verified | 聯邦 group took control in 2023-10 ([TechNews][st-technews-hilife]); 統一 held about 30% (not verified now) | |
 | convenience | OK mart | OK超商 | https://www.okmart.com.tw | OK mall (a section of the site) | https://www.okmart.com.tw/convenient_shopSearch | 三商家購, 100% since 2026-03-27 ([bnext 93290][st-bnext-okmart]) | |
-| drugstore | COSMED | 康是美 | https://www.cosmed.com.tw | https://shop.cosmed.com.tw | not verified | 統一超商 group ([uptogo][st-uptogo-cosmed]) | "100%" not verified |
+| pharmacy | COSMED | 康是美 | https://www.cosmed.com.tw | https://shop.cosmed.com.tw | not verified | 統一超商 group ([uptogo][st-uptogo-cosmed]) | "100%" not verified; kind `pharmacy` since #701, owner round 1 (was `drugstore`) |
 | drugstore | POYA | 寶雅 | https://www.poya.com.tw | https://www.poyabuy.com.tw | https://www.poya.com.tw/store/ | listed 5904, founder 陳建造 ([udn][st-udn-poya]) | shareholder table not checked |
 | pharmacy | Great Tree Pharmacy | 大樹藥局 | https://www.greattree.com.tw | https://shop.greattree.com.tw | https://www.greattree.com.tw/stores | listed 6469; no ownership source found | not verified; kind `pharmacy` since 2026-12-23 (was `drugstore`) |
 | pharmacy | Medfirst | 杏一 | https://www.medfirst.com.tw | https://www.medfirst.com.tw (the same site) | not verified | listed 4175 杏一醫療用品; parent not verified | kind `pharmacy` since 2026-12-23 (was `drugstore`) |
-| drugstore | Norbel | 丁丁連鎖藥妝 | https://www.norbelbaby.com.tw | https://norbelbaby.cyberbiz.co | not verified | 諾貝兒 (6844); Qisda 佳世達 (Taiwan) over 40% ([bnext 78550][st-bnext-norbel]) | 106 stores in 2025-11 |
-| drugstore | Japan Medical | 日藥本舖 | https://www.jpmed.com.tw | https://www.jpmed.com.tw (the same site) | not verified | Taiwan founder; two articles name different founders ([GVM 69692][st-gvm-jpmed]) | not verified |
-| drugstore | Matsumoto Kiyoshi | 松本清 | no source found | none found | none found | Japan, MatsukiyoCocokara; partner 台隆 (MOU 2017, [Taipei Times][st-taipeitimes-mk]) | still operating: not verified |
+| pharmacy | Norbel | 丁丁連鎖藥妝 | https://www.norbelbaby.com.tw | https://norbelbaby.cyberbiz.co | not verified | 諾貝兒 (6844); Qisda 佳世達 (Taiwan) over 40% ([bnext 78550][st-bnext-norbel]) | 106 stores in 2025-11; kind `pharmacy` since #701, owner round 1 (was `drugstore`) |
+| pharmacy | Japan Medical | 日藥本舖 | https://www.jpmed.com.tw | https://www.jpmed.com.tw (the same site) | not verified | Taiwan founder; two articles name different founders ([GVM 69692][st-gvm-jpmed]) | not verified; kind `pharmacy` since #701, owner round 1 (was `drugstore`) |
+| pharmacy | Matsumoto Kiyoshi | 松本清 | no source found | none found | none found | Japan, MatsukiyoCocokara; partner 台隆 (MOU 2017, [Taipei Times][st-taipeitimes-mk]) | still operating: not verified; kind `pharmacy` since #701, owner round 1 (was `drugstore`) |
 | home-goods | IKEA | IKEA宜家家居 | https://www.ikea.com.tw | https://www.ikea.com.tw (the same site) | https://www.ikea.com.tw/zh/store/index (not checked again) | run by DFI Retail Group as a franchise ([Progressive Grocer][st-pg-ikea]; [Inside Retail 2026-03][st-insideretail-dfi]) | in by rule part 2 (Q24) |
 | home-goods | NITORI | 宜得利家居 | https://www.nitori.com.tw | https://www.nitori-net.tw | https://www.nitori.com.tw/service/store | Nitori, Japan; no source found for the Taiwan company | |
 | home-goods | HOLA / Test Rite | HOLA 和樂家居 / 特力屋 | https://www.hola.com.tw, https://www.trplus.com.tw | the same sites | https://www.hola.com.tw/store-finder (the trplus store finder gives 404) | 特力集團 (2908); 特力屋 on the emerging market (7867) ([bnext 84754][st-bnext-testrite]) | two brands: the plan decides one row or two |

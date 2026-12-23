@@ -3,7 +3,8 @@
 Date: 2026-12-23. Branch: `feature/templates-t1b-medicine-drinks-kitchen`. Design:
 [catalog templates design](2026-12-10-catalog-templates-design.md), sections 6.2, 6.3.1 and
 6.6.1. Plan: [catalog templates plan](2026-12-10-catalog-templates-plan.md), PR T1b.
-PR #701. Status: 🚧 waiting for the owner's review (Q28). The open questions are at the end.
+PR #701. Status: 🚧 owner review round 1 applied (2026-12-23); see *Owner review, round 1*
+at the end. The counts below are from before that round.
 
 The owner picked the three areas on 2026-12-23: medicine and first aid, drinks, and kitchen
 supplies.
@@ -289,3 +290,90 @@ row is counted in pieces or grams. Every row has `room-temperature`, except the 
 15. **Older medicine rows to supermarkets?** The 6 older medicine rows now go to
     pharmacies only. Is that right for 胃藥 and 痠痛 goods sold as 乙類成藥 in supermarkets?
     (痠痛貼布 keeps `personal-care`.)
+
+## Owner review, round 1
+
+Date: 2026-12-23. The owner answered the 15 questions above. This section is the record.
+After this round the template has **628 items** (614 + 14), 40 tags, 55 stores, and **59
+units** (58 + 1).
+
+### Answers and what changed
+
+| Q | Answer | Change |
+|---|---|---|
+| 1 | No alcohol | 啤酒, 紅酒, 高粱酒 are on the blocked list in `template.test.ts` |
+| 2 | Yes | 康是美, 丁丁連鎖藥妝, 日藥本舖 and 松本清 move from `drugstore` to `pharmacy`. Every item kind that linked `drugstore` also links `pharmacy`, so each store keeps every item it had. 寶雅 stays `drugstore` (no pharmacist) |
+| 3 | A separate row | New row 退燒藥 |
+| 4 | Add it by name | New row 普拿疼 |
+| 5 | Add them, they are widely used | New rows 綠油精, 白花油, 正露丸, 曼秀雷敦, 撒隆巴斯. 凡士林 is skin care: a `personal-care` row (no earlier row had it) |
+| 6 | Add it; not sports drinks | New row 口服電解液 (medical supplies, `personal-care` kind, tracks its date). 寶礦力 and 舒跑 are on the blocked list |
+| 7 | In | New rows 柳橙汁（100%）, 蘋果汁（100%）, 葡萄汁（100%） |
+| 8 | OK | New row 番茄汁（無加鹽） |
+| 9 | 把 as a unit | New unit row `piece-ba` (EN "piece", TW 把). 菜刀 and 料理剪刀 use it. The unit test now allows 把 on two rows (`bunch-ba` and `piece-ba`). For a household unit named 把, the Missing names page proposes no EN name, because it cannot tell which row it is |
+| 10 | Yes | New row 桶裝瓦斯, item kind `no-store` (links no store) |
+| 11 | Out | 電鍋, 氣炸鍋, 熱水瓶 are on the blocked list |
+| 12 | 口內膏 | No change |
+| 13 | With the postfix | 燕麥奶 → 燕麥奶（無加糖）, EN "Oat Milk (Unsweetened)" |
+| 14 | 國寶茶 | No change (南非國寶茶) |
+| 15 | The law | A second medicine kind, `otc-medicine` (成藥, EN "Over-the-counter medicines"), for 乙類成藥. Design 6.3.1 rule 9 |
+
+### The law: where a medicine may be sold
+
+藥事法 (the Pharmaceutical Affairs Act) and the Ministry of Health and Welfare (MOHW):
+處方藥, 指示藥 and 甲類成藥 are sold only by pharmacists, at a pharmacy or a drug dealer.
+乙類成藥 are safer and general shops may sell them, without a pharmacist.
+Source: MOHW, https://mohw.gov.tw/cp-16-25008-1.html.
+
+- `medicine` kind → pharmacies only.
+- `otc-medicine` kind → pharmacies, drugstores, supermarkets, hypermarkets, convenience
+  stores.
+- A row whose level no source confirms keeps `medicine`. This is the safe side: a
+  pharmacy may sell every level.
+
+### The level of each medicine row
+
+| Row | Level | Kind | Source |
+|---|---|---|---|
+| 綠油精 | 乙類成藥 | `otc-medicine` | Taipei City health page ([L1]) |
+| 白花油 | 乙類成藥 | `otc-medicine` | [L1]; 杏一 lists 萬應 白花油 as 乙類成藥 |
+| 曼秀雷敦 (the ointment) | 乙類成藥 | `otc-medicine` | [L1] (曼秀雷敦軟膏, 乙類成藥, 外用軟膏劑) |
+| 普拿疼 | 指示藥 | `medicine` | CommonHealth drug database, from TFDA open data ([L2]): 普拿疼止痛加強錠 衛部藥輸字第026245號 and 普拿疼伏冒加強錠 衛署藥輸字第023784號 are 醫師藥師藥劑生指示藥品 |
+| 正露丸 | not confirmed; one report says 指示藥 | `medicine` | TVBS ([L3]) |
+| 撒隆巴斯 | not confirmed; the products differ. 撒隆巴斯-益噴劑 is 指示藥 | `medicine` | CommonHealth ([L4]); TFDA ([L5]) lists the products |
+
+[L1]: https://www-ws.gov.taipei/001/Upload/446/relfile/42512/7680967/acda8cd6-319f-493f-9ce3-d437e8a969b2.pdf
+[L2]: https://kb.commonhealth.com.tw/drugs/22292.html
+[L3]: https://health.tvbs.com.tw/medical/353981
+[L4]: https://kb.commonhealth.com.tw/drugs/1494.html
+[L5]: https://www.fda.gov.tw/TC/newsContent.aspx?cid=5049&id=13497
+
+**Rows whose level no source confirms** (they stay `medicine`, pharmacies only):
+
+- 正露丸 and 撒隆巴斯 (see the table).
+- The generic rows: 感冒藥, 退燒藥, 止痛藥, 過敏藥, 暈車藥, 止咳藥水, 眼藥水, 止癢藥膏,
+  痠痛藥膏, 燙傷藥膏, 口內膏, 痔瘡藥膏, 香港腳藥膏, 常用藥物, 止瀉藥, 胃藥, 軟便劑.
+  Each names a group of products. One group has products at several levels (for example
+  some 胃藥 are 甲類成藥 and some are 指示藥), so no single level fits the row.
+- 處方藥 is a prescription medicine by its name.
+
+I could not reach the TFDA licence search page (it needs a browser form). A check there,
+product by product, could move more rows to `otc-medicine`.
+
+### The China rule and the juices
+
+No source found gives the share of China in Taiwan's juice concentrate imports. The
+Agriculture Ministry figures in the news give only all apple goods together: in 2025 the
+first three sources by value were New Zealand, the USA and Japan
+(https://ec.ltn.com.tw/article/breakingnews/5307648). So the rule does not apply, and the
+three juices stay in.
+
+### Questions left for the owner
+
+1. **口服電解液** has the `personal-care` kind, so it also links supermarkets, hypermarkets
+   and Costco, not only pharmacies and drugstores. Is that right, or should it be pharmacies
+   and drugstores only (a new kind)?
+2. **正露丸 and 撒隆巴斯** stay pharmacies only, because no source gives their level. Move
+   them to general shops?
+3. **Generic rows with 乙類成藥 products** (for example 痠痛藥膏, some 胃藥): they stay
+   pharmacies only. Is that right?
+
