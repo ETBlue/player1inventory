@@ -628,7 +628,12 @@ describe('a template pick fills Add Item (F.9)', () => {
       ),
     ).toBeNull()
     await user.click(create)
-    await vi.waitFor(async () => expect(await db.items.count()).toBe(1))
+    // The save writes the item and a new tag; under heavy machine load it
+    // takes longer than the 1 s default (failed once with "expected +0 to
+    // be 1" in a pre-push run, passed alone)
+    await vi.waitFor(async () => expect(await db.items.count()).toBe(1), {
+      timeout: 5_000,
+    })
     const [item] = await db.items.toArray()
     const drinks = (await db.tags.toArray()).find((t) => t.name === 'Drinks')
     expect([...(item?.tagIds ?? [])].sort()).toEqual(
