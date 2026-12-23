@@ -45,10 +45,10 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 40 tags, 543 items and 55 stores', () => {
+  it('has 2 tag types, 40 tags, 614 items and 55 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(40)
-    expect(templateItems).toHaveLength(543)
+    expect(templateItems).toHaveLength(614)
     expect(templateVendors).toHaveLength(55)
   })
 
@@ -351,6 +351,12 @@ describe('template v2 content rules (T1a.4)', () => {
       'cat-food-pouches',
       'lickable-cat-treats',
       'dental-chews',
+      // The medicine, drinks and kitchen batch (2026-12-23): fresh milks
+      // and 米漿
+      'milk-low-fat',
+      'soy-milk-unsweetened',
+      'goat-milk',
+      'rice-peanut-milk',
     ]
     for (const key of tracked) {
       const item = templateItems.find((row) => row.key === key)
@@ -367,6 +373,8 @@ describe('template v2 content rules (T1a.4)', () => {
       'dried-mango',
       'cat-litter-tofu',
       'diaper-pants',
+      'oat-milk',
+      'ground-coffee',
     ]) {
       const item = templateItems.find((row) => row.key === key)
       expect(item, key).toBeDefined()
@@ -516,6 +524,9 @@ describe('template v2 content rules (T1a.4)', () => {
       '紅棗',
       // round 4: it is made with 紅棗
       '桂圓紅棗茶',
+      // The medicine, drinks and kitchen batch (2026-12-23): almost all
+      // 普洱茶 sold in Taiwan comes from China (the batch sources doc)
+      '普洱茶',
     ]) {
       expect(tw.has(name), name).toBe(false)
     }
@@ -544,6 +555,108 @@ describe('template v2 content rules (T1a.4)', () => {
       '寵物主義',
     ])
     expect(byKind('baby')).toEqual(['麗嬰房', '宜兒樂'])
+  })
+
+  // The medicine, drinks and kitchen batch (2026-12-23): in Taiwan most
+  // medicines sold without a prescription (指示藥) need a pharmacist, so a
+  // row tagged Medicines has the medicine kind, which links pharmacies
+  // only. The kind and the tag always go together. Every medicine tracks
+  // its printed date, with no warning days (Q35, Q63).
+  it('gives every Medicines row the medicine kind and a date', () => {
+    const byKind = templateItems
+      .filter((item) => item.shopping === 'medicine')
+      .map((item) => item.key)
+    const byTag = templateItems
+      .filter((item) => item.tagKeys.includes('medicines'))
+      .map((item) => item.key)
+    expect(byKind).toEqual(byTag)
+    expect(byKind).toHaveLength(17)
+    for (const key of ['cold-medicine', 'eye-drops', 'pain-relievers']) {
+      expect(byKind, key).toContain(key)
+    }
+    for (const item of templateItems) {
+      if (item.shopping !== 'medicine') continue
+      expect(item.expirationMode, item.key).toBe('date')
+      expect(item.expirationThreshold, item.key).toBeUndefined()
+    }
+    expect(SHOPPING_STORE_KINDS.medicine).toEqual(['pharmacy'])
+  })
+
+  // The medicine, drinks and kitchen batch (2026-12-23): the key of the
+  // vendor categories design (docs/features/vendors/), with its examples
+  it('has the pharmacies', () => {
+    expect(
+      templateVendors
+        .filter((vendor) => vendor.kind === 'pharmacy')
+        .map((vendor) => vendor.names.tw),
+    ).toEqual(['大樹藥局', '杏一'])
+  })
+
+  // The medicine, drinks and kitchen batch (2026-12-23): medicines by
+  // their generic name. These brand names are questions for the owner
+  // (the batch sources doc), not rows.
+  it('names no medicine by its brand', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of [
+      '普拿疼',
+      '斯斯',
+      '綠油精',
+      '白花油',
+      '正露丸',
+      '曼秀雷敦',
+      '撒隆巴斯',
+      '凡士林',
+    ]) {
+      expect(tw.has(name), name).toBe(false)
+    }
+  })
+
+  // The medicine, drinks and kitchen batch (2026-12-23), design 6.3.1
+  // rule 2: bottled drinks only in their unsweetened form; no soda, milk
+  // tea, juice or alcohol (questions for the owner)
+  it('has unsweetened drinks, and no sugary drink or alcohol', () => {
+    const tw = new Set(templateItems.map((item) => item.names.tw))
+    for (const name of [
+      '汽水',
+      '可樂',
+      '奶茶',
+      '果汁',
+      '乳酸飲料',
+      '烏龍茶',
+      '豆漿（含糖）',
+      '啤酒',
+      '紅酒',
+      '高粱酒',
+    ]) {
+      expect(tw.has(name), name).toBe(false)
+    }
+    for (const name of [
+      '烏龍茶（無糖）',
+      '紅茶（無糖）',
+      '豆漿（無糖）',
+      '杏仁奶（無糖）',
+      '黑咖啡',
+    ]) {
+      expect(tw.has(name), name).toBe(true)
+    }
+  })
+
+  // The medicine, drinks and kitchen batch (2026-12-23): pots, pans,
+  // knives and tableware are bought once and not used up
+  it('keeps kitchen tools and medical devices as tools', () => {
+    for (const key of [
+      'wok',
+      'frying-pan',
+      'kitchen-knife',
+      'cutting-board',
+      'chopsticks',
+      'ear-thermometer',
+      'blood-pressure-monitor',
+    ]) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.consumable, key).toBe(false)
+      expect(item?.expirationMode, key).toBe('disabled')
+    }
   })
 
   // Owner decision 2026-12-19 (design 6.3.1): a general entry of an
@@ -753,7 +866,9 @@ describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
 
   // Owner decision 2026-12-19 (over Q41, which left out items found only in
   // foreign lists): the four medicines Ready.gov names are items
-  it('has the four Ready.gov medicines, tagged Medicines, sold at drugstores', () => {
+  // The medicine, drinks and kitchen batch (2026-12-23): medicines have the
+  // medicine kind, so pharmacies sell them
+  it('has the four Ready.gov medicines, tagged Medicines, sold at pharmacies', () => {
     for (const key of [
       'pain-relievers',
       'anti-diarrhea-medicine',
@@ -762,7 +877,7 @@ describe('template v2 emergency rules (T1a.7, T1b emergency batch)', () => {
     ]) {
       const item = templateItems.find((row) => row.key === key)
       expect(item?.tagKeys, key).toContain('medicines')
-      expect(item?.shopping, key).toBe('personal-care')
+      expect(item?.shopping, key).toBe('medicine')
       expect(item?.emergency?.sources, key).toEqual(['ready-gov'])
     }
   })

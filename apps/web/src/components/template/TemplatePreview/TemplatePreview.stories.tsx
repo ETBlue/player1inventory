@@ -62,6 +62,20 @@ const pets = planTemplateAdd(
   makeId,
 )
 
+// A medicine and a medical supply, with a supermarket, a drugstore and a
+// pharmacy picked: only the pharmacy gets the medicine (medicine, drinks and
+// kitchen batch)
+const medicines = planTemplateAdd(
+  template,
+  noStores,
+  {
+    itemKeys: ['cold-medicine', 'plasters'],
+    vendorKeys: ['px-mart', 'poya', 'great-tree'],
+    language: 'en',
+  },
+  makeId,
+)
+
 const meta: Meta<typeof TemplatePreview> = {
   title: 'Components/Template/TemplatePreview',
   component: TemplatePreview,
@@ -107,4 +121,9 @@ export const WorshipGoods: Story = {
 /** Pet goods: pet stores, supermarkets, hypermarkets and warehouse stores only */
 export const PetSupplies: Story = {
   args: { plan: pets, household: noStores, stockLocationName: undefined },
+}
+
+/** Medicines: pharmacies only; medical supplies also drugstores and supermarkets */
+export const Medicines: Story = {
+  args: { plan: medicines, household: noStores, stockLocationName: undefined },
 }

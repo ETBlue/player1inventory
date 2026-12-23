@@ -14,6 +14,7 @@ import { babyKidsItems } from './items/babyKids'
 import { emergencyItems } from './items/emergency'
 import { foodItems } from './items/food'
 import { householdItems } from './items/household'
+import { medicineItems } from './items/medicine'
 import { personalCareItems } from './items/personalCare'
 import { petItems } from './items/pets'
 import { produceItems } from './items/produce'
@@ -31,6 +32,7 @@ export const templateItems: TemplateItem[] = [
   ...foodItems,
   ...personalCareItems,
   ...householdItems,
+  ...medicineItems,
   ...babyKidsItems,
   ...petItems,
   ...emergencyItems,

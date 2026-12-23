@@ -52,6 +52,11 @@ export type StoreKind =
   | 'pet'
   /** Baby and mother stores (owner review of #700). The key of the vendor categories design */
   | 'baby'
+  /**
+   * Pharmacies: a pharmacist sells medicines (指示藥) there (medicine, drinks
+   * and kitchen batch, 2026-12-23). The key of the vendor categories design
+   */
+  | 'pharmacy'
 
 /** The vendor link kinds of `@p1i/types` (`VENDOR_LINK_KINDS`). No template store has a `map` link (a chain has no single address); it is here for type safety (plan PR V2a). */
 export type VendorLinkKind = 'website' | 'online-shop' | 'store-list' | 'map'
@@ -68,14 +73,15 @@ export interface TemplateVendor {
 /**
  * Which kind of store sells an item, for "Pick your stores" (design 6.2):
  * `food` → supermarket, hypermarket, warehouse; `personal-care` → drugstore,
- * supermarket, hypermarket, warehouse;
- * `household` → supermarket, hypermarket, home-goods, drugstore,
+ * pharmacy, supermarket, hypermarket, warehouse;
+ * `household` → supermarket, hypermarket, home-goods, drugstore, pharmacy,
  * warehouse; `ready-meal` →
  * convenience; `bread` → bakery, supermarket; `outdoor` (camping and
  * emergency gear) → sports-outdoor, home-goods, hypermarket; `worship` (線香,
  * 金紙) → supermarket, hypermarket; `pet` (pet food, litter, pads) → pet,
  * supermarket, hypermarket, warehouse; `baby` (baby and kids goods) → baby,
- * drugstore, supermarket, hypermarket, warehouse.
+ * drugstore, pharmacy, supermarket, hypermarket, warehouse; `medicine`
+ * (medicines a pharmacist sells, every row tagged Medicines) → pharmacy.
  */
 export type ShoppingKind =
   | 'food'
@@ -90,6 +96,8 @@ export type ShoppingKind =
   | 'pet'
   /** Baby and kids goods (owner review of #700, 2026-12-22) */
   | 'baby'
+  /** Medicines a pharmacist sells (medicine, drinks and kitchen batch, 2026-12-23) */
+  | 'medicine'
 
 /**
  * One nutrient amount on an item (design 10.3.5): the raw amount AS SOLD and

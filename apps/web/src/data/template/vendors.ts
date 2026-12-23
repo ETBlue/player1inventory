@@ -198,7 +198,7 @@ export const templateVendors: TemplateVendor[] = [
   {
     key: 'great-tree',
     names: { en: 'Great Tree Pharmacy', tw: '大樹藥局' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [
       { url: 'https://www.greattree.com.tw', kind: 'website' },
       { url: 'https://shop.greattree.com.tw', kind: 'online-shop' },
@@ -208,7 +208,7 @@ export const templateVendors: TemplateVendor[] = [
   {
     key: 'medfirst',
     names: { en: 'Medfirst', tw: '杏一' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [{ url: 'https://www.medfirst.com.tw', kind: 'website' }],
   },
   {

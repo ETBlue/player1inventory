@@ -81,13 +81,22 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
     food: ['supermarket', 'hypermarket', 'warehouse'],
     // Supermarkets, hypermarkets and warehouse stores: owner review of #698
     // (2026-12-21)
-    'personal-care': ['drugstore', 'supermarket', 'hypermarket', 'warehouse'],
+    // Pharmacies: the medicine, drinks and kitchen batch (2026-12-23). 大樹藥局
+    // and 杏一 moved from `drugstore` to `pharmacy` and keep their items
+    'personal-care': [
+      'drugstore',
+      'pharmacy',
+      'supermarket',
+      'hypermarket',
+      'warehouse',
+    ],
     // Drugstores and warehouse stores: owner review of #697 (2026-12-19)
     household: [
       'supermarket',
       'hypermarket',
       'home-goods',
       'drugstore',
+      'pharmacy',
       'warehouse',
     ],
     'ready-meal': ['convenience'],
@@ -103,7 +112,19 @@ export const SHOPPING_STORE_KINDS: Record<ShoppingKind, readonly StoreKind[]> =
     pet: ['pet', 'supermarket', 'hypermarket', 'warehouse'],
     // Baby and kids goods: baby stores, and where personal care goods are
     // sold (owner review of #700, 2026-12-22)
-    baby: ['baby', 'drugstore', 'supermarket', 'hypermarket', 'warehouse'],
+    baby: [
+      'baby',
+      'drugstore',
+      'pharmacy',
+      'supermarket',
+      'hypermarket',
+      'warehouse',
+    ],
+    // Medicines: in Taiwan most medicines sold without a prescription
+    // (指示藥) need a pharmacist, so only pharmacies sell them (TFDA). Not
+    // supermarkets or drugstores without one (medicine, drinks and kitchen
+    // batch, 2026-12-23)
+    medicine: ['pharmacy'],
   }
 
 /** The template rows the plan reads (a part of `loadTemplate()`'s answer). */
