@@ -102,6 +102,7 @@ type EffectValue {
   rev: Int!
   names: [LocalizedName!]!
   description: [ReferenceText!]!
+  goodDirection: EffectDirection
   links: [Link!]!
 }
 
@@ -139,6 +140,9 @@ type Effect {
   origin: ReferenceOrigin!
   names: [LocalizedName!]!
   description: [ReferenceText!]!
+  # The direction that is good for health (owner decision 2026-12-25): the
+  # household's value, else the built-in one. Null when there is none.
+  goodDirection: EffectDirection
   links: [Link!]!
   retired: Retired
   builtIn: EffectValue
@@ -264,6 +268,7 @@ enum ReferenceKind {
 # | Field | Kinds |
 # |---|---|
 # | `names` (display names; one language is enough), `description`, `links` | nutrient, effect |
+# | `goodDirection` | effect |
 # | `description`, `links`, `direction`, `hidden` | nutrientEffect |
 #
 # A field of another kind is BAD_USER_INPUT, reason `REFERENCE_FIELD_INVALID`.
@@ -274,6 +279,7 @@ input ReferenceOverrideInput {
   description: String
   links: [LinkInput!]
   direction: EffectDirection
+  goodDirection: EffectDirection
   # The household does not follow this built-in link.
   hidden: Boolean
 }
@@ -298,10 +304,12 @@ input NutrientInput {
   links: [LinkInput!]
 }
 
-# An own effect. On create `names` is required.
+# An own effect. On create `names` is required. On update a field left out
+# keeps the stored value; `goodDirection: null` removes the good direction.
 input EffectInput {
   names: [LocalizedNameInput!]
   description: String
+  goodDirection: EffectDirection
   links: [LinkInput!]
 }
 
@@ -429,6 +437,7 @@ input ReferenceOverrideImportInput {
   description: String
   links: [LinkInput!]
   direction: EffectDirection
+  goodDirection: EffectDirection
   hidden: Boolean
   # The built-in rev the version was made or kept against. Absent, or above
   # the rev of this server: the rev of this server.
@@ -448,6 +457,7 @@ input EffectImportInput {
   id: ID!
   names: [LocalizedNameInput!]!
   description: String
+  goodDirection: EffectDirection
   links: [LinkInput!]
 }
 

@@ -1047,13 +1047,17 @@ model Nutrient {
 
 // An own effect (not built in).
 model Effect {
-  id          String   @id @default(cuid())
-  householdId String
-  names       Json     @default("{}")
-  description String?
-  links       Json     @default("[]")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String           @id @default(cuid())
+  householdId   String
+  names         Json             @default("{}")
+  description   String?
+  // The direction that is good for health; null when the household chose
+  // none (owner decision 2026-12-25). A household version of a BUILT-IN
+  // effect keeps it in `ReferenceOverride.data`, not here.
+  goodDirection EffectDirection?
+  links         Json             @default("[]")
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   household              Household               @relation(fields: [householdId], references: [id], onDelete: Cascade)
   // Its name suggestions (catalog templates design 2026-12-10, 9.1). Deleted

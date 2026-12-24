@@ -82,6 +82,9 @@ function overrideData(kind: string, value: unknown): Record<string, unknown> {
   if (kind === 'nutrientEffect' && (value.direction === 'lowers' || value.direction === 'raises')) {
     out.direction = value.direction satisfies EffectDirection
   }
+  if (kind === 'effect' && (value.goodDirection === 'lowers' || value.goodDirection === 'raises')) {
+    out.goodDirection = value.goodDirection satisfies EffectDirection
+  }
   return out
 }
 
@@ -110,7 +113,7 @@ export async function householdReference(householdId: string): Promise<Effective
     }),
     prisma.effect.findMany({
       where: { householdId },
-      select: { id: true, names: true, description: true, links: true },
+      select: { id: true, names: true, description: true, goodDirection: true, links: true },
     }),
     prisma.nutrientEffect.findMany({
       where: { householdId },
@@ -151,6 +154,7 @@ export async function householdReference(householdId: string): Promise<Effective
       id: e.id,
       names: storedReferenceNames(e.names),
       description: e.description,
+      goodDirection: e.goodDirection,
       links: storedLinksOf(e.links),
     })),
     nutrientEffects: links.map((l) => ({

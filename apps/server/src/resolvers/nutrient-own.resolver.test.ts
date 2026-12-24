@@ -225,6 +225,29 @@ describe('own effects', () => {
     expect(linkRows().map((l) => l.id).sort()).toEqual(['ne_1', 'ne_s'])
   })
 
+  it('user can give an own effect a good direction, keep it on an update that leaves it out, and remove it with null', async () => {
+    // Given a new own effect with a good direction
+    const GD_CREATE = `mutation C($input: EffectInput!) { createEffect(input: $input) { ref goodDirection } }`
+    const GD_UPDATE = `mutation U($id: ID!, $input: EffectInput!) { updateEffect(id: $id, input: $input) { goodDirection } }`
+    const made = await run(GD_CREATE, { input: { names: [{ lang: 'en', value: 'Mood' }], goodDirection: 'raises' } })
+    expect(made.errors).toBeUndefined()
+    const { ref, goodDirection } = (made.data as { createEffect: { ref: string; goodDirection: string } }).createEffect
+    expect(goodDirection).toBe('raises')
+    const id = ref.slice(2)
+
+    // When an update leaves it out, it stays
+    const kept = await run(GD_UPDATE, { id, input: { description: 'Feeling good' } })
+    expect(kept.data).toEqual({ updateEffect: { goodDirection: 'raises' } })
+
+    // When an update sends another value, it changes
+    const turned = await run(GD_UPDATE, { id, input: { goodDirection: 'lowers' } })
+    expect(turned.data).toEqual({ updateEffect: { goodDirection: 'lowers' } })
+
+    // When an update sends null, it is removed
+    const cleared = await run(GD_UPDATE, { id, input: { goodDirection: null } })
+    expect(cleared.data).toEqual({ updateEffect: { goodDirection: null } })
+  })
+
   it('refuses another household effect', async () => {
     expect(errorOf(await run(UPDATE_E, { id: 'eff_s', input: { description: 'x' } })).code).toBe('FORBIDDEN')
     expect(errorOf(await run(DELETE_E, { id: 'eff_s' })).code).toBe('FORBIDDEN')

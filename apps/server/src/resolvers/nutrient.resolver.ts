@@ -155,6 +155,7 @@ export function effectToGraphQL(row: EffectiveEffect): Effect {
     origin: row.origin,
     names: namePairsOf(row.names),
     description: descriptionOf(row.description),
+    goodDirection: row.goodDirection,
     links: linksOf(row.links),
     retired: retiredOf(row.retired),
     builtIn: row.builtIn
@@ -162,6 +163,7 @@ export function effectToGraphQL(row: EffectiveEffect): Effect {
           rev: row.builtIn.rev,
           names: namePairsOf(row.builtIn.names),
           description: textsOf(row.builtIn.description),
+          goodDirection: row.builtIn.goodDirection ?? null,
           links: linksOf(row.builtIn.links),
         }
       : null,

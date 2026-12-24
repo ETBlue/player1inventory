@@ -12,6 +12,7 @@
 // | `description` | all three | `descriptionForWrite` (1000 code points) | it is not blank |
 // | `links` | all three | `linksForWrite`, the kind's own link rule | it differs from the built-in links |
 // | `direction` | nutrientEffect | the GraphQL enum | it differs from the built-in direction |
+// | `goodDirection` | effect | the GraphQL enum | it differs from the built-in good direction |
 // | `hidden` | nutrientEffect | the GraphQL type | a column, not `data` |
 //
 // Only the REPLACED fields go into `data` (design 10.5, "data holds only the
@@ -40,11 +41,18 @@ export interface ReferenceOverrideFields {
   description?: string | null
   links?: readonly { url: string; kind?: string | null; title?: string | null }[] | null
   direction?: EffectDirection | null
+  goodDirection?: EffectDirection | null
   hidden?: boolean | null
 }
 
 export interface ReferenceOverrideWrite {
-  data: { names?: ReferenceNames; description?: string; links?: Link[]; direction?: EffectDirection }
+  data: {
+    names?: ReferenceNames
+    description?: string
+    links?: Link[]
+    direction?: EffectDirection
+    goodDirection?: EffectDirection
+  }
   hidden: boolean
 }
 
@@ -97,6 +105,7 @@ export function referenceOverrideForWrite(
   if (isLink && input.names != null) throw refuseField(kind, 'names')
   if (!isLink && input.direction != null) throw refuseField(kind, 'direction')
   if (!isLink && input.hidden != null) throw refuseField(kind, 'hidden')
+  if (kind !== 'effect' && input.goodDirection != null) throw refuseField(kind, 'goodDirection')
 
   const data: ReferenceOverrideWrite['data'] = {}
 
@@ -117,6 +126,14 @@ export function referenceOverrideForWrite(
 
   if (isLink && input.direction != null && input.direction !== (builtIn as BuiltInNutrientEffect).direction) {
     data.direction = input.direction
+  }
+
+  if (
+    kind === 'effect' &&
+    input.goodDirection != null &&
+    input.goodDirection !== (builtIn as BuiltInEffect).goodDirection
+  ) {
+    data.goodDirection = input.goodDirection
   }
 
   return { data, hidden: isLink ? input.hidden === true : false }
