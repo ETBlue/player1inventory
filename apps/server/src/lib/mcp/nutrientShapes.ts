@@ -119,9 +119,16 @@ export interface EffectRow {
   origin: ReferenceOrigin
   names: NamePair[]
   description: TextRow[]
+  goodDirection: EffectDirection | null
   links: LinkRow[]
   retired: RetiredRow | null
-  builtIn: { rev: number; names: NamePair[]; description: TextRow[]; links: LinkRow[] } | null
+  builtIn: {
+    rev: number
+    names: NamePair[]
+    description: TextRow[]
+    goodDirection: EffectDirection | null
+    links: LinkRow[]
+  } | null
   builtInChangedSince: boolean
 }
 
