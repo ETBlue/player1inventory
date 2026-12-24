@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest'
 import type {
   ItemEffectLinkView,
   ItemEffectMatchView,
+  ItemNutrientView,
   ItemsByEffectView,
 } from '@/lib/referenceView'
 import type { EvidenceLevel } from '@/types'
 import {
   effectBadgesOf,
+  effectChoiceCounts,
   effectChoicesOf,
   effectPicksParam,
+  goodDirectionOf,
   levelCountsOf,
   nameInSentence,
   nutrientSidesOf,
@@ -16,6 +19,7 @@ import {
   parseMinEvidence,
   parseStrongest,
   splitByEffect,
+  toneOf,
 } from './effectFilter'
 
 function link(
@@ -257,8 +261,129 @@ describe('effectChoicesOf', () => {
     )
     // Then only "Bones raises" and "Sleep lowers" are offered, by name
     expect(choices).toEqual([
-      { effectRef: 'b:bones', direction: 'raises', label: 'Bones' },
-      { effectRef: 'b:sleep', direction: 'lowers', label: 'Sleep' },
+      {
+        effectRef: 'b:bones',
+        direction: 'raises',
+        label: 'Bones',
+        tone: 'neutral',
+      },
+      {
+        effectRef: 'b:sleep',
+        direction: 'lowers',
+        label: 'Sleep',
+        tone: 'neutral',
+      },
     ])
+  })
+})
+
+describe('effect tones', () => {
+  it('a direction is healthy when it is the good one, neutral with none', () => {
+    expect(toneOf('lowers', 'lowers')).toBe('healthy')
+    expect(toneOf('raises', 'lowers')).toBe('unhealthy')
+    expect(toneOf('raises', undefined)).toBe('neutral')
+    expect(goodDirectionOf({ goodDirection: 'raises' })).toBe('raises')
+    expect(goodDirectionOf({ goodDirection: null })).toBeUndefined()
+    expect(goodDirectionOf({})).toBeUndefined()
+  })
+
+  it('the menu groups healthy choices first, then unhealthy, then neutral', () => {
+    const effectLink = (effectRef: string, direction: 'lowers' | 'raises') => ({
+      effectRef,
+      direction,
+      hidden: false,
+      retired: false,
+    })
+    const nutrients = [
+      {
+        effects: [
+          effectLink('b:alertness', 'raises'),
+          effectLink('b:inflammation', 'lowers'),
+          effectLink('b:inflammation', 'raises'),
+        ],
+      },
+    ] as unknown as Parameters<typeof effectChoicesOf>[0]
+    const effects = [
+      { ref: 'b:alertness', retired: null },
+      { ref: 'b:inflammation', retired: null, goodDirection: 'lowers' },
+    ] as unknown as Parameters<typeof effectChoicesOf>[1]
+    const choices = effectChoicesOf(nutrients, effects, (e) => e.ref)
+    expect(
+      choices.map((c) => `${c.effectRef}:${c.direction}:${c.tone}`),
+    ).toEqual([
+      'b:inflammation:lowers:healthy',
+      'b:inflammation:raises:unhealthy',
+      'b:alertness:raises:neutral',
+    ])
+  })
+})
+
+describe('effectChoiceCounts', () => {
+  const nutrients = [
+    {
+      ref: 'b:omega-3',
+      parentRef: null,
+      effects: [
+        {
+          nutrientRef: 'b:omega-3',
+          effectRef: 'b:inflammation',
+          direction: 'lowers',
+          evidence: 'review',
+          hidden: false,
+          retired: false,
+        },
+      ],
+    },
+    { ref: 'b:epa-dha', parentRef: 'b:omega-3', effects: [] },
+    {
+      ref: 'b:histamine',
+      parentRef: null,
+      effects: [
+        {
+          nutrientRef: 'b:histamine',
+          effectRef: 'b:inflammation',
+          direction: 'raises',
+          evidence: 'household',
+          hidden: false,
+          retired: false,
+        },
+        {
+          nutrientRef: 'b:histamine',
+          effectRef: 'b:sleep',
+          direction: 'lowers',
+          evidence: 'mixed',
+          hidden: true,
+          retired: false,
+        },
+      ],
+    },
+  ] as unknown as Parameters<typeof effectChoiceCounts>[2]
+  const row = (nutrientRef: string, level = 'contains') =>
+    ({ nutrientRef, level }) as unknown as ItemNutrientView
+  const byItem = new Map([
+    // EPA and DHA counts the links of its parent, omega-3
+    ['salmon', [row('b:epa-dha')]],
+    ['cheese', [row('b:omega-3'), row('b:histamine')]],
+    // A declined nutrient counts nothing
+    ['rice', [row('b:omega-3', 'declined')]],
+  ])
+  const items = [{ id: 'salmon' }, { id: 'cheese' }, { id: 'rice' }]
+
+  it('counts each item once per effect and direction, with the parent links', () => {
+    const counts = effectChoiceCounts(items, byItem, nutrients)
+    expect(Object.fromEntries(counts)).toEqual({
+      'b:inflammation:lowers': 2,
+      'b:inflammation:raises': 1,
+    })
+  })
+
+  it('drops links under the minimum evidence', () => {
+    const counts = effectChoiceCounts(items, byItem, nutrients, 'review')
+    expect(Object.fromEntries(counts)).toEqual({ 'b:inflammation:lowers': 2 })
+  })
+
+  it('counts only the items it is given', () => {
+    const counts = effectChoiceCounts([{ id: 'cheese' }], byItem, nutrients)
+    expect(counts.get('b:inflammation:lowers')).toBe(1)
   })
 })

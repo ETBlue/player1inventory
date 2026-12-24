@@ -12,6 +12,7 @@
 import type {
   EffectView,
   ItemEffectLinkView,
+  ItemNutrientView,
   ItemsByEffectView,
   NutrientView,
 } from '@/lib/referenceView'
@@ -19,6 +20,7 @@ import {
   type EffectDirection,
   EVIDENCE_LEVELS,
   type EvidenceLevel,
+  evidenceAtLeast,
   evidenceRank,
   type ReferenceOrigin,
 } from '@/types'
@@ -274,17 +276,56 @@ export function nameInSentence(name: string, language: string): string {
   return first.toLowerCase() + name.slice(1)
 }
 
+/**
+ * The colour group of an effect and direction (owner review of PR #707):
+ * `healthy` when the direction is the effect's good direction, `unhealthy`
+ * when it is the other one, `neutral` when the effect has no good direction.
+ * The Effects menu groups its choices by tone, and the card badge has the
+ * same colour.
+ */
+export type EffectTone = 'healthy' | 'unhealthy' | 'neutral'
+
+/** The menu's group order. */
+export const EFFECT_TONES: readonly EffectTone[] = [
+  'healthy',
+  'unhealthy',
+  'neutral',
+]
+
+/**
+ * The good direction of an effect, or `undefined` when it has none.
+ *
+ * TEMPORARY READ: the field comes with the server PR on branch
+ * `feature/effect-good-direction` (owner review of PR #707). Until the web
+ * selects it, no effect row has it, so every choice is `neutral`. Replace
+ * this body with a plain field read once `EffectView` has the field.
+ */
+export function goodDirectionOf(effect: object): EffectDirection | undefined {
+  const value = (effect as { goodDirection?: unknown }).goodDirection
+  return value === 'lowers' || value === 'raises' ? value : undefined
+}
+
+export function toneOf(
+  direction: EffectDirection,
+  good: EffectDirection | undefined,
+): EffectTone {
+  if (good === undefined) return 'neutral'
+  return direction === good ? 'healthy' : 'unhealthy'
+}
+
 /** One choice of the Effects axis menu, with its shown effect name. */
 export interface EffectChoice extends EffectAxisPick {
   /** The effect's display name (from `nameOf`), already in the app language. */
   label: string
+  tone: EffectTone
 }
 
 /**
  * The choices of the Effects axis menu: each effect and direction that at
  * least one link reaches, so the menu never offers a choice that can show
  * nothing in any household. A hidden or retired link and a retired effect do
- * not count. Sorted by shown name, "lowers" before "raises".
+ * not count. Sorted by tone (healthy, unhealthy, neutral), then by shown
+ * name, "lowers" before "raises".
  */
 export function effectChoicesOf<E extends Pick<EffectView, 'ref' | 'retired'>>(
   nutrients: readonly Pick<NutrientView, 'effects'>[],
@@ -303,13 +344,72 @@ export function effectChoicesOf<E extends Pick<EffectView, 'ref' | 'retired'>>(
     if (effect.retired) continue
     for (const direction of DIRECTIONS) {
       if (!reached.has(`${effect.ref}:${direction}`)) continue
-      choices.push({ effectRef: effect.ref, direction, label: nameOf(effect) })
+      choices.push({
+        effectRef: effect.ref,
+        direction,
+        label: nameOf(effect),
+        tone: toneOf(direction, goodDirectionOf(effect)),
+      })
     }
   }
   return choices.sort(
     (a, b) =>
+      EFFECT_TONES.indexOf(a.tone) - EFFECT_TONES.indexOf(b.tone) ||
       a.label.localeCompare(b.label) ||
       a.effectRef.localeCompare(b.effectRef) ||
       DIRECTIONS.indexOf(a.direction) - DIRECTIONS.indexOf(b.direction),
   )
+}
+
+/**
+ * How many of `items` each Effects choice would show (main list and Both
+ * ways together), keyed `<effect ref>:<direction>`. The Effects menu shows
+ * it like the other filters' counts (owner review of PR #707).
+ *
+ * It uses data the page already reads: every item's nutrients
+ * (`useAllItemNutrients`, one request) and the nutrient links
+ * (`useNutrients`). No request per choice. The rules are those of
+ * `effectsOfItem` (`@p1i/types`): a nutrient also counts the links of its
+ * parents, `declined` counts nothing, a hidden or retired link counts
+ * nothing, and `minEvidence` drops weaker links.
+ */
+export function effectChoiceCounts(
+  items: readonly { id: string }[],
+  nutrientsByItem: ReadonlyMap<string, readonly ItemNutrientView[]>,
+  nutrients: readonly Pick<NutrientView, 'ref' | 'parentRef' | 'effects'>[],
+  minEvidence?: EvidenceLevel,
+): Map<string, number> {
+  const parentOf = new Map<string, string | null>()
+  const pairsOf = new Map<string, string[]>()
+  for (const nutrient of nutrients) {
+    parentOf.set(nutrient.ref, nutrient.parentRef)
+    for (const link of nutrient.effects) {
+      if (link.hidden || link.retired) continue
+      if (
+        minEvidence !== undefined &&
+        !evidenceAtLeast(link.evidence, minEvidence)
+      ) {
+        continue
+      }
+      const list = pairsOf.get(link.nutrientRef) ?? []
+      list.push(`${link.effectRef}:${link.direction}`)
+      pairsOf.set(link.nutrientRef, list)
+    }
+  }
+  const counts = new Map<string, number>()
+  for (const item of items) {
+    const pairs = new Set<string>()
+    for (const row of nutrientsByItem.get(item.id) ?? []) {
+      if (row.level === 'declined') continue
+      const seen = new Set<string>()
+      let ref: string | null | undefined = row.nutrientRef
+      while (ref && !seen.has(ref)) {
+        seen.add(ref)
+        for (const pair of pairsOf.get(ref) ?? []) pairs.add(pair)
+        ref = parentOf.get(ref)
+      }
+    }
+    for (const pair of pairs) counts.set(pair, (counts.get(pair) ?? 0) + 1)
+  }
+  return counts
 }
