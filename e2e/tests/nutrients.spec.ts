@@ -101,6 +101,57 @@ test('user can make a household version of a built-in nutrient and restore the b
   await expect.poll(() => calciumOrigin(page, request, baseURL)).toBe('builtIn')
 })
 
+/** The good direction of inflammatory markers, read from the backend. */
+async function inflammationGoodDirection(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+): Promise<string | null> {
+  if (baseURL === CLOUD_WEB_URL) {
+    const { effects } = await makeGql(request)<{
+      effects: { ref: string; goodDirection: string | null }[]
+    }>('query { effects { ref goodDirection } }')
+    return (
+      effects.find((e) => e.ref === 'b:inflammation')?.goodDirection ?? null
+    )
+  }
+  const rows = await readRows(page, 'referenceOverrides')
+  const row = rows.find((r) => r.kind === 'effect' && r.key === 'inflammation')
+  const data = row?.data as { goodDirection?: string } | undefined
+  return data?.goodDirection ?? 'lowers'
+}
+
+// The good direction of an effect (server PR #708, web PR N5). A household
+// version of a built-in effect may turn it around, but not remove it.
+test('user can turn the good direction of a built-in effect around for the household', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const effect = new NutrientDetailPage(page)
+
+  // Given the built-in effect "Inflammatory markers", good when it lowers
+  await effect.navigateToEffect('b:inflammation')
+  await expect(effect.makeVersionButton()).toBeVisible()
+  expect(await inflammationGoodDirection(page, request, baseURL)).toBe('lowers')
+
+  // When the user makes a household version and chooses Raises
+  await effect.makeVersionButton().click()
+  await expect(effect.goodDirectionChoice('Lowers')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  // A version cannot remove the built-in good direction: no "None"
+  await expect(effect.goodDirectionChoice('None')).toHaveCount(0)
+  await effect.chooseGoodDirection('Raises')
+  await effect.save()
+
+  // Then the backend gives the household value
+  await expect
+    .poll(() => inflammationGoodDirection(page, request, baseURL))
+    .toBe('raises')
+})
+
 // Item nutrients come from the template (owner change of 2026-12-17). A
 // household's Brown Rice has none; "Add nutrients" in Add from template
 // gives it the template's fibre and protein (per 100 g) in one write. The

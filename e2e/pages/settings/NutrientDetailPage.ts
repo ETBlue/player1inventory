@@ -2,7 +2,10 @@ import type { Locator, Page } from '@playwright/test'
 import { expectSaveDone } from '../../helpers/saveDone'
 import { withSteps } from '../step'
 
-/** Settings › Nutrients › one nutrient (catalog templates plan PR N3). */
+/**
+ * Settings › Nutrients › one nutrient (catalog templates plan PR N3), and
+ * Settings › Effects › one effect: both use ReferenceInfoTab.
+ */
 export class NutrientDetailPage {
   readonly page: Page
 
@@ -13,6 +16,23 @@ export class NutrientDetailPage {
 
   async navigateTo(ref: string) {
     await this.page.goto(`/settings/household/nutrients/${ref}`)
+  }
+
+  async navigateToEffect(ref: string) {
+    await this.page.goto(`/settings/household/effects/${ref}`)
+  }
+
+  goodDirectionChoice(label: 'Lowers' | 'Raises' | 'None'): Locator {
+    // GoodDirectionField: a <fieldset> with the legend "Good direction" and
+    // aria-pressed buttons (reference.goodDirection,
+    // src/components/reference/ReferenceInfoForm/ReferenceInfoForm.tsx)
+    return this.page
+      .getByRole('group', { name: 'Good direction' })
+      .getByRole('button', { name: label, exact: true })
+  }
+
+  async chooseGoodDirection(label: 'Lowers' | 'Raises' | 'None') {
+    await this.goodDirectionChoice(label).click()
   }
 
   makeVersionButton(): Locator {
