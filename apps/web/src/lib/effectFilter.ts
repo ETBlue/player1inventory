@@ -276,7 +276,8 @@ export function nameInSentence(name: string, language: string): string {
 
 /** One choice of the Effects axis menu, with its shown effect name. */
 export interface EffectChoice extends EffectAxisPick {
-  name: string
+  /** The effect's display name (from `nameOf`), already in the app language. */
+  label: string
 }
 
 /**
@@ -302,12 +303,12 @@ export function effectChoicesOf<E extends Pick<EffectView, 'ref' | 'retired'>>(
     if (effect.retired) continue
     for (const direction of DIRECTIONS) {
       if (!reached.has(`${effect.ref}:${direction}`)) continue
-      choices.push({ effectRef: effect.ref, direction, name: nameOf(effect) })
+      choices.push({ effectRef: effect.ref, direction, label: nameOf(effect) })
     }
   }
   return choices.sort(
     (a, b) =>
-      a.name.localeCompare(b.name) ||
+      a.label.localeCompare(b.label) ||
       a.effectRef.localeCompare(b.effectRef) ||
       DIRECTIONS.indexOf(a.direction) - DIRECTIONS.indexOf(b.direction),
   )

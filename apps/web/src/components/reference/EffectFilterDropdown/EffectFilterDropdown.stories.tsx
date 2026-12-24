@@ -10,23 +10,23 @@ const meta = {
   parameters: { layout: 'padded' },
   args: {
     choices: [
-      { effectRef: 'b:alertness', direction: 'raises', name: 'Alertness' },
+      { effectRef: 'b:alertness', direction: 'raises', label: 'Alertness' },
       {
         effectRef: 'b:blood-lipids',
         direction: 'lowers',
-        name: 'Blood lipids',
+        label: 'Blood lipids',
       },
       {
         effectRef: 'b:inflammation',
         direction: 'lowers',
-        name: 'Inflammatory markers',
+        label: 'Inflammatory markers',
       },
       {
         effectRef: 'b:inflammation',
         direction: 'raises',
-        name: 'Inflammatory markers',
+        label: 'Inflammatory markers',
       },
-      { effectRef: 'b:sleep', direction: 'lowers', name: 'Sleep' },
+      { effectRef: 'b:sleep', direction: 'lowers', label: 'Sleep' },
     ],
     selected: [],
     minEvidence: undefined,

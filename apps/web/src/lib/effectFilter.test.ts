@@ -257,8 +257,8 @@ describe('effectChoicesOf', () => {
     )
     // Then only "Bones raises" and "Sleep lowers" are offered, by name
     expect(choices).toEqual([
-      { effectRef: 'b:bones', direction: 'raises', name: 'Bones' },
-      { effectRef: 'b:sleep', direction: 'lowers', name: 'Sleep' },
+      { effectRef: 'b:bones', direction: 'raises', label: 'Bones' },
+      { effectRef: 'b:sleep', direction: 'lowers', label: 'Sleep' },
     ])
   })
 })

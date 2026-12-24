@@ -79,10 +79,7 @@ export function EffectFilterDropdown({
           <ChevronDown />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        className="max-h-[70vh] overflow-y-auto"
-      >
+      <DropdownMenuContent align="start">
         {choices.map((choice) => {
           const Arrow = choice.direction === 'lowers' ? ArrowDown : ArrowUp
           return (
@@ -97,11 +94,11 @@ export function EffectFilterDropdown({
               }
               onSelect={(e) => e.preventDefault()}
               aria-label={t('itemFilters.effects.choice', {
-                effect: choice.name,
+                effect: choice.label,
                 direction: t(`effects.direction.${choice.direction}`),
               })}
             >
-              <span className="capitalize">{choice.name}</span>
+              <span className="capitalize">{choice.label}</span>
               <Arrow aria-hidden="true" className="h-4 w-4" />
             </DropdownMenuCheckboxItem>
           )
