@@ -62,6 +62,7 @@ export interface NutrientOverrideData {
 export interface EffectOverrideData {
   names?: ReferenceNames
   description?: LocalizedText | string
+  goodDirection?: EffectDirection
   links?: ReferenceLink[]
 }
 export interface NutrientEffectOverrideData {
@@ -96,6 +97,8 @@ export interface OwnEffectInput {
   id: string
   names: ReferenceNames
   description: string | null
+  /** Optional: a local-mode row made before the field existed has none. */
+  goodDirection?: EffectDirection | null
   links: ReferenceLink[]
 }
 /** An own `NutrientEffect` row. Each end is a built-in key OR an own id. */
@@ -141,6 +144,8 @@ export interface EffectiveNutrient extends EffectiveRowBase<BuiltInNutrient> {
 
 export interface EffectiveEffect extends EffectiveRowBase<BuiltInEffect> {
   names: ReferenceNames
+  /** The direction that is good for health; `null` when it has none. */
+  goodDirection: EffectDirection | null
 }
 
 export interface EffectiveNutrientEffect
@@ -249,6 +254,7 @@ export function effectiveReference(
       origin: o ? 'household' : 'builtIn',
       names: d.names ?? row.names,
       description: d.description ?? row.description,
+      goodDirection: d.goodDirection ?? row.goodDirection ?? null,
       links: d.links ?? row.links,
       retired: row.retired ?? null,
       ...(o ? { builtIn: row } : {}),
@@ -261,6 +267,7 @@ export function effectiveReference(
       origin: 'own',
       names: row.names,
       description: row.description,
+      goodDirection: row.goodDirection ?? null,
       links: row.links,
       retired: null,
       builtInChangedSince: false,
