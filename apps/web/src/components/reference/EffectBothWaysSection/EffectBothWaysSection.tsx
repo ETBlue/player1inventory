@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { InfoBubble } from '@/components/shared/InfoBubble'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useEffects } from '@/hooks/useNutrients'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
@@ -13,8 +14,9 @@ export const BOTH_WAYS_HEADING_ID = 'effect-both-ways-heading'
  * design 10.11.2; design guide `patterns/nutrients-and-effects.mdx`, *The
  * effect filter*): the items that have a nutrient on each side of a picked
  * effect. A real heading, so a screen reader can jump to it, and an intro
- * that says the app does not weigh one side against the other. Renders
- * nothing when `count` is 0.
+ * that says the app does not weigh one side against the other, in an info
+ * bubble next to the heading (owner review of PR #707). Renders nothing
+ * when `count` is 0.
  */
 export function EffectBothWaysSection({
   count,
@@ -64,7 +66,7 @@ export function EffectBothWaysHeader({ count }: { count: number }) {
 
   return (
     <div
-      className="bg-background-surface px-3 py-2 space-y-1"
+      className="bg-background-surface px-3 py-2 flex items-center gap-1"
       data-both-ways-header
     >
       <h2
@@ -74,17 +76,19 @@ export function EffectBothWaysHeader({ count }: { count: number }) {
       >
         {t(headingKey, { count, effect })}
       </h2>
-      <p className="text-sm text-foreground-muted">
-        {t('effects.bothWays.intro', { effect })}
-        {minEvidence && (
-          <>
-            {' '}
-            {t('effects.bothWays.introLevel', {
-              level: t(`effects.evidence.${minEvidence}`),
-            })}
-          </>
-        )}
-      </p>
+      <InfoBubble label={t('effects.bothWays.aboutLabel')}>
+        <p>
+          {t('effects.bothWays.intro', { effect })}
+          {minEvidence && (
+            <>
+              {' '}
+              {t('effects.bothWays.introLevel', {
+                level: t(`effects.evidence.${minEvidence}`),
+              })}
+            </>
+          )}
+        </p>
+      </InfoBubble>
     </div>
   )
 }

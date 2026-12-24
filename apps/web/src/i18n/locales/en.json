@@ -691,7 +691,12 @@
       "evidenceAll": "Every level",
       "evidenceReview": "Systematic review or better",
       "evidenceAuthorised": "Authorised only",
-      "manage": "Manage effects"
+      "manage": "Manage effects",
+      "groupHealthy": "Healthy direction",
+      "groupUnhealthy": "Unhealthy direction",
+      "groupOther": "Other",
+      "choiceCount_one": "{{effect}}, {{direction}}, {{count}} item",
+      "choiceCount_other": "{{effect}}, {{direction}}, {{count}} items"
     }
   },
   "filterStatus": {
@@ -1934,10 +1939,13 @@
       "picked_one": "{{effects}}: {{count}} item.",
       "picked_other": "{{effects}}: {{count}} items.",
       "strongest": "Strongest evidence:",
-      "level": "{{level}} {{count}}",
       "bothWays_one": "Both ways: {{count}} item (see below)",
       "bothWays_other": "Both ways: {{count}} items (see below)",
-      "loading": "Sorting the items by effect…"
+      "loading": "Sorting the items by effect…",
+      "levelButton_one": "Strongest evidence {{level}}: {{count}} item",
+      "levelButton_other": "Strongest evidence {{level}}: {{count}} items",
+      "aboutLabel": "About these counts",
+      "about": "The numbers count the items in the main list by their strongest evidence. Press one to show only those items. Press it again to show them all."
     },
     "bothWays": {
       "heading_one": "Both ways: {{count}} item also raises {{effect}}",
@@ -1951,7 +1959,13 @@
       "explain": "Lowers: {{lowering}}. Raises: {{raising}}.",
       "explainNamed": "{{effect}}: lowers: {{lowering}}. Raises: {{raising}}.",
       "nutrient": "{{nutrient}} ({{level}})",
-      "nutrientOrigin": "{{nutrient}} ({{level}}, {{origin}})"
+      "nutrientOrigin": "{{nutrient}} ({{level}}, {{origin}})",
+      "aboutLabel": "About the Both ways section",
+      "cardLabel": "Which nutrients lower it and which raise it"
+    },
+    "legend": {
+      "heading": "What the icons mean",
+      "iconLabel": "evidence: {{level}}"
     }
   },
   "reference": {

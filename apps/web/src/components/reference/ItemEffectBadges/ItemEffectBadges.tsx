@@ -1,11 +1,13 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { EvidenceIcon } from '@/components/reference/EvidenceIcon'
 import {
   EvidenceBadge,
   OriginBadges,
 } from '@/components/reference/ReferenceBadges'
 import { SourceList } from '@/components/reference/SourceList'
+import { InfoBubble } from '@/components/shared/InfoBubble'
 import { Badge } from '@/components/ui/badge'
 import {
   Popover,
@@ -17,24 +19,35 @@ import type { ItemEffectEntry } from '@/hooks/useEffectFilter'
 import { useEffects, useNutrients } from '@/hooks/useNutrients'
 import {
   type EffectBadge,
+  type EffectTone,
   effectBadgesOf,
   formatList,
+  goodDirectionOf,
   type NutrientSide,
   nutrientSidesOf,
+  toneOf,
 } from '@/lib/effectFilter'
 import type { NutrientEffectView } from '@/lib/referenceView'
 import type { Link } from '@/types'
 
+/** The badge colour of each tone (owner review of PR #707). Design tokens only. */
+export const TONE_VARIANT = {
+  healthy: 'ok-inverse',
+  unhealthy: 'error-inverse',
+  neutral: 'neutral-outline',
+} as const satisfies Record<EffectTone, string>
+
 /**
  * What an active effect filter adds to an item card (catalog templates
  * design 10.11.2 and 10.11.3; design guide `patterns/nutrients-and-effects.mdx`,
- * *The effect filter*): a badge per effect and direction with its strongest
- * level as a word, whose popover lists each nutrient behind it with its level
- * and sources. A "Both ways" card also gets the line "Lowers: … Raises: …"
- * and both badges; the one against the pick is filled AND says its
- * direction in words. Not the warning colour of design 10.11.2: the
- * `warning-inverse` badge measures 4.47:1 at 12 px in light mode, under the
- * 4.5:1 of WCAG AA (axe, `a11y.spec.ts`), and the filled `warning` 3.23:1.
+ * *The effect filter*): a badge per effect and direction, coloured by its
+ * tone, with its strongest level as an icon (`EvidenceIcon`). Its popover
+ * lists each nutrient behind it with its level and sources.
+ *
+ * A "Both ways" card shows both badges. The one against the pick has the
+ * warning colour (owner answer on PR #707), whatever its tone, and says its
+ * direction in its accessible name. Its "Lowers: … Raises: …" line is in an
+ * info bubble next to the badges, not in the card.
  */
 export function ItemEffectBadges({ entry }: { entry: ItemEffectEntry }) {
   const { t } = useTranslation()
@@ -55,6 +68,10 @@ export function ItemEffectBadges({ entry }: { entry: ItemEffectEntry }) {
       for (const link of n.effects) map.set(link.ref, link)
     return map
   }, [nutrients])
+  const goodByRef = useMemo(
+    () => new Map(effects.map((e) => [e.ref, goodDirectionOf(e)])),
+    [effects],
+  )
   const nameOf = (ref: string) => names.get(ref) ?? ref
   const badges = effectBadgesOf(entry.match, entry.group)
 
@@ -70,10 +87,9 @@ export function ItemEffectBadges({ entry }: { entry: ItemEffectEntry }) {
           origin: t(`nutrients.origin.${side.origin}`),
         })
 
-  return (
-    <div className="mt-1 space-y-1" data-effect-badges>
-      {entry.group === 'bothWays' &&
-        entry.match.matches.map((m) => {
+  const bothWaysLines =
+    entry.group === 'bothWays'
+      ? entry.match.matches.map((m) => {
           const lowering = formatList(
             nutrientSidesOf(m.lowers).map(sideText),
             language,
@@ -83,11 +99,7 @@ export function ItemEffectBadges({ entry }: { entry: ItemEffectEntry }) {
             language,
           )
           return (
-            <p
-              key={`${m.effectRef}:${m.direction}`}
-              className="text-sm text-foreground-muted"
-              data-both-ways-line
-            >
+            <p key={`${m.effectRef}:${m.direction}`} data-both-ways-line>
               {entry.match.matches.length > 1
                 ? t('effects.bothWays.explainNamed', {
                     effect: nameOf(m.effectRef),
@@ -97,38 +109,47 @@ export function ItemEffectBadges({ entry }: { entry: ItemEffectEntry }) {
                 : t('effects.bothWays.explain', { lowering, raising })}
             </p>
           )
-        })}
-      <div className="flex flex-wrap gap-1">
-        {badges.map((badge) => (
-          <EffectBadgePopover
-            key={`${badge.effectRef}:${badge.direction}`}
-            badge={badge}
-            effectName={nameOf(badge.effectRef)}
-            nameOf={nameOf}
-            sourcesOf={(side) => {
-              const links: Link[] = []
-              for (const ref of side.linkRefs) {
-                for (const source of linkByRef.get(ref)?.links ?? []) {
-                  if (!links.some((l) => l.url === source.url))
-                    links.push(source)
-                }
+        })
+      : null
+
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1" data-effect-badges>
+      {badges.map((badge) => (
+        <EffectBadgePopover
+          key={`${badge.effectRef}:${badge.direction}`}
+          badge={badge}
+          tone={toneOf(badge.direction, goodByRef.get(badge.effectRef))}
+          effectName={nameOf(badge.effectRef)}
+          nameOf={nameOf}
+          sourcesOf={(side) => {
+            const links: Link[] = []
+            for (const ref of side.linkRefs) {
+              for (const source of linkByRef.get(ref)?.links ?? []) {
+                if (!links.some((l) => l.url === source.url)) links.push(source)
               }
-              return links
-            }}
-          />
-        ))}
-      </div>
+            }
+            return links
+          }}
+        />
+      ))}
+      {bothWaysLines && (
+        <InfoBubble label={t('effects.bothWays.cardLabel')}>
+          {bothWaysLines}
+        </InfoBubble>
+      )}
     </div>
   )
 }
 
 function EffectBadgePopover({
   badge,
+  tone,
   effectName,
   nameOf,
   sourcesOf,
 }: {
   badge: EffectBadge
+  tone: EffectTone
   effectName: string
   nameOf: (ref: string) => string
   sourcesOf: (side: NutrientSide) => Link[]
@@ -152,13 +173,13 @@ function EffectBadgePopover({
           onClick={(e) => e.stopPropagation()}
         >
           <Badge
-            variant={badge.against ? 'neutral' : 'neutral-outline'}
+            variant={badge.against ? 'warning-inverse' : TONE_VARIANT[tone]}
+            data-effect-tone={badge.against ? 'against' : tone}
             className="gap-1 text-xs normal-case cursor-pointer"
           >
             <span className="capitalize">{effectName}</span>
             <Arrow aria-hidden="true" className="h-3 w-3" />
-            <span aria-hidden="true">·</span>
-            {t(`effects.levelName.${badge.evidence}`)}
+            <EvidenceIcon evidence={badge.evidence} label={false} />
           </Badge>
         </button>
       </PopoverTrigger>

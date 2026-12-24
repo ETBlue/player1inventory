@@ -691,7 +691,12 @@
       "evidenceAll": "所有等級",
       "evidenceReview": "系統性回顧或更高",
       "evidenceAuthorised": "僅限主管機關核准",
-      "manage": "管理功效"
+      "manage": "管理功效",
+      "groupHealthy": "有益方向",
+      "groupUnhealthy": "不利方向",
+      "groupOther": "其他",
+      "choiceCount_one": "{{effect}}，{{direction}}，{{count}} 個品項",
+      "choiceCount_other": "{{effect}}，{{direction}}，{{count}} 個品項"
     }
   },
   "filterStatus": {
@@ -1934,10 +1939,13 @@
       "picked_one": "{{effects}}：{{count}} 個品項。",
       "picked_other": "{{effects}}：{{count}} 個品項。",
       "strongest": "最強證據：",
-      "level": "{{level}} {{count}}",
       "bothWays_one": "雙向：{{count}} 個品項（見下方）",
       "bothWays_other": "雙向：{{count}} 個品項（見下方）",
-      "loading": "正在依功效整理品項…"
+      "loading": "正在依功效整理品項…",
+      "levelButton_one": "最強證據為{{level}}：{{count}} 個品項",
+      "levelButton_other": "最強證據為{{level}}：{{count}} 個品項",
+      "aboutLabel": "關於這些數字",
+      "about": "這些數字依最強證據計算主清單中的品項。點一個數字，只顯示那些品項；再點一次，顯示全部。"
     },
     "bothWays": {
       "heading_one": "雙向：{{count}} 個品項也會提高{{effect}}",
@@ -1951,7 +1959,13 @@
       "explain": "降低：{{lowering}}。提高：{{raising}}。",
       "explainNamed": "{{effect}}：降低：{{lowering}}。提高：{{raising}}。",
       "nutrient": "{{nutrient}}（{{level}}）",
-      "nutrientOrigin": "{{nutrient}}（{{level}}，{{origin}}）"
+      "nutrientOrigin": "{{nutrient}}（{{level}}，{{origin}}）",
+      "aboutLabel": "關於雙向區塊",
+      "cardLabel": "哪些成分會降低、哪些會提高"
+    },
+    "legend": {
+      "heading": "圖示說明",
+      "iconLabel": "證據：{{level}}"
     }
   },
   "reference": {

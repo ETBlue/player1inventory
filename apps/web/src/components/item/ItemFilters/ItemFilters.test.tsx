@@ -358,9 +358,10 @@ describe('ItemFilters Consumable filter', () => {
 
     // When the user picks "Inflammatory markers, lowers"
     await user.click(effects)
+    // (with its count: no item here has a nutrient)
     await user.click(
-      screen.getByRole('menuitemcheckbox', {
-        name: 'Inflammatory markers, lowers',
+      await screen.findByRole('menuitemcheckbox', {
+        name: 'Inflammatory markers, lowers, 0 items',
       }),
     )
 

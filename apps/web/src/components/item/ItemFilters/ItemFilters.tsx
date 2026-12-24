@@ -12,17 +12,26 @@ import { TagTypeDropdown } from '@/components/tag/TagTypeDropdown'
 import { Button } from '@/components/ui/button'
 import { VendorFilterDropdown } from '@/components/vendor/VendorFilterDropdown'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
-import { useEffects, useNutrients } from '@/hooks/useNutrients'
+import {
+  useAllItemNutrients,
+  useEffects,
+  useNutrients,
+} from '@/hooks/useNutrients'
 import { useTags, useTagsWithDepth, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { sortRowsByName } from '@/lib/catalogNameRows'
 import {
   type EffectAxisPick,
   type EffectChoice,
+  effectChoiceCounts,
   effectChoicesOf,
   type MinEvidenceChoice,
 } from '@/lib/effectFilter'
-import { type ConsumableFilter, calculateTagCount } from '@/lib/filterUtils'
+import {
+  type ConsumableFilter,
+  calculateTagCount,
+  filterItems,
+} from '@/lib/filterUtils'
 import type { TrackingUnitFilter } from '@/lib/trackingUnitFilter'
 import { cn } from '@/lib/utils'
 import type { Item, Recipe, Tag, TagType, Vendor } from '@/types'
@@ -108,6 +117,8 @@ interface ItemFiltersRenderProps {
   effects?: {
     choices: EffectChoice[]
     selected: EffectAxisPick[]
+    /** Items per choice, keyed `<effect ref>:<direction>`. */
+    counts?: ReadonlyMap<string, number>
     minEvidence: MinEvidenceChoice | undefined
     onToggle: (pick: EffectAxisPick) => void
     onEvidenceChange: (level: MinEvidenceChoice | undefined) => void
@@ -231,6 +242,7 @@ function ItemFiltersRenderer({
         <EffectFilterDropdown
           choices={effects.choices}
           selected={effects.selected}
+          {...(effects.counts && { counts: effects.counts })}
           minEvidence={effects.minEvidence}
           onToggle={effects.onToggle}
           onEvidenceChange={effects.onEvidenceChange}
@@ -318,6 +330,22 @@ function ItemFiltersDb({
     () => effectChoicesOf(nutrients ?? [], effectRows ?? [], displayName),
     [nutrients, effectRows, displayName],
   )
+  // The count per choice, like the tag counts: the items in the list with
+  // the tag filters applied. One read of every item's nutrients, no request
+  // per choice (owner review of PR #707).
+  const { data: nutrientsByItem } = useAllItemNutrients()
+  const effectCounts = useMemo(
+    () =>
+      nutrientsByItem && nutrients
+        ? effectChoiceCounts(
+            filterItems(items, filterState, tags),
+            nutrientsByItem,
+            nutrients,
+            minEvidence,
+          )
+        : undefined,
+    [nutrientsByItem, nutrients, items, filterState, tags, minEvidence],
+  )
 
   return (
     <ItemFiltersRenderer
@@ -347,6 +375,7 @@ function ItemFiltersDb({
       effects={{
         choices: effectChoices,
         selected: effectPicks,
+        ...(effectCounts && { counts: effectCounts }),
         minEvidence,
         onToggle: toggleEffectPick,
         onEvidenceChange: setMinEvidence,

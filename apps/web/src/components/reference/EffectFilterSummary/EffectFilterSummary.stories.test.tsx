@@ -12,24 +12,45 @@ describe('EffectFilterSummary stories', () => {
     expect(
       await screen.findByText('Inflammatory markers ↓: 12 items.'),
     ).toBeInTheDocument()
+    // Each level is an icon and a number, named in words
+    const review = screen.getByRole('button', {
+      name: 'Strongest evidence systematic review: 4 items',
+    })
+    expect(review).toHaveAttribute('aria-pressed', 'false')
+    expect(review).toHaveTextContent('4')
+    expect(review.querySelector('[data-evidence-icon="review"]')).not.toBeNull()
     expect(
-      screen.getByRole('button', { name: 'systematic review 4' }),
-    ).toHaveAttribute('aria-pressed', 'false')
-    expect(
-      screen.getByRole('button', { name: 'added by the household 1' }),
+      screen.getByRole('button', {
+        name: 'Strongest evidence added by the household: 1 item',
+      }),
     ).toBeInTheDocument()
     expect(screen.getByText(/This is not medical advice/)).toBeInTheDocument()
+  })
+
+  it('user can open the bubble that explains the numbers and the icons', async () => {
+    const user = userEvent.setup()
+    render(<Default />)
+    expect(screen.queryByText('What the icons mean')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'About these counts' }))
+    expect(await screen.findByText(/by their strongest evidence/)).toBeVisible()
+    expect(screen.getByText('What the icons mean')).toBeVisible()
   })
 
   it('user can narrow the main list to one level, and let it go again', async () => {
     const user = userEvent.setup()
     const { onStrongestChange } = OneLevel.args
     render(<OneLevel />)
-    const review = screen.getByRole('button', { name: 'systematic review 4' })
+    const review = screen.getByRole('button', {
+      name: 'Strongest evidence systematic review: 4 items',
+    })
     expect(review).toHaveAttribute('aria-pressed', 'true')
     await user.click(review)
     expect(onStrongestChange).toHaveBeenCalledWith(undefined)
-    await user.click(screen.getByRole('button', { name: 'mixed or weak 7' }))
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Strongest evidence mixed or weak evidence: 7 items',
+      }),
+    )
     expect(onStrongestChange).toHaveBeenCalledWith('mixed')
   })
 

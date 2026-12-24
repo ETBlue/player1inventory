@@ -1,6 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { CautionLine } from '@/components/reference/CautionLine'
 import { BOTH_WAYS_HEADING_ID } from '@/components/reference/EffectBothWaysSection'
+import {
+  EvidenceIcon,
+  EvidenceLegend,
+} from '@/components/reference/EvidenceIcon'
+import { InfoBubble } from '@/components/shared/InfoBubble'
 import { Button } from '@/components/ui/button'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useEffects } from '@/hooks/useNutrients'
@@ -23,9 +28,11 @@ interface EffectFilterSummaryProps {
  * The line under an active effect filter (catalog templates design 10.11.2
  * and 10.11.3; design guide `patterns/nutrients-and-effects.mdx`, *The
  * effect filter*): the picks and how many items the main list has, the
- * count per strongest level (each a button that narrows the main list), the
- * "Both ways" count as a button that moves the focus to the section heading,
- * then the caution line.
+ * count per strongest level (an icon and a number, each a button that
+ * narrows the main list), the "Both ways" count as a button that moves the
+ * focus to the section heading, and an info bubble that explains the
+ * numbers and holds the icon legend (owner review of PR #707). Then the
+ * caution line, which stays visible (design 10.12).
  */
 export function EffectFilterSummary({
   picks,
@@ -98,15 +105,17 @@ export function EffectFilterSummary({
               size="xs"
               variant={strongestLevel === level ? 'neutral' : 'neutral-ghost'}
               aria-pressed={strongestLevel === level}
-              className="h-6 px-1.5"
+              aria-label={t('effects.summary.levelButton', {
+                level: t(`effects.evidence.${level}`),
+                count: levelCounts[level],
+              })}
+              className="h-6 gap-1 px-1.5"
               onClick={() =>
                 onStrongestChange(strongestLevel === level ? undefined : level)
               }
             >
-              {t('effects.summary.level', {
-                level: t(`effects.levelName.${level}`),
-                count: levelCounts[level],
-              })}
+              <EvidenceIcon evidence={level} label={false} />
+              {levelCounts[level]}
             </Button>
           ))}
           {bothWaysCount > 0 && (
@@ -122,6 +131,10 @@ export function EffectFilterSummary({
               {t('effects.summary.bothWays', { count: bothWaysCount })}
             </Button>
           )}
+          <InfoBubble label={t('effects.summary.aboutLabel')}>
+            <p>{t('effects.summary.about')}</p>
+            <EvidenceLegend />
+          </InfoBubble>
         </p>
       )}
       <CautionLine className="text-xs" />

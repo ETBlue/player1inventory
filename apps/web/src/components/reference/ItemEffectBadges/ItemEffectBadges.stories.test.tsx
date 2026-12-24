@@ -14,12 +14,27 @@ describe('ItemEffectBadges stories', () => {
         name: 'Inflammatory markers, lowers, evidence: systematic review',
       }),
     ).toBeInTheDocument()
-    // A main card has no "both ways" line
-    expect(screen.queryByText(/^Lowers:/)).not.toBeInTheDocument()
+    // The level is an icon, not text
+    expect(
+      screen.queryByText('systematic review', { exact: false }),
+    ).not.toBeInTheDocument()
+    // A main card has no "both ways" bubble
+    expect(
+      screen.queryByRole('button', {
+        name: 'Which nutrients lower it and which raise it',
+      }),
+    ).not.toBeInTheDocument()
   })
 
   it('user sees both sides of a "both ways" card, in words', async () => {
+    const user = userEvent.setup()
     render(<BothWays />)
+    // When the user opens the card's info bubble
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Which nutrients lower it and which raise it',
+      }),
+    )
     // Then the line names each nutrient with its level, strongest first
     expect(
       await screen.findByText(
@@ -32,11 +47,13 @@ describe('ItemEffectBadges stories', () => {
         name: 'Inflammatory markers, lowers, evidence: systematic review',
       }),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', {
-        name: 'Inflammatory markers, raises, evidence: added by the household',
-      }),
-    ).toBeInTheDocument()
+    const against = screen.getByRole('button', {
+      name: 'Inflammatory markers, raises, evidence: added by the household',
+    })
+    // And the badge against the pick has the warning colour
+    expect(against.querySelector('[data-effect-tone="against"]')).toHaveClass(
+      'bg-status-warning-background-inverse',
+    )
   })
 
   it('user can open a badge to see the nutrients and their sources', async () => {

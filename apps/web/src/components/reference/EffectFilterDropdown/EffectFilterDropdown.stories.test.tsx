@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import * as stories from './EffectFilterDropdown.stories'
 
-const { Default, WithPick, TwoPicks } = composeStories(stories)
+const { Default, NoGoodDirection, WithPick, TwoPicks } = composeStories(stories)
 
 describe('EffectFilterDropdown stories', () => {
   it('user sees each effect with its direction in words', async () => {
@@ -13,17 +13,21 @@ describe('EffectFilterDropdown stories', () => {
     render(<Default />)
     // When the user opens it
     await user.click(screen.getByRole('button', { name: /effects/i }))
-    // Then each choice names the effect and the direction
+    // Then each choice names the effect, the direction and its item count
     expect(
       screen.getByRole('menuitemcheckbox', {
-        name: 'Inflammatory markers, lowers',
+        name: 'Inflammatory markers, lowers, 5 items',
       }),
     ).toHaveAttribute('aria-checked', 'false')
     expect(
       screen.getByRole('menuitemcheckbox', {
-        name: 'Inflammatory markers, raises',
+        name: 'Inflammatory markers, raises, 1 item',
       }),
-    ).toBeInTheDocument()
+    ).toHaveTextContent('(1)')
+    // A choice with no item says 0
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: 'Sleep, lowers, 0 items' }),
+    ).toHaveTextContent('(0)')
     // And "every level" is the evidence default
     expect(
       screen.getByRole('menuitemradio', { name: 'Every level' }),
@@ -69,5 +73,34 @@ describe('EffectFilterDropdown stories', () => {
     expect(screen.getByRole('button', { name: /effects/i })).toHaveTextContent(
       '2',
     )
+  })
+
+  it('user sees the choices grouped by tone, in the badge colours', async () => {
+    const user = userEvent.setup()
+    render(<Default />)
+    await user.click(screen.getByRole('button', { name: /effects/i }))
+    const items = screen.getAllByRole('menuitemcheckbox')
+    expect(items.map((item) => item.getAttribute('data-effect-tone'))).toEqual([
+      'healthy',
+      'healthy',
+      'unhealthy',
+      'neutral',
+      'neutral',
+    ])
+    expect(screen.getByText('Healthy direction')).toBeInTheDocument()
+    expect(screen.getByText('Unhealthy direction')).toBeInTheDocument()
+    expect(screen.getByText('Other')).toBeInTheDocument()
+    // The healthy choice has the same badge colour as the card badge
+    expect(
+      items[0]?.querySelector('[class*="bg-status-ok-background-inverse"]'),
+    ).not.toBeNull()
+  })
+
+  it('shows no group heading while every choice is "other"', async () => {
+    const user = userEvent.setup()
+    render(<NoGoodDirection />)
+    await user.click(screen.getByRole('button', { name: /effects/i }))
+    expect(screen.getAllByRole('menuitemcheckbox')).toHaveLength(2)
+    expect(screen.queryByText('Other')).not.toBeInTheDocument()
   })
 })

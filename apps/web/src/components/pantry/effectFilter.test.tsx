@@ -111,13 +111,18 @@ describe('PantryListView effect filter', () => {
       name: 'Both ways: 1 item also raises inflammatory markers',
     })
     const section = heading.closest('section') as HTMLElement
-    // And the cheese is in it, with the line that names both sides
+    // And the cheese is in it; its info bubble names both sides
     expect(within(section).getByText('Aged Cheese')).toBeInTheDocument()
+    await userEvent.setup().click(
+      within(section).getByRole('button', {
+        name: 'Which nutrients lower it and which raise it',
+      }),
+    )
     expect(
-      within(section).getByText(
+      await screen.findByText(
         'Lowers: Carotenoids (systematic review). Raises: Histamine (added by the household, Own).',
       ),
-    ).toBeInTheDocument()
+    ).toBeVisible()
     expect(
       within(section).getByRole('button', {
         name: 'Inflammatory markers, raises, evidence: added by the household',
@@ -142,10 +147,14 @@ describe('PantryListView effect filter', () => {
     ).toBeInTheDocument()
     // Kale counts once, under its STRONGEST level
     expect(
-      screen.getByRole('button', { name: 'systematic review 2' }),
+      screen.getByRole('button', {
+        name: 'Strongest evidence systematic review: 2 items',
+      }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'mixed or weak 0' }),
+      screen.getByRole('button', {
+        name: 'Strongest evidence mixed or weak evidence: 0 items',
+      }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Both ways: 1 item (see below)' }),
