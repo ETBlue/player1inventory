@@ -31,8 +31,10 @@ import type { Link } from '@/types'
  * *The effect filter*): a badge per effect and direction with its strongest
  * level as a word, whose popover lists each nutrient behind it with its level
  * and sources. A "Both ways" card also gets the line "Lowers: … Raises: …"
- * and both badges; the one against the pick uses the warning colour AND says
- * its direction in words.
+ * and both badges; the one against the pick is filled AND says its
+ * direction in words. Not the warning colour of design 10.11.2: the
+ * `warning-inverse` badge measures 4.47:1 at 12 px in light mode, under the
+ * 4.5:1 of WCAG AA (axe, `a11y.spec.ts`), and the filled `warning` 3.23:1.
  */
 export function ItemEffectBadges({ entry }: { entry: ItemEffectEntry }) {
   const { t } = useTranslation()
@@ -150,7 +152,7 @@ function EffectBadgePopover({
           onClick={(e) => e.stopPropagation()}
         >
           <Badge
-            variant={badge.against ? 'warning-inverse' : 'neutral-outline'}
+            variant={badge.against ? 'neutral' : 'neutral-outline'}
             className="gap-1 text-xs normal-case cursor-pointer"
           >
             <span className="capitalize">{effectName}</span>
