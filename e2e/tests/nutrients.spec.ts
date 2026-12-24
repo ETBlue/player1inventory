@@ -229,8 +229,8 @@ interface ConversionState {
   tagIds: string[]
   /** [item id, nutrient ref, level], sorted */
   itemNutrients: string[][]
-  /** The EN name of vitamin E, and its origin */
-  vitaminE: [string, string]
+  /** The EN and TW names of vitamin E, and its origin */
+  vitaminE: [string, string, string]
 }
 
 /** What the conversion changed, read from the backend. */
@@ -270,6 +270,7 @@ async function conversionState(
       ),
       vitaminE: [
         e?.names.find((n) => n.lang === 'en')?.value ?? '',
+        e?.names.find((n) => n.lang === 'tw')?.value ?? '',
         e?.origin ?? 'missing',
       ],
     }
@@ -279,7 +280,7 @@ async function conversionState(
   const versions = await readRows(page, 'referenceOverrides')
   const version = versions.find(
     (v) => v.kind === 'nutrient' && v.key === 'vitamin-e',
-  ) as { data?: { names?: { en?: string } } } | undefined
+  ) as { data?: { names?: { en?: string; tw?: string } } } | undefined
   return {
     tagIds: tags.map((t) => String(t.id)).sort(),
     itemNutrients: sort(
@@ -290,8 +291,12 @@ async function conversionState(
       ]),
     ),
     vitaminE: version
-      ? [version.data?.names?.en ?? '', 'household']
-      : ['Vitamin E', 'builtIn'],
+      ? [
+          version.data?.names?.en ?? '',
+          version.data?.names?.tw ?? '',
+          'household',
+        ]
+      : ['Vitamin E', '維生素E', 'builtIn'],
   }
 }
 
@@ -335,7 +340,9 @@ test('user can turn composition tags into nutrients, keeping one tag name', asyn
         [ALMONDS, 'b:vitamin-e', 'contains'],
         [TEA, 'b:polyphenols', 'contains'],
       ].sort((a, b) => a.join().localeCompare(b.join())),
-      vitaminE: ['Tocopherols (Vitamin E)', 'household'],
+      // The tag has only an EN name: the built-in TW name stays (owner
+      // answer on PR #706)
+      vitaminE: ['Tocopherols (Vitamin E)', '維生素E', 'household'],
     })
 
   // And a second run finds only the kept tag

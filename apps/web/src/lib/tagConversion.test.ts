@@ -105,6 +105,8 @@ describe('defaultConversionDrafts', () => {
 
 describe('conversionRows', () => {
   it('sends only the work, with the names only where "Keep my name" is on', () => {
+    // The tag has only an EN name: the built-in TW name fills the gap
+    // (owner answer on PR #706)
     const rows = conversionRows(
       [
         {
@@ -133,13 +135,14 @@ describe('conversionRows', () => {
         },
       ],
       TAGS,
+      NUTRIENTS,
     )
     expect(rows).toEqual([
       {
         tagId: 't-e',
         action: 'convert',
         nutrientRef: 'b:vitamin-e',
-        names: { en: 'Tocopherols (Vitamin E)' },
+        names: { en: 'Tocopherols (Vitamin E)', tw: '維生素E' },
       },
       { tagId: 't-poly', action: 'convert', nutrientRef: 'b:polyphenols' },
       { tagId: 't-amines', action: 'own', names: { en: '‼️biogenic amines' } },
@@ -158,8 +161,47 @@ describe('conversionRows', () => {
           },
         ],
         TAGS,
+        NUTRIENTS,
       ),
     ).toEqual([{ tagId: 't-e', action: 'convert', nutrientRef: 'h:own-1' }])
+  })
+
+  it('keeps every name the tag has, and fills only the missing languages', () => {
+    const tagged: Tag = {
+      id: 't-both',
+      name: 'Tocopherols',
+      names: { en: 'Tocopherols', tw: '生育醇' },
+      typeId: 'comp',
+    }
+    const twOnly: Tag = {
+      id: 't-tw',
+      name: '維他命C',
+      names: { tw: '維他命C' },
+      typeId: 'comp',
+    }
+    expect(
+      conversionRows(
+        [
+          {
+            tagId: 't-both',
+            action: 'convert',
+            nutrientRef: 'b:vitamin-e',
+            keepName: true,
+          },
+          {
+            tagId: 't-tw',
+            action: 'convert',
+            nutrientRef: 'b:vitamin-c',
+            keepName: true,
+          },
+        ],
+        [tagged, twOnly],
+        NUTRIENTS,
+      ).map((row) => row.names),
+    ).toEqual([
+      { en: 'Tocopherols', tw: '生育醇' },
+      { en: 'Vitamin C', tw: '維他命C' },
+    ])
   })
 })
 
@@ -199,7 +241,7 @@ describe('conversionPreview', () => {
     expect(preview[0]).toMatchObject({
       action: 'convert',
       itemCount: 2,
-      shownNames: { en: 'Tocopherols (Vitamin E)' },
+      shownNames: { en: 'Tocopherols (Vitamin E)', tw: '維生素E' },
     })
     expect(preview[1]?.action).toBe('merge')
     expect(preview[1]?.shownNames?.en).toBe('Omega-3 fatty acids')

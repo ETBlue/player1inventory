@@ -227,7 +227,9 @@ export function AddFromTemplatePage() {
     setConfirming(true)
     setConvertFailed(false)
     try {
-      const done = await convert(conversionRows(drafts, typeTags))
+      const done = await convert(
+        conversionRows(drafts, typeTags, nutrients.data ?? []),
+      )
       toast.success(
         t('addFromTemplate.convert.done', {
           count: done.deleted,

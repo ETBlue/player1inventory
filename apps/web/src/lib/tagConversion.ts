@@ -155,17 +155,36 @@ export function countMatchingTags(
 }
 
 /**
+ * The names "Keep my name" writes: the tag's names, plus the built-in name
+ * for each language the tag does not have (owner answer on PR #706). A tag
+ * with only an EN name keeps the built-in TW name. The household version
+ * replaces the whole names map, so a language left out would show the
+ * other language's name instead.
+ */
+export function keptNames(
+  tagNames: LocalizedNames,
+  nutrient: NutrientView | undefined,
+): LocalizedNames {
+  // `builtIn` is set only on a household version; a plain built-in row's
+  // own names are the built-in names
+  const builtInNames = nutrient?.builtIn?.names ?? nutrient?.names
+  return { ...normaliseNames(builtInNames), ...tagNames }
+}
+
+/**
  * The rows of the ONE write. `keep` rows are left out: they change
- * nothing. A built-in `convert` row with "Keep my name" carries the tag's
- * names; an `own` row carries them as the new nutrient's names. "Keep my
+ * nothing. A built-in `convert` row with "Keep my name" carries
+ * `keptNames`; an `own` row carries them as the new nutrient's names. "Keep my
  * name" on an own nutrient is ignored (an own nutrient is renamed on its
  * own page).
  */
 export function conversionRows(
   drafts: readonly ConversionDraft[],
   tags: readonly Tag[],
+  nutrients: readonly NutrientView[],
 ): TagConversionRowInput[] {
   const byId = new Map(tags.map((tag) => [tag.id, tag]))
+  const byRef = new Map(nutrients.map((n) => [n.ref, n]))
   const rows: TagConversionRowInput[] = []
   for (const draft of drafts) {
     const tag = byId.get(draft.tagId)
@@ -178,7 +197,7 @@ export function conversionRows(
               tagId: tag.id,
               action: 'convert',
               nutrientRef: draft.nutrientRef,
-              names: namesOfRow(tag),
+              names: keptNames(namesOfRow(tag), byRef.get(draft.nutrientRef)),
             }
           : {
               tagId: tag.id,
@@ -245,7 +264,9 @@ export function conversionPreview(
               ? ('merge' as const)
               : ('convert' as const),
           nutrientRef: d.nutrientRef,
-          shownNames: keep ? tagNames : (nutrient?.names ?? {}),
+          shownNames: keep
+            ? keptNames(tagNames, nutrient)
+            : (nutrient?.names ?? {}),
           parentRef: nutrient?.parentRef ?? null,
         },
       ]

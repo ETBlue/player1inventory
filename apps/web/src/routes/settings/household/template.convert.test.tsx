@@ -182,10 +182,15 @@ describe('Add from template: the tag conversion', () => {
         (item) => item.names?.en === 'Almonds',
       )
       expect(almonds?.tagIds).toEqual([otherE.id])
-      // "Keep my name": a household version with the tag's name only
+      // "Keep my name": a household version with the tag's EN name, and the
+      // built-in TW name for the language the tag does not have
       const versions = await db.referenceOverrides.toArray()
       expect(versions.map((v) => [v.kind, v.key, v.data.names])).toEqual([
-        ['nutrient', 'vitamin-e', { en: 'Tocopherols (Vitamin E)' }],
+        [
+          'nutrient',
+          'vitamin-e',
+          { en: 'Tocopherols (Vitamin E)', tw: '維生素E' },
+        ],
       ])
 
       // When the user runs it again, only the kept tag is left
