@@ -124,6 +124,13 @@
   **Not in this PR:** the web. No web document selects or sends the field yet, so the web
   backup (`lib/nutrientBackup.ts`, built from the `Effects` read and Dexie) does not write it
   until the N5 web PR does; the server import already keeps it.
+  **The web (N5, PR #707):** `query Effects` selects `goodDirection` and
+  `builtIn { goodDirection }` (`EffectView.goodDirection`). The Settings effect form has a
+  Lowers / Raises / None choice; a household version offers no "None" when the built-in
+  effect has a good direction, because a version cannot remove it. Local mode keeps it on the
+  own effect row and in `ReferenceOverride.data`, with no Dexie version (not indexed; see
+  `apps/web/src/db/CLAUDE.md`). The web backup now exports and imports it, for own effects
+  and household versions, in both modes.
 - **The merges, the tag conversion and the nutrient imports** (plan PR N1c-2). `mergeTags`,
   `mergeNutrients` and `convertTagsToNutrients` (`resolvers/referenceMerge.resolver.ts`)
   ask `manager`, check every id with `requireCatalogIds` BEFORE their ONE transaction (at

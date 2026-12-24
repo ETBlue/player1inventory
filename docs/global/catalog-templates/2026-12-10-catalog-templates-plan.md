@@ -1445,9 +1445,11 @@ Design 10.11, 10.12.
 | the badge against the pick has the warning colour | `warning-inverse`; the scans allow it by name (`KNOWN_EFFECT_AGAINST_BADGE_CONTRAST`) until the token is fixed |
 | the level is an icon, not text, with a legend | `EvidenceIcon`, `EvidenceLegend` (`components/reference/EvidenceIcon`) |
 | explaining texts go into a bubble on an info icon | `InfoBubble` (`components/shared/InfoBubble`): the count line, the Both ways intro, the card's "Lowers: … Raises: …" line. The caution line stays visible (design 10.12) until the owner says otherwise |
-| healthy and unhealthy choices in colour groups, the same colour on the badge | `EffectTone` and `toneOf` (`lib/effectFilter.ts`). The good direction comes from the server PR `feature/effect-good-direction`; until the web reads it, every choice is "Other" |
+| healthy and unhealthy choices in colour groups, the same colour on the badge | `EffectTone` and `toneOf` (`lib/effectFilter.ts`). The good direction comes from server PR #708 (merged 2026-12-25); the web reads it and the Settings effect form sets it (Lowers / Raises / None). The web backup keeps it. No Dexie version: the field is not indexed |
 | a count per Effects choice | `effectChoiceCounts`: the list's items with the tag filters applied, from `useAllItemNutrients` and the nutrient links. No request per choice, no server change |
 | Settings Items tabs: Both ways rows keep the ticked state | they also use the assigned-first order and the divider |
+
+**Release order:** N5 must NOT ship before #708 is live in production.
 
 ## PR L4 — contract (later)
 
