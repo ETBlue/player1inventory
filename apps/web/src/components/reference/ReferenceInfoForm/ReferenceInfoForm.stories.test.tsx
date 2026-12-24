@@ -67,6 +67,7 @@ describe('the good direction choice', () => {
       <ReferenceInfoForm
         idPrefix="effect"
         names={{ en: 'Calm' }}
+        description=""
         links={[]}
         goodDirection={null}
         onSave={onSave}

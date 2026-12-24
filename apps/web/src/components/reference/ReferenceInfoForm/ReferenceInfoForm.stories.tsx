@@ -46,6 +46,7 @@ export const HouseholdVersionGoodDirection: Story = {
   args: {
     idPrefix: 'effect',
     names: { en: 'Inflammatory markers' },
+    description: '',
     links: [],
     goodDirection: 'lowers',
     allowNoGoodDirection: false,
