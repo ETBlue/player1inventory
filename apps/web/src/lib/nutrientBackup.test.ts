@@ -591,6 +591,91 @@ describe('the cloud export (cloudNutrientBackup)', () => {
   })
 })
 
+describe('the good direction of an effect (server PR #708)', () => {
+  it('user restoring a local backup gets the good direction of an own effect and of a household version back', async () => {
+    // Given an own effect whose good direction is "raises", and a household
+    // version that turns the built-in "lowers" of inflammatory markers around
+    const own = await createEffect({
+      names: { en: 'Calm' },
+      goodDirection: 'raises',
+    })
+    await setReferenceOverride('effect', 'inflammation', {
+      goodDirection: 'raises',
+    })
+    const payload = JSON.parse(
+      JSON.stringify(await fetchLocalPayload()),
+    ) as ExportPayload
+    await clearAll()
+
+    // When the backup is restored
+    await importLocalData(payload, 'clear')
+
+    // Then both good directions are back
+    expect((await db.effects.get(own.slice(2)))?.goodDirection).toBe('raises')
+    expect(
+      (await db.referenceOverrides.get({ kind: 'effect', key: 'inflammation' }))
+        ?.data.goodDirection,
+    ).toBe('raises')
+  })
+
+  it('a household version that keeps the built-in good direction stores none', async () => {
+    await setReferenceOverride('effect', 'inflammation', {
+      names: { en: 'Swelling markers' },
+      goodDirection: 'lowers',
+    })
+    const stored = await db.referenceOverrides.get({
+      kind: 'effect',
+      key: 'inflammation',
+    })
+    expect(stored?.data.goodDirection).toBeUndefined()
+  })
+
+  it('user exporting a cloud backup gets the good direction of an own effect and a changed one of a version', () => {
+    const builtIn = {
+      rev: 1,
+      names: pairs({ en: 'Inflammatory markers' }),
+      description: [],
+      goodDirection: 'lowers' as const,
+      links: [],
+    }
+    const effect = (overrides: Record<string, unknown>) => ({
+      ref: 'b:inflammation',
+      origin: 'builtIn' as const,
+      names: pairs({ en: 'Inflammatory markers' }),
+      description: [],
+      goodDirection: 'lowers' as const,
+      links: [],
+      retired: null,
+      builtIn: null,
+      builtInChangedSince: false,
+      ...overrides,
+    })
+    const backup = cloudNutrientBackup(
+      [],
+      [
+        effect({ origin: 'household', goodDirection: 'raises', builtIn }),
+        effect({
+          ref: 'h:calm',
+          origin: 'own',
+          names: pairs({ en: 'Calm' }),
+          goodDirection: null,
+        }),
+      ] as never,
+      [],
+    )
+    expect(backup.referenceOverrides).toEqual([
+      expect.objectContaining({
+        kind: 'effect',
+        key: 'inflammation',
+        goodDirection: 'raises',
+      }),
+    ])
+    expect(backup.effects).toEqual([
+      expect.objectContaining({ id: 'calm', goodDirection: null }),
+    ])
+  })
+})
+
 describe('the cloud import', () => {
   const EMPTY_EXISTING = {
     items: [],
