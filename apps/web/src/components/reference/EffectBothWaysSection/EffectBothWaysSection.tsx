@@ -1,0 +1,76 @@
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useEffects } from '@/hooks/useNutrients'
+import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
+import { formatList, nameInSentence } from '@/lib/effectFilter'
+
+/** The id of the section heading: the "Both ways" link of the count line moves focus to it. */
+export const BOTH_WAYS_HEADING_ID = 'effect-both-ways-heading'
+
+/**
+ * The "Both ways" section at the end of an item list (catalog templates
+ * design 10.11.2; design guide `patterns/nutrients-and-effects.mdx`, *The
+ * effect filter*): the items that have a nutrient on each side of a picked
+ * effect. A real heading, so a screen reader can jump to it, and an intro
+ * that says the app does not weigh one side against the other. Renders
+ * nothing when `count` is 0.
+ */
+export function EffectBothWaysSection({
+  count,
+  children,
+}: {
+  count: number
+  children: ReactNode
+}) {
+  const { t } = useTranslation()
+  const language = useAppLanguage()
+  const displayName = useDisplayName()
+  const { effectPicks, minEvidence } = useUrlSearchAndFilters()
+  const { data: effects = [] } = useEffects()
+  if (count === 0) return null
+
+  const names: string[] = []
+  for (const pick of effectPicks) {
+    const row = effects.find((e) => e.ref === pick.effectRef)
+    const name = nameInSentence(
+      row ? displayName(row) : pick.effectRef,
+      language,
+    )
+    if (!names.includes(name)) names.push(name)
+  }
+  const effect = formatList(names, language, 'disjunction')
+  const directions = new Set(effectPicks.map((p) => p.direction))
+  const headingKey =
+    directions.size > 1
+      ? 'effects.bothWays.headingMixed'
+      : directions.has('raises')
+        ? 'effects.bothWays.headingUp'
+        : 'effects.bothWays.heading'
+
+  return (
+    <section aria-labelledby={BOTH_WAYS_HEADING_ID} data-both-ways-section>
+      <div className="bg-background-surface px-3 py-2 space-y-1">
+        <h2
+          id={BOTH_WAYS_HEADING_ID}
+          tabIndex={-1}
+          className="text-sm font-medium text-foreground focus-visible:outline-2"
+        >
+          {t(headingKey, { count, effect })}
+        </h2>
+        <p className="text-sm text-foreground-muted">
+          {t('effects.bothWays.intro', { effect })}
+          {minEvidence && (
+            <>
+              {' '}
+              {t('effects.bothWays.introLevel', {
+                level: t(`effects.evidence.${minEvidence}`),
+              })}
+            </>
+          )}
+        </p>
+      </div>
+      <div className="space-y-px">{children}</div>
+    </section>
+  )
+}
