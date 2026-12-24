@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemFilters } from '@/components/item/ItemFilters'
+import { EffectFilterSummary } from '@/components/reference/EffectFilterSummary'
 import { FilterStatus } from '@/components/shared/FilterStatus'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
@@ -23,6 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useTags } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import {
@@ -128,7 +130,10 @@ export function ItemListToolbar({
     setIsFiltersVisible,
     setIsTagsVisible,
     clearAllFilters,
+    effectPicks,
+    setStrongestLevel,
   } = useUrlSearchAndFilters()
+  const effect = useEffectFilter()
 
   // searchVisible is internal state, initialized to true when q is non-empty.
   // The effect ensures the search row opens when navigating back to a URL with ?q=
@@ -143,18 +148,23 @@ export function ItemListToolbar({
     selectedVendorIds.length > 0 ||
     selectedRecipeIds.length > 0 ||
     consumableFilter !== 'all' ||
-    trackingUnitFilter.kind !== 'all'
+    trackingUnitFilter.kind !== 'all' ||
+    effectPicks.length > 0
 
   // Pass tags to enable descendant expansion (selecting a parent tag matches its children too)
   const tagFiltered = filterItems(items, filterState, tags)
   const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
-  const filteredCount = filterItemsByTrackingUnit(
+  const otherFiltered = filterItemsByTrackingUnit(
     filterItemsByConsumable(
       filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes ?? []),
       consumableFilter,
     ),
     trackingUnitFilter,
-  ).length
+  )
+  // The Effects axis is the last step: the other axes filter first (design
+  // 10.11.1). "Showing N" counts the main list and the "Both ways" section.
+  const effectSplit = effect.split(otherFiltered)
+  const filteredCount = effectSplit.main.length + effectSplit.bothWays.length
   const totalCount = items.length
 
   const handleCriteriaChange = (field: SortField) => {
@@ -333,6 +343,18 @@ export function ItemListToolbar({
           hasActiveFilters={hasActiveFilters}
           onClearAll={clearAllFilters}
           disabled={!!search}
+        />
+      )}
+
+      {/* Row 3b: the effect filter's count line and the caution line */}
+      {effect.active && (
+        <EffectFilterSummary
+          picks={effect.picks}
+          levelCounts={effect.levelCounts(otherFiltered)}
+          bothWaysCount={effectSplit.bothWays.length}
+          strongestLevel={effect.strongestLevel}
+          onStrongestChange={setStrongestLevel}
+          isLoading={effect.isLoading}
         />
       )}
 

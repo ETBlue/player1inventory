@@ -11,6 +11,7 @@ import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
+import { EffectBothWaysSection } from '@/components/reference/EffectBothWaysSection'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
@@ -25,6 +26,7 @@ import {
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useLocationNotesPlace, useNotesPanel } from '@/hooks/useNotesPanel'
@@ -155,6 +157,11 @@ export function PantryListView() {
     trackingUnitFilter,
   )
 
+  // The Effects axis is the last step of Branch B: the main list, and the
+  // "Both ways" section at the end of the list (design 10.11.2)
+  const effect = useEffectFilter()
+  const effectSplit = effect.split(filteredItems)
+
   const {
     quantities: allQuantities,
     expiryDates: allExpiryDates,
@@ -162,7 +169,7 @@ export function PantryListView() {
   } = useItemSortData(items)
 
   const sortedItems = sortItems(
-    search.trim() ? searchedItems : filteredItems,
+    search.trim() ? searchedItems : effectSplit.main,
     allQuantities ?? new Map(),
     allExpiryDates ?? new Map(),
     allPurchaseDates ?? new Map(),
@@ -170,6 +177,17 @@ export function PantryListView() {
     sortDirection,
     language,
   )
+  const bothWaysItems = search.trim()
+    ? []
+    : sortItems(
+        effectSplit.bothWays,
+        allQuantities ?? new Map(),
+        allExpiryDates ?? new Map(),
+        allPurchaseDates ?? new Map(),
+        sortBy,
+        sortDirection,
+        language,
+      )
 
   const activeItems = sortedItems.filter((item) => !isInactive(item))
   const inactiveItems = sortedItems.filter((item) => isInactive(item))
@@ -334,7 +352,9 @@ export function PantryListView() {
         selectAll={
           bulk.active ? (
             <SelectAllCheckbox
-              {...bulk.selectAllProps(sortedItems.map((item) => item.id))}
+              {...bulk.selectAllProps(
+                [...sortedItems, ...bothWaysItems].map((item) => item.id),
+              )}
             />
           ) : undefined
         }
@@ -405,7 +425,10 @@ export function PantryListView() {
               </Button>
             )}
           </div>
-        ) : sortedItems.length === 0 && !hasTail && search.trim() ? (
+        ) : sortedItems.length === 0 &&
+          bothWaysItems.length === 0 &&
+          !hasTail &&
+          search.trim() ? (
           // A search that finds nothing names the query and offers to clear
           // it (design guide *Patterns › Search*, *When nothing matches*).
           // It must be the SAME condition the displayed list is built from
@@ -417,7 +440,9 @@ export function PantryListView() {
             searchLabel={t('itemListToolbar.searchPlaceholder')}
             onClear={() => setSearch('')}
           />
-        ) : sortedItems.length === 0 && !hasTail ? (
+        ) : sortedItems.length === 0 &&
+          bothWaysItems.length === 0 &&
+          !hasTail ? (
           <div className="text-center py-12 text-foreground-muted">
             <p>{t('pantry.emptyFiltered.title')}</p>
             <p className="text-sm mt-1">
@@ -447,6 +472,7 @@ export function PantryListView() {
                 onTagClick={handleTagClick}
                 onVendorClick={handleVendorClick}
                 onRecipeClick={handleRecipeClick}
+                effect={effect.entryOf(item.id)}
                 {...bulk.cardProps(item)}
               />
             ))}
@@ -478,9 +504,37 @@ export function PantryListView() {
                 onTagClick={handleTagClick}
                 onVendorClick={handleVendorClick}
                 onRecipeClick={handleRecipeClick}
+                effect={effect.entryOf(item.id)}
                 {...bulk.cardProps(item)}
               />
             ))}
+
+            <EffectBothWaysSection count={bothWaysItems.length}>
+              {bothWaysItems.map((item) => (
+                <ItemCard
+                  lastPurchaseDate={allPurchaseDates?.get(item.id)}
+                  key={item.id}
+                  item={item}
+                  tags={tags.filter((t) => item.tagIds.includes(t.id))}
+                  tagTypes={tagTypes}
+                  showTags={isTagsVisible}
+                  vendors={vendorMap.get(item.id) ?? []}
+                  recipes={recipeMap.get(item.id) ?? []}
+                  activeVendorIds={selectedVendorIds}
+                  activeRecipeIds={selectedRecipeIds}
+                  activeTagIds={activeTagIds}
+                  isPending={pendingItemIds.has(item.id)}
+                  {...(canEditHere && {
+                    onQuickUpdate: () => setQuickUpdateItemId(item.id),
+                  })}
+                  onTagClick={handleTagClick}
+                  onVendorClick={handleVendorClick}
+                  onRecipeClick={handleRecipeClick}
+                  effect={effect.entryOf(item.id)}
+                  {...bulk.cardProps(item)}
+                />
+              ))}
+            </EffectBothWaysSection>
 
             {search.trim() && <ItemSearchTail {...tailProps} />}
           </div>
