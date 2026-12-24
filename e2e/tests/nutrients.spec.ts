@@ -11,6 +11,7 @@ import type { Fixture } from '../helpers/fixture'
 import { seedLocalFixture } from '../helpers/localSeed'
 import { readRows } from '../helpers/locationSeed'
 import { NutrientDetailPage } from '../pages/settings/NutrientDetailPage'
+import { TagConversionPage } from '../pages/settings/TagConversionPage'
 import { makeGql } from '../utils/cloud'
 
 // Settings › Nutrients (catalog templates plan PR N3, design 10.2.3 and
@@ -183,4 +184,160 @@ test('user can add template nutrients to an item they have, and sees them on its
   await expect(
     nutrients.getByRole('button', { name: /remove|accept|decline/i }),
   ).toHaveCount(0)
+})
+
+// The tag conversion (plan PR N4, design 10.8). A Composition type with
+// three tags: vitamin E on Almonds, polyphenols on Green Tea, and a judgment
+// tag that stays. In cloud the ONE `convertTagsToNutrients` call reaches
+// real SQL. Read back from the backend: the tags, the item nutrients and
+// the household version that "Keep my name" writes.
+const ALMONDS = 'item-almonds'
+const TEA = 'item-green-tea'
+const TAG_E = 'tag-vitamin-e'
+const TAG_POLY = 'tag-polyphenols'
+const TAG_KEPT = 'tag-whole-food'
+const CONVERSION_FIXTURE: Fixture = {
+  locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+  vendors: [],
+  tagTypes: [{ id: 'type-composition', name: 'Composition', color: 'green' }],
+  tags: [
+    { id: TAG_E, name: 'Tocopherols (Vitamin E)', typeId: 'type-composition' },
+    {
+      id: TAG_POLY,
+      name: 'polyphenols & Flavonoids',
+      typeId: 'type-composition',
+    },
+    {
+      id: TAG_KEPT,
+      name: 'Whole-Food Plant Carbohydrates',
+      typeId: 'type-composition',
+    },
+  ],
+  items: [
+    { id: ALMONDS, name: 'Almonds', tagIds: [TAG_E] },
+    { id: TEA, name: 'Green Tea', tagIds: [TAG_POLY, TAG_KEPT] },
+  ],
+  stocks: [
+    { itemId: ALMONDS, location: 'HOME' },
+    { itemId: TEA, location: 'HOME' },
+  ],
+  shelves: [],
+  recipes: [],
+}
+
+interface ConversionState {
+  tagIds: string[]
+  /** [item id, nutrient ref, level], sorted */
+  itemNutrients: string[][]
+  /** The EN name of vitamin E, and its origin */
+  vitaminE: [string, string]
+}
+
+/** What the conversion changed, read from the backend. */
+async function conversionState(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+): Promise<ConversionState> {
+  const sort = (rows: string[][]) =>
+    rows.sort((a, b) => a.join().localeCompare(b.join()))
+  if (baseURL === CLOUD_WEB_URL) {
+    const data = await makeGql(request)<{
+      tags: { id: string }[]
+      items: {
+        id: string
+        nutrients: { nutrientRef: string; level: string }[]
+      }[]
+      nutrients: {
+        ref: string
+        origin: string
+        names: { lang: string; value: string }[]
+      }[]
+    }>(
+      `query {
+        tags { id }
+        items { id nutrients { nutrientRef level } }
+        nutrients { ref origin names { lang value } }
+      }`,
+    )
+    const e = data.nutrients.find((n) => n.ref === 'b:vitamin-e')
+    return {
+      tagIds: data.tags.map((t) => t.id).sort(),
+      itemNutrients: sort(
+        data.items.flatMap((item) =>
+          item.nutrients.map((n) => [item.id, n.nutrientRef, n.level]),
+        ),
+      ),
+      vitaminE: [
+        e?.names.find((n) => n.lang === 'en')?.value ?? '',
+        e?.origin ?? 'missing',
+      ],
+    }
+  }
+  const tags = await readRows(page, 'tags')
+  const links = await readRows(page, 'itemNutrients')
+  const versions = await readRows(page, 'referenceOverrides')
+  const version = versions.find(
+    (v) => v.kind === 'nutrient' && v.key === 'vitamin-e',
+  ) as { data?: { names?: { en?: string } } } | undefined
+  return {
+    tagIds: tags.map((t) => String(t.id)).sort(),
+    itemNutrients: sort(
+      links.map((r) => [
+        String(r.itemId),
+        String(r.nutrientRef),
+        String(r.level),
+      ]),
+    ),
+    vitaminE: version
+      ? [version.data?.names?.en ?? '', 'household']
+      : ['Vitamin E', 'builtIn'],
+  }
+}
+
+test('user can turn composition tags into nutrients, keeping one tag name', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given the Composition tags on Almonds and Green Tea
+  if (baseURL === CLOUD_WEB_URL)
+    await seedCloudFixture(request, CONVERSION_FIXTURE)
+  else await seedLocalFixture(page, CONVERSION_FIXTURE)
+  const conversion = new TagConversionPage(page)
+
+  // When the user reviews the tags and keeps the vitamin E tag's name
+  await conversion.navigateTo()
+  await expect(conversion.section()).toContainText('2 tags match a nutrient.')
+  await conversion.reviewTags()
+  await expect(
+    conversion.actionSelect('Whole-Food Plant Carbohydrates'),
+  ).toHaveText('Keep as a tag')
+  await conversion.keepMyName('Tocopherols (Vitamin E)')
+  await conversion.openPreview()
+
+  // Then the preview shows what each tag becomes, and nothing is written yet
+  await expect(conversion.previewRow(TAG_E)).toContainText('Vitamin E')
+  await expect(conversion.previewRow(TAG_POLY)).toContainText('Polyphenols')
+  const before = await conversionState(page, request, baseURL)
+  expect(before.tagIds).toEqual([TAG_POLY, TAG_E, TAG_KEPT].sort())
+  expect(before.itemNutrients).toEqual([])
+
+  // When the user confirms
+  await conversion.confirm()
+
+  // Then the backend holds the nutrients, the kept tag and the kept name
+  await expect
+    .poll(() => conversionState(page, request, baseURL))
+    .toEqual({
+      tagIds: [TAG_KEPT],
+      itemNutrients: [
+        [ALMONDS, 'b:vitamin-e', 'contains'],
+        [TEA, 'b:polyphenols', 'contains'],
+      ].sort((a, b) => a.join().localeCompare(b.join())),
+      vitaminE: ['Tocopherols (Vitamin E)', 'household'],
+    })
+
+  // And a second run finds only the kept tag
+  await expect(conversion.section()).toContainText('No tag matches a nutrient')
 })

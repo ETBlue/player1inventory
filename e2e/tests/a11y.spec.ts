@@ -12,6 +12,7 @@ import { seedLocalFixture } from '../helpers/localSeed'
 import { seedRows } from '../helpers/locationSeed'
 import { PantryPage } from '../pages/PantryPage'
 import { StockPagerPage } from '../pages/StockPagerPage'
+import { TagConversionPage } from '../pages/settings/TagConversionPage'
 
 // The axe rule set (`WCAG_AA_TAGS`, `AXE_RUN_OPTIONS`, `AXE_OPTIONS`) lives in
 // `e2e/helpers/axe.ts`, with the history of why it is exactly those four tags.
@@ -600,6 +601,69 @@ for (const theme of ['light', 'dark'] as const) {
       await checkA11y(page, undefined, AXE_OPTIONS)
     })
   }
+}
+
+// The tag conversion of Add from template (catalog templates plan PR N4,
+// design 10.8): the section, the step with its row dropdowns, and the
+// preview, at phone width, light and dark.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can convert composition tags without accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    await page.addInitScript((dark) => {
+      localStorage.setItem('e2e-skip-onboarding', 'true')
+      if (dark) localStorage.setItem('theme-preference', 'dark')
+    }, theme === 'dark')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await seedLocalFixture(page, {
+      locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+      vendors: [],
+      tagTypes: [
+        { id: 'type-composition', name: 'Composition', color: 'green' },
+      ],
+      tags: [
+        { id: 'tag-omega-3', name: 'Omega-3', typeId: 'type-composition' },
+        {
+          id: 'tag-refined',
+          name: 'Refined Carbs',
+          typeId: 'type-composition',
+        },
+      ],
+      items: [
+        {
+          id: 'item-salmon',
+          name: 'Salmon',
+          tagIds: ['tag-omega-3', 'tag-refined'],
+        },
+      ],
+      stocks: [{ itemId: 'item-salmon', location: 'HOME' }],
+      shelves: [],
+      recipes: [],
+    })
+    const conversion = new TagConversionPage(page)
+
+    // The section on the overview
+    await conversion.navigateTo()
+    await expect(conversion.section()).toContainText(
+      '1 tag matches a nutrient.',
+    )
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    // The step: one row per tag, with its dropdowns
+    await conversion.reviewTags()
+    await expect(conversion.actionSelect('Refined Carbs')).toHaveText(
+      'Keep as a tag',
+    )
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    // The preview
+    await conversion.openPreview()
+    await expect(conversion.previewRow('tag-omega-3')).toContainText(
+      'Omega-3 fatty acids',
+    )
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
 }
 
 // The item Info tab with its Nutrients section open, and Add from template
