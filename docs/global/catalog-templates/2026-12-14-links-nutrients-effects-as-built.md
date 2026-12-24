@@ -152,8 +152,11 @@
   the built-in names, then the own nutrients' names; a retired nutrient is never a target),
   the default choices, the rows of the write and the preview rows. It uses the existing
   `useConvertTags` (one `convertTagsToNutrients` call in cloud, one `rw` transaction in
-  local), so **no server change**. `keep` rows are not sent. "Keep my name" sends the tag's
-  names only for a built-in nutrient. "Merge into a nutrient" is not an action of its own: it
+  local), so **no server change**. `keep` rows are not sent. "Keep my name" is only for a
+  built-in nutrient. It sends `keptNames`: the tag's names, plus the built-in name for each
+  language the tag does not have (owner answer on PR #706, 2026-12-24), because a household
+  version replaces the whole names map. The section stays under "Nutrients for items you
+  have" (owner answer on PR #706). "Merge into a nutrient" is not an action of its own: it
   is a `convert` row whose nutrient another row also gets, and only the preview names it.
   The page keeps Confirm off from the press (not from `isPending`). What people see: design
   guide `patterns/nutrients-and-effects.mdx`, *Composition tags become nutrients*;

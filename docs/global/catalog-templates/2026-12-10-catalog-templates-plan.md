@@ -1398,6 +1398,8 @@ Design 10.8.
 | per-row "Use the built-in names" / "Keep my name" | a dropdown in each row, not two buttons (design guide, *Forms › A choice of 2 or 3 options*: a choice in every row of a list is a dropdown). "Use the built-in names for all" is a switch |
 | a tag with a `declined` item nutrient (note of N1c-2) | unchanged: the item keeps its stored row (`skipDuplicates` in cloud, the same rule in local). Item nutrients now come from the template only, so a `declined` row is rare |
 | E2E | also `a11y.spec.ts` (the section, the step and the preview, light and dark, 390 px). No new dialog, so no `checkDialogA11y` |
+| "Keep my name" writes the tag's names (design 10.8 step 3) | owner answer on PR #706 (2026-12-24): the version holds the tag's names AND the built-in name for each language the tag does not have (`keptNames`). A tag with only an EN name keeps the built-in TW name |
+| where the section sits (not in the design) | owner answer on PR #706 (2026-12-24): keep it under "Nutrients for items you have", above the overview's Back and Preview |
 
 ## PR N5 — the effect filter (release H)
 
