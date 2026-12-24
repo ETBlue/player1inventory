@@ -1597,7 +1597,8 @@
       "special-food": "Special nutrition foods",
       "no-store": "Not sold in stores",
       "stationery": "Stationery",
-      "hardware": "Home tools"
+      "hardware": "Home tools",
+      "electrical": "Light and power"
     },
     "nutrients": {
       "heading": "Nutrients for items you have",

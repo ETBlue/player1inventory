@@ -45,10 +45,9 @@ export const templateVendors: TemplateVendor[] = [
   },
   {
     key: 'prosperity-plaza',
-    // EN name and website: owner decision 2026-12-24 (the owner read
-    // "Welcome to PROSPERiTY-PLAZA" on the site). On 2026-12-24 a script
-    // found the spelling only in the logo file, PROSPERiTY-PLAZA-LOGO.png.
-    // /hyper/ is the 萬家福 page
+    // EN name and website: owner decision 2026-12-24. The title of the home
+    // page https://www.uni-prosperity.com.tw/ is "歡迎光臨 萬家福｜Welcome to
+    // PROSPERiTY-PLAZA"; /hyper/ is the 萬家福 page
     names: { en: 'PROSPERiTY-PLAZA', tw: '萬家福' },
     kind: 'hypermarket',
     links: [
@@ -330,6 +329,38 @@ export const templateVendors: TemplateVendor[] = [
       { url: 'https://www.ald.com.tw/information/', kind: 'store-list' },
     ],
   },
+  // Bookstores and stationery stores (owner review of #703, round 1,
+  // 2026-12-24). Taiwan companies; shareholders not checked. Each URL was
+  // opened by a script on 2026-12-24 (eslite.com shows a browser check page)
+  {
+    // 誠品生活 (2926). The brand writes its name in lower case
+    key: 'eslite',
+    names: { en: 'eslite', tw: '誠品' },
+    kind: 'bookstore',
+    links: [
+      { url: 'https://www.eslitecorp.com', kind: 'website' },
+      { url: 'https://www.eslite.com', kind: 'online-shop' },
+    ],
+  },
+  {
+    key: 'kingstone',
+    names: { en: 'Kingstone', tw: '金石堂' },
+    kind: 'bookstore',
+    // The site is also its online shop. No store list page was found
+    links: [{ url: 'https://www.kingstone.com.tw', kind: 'website' }],
+  },
+  {
+    // A stationery chain, head office in Kaohsiung (its site)
+    key: '9x9',
+    names: { en: '9x9 Stationery', tw: '九乘九文具專家' },
+    kind: 'bookstore',
+    links: [
+      { url: 'https://9x9stationery.com.tw', kind: 'website' },
+      { url: 'https://www.9x9.tw', kind: 'online-shop' },
+      { url: 'https://9x9stationery.com.tw/shops', kind: 'store-list' },
+    ],
+  },
+
   // Pet stores (owner review of #700, 2026-12-22). Taiwan companies. Each
   // URL was opened by a script on 2026-12-22.
   {

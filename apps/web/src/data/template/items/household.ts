@@ -82,8 +82,8 @@ export const householdItems: TemplateItem[] = [
   {
     key: 'aaa-batteries',
     names: { en: 'Batteries (AAA)', tw: '電池（4號）' },
-    tagKeys: ['room-temperature', 'household-supplies'],
-    shopping: 'household',
+    tagKeys: ['room-temperature', 'household-supplies', 'home-tools'],
+    shopping: 'electrical',
     packageUnit: 'pack',
     measurementUnit: 'piece-ke',
     amountPerPackage: 4,
@@ -609,8 +609,8 @@ export const householdItems: TemplateItem[] = [
   {
     key: 'led-light-bulbs',
     names: { en: 'LED Light Bulbs', tw: 'LED燈泡' },
-    tagKeys: ['room-temperature', 'household-supplies'],
-    shopping: 'household',
+    tagKeys: ['room-temperature', 'household-supplies', 'home-tools'],
+    shopping: 'electrical',
     packageUnit: 'piece-ke',
     targetUnit: 'package',
     consumeAmount: 1,
@@ -619,8 +619,8 @@ export const householdItems: TemplateItem[] = [
   {
     key: 'aa-rechargeable-batteries',
     names: { en: 'Rechargeable Batteries (AA)', tw: '充電電池（3號）' },
-    tagKeys: ['room-temperature', 'household-supplies'],
-    shopping: 'household',
+    tagKeys: ['room-temperature', 'household-supplies', 'home-tools'],
+    shopping: 'electrical',
     packageUnit: 'pack',
     measurementUnit: 'piece-ke',
     amountPerPackage: 4,
@@ -632,8 +632,8 @@ export const householdItems: TemplateItem[] = [
   {
     key: 'extension-cord',
     names: { en: 'Extension Cord', tw: '延長線' },
-    tagKeys: ['room-temperature', 'household-supplies'],
-    shopping: 'household',
+    tagKeys: ['room-temperature', 'household-supplies', 'home-tools'],
+    shopping: 'electrical',
     packageUnit: 'piece-tiao',
     targetUnit: 'package',
     consumeAmount: 1,
@@ -643,7 +643,7 @@ export const householdItems: TemplateItem[] = [
   {
     key: 'rubber-bands',
     names: { en: 'Rubber Bands', tw: '橡皮筋' },
-    tagKeys: ['room-temperature', 'household-supplies'],
+    tagKeys: ['room-temperature', 'household-supplies', 'stationery'],
     shopping: 'household',
     packageUnit: 'pack',
     targetUnit: 'package',
@@ -720,7 +720,7 @@ export const householdItems: TemplateItem[] = [
   {
     key: 'clear-tape',
     names: { en: 'Clear Tape', tw: '透明膠帶' },
-    tagKeys: ['room-temperature', 'household-supplies'],
+    tagKeys: ['room-temperature', 'household-supplies', 'stationery'],
     shopping: 'household',
     packageUnit: 'roll-juan',
     targetUnit: 'package',
@@ -730,7 +730,7 @@ export const householdItems: TemplateItem[] = [
   {
     key: 'double-sided-tape',
     names: { en: 'Double-Sided Tape', tw: '雙面膠' },
-    tagKeys: ['room-temperature', 'household-supplies'],
+    tagKeys: ['room-temperature', 'household-supplies', 'stationery'],
     shopping: 'household',
     packageUnit: 'roll-juan',
     targetUnit: 'package',
@@ -740,7 +740,7 @@ export const householdItems: TemplateItem[] = [
   {
     key: 'packing-tape',
     names: { en: 'Packing Tape', tw: '封箱膠帶' },
-    tagKeys: ['room-temperature', 'household-supplies'],
+    tagKeys: ['room-temperature', 'household-supplies', 'stationery'],
     shopping: 'household',
     packageUnit: 'roll-juan',
     targetUnit: 'package',
@@ -750,8 +750,8 @@ export const householdItems: TemplateItem[] = [
   {
     key: 'coin-batteries',
     names: { en: 'Coin Batteries', tw: '鈕扣電池' },
-    tagKeys: ['room-temperature', 'household-supplies'],
-    shopping: 'household',
+    tagKeys: ['room-temperature', 'household-supplies', 'home-tools'],
+    shopping: 'electrical',
     packageUnit: 'pack',
     measurementUnit: 'piece-ke',
     amountPerPackage: 2,

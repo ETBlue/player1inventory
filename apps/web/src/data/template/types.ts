@@ -62,6 +62,11 @@ export type StoreKind =
    * The key of the vendor categories design
    */
   | 'hardware'
+  /**
+   * Bookstores and stationery stores (owner review of #703, round 1). The
+   * key of the vendor categories design
+   */
+  | 'bookstore'
 
 /** The vendor link kinds of `@p1i/types` (`VENDOR_LINK_KINDS`). No template store has a `map` link (a chain has no single address); it is here for type safety (plan PR V2a). */
 export type VendorLinkKind = 'website' | 'online-shop' | 'store-list' | 'map'
@@ -89,9 +94,10 @@ export interface TemplateVendor {
  * (處方藥, 指示藥 and 甲類成藥: a pharmacist sells them) → pharmacy;
  * `otc-medicine` (乙類成藥 only) → pharmacy, drugstore, supermarket,
  * hypermarket, convenience; `special-food` (口服電解液) → pharmacy, drugstore; `no-store` (桶裝瓦斯) → none;
- * `stationery` (pens, tape, paper, desk tools) → supermarket, hypermarket,
- * home-goods, drugstore, warehouse; `hardware` (hand tools and repair
- * supplies) → hardware, home-goods, hypermarket.
+ * `stationery` (pens, tape, paper, desk tools) → bookstore, supermarket,
+ * hypermarket, home-goods, drugstore, warehouse; `hardware` (hand tools and
+ * repair supplies) → hardware, home-goods, hypermarket; `electrical` (bulbs,
+ * cords, batteries) → the `household` stores plus hardware.
  */
 export type ShoppingKind =
   | 'food'
@@ -125,6 +131,11 @@ export type ShoppingKind =
   | 'stationery'
   /** Hand tools and repair supplies (stationery and home tools batch, 2026-12-24) */
   | 'hardware'
+  /**
+   * Light bulbs, cords and batteries: the `household` stores plus hardware
+   * stores (owner review of #703, round 1)
+   */
+  | 'electrical'
 
 /**
  * One nutrient amount on an item (design 10.3.5): the raw amount AS SOLD and

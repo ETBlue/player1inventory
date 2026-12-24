@@ -3,8 +3,8 @@
 // docs/global/catalog-templates/2026-12-24-stationery-tools-batch-sources.md.
 //
 // Stationery has the `stationery` kind and home tools the `hardware` kind
-// (design 6.2). Light bulbs, cords and batteries keep the `household` kind of
-// the older LED燈泡 and 延長線. Tools are bought once and not used up
+// (design 6.2). Light bulbs, cords and batteries have the `electrical` kind,
+// like the older LED燈泡 and 延長線 (owner review of #703, round 1). Tools are bought once and not used up
 // (`consumable: false`), like the kitchen tools of `household.ts`; a tool
 // counted with 把 uses the unit `piece-ba`. Only batteries track a printed
 // date. Any row may be changed or removed (catalog templates design 6.3).
@@ -53,6 +53,17 @@ export const stationeryToolItems: TemplateItem[] = [
     consumeAmount: 1,
     expirationMode: 'disabled',
   },
+  // Owner review of #703, round 1: 立可白 is the word people use
+  {
+    key: 'correction-fluid',
+    names: { en: 'Correction Fluid', tw: '立可白' },
+    tagKeys: ['room-temperature', 'stationery'],
+    shopping: 'stationery',
+    packageUnit: 'piece-zhi-stick',
+    targetUnit: 'package',
+    consumeAmount: 1,
+    expirationMode: 'disabled',
+  },
   {
     key: 'highlighters',
     names: { en: 'Highlighters', tw: '螢光筆' },
@@ -65,7 +76,7 @@ export const stationeryToolItems: TemplateItem[] = [
   },
   {
     key: 'permanent-markers',
-    names: { en: 'Permanent Markers', tw: '油性筆' },
+    names: { en: 'Permanent Markers', tw: '奇異筆' },
     tagKeys: ['room-temperature', 'stationery'],
     shopping: 'stationery',
     packageUnit: 'piece-zhi-stick',
@@ -428,9 +439,10 @@ export const stationeryToolItems: TemplateItem[] = [
     consumeAmount: 1,
     expirationMode: 'disabled',
   },
+  // Owner review of #703, round 1: people ask for it by the brand name
   {
     key: 'lubricant-spray',
-    names: { en: 'Lubricant Spray', tw: '防鏽潤滑劑' },
+    names: { en: 'WD-40', tw: 'WD-40' },
     tagKeys: ['room-temperature', 'home-tools'],
     shopping: 'hardware',
     packageUnit: 'can',
@@ -451,6 +463,10 @@ export const stationeryToolItems: TemplateItem[] = [
   {
     key: 'electrical-tape',
     names: { en: 'Electrical Tape', tw: '絕緣膠帶' },
+    description: {
+      en: 'Also called 電火布 in Taiwan.',
+      tw: '也叫電火布。',
+    },
     tagKeys: ['room-temperature', 'home-tools'],
     shopping: 'hardware',
     packageUnit: 'roll-juan',
@@ -526,8 +542,8 @@ export const stationeryToolItems: TemplateItem[] = [
   {
     key: 'led-tube-lights',
     names: { en: 'LED Tube Lights', tw: 'LED燈管' },
-    tagKeys: ['room-temperature', 'household-supplies'],
-    shopping: 'household',
+    tagKeys: ['room-temperature', 'household-supplies', 'home-tools'],
+    shopping: 'electrical',
     packageUnit: 'piece-zhi-stick',
     targetUnit: 'package',
     consumeAmount: 1,
@@ -536,8 +552,8 @@ export const stationeryToolItems: TemplateItem[] = [
   {
     key: 'plug-adapter',
     names: { en: 'Plug Adapter', tw: '轉接插頭' },
-    tagKeys: ['room-temperature', 'household-supplies'],
-    shopping: 'household',
+    tagKeys: ['room-temperature', 'household-supplies', 'home-tools'],
+    shopping: 'electrical',
     packageUnit: 'piece-ge',
     targetUnit: 'package',
     consumeAmount: 1,
@@ -547,8 +563,8 @@ export const stationeryToolItems: TemplateItem[] = [
   {
     key: 'd-batteries',
     names: { en: 'Batteries (D)', tw: '電池（1號）' },
-    tagKeys: ['room-temperature', 'household-supplies'],
-    shopping: 'household',
+    tagKeys: ['room-temperature', 'household-supplies', 'home-tools'],
+    shopping: 'electrical',
     packageUnit: 'pack',
     measurementUnit: 'piece-ke',
     amountPerPackage: 2,
@@ -559,8 +575,8 @@ export const stationeryToolItems: TemplateItem[] = [
   {
     key: '9v-batteries',
     names: { en: 'Batteries (9V)', tw: '電池（9V）' },
-    tagKeys: ['room-temperature', 'household-supplies'],
-    shopping: 'household',
+    tagKeys: ['room-temperature', 'household-supplies', 'home-tools'],
+    shopping: 'electrical',
     packageUnit: 'piece-ke',
     targetUnit: 'package',
     consumeAmount: 1,
@@ -569,8 +585,8 @@ export const stationeryToolItems: TemplateItem[] = [
   {
     key: 'aaa-rechargeable-batteries',
     names: { en: 'Rechargeable Batteries (AAA)', tw: '充電電池（4號）' },
-    tagKeys: ['room-temperature', 'household-supplies'],
-    shopping: 'household',
+    tagKeys: ['room-temperature', 'household-supplies', 'home-tools'],
+    shopping: 'electrical',
     packageUnit: 'pack',
     measurementUnit: 'piece-ke',
     amountPerPackage: 4,

@@ -1597,7 +1597,8 @@
       "special-food": "特殊營養食品",
       "no-store": "不在店家販售",
       "stationery": "文具",
-      "hardware": "五金工具"
+      "hardware": "五金工具",
+      "electrical": "照明與電力"
     },
     "nutrients": {
       "heading": "現有品項的營養素",

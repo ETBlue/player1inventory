@@ -17,6 +17,7 @@ import {
   templateTagTypes,
   templateVendors,
 } from '.'
+import { stationeryToolItems } from './items/stationeryTools'
 
 // The template data: v1 (design docs/features/items/2026-11-28-catalog-name-i18n-design.md,
 // *The template data*, decisions D19 to D27, appendices B to D) and the v2
@@ -45,11 +46,11 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 describe('template data', () => {
-  it('has 2 tag types, 42 tags, 787 items and 56 stores', () => {
+  it('has 2 tag types, 42 tags, 788 items and 59 stores', () => {
     expect(templateTagTypes).toHaveLength(2)
     expect(templateTags).toHaveLength(42)
-    expect(templateItems).toHaveLength(787)
-    expect(templateVendors).toHaveLength(56)
+    expect(templateItems).toHaveLength(788)
+    expect(templateVendors).toHaveLength(59)
   })
 
   it('gives every row both names, not blank', () => {
@@ -746,25 +747,99 @@ describe('template v2 content rules (T1a.4)', () => {
     }
   })
 
-  // Stationery and home tools batch (2026-12-24): stationery goes to the
-  // stationery kind, home tools to the hardware kind; neither goes to
-  // pharmacies. 振宇五金 is the hardware store
+  // Stationery and home tools batch (2026-12-24): the batch's stationery
+  // goes to the stationery kind, its home tools to the hardware kind, and
+  // its bulbs and batteries to the electrical kind; none of them only to
+  // pharmacies. Owner review of #703, round 1: bookstores sell stationery
   it('sends stationery and home tools to their own store kinds', () => {
-    const byTag = (tag: string) =>
-      templateItems.filter((item) => item.tagKeys.some((key) => key === tag))
-    expect(byTag('stationery').length).toBeGreaterThan(0)
-    expect(byTag('home-tools').length).toBeGreaterThan(0)
-    for (const item of byTag('stationery')) {
+    const hasTag = (tag: string) =>
+      stationeryToolItems.filter((item) =>
+        item.tagKeys.some((key) => key === tag),
+      )
+    expect(hasTag('stationery').length).toBeGreaterThan(0)
+    expect(hasTag('home-tools').length).toBeGreaterThan(0)
+    for (const item of hasTag('stationery')) {
       expect(item.shopping, item.key).toBe('stationery')
     }
-    for (const item of byTag('home-tools')) {
-      expect(item.shopping, item.key).toBe('hardware')
+    for (const item of hasTag('home-tools')) {
+      expect(['hardware', 'electrical'], item.key).toContain(item.shopping)
     }
+    expect(SHOPPING_STORE_KINDS.stationery).toContain('bookstore')
     expect(SHOPPING_STORE_KINDS.stationery).not.toContain('pharmacy')
     expect(SHOPPING_STORE_KINDS.hardware).not.toContain('pharmacy')
-    expect(templateVendors.find((v) => v.key === 'zhenyu')?.kind).toBe(
+    const kindOf = (key: string) =>
+      templateVendors.find((v) => v.key === key)?.kind
+    expect(kindOf('zhenyu')).toBe('hardware')
+    expect(['eslite', 'kingstone', '9x9'].map(kindOf)).toEqual([
+      'bookstore',
+      'bookstore',
+      'bookstore',
+    ])
+    // 特力屋 stays a home-goods store; the hardware kind links those too
+    expect(kindOf('test-rite')).toBe('home-goods')
+    expect(SHOPPING_STORE_KINDS.hardware).toContain('home-goods')
+  })
+
+  // Owner review of #703, round 1: bulbs, cords and batteries keep every
+  // store they had, and also go to hardware stores. `household` itself does
+  // not, so toilet paper does not go to a hardware store
+  it('sends bulbs, cords and batteries to hardware stores too', () => {
+    for (const key of [
+      'led-light-bulbs',
+      'led-tube-lights',
+      'extension-cord',
+      'aa-batteries',
+      'aaa-batteries',
+      'coin-batteries',
+      'd-batteries',
+      '9v-batteries',
+      'aa-rechargeable-batteries',
+      'aaa-rechargeable-batteries',
+    ]) {
+      const item = templateItems.find((row) => row.key === key)
+      expect(item?.shopping, key).toBe('electrical')
+    }
+    expect(SHOPPING_STORE_KINDS.electrical).toEqual([
+      ...SHOPPING_STORE_KINDS.household,
       'hardware',
-    )
+    ])
+    expect(SHOPPING_STORE_KINDS.household).not.toContain('hardware')
+  })
+
+  // Owner review of #703, round 1: a row may have several tags. Older rows
+  // that are stationery or home tools keep their tags and get the new one
+  it('gives older stationery and tool rows the new tags too', () => {
+    const tagsOf = (key: string) =>
+      templateItems.find((row) => row.key === key)?.tagKeys ?? []
+    for (const key of ['cloth-tape', 'swiss-army-knife']) {
+      expect(tagsOf(key), key).toEqual(
+        expect.arrayContaining(['tools', 'home-tools']),
+      )
+    }
+    for (const key of ['pens', 'notebook']) {
+      expect(tagsOf(key), key).toEqual(
+        expect.arrayContaining(['documents', 'stationery']),
+      )
+    }
+    for (const key of ['clear-tape', 'packing-tape']) {
+      expect(tagsOf(key), key).toEqual(
+        expect.arrayContaining(['household-supplies', 'stationery']),
+      )
+    }
+  })
+
+  // Owner review of #703, round 1: 筆 is 原子筆, 鉛筆 its own row, and the
+  // words people use: 立可白, 奇異筆, WD-40, 絕緣膠帶 (also called 電火布)
+  it('names 原子筆 and the words the owner accepted', () => {
+    const byKey = (key: string) =>
+      templateItems.find((item) => item.key === key)?.names
+    expect(byKey('pens')).toEqual({ en: 'Ballpoint Pens', tw: '原子筆' })
+    expect(byKey('pencils')?.tw).toBe('鉛筆')
+    expect(templateItems.some((item) => item.names.tw === '筆')).toBe(false)
+    expect(byKey('correction-fluid')?.tw).toBe('立可白')
+    expect(byKey('permanent-markers')?.tw).toBe('奇異筆')
+    expect(byKey('lubricant-spray')).toEqual({ en: 'WD-40', tw: 'WD-40' })
+    expect(byKey('electrical-tape')?.tw).toBe('絕緣膠帶')
   })
 
   // Owner decision 2026-12-24: the 萬家福 EN name as its website title
@@ -939,14 +1014,22 @@ describe('template v2 content rules (T1a.4)', () => {
     // Rows with a note on where the food comes from (the China rule,
     // owner review of #700, round 4)
     const originNotes = ['dried-persimmons']
+    // Rows whose description gives another name people use, until the
+    // template has aliases (owner review of #703, round 1)
+    const aliasNotes = ['electrical-tape']
     const described = templateItems
       .filter((item) => item.description !== undefined)
       .map((item) => item.key)
-    expect([...described].sort()).toEqual([...general, ...originNotes].sort())
+    expect([...described].sort()).toEqual(
+      [...general, ...originNotes, ...aliasNotes].sort(),
+    )
     for (const item of templateItems) {
       if (item.description === undefined) continue
       const { en, tw } = item.description
-      if (originNotes.includes(item.key)) {
+      if (aliasNotes.includes(item.key)) {
+        expect(tw, item.key).toMatch(/^也叫/)
+        expect(en, item.key).toMatch(/^Also called /)
+      } else if (originNotes.includes(item.key)) {
         expect(tw, item.key).toContain('產地台灣')
         expect(en, item.key).toContain('made in Taiwan')
       } else {
