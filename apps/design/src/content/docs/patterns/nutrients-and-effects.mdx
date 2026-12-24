@@ -91,6 +91,34 @@ from AI suggestions).
   has a level ("Contains" or "High in"), and every level counts for the effects.
 - There is no Accept or Decline, no declined list, and no level choice.
 
+## Composition tags become nutrients
+
+A household that marked what its food contains with tags ("Omega-3", "Tocopherols (Vitamin
+E)") can turn those tags into nutrients, in "Add from template" (catalog templates design
+10.8, plan PR N4). The section is **Nutrients: turn your composition tags into nutrients**.
+
+1. **The type.** The section picks the tag type named "Composition" or 成分. When no type has
+   that name, the person picks one in the **Tag type** dropdown. The line under it says how
+   many tags match a nutrient.
+2. **Review tags** opens one row per tag of the type, with its item count and three
+   dropdowns ([a choice in every row of a list is a dropdown](/patterns/forms/#a-choice-of-2-or-3-options)):
+   - **What the tag becomes:** Convert to a nutrient, Make an own nutrient, Keep as a tag, and
+     Delete the tag (only for a tag with no items). A tag that matches a nutrient starts as
+     Convert; any other tag starts as Keep.
+   - **The nutrient**, for Convert. A match picks it already.
+   - **The names**, for a built-in nutrient: **Use the built-in names** (the default) or **Keep
+     my name**. Keep my name makes a household version of the nutrient with the tag's name.
+   - One switch at the top, **Use the built-in names for all**, sets the names of every row.
+     The person can then change single rows.
+3. **Preview** shows each tag with its item count, what it becomes, the nutrient, the name it
+   will show and its parent. Two tags that go into one nutrient say **Merge into a nutrient**.
+   **Nothing is written before Confirm.**
+4. **Confirm** writes everything at once: every item with a converted tag gets the nutrient,
+   and the tag is deleted. If it fails, nothing is written and the preview says so. A good
+   Confirm goes back to the overview with a short message.
+
+Run it again and it finds only the tags that are left.
+
 ## The Nutrients section of an item
 
 At the end of the item **Info** tab, **only when the item has nutrients**. A non-food item shows
