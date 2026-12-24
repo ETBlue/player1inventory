@@ -247,9 +247,13 @@ function InfoTabBody({
           links={row.links}
           {...('goodDirection' in row && {
             goodDirection: row.goodDirection,
-            // A household version cannot remove a built-in good direction
+            // A household version cannot remove a built-in good direction.
+            // A built-in row has `builtIn: null`: its own value is the app's
             allowNoGoodDirection:
-              row.origin === 'own' || row.builtIn?.goodDirection == null,
+              row.origin === 'own' ||
+              (row.origin === 'builtIn'
+                ? row.goodDirection == null
+                : row.builtIn?.goodDirection == null),
           })}
           onSave={save}
           isPending={override.isPending || own.isPending}
