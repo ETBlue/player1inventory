@@ -23,6 +23,7 @@ import {
   setItemNutrients,
   setNutrientEffect,
   setReferenceOverride,
+  updateEffect,
   updateNutrient,
 } from './referenceOperations'
 
@@ -154,6 +155,51 @@ describe('setReferenceOverride (local)', () => {
     )
     expect(badLink).toBeInstanceOf(LinksInvalidError)
     expect(await db.referenceOverrides.count()).toBe(0)
+  })
+})
+
+describe('the good direction of an effect (local)', () => {
+  it('user can set, change and remove the good direction of an own effect', async () => {
+    // Given an own effect made with a good direction
+    const ref = await createEffect({
+      names: { en: 'Calm' },
+      goodDirection: 'raises',
+    })
+    const goodOf = async () =>
+      (await getLocalReference()).effects.find((e) => e.ref === ref)
+        ?.goodDirection
+    expect(await goodOf()).toBe('raises')
+
+    // When a save leaves it out, it stays; when it sends null, it goes
+    await updateEffect(ref.slice(2), { names: { en: 'Calmer' } })
+    expect(await goodOf()).toBe('raises')
+    await updateEffect(ref.slice(2), { goodDirection: 'lowers' })
+    expect(await goodOf()).toBe('lowers')
+    await updateEffect(ref.slice(2), { goodDirection: null })
+    expect(await goodOf()).toBeNull()
+  })
+
+  it('user can turn the good direction of a built-in effect around for the household', async () => {
+    // Given the built-in "lowers" of inflammatory markers
+    const goodOf = async () =>
+      (await getLocalReference()).effects.find(
+        (e) => e.ref === 'b:inflammation',
+      )?.goodDirection
+    expect(await goodOf()).toBe('lowers')
+
+    // When the household version says "raises"
+    await setReferenceOverride('effect', 'inflammation', {
+      goodDirection: 'raises',
+    })
+
+    // Then the read gives the household value
+    expect(await goodOf()).toBe('raises')
+  })
+
+  it('refuses a good direction on a nutrient version', async () => {
+    await expect(
+      setReferenceOverride('nutrient', 'omega-3', { goodDirection: 'raises' }),
+    ).rejects.toBeInstanceOf(ReferenceWriteError)
   })
 })
 
