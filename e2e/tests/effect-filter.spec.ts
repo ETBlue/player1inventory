@@ -145,8 +145,21 @@ test('user can filter the pantry by "Inflammatory markers ↓" and see a "both w
   await page.goto('/')
   await expect(effects.itemName('White Rice')).toBeVisible()
 
-  // When the user picks "Inflammatory markers, lowers"
+  // When the user opens the Effects menu
   await effects.openFilters()
+  await effects.openEffectsMenu()
+
+  // Then each choice counts its items: the salmon and the cheese lower
+  // inflammatory markers, the cheese also raises them
+  await expect(
+    effects.effectChoice('Inflammatory markers', 'lowers', 2),
+  ).toBeVisible()
+  await expect(
+    effects.effectChoice('Inflammatory markers', 'raises', 1),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // When the user picks "Inflammatory markers, lowers"
   await effects.pickEffect('Inflammatory markers', 'lowers')
 
   // Then the salmon is in the main list, the rice is hidden, and the
@@ -160,11 +173,16 @@ test('user can filter the pantry by "Inflammatory markers ↓" and see a "both w
   await expect(
     section.getByRole('heading', { name: 'Aged Cheese' }),
   ).toBeVisible()
+  // The line that names both sides is in the card's info bubble
+  await effects.openBothWaysLine()
   await expect(
-    section.getByText(
-      'Lowers: Carotenoids (systematic review). Raises: Histamine (added by the household, Own).',
-    ),
+    page
+      .getByRole('dialog')
+      .getByText(
+        'Lowers: Carotenoids (systematic review). Raises: Histamine (added by the household, Own).',
+      ),
   ).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(effects.summary()).toContainText(
     'Inflammatory markers ↓: 1 item.',
   )

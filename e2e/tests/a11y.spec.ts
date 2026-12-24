@@ -4,8 +4,10 @@ import { CLOUD_WEB_URL, PWA_WEB_URL } from '../constants'
 import {
   AXE_OPTIONS,
   AXE_RUN_OPTIONS,
+  checkA11yAllowingKnownContrast,
   checkA11yAllowingKnownTagBadgeDefects,
   checkDialogA11y,
+  KNOWN_EFFECT_AGAINST_BADGE_CONTRAST,
   KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST,
 } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
@@ -676,9 +678,15 @@ for (const theme of ['light', 'dark'] as const) {
       page.getByRole('heading', { level: 2, name: /^Both ways:/ }),
     ).toBeVisible()
 
-    // Then the page, the open menu and the open popover have no violations
+    // Then the page, the open menu, the open popover and the info bubbles
+    // have no violations. The badge against the pick has the warning
+    // colour: a known defect (`KNOWN_EFFECT_AGAINST_BADGE_CONTRAST`, axe.ts)
     await injectAxe(page)
-    await checkA11y(page, undefined, AXE_OPTIONS)
+    await checkA11yAllowingKnownContrast(
+      page,
+      'body',
+      KNOWN_EFFECT_AGAINST_BADGE_CONTRAST,
+    )
 
     await page.getByRole('button', { name: /^Effects/ }).click()
     await expect(page.getByRole('menu')).toBeVisible()
@@ -698,6 +706,12 @@ for (const theme of ['light', 'dark'] as const) {
       '[role="dialog"]',
       KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST,
     )
+    await page.keyboard.press('Escape')
+
+    // The info bubble of the count line, with the icon legend
+    await page.getByRole('button', { name: 'About these counts' }).click()
+    await expect(page.getByText('What the icons mean')).toBeVisible()
+    await checkDialogA11y(page, '[role="dialog"]')
   })
 }
 

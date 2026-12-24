@@ -32,6 +32,31 @@ export class EffectFilterPage {
     await this.page.keyboard.press('Escape')
   }
 
+  async openEffectsMenu() {
+    // The trigger "Effects" (itemFilters.effects.label), same file
+    await this.page.getByRole('button', { name: /^Effects/ }).click()
+  }
+
+  effectChoice(effect: string, direction: 'lowers' | 'raises', count: number) {
+    // A choice with its count: "<effect>, <direction>, <n> items"
+    // (itemFilters.effects.choiceCount), same file
+    return this.page.getByRole('menuitemcheckbox', {
+      name: `${effect}, ${direction}, ${count} ${count === 1 ? 'item' : 'items'}`,
+      exact: true,
+    })
+  }
+
+  async openBothWaysLine() {
+    // The card's info bubble "Which nutrients lower it and which raise it"
+    // (effects.bothWays.cardLabel),
+    // src/components/reference/ItemEffectBadges/ItemEffectBadges.tsx
+    await this.bothWaysSection()
+      .getByRole('button', {
+        name: 'Which nutrients lower it and which raise it',
+      })
+      .click()
+  }
+
   async chooseEvidence(
     level: 'Every level' | 'Systematic review or better' | 'Authorised only',
   ) {
