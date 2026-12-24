@@ -284,7 +284,7 @@ describe('effect tones', () => {
     expect(toneOf('raises', undefined)).toBe('neutral')
     expect(goodDirectionOf({ goodDirection: 'raises' })).toBe('raises')
     expect(goodDirectionOf({ goodDirection: null })).toBeUndefined()
-    expect(goodDirectionOf({})).toBeUndefined()
+    expect(goodDirectionOf({ goodDirection: 'lowers' })).toBe('lowers')
   })
 
   it('the menu groups healthy choices first, then unhealthy, then neutral', () => {

@@ -8,7 +8,9 @@
 // - joins the answer's item ids to the list a page already filtered by the
 //   other axes ("the other axes filter first", design 10.11.1);
 // - counts the shown main list per strongest level (design 10.11.3);
-// - builds the badges and the "Lowers: … Raises: …" line of a card.
+// - builds the badges and the "Lowers: … Raises: …" line of a card;
+// - gives each effect and direction its tone (healthy, unhealthy, neutral)
+//   and counts the items of each Effects choice.
 import type {
   EffectView,
   ItemEffectLinkView,
@@ -293,16 +295,13 @@ export const EFFECT_TONES: readonly EffectTone[] = [
 ]
 
 /**
- * The good direction of an effect, or `undefined` when it has none.
- *
- * TEMPORARY READ: the field comes with the server PR on branch
- * `feature/effect-good-direction` (owner review of PR #707). Until the web
- * selects it, no effect row has it, so every choice is `neutral`. Replace
- * this body with a plain field read once `EffectView` has the field.
+ * The good direction of an effect, or `undefined` when it has none: the
+ * household's value, else the built-in one (`EffectView.goodDirection`).
  */
-export function goodDirectionOf(effect: object): EffectDirection | undefined {
-  const value = (effect as { goodDirection?: unknown }).goodDirection
-  return value === 'lowers' || value === 'raises' ? value : undefined
+export function goodDirectionOf(
+  effect: Pick<EffectView, 'goodDirection'>,
+): EffectDirection | undefined {
+  return effect.goodDirection ?? undefined
 }
 
 export function toneOf(
@@ -327,7 +326,9 @@ export interface EffectChoice extends EffectAxisPick {
  * not count. Sorted by tone (healthy, unhealthy, neutral), then by shown
  * name, "lowers" before "raises".
  */
-export function effectChoicesOf<E extends Pick<EffectView, 'ref' | 'retired'>>(
+export function effectChoicesOf<
+  E extends Pick<EffectView, 'ref' | 'retired' | 'goodDirection'>,
+>(
   nutrients: readonly Pick<NutrientView, 'effects'>[],
   effects: readonly E[],
   nameOf: (effect: E) => string,
