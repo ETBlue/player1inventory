@@ -294,7 +294,20 @@ function ShelfItemsTab() {
   const savedSet = new Set(saved)
   const assignedItems = sortedItems.filter((item) => savedSet.has(item.id))
   const unassignedItems = sortedItems.filter((item) => !savedSet.has(item.id))
-  const filteredItems = [...assignedItems, ...unassignedItems, ...bothWaysItems]
+  // The "Both ways" rows follow the same assigned-first rule, under their own
+  // heading (owner ruling on PR #707): ticked rows first, then a divider.
+  const bothAssignedItems = bothWaysItems.filter((item) =>
+    savedSet.has(item.id),
+  )
+  const bothUnassignedItems = bothWaysItems.filter(
+    (item) => !savedSet.has(item.id),
+  )
+  const filteredItems = [
+    ...assignedItems,
+    ...unassignedItems,
+    ...bothAssignedItems,
+    ...bothUnassignedItems,
+  ]
   const shownIds = filteredItems.map((item) => item.id)
 
   // Select all shown: tri-state over the rows on screen
@@ -367,12 +380,18 @@ function ShelfItemsTab() {
         {[
           { key: 'assigned', items: assignedItems },
           { key: 'unassigned', items: unassignedItems },
-          { key: 'bothWays', items: bothWaysItems },
+          { key: 'bothAssigned', items: bothAssignedItems },
+          { key: 'bothUnassigned', items: bothUnassignedItems },
         ].map(({ key, items: bucketItems }) => (
           <Fragment key={key}>
-            {key === 'bothWays' && (
-              <EffectBothWaysHeader count={bucketItems.length} />
+            {key === 'bothAssigned' && (
+              <EffectBothWaysHeader count={bothWaysItems.length} />
             )}
+            {key === 'bothUnassigned' &&
+              bothAssignedItems.length > 0 &&
+              bothUnassignedItems.length > 0 && (
+                <div className="h-px bg-accessory-default" />
+              )}
             {key === 'unassigned' &&
               assignedItems.length > 0 &&
               unassignedItems.length > 0 && (
@@ -388,7 +407,9 @@ function ShelfItemsTab() {
                   <div
                     key={item.id}
                     className={
-                      key === 'assigned' ? 'bg-background-surface' : ''
+                      key === 'assigned' || key === 'bothAssigned'
+                        ? 'bg-background-surface'
+                        : ''
                     }
                   >
                     <ItemCard

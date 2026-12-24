@@ -180,3 +180,63 @@ describe('Settings Items tabs: the effect filter', () => {
     })
   }
 })
+
+describe('Settings Items tabs: the "both ways" rows', () => {
+  it('user sees the assigned "both ways" rows first, as in the main list', async () => {
+    // Given the three items, and a Blue Cheese (both ways too) that the
+    // vendor already has
+    await seed()
+    const vendor = await createVendor('Costco')
+    const blue = await createItem({
+      name: 'Blue Cheese',
+      targetUnit: 'package',
+      targetQuantity: 2,
+      refillThreshold: 1,
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      consumeAmount: 1,
+      tagIds: [],
+      vendorIds: [vendor.id],
+    })
+    await db.itemNutrients.bulkAdd([
+      {
+        id: 'n4',
+        itemId: blue.id,
+        nutrientRef: 'b:carotenoids',
+        level: 'contains',
+        links: [],
+      },
+      {
+        id: 'n5',
+        itemId: blue.id,
+        nutrientRef: 'b:histamine',
+        level: 'contains',
+        links: [],
+      },
+    ])
+
+    // When the vendor's Items tab is filtered by "Inflammatory markers ↓"
+    renderAt(
+      `/settings/household/vendors/${vendor.id}/items?f_effects=b%3Ainflammation%3Alowers`,
+    )
+
+    // Then the assigned Blue Cheese comes before the Aged Cheese, both
+    // under the "Both ways" heading
+    const heading = await screen.findByRole(
+      'heading',
+      { name: 'Both ways: 2 items also raise inflammatory markers' },
+      { timeout: 5000 },
+    )
+    const blueRow = await screen.findByText('Blue Cheese')
+    const aged = screen.getByText('Aged Cheese')
+    expect(
+      heading.compareDocumentPosition(blueRow) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      blueRow.compareDocumentPosition(aged) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // And the Blue Cheese keeps its ticked state
+    expect(screen.getByRole('checkbox', { name: /Blue Cheese/ })).toBeChecked()
+  })
+})

@@ -300,7 +300,19 @@ function LocationItemsList({ locationId }: { locationId: string }) {
   const savedSet = new Set(saved)
   const stockedItems = sortedItems.filter((item) => savedSet.has(item.id))
   const otherItems = sortedItems.filter((item) => !savedSet.has(item.id))
-  const shownIds = [...sortedItems, ...bothWaysItems].map((item) => item.id)
+  // The "Both ways" rows follow the same assigned-first rule, under their own
+  // heading (owner ruling on PR #707): ticked rows first, then a divider.
+  const bothAssignedItems = bothWaysItems.filter((item) =>
+    savedSet.has(item.id),
+  )
+  const bothUnassignedItems = bothWaysItems.filter(
+    (item) => !savedSet.has(item.id),
+  )
+  const shownIds = [
+    ...sortedItems,
+    ...bothAssignedItems,
+    ...bothUnassignedItems,
+  ].map((item) => item.id)
 
   // Select all shown: tri-state over the rows the person may change
   const pressable = shownIds.filter(draft.canPress)
@@ -419,10 +431,18 @@ function LocationItemsList({ locationId }: { locationId: string }) {
         {[
           { key: 'stocked', rows: stockedItems },
           { key: 'other', rows: otherItems },
-          { key: 'bothWays', rows: bothWaysItems },
+          { key: 'bothAssigned', rows: bothAssignedItems },
+          { key: 'bothUnassigned', rows: bothUnassignedItems },
         ].map(({ key, rows }) => (
           <Fragment key={key}>
-            {key === 'bothWays' && <EffectBothWaysHeader count={rows.length} />}
+            {key === 'bothAssigned' && (
+              <EffectBothWaysHeader count={bothWaysItems.length} />
+            )}
+            {key === 'bothUnassigned' &&
+              bothAssignedItems.length > 0 &&
+              bothUnassignedItems.length > 0 && (
+                <div className="h-px bg-accessory-default" />
+              )}
             {key === 'other' &&
               stockedItems.length > 0 &&
               otherItems.length > 0 && (
@@ -432,7 +452,11 @@ function LocationItemsList({ locationId }: { locationId: string }) {
               {rows.map((item) => (
                 <div
                   key={item.id}
-                  className={key === 'stocked' ? 'bg-background-surface' : ''}
+                  className={
+                    key === 'stocked' || key === 'bothAssigned'
+                      ? 'bg-background-surface'
+                      : ''
+                  }
                 >
                   <ItemCard
                     lastPurchaseDate={allPurchaseDates?.get(item.id)}

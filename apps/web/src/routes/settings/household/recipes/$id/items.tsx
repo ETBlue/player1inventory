@@ -291,10 +291,19 @@ function RecipeItemsTab() {
   // item↔recipe relation. Worse, useItems() joins the ACTIVE location, so an
   // item stocked only elsewhere arrives zeroed and a bare isInactive() would
   // sink it (the stockId trap in lib/quantityUtils.ts).
+  // The "Both ways" rows follow the same assigned-first rule, under their own
+  // heading (owner ruling on PR #707): ticked rows first, then a divider.
+  const bothAssignedItems = bothWaysItems.filter((item) =>
+    savedSet.has(item.id),
+  )
+  const bothUnassignedItems = bothWaysItems.filter(
+    (item) => !savedSet.has(item.id),
+  )
   const filteredItems = [
     ...sortedAssigned,
     ...sortedUnassigned,
-    ...bothWaysItems,
+    ...bothAssignedItems,
+    ...bothUnassignedItems,
   ]
   const shownIds = recipeLoading ? [] : filteredItems.map((item) => item.id)
 
@@ -429,12 +438,18 @@ function RecipeItemsTab() {
           [
             { key: 'assigned', items: sortedAssigned },
             { key: 'unassigned', items: sortedUnassigned },
-            { key: 'bothWays', items: bothWaysItems },
+            { key: 'bothAssigned', items: bothAssignedItems },
+            { key: 'bothUnassigned', items: bothUnassignedItems },
           ].map(({ key, items }) => (
             <Fragment key={key}>
-              {key === 'bothWays' && (
-                <EffectBothWaysHeader count={items.length} />
+              {key === 'bothAssigned' && (
+                <EffectBothWaysHeader count={bothWaysItems.length} />
               )}
+              {key === 'bothUnassigned' &&
+                bothAssignedItems.length > 0 &&
+                bothUnassignedItems.length > 0 && (
+                  <div className="h-px bg-accessory-default" />
+                )}
               {key === 'unassigned' &&
                 sortedAssigned.length > 0 &&
                 sortedUnassigned.length > 0 && (
@@ -459,7 +474,9 @@ function RecipeItemsTab() {
                     <div
                       key={item.id}
                       className={
-                        key === 'assigned' ? 'bg-background-surface' : ''
+                        key === 'assigned' || key === 'bothAssigned'
+                          ? 'bg-background-surface'
+                          : ''
                       }
                     >
                       <ItemCard
