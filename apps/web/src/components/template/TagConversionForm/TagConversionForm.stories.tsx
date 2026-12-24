@@ -11,32 +11,32 @@ import {
 const TAGS: ConversionTagRow[] = [
   {
     tagId: 'tag-e',
-    name: 'Tocopherols (Vitamin E)',
+    label: 'Tocopherols (Vitamin E)',
     itemCount: 3,
     matchRef: 'b:vitamin-e',
   },
   {
     tagId: 'tag-poly',
-    name: 'polyphenols & Flavonoids',
+    label: 'polyphenols & Flavonoids',
     itemCount: 5,
     matchRef: 'b:polyphenols',
   },
-  { tagId: 'tag-omega', name: 'Omega-3', itemCount: 2, matchRef: 'b:omega-3' },
+  { tagId: 'tag-omega', label: 'Omega-3', itemCount: 2, matchRef: 'b:omega-3' },
   {
     tagId: 'tag-wfpc',
-    name: 'Whole-Food Plant Carbohydrates',
+    label: 'Whole-Food Plant Carbohydrates',
     itemCount: 4,
     matchRef: null,
   },
-  { tagId: 'tag-test', name: 'TEST', itemCount: 0, matchRef: null },
+  { tagId: 'tag-test', label: 'TEST', itemCount: 0, matchRef: null },
 ]
 
 const NUTRIENTS: NutrientOption[] = [
-  { ref: 'b:omega-3', name: 'Omega-3 fatty acids' },
-  { ref: 'b:polyphenols', name: 'Polyphenols' },
-  { ref: 'b:vitamin-c', name: 'Vitamin C' },
-  { ref: 'b:vitamin-e', name: 'Vitamin E' },
-  { ref: 'h:own-refined', name: 'Refined carbs' },
+  { ref: 'b:omega-3', label: 'Omega-3 fatty acids' },
+  { ref: 'b:polyphenols', label: 'Polyphenols' },
+  { ref: 'b:vitamin-c', label: 'Vitamin C' },
+  { ref: 'b:vitamin-e', label: 'Vitamin E' },
+  { ref: 'h:own-refined', label: 'Refined carbs' },
 ]
 
 const DEFAULTS: ConversionDraft[] = TAGS.map((tag) =>

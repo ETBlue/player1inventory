@@ -17,7 +17,8 @@ import { type ConversionDraft, isBuiltInRef } from '@/lib/tagConversion'
 /** One tag of the step, with its shown name. */
 export interface ConversionTagRow {
   tagId: string
-  name: string
+  /** The shown name of the tag */
+  label: string
   itemCount: number
   /** The nutrient the tag matches, or `null`: the default of "Convert" */
   matchRef: string | null
@@ -26,7 +27,8 @@ export interface ConversionTagRow {
 /** One nutrient the person can pick, with its shown name. */
 export interface NutrientOption {
   ref: string
-  name: string
+  /** The shown name of the nutrient */
+  label: string
 }
 
 interface TagConversionFormProps {
@@ -111,7 +113,7 @@ export function TagConversionForm({
               data-testid={`conversion-row-${tag.tagId}`}
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-medium capitalize">{tag.name}</span>
+                <span className="font-medium capitalize">{tag.label}</span>
                 <span className="text-xs text-foreground-muted shrink-0">
                   {t('addFromTemplate.convert.itemCount', {
                     count: tag.itemCount,
@@ -140,7 +142,7 @@ export function TagConversionForm({
                 >
                   <SelectTrigger
                     aria-label={t('addFromTemplate.convert.nutrientLabel', {
-                      tag: tag.name,
+                      tag: tag.label,
                     })}
                     className="capitalize"
                   >
@@ -157,7 +159,7 @@ export function TagConversionForm({
                         value={n.ref}
                         className="capitalize"
                       >
-                        {n.name}
+                        {n.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -173,7 +175,7 @@ export function TagConversionForm({
                   >
                     <SelectTrigger
                       aria-label={t('addFromTemplate.convert.namesLabel', {
-                        tag: tag.name,
+                        tag: tag.label,
                       })}
                     >
                       <SelectValue />
@@ -244,7 +246,7 @@ function ActionSelect({
     >
       <SelectTrigger
         aria-label={t('addFromTemplate.convert.actionLabel', {
-          tag: tag.name,
+          tag: tag.label,
         })}
       >
         <SelectValue />

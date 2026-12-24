@@ -3,9 +3,9 @@ import { fn } from 'storybook/test'
 import { TemplateConvertTags } from './TemplateConvertTags'
 
 const TYPES = [
-  { id: 'type-category', name: 'Category' },
-  { id: 'type-composition', name: 'Composition' },
-  { id: 'type-storage', name: 'Storage' },
+  { id: 'type-category', label: 'Category' },
+  { id: 'type-composition', label: 'Composition' },
+  { id: 'type-storage', label: 'Storage' },
 ]
 
 const meta = {

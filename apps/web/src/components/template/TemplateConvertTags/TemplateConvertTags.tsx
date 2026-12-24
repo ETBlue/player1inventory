@@ -14,7 +14,7 @@ import {
 export interface TagTypeOption {
   id: string
   /** The shown name of the tag type */
-  name: string
+  label: string
 }
 
 interface TemplateConvertTagsProps {
@@ -80,7 +80,7 @@ export function TemplateConvertTags({
                 value={option.id}
                 className="capitalize"
               >
-                {option.name}
+                {option.label}
               </SelectItem>
             ))}
           </SelectContent>

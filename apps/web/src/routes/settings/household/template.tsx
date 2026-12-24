@@ -170,7 +170,7 @@ export function AddFromTemplatePage() {
     () =>
       sortRowsByName(tagTypes.data ?? [], language).map((type) => ({
         id: type.id,
-        name: displayName(type),
+        label: displayName(type),
       })),
     [tagTypes.data, language, displayName],
   )
@@ -191,8 +191,8 @@ export function AddFromTemplatePage() {
     () =>
       (nutrients.data ?? [])
         .filter((n) => !n.retired)
-        .map((n) => ({ ref: n.ref, name: displayName(n) }))
-        .sort((a, b) => a.name.localeCompare(b.name, language)),
+        .map((n) => ({ ref: n.ref, label: displayName(n) }))
+        .sort((a, b) => a.label.localeCompare(b.label, language)),
     [nutrients.data, displayName, language],
   )
   const openConversion = () => {
@@ -334,7 +334,7 @@ export function AddFromTemplatePage() {
       <TagConversionForm
         tags={typeTags.map((tag) => ({
           tagId: tag.id,
-          name: displayName(tag),
+          label: displayName(tag),
           itemCount: tagCounts.data.get(tag.id) ?? 0,
           matchRef: matchTag(tag, matchIndex),
         }))}

@@ -17,7 +17,7 @@ import {
   type Tag,
   type TagType,
 } from '@/types'
-import { namesOrLegacy } from './catalogRows'
+import { rowNames } from './catalogNameRows'
 
 /** The names of a tag type that mark the composition type (design 10.8 step 1). */
 const COMPOSITION_TYPE_KEYS = ['composition', '成分'] as const
@@ -37,7 +37,7 @@ export function conversionMatchKey(text: string): string {
 }
 
 function namesOfRow(row: { name?: string; names?: LocalizedNames }) {
-  return namesOrLegacy(row.names, row.name ?? '')
+  return rowNames(row)
 }
 
 function keysOf(names: LocalizedNames | null | undefined): string[] {
