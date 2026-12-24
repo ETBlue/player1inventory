@@ -78,7 +78,11 @@ export class TagConversionPage {
   }
 
   async back() {
-    // "Back" (onboarding.templateOverview.back), both step components
-    await this.page.getByRole('button', { name: 'Back', exact: true }).click()
+    // "Back" (onboarding.templateOverview.back), both step components. In
+    // #main-content: on desktop the household sidebar has a "Back" too
+    await this.page
+      .locator('#main-content')
+      .getByRole('button', { name: 'Back', exact: true })
+      .click()
   }
 }
