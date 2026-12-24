@@ -64,7 +64,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | H | N3a Settings › Nutrients and Effects (task N3.1 and its part of N3.4) | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 (built: about 1,460 code lines without comments) | ✅ deployed (#664) in release #671 (merge `a1851fc8c`, 2026-12-18), see *As built (PR N3a)* |
 | H | N3b item nutrients from the template (owner change 2026-12-17: tasks N3.2 and N3.3 as changed, the rest of N3.4) | `feature/templates-n3b-item-nutrients` | after N3a merged | N3a | ~1000 | ✅ deployed (#666) in release #671 (merge `a1851fc8c`, 2026-12-18), see *As built (PR N3b)* |
 | H | ~~N3c the N3a gaps: link writes on the nutrient and effect pages (household version, Hide, Add link), the Items tab of a nutrient, the item count on the list~~ | — | — | — | — | ❌ dropped 2026-12-17 (owner: nutrients are a side feature, more for AI agents than for people; nobody manages them by hand) |
-| H | N4 the tag conversion step | `feature/templates-n4-conversion` | after N2 | N2 | ~700 | 🔲 |
+| H | N4 the tag conversion step | `feature/templates-n4-conversion` | after N2 | N2 | ~700 | 🟡 PR open 2026-12-24 (web only, no server change), see *As built (PR N4)* |
 | H | N5 the effect filter, "Both ways", evidence counts | `feature/templates-n5-effect-filter` | after N2 | N2 | ~900 | 🔲 |
 | later | L4 raise `MIN_CLIENT_API_LEVEL`, drop the `wikidataUrl` column | `feature/templates-l4-drop-wikidata-column` | after F, when the level log shows no level 1 | F deployed + log | ~200 | 🔲 |
 | later | AI item creation; the API-key route | own designs (design section 11) | – | – | – | 🔲 |
@@ -1377,7 +1377,7 @@ Design 10.3.5, 10.9, 10.10, 10.12.
 
 Design 10.8.
 
-- [ ] **N4.1** The section in "Add from template": find the composition type, the mapping
+- [x] **N4.1** The section in "Add from template": find the composition type, the mapping
   with `NUTRIENT_ALIASES`, the actions, "Use the built-in names" and "Keep my name", the
   preview, Confirm, one call (cloud) or one `rw` transaction (local). Tests: run it twice
   (the second run finds only what is left); cancel at the preview (tags unchanged).
@@ -1385,7 +1385,19 @@ Design 10.8.
 - E2E: `e2e/tests/nutrients.spec.ts` (local, cloud: "Tocopherols (Vitamin E)" on one item,
   "polyphenols & Flavonoids" on another, one "Keep my name" row, read back),
   `e2e/tests/settings/tags.spec.ts` (local, cloud).
-- Gate: full.
+- Gate: full. (Owner rule of 2026-12-15 wins: a PR into `develop` runs the focused
+  `pnpm gate`; the full gate runs on the release PR.)
+
+### As built (PR N4)
+
+| Plan or design said | Built |
+|---|---|
+| a server or local write for the conversion | none new: `useConvertTags` and both writers existed since N1c-2 and N2, so N4 is web only. `mergeNutrients` and `mergeTags` still have no local twin: the step did not need them |
+| "Merge into a nutrient" as an action (design 10.8 step 2) | not an action of its own: two `convert` rows with one nutrient. The preview names them "Merge into a nutrient" |
+| the match keys | `NUTRIENT_ALIASES`, then the built-in nutrients' names, then the OWN nutrients' names (a tag named like an own nutrient converts into it). A retired nutrient is never a target. The match drops a leading mark like "‼️" |
+| per-row "Use the built-in names" / "Keep my name" | a dropdown in each row, not two buttons (design guide, *Forms › A choice of 2 or 3 options*: a choice in every row of a list is a dropdown). "Use the built-in names for all" is a switch |
+| a tag with a `declined` item nutrient (note of N1c-2) | unchanged: the item keeps its stored row (`skipDuplicates` in cloud, the same rule in local). Item nutrients now come from the template only, so a `declined` row is rare |
+| E2E | also `a11y.spec.ts` (the section, the step and the preview, light and dark, 390 px). No new dialog, so no `checkDialogA11y` |
 
 ## PR N5 — the effect filter (release H)
 

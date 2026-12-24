@@ -355,7 +355,7 @@ Reference: [components-settings.md](../../../../docs/global/code-reference/compo
 | `SettingsNavCard` | a link card of the phone `/settings` page |
 | `AddFromTemplateCard`, `MissingNameLine`, `MissingNamesCount`, `RejectedSuggestionLine` | Add from template; the Missing names page. No entry: read the source comment |
 | `LinkSuggestionLine`, `LinkSuggestionsCount`, `VendorLinkSuggestionsNote` (`vendor/`), `FilterGroup` (`shared/`) | the Suggested links page: a row (the one read-only place that shows an address), the sidebar count, the vendor Info tab line; the toggle row of the review pages. Reference: `routes-settings-pages.md`, *The Suggested links page* |
-| `TemplateStockBox`, `TemplatePreview`, `TemplateProgress`, `TemplateAddNutrients` (`template/`) | steps of "Add from template"; "Add nutrients" for items the household has. No entry: read the source comment |
+| `TemplateStockBox`, `TemplatePreview`, `TemplateProgress`, `TemplateAddNutrients`, `TemplateConvertTags`, `TagConversionForm`, `TagConversionPreview` (`template/`) | steps of "Add from template"; "Add nutrients" for items the household has; the tag conversion (rules in `lib/tagConversion.ts`). No entry: read the source comment |
 | `OnboardingWelcome`, `TemplateOverview`, `TemplateItemsBrowser`, `TemplateVendorsBrowser` (`onboarding/`) | onboarding and the pickers. No entry: read the source |
 
 ### Household and Location Components

@@ -143,3 +143,21 @@
   Rules and the table of writes: `lib/templateNutrients.ts`; what people see: design guide
   `patterns/nutrients-and-effects.mdx`; differences from the plan: the plan's
   *As built (PR N3b)*.
+- **The tag conversion step** (plan PR N4, design 10.8; added 2026-12-24). A section of
+  "Add from template" (`components/template/TemplateConvertTags`), the step
+  (`TagConversionForm`) and the preview (`TagConversionPreview`), wired in
+  `routes/settings/household/template.tsx`. The rules are pure functions in
+  `lib/tagConversion.ts`: the type match (`composition` or `成分`), the match key (lower
+  case, a leading mark like "‼️" dropped), the match index (`NUTRIENT_ALIASES` first, then
+  the built-in names, then the own nutrients' names; a retired nutrient is never a target),
+  the default choices, the rows of the write and the preview rows. It uses the existing
+  `useConvertTags` (one `convertTagsToNutrients` call in cloud, one `rw` transaction in
+  local), so **no server change**. `keep` rows are not sent. "Keep my name" sends the tag's
+  names only for a built-in nutrient. "Merge into a nutrient" is not an action of its own: it
+  is a `convert` row whose nutrient another row also gets, and only the preview names it.
+  The page keeps Confirm off from the press (not from `isPending`). What people see: design
+  guide `patterns/nutrients-and-effects.mdx`, *Composition tags become nutrients*;
+  differences from the plan: the plan's *As built (PR N4)*. Tests:
+  `lib/tagConversion.test.ts`, `template.convert.test.tsx` (run twice; cancel at the
+  preview), the three story tests, and the E2E in `nutrients.spec.ts` and
+  `settings/tags.spec.ts` (local, cloud) and `a11y.spec.ts`.
