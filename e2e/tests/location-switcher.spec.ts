@@ -312,14 +312,21 @@ test('an item already stocked in the active location is shown disabled in the Ad
 
   // Then the item stocked HERE is marked disabled
   // aria-disabled={stocked} on role="option" (NewItemDialog.tsx)
-  await expect(dialog.getByRole('option', { name: /oats/i })).toHaveAttribute(
-    'aria-disabled',
-    'true',
-  )
+  //
+  // Exact names only: the same list also offers built-in template items whose
+  // names contain "oat" ("Oat Milk (Unsweetened)", "Goat Milk"), so a loose
+  // regex matches several options. A stocked row's name ends with its
+  // "Already at <location>" label (items.addDialog.alreadyStocked).
+  await expect(
+    dialog.getByRole('option', {
+      name: `Oats Already at ${home}`,
+      exact: true,
+    }),
+  ).toHaveAttribute('aria-disabled', 'true')
 
   // And the item stocked only in Office stays selectable
   await expect(
-    dialog.getByRole('option', { name: /oat milk/i }),
+    dialog.getByRole('option', { name: 'Oat Milk', exact: true }),
   ).toHaveAttribute('aria-disabled', 'false')
 })
 
