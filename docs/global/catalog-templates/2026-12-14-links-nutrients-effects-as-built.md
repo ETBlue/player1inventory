@@ -104,6 +104,26 @@
   `20261216000000_add_reference_activity`, which also adds `NUTRIENTS_CONVERTED` for PR
   N1c-2). Write tests use `src/test/referenceWorld.ts` (the world, `Item`, own `Nutrient`
   and `Effect`, `referenceFake`, and the cascades of a nutrient or effect delete).
+- **The good direction of an effect** (owner decision 2026-12-25; server PR before the N5 web
+  release; design 10.4.3). `goodDirection` (`lowers`, `raises` or none) is the direction that
+  is good for health; the N5 effect filter colours effects by it. Built-in effects have it in
+  code (`BuiltInEffect.goodDirection`, all 10 set). An own effect has the nullable column
+  `Effect.goodDirection` (migration `20261225000000_add_effect_good_direction`, additive, no
+  backfill). A household version of a built-in effect keeps it in `ReferenceOverride.data`,
+  written only by `referenceOverrideForWrite` (stored only when it differs from the built-in
+  value; a nutrient or link version that sends it is `REFERENCE_FIELD_INVALID`).
+  `effectiveReference` gives the household value, else the built-in one, else `null`.
+  GraphQL: `Effect.goodDirection`, `EffectValue.goodDirection`, and optional input fields on
+  `EffectInput` (left out keeps, `null` removes), `ReferenceOverrideInput`,
+  `EffectImportInput` and `ReferenceOverrideImportInput`. Nothing was removed or changed, so
+  `CLIENT_API_LEVEL` stayed. The MCP `list_effects` gives it (and in `builtIn`).
+  **No rev bump:** the 10 effect pins in `referencePins.ts` changed with rev 1 kept. A rev bump
+  would show "The built-in value changed" on every household version of an effect, but a
+  version made before the field cannot hold a good direction, so the built-in value already
+  reaches it. A later change of a built-in good direction bumps the rev as usual.
+  **Not in this PR:** the web. No web document selects or sends the field yet, so the web
+  backup (`lib/nutrientBackup.ts`, built from the `Effects` read and Dexie) does not write it
+  until the N5 web PR does; the server import already keeps it.
 - **The merges, the tag conversion and the nutrient imports** (plan PR N1c-2). `mergeTags`,
   `mergeNutrients` and `convertTagsToNutrients` (`resolvers/referenceMerge.resolver.ts`)
   ask `manager`, check every id with `requireCatalogIds` BEFORE their ONE transaction (at
