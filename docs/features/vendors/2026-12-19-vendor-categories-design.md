@@ -60,7 +60,7 @@ box (nothing here blocks one later); categories on carts, shelves or items.
 | 2 | Fixed list or household-made | **fixed, built into the app** |
 | 3 | One category or several | **several**: "several, if the store belongs to several groups. that's the reality we can't change" |
 | 4 | How lists show categories | **groups with labels**, in every vendor list (pills, the Settings top-bar vendor switcher, the Settings vendor list page); also the Pantry vendors view and the Shopping vendor list |
-| 5 | The list | **all 25** of section 3 |
+| 5 | The list | **all 25** of section 3 (26 since the owner added `bookstore` on 2026-12-24, review of PR #703) |
 | 6 | How old vendors get categories | **the app proposes from a matching template store, plus AI agents suggest through MCP**; a manager reviews |
 | 7 | Design and order | **approved**; built after all work-in-progress plans |
 
@@ -70,9 +70,12 @@ The full questions, options and sources are in the brainstorming log.
 
 ## 3. The category list
 
-25 built-in categories, in this order. The order is the group order in every list. The key
+26 built-in categories, in this order. The order is the group order in every list. The key
 is stored; the labels are texts of the app (EN and TW Mandarin). The examples are for the
 template and for agents; they are not stored.
+
+`bookstore` was added on 2026-12-24 (owner review of PR #703, round 1): bookstores and
+stationery chains sell the template's stationery rows, and no other key fits them.
 
 | # | Key | EN | TW | Examples |
 |---|---|---|---|---|
@@ -86,21 +89,22 @@ template and for agents; they are not stored.
 | 8 | `home-goods` | Home Goods | 生活百貨 | 大創, 小北百貨 |
 | 9 | `furniture` | Furniture | 家具家飾 | IKEA, 宜得利 |
 | 10 | `hardware` | Hardware & DIY | 五金修繕 | 特力屋, HOLA |
-| 11 | `electronics` | Electronics & Appliances | 3C家電 | 燦坤, 全國電子 |
-| 12 | `sports-outdoor` | Sports & Outdoor | 運動戶外 | Decathlon |
-| 13 | `baby` | Baby & Kids | 婦幼用品 | 麗嬰房 |
-| 14 | `pet` | Pet Supplies | 寵物用品 | 東森寵物 |
-| 15 | `organic` | Organic & Health Food | 有機健康 | 棉花田, 主婦聯盟 |
-| 16 | `specialty-food` | Specialty Food | 特色食品 | Caldi |
-| 17 | `bakery` | Bakery | 麵包烘焙 | |
-| 18 | `food-maker` | Food Maker | 食品廠商 | 義美 |
-| 19 | `market` | Traditional Market | 傳統市場 | |
-| 20 | `farm-direct` | Farm Direct | 產地直送 | 農會, 小農 |
-| 21 | `restaurant` | Restaurant & Takeout | 餐廳小吃 | |
-| 22 | `online` | Online Shop | 網購 | momo, PChome, iHerb |
-| 23 | `group-buy` | Group Buying | 團購 | |
-| 24 | `duty-free` | Duty-Free | 免稅店 | |
-| 25 | `other` | Other | 其他 | |
+| 11 | `bookstore` | Bookstore & Stationery | 書店文具 | 誠品, 金石堂, 九乘九文具專家 |
+| 12 | `electronics` | Electronics & Appliances | 3C家電 | 燦坤, 全國電子 |
+| 13 | `sports-outdoor` | Sports & Outdoor | 運動戶外 | Decathlon |
+| 14 | `baby` | Baby & Kids | 婦幼用品 | 麗嬰房 |
+| 15 | `pet` | Pet Supplies | 寵物用品 | 東森寵物 |
+| 16 | `organic` | Organic & Health Food | 有機健康 | 棉花田, 主婦聯盟 |
+| 17 | `specialty-food` | Specialty Food | 特色食品 | Caldi |
+| 18 | `bakery` | Bakery | 麵包烘焙 | |
+| 19 | `food-maker` | Food Maker | 食品廠商 | 義美 |
+| 20 | `market` | Traditional Market | 傳統市場 | |
+| 21 | `farm-direct` | Farm Direct | 產地直送 | 農會, 小農 |
+| 22 | `restaurant` | Restaurant & Takeout | 餐廳小吃 | |
+| 23 | `online` | Online Shop | 網購 | momo, PChome, iHerb |
+| 24 | `group-buy` | Group Buying | 團購 | |
+| 25 | `duty-free` | Duty-Free | 免稅店 | |
+| 26 | `other` | Other | 其他 | |
 
 **One list in code.** The keys, in order, live in `@p1i/types`
 (`packages/types/src/vendorCategories.ts`, for example `VENDOR_CATEGORIES` and a check like
@@ -132,7 +136,7 @@ stored values first.
 ### 4.1 Setting categories (vendor Info tab)
 
 - A household owner or manager sets the categories on the vendor's Info tab: a multi-select
-  of the 25, in the built-in order. It saves with the rest of the Info tab (the top-bar
+  of the 26, in the built-in order. It saves with the rest of the Info tab (the top-bar
   Save), like the other Info fields.
 - A household member sees the chosen categories read only, as text. No picker.
 - New Vendor (the dialog) does not ask for categories. A vendor made from a template store
@@ -225,7 +229,7 @@ A proposal comes from the template (section 6.2). A suggestion comes from an AI 
 
 **The rules of a write:**
 
-- Only the 25 built-in keys are stored. The list is stored in the built-in order, with no
+- Only the 26 built-in keys are stored. The list is stored in the built-in order, with no
   repeats.
 - A direct write (`createVendor`, `updateVendor`) with an unknown key is refused:
   `BAD_USER_INPUT`, `extensions.reason` for example `VENDOR_CATEGORY_INVALID`.
@@ -315,7 +319,7 @@ A new MCP write tool, **`suggest_vendor_categories`**, built like `suggest_links
   written.
 - **Annotations:** `readOnlyHint: false`, `destructiveHint: false`.
 - **Rate limit:** the shared per-token limit (`lib/mcp/rateLimit.ts`).
-- The tool description lists the 25 keys with their EN labels, and says a vendor may have
+- The tool description lists the 26 keys with their EN labels, and says a vendor may have
   several.
 
 **`SERVER_INSTRUCTIONS`** (`lib/mcp/server.ts`): "Two tools write: suggest_names and
