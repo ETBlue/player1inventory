@@ -1438,6 +1438,17 @@ Design 10.11, 10.12.
 | (not in the plan) the popover scan | the household evidence badge and the Own badge (`secondary-outline`) measure 4.06:1 on `--background-surface` at 12 px in light mode. A token colour, older than N5 | the dialog scan allows it as `KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST` (`e2e/helpers/axe.ts`); the token fix is an owner question |
 | a choice per effect | only the effect and direction pairs that a shown link reaches (`effectChoicesOf`): the 10 built-in effects give 10 choices today (each has links in one direction only), not 20 |
 
+#### Owner review of PR #707, round 1 (2026-12-25)
+
+| Owner decision | Built |
+|---|---|
+| the badge against the pick has the warning colour | `warning-inverse`; the scans allow it by name (`KNOWN_EFFECT_AGAINST_BADGE_CONTRAST`) until the token is fixed |
+| the level is an icon, not text, with a legend | `EvidenceIcon`, `EvidenceLegend` (`components/reference/EvidenceIcon`) |
+| explaining texts go into a bubble on an info icon | `InfoBubble` (`components/shared/InfoBubble`): the count line, the Both ways intro, the card's "Lowers: … Raises: …" line. The caution line stays visible (design 10.12) until the owner says otherwise |
+| healthy and unhealthy choices in colour groups, the same colour on the badge | `EffectTone` and `toneOf` (`lib/effectFilter.ts`). The good direction comes from the server PR `feature/effect-good-direction`; until the web reads it, every choice is "Other" |
+| a count per Effects choice | `effectChoiceCounts`: the list's items with the tag filters applied, from `useAllItemNutrients` and the nutrient links. No request per choice, no server change |
+| Settings Items tabs: Both ways rows keep the ticked state | they also use the assigned-first order and the divider |
+
 ## PR L4 — contract (later)
 
 - [ ] Read the hourly `client-api-level via=… level=… requests=… refused=…` lines; no level

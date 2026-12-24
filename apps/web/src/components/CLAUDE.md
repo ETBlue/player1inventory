@@ -257,6 +257,7 @@ Reference: [components-shared-layout.md](../../../../docs/global/code-reference/
 | `GroupCard` | one group row with counts and a bar. It passes no `refillThreshold`, on purpose |
 | `ListSectionDivider` | a label between two parts of a list. `children` must be translated already |
 | `FilterStatus` | the filter count row with a clear button. No entry: read the source |
+| `InfoBubble` | an info icon that opens a text bubble on hover AND on tap or keyboard. For explaining text, never for a count or a heading. No entry: read the source comment |
 
 ### Shared Components: names, templates, descriptions, links
 
@@ -299,7 +300,7 @@ Reference: [components-item.md](../../../../docs/global/code-reference/component
 | `StockProgressRow` | Clear, `x / y`, bar, Fill. It does no unit maths |
 | `StockNumberGrid`, `StockNumberRow` | the one 3-column grid of stock numbers in a dialog. Wrap conditional cells in a fragment, not an element |
 | `ItemNutrientsSection` | the item's nutrients on the Info tab: folded, read only, hidden when there are none. No entry: read the source comment |
-| `EffectFilterDropdown`, `ItemEffectBadges`, `EffectFilterSummary`, `EffectBothWaysSection` / `EffectBothWaysHeader` (`reference/`) | the effect filter: the Effects menu, the badges on a card (`ItemCard`'s `effect` prop), the count line, the "Both ways" section. Rules in `lib/effectFilter.ts`; what people see: design guide `patterns/nutrients-and-effects.mdx`, *The effect filter*. No entry: read the source comment |
+| `EffectFilterDropdown`, `ItemEffectBadges`, `EffectFilterSummary`, `EffectBothWaysSection` / `EffectBothWaysHeader`, `EvidenceIcon` / `EvidenceLegend` (`reference/`) | the effect filter: the Effects menu, the badges on a card (`ItemCard`'s `effect` prop), the count line, the "Both ways" section, one icon per evidence level. Rules in `lib/effectFilter.ts`; what people see: design guide `patterns/nutrients-and-effects.mdx`, *The effect filter*. No entry: read the source comment |
 | `QuickUpdateDialog` | the pantry quick edit: stock, stock settings and their confirm. Everything reads the LOCAL values, never `item.*` |
 | `ItemSearchTail` | while searching: items not in this list, then items not stocked at the location. Wire it with `useItemSearchTailWiring` |
 
