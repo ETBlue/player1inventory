@@ -186,12 +186,13 @@ describe('useTemplateSuggestions', () => {
     fireEvent.change(combo(), { target: { value: '豆漿' } })
     fireEvent.compositionEnd(combo())
 
-    // Then the list filters on the picked word
+    // Then the list filters on the picked word (豆漿（無糖）, a row of the
+    // medicine, drinks and kitchen batch, contains it too)
     expect(
       within(screen.getByRole('listbox'))
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['豆漿 · Soy Milk'])
+    ).toEqual(['豆漿 · Soy Milk', '豆漿（無糖） · Soy Milk (Unsweetened)'])
   })
 
   it('shows no list without onPick (a household member)', async () => {

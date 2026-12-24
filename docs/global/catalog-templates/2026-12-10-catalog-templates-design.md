@@ -338,10 +338,21 @@ The kind-to-store rule of "Pick your stores" (owner answer 9):
 | `shopping` | Linked to the chosen stores of kind |
 |---|---|
 | `food` | `supermarket`, `hypermarket`, `warehouse` |
-| `personal-care` | `drugstore` |
-| `household` | `supermarket`, `hypermarket`, `home-goods` |
-| `ready-meal` | `convenience` |
+| `personal-care` | `drugstore`, `pharmacy`, `supermarket`, `hypermarket`, `warehouse` (the last three: owner review of PR #698, 2026-12-21; `pharmacy`: the medicine, drinks and kitchen batch, 2026-12-23). Health supplements use it too: they are food, not medicine (rule 10 of 6.3.1) |
+| `household` | `supermarket`, `hypermarket`, `home-goods`, `drugstore`, `pharmacy`, `warehouse` (`drugstore` and `warehouse`: owner review of PR #697, 2026-12-19; `pharmacy`: 2026-12-23) |
+| `ready-meal` | `convenience` (no row uses it: convenience store food is eaten at once, not kept at home; owner review of #702, round 1) |
 | `bread` | `bakery`, `supermarket` |
+| `outdoor` | `sports-outdoor`, `home-goods`, `hypermarket` (PR #693) |
+| `worship` | `supermarket`, `hypermarket` (線香, 金紙; 小北百貨 as a fixed store on the rows; owner review of PR #697, 2026-12-19) |
+| `pet` | `pet`, `supermarket`, `hypermarket`, `warehouse` (pet food, litter, pads; the baby, kids and pets batch, 2026-12-21; pet stores: owner review of PR #700, 2026-12-22) |
+| `baby` | `baby`, `drugstore`, `pharmacy`, `supermarket`, `hypermarket`, `warehouse` (baby and kids goods; owner review of PR #700, 2026-12-22; `pharmacy`: 2026-12-23) |
+| `medicine` | `pharmacy` (處方藥, 指示藥 and 甲類成藥: under 藥事法 only where a pharmacist works; the medicine, drinks and kitchen batch, 2026-12-23, [batch doc](2026-12-23-medicine-drinks-kitchen-batch-sources.md)) |
+| `otc-medicine` | `pharmacy`, `drugstore`, `supermarket`, `hypermarket`, `convenience` (乙類成藥 only, such as 綠油精: general shops may sell them; label 乙類成藥 / "Class B over-the-counter medicines"; owner review of #701, rounds 1 and 2) |
+| `special-food` | `pharmacy`, `drugstore` (特殊營養食品 such as 口服電解液; 全聯 does not sell it; owner review of #701, round 2) |
+| `no-store` | none (桶裝瓦斯: gas companies deliver it; owner review of #701, round 1) |
+| `stationery` | `bookstore`, `supermarket`, `hypermarket`, `home-goods`, `drugstore`, `warehouse` (pens, tape, paper, desk tools; not pharmacies; `bookstore`: owner review of #703, round 1; the stationery and home tools batch, 2026-12-24, [batch doc](2026-12-24-stationery-tools-batch-sources.md)) |
+| `hardware` | `hardware`, `home-goods`, `hypermarket` (hand tools and repair supplies; the store kind `hardware` is the key of the vendor categories design; the same batch) |
+| `electrical` | every store kind of `household`, plus `hardware` (light bulbs, cords, batteries; owner review of #703, round 1: they keep their stores and also go to hardware stores. `household` itself does not ask for `hardware`, so toilet paper does not go to a hardware store) |
 
 `online` and `food-maker` stores are never linked by kind. Only `fixedVendorKeys` links them,
 and only when the person picked that store.
@@ -404,22 +415,88 @@ Every new, changed or kept template row follows these rules:
    - a sports drink (運動飲料): it gives the salts and sugar the body needs during sports,
      like 鹽糖;
    - a very common everyday item even when it is unhealthy (泡麵).
+   - **emergency supplies that the official lists name** (owner decision, 2026-12-19, on
+     PR #693): candy (糖果) and chocolate (巧克力) are in the template as emergency food,
+     because the MND guide and the NFA go bag list recommend them as energy snacks. The
+     rule "no candy" still holds for every other row.
 
    The owner's words on the last two (2026-12-14): "keep 運動飲料 because there are
    compositions essential to human body (similar to 鹽糖, necessary when doing sports). keep
    泡麵 because it's very widely used everyday items, even though it's unhealthy. remove the
    rest."
+   **Not mostly made in China** (owner rule, 2026-12-22, on PR #700): leave out a food
+   that is mostly made in China, because of its food safety record (most such products
+   sold in Taiwan come from China). Owner examples: 甘栗仁, 海帶芽. The evidence for each
+   row is in its batch sources doc. The rule is for food only (owner, round 3). Older
+   rows were checked in round 3 of PR #700: 枸杞 and 紅棗 were removed (and 桂圓紅棗茶, made with 紅棗, in round 4), the rest kept; 柿餅 stays with a note to look for 產地 台灣
+   ([baby, kids, pets and snacks batch doc](2026-12-21-baby-pets-snacks-batch-sources.md)).
+   "Mostly" needs a Taiwan source with a share of the market.
 3. **TW names.** The everyday Taiwan word. Prefer 義美's wording when 義美 uses the right
    characters. A Taigi-only word goes to the `taigi` language
    ([Taigi names design](2026-12-14-taigi-names-and-aliases-design.md)). No brand or
    product-line name.
-4. **EN names.** A plain, common grocery name. No parentheses.
+4. **EN names.** A plain, common grocery name. No parentheses, except for a variant (rule 7).
 5. **Sources.** Every new or renamed name has a source (a product page, a 萌典 entry, a
    government page or a Taiwanese retailer page), listed in a sources doc, for example
    [`2026-12-14-imei-name-sources.md`](2026-12-14-imei-name-sources.md).
 6. **Changing or removing a row is allowed.** Before you do it, check `templateMatch`
    (section 6.4), the packs (T4), recipes and tests that name the row. The frozen migration
    data never changes (section 6.2).
+7. **An item uses its own name; a variant goes last, in brackets** (owner decisions,
+   2026-12-19, on PR #693). In TW an item usually has its own name: 草莓果醬, 保久乳,
+   老花眼鏡. A variant in brackets is only for a plain name plus a small difference people
+   really say (瓶裝水（小）). A big difference is part of the name: 橄欖油 stays 橄欖油,
+   never 油（橄欖）. A general category with no single product (防災食品) is broken into
+   real items. A general entry of an official list (罐頭, 處方藥, 常用藥物) stays an item
+   only with a description that asks the person to replace it with the real product they
+   buy, and gives examples (owner decision 2026-12-19). The template item carries that
+   description in EN and TW (`TemplateItem.description`); "Add from template" writes the
+   app language's text to the new item.
+   The rule and its examples are in the design guide, *Voice & Tone › Copy Guidelines*,
+   *Item names*.
+8. **One row, one thing** (owner, 2026-12-19): a name never joins two things. 內衣褲與襪子
+   became 內衣, 內褲 and 襪子.
+9. **Medicines** (owner brief, 2026-12-23; owner review of #701, rounds 1 and 2): only medicines
+   sold without a prescription, by their generic TW name (感冒藥, 眼藥水). A brand name is a
+   row only when people use it for the product and the owner accepts it (普拿疼, 綠油精,
+   白花油, 正露丸, 曼秀雷敦, 撒隆巴斯). Each tracks its printed date. **Where it is sold
+   follows the level of the medicine under 藥事法** (the Pharmaceutical Affairs Act; MOHW:
+   https://mohw.gov.tw/cp-16-25008-1.html). There are three levels:
+   - 處方藥 and 指示藥: sold only by a pharmacist.
+   - 甲類成藥: sold only at a pharmacy, or at a drugstore where a pharmacist works.
+   - 乙類成藥: may also be sold by general shops.
+
+   A row of the first two levels has the `medicine` kind (pharmacies only). Only a 乙類成藥
+   row has the `otc-medicine` kind (pharmacies, drugstores, supermarkets, hypermarkets,
+   convenience stores). A row whose level no source confirms stays `medicine`. The level of each row and its source are in the
+   [medicine, drinks and kitchen batch doc](2026-12-23-medicine-drinks-kitchen-batch-sources.md).
+
+10. **Health supplements** (owner brief, 2026-12-24): generic names only (葉黃素, 鈣片,
+    魚油), and no health claim in a name or a description. Under TW law a supplement
+    (健康食品 or a capsule or tablet food) is food, not medicine (MOHW:
+    https://mohw.gov.tw/cp-2625-19359-1.html), so it has the `personal-care` kind, never a
+    medicine kind or the Medicines tag. Each tracks its printed date. 褪黑激素 is a medicine
+    in Taiwan and is never a supplement row. Frozen food follows rule 2: plain, low-processed
+    forms only (frozen vegetables, fish, boiled or steamed dumplings), no deep-fried food
+    (owner review of #702, round 1: processed hot pot foods, sweet dressings, MSG and stock
+    powders are in; 紅麴, 酵素, 鐵劑, 納豆激酶 and herbs used as 中藥 are out). Rows
+    and sources: [frozen food, sauces and supplements batch doc](2026-12-24-frozen-sauces-supplements-batch-sources.md).
+11. **Stationery and home tools** (owner brief, 2026-12-24): only things a household uses
+    up or keeps at home. Stationery has the `stationery` kind and home tools the `hardware`
+    kind (6.2). A tool (scissors, a hammer, a stapler) is bought once: `consumable: false`
+    and no date, and a tool counted with 把 uses the unit 把. A row may have several tags:
+    older stationery and tool rows (原子筆, 布膠帶, 瑞士刀) keep their tags and get 文具 or
+    五金工具 too (owner review of #703, round 1). Of these rows only batteries
+    track a printed date. Printer ink and toner are general entries with a description,
+    because the cartridge depends on the printer. Rows and sources:
+    [stationery and home tools batch doc](2026-12-24-stationery-tools-batch-sources.md).
+
+**Renaming rows households already have** (owner decision, 2026-12-19, on PR #693): the
+older rows were renamed to rule 7 at once, with no list of old names. The template matches a
+household item by its name (section 6.4), so a household that added a row under its old
+name (無糖優格) no longer matches the new name (優格（無糖）): "Add from template" may offer
+the item again, and the Missing names page and the template nutrients no longer find it.
+The owner accepted this because production has one active household, the owner's own.
 
 What a removed row means for a household that already has it: nothing changes in its data.
 The household row stays. "Add from template" no longer offers that row, and the "Missing
@@ -520,8 +597,8 @@ longer exist under that name):
 |---|---|---|---|---|---|---|---|
 | supermarket | PX Mart | 全聯福利中心 | https://www.pxmart.com.tw | https://pxbox.es.pxmart.com.tw (全電商, the PXGo app's new name) | https://www.pxmart.com.tw/customer-service/stores | 全聯實業, Taiwan, 林敏雄 ([bnext 65452][st-bnext-px-rt]) | |
 | hypermarket | MEGA PXMART | 大全聯 | https://www.pxmart.com.tw/mega | same 全電商 | the PX Mart store list (not verified that it lists 大全聯) | PX Mart ([bnext 83910][st-bnext-mega]) | formerly 大潤發 |
-| hypermarket | PROSPERiTY PLAZA | 萬家福 | https://www.uni-prosperity.com.tw | https://online.uni-prosperity.com.tw | https://www.uni-prosperity.com.tw/stores/ | 統一企業 70%, 統一超商 30% ([CNA][st-cna-prosperity]) | formerly 家樂福 |
-| supermarket | Uni-PROSPERiTY | 樂家康 | https://www.uni-prosperity.com.tw | https://online.uni-prosperity.com.tw | https://www.uni-prosperity.com.tw/stores/ | as 萬家福 | formerly Carrefour Market and 頂好 |
+| hypermarket | PROSPERiTY-PLAZA | 萬家福 | https://www.uni-prosperity.com.tw/hyper/ | https://online.uni-prosperity.com.tw | https://www.uni-prosperity.com.tw/stores/ | 統一企業 70%, 統一超商 30% ([CNA][st-cna-prosperity]) | formerly 家樂福. EN name and website: owner decision 2026-12-24 (the title of the home page https://www.uni-prosperity.com.tw/ is "歡迎光臨 萬家福｜Welcome to PROSPERiTY-PLAZA"; was "PROSPERiTY PLAZA" and the site root) |
+| supermarket | Uni-PROSPERiTY | 樂家康 | https://www.uni-prosperity.com.tw/market/ | https://online.uni-prosperity.com.tw | https://www.uni-prosperity.com.tw/stores/ | as 萬家福 | formerly Carrefour Market and 頂好. Website: owner decision 2026-12-24 (was the site root). Its page title is "歡迎光臨 樂家康超市｜Welcome to Uni-PROSPERiTY" |
 | supermarket | Mia C'bon | Mia C'bon | https://www.miacbon.com.tw | not verified | not verified (a section of the site) | 統一 group, through 康達盛通 ([udn][st-udn-miacbon]) | |
 | supermarket | Simple Mart | 美廉社 | https://www.simplemart.com.tw (browser check page) | not verified | not verified | 三商家購 (2945), Mercuries group; to be renamed 眾聯投控 on 2027-01-01 ([bnext 93127][st-bnext-simplemart]) | share percentages not verified |
 | hypermarket | a.mart | 愛買 | https://www.fe-amart.com.tw (the owner's URL) | https://shopping.friday.tw/1/699.html (its friDay shop, linked from the official site) | https://www.fe-amart.com.tw/index.php/store | Far Eastern group ([CNA][st-cna-amart]) | not its Shopee shop (6.6.0) |
@@ -533,18 +610,28 @@ longer exist under that name):
 | convenience | FamilyMart | 全家便利商店 | https://www.family.com.tw | https://www.family.com.tw/enterprise/mall/ (not loaded) | https://www.family.com.tw/Marketing/zh/Map | FamilyMart Japan 45.0%, 萬寶開發 19.4%, 光泉 5.3% ([IR deck 2025 Q1][st-family-ir]) | |
 | convenience | Hi-Life | 萊爾富 | https://www.hilife.com.tw (403) | not verified | not verified | 聯邦 group took control in 2023-10 ([TechNews][st-technews-hilife]); 統一 held about 30% (not verified now) | |
 | convenience | OK mart | OK超商 | https://www.okmart.com.tw | OK mall (a section of the site) | https://www.okmart.com.tw/convenient_shopSearch | 三商家購, 100% since 2026-03-27 ([bnext 93290][st-bnext-okmart]) | |
-| drugstore | COSMED | 康是美 | https://www.cosmed.com.tw | https://shop.cosmed.com.tw | not verified | 統一超商 group ([uptogo][st-uptogo-cosmed]) | "100%" not verified |
+| pharmacy | COSMED | 康是美 | https://www.cosmed.com.tw | https://shop.cosmed.com.tw | not verified | 統一超商 group ([uptogo][st-uptogo-cosmed]) | "100%" not verified; kind `pharmacy` since #701, owner round 1 (was `drugstore`) |
 | drugstore | POYA | 寶雅 | https://www.poya.com.tw | https://www.poyabuy.com.tw | https://www.poya.com.tw/store/ | listed 5904, founder 陳建造 ([udn][st-udn-poya]) | shareholder table not checked |
-| drugstore | Great Tree Pharmacy | 大樹藥局 | https://www.greattree.com.tw | https://shop.greattree.com.tw | https://www.greattree.com.tw/stores | listed 6469; no ownership source found | not verified |
-| drugstore | Medfirst | 杏一 | https://www.medfirst.com.tw | https://www.medfirst.com.tw (the same site) | not verified | listed 4175 杏一醫療用品; parent not verified | |
-| drugstore | Norbel | 丁丁連鎖藥妝 | https://www.norbelbaby.com.tw | https://norbelbaby.cyberbiz.co | not verified | 諾貝兒 (6844); Qisda 佳世達 (Taiwan) over 40% ([bnext 78550][st-bnext-norbel]) | 106 stores in 2025-11 |
-| drugstore | Japan Medical | 日藥本舖 | https://www.jpmed.com.tw | https://www.jpmed.com.tw (the same site) | not verified | Taiwan founder; two articles name different founders ([GVM 69692][st-gvm-jpmed]) | not verified |
-| drugstore | Matsumoto Kiyoshi | 松本清 | no source found | none found | none found | Japan, MatsukiyoCocokara; partner 台隆 (MOU 2017, [Taipei Times][st-taipeitimes-mk]) | still operating: not verified |
+| pharmacy | Great Tree Pharmacy | 大樹藥局 | https://www.greattree.com.tw | https://shop.greattree.com.tw | https://www.greattree.com.tw/stores | listed 6469; no ownership source found | not verified; kind `pharmacy` since 2026-12-23 (was `drugstore`) |
+| pharmacy | Medfirst | 杏一 | https://www.medfirst.com.tw | https://www.medfirst.com.tw (the same site) | not verified | listed 4175 杏一醫療用品; parent not verified | kind `pharmacy` since 2026-12-23 (was `drugstore`) |
+| pharmacy | Norbel | 丁丁連鎖藥妝 | https://www.norbelbaby.com.tw | https://norbelbaby.cyberbiz.co | not verified | 諾貝兒 (6844); Qisda 佳世達 (Taiwan) over 40% ([bnext 78550][st-bnext-norbel]) | 106 stores in 2025-11; kind `pharmacy` since #701, owner round 1 (was `drugstore`) |
+| pharmacy | Japan Medical | 日藥本舖 | https://www.jpmed.com.tw | https://www.jpmed.com.tw (the same site) | not verified | Taiwan founder; two articles name different founders ([GVM 69692][st-gvm-jpmed]) | not verified; kind `pharmacy` since #701, owner round 1 (was `drugstore`) |
+| pharmacy | Matsumoto Kiyoshi | 松本清 | no source found | none found | none found | Japan, MatsukiyoCocokara; partner 台隆 (MOU 2017, [Taipei Times][st-taipeitimes-mk]) | still operating: not verified; kind `pharmacy` since #701, owner round 1 (was `drugstore`) |
 | home-goods | IKEA | IKEA宜家家居 | https://www.ikea.com.tw | https://www.ikea.com.tw (the same site) | https://www.ikea.com.tw/zh/store/index (not checked again) | run by DFI Retail Group as a franchise ([Progressive Grocer][st-pg-ikea]; [Inside Retail 2026-03][st-insideretail-dfi]) | in by rule part 2 (Q24) |
 | home-goods | NITORI | 宜得利家居 | https://www.nitori.com.tw | https://www.nitori-net.tw | https://www.nitori.com.tw/service/store | Nitori, Japan; no source found for the Taiwan company | |
 | home-goods | HOLA / Test Rite | HOLA 和樂家居 / 特力屋 | https://www.hola.com.tw, https://www.trplus.com.tw | the same sites | https://www.hola.com.tw/store-finder (the trplus store finder gives 404) | 特力集團 (2908); 特力屋 on the emerging market (7867) ([bnext 84754][st-bnext-testrite]) | two brands: the plan decides one row or two |
 | home-goods | MUJI | 無印良品 | https://www.muji.tw (loads, content not checked; muji.com/tw did not load) | not verified | not verified | Ryohin Keikaku (Japan) bought back 統一超商's shares in 2013 ([Cardu][st-cardu-muji]) | |
 | home-goods | DAISO | 大創百貨 | https://www.daiso.com.tw | https://shop.daiso.com.tw | https://www.daiso.com.tw/Inside/Store | 台灣大創百貨: a joint venture of Daiso Japan and 邱永漢 in 2001 ([Business Today][st-bt-daiso]); current shares not verified | |
+| hardware | ZhenYu Hardware | 振宇五金 | https://www.ald.com.tw | https://shop.zhenyu.com.tw/tw (ALD Shop) | https://www.ald.com.tw/information/ | 振宇五金股份有限公司, Taiwan, chair 曾善; 101 stores in 2026-12 ([batch doc](2026-12-24-stationery-tools-batch-sources.md)) | added in the stationery and home tools batch (2026-12-24); EN name from the site footer |
+| bookstore | eslite | 誠品 | https://www.eslitecorp.com | https://www.eslite.com (browser check page to a script) | not verified | 誠品生活 (2926), Taiwan; shareholders not checked | added in the owner review of #703, round 1 (2026-12-24) |
+| bookstore | Kingstone | 金石堂 | https://www.kingstone.com.tw | the same site | none found | Taiwan; company not verified | the same |
+| bookstore | 9x9 Stationery | 九乘九文具專家 | https://9x9stationery.com.tw | https://www.9x9.tw | https://9x9stationery.com.tw/shops | head office in Kaohsiung (its site); company not verified | the same |
+| pet | PetPark | 寵物公園 | https://www.wonderpet.asia | https://shop.petpark.com.tw | https://www.wonderpet.asia/store_locations/ | 萬達寵物 (6968), Taiwan; 統一 about 10% since 2025-07 (search, [Want Rich][st-wantrich-petpark]) | added on PR #700 |
+| pet | – (no EN name found) | 東森寵物 | https://www.etipets.com | none found (the app only) | https://www.etipets.com/store | 東森 group, Taiwan (its own about page) | added on PR #700 |
+| pet | DogCatStar | 汪喵星球 | https://www.dogcatstar.com | the same site | none (its store page lists partner shops) | Taiwan pet food brand; shareholders not checked | added on PR #700 |
+| pet | 寵物主義 | 寵物主義 | https://www.petism.com | the same site | none (online only) | 寵物主義國際有限公司, New Taipei, Taiwan (its 商店簡介 page); shareholders not checked | added on PR #700, round 3 (the owner gave the site) |
+| baby | Les Enphants | 麗嬰房 | https://www.lesenphants.com.tw (403 to a script; found by search) | the same site | not verified | 麗嬰房 (2911), Taiwan; shareholders not checked | added on PR #700 |
+| baby | – (no EN name found) | 宜兒樂 | https://www.126baby.com.tw | none found | https://www.126baby.com.tw/contact/ | a southern Taiwan chain, about 20 stores (search); company not verified | added on PR #700 |
 | bakery | SUNMERRY | 聖瑪莉 | https://www.sunmerry.com.tw | https://www.sunmerry.com.tw (the same site) | https://www.sunmerry.com.tw/zh-TW/pages/locations | Taiwan; owner not verified | about 30 stores |
 | bakery | WUPAOCHUN | 吳寶春麥方店 | https://www.wupaochun.com | https://www.wupaochun.com/pages/e-shop | https://www.wupaochun.com/pages/retail-store | Taiwan; company not verified | |
 | bakery | Yannick | 亞尼克 | https://www.yannick.com.tw | https://www.yannick.com.tw/shop | https://www.yannick.com.tw/store | Taiwan, chair 吳宗恩; shares not verified | |
@@ -2497,3 +2584,4 @@ Sources for section 6.6 (read on 2026-12-10; the official store sites are in the
 [st-tencent-sea]: https://www.tencent.com/en-us/articles/2201261.html
 [st-techcrunch-foodpanda]: https://techcrunch.com/2025/03/11/uber-terminates-foodpanda-taiwan-acquisition-citing-regulatory-hurdles/
 [st-fortune-grab]: https://fortune.com/2026/10/22/grab-foodpanda-blocked-taiwan-regulator/
+[st-wantrich-petpark]: https://wantrich.chinatimes.com/news/20251021900589-420101

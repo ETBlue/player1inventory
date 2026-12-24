@@ -1587,7 +1587,18 @@
       "personal-care": "個人護理",
       "household": "家用品",
       "ready-meal": "即食餐點",
-      "bread": "麵包"
+      "bread": "麵包",
+      "outdoor": "戶外用品",
+      "worship": "祭祀用品",
+      "pet": "寵物用品",
+      "baby": "嬰幼兒用品",
+      "medicine": "藥品",
+      "otc-medicine": "乙類成藥",
+      "special-food": "特殊營養食品",
+      "no-store": "不在店家販售",
+      "stationery": "文具",
+      "hardware": "五金工具",
+      "electrical": "照明與電力"
     },
     "nutrients": {
       "heading": "現有品項的營養素",

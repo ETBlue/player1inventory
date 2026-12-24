@@ -3,8 +3,15 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './TemplatePreview.stories'
 
-const { Default, CatalogOnly, NothingToAdd, AddFailed } =
-  composeStories(stories)
+const {
+  Default,
+  CatalogOnly,
+  NothingToAdd,
+  AddFailed,
+  WorshipGoods,
+  PetSupplies,
+  Medicines,
+} = composeStories(stories)
 
 describe('TemplatePreview stories smoke tests', () => {
   it('Default lists the new items, the stock line and the store that gets links', () => {
@@ -40,5 +47,30 @@ describe('TemplatePreview stories smoke tests', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The rows added so far stay',
     )
+  })
+
+  // Owner review of #697 (2026-12-19): worship goods are their own kind
+  it('WorshipGoods lists the worship stores apart from the household stores', () => {
+    render(<WorshipGoods />)
+    const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(lines).toContain('Worship supplies: PX Mart, Showba')
+    expect(lines).toContain('Household: PX Mart, POYA, Showba')
+  })
+
+  // Baby, kids and pets batch (2026-12-21): pet goods are their own kind
+  it('PetSupplies lists the pet stores apart from the household stores', () => {
+    render(<PetSupplies />)
+    const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(lines).toContain('Pet supplies: PX Mart, Costco, PetPark')
+    expect(lines).toContain('Household: PX Mart, Costco, POYA, IKEA')
+  })
+
+  // Medicine, drinks and kitchen batch (2026-12-23): a pharmacist sells
+  // medicines, so only the pharmacy gets them
+  it('Medicines lists only the pharmacy for medicines', () => {
+    render(<Medicines />)
+    const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(lines).toContain('Medicines: Great Tree Pharmacy')
+    expect(lines).toContain('Personal care: PX Mart, POYA, Great Tree Pharmacy')
   })
 })

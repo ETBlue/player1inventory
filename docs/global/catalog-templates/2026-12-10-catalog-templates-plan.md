@@ -49,7 +49,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | B2 web | L2c link title UI | `feature/templates-l2c-link-title-ui` | after release B (L1b) is ACTIVE on Railway | L1b deployed, L2, L2b | ~200 | deployed (#618, `c606fc03`, release #621) |
 | B2 web | L2d link kind dropdown with Custom (owner request 2026-12-12) | `feature/templates-l2d-link-kind-custom` | after L2c merged | L2c | ~300 | deployed (#620, release #621) |
 | C web | T1a template v2 format, loader, first content batch | `feature/templates-t1a-template-v2` | after L2 merged | L2 (the link fields) | ~700 (data excluded) | deployed (#619, release #621); the store rename was run on production 2026-12-12 |
-| C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the other batches 🔲 |
+| C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the emergency batch merged (#693, 2026-12-19); the household goods batch merged (#697, 2026-12-19); the personal care batch merged (#698, 2026-12-21); the more food batch merged (#699, 2026-12-21); the baby, kids, pets and snacks batch merged (#700, merge `3e65e4952`, 2026-12-23); the medicine, drinks and kitchen batch merged (#701, merge `2f0fd0c20`, 2026-12-23); the frozen food, sauces and supplements batch merged (#702, merge `f9013ed4c`, 2026-12-24); the stationery and home tools batch, the last planned batch, PR #703 open (2026-12-24), owner review round 1 applied ([batch doc](2026-12-24-stationery-tools-batch-sources.md)) |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | deployed (#628, release #632; see *As built (PR T2)*) |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | deployed (#626, release #632) |
 | C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
@@ -59,7 +59,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | E2 web | M2b "Delete forever", stored template rejections in cloud, a local Dexie store for template rejections with backups | `feature/templates-m2b-suggestions-keep-web` | after M1b is ACTIVE on Railway and M2 merged | M1b deployed, M2 | ~600 | deployed (#641, release #654 (merge `a954b0267`, 2026-12-14); see *As built (PR M2b)*) |
 
 | E or later web | M2c AI and template name suggestions in a dropdown on each entity's name fields (Info tabs, tag type dialog, unit fields), with source and the New mark; reuses `SuggestionList` (owner clarification of #636, 2026-12-13; the v2 dropdown of the Missing names page, commit `af273e84`, is a start) | `feature/templates-m2c-name-dropdown` | after #636 is merged (one feature PR at a time) | M2 merged, M1b | ~500 | deployed (#639, release #654 (merge `a954b0267`, 2026-12-14); see *As built (PR M2c)*) |
-| F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | 🔲 |
+| F | L3 drop `Item.wikidataUrl` from GraphQL, bump `CLIENT_API_LEVEL` | `feature/templates-l3-drop-wikidata-field` | after release B is in production for at least one release | B deployed | ~300 | ✅ PR #692 open (see *As built (PR L3)*) |
 | H web | N2 web data: Dexie, hooks, backups | `feature/templates-n2-web-data` | after release G is ACTIVE | G deployed | ~900 | deployed (#627, Dexie v26, release #632) |
 | H | N3a Settings › Nutrients and Effects (task N3.1 and its part of N3.4) | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 (built: about 1,460 code lines without comments) | ✅ deployed (#664) in release #671 (merge `a1851fc8c`, 2026-12-18), see *As built (PR N3a)* |
 | H | N3b item nutrients from the template (owner change 2026-12-17: tasks N3.2 and N3.3 as changed, the rest of N3.4) | `feature/templates-n3b-item-nutrients` | after N3a merged | N3a | ~1000 | ✅ deployed (#666) in release #671 (merge `a1851fc8c`, 2026-12-18), see *As built (PR N3b)* |
@@ -782,6 +782,76 @@ ownership check of any new outdoor or hardware store (Q40). Each row names its s
 (`emergencySources`). The owner answered Q30 to Q41 on 2026-12-11 (addendum section 6). Q35 and Q63: the batch
 sets no fixed 90-day warning and no new `expirationThreshold`.
 
+*As built (PR #693, 2026-12-19, branch `feature/templates-t1b-emergency`; waiting for the
+owner's review):* 87 new items at first (`data/template/items/emergency.ts`), an `emergency` entry on
+11 older items (the addendum's 10, plus `instant-rice` and `unsalted-mixed-nuts`, which
+came in #643), the 7 tags, and two stores that pass the Q40 check (Showba 小北百貨,
+home-goods; DECATHLON 迪卡儂, a new store kind `sports-outdoor`). 264 items after it. After
+the owner's first review: candy added (design 6.3.1 now names the exception), names put the
+variant last in brackets (design guide, *Copy Guidelines*), a new item kind `outdoor`, and
+14 new units (58; the one-time fill keeps its frozen 44, `FILL_UNITS`). After the second review: only a small difference is a variant;
+older items renamed to the rule with no list of old names (one active household); 6
+joined rows split into 14; "jar" is a second EN word of 罐. After the third review: an
+item uses its own name (草莓果醬, 保久乳 back), 3 general categories left out: 6 older
+items renamed, 92 new items. After the fourth review: 防災食品 broken into real items (餅乾
+added); 11 general entries keep a description that asks for a real product (a new
+`TemplateItem.description`, written by "Add from template"); a new tag Medicines 藥品: 95
+new items, 272 in all, 35 tags. Then 止痛藥, 止瀉藥, 胃藥 and 軟便劑 (Ready.gov; owner
+decision 2026-12-19, over Q41 for these four): 99 new items, 276 in all. No emergency type
+change: T1a already had the fields. Older rows are not renamed yet: the template matches
+household items by name. Rows, names, sources and open questions:
+[`2026-12-19-emergency-batch-sources.md`](2026-12-19-emergency-batch-sources.md).
+
+**The household goods batch** (PR #697, 2026-12-19, branch `feature/templates-t1b-household`; merged
+2026-12-19): 51 new items in `data/template/items/household.ts` (kitchen
+cleaning, laundry, cleaners by surface, cleaning tools, damp and pests, paper goods, kitchen
+wraps and bags, small home supplies) and a new child tag Laundry 洗衣用品 under Household
+(icon `washing-machine`). Every row is `shopping: 'household'`; tools are
+`consumable: false`; only the 環境用藥 rows (殺蟲劑, 蚊香, 液體電蚊香, 蟑螂藥) track a date.
+After the owner's first review (2026-12-19): 衛生紙 split into 抽取式 and 捲筒式, 14 more
+rows the owner asked for, a Worship Supplies 祭祀用品 tag, and `household` items also link
+drugstores and warehouse stores (`SHOPPING_STORE_KINDS`, design 6.2). Second round: 酒精（75%）
+and the batteries track a date, both 衛生紙 rows are Household Supplies, and a new item kind
+`worship` (祭祀用品: supermarket, hypermarket; 小北百貨 fixed) for 線香 and 金紙. 342 items and
+37 tags after it. No nutrients, links or descriptions. Rows,
+sources and open questions:
+[`2026-12-19-household-batch-sources.md`](2026-12-19-household-batch-sources.md).
+
+**The personal care batch** (PR #698, 2026-12-20, branch `feature/templates-t1b-personal-care`; merged
+2026-12-21): 54 new items in `data/template/items/personalCare.ts` (hair, bath
+and body, skin and face, oral care, shaving, period care, hands and small health supplies).
+Every row is `shopping: 'personal-care'`; no new tag, store or unit; tools are
+`consumable: false`; five sterile or medical rows and 防蚊液 track a date, the cosmetics do
+not. After the owner's first review (2026-12-21): `personal-care` items also link
+supermarkets, hypermarkets and warehouse stores (`SHOPPING_STORE_KINDS`, design 6.2); 6 more
+rows (吸油面紙, 修眉刀, 髮圈, 爽身粉, 身體乳, 保險套 with a date); 乳液 is Face Lotion in EN.
+402 items after it. Rows, sources and answers:
+[`2026-12-20-personal-care-batch-sources.md`](2026-12-20-personal-care-batch-sources.md).
+
+**The more food batch** (PR #699, 2026-12-21, branch `feature/templates-t1b-food`; waiting for the
+owner's review): 100 new items at the end of `data/template/items/food.ts` (seasonings and
+sauces, baking and cooking powders, noodles and dry goods, eggs, tofu and dairy, meat and
+seafood, frozen vegetables and wrappers, canned food, drinks, bread). No new store, unit or
+item kind; 15 perishable rows track a date. After the owner's first review (2026-12-21): a
+Baking Supplies 烘焙材料 tag (flours, starches, yeast, baking powder; butter and cream too),
+5 more rows (烏龍茶（茶葉）, 綠茶（茶包）, 紅茶（茶包）, 雜糧麵包, 藍莓（冷凍）), 乾香菇 is 香菇（乾）, and 8 older
+fresh food rows (牛奶, 雞蛋, 豆腐, 豆干, 豆漿, 優格（無糖）, 仙草茶, 甜粿) track their date.
+After round 2: 紅茶（茶葉）, 綠茶（茶葉） added, the tea rows named by tea with the form in brackets, the older 紅茶 drink is 紅茶（鋁箔包）; bread keeps no date.
+502 items and 38 tags after it. Rows, sources and open questions:
+[`2026-12-21-food-batch-sources.md`](2026-12-21-food-batch-sources.md).
+
+**The frozen food, sauces and supplements batch** (PR #702, 2026-12-24, branch
+`feature/templates-t1b-frozen-sauces-supplements`; waiting for the owner's review): new
+items in three new files, `data/template/items/frozenReady.ts` (frozen vegetables, fruit
+and fish, dumplings, hot pot foods, ready-to-eat food), `items/seasonings.ts` (sauces,
+Taiwanese pickles, oils, spices, stock powders) and `items/supplements.ts`. No new tag,
+unit, store or item kind. Supplements are food under TW law, so they keep `personal-care`
+(design 6.3.1 rule 10); every supplement, old and new, tracks its date. After the owner's
+first review (2026-12-24): no convenience store food (no row uses `ready-meal`), more hot
+pot foods, sweet dressings, MSG and stock powders; 納豆激酶 out. 107 new items, 735 items
+after it. Rows, sources and answers:
+[`2026-12-24-frozen-sauces-supplements-batch-sources.md`](2026-12-24-frozen-sauces-supplements-batch-sources.md).
+
 **The 義美 batch and the health rule** (PR #643, 2026-12-14). 41 items named after 義美
 products and 16 healthy everyday items, each with a source
 ([`2026-12-14-imei-name-sources.md`](2026-12-14-imei-name-sources.md)). The owner also
@@ -1180,17 +1250,27 @@ with an EN name only; `e2e/tests/catalog-names.spec.ts`, Tofu's TW fold input).
 
 Design 5.3 S3.
 
-- [ ] **L3.1** Check by hand that no deployed bundle after release B selects `wikidataUrl`
+- [x] **L3.1** Check by hand that no deployed bundle after release B selects `wikidataUrl`
   (`git grep wikidataUrl -- apps/web/src/apollo`). Remove `Item.wikidataUrl` and the
   `wikidataUrl` input fields from `item.graphql` and `import.graphql`. Keep the column.
   The resolvers keep writing the mirror column from `links` until L4.
-- [ ] **L3.2** Bump `CLIENT_API_LEVEL` to `2` in `packages/types/src/clientApiLevel.ts`. Test
+- [x] **L3.2** Bump `CLIENT_API_LEVEL` to `2` in `packages/types/src/clientApiLevel.ts`. Test
   `clientApiLevel` tests and `e2e/tests/client-too-old.spec.ts` still pass (the E2E minimum is
   set by `E2E_MIN_CLIENT_API_LEVEL`).
-- [ ] **L3.3** Docs: root `CLAUDE.md`, *The client API level*: level 2 and why.
+- [x] **L3.3** Docs: root `CLAUDE.md`, *The client API level*: level 2 and why.
 - E2E: `e2e/tests/item-management.spec.ts`, `e2e/tests/settings/import-export-cloud.spec.ts`,
   `e2e/tests/client-too-old.spec.ts` (cloud).
 - Gate: full.
+
+**As built (PR L3, 2026-12-19).** Where the code differs from the tasks:
+
+| The plan said | What was built, and why |
+|---|---|
+| L3.1 "the resolvers keep writing the mirror column from `links`" | done. The old "only `wikidataUrl`" path of `itemLinksForWrite` was removed too: no input can carry the field now, so it was dead code. With it went `storedItemLinksOf` and the `links` read of `readStoredItemNames` |
+| L3.1 (not in the plan) | `e2e/tests/links-api.spec.ts` sent and selected `wikidataUrl`. Its old-bundle tests now check that such a request is refused and the stored links stay |
+| L3.2 "bump to `2`" | `2`: the level was still `1`. The cloud E2E minimum (`E2E_MIN_CLIENT_API_LEVEL`) went from `1` to `2` too, so every cloud spec checks that the web sends level 2; `client-too-old.spec.ts` now also checks that level 1 is refused |
+| L3.3 "root `CLAUDE.md`, *The client API level*" | root `CLAUDE.md` holds only the rule, which did not change. The level table is in `docs/global/permissions/2026-12-06-households-as-built.md`, *The client API level*, and in the comment on `CLIENT_API_LEVEL` |
+| Gate: full | the focused `pnpm gate`: a PR into `develop` runs the full gate only for a PR into `main` (owner rule, 2026-12-15) |
 
 ## PR N2 — web data for nutrients (release H)
 

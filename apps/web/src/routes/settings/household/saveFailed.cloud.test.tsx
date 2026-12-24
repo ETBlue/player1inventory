@@ -392,9 +392,12 @@ describe('Household settings - a failed cloud save', () => {
       cloudServer.failing.add('useUpdateShelfMutation')
       renderPage('/settings/household/shelves/shelf-fridge/filters')
 
-      // When the user presses the Dairy badge
+      // When the user presses the Dairy badge and the top bar Save
       await user.click(
         await screen.findByRole('button', { name: /dairy \(\d+\)/i }),
+      )
+      await user.click(
+        within(screen.getByRole('main')).getByRole('button', { name: 'Save' }),
       )
 
       // Then the write was sent, and a message shows

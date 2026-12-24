@@ -45,10 +45,13 @@ export const templateVendors: TemplateVendor[] = [
   },
   {
     key: 'prosperity-plaza',
-    names: { en: 'PROSPERiTY PLAZA', tw: '萬家福' },
+    // EN name and website: owner decision 2026-12-24. The title of the home
+    // page https://www.uni-prosperity.com.tw/ is "歡迎光臨 萬家福｜Welcome to
+    // PROSPERiTY-PLAZA"; /hyper/ is the 萬家福 page
+    names: { en: 'PROSPERiTY-PLAZA', tw: '萬家福' },
     kind: 'hypermarket',
     links: [
-      { url: 'https://www.uni-prosperity.com.tw', kind: 'website' },
+      { url: 'https://www.uni-prosperity.com.tw/hyper/', kind: 'website' },
       { url: 'https://online.uni-prosperity.com.tw', kind: 'online-shop' },
       { url: 'https://www.uni-prosperity.com.tw/stores/', kind: 'store-list' },
     ],
@@ -58,7 +61,8 @@ export const templateVendors: TemplateVendor[] = [
     names: { en: 'Uni-PROSPERiTY', tw: '樂家康' },
     kind: 'supermarket',
     links: [
-      { url: 'https://www.uni-prosperity.com.tw', kind: 'website' },
+      // The 樂家康 page (owner decision 2026-12-24)
+      { url: 'https://www.uni-prosperity.com.tw/market/', kind: 'website' },
       { url: 'https://online.uni-prosperity.com.tw', kind: 'online-shop' },
       { url: 'https://www.uni-prosperity.com.tw/stores/', kind: 'store-list' },
     ],
@@ -179,7 +183,7 @@ export const templateVendors: TemplateVendor[] = [
   {
     key: 'cosmed',
     names: { en: 'COSMED', tw: '康是美' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [
       { url: 'https://www.cosmed.com.tw', kind: 'website' },
       { url: 'https://shop.cosmed.com.tw', kind: 'online-shop' },
@@ -198,7 +202,7 @@ export const templateVendors: TemplateVendor[] = [
   {
     key: 'great-tree',
     names: { en: 'Great Tree Pharmacy', tw: '大樹藥局' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [
       { url: 'https://www.greattree.com.tw', kind: 'website' },
       { url: 'https://shop.greattree.com.tw', kind: 'online-shop' },
@@ -208,14 +212,14 @@ export const templateVendors: TemplateVendor[] = [
   {
     key: 'medfirst',
     names: { en: 'Medfirst', tw: '杏一' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [{ url: 'https://www.medfirst.com.tw', kind: 'website' }],
   },
   {
     // www.norbelbaby.com.tw forwards to the cyberbiz shop
     key: 'norbel',
     names: { en: 'Norbel', tw: '丁丁連鎖藥妝' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [
       { url: 'https://www.norbelbaby.com.tw', kind: 'website' },
       { url: 'https://norbelbaby.cyberbiz.co', kind: 'online-shop' },
@@ -224,13 +228,13 @@ export const templateVendors: TemplateVendor[] = [
   {
     key: 'japan-medical',
     names: { en: 'Japan Medical', tw: '日藥本舖' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [{ url: 'https://www.jpmed.com.tw', kind: 'website' }],
   },
   {
     key: 'matsumoto-kiyoshi',
     names: { en: 'Matsumoto Kiyoshi', tw: '松本清' },
-    kind: 'drugstore',
+    kind: 'pharmacy',
     links: [],
   },
 
@@ -285,6 +289,140 @@ export const templateVendors: TemplateVendor[] = [
       { url: 'https://www.daiso.com.tw', kind: 'website' },
       { url: 'https://shop.daiso.com.tw', kind: 'online-shop' },
       { url: 'https://www.daiso.com.tw/Inside/Store', kind: 'store-list' },
+    ],
+  },
+  {
+    // Emergency supplies batch (addendum 4.8, owner answer Q40): a Taiwan
+    // household and hardware chain (Tainan, founded 1994). EN name from its
+    // own online shop, "Showba Online Shop"
+    key: 'showba',
+    names: { en: 'Showba', tw: '小北百貨' },
+    kind: 'home-goods',
+    links: [
+      { url: 'https://www.showba.com.tw', kind: 'website' },
+      { url: 'https://shop.showba.com.tw/v2/official', kind: 'online-shop' },
+      {
+        url: 'https://www.showba.com.tw/store_page?menuid=9',
+        kind: 'store-list',
+      },
+    ],
+  },
+  {
+    // Emergency supplies batch (Q40): Decathlon SA, France (the Mulliez
+    // family). It sells sports and outdoor gear (decathlon.tw: "超過80種運動";
+    // camping and hiking), so it has its own kind (owner review of #693)
+    key: 'decathlon',
+    names: { en: 'DECATHLON', tw: '迪卡儂' },
+    kind: 'sports-outdoor',
+    links: [{ url: 'https://www.decathlon.tw', kind: 'website' }],
+  },
+  {
+    // Stationery and home tools batch (2026-12-24): a Taiwan hardware and
+    // repair chain, 101 stores in 2026-12 (ctee 2026-12-06). EN name from the
+    // footer of its site, "ZhenYu Hardware Co., Ltd."
+    key: 'zhenyu',
+    names: { en: 'ZhenYu Hardware', tw: '振宇五金' },
+    kind: 'hardware',
+    links: [
+      { url: 'https://www.ald.com.tw', kind: 'website' },
+      { url: 'https://shop.zhenyu.com.tw/tw', kind: 'online-shop' },
+      { url: 'https://www.ald.com.tw/information/', kind: 'store-list' },
+    ],
+  },
+  // Bookstores and stationery stores (owner review of #703, round 1,
+  // 2026-12-24). Taiwan companies; shareholders not checked. Each URL was
+  // opened by a script on 2026-12-24 (eslite.com shows a browser check page)
+  {
+    // 誠品生活 (2926). The brand writes its name in lower case
+    key: 'eslite',
+    names: { en: 'eslite', tw: '誠品' },
+    kind: 'bookstore',
+    links: [
+      { url: 'https://www.eslitecorp.com', kind: 'website' },
+      { url: 'https://www.eslite.com', kind: 'online-shop' },
+    ],
+  },
+  {
+    key: 'kingstone',
+    names: { en: 'Kingstone', tw: '金石堂' },
+    kind: 'bookstore',
+    // The site is also its online shop. No store list page was found
+    links: [{ url: 'https://www.kingstone.com.tw', kind: 'website' }],
+  },
+  {
+    // A stationery chain, head office in Kaohsiung (its site)
+    key: '9x9',
+    names: { en: '9x9 Stationery', tw: '九乘九文具專家' },
+    kind: 'bookstore',
+    links: [
+      { url: 'https://9x9stationery.com.tw', kind: 'website' },
+      { url: 'https://www.9x9.tw', kind: 'online-shop' },
+      { url: 'https://9x9stationery.com.tw/shops', kind: 'store-list' },
+    ],
+  },
+
+  // Pet stores (owner review of #700, 2026-12-22). Taiwan companies. Each
+  // URL was opened by a script on 2026-12-22.
+  {
+    // 萬達寵物 (6968), Taiwan; 統一 bought about 10% in 2025-07
+    key: 'petpark',
+    names: { en: 'PetPark', tw: '寵物公園' },
+    kind: 'pet',
+    links: [
+      { url: 'https://www.wonderpet.asia', kind: 'website' },
+      { url: 'https://shop.petpark.com.tw', kind: 'online-shop' },
+      {
+        url: 'https://www.wonderpet.asia/store_locations/',
+        kind: 'store-list',
+      },
+    ],
+  },
+  {
+    // 東森 group, Taiwan. No EN name on its site, so EN is the TW name
+    key: 'etpet',
+    names: { en: '東森寵物', tw: '東森寵物' },
+    kind: 'pet',
+    links: [
+      { url: 'https://www.etipets.com', kind: 'website' },
+      { url: 'https://www.etipets.com/store', kind: 'store-list' },
+    ],
+  },
+  {
+    // A Taiwan pet food brand; its site is also its online shop. Its
+    // "store" page lists partner shops, not its own stores, so no store list
+    key: 'dogcatstar',
+    names: { en: 'DogCatStar', tw: '汪喵星球' },
+    kind: 'pet',
+    links: [{ url: 'https://www.dogcatstar.com', kind: 'website' }],
+  },
+  {
+    // 寵物主義國際有限公司, New Taipei (its own 商店簡介 page). An online
+    // shop since 2002; its site is the shop. The site lists no stores and
+    // writes no EN name (owner review of #700, round 3)
+    key: 'petism',
+    names: { en: '寵物主義', tw: '寵物主義' },
+    kind: 'pet',
+    links: [{ url: 'https://www.petism.com', kind: 'website' }],
+  },
+
+  // Baby and mother stores (owner review of #700, 2026-12-22)
+  {
+    // 麗嬰房 (2911), Taiwan. Its site refuses a script (HTTP 403); the
+    // address is from search results of its own pages
+    key: 'les-enphants',
+    names: { en: 'Les Enphants', tw: '麗嬰房' },
+    kind: 'baby',
+    links: [{ url: 'https://www.lesenphants.com.tw', kind: 'website' }],
+  },
+  {
+    // A southern Taiwan chain (Kaohsiung, Tainan, Chiayi). No EN name on
+    // its site, so EN is the TW name
+    key: '126baby',
+    names: { en: '宜兒樂', tw: '宜兒樂' },
+    kind: 'baby',
+    links: [
+      { url: 'https://www.126baby.com.tw', kind: 'website' },
+      { url: 'https://www.126baby.com.tw/contact/', kind: 'store-list' },
     ],
   },
 

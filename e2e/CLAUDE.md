@@ -358,8 +358,8 @@ Full text: `e2e-page-objects-lint.md`.
 
 - **A PR that adds built-in template items must also run `location-switcher.spec.ts`.** Its option
   locators match by name, and the same list offers the template items.
-- #643 added "Plain Yogurt", so `/yogurt/i` matched two options. `/oats/i` and `/oat milk/i` can
-  break in the same way.
+- #643 added "Plain Yogurt", so `/yogurt/i` matched two options. #701 broke `/oat milk/i` the same
+  way. **Match an option in a list with template rows by its exact name** (`exact: true`).
 
 ### An empty Pantry has two "Add item" buttons
 

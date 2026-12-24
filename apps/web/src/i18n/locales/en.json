@@ -1587,7 +1587,18 @@
       "personal-care": "Personal care",
       "household": "Household",
       "ready-meal": "Ready meals",
-      "bread": "Bread"
+      "bread": "Bread",
+      "outdoor": "Outdoor gear",
+      "worship": "Worship supplies",
+      "pet": "Pet supplies",
+      "baby": "Baby & kids",
+      "medicine": "Medicines",
+      "otc-medicine": "Class B over-the-counter medicines",
+      "special-food": "Special nutrition foods",
+      "no-store": "Not sold in stores",
+      "stationery": "Stationery",
+      "hardware": "Home tools",
+      "electrical": "Light and power"
     },
     "nutrients": {
       "heading": "Nutrients for items you have",

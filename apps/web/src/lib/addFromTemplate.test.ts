@@ -23,6 +23,7 @@ import {
   type HouseholdCatalog,
   planTemplateAdd,
   runTemplatePlanLocal,
+  SHOPPING_STORE_KINDS,
   type TemplateRows,
 } from './addFromTemplate'
 
@@ -241,11 +242,22 @@ describe('planTemplateAdd', () => {
   })
 
   it('links an item to the picked stores of its kind, and to its picked fixed stores', () => {
+    // A food item with a drugstore as its fixed store: food never links a
+    // drugstore by kind, so POYA can only come from the fixed store
+    const crackersAtPoya: TemplateItem = {
+      key: 'crackers-at-poya',
+      names: { en: 'Rice Crackers', tw: '米果' },
+      tagKeys: [],
+      shopping: 'food',
+      fixedVendorKeys: ['poya'],
+      targetUnit: 'package',
+      consumeAmount: 1,
+    }
     const plan = planTemplateAdd(
-      small,
+      { ...small, templateItems: [...items, crackersAtPoya] },
       empty,
       {
-        itemKeys: ['rice', 'toothpaste'],
+        itemKeys: ['rice', 'toothpaste', 'crackers-at-poya'],
         vendorKeys: ['px-mart', 'poya', 'costco'],
         language: 'en',
       },
@@ -256,11 +268,110 @@ describe('planTemplateAdd', () => {
     const byKey = (key: string) => must(plan.items.find((i) => i.key === key))
     // Food: supermarket and warehouse, not the drugstore
     expect(byKey('rice').vendorIds).toEqual([idOf('PX Mart'), idOf('Costco')])
-    // Personal care: the drugstore, and Costco as a fixed store
-    expect(byKey('toothpaste').vendorIds).toEqual([
+    // Food with a fixed drugstore: the kind's stores and POYA
+    expect([...byKey('crackers-at-poya').vendorIds].sort()).toEqual(
+      [idOf('PX Mart'), idOf('POYA'), idOf('Costco')].sort(),
+    )
+    // Personal care: the drugstore, the supermarket and the warehouse store
+    // (owner review of #698, 2026-12-21)
+    expect([...byKey('toothpaste').vendorIds].sort()).toEqual(
+      [idOf('PX Mart'), idOf('POYA'), idOf('Costco')].sort(),
+    )
+  })
+
+  // Owner review of #697 (2026-12-19): drugstores (POYA, COSMED) and
+  // warehouse stores (Costco) sell household goods too
+  it('links a household item to the picked supermarket, drugstore and warehouse store', () => {
+    const dishSoap: TemplateItem = {
+      key: 'dish-soap',
+      names: { en: 'Dish Soap', tw: '洗碗精' },
+      tagKeys: [],
+      shopping: 'household',
+      targetUnit: 'package',
+      consumeAmount: 1,
+    }
+    const plan = planTemplateAdd(
+      { ...small, templateItems: [...items, dishSoap] },
+      empty,
+      {
+        itemKeys: ['dish-soap'],
+        vendorKeys: ['px-mart', 'poya', 'costco'],
+        language: 'en',
+      },
+      counter(),
+    )
+    const idOf = (en: string) =>
+      must(plan.vendors.find((v) => v.names.en === en)).id
+    const soap = must(plan.items.find((i) => i.key === 'dish-soap'))
+    expect(soap.vendorIds).toEqual([
+      idOf('PX Mart'),
       idOf('POYA'),
       idOf('Costco'),
     ])
+  })
+
+  // The whole kind-to-store table, so a change to one kind cannot move
+  // another kind's stores without this test failing
+  it('keeps the store kinds of every item kind', () => {
+    expect(SHOPPING_STORE_KINDS).toEqual({
+      food: ['supermarket', 'hypermarket', 'warehouse'],
+      'personal-care': [
+        'drugstore',
+        'pharmacy',
+        'supermarket',
+        'hypermarket',
+        'warehouse',
+      ],
+      household: [
+        'supermarket',
+        'hypermarket',
+        'home-goods',
+        'drugstore',
+        'pharmacy',
+        'warehouse',
+      ],
+      'ready-meal': ['convenience'],
+      bread: ['bakery', 'supermarket'],
+      outdoor: ['sports-outdoor', 'home-goods', 'hypermarket'],
+      worship: ['supermarket', 'hypermarket'],
+      pet: ['pet', 'supermarket', 'hypermarket', 'warehouse'],
+      baby: [
+        'baby',
+        'drugstore',
+        'pharmacy',
+        'supermarket',
+        'hypermarket',
+        'warehouse',
+      ],
+      medicine: ['pharmacy'],
+      'otc-medicine': [
+        'pharmacy',
+        'drugstore',
+        'supermarket',
+        'hypermarket',
+        'convenience',
+      ],
+      'special-food': ['pharmacy', 'drugstore'],
+      'no-store': [],
+      stationery: [
+        'bookstore',
+        'supermarket',
+        'hypermarket',
+        'home-goods',
+        'drugstore',
+        'warehouse',
+      ],
+      hardware: ['hardware', 'home-goods', 'hypermarket'],
+      electrical: [
+        'supermarket',
+        'hypermarket',
+        'home-goods',
+        'drugstore',
+        'pharmacy',
+        'warehouse',
+        'hardware',
+      ],
+    })
   })
 
   it('uses the oldest of several matching stores, and says so', () => {
@@ -370,6 +481,26 @@ describe('runTemplatePlanLocal', () => {
     expect(after.tags).toHaveLength(first.tags.length)
     expect(after.tagTypes).toHaveLength(first.tagTypes.length)
     expect(after.vendors).toHaveLength(2)
+  })
+
+  it('user gets the template description of a general entry, in the app language', async () => {
+    // Given canned food, a general entry with a description, and rice
+    await addLocal({ itemKeys: ['canned-food', 'rice'], vendorKeys: [] })
+
+    // Then canned food has the EN description, and rice has none
+    const rows = await getAllItems()
+    const canned = must(rows.find((item) => item.name === 'Canned Food'))
+    expect(canned.description).toMatch(/^Replace this with the canned food/)
+    const rice = must(rows.find((item) => item.name === 'Rice'))
+    expect(rice.description).toBeUndefined()
+
+    // And a TW plan carries the TW text
+    const plan = planTemplateAdd(template, empty, {
+      itemKeys: ['canned-food'],
+      vendorKeys: [],
+      language: 'tw',
+    })
+    expect(must(plan.items[0]).description).toMatch(/^換成你常買的罐頭/)
   })
 
   it('user can add items to the catalog only, with no stock row', async () => {

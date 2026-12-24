@@ -398,7 +398,9 @@ Design 16.5, 16.6. Traps T20, T25.
 **Gate:** full. **E2E:** `catalog-names-api.spec.ts` (cloud: an old-level request still gets
 `tw`, a current-level request gets `huayu`), `client-too-old.spec.ts` (cloud),
 `catalog-names.spec.ts` (local and cloud). Note: cloud E2E runs with
-`E2E_MIN_CLIENT_API_LEVEL=1`; an old-level request in a spec must send level 1, not 0.
+`E2E_MIN_CLIENT_API_LEVEL=2` since catalog templates plan PR L3 (it was `1` when this plan
+was written). So an old-level request in a spec must send level 2, not 1 or 0. L3 took
+level 2, so `NAMES_HUAYU_TAIGI_LEVEL` is 3 unless another bump comes first.
 **Screenshots:** none.
 
 ### PR R3 — store `huayu` (`feature/names-r3-store-huayu`)

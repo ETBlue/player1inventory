@@ -225,7 +225,7 @@ Every write is read back from the backend with `expect.poll`. 10 tests, 9 of the
 
 | Test | What it proves |
 |---|---|
-| 1 | Filters tab: a recipe shelf, choose Not consumable, the question (Cancel focused), Remove and continue; the stored rule is `notConsumable` with no `recipeIds`; the recipe badges are off with the note; the shelf page shows Cups, then Milk is absent |
+| 1 | Filters tab: a recipe shelf, choose Not consumable, the question (Cancel focused), Remove and continue, then the top bar Save (since 2026-12-19); the stored rule is `notConsumable` with no `recipeIds`; the recipe badges are off with the note; the shelf page shows Cups, then Milk is absent |
 | 2 | a Not consumable shelf, search Mug, Add to shelf: "Mark as not consumable" checked, "It will be removed from 1 recipe…", the table rows in order (My Home `0.5 → 0`, Office `0.25 → 0`) with fields 3/1 and 2/0; Add; Mug is not consumable, Breakfast holds Milk only, My Home `[2, 0, 3, 1]`, Office `[1, 0, 2, 0]` |
 | 2b | the same, with Office's target typed as 4: Office's stored target is 4 |
 | 2c, cloud only | a household `manager` (a second user, `newUserContext`, added with `addHouseholdMember` BEFORE their page opens) who is only a `viewer` at Office: Office's row is text with "You can view {location}, but not change it.", My Home has fields, Add is off, and nothing is written. **The only guard that `ShelfDetailView` passes `canEditLocation` and `locationRoles` to the dialog** |

@@ -284,7 +284,7 @@ describe('toUpdateItemInput', () => {
   })
 
   // Links (catalog templates plan task L2.3). The web sends `links` only. The
-  // server writes the `wikidataUrl` mirror itself, and plan PR L3 removes
+  // server writes the `wikidataUrl` mirror itself, and plan PR L3 removed
   // the `wikidataUrl` input field, so a `wikidataUrl` key is never sent.
   it('user can save item links in cloud mode, without the old wikidataUrl', () => {
     // Given an Info-tab save with two links, and a stray `wikidataUrl` (a

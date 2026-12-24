@@ -8,6 +8,7 @@ import {
   MIN_CLIENT_API_LEVEL,
   minClientApiLevel,
 } from './clientApiLevel.js'
+import { typeDefs } from '../schema/index.js'
 
 // The client version check (design
 // docs/global/pwa/2026-12-10-client-version-check-design.md, D3 and D5).
@@ -61,6 +62,16 @@ describe('MIN_CLIENT_API_LEVEL', () => {
 
   it('is never above the level this web sends', () => {
     expect(MIN_CLIENT_API_LEVEL).toBeLessThanOrEqual(CLIENT_API_LEVEL)
+  })
+})
+
+describe('CLIENT_API_LEVEL', () => {
+  it('is at least 2: plan PR L3 removed Item.wikidataUrl from the schema', () => {
+    // A web of level 1 may still select or send `wikidataUrl`. The level
+    // must be above 1, so a later `MIN_CLIENT_API_LEVEL` of 2 can refuse
+    // those bundles and not this one. Raise this number with each bump.
+    expect(typeDefs.some((file) => /^\s*wikidataUrl\s*:/m.test(file))).toBe(false)
+    expect(CLIENT_API_LEVEL).toBeGreaterThanOrEqual(2)
   })
 })
 

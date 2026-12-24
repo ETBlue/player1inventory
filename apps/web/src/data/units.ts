@@ -4,13 +4,15 @@
 // and the measurement unit.
 //
 // - Where English has a real word, the row keeps it (瓶 bottle, 片 slice).
-// - Every other TW measure word maps to EN "piece" (14 rows), and 串 and 把
-//   both map to EN "bunch". So 16 rows share an EN name with another row.
+// - Every other TW measure word maps to EN "piece" (19 rows), 串 and 把 both
+//   map to EN "bunch", 雙 and 副 to "pair", 組 and 套 to "set", 捲 and 卷 to
+//   "roll". So 27 rows share an EN name with another row.
 //   Their keys tell them apart: the pinyin of the TW word (`piece-ke` is 顆).
 //   支 and 隻 are both zhī, so their keys add `stick` and `animal`.
 // - The one-time fill never fills a TW unit name from a shared EN name,
-//   because there is no single right answer. 28 rows have an EN name of their
-//   own. units.test.ts pins both counts.
+//   because there is no single right answer. 31 rows have an EN name of their
+//   own. units.test.ts pins both counts. (Until 2026-12-19: 44 rows, 16 and
+//   28; the one-time fill keeps that list, `FILL_UNITS`.)
 // - "catty (600 g)" and "tael (37.5 g)" keep the size in the EN name, so an
 //   EN user knows how much it is.
 // - `pack` / 包 is the unit shown when an item has none (DEFAULT_PACKAGE_UNIT).
@@ -22,6 +24,7 @@ export type UnitGroup =
   | 'group'
   | 'weight'
   | 'volume'
+  | 'length'
   | 'measure'
   | 'piece'
 
@@ -30,13 +33,25 @@ export interface TemplateUnit {
   group: UnitGroup
   // Every row has both names (decision D9).
   names: Required<LocalizedNames>
+  /**
+   * Other EN words for the same unit (owner answer on #693, 2026-12-19:
+   * "jar" is 罐 too). The unit suggestions find a row by them, and the
+   * Missing names page proposes the row's TW name for them. The row's own
+   * EN name stays the one the app writes.
+   */
+  aliases?: { en?: readonly string[] }
 }
 
 export const templateUnits = [
   { key: 'pack', group: 'container', names: { en: 'pack', tw: '包' } },
   { key: 'bag', group: 'container', names: { en: 'bag', tw: '袋' } },
   { key: 'bottle', group: 'container', names: { en: 'bottle', tw: '瓶' } },
-  { key: 'can', group: 'container', names: { en: 'can', tw: '罐' } },
+  {
+    key: 'can',
+    group: 'container',
+    names: { en: 'can', tw: '罐' },
+    aliases: { en: ['jar'] },
+  },
   { key: 'box', group: 'container', names: { en: 'box', tw: '盒' } },
   { key: 'case', group: 'container', names: { en: 'case', tw: '箱' } },
   { key: 'tub', group: 'container', names: { en: 'tub', tw: '桶' } },
@@ -77,6 +92,28 @@ export const templateUnits = [
   { key: 'piece-mei', group: 'piece', names: { en: 'piece', tw: '枚' } },
   { key: 'piece-duan', group: 'piece', names: { en: 'piece', tw: '段' } },
   { key: 'piece-sou', group: 'piece', names: { en: 'piece', tw: '艘' } },
+
+  // Added 2026-12-19 (catalog templates plan PR T1b, emergency batch; owner
+  // request: "add as many units as possible"). The one-time fill does not use
+  // these: it keeps its frozen copy of the 44 rows above (`FILL_UNITS`).
+  { key: 'pair-shuang', group: 'group', names: { en: 'pair', tw: '雙' } },
+  { key: 'pair-fu', group: 'group', names: { en: 'pair', tw: '副' } },
+  { key: 'set-tao', group: 'group', names: { en: 'set', tw: '套' } },
+  { key: 'roll-juan', group: 'group', names: { en: 'roll', tw: '卷' } },
+  { key: 'lb', group: 'weight', names: { en: 'lb', tw: '磅' } },
+  { key: 'oz', group: 'weight', names: { en: 'oz', tw: '盎司' } },
+  { key: 'cm', group: 'length', names: { en: 'cm', tw: '公分' } },
+  { key: 'm', group: 'length', names: { en: 'm', tw: '公尺' } },
+  { key: 'drop', group: 'measure', names: { en: 'drop', tw: '滴' } },
+  { key: 'piece-jian', group: 'piece', names: { en: 'piece', tw: '件' } },
+  { key: 'piece-tai', group: 'piece', names: { en: 'piece', tw: '台' } },
+  { key: 'piece-ding', group: 'piece', names: { en: 'piece', tw: '頂' } },
+  { key: 'piece-ben', group: 'piece', names: { en: 'piece', tw: '本' } },
+  { key: 'piece-zhan', group: 'piece', names: { en: 'piece', tw: '盞' } },
+  // A tool with a handle: 菜刀, 剪刀 (owner review of #701, 2026-12-23). The
+  // TW word is the same as `bunch-ba` (一把菠菜), so the Missing names page
+  // proposes no EN name for a household unit 把: it cannot tell which.
+  { key: 'piece-ba', group: 'piece', names: { en: 'piece', tw: '把' } },
 ] as const satisfies readonly TemplateUnit[]
 
 // The union of the keys, so a typo in a template item's unit fails `tsc`.

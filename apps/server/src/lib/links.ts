@@ -6,7 +6,6 @@ import {
   type LinkInputLike,
   LINK_TITLE_MAX_LENGTH,
   LINKS_MAX,
-  linksWithWikidataUrl,
   storedLinksOf,
 } from '@p1i/types'
 import { GraphQLError } from 'graphql'
@@ -94,40 +93,24 @@ export function mirrorWikidataUrl(links: readonly Link[]): string | null {
 export type ItemLinksWrite = { links?: Link[]; wikidataUrl?: string | null }
 
 /**
- * The item links AND their mirror, `wikidataUrl` (design 5.3, step S1).
+ * The item links AND their mirror, `wikidataUrl` (design 5.3, steps S1 and S3).
  *
- * | The write sends | `links` | `wikidataUrl` |
+ * | The write sends | `links` | `wikidataUrl` (the column) |
  * |---|---|---|
- * | `links` (a new bundle; `wikidataUrl` is then ignored) | the checked list | the URL of the first link whose kind (given or read) is `wikidata`, else `null` |
- * | only `wikidataUrl`, a URL (an old bundle) | the stored list with its Wikidata entries replaced by this one link, at the place of the first one (else at the end); the other links stay | as sent |
- * | only `wikidataUrl`, `null` or blank | the stored list without its Wikidata entries | as sent |
- * | neither | not written (`{}`) | not written |
+ * | `links` | the checked list | the URL of the first link whose kind (given or read) is `wikidata`, else `null` |
+ * | no `links` | not written (`{}`) | not written |
  *
- * `stored` is the stored `links` column (`undefined` for a create: no list).
- *
- * The old-bundle path never refuses: an old web form took `http://` too, and
- * the old server stored any text. So `wikidataUrl` is written as sent, as
- * before. The link list gets the URL only when it passes the rules
- * (`isLinkUrl`) and there is room (10 links). Otherwise the list has no
- * Wikidata entry and the mirror differs from it until the next write of
- * `links`. Plan PR L4 drops the column, which ends this.
+ * Since plan PR L3 (client API level 2) no GraphQL input has a `wikidataUrl`
+ * field, so an old bundle cannot send one and the old "only `wikidataUrl`"
+ * path is gone. The column is still written as a mirror until plan PR L4
+ * drops it.
  */
 export function itemLinksForWrite(
-  {
-    links,
-    wikidataUrl,
-    stored,
-  }: { links?: readonly LinkInputLike[] | null; wikidataUrl?: string | null; stored?: unknown },
+  { links }: { links?: readonly LinkInputLike[] | null },
   { forImport = false }: { forImport?: boolean } = {},
 ): ItemLinksWrite {
-  if (links !== undefined && links !== null) {
-    const write = linksForWrite({ links }, { entity: 'item', forImport })
-    const list = write.links ?? []
-    return { links: list, wikidataUrl: mirrorWikidataUrl(list) }
-  }
-  if (wikidataUrl === undefined) return {}
-  // The list rule is shared with the local writers of the web
-  // (`linksWithWikidataUrl`, `@p1i/types`, since plan PR L2). The column
-  // takes the value as sent.
-  return { links: linksWithWikidataUrl(storedLinksOf(stored), wikidataUrl), wikidataUrl }
+  if (links === undefined || links === null) return {}
+  const write = linksForWrite({ links }, { entity: 'item', forImport })
+  const list = write.links ?? []
+  return { links: list, wikidataUrl: mirrorWikidataUrl(list) }
 }

@@ -243,16 +243,22 @@ describe('search Create opens Add Item', APP_TEST_TIMEOUT, () => {
       within(dialog).getByRole('combobox', { name: /^name$/i }),
     ).toHaveValue('mil')
 
-    // When the user picks the Milk template and presses Create
+    // When the user picks the Milk template and presses Create. findByRole:
+    // the template loads on demand (over 600 rows), and on a loaded machine the
+    // option was not there yet when the dialog opened
     await user.click(
-      within(dialog).getByRole('option', { name: 'Milk · 牛奶' }),
+      await within(dialog).findByRole('option', { name: 'Milk · 牛奶' }),
     )
     await user.click(
       within(dialog).getByRole('button', { name: 'Create "Milk"' }),
     )
 
-    // Then the item has the template's names and units
-    await waitFor(async () => expect(await db.items.count()).toBe(1))
+    // Then the item has the template's names and units. 5 s, not the 1 s
+    // default: under a load average of 50 the save took longer than 1 s
+    // (PR #701 pre-push runs)
+    await waitFor(async () => expect(await db.items.count()).toBe(1), {
+      timeout: 5_000,
+    })
     const [item] = await db.items.toArray()
     if (!item) throw new Error('no item')
     expect(item.names).toEqual({ en: 'Milk', tw: '牛奶' })

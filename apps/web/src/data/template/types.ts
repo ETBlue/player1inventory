@@ -46,6 +46,27 @@ export type StoreKind =
   | 'bakery'
   | 'food-maker'
   | 'online'
+  /** Sports and outdoor gear: camping, hiking (added for DECATHLON, 2026-12-19) */
+  | 'sports-outdoor'
+  /** Pet stores (owner review of #700). The key of the vendor categories design */
+  | 'pet'
+  /** Baby and mother stores (owner review of #700). The key of the vendor categories design */
+  | 'baby'
+  /**
+   * Pharmacies: a pharmacist sells medicines (指示藥) there (medicine, drinks
+   * and kitchen batch, 2026-12-23). The key of the vendor categories design
+   */
+  | 'pharmacy'
+  /**
+   * Hardware and DIY stores (stationery and home tools batch, 2026-12-24).
+   * The key of the vendor categories design
+   */
+  | 'hardware'
+  /**
+   * Bookstores and stationery stores (owner review of #703, round 1). The
+   * key of the vendor categories design
+   */
+  | 'bookstore'
 
 /** The vendor link kinds of `@p1i/types` (`VENDOR_LINK_KINDS`). No template store has a `map` link (a chain has no single address); it is here for type safety (plan PR V2a). */
 export type VendorLinkKind = 'website' | 'online-shop' | 'store-list' | 'map'
@@ -61,9 +82,22 @@ export interface TemplateVendor {
 
 /**
  * Which kind of store sells an item, for "Pick your stores" (design 6.2):
- * `food` → supermarket, hypermarket, warehouse; `personal-care` → drugstore;
- * `household` → supermarket, hypermarket, home-goods; `ready-meal` →
- * convenience; `bread` → bakery, supermarket.
+ * `food` → supermarket, hypermarket, warehouse; `personal-care` → drugstore,
+ * pharmacy, supermarket, hypermarket, warehouse;
+ * `household` → supermarket, hypermarket, home-goods, drugstore, pharmacy,
+ * warehouse; `ready-meal` →
+ * convenience; `bread` → bakery, supermarket; `outdoor` (camping and
+ * emergency gear) → sports-outdoor, home-goods, hypermarket; `worship` (線香,
+ * 金紙) → supermarket, hypermarket; `pet` (pet food, litter, pads) → pet,
+ * supermarket, hypermarket, warehouse; `baby` (baby and kids goods) → baby,
+ * drugstore, pharmacy, supermarket, hypermarket, warehouse; `medicine`
+ * (處方藥, 指示藥 and 甲類成藥: a pharmacist sells them) → pharmacy;
+ * `otc-medicine` (乙類成藥 only) → pharmacy, drugstore, supermarket,
+ * hypermarket, convenience; `special-food` (口服電解液) → pharmacy, drugstore; `no-store` (桶裝瓦斯) → none;
+ * `stationery` (pens, tape, paper, desk tools) → bookstore, supermarket,
+ * hypermarket, home-goods, drugstore, warehouse; `hardware` (hand tools and
+ * repair supplies) → hardware, home-goods, hypermarket; `electrical` (bulbs,
+ * cords, batteries) → the `household` stores plus hardware.
  */
 export type ShoppingKind =
   | 'food'
@@ -71,6 +105,37 @@ export type ShoppingKind =
   | 'household'
   | 'ready-meal'
   | 'bread'
+  | 'outdoor'
+  /** 線香, 金紙 (owner review of #697, 2026-12-19) */
+  | 'worship'
+  /** Pet food and pet care goods (baby, kids and pets batch, 2026-12-21) */
+  | 'pet'
+  /** Baby and kids goods (owner review of #700, 2026-12-22) */
+  | 'baby'
+  /** Medicines a pharmacist sells (medicine, drinks and kitchen batch, 2026-12-23) */
+  | 'medicine'
+  /**
+   * 乙類成藥 only: medicines that general shops may sell too (owner review
+   * of #701, rounds 1 and 2). A 甲類成藥 needs a pharmacist: `medicine`. The
+   * key says "otc" but the kind holds 乙類 only
+   */
+  | 'otc-medicine'
+  /**
+   * 特殊營養食品 such as 口服電解液: pharmacies and drugstores only (owner
+   * review of #701, round 2)
+   */
+  | 'special-food'
+  /** Sold by no store kind of the template, e.g. 桶裝瓦斯 (owner review of #701) */
+  | 'no-store'
+  /** Pens, tape, paper and desk tools (stationery and home tools batch, 2026-12-24) */
+  | 'stationery'
+  /** Hand tools and repair supplies (stationery and home tools batch, 2026-12-24) */
+  | 'hardware'
+  /**
+   * Light bulbs, cords and batteries: the `household` stores plus hardware
+   * stores (owner review of #703, round 1)
+   */
+  | 'electrical'
 
 /**
  * One nutrient amount on an item (design 10.3.5): the raw amount AS SOLD and
@@ -130,6 +195,14 @@ export interface TemplateItem {
   key: string
   /** Both names of the row (decision D9). */
   names: Required<LocalizedNames>
+  /**
+   * The item's description, in both languages, plain text (owner decision
+   * 2026-12-19, design 6.3.1). A general entry of an official list (罐頭,
+   * 處方藥) keeps a description that asks the person to replace it with the
+   * real product they buy, with examples. "Add from template" writes the
+   * app language's text to the new item's `description`.
+   */
+  description?: Required<LocalizedNames>
   /** A typo here fails `tsc`: the type is the union of the tag keys. */
   tagKeys: TemplateTagKey[]
   /** A key of the unit table (`units.ts`), not a name. */

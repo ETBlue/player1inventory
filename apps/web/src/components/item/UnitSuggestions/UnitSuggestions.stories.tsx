@@ -49,7 +49,7 @@ async function typeInField(text: string) {
   await user.type(await screen.findByRole('combobox'), text)
 }
 
-// EN app: "piece" lists the 14 TW measure words that are "piece" in EN.
+// EN app: "piece" lists the 20 TW measure words that are "piece" in EN.
 export const EnglishPiece: Story = {
   args: {},
   play: async () => {

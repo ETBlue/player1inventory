@@ -84,15 +84,17 @@ const CLOUD_API_SERVER = {
   // asks `GET /e2e/database` which one the server really uses, and stops the
   // run when it is not the expected one or is behind the migrations.
   //
-  // `E2E_MIN_CLIENT_API_LEVEL=1` (read only with `E2E_TEST_MODE=true`) makes
-  // this server refuse a request or socket below `CLIENT_API_LEVEL` 1 with
+  // `E2E_MIN_CLIENT_API_LEVEL=2` (read only with `E2E_TEST_MODE=true`) makes
+  // this server refuse a request or socket below `CLIENT_API_LEVEL` 2 with
   // `CLIENT_TOO_OLD` (design
   // docs/global/pwa/2026-12-10-client-version-check-design.md, D5). So every
   // cloud spec also proves that the web and `makeGql` send the level.
-  // Production starts at minimum 0.
+  // Production starts at minimum 0. Keep this a NUMBER, not
+  // `CLIENT_API_LEVEL`: raise it by hand with each bump, so a bump undone by
+  // mistake fails every cloud spec (level 2: catalog templates plan PR L3).
   command: [
     'E2E_TEST_MODE=true',
-    'E2E_MIN_CLIENT_API_LEVEL=1',
+    'E2E_MIN_CLIENT_API_LEVEL=2',
     `E2E_DATABASE=${E2E_DATABASE}`,
     `PORT=${CLOUD_SERVER_PORT}`,
     `CLIENT_ORIGIN=${CLOUD_WEB_URL}`,

@@ -8,6 +8,7 @@ import { useDisplayName } from '@/hooks/useDisplayName'
 import {
   type HouseholdCatalog,
   isEmptyPlan,
+  SHOPPING_STORE_KINDS,
   type TemplatePlan,
 } from '@/lib/addFromTemplate'
 import type { LocalizedNames } from '@/types'
@@ -24,13 +25,10 @@ interface TemplatePreviewProps {
   error?: boolean
 }
 
-const SHOPPING_ORDER: ShoppingKind[] = [
-  'food',
-  'personal-care',
-  'household',
-  'ready-meal',
-  'bread',
-]
+// Every item kind, in the order of the kind-to-store table. Read from the
+// table, so a new kind (`worship`, owner review of #697) is never left out
+// of the store list below.
+const SHOPPING_ORDER = Object.keys(SHOPPING_STORE_KINDS) as ShoppingKind[]
 
 /**
  * Step 4 of "Add from template" (catalog templates design 7.2): what Add

@@ -257,16 +257,25 @@ describe.each(people)('$who on the catalog Items tabs', (person) => {
 
     // When the person presses the vendor filter
     const iherb = screen.getByRole('button', { name: /iHerb/ })
-    await userEvent.setup().click(iherb)
+    const user = userEvent.setup()
+    await user.click(iherb)
 
-    // Then only a manager's press changes the shelf
+    // Then only a manager's press changes the shelf, with the top bar Save
+    // (design docs/features/shelf/2026-12-19-shelf-filters-save-design.md).
+    // A member has no Save.
+    const save = within(screen.getByRole('main')).queryByRole('button', {
+      name: 'Save',
+    })
     if (person.canEdit) {
+      expect(save).toBeInTheDocument()
+      if (save) await user.click(save)
       await waitFor(async () =>
         expect(
           (await db.shelves.get(shelf.id))?.filterConfig?.vendorIds,
         ).toHaveLength(1),
       )
     } else {
+      expect(save).toBeNull()
       expect(iherb).toHaveAttribute('aria-disabled', 'true')
       await new Promise((resolve) => setTimeout(resolve, 50))
       const stored = await db.shelves.get(shelf.id)
