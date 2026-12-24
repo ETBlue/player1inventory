@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { ReferenceInfoForm } from '.'
 import * as stories from './ReferenceInfoForm.stories'
 
-const { BuiltInReadOnly, OwnEditable } = composeStories(stories)
+const { BuiltInReadOnly, OwnEditable, HouseholdVersionGoodDirection } =
+  composeStories(stories)
 
 describe('ReferenceInfoForm stories smoke tests', () => {
   it('BuiltInReadOnly shows the names read only', () => {
@@ -33,6 +34,62 @@ describe('ReferenceInfoForm stories smoke tests', () => {
     expect(
       screen.getByRole('textbox', { name: /^name$/i }),
     ).not.toHaveAttribute('readonly')
+  })
+})
+
+describe('the good direction choice', () => {
+  it('HouseholdVersionGoodDirection offers Lowers and Raises, with Lowers chosen', () => {
+    render(<HouseholdVersionGoodDirection />)
+    const group = screen.getByRole('group', { name: 'Good direction' })
+    expect(group).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lowers' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: 'Raises' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    expect(screen.queryByRole('button', { name: 'None' })).toBeNull()
+  })
+
+  it('a nutrient form has no good direction choice', () => {
+    render(<BuiltInReadOnly />)
+    expect(screen.queryByText('Good direction')).toBeNull()
+  })
+
+  it('user can choose a good direction for an own effect and save it', async () => {
+    // Given an own effect with no good direction, Save in a slot
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    const onSave = vi.fn()
+    render(
+      <ReferenceInfoForm
+        idPrefix="effect"
+        names={{ en: 'Calm' }}
+        links={[]}
+        goodDirection={null}
+        onSave={onSave}
+        saveSlot={slot}
+      />,
+    )
+    const user = userEvent.setup()
+    expect(screen.getByRole('button', { name: 'None' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    const save = screen.getByRole('button', { name: /save/i })
+    expect(save).toBeDisabled()
+
+    // When the user chooses Raises and saves
+    await user.click(screen.getByRole('button', { name: 'Raises' }))
+    expect(save).toBeEnabled()
+    await user.click(save)
+
+    // Then the save carries the good direction
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ goodDirection: 'raises' }),
+    )
   })
 })
 

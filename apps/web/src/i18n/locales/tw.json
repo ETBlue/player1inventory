@@ -2004,7 +2004,19 @@
     "hiddenLink": "你的家庭已隱藏",
     "retiredLink": "已不再列出",
     "infoods": "INFOODS：{{ids}}",
-    "fdc": "FoodData Central：{{ids}}"
+    "fdc": "FoodData Central：{{ids}}",
+    "goodDirection": {
+      "label": "有益方向",
+      "hint": "對健康有益的方向。功效篩選會依此分組並上色。",
+      "none": "無",
+      "value": {
+        "lowers": "降低為佳",
+        "raises": "提高為佳",
+        "none": "沒有有益方向"
+      },
+      "lowers": "降低",
+      "raises": "提高"
+    }
   },
   "itemNutrients": {
     "heading": "營養素",

@@ -2004,7 +2004,19 @@
     "hiddenLink": "Hidden by your household",
     "retiredLink": "No longer listed",
     "infoods": "INFOODS: {{ids}}",
-    "fdc": "FoodData Central: {{ids}}"
+    "fdc": "FoodData Central: {{ids}}",
+    "goodDirection": {
+      "label": "Good direction",
+      "hint": "The direction that is good for health. The Effects filter groups its choices by it and colours them.",
+      "none": "None",
+      "value": {
+        "lowers": "Lowers is good",
+        "raises": "Raises is good",
+        "none": "No good direction"
+      },
+      "lowers": "Lowers",
+      "raises": "Raises"
+    }
   },
   "itemNutrients": {
     "heading": "Nutrients",

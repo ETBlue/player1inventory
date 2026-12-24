@@ -106,7 +106,12 @@ function InfoTabBody({
       write =
         kind === 'nutrient'
           ? own.updateNutrient(row.ref, input)
-          : own.updateEffect(row.ref, input)
+          : own.updateEffect(row.ref, {
+              ...input,
+              ...(data.goodDirection !== undefined && {
+                goodDirection: data.goodDirection,
+              }),
+            })
     } else {
       // A household version stores only what differs. The stored
       // household text is sent again, or a save of the names alone would
@@ -120,6 +125,10 @@ function InfoTabBody({
         names: data.names,
         links: data.links,
         ...(description !== undefined && { description }),
+        // Only what differs from the built-in value is stored
+        ...(data.goodDirection != null && {
+          goodDirection: data.goodDirection,
+        }),
       })
     }
     return write.then(
@@ -236,6 +245,12 @@ function InfoTabBody({
           names={row.names}
           description={descriptionText(row.description, language)}
           links={row.links}
+          {...('goodDirection' in row && {
+            goodDirection: row.goodDirection,
+            // A household version cannot remove a built-in good direction
+            allowNoGoodDirection:
+              row.origin === 'own' || row.builtIn?.goodDirection == null,
+          })}
           onSave={save}
           isPending={override.isPending || own.isPending}
           onDirtyChange={layout.registerDirtyState}
