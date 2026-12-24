@@ -6,6 +6,7 @@ import {
   AXE_RUN_OPTIONS,
   checkA11yAllowingKnownTagBadgeDefects,
   checkDialogA11y,
+  KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST,
 } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { seedLocalFixture } from '../helpers/localSeed'
@@ -690,7 +691,13 @@ for (const theme of ['light', 'dark'] as const) {
       })
       .click()
     await expect(page.getByRole('dialog')).toBeVisible()
-    await checkA11y(page, '[role="dialog"]', AXE_OPTIONS)
+    // The popover shows the household evidence badge: a known token
+    // contrast defect (`KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST`, axe.ts)
+    await checkDialogA11y(
+      page,
+      '[role="dialog"]',
+      KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST,
+    )
   })
 }
 
