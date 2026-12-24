@@ -1435,6 +1435,7 @@ Design 10.11, 10.12.
 | E2E: "authorised only moves it" | no built-in link to inflammatory markers is `authorised` (`reference.test.ts`), so "authorised only" hides every item. The E2E uses **Systematic review or better**: the household's own histamine link no longer counts, and the cheese moves from Both ways to the main list |
 | E2E: `shelves.spec.ts`, `vendors-group.spec.ts`, `recipes-group.spec.ts` "(grouped views)" | run as regression only: those views have no filter row. The new spec covers the pantry and the cart page (local, cloud); the Settings Items tabs and the unsorted shelf are covered by unit tests |
 | the menu counts each choice (design guide *List toolbars*, every filter) | no count per choice: a count needs one more `itemsByEffect` request per choice |
+| (not in the plan) the popover scan | the household evidence badge and the Own badge (`secondary-outline`) measure 4.06:1 on `--background-surface` at 12 px in light mode. A token colour, older than N5 | the dialog scan allows it as `KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST` (`e2e/helpers/axe.ts`); the token fix is an owner question |
 | a choice per effect | only the effect and direction pairs that a shown link reaches (`effectChoicesOf`): the 10 built-in effects give 10 choices today (each has links in one direction only), not 20 |
 
 ## PR L4 — contract (later)
