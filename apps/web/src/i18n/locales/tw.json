@@ -683,6 +683,15 @@
       "all": "全部",
       "packages": "包裝",
       "measurement": "計量單位"
+    },
+    "effects": {
+      "label": "功效",
+      "choice": "{{effect}}，{{direction}}",
+      "evidenceHeading": "證據",
+      "evidenceAll": "所有等級",
+      "evidenceReview": "系統性回顧或更高",
+      "evidenceAuthorised": "僅限主管機關核准",
+      "manage": "管理功效"
     }
   },
   "filterStatus": {
@@ -1911,6 +1920,38 @@
       "review": "系統性回顧",
       "mixed": "證據不一致或有限",
       "household": "家庭自行新增"
+    },
+    "badge": {
+      "label": "{{effect}}，{{direction}}，證據：{{level}}"
+    },
+    "levelName": {
+      "authorised": "主管機關核准",
+      "review": "系統性回顧",
+      "mixed": "證據不一致或有限",
+      "household": "家庭自行新增"
+    },
+    "summary": {
+      "picked_one": "{{effects}}：{{count}} 個品項。",
+      "picked_other": "{{effects}}：{{count}} 個品項。",
+      "strongest": "最強證據：",
+      "level": "{{level}} {{count}}",
+      "bothWays_one": "雙向：{{count}} 個品項（見下方）",
+      "bothWays_other": "雙向：{{count}} 個品項（見下方）",
+      "loading": "正在依功效整理品項…"
+    },
+    "bothWays": {
+      "heading_one": "雙向：{{count}} 個品項也會提高{{effect}}",
+      "heading_other": "雙向：{{count}} 個品項也會提高{{effect}}",
+      "headingUp_one": "雙向：{{count}} 個品項也會降低{{effect}}",
+      "headingUp_other": "雙向：{{count}} 個品項也會降低{{effect}}",
+      "headingMixed_one": "雙向：{{count}} 個品項對{{effect}}同時有降低與提高的成分",
+      "headingMixed_other": "雙向：{{count}} 個品項對{{effect}}同時有降低與提高的成分",
+      "intro": "這些品項同時含有會降低與會提高{{effect}}的成分。本應用程式不會替你權衡兩者。請點開標籤查看資料來源，再自行判斷。",
+      "introLevel": "兩個方向都只計入證據等級為{{level}}或更高的連結。",
+      "explain": "降低：{{lowering}}。提高：{{raising}}。",
+      "explainNamed": "{{effect}}：降低：{{lowering}}。提高：{{raising}}。",
+      "nutrient": "{{nutrient}}（{{level}}）",
+      "nutrientOrigin": "{{nutrient}}（{{level}}，{{origin}}）"
     }
   },
   "reference": {

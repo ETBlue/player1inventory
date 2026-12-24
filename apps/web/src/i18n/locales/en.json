@@ -683,6 +683,15 @@
       "all": "All",
       "packages": "Packages",
       "measurement": "Measurement"
+    },
+    "effects": {
+      "label": "Effects",
+      "choice": "{{effect}}, {{direction}}",
+      "evidenceHeading": "Evidence",
+      "evidenceAll": "Every level",
+      "evidenceReview": "Systematic review or better",
+      "evidenceAuthorised": "Authorised only",
+      "manage": "Manage effects"
     }
   },
   "filterStatus": {
@@ -1911,6 +1920,38 @@
       "review": "systematic review",
       "mixed": "mixed or weak evidence",
       "household": "added by the household"
+    },
+    "badge": {
+      "label": "{{effect}}, {{direction}}, evidence: {{level}}"
+    },
+    "levelName": {
+      "authorised": "authorised",
+      "review": "systematic review",
+      "mixed": "mixed or weak",
+      "household": "added by the household"
+    },
+    "summary": {
+      "picked_one": "{{effects}}: {{count}} item.",
+      "picked_other": "{{effects}}: {{count}} items.",
+      "strongest": "Strongest evidence:",
+      "level": "{{level}} {{count}}",
+      "bothWays_one": "Both ways: {{count}} item (see below)",
+      "bothWays_other": "Both ways: {{count}} items (see below)",
+      "loading": "Sorting the items by effect…"
+    },
+    "bothWays": {
+      "heading_one": "Both ways: {{count}} item also raises {{effect}}",
+      "heading_other": "Both ways: {{count}} items also raise {{effect}}",
+      "headingUp_one": "Both ways: {{count}} item also lowers {{effect}}",
+      "headingUp_other": "Both ways: {{count}} items also lower {{effect}}",
+      "headingMixed_one": "Both ways: {{count}} item both lowers and raises {{effect}}",
+      "headingMixed_other": "Both ways: {{count}} items both lower and raise {{effect}}",
+      "intro": "These items have a nutrient that lowers {{effect}} and a nutrient that raises it. The app does not weigh one against the other. Open a badge to see the sources, and decide for yourself.",
+      "introLevel": "Only links with evidence of {{level}} or stronger are counted, in both directions.",
+      "explain": "Lowers: {{lowering}}. Raises: {{raising}}.",
+      "explainNamed": "{{effect}}: lowers: {{lowering}}. Raises: {{raising}}.",
+      "nutrient": "{{nutrient}} ({{level}})",
+      "nutrientOrigin": "{{nutrient}} ({{level}}, {{origin}})"
     }
   },
   "reference": {

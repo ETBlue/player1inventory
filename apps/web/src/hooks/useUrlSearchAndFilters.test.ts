@@ -358,6 +358,65 @@ describe('useUrlSearchAndFilters', () => {
     expect(mockHistoryReplace).toHaveBeenCalledWith('/')
   })
 
+  it('reads the Effects axis from f_effects, f_evidence and f_strongest', () => {
+    mockRouterState.location.search =
+      '?f_effects=b%3Ainflammation%3Alowers&f_evidence=review&f_strongest=mixed&f_type-1=tag-a'
+    const { result } = renderHook(() => useUrlSearchAndFilters())
+    expect(result.current.effectPicks).toEqual([
+      { effectRef: 'b:inflammation', direction: 'lowers' },
+    ])
+    expect(result.current.minEvidence).toBe('review')
+    expect(result.current.strongestLevel).toBe('mixed')
+    // The Effects params are not tag types
+    expect(result.current.filterState).toEqual({ 'type-1': ['tag-a'] })
+  })
+
+  it('toggleEffectPick adds a pick and lets the level button go', () => {
+    mockRouterState.location.search = '?f_strongest=mixed'
+    const { result } = renderHook(() => useUrlSearchAndFilters())
+    act(() => {
+      result.current.toggleEffectPick({
+        effectRef: 'b:sleep',
+        direction: 'raises',
+      })
+    })
+    const url = callArgs(mockHistoryReplace.mock, 0)[0]
+    expect(decodeURIComponent(url)).toContain('f_effects=b:sleep:raises')
+    expect(url).not.toContain('f_strongest')
+  })
+
+  it('toggleEffectPick on the last pick removes the evidence choice too', () => {
+    mockRouterState.location.search =
+      '?f_effects=b%3Asleep%3Araises&f_evidence=authorised'
+    const { result } = renderHook(() => useUrlSearchAndFilters())
+    act(() => {
+      result.current.toggleEffectPick({
+        effectRef: 'b:sleep',
+        direction: 'raises',
+      })
+    })
+    expect(mockHistoryReplace).toHaveBeenCalledWith('/')
+  })
+
+  it('setFilterState keeps the Effects params', () => {
+    mockRouterState.location.search = '?f_effects=b%3Asleep%3Araises'
+    const { result } = renderHook(() => useUrlSearchAndFilters())
+    act(() => {
+      result.current.setFilterState({})
+    })
+    expect(callArgs(mockHistoryReplace.mock, 0)[0]).toContain('f_effects=')
+  })
+
+  it('clearAllFilters removes the Effects params', () => {
+    mockRouterState.location.search =
+      '?f_effects=b%3Asleep%3Araises&f_evidence=review&f_strongest=review'
+    const { result } = renderHook(() => useUrlSearchAndFilters())
+    act(() => {
+      result.current.clearAllFilters()
+    })
+    expect(mockHistoryReplace).toHaveBeenCalledWith('/')
+  })
+
   it('setSearch does NOT write to sessionStorage', () => {
     // Given no URL params
     const { result } = renderHook(() => useUrlSearchAndFilters())

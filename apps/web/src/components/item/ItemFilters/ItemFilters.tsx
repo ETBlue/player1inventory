@@ -2,17 +2,26 @@
 
 import { Link } from '@tanstack/react-router'
 import { Pencil } from 'lucide-react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConsumableFilterDropdown } from '@/components/item/ConsumableFilterDropdown'
 import { TrackingUnitFilterDropdown } from '@/components/item/TrackingUnitFilterDropdown'
 import { RecipeFilterDropdown } from '@/components/recipe/RecipeFilterDropdown'
+import { EffectFilterDropdown } from '@/components/reference/EffectFilterDropdown'
 import { TagTypeDropdown } from '@/components/tag/TagTypeDropdown'
 import { Button } from '@/components/ui/button'
 import { VendorFilterDropdown } from '@/components/vendor/VendorFilterDropdown'
-import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useEffects, useNutrients } from '@/hooks/useNutrients'
 import { useTags, useTagsWithDepth, useTagTypes } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { sortRowsByName } from '@/lib/catalogNameRows'
+import {
+  type EffectAxisPick,
+  type EffectChoice,
+  effectChoicesOf,
+  type MinEvidenceChoice,
+} from '@/lib/effectFilter'
 import { type ConsumableFilter, calculateTagCount } from '@/lib/filterUtils'
 import type { TrackingUnitFilter } from '@/lib/trackingUnitFilter'
 import { cn } from '@/lib/utils'
@@ -93,6 +102,17 @@ interface ItemFiltersRenderProps {
     value: TrackingUnitFilter
     onChange: (value: TrackingUnitFilter) => void
   }
+  // The Effects axis (catalog templates plan PR N5), after Recipes. Left out
+  // with the Consumable filter, for the same reason; not shown when no link
+  // reaches any effect.
+  effects?: {
+    choices: EffectChoice[]
+    selected: EffectAxisPick[]
+    minEvidence: MinEvidenceChoice | undefined
+    onToggle: (pick: EffectAxisPick) => void
+    onEvidenceChange: (level: MinEvidenceChoice | undefined) => void
+    onClear: () => void
+  }
 }
 
 function ItemFiltersRenderer({
@@ -116,6 +136,7 @@ function ItemFiltersRenderer({
   clearRecipeIds,
   consumable,
   trackingUnit,
+  effects,
 }: ItemFiltersRenderProps) {
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -128,12 +149,16 @@ function ItemFiltersRenderer({
 
   const showVendors = !hideVendorFilter && vendors.length > 0
   const showRecipes = !hideRecipeFilter && recipes.length > 0
+  // A pick stays removable even when its last link went away
+  const showEffects =
+    !!effects && (effects.choices.length > 0 || effects.selected.length > 0)
 
   // Don't render if nothing to show
   if (
     tagTypesWithTags.length === 0 &&
     !showVendors &&
     !showRecipes &&
+    !showEffects &&
     !consumable &&
     !trackingUnit
   )
@@ -199,6 +224,17 @@ function ItemFiltersRenderer({
           onClear={clearRecipeIds}
           items={items}
           showManageLink
+        />
+      )}
+
+      {showEffects && effects && (
+        <EffectFilterDropdown
+          choices={effects.choices}
+          selected={effects.selected}
+          minEvidence={effects.minEvidence}
+          onToggle={effects.onToggle}
+          onEvidenceChange={effects.onEvidenceChange}
+          onClear={effects.onClear}
         />
       )}
 
@@ -269,7 +305,19 @@ function ItemFiltersDb({
     setConsumableFilter,
     trackingUnitFilter,
     setTrackingUnitFilter,
+    effectPicks,
+    minEvidence,
+    toggleEffectPick,
+    setMinEvidence,
+    clearEffectPicks,
   } = useUrlSearchAndFilters()
+  const displayName = useDisplayName()
+  const { data: nutrients } = useNutrients()
+  const { data: effectRows } = useEffects()
+  const effectChoices = useMemo(
+    () => effectChoicesOf(nutrients ?? [], effectRows ?? [], displayName),
+    [nutrients, effectRows, displayName],
+  )
 
   return (
     <ItemFiltersRenderer
@@ -295,6 +343,14 @@ function ItemFiltersDb({
       trackingUnit={{
         value: trackingUnitFilter,
         onChange: setTrackingUnitFilter,
+      }}
+      effects={{
+        choices: effectChoices,
+        selected: effectPicks,
+        minEvidence,
+        onToggle: toggleEffectPick,
+        onEvidenceChange: setMinEvidence,
+        onClear: clearEffectPicks,
       }}
     />
   )
