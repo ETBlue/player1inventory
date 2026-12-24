@@ -9,6 +9,7 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
+import { EffectBothWaysHeader } from '@/components/reference/EffectBothWaysSection'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
@@ -17,6 +18,7 @@ import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useItems, useTagTypes } from '@/hooks'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemTickDraft } from '@/hooks/useItemTickDraft'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -232,8 +234,12 @@ function TagItemsTab() {
   )
 
   // Converge at sort
+  // The Effects axis is the last step of Branch B: the main list, and the
+  // "Both ways" rows at the end, under their heading (design 10.11.2)
+  const effect = useEffectFilter()
+  const effectSplit = effect.split(recipeFiltered)
   const sortedItems = sortItems(
-    search.trim() ? searchedItems : recipeFiltered, // trim guards whitespace-only input
+    search.trim() ? searchedItems : effectSplit.main, // trim guards whitespace-only input
     allQuantities ?? new Map(),
     allExpiryDates ?? new Map(),
     allPurchaseDates ?? new Map(),
@@ -241,6 +247,17 @@ function TagItemsTab() {
     sortDirection,
     language,
   )
+  const bothWaysItems = search.trim()
+    ? []
+    : sortItems(
+        effectSplit.bothWays,
+        allQuantities ?? new Map(),
+        allExpiryDates ?? new Map(),
+        allPurchaseDates ?? new Map(),
+        sortBy,
+        sortDirection,
+        language,
+      )
   // Two-bucket ordering: assigned before unassigned, each keeping the sort
   // order. The buckets follow the SAVED list, not the draft, so a row does
   // not jump to the other group under the finger (design section 3). There is deliberately no active/inactive split — "inactive" is
@@ -251,7 +268,7 @@ function TagItemsTab() {
   const savedSet = new Set(saved)
   const assignedItems = sortedItems.filter((item) => savedSet.has(item.id))
   const unassignedItems = sortedItems.filter((item) => !savedSet.has(item.id))
-  const filteredItems = [...assignedItems, ...unassignedItems]
+  const filteredItems = [...assignedItems, ...unassignedItems, ...bothWaysItems]
   const shownIds = filteredItems.map((item) => item.id)
 
   // Select all shown: tri-state over the rows on screen
@@ -332,8 +349,12 @@ function TagItemsTab() {
         {[
           { key: 'assigned', items: assignedItems },
           { key: 'unassigned', items: unassignedItems },
+          { key: 'bothWays', items: bothWaysItems },
         ].map(({ key, items }) => (
           <Fragment key={key}>
+            {key === 'bothWays' && (
+              <EffectBothWaysHeader count={items.length} />
+            )}
             {key === 'unassigned' &&
               assignedItems.length > 0 &&
               unassignedItems.length > 0 && (
@@ -377,6 +398,7 @@ function TagItemsTab() {
                       activeTagIds={activeTagIds}
                       activeVendorIds={selectedVendorIds}
                       activeRecipeIds={selectedRecipeIds}
+                      effect={effect.entryOf(item.id)}
                       isChecked={draft.isTicked(item.id)}
                       onCheckboxToggle={() => draft.press(item.id)}
                       disabled={saving || !draft.canPress(item.id)}
@@ -392,7 +414,8 @@ function TagItemsTab() {
             selectedVendorIds.length > 0 ||
             selectedRecipeIds.length > 0 ||
             consumableFilter !== 'all' ||
-            trackingUnitFilter.kind !== 'all') &&
+            trackingUnitFilter.kind !== 'all' ||
+            effect.active) &&
           !search.trim() && (
             <p className="text-sm text-foreground-muted py-4 px-1">
               {t('settings.tags.items.emptyFiltered')}

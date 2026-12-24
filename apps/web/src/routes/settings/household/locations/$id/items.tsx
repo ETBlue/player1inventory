@@ -14,6 +14,7 @@ import {
   sortRemoveRows,
 } from '@/components/location/RemoveLocationItemsDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
+import { EffectBothWaysHeader } from '@/components/reference/EffectBothWaysSection'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
@@ -26,6 +27,7 @@ import {
   useDisplayName,
   useUnitName,
 } from '@/hooks/useDisplayName'
+import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemTickDraft } from '@/hooks/useItemTickDraft'
 import {
@@ -269,8 +271,12 @@ function LocationItemsList({ locationId }: { locationId: string }) {
     ),
     trackingUnitFilter,
   )
+  // The Effects axis is the last step of Branch B: the main list, and the
+  // "Both ways" rows at the end, under their heading (design 10.11.2)
+  const effect = useEffectFilter()
+  const effectSplit = effect.split(filtered)
   const sortedItems = sortItems(
-    search.trim() ? searchedItems : filtered,
+    search.trim() ? searchedItems : effectSplit.main,
     allQuantities ?? new Map(),
     allExpiryDates ?? new Map(),
     allPurchaseDates ?? new Map(),
@@ -278,12 +284,23 @@ function LocationItemsList({ locationId }: { locationId: string }) {
     sortDirection,
     language,
   )
+  const bothWaysItems = search.trim()
+    ? []
+    : sortItems(
+        effectSplit.bothWays,
+        allQuantities ?? new Map(),
+        allExpiryDates ?? new Map(),
+        allPurchaseDates ?? new Map(),
+        sortBy,
+        sortDirection,
+        language,
+      )
   // Groups follow the SAVED list, not the draft, so a row does not jump to
   // the other group under the finger (design section 3, *Row order*)
   const savedSet = new Set(saved)
   const stockedItems = sortedItems.filter((item) => savedSet.has(item.id))
   const otherItems = sortedItems.filter((item) => !savedSet.has(item.id))
-  const shownIds = sortedItems.map((item) => item.id)
+  const shownIds = [...sortedItems, ...bothWaysItems].map((item) => item.id)
 
   // Select all shown: tri-state over the rows the person may change
   const pressable = shownIds.filter(draft.canPress)
@@ -402,8 +419,10 @@ function LocationItemsList({ locationId }: { locationId: string }) {
         {[
           { key: 'stocked', rows: stockedItems },
           { key: 'other', rows: otherItems },
+          { key: 'bothWays', rows: bothWaysItems },
         ].map(({ key, rows }) => (
           <Fragment key={key}>
+            {key === 'bothWays' && <EffectBothWaysHeader count={rows.length} />}
             {key === 'other' &&
               stockedItems.length > 0 &&
               otherItems.length > 0 && (
@@ -437,6 +456,7 @@ function LocationItemsList({ locationId }: { locationId: string }) {
                     activeTagIds={activeTagIds}
                     activeVendorIds={selectedVendorIds}
                     activeRecipeIds={selectedRecipeIds}
+                    effect={effect.entryOf(item.id)}
                     isChecked={draft.isTicked(item.id)}
                     onCheckboxToggle={() => draft.press(item.id)}
                     disabled={saving || !draft.canPress(item.id)}
@@ -446,11 +466,14 @@ function LocationItemsList({ locationId }: { locationId: string }) {
             </div>
           </Fragment>
         ))}
-        {sortedItems.length === 0 && items.length > 0 && !search.trim() && (
-          <p className="text-sm text-foreground-muted py-4 px-1">
-            {t('settings.locations.items.emptyFiltered')}
-          </p>
-        )}
+        {sortedItems.length === 0 &&
+          bothWaysItems.length === 0 &&
+          items.length > 0 &&
+          !search.trim() && (
+            <p className="text-sm text-foreground-muted py-4 px-1">
+              {t('settings.locations.items.emptyFiltered')}
+            </p>
+          )}
         {sortedItems.length === 0 && search.trim() && (
           <SearchNoMatch
             query={search}

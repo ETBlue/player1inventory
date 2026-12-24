@@ -9,6 +9,7 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
+import { EffectBothWaysHeader } from '@/components/reference/EffectBothWaysSection'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
@@ -17,6 +18,7 @@ import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useItems, useTags, useTagTypes } from '@/hooks'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemTickDraft } from '@/hooks/useItemTickDraft'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -240,7 +242,22 @@ function RecipeItemsTab() {
     trackingUnitFilter,
   )
 
-  const displayItems = search.trim() ? searchedItems : recipeFiltered // trim guards whitespace-only input
+  // The Effects axis is the last step of Branch B: the main list, and the
+  // "Both ways" rows at the end, under their heading (design 10.11.2)
+  const effect = useEffectFilter()
+  const effectSplit = effect.split(recipeFiltered)
+  const displayItems = search.trim() ? searchedItems : effectSplit.main // trim guards whitespace-only input
+  const bothWaysItems = search.trim()
+    ? []
+    : sortItems(
+        effectSplit.bothWays,
+        allQuantities ?? new Map(),
+        allExpiryDates ?? new Map(),
+        allPurchaseDates ?? new Map(),
+        sortBy,
+        sortDirection,
+        language,
+      )
 
   // Assigned-first sort. The groups follow the SAVED list, not the draft, so
   // a row does not jump to the other group under the finger (design
@@ -274,7 +291,11 @@ function RecipeItemsTab() {
   // item↔recipe relation. Worse, useItems() joins the ACTIVE location, so an
   // item stocked only elsewhere arrives zeroed and a bare isInactive() would
   // sink it (the stockId trap in lib/quantityUtils.ts).
-  const filteredItems = [...sortedAssigned, ...sortedUnassigned]
+  const filteredItems = [
+    ...sortedAssigned,
+    ...sortedUnassigned,
+    ...bothWaysItems,
+  ]
   const shownIds = recipeLoading ? [] : filteredItems.map((item) => item.id)
 
   // Select all shown: tri-state over the rows on screen. A row that may not
@@ -408,8 +429,12 @@ function RecipeItemsTab() {
           [
             { key: 'assigned', items: sortedAssigned },
             { key: 'unassigned', items: sortedUnassigned },
+            { key: 'bothWays', items: bothWaysItems },
           ].map(({ key, items }) => (
             <Fragment key={key}>
+              {key === 'bothWays' && (
+                <EffectBothWaysHeader count={items.length} />
+              )}
               {key === 'unassigned' &&
                 sortedAssigned.length > 0 &&
                 sortedUnassigned.length > 0 && (
@@ -461,6 +486,7 @@ function RecipeItemsTab() {
                         activeTagIds={activeTagIds}
                         activeVendorIds={selectedVendorIds}
                         activeRecipeIds={selectedRecipeIds}
+                        effect={effect.entryOf(item.id)}
                         isChecked={ticked}
                         onCheckboxToggle={() => draft.press(item.id)}
                         {...(ticked
@@ -494,7 +520,8 @@ function RecipeItemsTab() {
             selectedVendorIds.length > 0 ||
             selectedRecipeIds.length > 0 ||
             consumableFilter !== 'all' ||
-            trackingUnitFilter.kind !== 'all') &&
+            trackingUnitFilter.kind !== 'all' ||
+            effect.active) &&
           !search.trim() && (
             <p className="text-sm text-foreground-muted py-4 px-1">
               {t('settings.tags.items.emptyFiltered')}
