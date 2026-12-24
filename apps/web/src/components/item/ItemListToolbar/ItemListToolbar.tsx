@@ -163,7 +163,12 @@ export function ItemListToolbar({
   )
   // The Effects axis is the last step: the other axes filter first (design
   // 10.11.1). "Showing N" counts the main list and the "Both ways" section.
-  const effectSplit = effect.split(otherFiltered)
+  // A page with no filters (`hideFiltersToggle`: the shelf, vendor and
+  // recipe views) does not sort by effect, even with `f_effects` in its URL.
+  const effectOn = effect.active && !hideFiltersToggle
+  const effectSplit = effectOn
+    ? effect.split(otherFiltered)
+    : { main: otherFiltered, bothWays: [] }
   const filteredCount = effectSplit.main.length + effectSplit.bothWays.length
   const totalCount = items.length
 
@@ -347,7 +352,7 @@ export function ItemListToolbar({
       )}
 
       {/* Row 3b: the effect filter's count line and the caution line */}
-      {effect.active && (
+      {effectOn && (
         <EffectFilterSummary
           picks={effect.picks}
           levelCounts={effect.levelCounts(otherFiltered)}

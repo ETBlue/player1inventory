@@ -23,6 +23,20 @@ export function EffectBothWaysSection({
   count: number
   children: ReactNode
 }) {
+  if (count === 0) return null
+  return (
+    <section aria-labelledby={BOTH_WAYS_HEADING_ID} data-both-ways-section>
+      <EffectBothWaysHeader count={count} />
+      <div className="space-y-px">{children}</div>
+    </section>
+  )
+}
+
+/**
+ * The heading and the intro of the "Both ways" section alone, for a list
+ * that renders its rows in its own buckets (the Settings Items tabs).
+ */
+export function EffectBothWaysHeader({ count }: { count: number }) {
   const { t } = useTranslation()
   const language = useAppLanguage()
   const displayName = useDisplayName()
@@ -49,28 +63,28 @@ export function EffectBothWaysSection({
         : 'effects.bothWays.heading'
 
   return (
-    <section aria-labelledby={BOTH_WAYS_HEADING_ID} data-both-ways-section>
-      <div className="bg-background-surface px-3 py-2 space-y-1">
-        <h2
-          id={BOTH_WAYS_HEADING_ID}
-          tabIndex={-1}
-          className="text-sm font-medium text-foreground focus-visible:outline-2"
-        >
-          {t(headingKey, { count, effect })}
-        </h2>
-        <p className="text-sm text-foreground-muted">
-          {t('effects.bothWays.intro', { effect })}
-          {minEvidence && (
-            <>
-              {' '}
-              {t('effects.bothWays.introLevel', {
-                level: t(`effects.evidence.${minEvidence}`),
-              })}
-            </>
-          )}
-        </p>
-      </div>
-      <div className="space-y-px">{children}</div>
-    </section>
+    <div
+      className="bg-background-surface px-3 py-2 space-y-1"
+      data-both-ways-header
+    >
+      <h2
+        id={BOTH_WAYS_HEADING_ID}
+        tabIndex={-1}
+        className="text-sm font-medium text-foreground focus-visible:outline-2"
+      >
+        {t(headingKey, { count, effect })}
+      </h2>
+      <p className="text-sm text-foreground-muted">
+        {t('effects.bothWays.intro', { effect })}
+        {minEvidence && (
+          <>
+            {' '}
+            {t('effects.bothWays.introLevel', {
+              level: t(`effects.evidence.${minEvidence}`),
+            })}
+          </>
+        )}
+      </p>
+    </div>
   )
 }
