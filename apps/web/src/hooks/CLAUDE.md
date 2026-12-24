@@ -266,7 +266,7 @@ Reference:
 | `useAppNavigation` | `goBack()` with a fallback |
 | `useNavigationTracker` | records page visits; used once, in `__root.tsx` |
 | `useIsDesktop`, `useMediaQuery` (`useIsDesktop.ts`) | only when the width changes what renders; use `lg:` classes for style |
-| `useUrlSearchAndFilters` | search and filters in the URL. `vendor`, `recipe`, `consumable` and `unit` are reserved `f_` keys |
+| `useUrlSearchAndFilters` | search and filters in the URL. `vendor`, `recipe`, `consumable`, `unit`, `effects`, `evidence` and `strongest` are reserved `f_` keys |
 | `useSortFilter` | sort field and direction, saved per page |
 | `useScrollRestoration`, `useListScrollRestoration` (`useScrollRestoration.ts`) | keeps the scroll position of an inner container |
 | `useVendorItemCounts`, `useRecipeItemCounts` | global item counts as a map |
@@ -336,6 +336,7 @@ Reference:
 | `useTemplateHousehold`, `useTemplateStockTarget`, `useRunTemplatePlan` (`useAddFromTemplate.ts`) | Add from template: the lists to match, where to stock, the writer |
 | `useOnboardingSetup` | the onboarding write; the same writer |
 | `useNutrients`, `useEffects`, `useItemNutrients`, `useAllItemNutrients`, `useItemsByEffect` (`useNutrients.ts`) | nutrient and effect reads |
+| `useEffectFilter` | the effect filter of an item list: `split` is the last step of Branch B, `entryOf` feeds `ItemCard`'s `effect`. Not active while a search is typed |
 | `useReferenceOverride`, `useOwnReferenceWrites`, `useSetItemNutrients`, `useReplaceItemNutrients`, `useConvertTags` (`useNutrients.ts`) | nutrient and effect writes. `useConvertTags` also changes tags and items |
 
 `useVendors`, `useRecipes`, `useTags` and `useTagTypes` (`useVendors.ts`, `useRecipes.ts`,

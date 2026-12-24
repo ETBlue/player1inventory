@@ -64,8 +64,8 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | H | N3a Settings › Nutrients and Effects (task N3.1 and its part of N3.4) | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 (built: about 1,460 code lines without comments) | ✅ deployed (#664) in release #671 (merge `a1851fc8c`, 2026-12-18), see *As built (PR N3a)* |
 | H | N3b item nutrients from the template (owner change 2026-12-17: tasks N3.2 and N3.3 as changed, the rest of N3.4) | `feature/templates-n3b-item-nutrients` | after N3a merged | N3a | ~1000 | ✅ deployed (#666) in release #671 (merge `a1851fc8c`, 2026-12-18), see *As built (PR N3b)* |
 | H | ~~N3c the N3a gaps: link writes on the nutrient and effect pages (household version, Hide, Add link), the Items tab of a nutrient, the item count on the list~~ | — | — | — | — | ❌ dropped 2026-12-17 (owner: nutrients are a side feature, more for AI agents than for people; nobody manages them by hand) |
-| H | N4 the tag conversion step | `feature/templates-n4-conversion` | after N2 | N2 | ~700 | 🟡 PR open 2026-12-24 (web only, no server change), see *As built (PR N4)* |
-| H | N5 the effect filter, "Both ways", evidence counts | `feature/templates-n5-effect-filter` | after N2 | N2 | ~900 | 🔲 |
+| H | N4 the tag conversion step | `feature/templates-n4-conversion` | after N2 | N2 | ~700 | ✅ merged 2026-12-24 (#706, web only, no server change), see *As built (PR N4)* |
+| H | N5 the effect filter, "Both ways", evidence counts | `feature/templates-n5-effect-filter` | after N2 | N2 | ~900 | 🟡 PR open 2026-12-24 (web only, no server change), see *As built (PR N5)* |
 | later | L4 raise `MIN_CLIENT_API_LEVEL`, drop the `wikidataUrl` column | `feature/templates-l4-drop-wikidata-column` | after F, when the level log shows no level 1 | F deployed + log | ~200 | 🔲 |
 | later | AI item creation; the API-key route | own designs (design section 11) | – | – | – | 🔲 |
 
@@ -1405,23 +1405,37 @@ Design 10.8.
 
 Design 10.11, 10.12.
 
-- [ ] **N5.1 The axis.** `ItemFilters` gets "Effects" after Recipes; URL param `effects`;
+- [x] **N5.1 The axis.** `ItemFilters` gets "Effects" after Recipes; URL param `effects`;
   `minEvidence` choice; OR within the axis, AND with the others. Tests in `ItemFilters`
   and the filter pipeline (`routes/CLAUDE.md`, *filter pipeline*).
-- [ ] **N5.2 Both ways.** Flat lists: the "Both ways" section with heading and intro; grouped
+- [x] **N5.2 Both ways.** Flat lists: the "Both ways" section with heading and intro; grouped
   lists: the label strip, the end of the group and the group line; the "Lowers: … Raises: …"
   line with `Intl.ListFormat`; both badges with words. Tests: a card test reads both sides;
   the section heading is a heading. Mutation: put a "both ways" item in the main list → red.
-- [ ] **N5.3 Evidence coverage.** The badge word, the popover, the line under the filter with
+- [x] **N5.3 Evidence coverage.** The badge word, the popover, the line under the filter with
   the "Both ways" link that moves focus. Mutation: count the strongest level as the weakest →
   red.
-- [ ] **N5.4** The caution line; the design guide page *Patterns › Effects*.
+- [x] **N5.4** The caution line; the design guide page *Patterns › Effects*.
 - E2E: new `e2e/tests/effect-filter.spec.ts` (local, cloud: "Inflammatory markers ↓", a "both
   ways" item in its section with the line, "authorised only" moves it),
   `e2e/tests/shelves.spec.ts`, `e2e/tests/vendors-group.spec.ts`,
   `e2e/tests/recipes-group.spec.ts` (grouped views), `e2e/tests/shopping.spec.ts`,
   `e2e/tests/a11y.spec.ts` (local).
 - Gate: full.
+
+### As built (PR N5)
+
+| Plan or design said | Built |
+|---|---|
+| a server change for N5 | none: `itemsByEffect` and `useItemsByEffect` existed since N1b and N2. N5 is web only; `CLIENT_API_LEVEL` stays |
+| URL param `effects` (design 10.11) | `f_effects`, plus `f_evidence` (the `minEvidence` of every pick) and `f_strongest` (the level button). Filters live as `f_…` keys, so **Clear filter** removes them too |
+| `minEvidence` per pick | one choice for the whole axis, in the Effects menu. The design's menu (10.11.3) has one choice too |
+| grouped lists: the label strip, the end of the group, the group line (N5.2, design 10.11.2) | **not built**: no list in this app shows the items of several groups at once. A group view (`/?groupBy=…`) shows group cards only, and the shelf, vendor and recipe views have no filter row, except the unsorted shelf. So every list with the filter is flat and gets the section. The `effects.bothWays.label` and `groupLine` keys were not added |
+| the ↑ badge in the warning colour (design 10.11.2) | the badge against the pick is the filled `neutral` badge, with its direction in words. axe measured the `warning-inverse` badge at 4.47:1 and the filled `warning` at 3.23:1, at 12 px in light mode (WCAG AA needs 4.5:1) |
+| E2E: "authorised only moves it" | no built-in link to inflammatory markers is `authorised` (`reference.test.ts`), so "authorised only" hides every item. The E2E uses **Systematic review or better**: the household's own histamine link no longer counts, and the cheese moves from Both ways to the main list |
+| E2E: `shelves.spec.ts`, `vendors-group.spec.ts`, `recipes-group.spec.ts` "(grouped views)" | run as regression only: those views have no filter row. The new spec covers the pantry and the cart page (local, cloud); the Settings Items tabs and the unsorted shelf are covered by unit tests |
+| the menu counts each choice (design guide *List toolbars*, every filter) | no count per choice: a count needs one more `itemsByEffect` request per choice |
+| a choice per effect | only the effect and direction pairs that a shown link reaches (`effectChoicesOf`): the 10 built-in effects give 10 choices today (each has links in one direction only), not 20 |
 
 ## PR L4 — contract (later)
 

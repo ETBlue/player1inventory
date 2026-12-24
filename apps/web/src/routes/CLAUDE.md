@@ -180,6 +180,9 @@ sortItems(search.trim() ? searchedItems : filteredItems, ..., language)
 ```
 
 - A new filter goes in Branch B, and in the "Showing N of M" count of `ItemListToolbar`.
+- The Effects axis is the LAST step of Branch B: `useEffectFilter().split(filteredItems)` gives
+  the main list and the "Both ways" list (sorted apart, shown last). Pass
+  `effect={effect.entryOf(item.id)}` to `ItemCard`.
 - `search.trim()` decides the branch. Use the same test to pick the empty message.
 - The cart page starts both branches from `vendorScopedItems` and has no vendor filter.
 - `sortItems` gives equal items one fixed order (shown name, then id). Keep it: without it a

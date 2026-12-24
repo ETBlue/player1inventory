@@ -184,3 +184,21 @@
   `lib/tagConversion.test.ts`, `template.convert.test.tsx` (run twice; cancel at the
   preview), the three story tests, and the E2E in `nutrients.spec.ts` and
   `settings/tags.spec.ts` (local, cloud) and `a11y.spec.ts`.
+- **The effect filter** (plan PR N5, design 10.11 and 10.11.3; added 2026-12-24). An
+  **Effects** menu after Recipes in every item list with a filter row
+  (`components/reference/EffectFilterDropdown`), its picks in the URL (`f_effects`,
+  `f_evidence`, `f_strongest`). `useEffectFilter` asks the existing `useItemsByEffect` (the
+  server's `itemsByEffect` in cloud, the same `effectGroupsOf` on Dexie in local) and its
+  `split` is the LAST step of Branch B, so **no server change**. The pantry, the unsorted
+  shelf and the cart page show the "Both ways" items in `EffectBothWaysSection` at the end;
+  the Settings Items tabs render them as a third bucket under `EffectBothWaysHeader`. A card
+  gets `ItemEffectBadges` (`ItemCard`'s `effect` prop): a badge per effect and direction with
+  its strongest level, a popover with each nutrient, level, origin and sources, and on a Both
+  ways card the "Lowers: … Raises: …" line. `ItemListToolbar` counts both lists and shows
+  `EffectFilterSummary` (the count per strongest level as toggle buttons, the Both ways link
+  that moves focus, the caution line). The rules are pure functions in `lib/effectFilter.ts`.
+  What people see: design guide `patterns/nutrients-and-effects.mdx`, *The effect filter*;
+  differences from the plan: the plan's *As built (PR N5)*. Tests: `lib/effectFilter.test.ts`,
+  `components/pantry/effectFilter.test.tsx`,
+  `routes/settings/household/itemsTabEffectFilter.test.tsx`, the four story tests, and the E2E
+  in `effect-filter.spec.ts` (local, cloud) and `a11y.spec.ts`.
