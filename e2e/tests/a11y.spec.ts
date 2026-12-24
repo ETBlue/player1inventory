@@ -603,6 +603,97 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
+// The effect filter (catalog templates plan PR N5, design 10.11): the
+// pantry filtered by "Inflammatory markers ↓", with the count line, the
+// caution line, the badges and the "Both ways" section; then the Effects
+// menu alone and an open badge popover alone. Phone width, light and dark.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can filter the pantry by an effect without accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    await page.addInitScript((dark) => {
+      localStorage.setItem('e2e-skip-onboarding', 'true')
+      localStorage.setItem('i18n-language', 'en')
+      if (dark) localStorage.setItem('theme-preference', 'dark')
+    }, theme === 'dark')
+    await page.setViewportSize({ width: 390, height: 844 })
+    // Given a salmon (lowers) and an aged cheese (lowers, and raises by the
+    // household's own histamine link)
+    await seedLocalFixture(page, {
+      locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+      vendors: [],
+      tagTypes: [],
+      tags: [],
+      items: [
+        { id: 'item-salmon', name: 'Salmon' },
+        { id: 'item-aged-cheese', name: 'Aged Cheese' },
+      ],
+      stocks: [
+        { itemId: 'item-salmon', location: 'HOME' },
+        { itemId: 'item-aged-cheese', location: 'HOME' },
+      ],
+      shelves: [],
+      recipes: [],
+    })
+    await seedRows(page, 'itemNutrients', [
+      {
+        id: 'n1',
+        itemId: 'item-salmon',
+        nutrientRef: 'b:epa-dha',
+        level: 'contains',
+        links: [],
+      },
+      {
+        id: 'n2',
+        itemId: 'item-aged-cheese',
+        nutrientRef: 'b:carotenoids',
+        level: 'contains',
+        links: [],
+      },
+      {
+        id: 'n3',
+        itemId: 'item-aged-cheese',
+        nutrientRef: 'b:histamine',
+        level: 'contains',
+        links: [],
+      },
+    ])
+    await seedRows(page, 'nutrientEffects', [
+      {
+        id: 'own-link',
+        nutrientRef: 'b:histamine',
+        effectRef: 'b:inflammation',
+        direction: 'raises',
+        links: [],
+        updatedAt: new Date(),
+      },
+    ])
+
+    // When the pantry opens with the filter row and the pick
+    await page.goto('/?filters=1&f_effects=b%3Ainflammation%3Alowers')
+    await expect(
+      page.getByRole('heading', { level: 2, name: /^Both ways:/ }),
+    ).toBeVisible()
+
+    // Then the page, the open menu and the open popover have no violations
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    await page.getByRole('button', { name: /^Effects/ }).click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await checkA11y(page, '[role="menu"]', AXE_OPTIONS)
+    await page.keyboard.press('Escape')
+
+    await page
+      .getByRole('button', {
+        name: 'Inflammatory markers, raises, evidence: added by the household',
+      })
+      .click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await checkA11y(page, '[role="dialog"]', AXE_OPTIONS)
+  })
+}
+
 // The tag conversion of Add from template (catalog templates plan PR N4,
 // design 10.8): the section, the step with its row dropdowns, and the
 // preview, at phone width, light and dark.
