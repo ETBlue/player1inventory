@@ -1,12 +1,12 @@
 ---
 title: Nutrients and Effects
-description: The origin marks, household versions, item nutrients from the template, the Nutrients section of an item, and the caution line.
+description: The origin marks, household versions, item nutrients from the template, the Nutrients section of an item, the effect filter, and the caution line.
 ---
 
 Nutrients and effects are built into the app, with cited sources. A household can
 replace a built-in value with its **household version**, and can add its **own**
 rows. Design: `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`,
-sections 10.2, 10.3.5, 10.9, 10.10 and 10.12.
+sections 10.2, 10.3.5, 10.9 to 10.12.
 
 ## Origin marks
 
@@ -65,7 +65,7 @@ and shows the source name or the host under its address.
 ## The caution line
 
 Shown under the Effects list, on the effect and nutrient link tabs, above the derived effects
-in the Nutrients section of an item, and later under an active effect filter (key
+in the Nutrients section of an item, and under an active effect filter (key
 `effects.caution`):
 
 > Effects are what the linked sources report. Study results may not apply to you.
@@ -134,3 +134,57 @@ nothing.
    links.
 
 Everything in the section is read only, for every role.
+
+## The effect filter
+
+Every item list with a filter row (Pantry, the unsorted shelf, a cart, the Settings Items
+tabs) has an **Effects** filter after Recipes (design 10.11, plan PR N5). It shows what the
+linked sources report, in both directions. **It never says an item is good or bad.**
+
+**The menu.** One choice per effect and direction that a link reaches, for example
+"Inflammatory markers ↓". The arrow is never the only signal: a screen reader hears
+"Inflammatory markers, lowers". Under the choices, **Evidence**: **Every level** (the
+default), **Systematic review or better**, **Authorised only**. The level counts for every
+pick and for both directions. The menu shows no count per choice, unlike the other filters:
+a count would need one more request per choice.
+
+**Three groups.** Each pick sorts the items that the other filters left:
+
+| The item has, for the picked effect | Where it shows |
+|---|---|
+| a link in the picked direction, none in the other | the main list |
+| links in both directions | the **Both ways** section, at the end of the list |
+| no link in the picked direction | hidden |
+
+- An item with no nutrients is never shown by an effect pick.
+- Several picks are OR, as for tags: an item is in the main list when one pick puts it there.
+- A stricter evidence level can move an item. A household link (no reviewed source) does
+  not count under **Systematic review or better**, so an item whose only raising link is a
+  household link moves from Both ways to the main list.
+
+**The Both ways section.** A real heading, so a screen reader can jump to it: "Both ways: 2
+items also raise inflammatory markers" ("… also lower …" under an ↑ pick). The intro says
+the app does not weigh one side against the other, and names the evidence level when it is
+not every level. Each card in it says which nutrients lower and which raise, with their
+levels, strongest first: "Lowers: Carotenoids (systematic review). Raises: Histamine (added
+by the household, Own)."
+
+**The badges.** With a pick active, each card shows a badge per effect and direction, with
+the strongest level as a word: "Inflammatory markers ↓ · systematic review". A Both ways card
+shows both badges; the one against the pick is filled, and says its direction in words.
+It does not use the warning colour: the warning badge colours are under the WCAG AA
+contrast at badge size in light mode. A badge opens a popover: each nutrient behind it, its level, **Household version** or
+**Own** when it is one, and its sources.
+
+**The count line**, under the filter status: "Inflammatory markers ↓: 12 items. Strongest
+evidence: authorised 0, systematic review 4, mixed or weak 7, added by the household 1.
+Both ways: 3 items (see below)."
+
+- Each level count is a toggle button. It narrows the main list to that level; the Both ways
+  section stays, so it is never filtered away without a trace.
+- "Both ways: 3 items (see below)" moves the focus to the section heading.
+- The caution line follows it.
+
+A page without a filter row (a shelf, vendor or recipe view) does not sort by effect. In this
+app no list shows the items of several groups at once, so the "label strip" of a grouped list
+(design 10.11.2) is not used: a group view shows group cards only.

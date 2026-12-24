@@ -172,8 +172,9 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
 | Consumable | All, Consumable, Not consumable | one (radio items) | the choice: "Not consumable" |
 | Unit | All, Packages, then a **Measurement** group with one choice per unit in use (g, ml, kg…) | one (radio items) | "Unit: g", "Unit: Packages" |
 | Vendors, Recipes, each tag type | the rows of that list | many (checkbox items) | the name, with a count |
+| Effects (after Recipes) | each effect and direction a link reaches, then **Evidence** | many (checkbox items), the evidence one (radio items) | the name, with a count. Rules: [Nutrients and Effects › The effect filter](/patterns/nutrients-and-effects/#the-effect-filter) |
 
-- Every choice shows how many items it keeps, in brackets.
+- Every choice shows how many items it keeps, in brackets. The Effects menu does not (see its page).
 - The Unit filter lists only the measurement units that the list's items use, by their name in the app language. Two units with the same shown name add their other names in brackets: "克 (g)".
 - A choice other than All is an active filter: the button is `neutral`, "Showing x of y" shows, and **Clear filter** removes it.
 - Why the Unit filter exists: Bulk edit shows **Unpacked** only when every picked item is consumable and tracked in one unit. **Consumable** plus one unit, then **Select all shown**, gives such a selection.
