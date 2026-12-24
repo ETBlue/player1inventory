@@ -85,4 +85,12 @@ describe('list_effects', () => {
     expect(lipids?.lowers.map((l) => l.nutrientRef)).toEqual(['b:omega-3'])
     expect(lipids?.raises).toEqual([])
   })
+
+  it('gives the good direction of each effect, or null when it has none', () => {
+    const answer = shapeEffects(HOUSEHOLD, nutrientsResult(), effectsResult())
+    expect(answer.effects.map((e) => [e.ref, e.goodDirection])).toEqual([
+      ['b:inflammation', 'lowers'],
+      ['b:blood-lipids', null],
+    ])
+  })
 })

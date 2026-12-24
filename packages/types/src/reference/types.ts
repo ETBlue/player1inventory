@@ -150,6 +150,18 @@ export interface BuiltInEffect {
   rev: number
   names: LocalizedText
   description: LocalizedText
+  /**
+   * The direction that is good for health: `lowers` when less is better
+   * (inflammatory markers), `raises` when more is better (bowel regularity).
+   * Left out when the effect has no clear good direction. The effect filter
+   * colours an effect by it (owner decision 2026-12-25).
+   *
+   * Adding this field in REFERENCE_VERSION 1 did NOT bump any rev: a
+   * household version made before it has no good direction, so the built-in
+   * value reaches it, and there is nothing for the household to review. A
+   * later CHANGE of a good direction does bump the rev, like any other field.
+   */
+  goodDirection?: EffectDirection
   links: ReferenceLink[]
   retired?: Retired
 }

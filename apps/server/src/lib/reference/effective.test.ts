@@ -61,7 +61,15 @@ const BUILT_IN: BuiltInReference = {
       rev: 1,
       names: { en: 'Inflammatory markers', tw: '發炎指標' },
       description: { en: 'Markers', tw: '指標' },
+      goodDirection: 'lowers',
       links: [{ url: 'https://example.org/markers' }],
+    },
+    {
+      key: 'alertness',
+      rev: 1,
+      names: { en: 'Alertness', tw: '警覺' },
+      description: { en: 'Awake', tw: '清醒' },
+      links: [{ url: 'https://example.org/alert' }],
     },
   ],
   nutrientEffects: [
@@ -123,7 +131,7 @@ describe('effectiveReference', () => {
       hidden: false,
       retired: false,
     })
-    expect(result.effects.map((e) => e.ref)).toEqual(['b:inflammation'])
+    expect(result.effects.map((e) => e.ref)).toEqual(['b:inflammation', 'b:alertness'])
   })
 
   it('a household version replaces only the fields it holds, and keeps the built-in value beside it', () => {
@@ -245,6 +253,56 @@ describe('effectiveReference', () => {
     expect(result.effects[0]).toMatchObject({
       origin: 'household',
       names: { tw: '發炎' },
+    })
+  })
+
+  describe('the good direction of an effect', () => {
+    function effect(result: ReturnType<typeof effectiveReference>, ref: string) {
+      const row = result.effects.find((e) => e.ref === ref)
+      if (!row) throw new Error(`no effect ${ref}`)
+      return row
+    }
+
+    it('a built-in effect shows its built-in good direction, or null when it has none', () => {
+      const result = effectiveReference(BUILT_IN, [], NO_OWN)
+      expect(effect(result, 'b:inflammation').goodDirection).toBe('lowers')
+      expect(effect(result, 'b:alertness').goodDirection).toBeNull()
+    })
+
+    it('a household version with a good direction wins over the built-in one', () => {
+      const result = effectiveReference(
+        BUILT_IN,
+        [
+          { kind: 'effect', key: 'inflammation', data: { goodDirection: 'raises' }, baseRev: 1 },
+          { kind: 'effect', key: 'alertness', data: { goodDirection: 'raises' }, baseRev: 1 },
+        ],
+        NO_OWN,
+      )
+      expect(effect(result, 'b:inflammation').goodDirection).toBe('raises')
+      expect(effect(result, 'b:alertness').goodDirection).toBe('raises')
+    })
+
+    it('a household version without a good direction keeps the built-in one, and the built-in row beside it', () => {
+      const result = effectiveReference(
+        BUILT_IN,
+        [{ kind: 'effect', key: 'inflammation', data: { names: { tw: '發炎' } }, baseRev: 1 }],
+        NO_OWN,
+      )
+      const row = effect(result, 'b:inflammation')
+      expect(row.goodDirection).toBe('lowers')
+      expect(row.builtIn?.goodDirection).toBe('lowers')
+    })
+
+    it('an own effect shows its own good direction, or null when it has none', () => {
+      const result = effectiveReference(BUILT_IN, [], {
+        ...NO_OWN,
+        effects: [
+          { id: 'e1', names: { en: 'Mood' }, description: null, links: [], goodDirection: 'raises' },
+          { id: 'e2', names: { en: 'Thirst' }, description: null, links: [], goodDirection: null },
+        ],
+      })
+      expect(effect(result, 'h:e1').goodDirection).toBe('raises')
+      expect(effect(result, 'h:e2').goodDirection).toBeNull()
     })
   })
 

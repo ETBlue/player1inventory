@@ -108,7 +108,10 @@ async function importNutrientData(ctx: Context, input: NutrientDataInput, strate
     const { description } = descriptionForWrite({ description: row.description ?? null })
     return { names: json(requiredNames(row.names).names), description: description ?? null, links: json(links ?? []) }
   }
-  const effects = (input.effects ?? []).map((row) => ({ id: row.id, data: ownFields(row, 'effect') }))
+  const effects = (input.effects ?? []).map((row) => ({
+    id: row.id,
+    data: { ...ownFields(row, 'effect'), goodDirection: row.goodDirection ?? null },
+  }))
   const nutrients = (input.nutrients ?? []).map((row) => ({
     id: row.id,
     data: ownFields(row, 'nutrient'),

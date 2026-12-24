@@ -1,6 +1,7 @@
 import type { LocalizedNames } from '@p1i/types'
 import { EFFECTS, HOUSEHOLD, NUTRIENTS } from '../documents.js'
 import {
+  type EffectDirection,
   type EffectRow,
   type EffectsQueryResult,
   type LinkAnswerCommon,
@@ -46,10 +47,20 @@ export interface EffectAnswer {
   origin: ReferenceOrigin
   names: LocalizedNames
   description: TextAnswer
+  /**
+   * The direction that is good for health (owner decision 2026-12-25), in
+   * force for the household; `null` when there is none.
+   */
+  goodDirection: EffectDirection | null
   links: LinkAnswer[]
   retired: RetiredAnswer | null
   /** Set only for a household version: the value the app maker reviewed. */
-  builtIn: { names: LocalizedNames; description: TextAnswer; links: LinkAnswer[] } | null
+  builtIn: {
+    names: LocalizedNames
+    description: TextAnswer
+    goodDirection: EffectDirection | null
+    links: LinkAnswer[]
+  } | null
   builtInChangedSince: boolean
   /** The nutrients that lower this effect. */
   lowers: EffectLinkAnswer[]
@@ -78,12 +89,14 @@ function effectAnswerOf(row: EffectRow, links: readonly NutrientEffectRow[], nam
     origin: row.origin,
     names: namesMap(row.names),
     description: textOf(row.description),
+    goodDirection: row.goodDirection,
     links: linkAnswers(row.links),
     retired: retiredOf(row.retired),
     builtIn: row.builtIn
       ? {
           names: namesMap(row.builtIn.names),
           description: textOf(row.builtIn.description),
+          goodDirection: row.builtIn.goodDirection,
           links: linkAnswers(row.builtIn.links),
         }
       : null,

@@ -654,3 +654,97 @@ test('user can restore and replace nutrient data from a backup, and merge nutrie
   const after = await gql<{ nutrients: { ref: string }[] }>(NUTRIENTS)
   expect(after.nutrients.map((n) => n.ref)).not.toContain('h:e2e-nut-child')
 })
+
+// ── The good direction of an effect (owner decision 2026-12-25) ─────────────
+//
+//   | Test | What it proves on real SQL |
+//   |------|----------------------------|
+//   | 9    | the new nullable column `Effect.goodDirection` (enum `EffectDirection`) is written by `createEffect`, kept by an `updateEffect` that leaves it out, cleared by `null`, and read back through the `select` of `householdReference`; a household version keeps it in `ReferenceOverride.data`; `bulkCreateNutrientData` writes both |
+
+const GOOD_EFFECTS = `query { effects { ref goodDirection builtIn { goodDirection } } }`
+type GoodEffect = {
+  ref: string
+  goodDirection: string | null
+  builtIn: { goodDirection: string | null } | null
+}
+
+test('user can give an effect a good direction, and a backup restores it', async ({
+  request,
+}) => {
+  const gql = makeGql(request)
+  const read = async (ref: string) =>
+    (await gql<{ effects: GoodEffect[] }>(GOOD_EFFECTS)).effects.find(
+      (e) => e.ref === ref,
+    )
+
+  // Given the built-in good direction of inflammatory markers
+  expect(await read('b:inflammation')).toEqual({
+    ref: 'b:inflammation',
+    goodDirection: 'lowers',
+    builtIn: null,
+  })
+
+  // When the user creates an own effect with a good direction
+  const { createEffect } = await gql<{ createEffect: { ref: string } }>(
+    `mutation ($input: EffectInput!) { createEffect(input: $input) { ref } }`,
+    {
+      input: {
+        names: [{ lang: 'en', value: 'Mood' }],
+        goodDirection: 'raises',
+      },
+    },
+  )
+  const id = createEffect.ref.slice(2)
+  expect((await read(createEffect.ref))?.goodDirection).toBe('raises')
+
+  // Then an update that leaves it out keeps it, and null removes it
+  const UPDATE = `mutation ($id: ID!, $input: EffectInput!) { updateEffect(id: $id, input: $input) { goodDirection } }`
+  expect(
+    await gql(UPDATE, { id, input: { description: 'How we feel' } }),
+  ).toEqual({ updateEffect: { goodDirection: 'raises' } })
+  expect(await gql(UPDATE, { id, input: { goodDirection: null } })).toEqual({
+    updateEffect: { goodDirection: null },
+  })
+
+  // When the user turns the good direction of a built-in effect
+  await gql(SET_OVERRIDE, {
+    input: { kind: 'effect', key: 'tiredness', goodDirection: 'raises' },
+  })
+  // Then the household value wins, with the built-in value beside it
+  expect(await read('b:tiredness')).toEqual({
+    ref: 'b:tiredness',
+    goodDirection: 'raises',
+    builtIn: { goodDirection: 'lowers' },
+  })
+
+  // When a backup with both kinds of rows is restored
+  await gql(
+    `mutation ($input: NutrientDataInput!) { bulkCreateNutrientData(input: $input) { effects referenceOverrides } }`,
+    {
+      input: {
+        referenceOverrides: [
+          {
+            id: 'e2e-ov-sleep',
+            kind: 'effect',
+            key: 'sleep',
+            goodDirection: 'lowers',
+          },
+        ],
+        effects: [
+          {
+            id: 'e2e-eff-thirst',
+            names: [{ lang: 'en', value: 'Thirst' }],
+            goodDirection: 'lowers',
+          },
+        ],
+      },
+    },
+  )
+  // Then both read back
+  expect((await read('h:e2e-eff-thirst'))?.goodDirection).toBe('lowers')
+  expect(await read('b:sleep')).toEqual({
+    ref: 'b:sleep',
+    goodDirection: 'lowers',
+    builtIn: { goodDirection: 'raises' },
+  })
+})

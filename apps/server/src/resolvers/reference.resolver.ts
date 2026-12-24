@@ -372,7 +372,13 @@ export const referenceResolvers: Pick<Resolvers, 'Mutation'> = {
         ...linksForWrite({ links: input.links }, { entity: 'effect' }),
       }
       const created = await prisma.effect.create({
-        data: { householdId, ...data, names: json(data.names), links: json(data.links) },
+        data: {
+          householdId,
+          ...data,
+          names: json(data.names),
+          links: json(data.links),
+          goodDirection: input.goodDirection ?? null,
+        },
         select: { id: true },
       })
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
@@ -395,6 +401,8 @@ export const referenceResolvers: Pick<Resolvers, 'Mutation'> = {
           ...data,
           ...(data.names ? { names: json(data.names) } : {}),
           ...(data.links ? { links: json(data.links) } : {}),
+          // Left out: kept. `null`: removed.
+          ...(input.goodDirection !== undefined ? { goodDirection: input.goodDirection } : {}),
         },
       })
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)

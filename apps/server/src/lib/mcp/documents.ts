@@ -152,10 +152,10 @@ export const NUTRIENTS = parse(`query McpNutrients {
 /** Every effect, merged the same way. */
 export const EFFECTS = parse(`query McpEffects {
   effects {
-    ref origin ${NAMES} description { ${TEXT} }
+    ref origin ${NAMES} description { ${TEXT} } goodDirection
     links { ${LINK} }
     ${RETIRED}
-    builtIn { rev ${NAMES} description { ${TEXT} } links { ${LINK} } }
+    builtIn { rev ${NAMES} description { ${TEXT} } goodDirection links { ${LINK} } }
     builtInChangedSince
   }
 }`)

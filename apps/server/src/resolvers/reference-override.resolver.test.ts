@@ -164,6 +164,33 @@ describe('setReferenceOverride', () => {
     expect(answer.builtInChangedSince).toBe(true)
   })
 
+  it('user can choose a good direction for a built-in effect: it wins over the built-in one, which stays beside it', async () => {
+    // Given a manager who turns the good direction of inflammatory markers
+    const GD_SET = `mutation S($input: ReferenceOverrideInput!) {
+      setReferenceOverride(input: $input) { effect { ref origin goodDirection builtIn { goodDirection } } }
+    }`
+    const res = await run(GD_SET, { input: { kind: 'effect', key: 'inflammation', goodDirection: 'raises' } })
+    expect(res.errors).toBeUndefined()
+
+    // Then the version stores only the good direction
+    expect(versions('hh_1')[0]).toMatchObject({ kind: 'effect', key: 'inflammation', data: { goodDirection: 'raises' } })
+
+    // And every read gives the household value, with the built-in value beside it
+    const read = await run(`query { effects { ref goodDirection builtIn { goodDirection } } }`)
+    const effects = (read.data as { effects: { ref: string; goodDirection: string | null }[] }).effects
+    expect(effects.find((e) => e.ref === 'b:inflammation')).toEqual({
+      ref: 'b:inflammation',
+      goodDirection: 'raises',
+      builtIn: { goodDirection: 'lowers' },
+    })
+    // And an effect with no version gives the built-in value
+    expect(effects.find((e) => e.ref === 'b:bowel-regularity')).toEqual({
+      ref: 'b:bowel-regularity',
+      goodDirection: 'raises',
+      builtIn: null,
+    })
+  })
+
   it('user can hide a built-in link for the household', async () => {
     const res = await run(SET, { input: { kind: 'nutrientEffect', key: 'caffeine>sleep', hidden: true } })
     expect(res.errors).toBeUndefined()

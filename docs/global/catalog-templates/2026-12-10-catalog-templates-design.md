@@ -1489,6 +1489,29 @@ would mean the same as `raises` on a well-named effect.
 | `food-intolerance` | Food intolerance reactions | 食物不耐反應 | Non-allergic reactions after eating, such as headache, flushing or diarrhoea |
 | `lactose-digestion` | Lactose digestion | 乳糖消化 | Digesting the milk sugar in dairy products |
 
+**The good direction (owner decision 2026-12-25, added for plan PR N5).** The effect filter
+colours an effect as healthy or unhealthy and groups the effects by colour. So each effect has
+a `goodDirection`: the direction that is good for health, `lowers` or `raises`, or none.
+
+| Key | Good direction | Why (the effect's description and the wording of its sources) |
+|---|---|---|
+| `inflammation` | lowers | a lower marker level is what the reviews report as the wanted change |
+| `bowel-regularity` | raises | "contributes to normal bowel function" (EU 432/2012) |
+| `blood-lipids` | lowers | "maintenance of normal blood cholesterol levels"; every built-in link lowers it |
+| `oxidative-stress` | lowers | "protection of cells from oxidative stress" |
+| `bones` | raises | "maintenance of normal bones" |
+| `tiredness` | lowers | "reduction of tiredness and fatigue" |
+| `alertness` | raises | "helps to increase alertness" (EU 2016/1411) |
+| `sleep` | raises | longer and deeper sleep |
+| `food-intolerance` | lowers | fewer reactions |
+| `lactose-digestion` | raises | "improves lactose digestion" |
+
+Every built-in effect has a clear good direction, but the field stays optional: an own
+effect may have none, and a later built-in effect may have none. A household chooses it for
+its own effects (`Effect.goodDirection`, migration `20261225000000_add_effect_good_direction`)
+and may replace it in a household version of a built-in effect (`ReferenceOverride.data`).
+Adding the field bumped no `rev` (as built: `2026-12-14-links-nutrients-effects-as-built.md`).
+
 **The name (Q18, third round).** The owner asked whether an official professional name
 exists for "Inflammation markers" against "Inflammation". Research on 2026-12-10:
 

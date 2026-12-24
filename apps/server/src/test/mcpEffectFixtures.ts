@@ -139,11 +139,16 @@ export function nutrientsResult(): NutrientsQueryResult {
 }
 
 export function effectsResult(): EffectsQueryResult {
-  const effect = (ref: string, names: { lang: string; value: string }[]) => ({
+  const effect = (
+    ref: string,
+    names: { lang: string; value: string }[],
+    goodDirection: 'lowers' | 'raises' | null = null,
+  ) => ({
     ref,
     origin: 'builtIn' as const,
     names,
     description: [],
+    goodDirection,
     links: [],
     retired: null,
     builtIn: null,
@@ -151,7 +156,7 @@ export function effectsResult(): EffectsQueryResult {
   })
   return {
     effects: [
-      effect('b:inflammation', [en('Inflammatory markers'), tw('發炎指標')]),
+      effect('b:inflammation', [en('Inflammatory markers'), tw('發炎指標')], 'lowers'),
       effect('b:blood-lipids', [en('Blood lipids'), tw('血脂')]),
     ],
   }

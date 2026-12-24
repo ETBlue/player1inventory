@@ -2,6 +2,13 @@
 // else (`reference.test.ts`). When a row's content changes, bump its rev in
 // the data and write the new pin here, in the same PR. Never change a hash
 // without a rev bump.
+//
+// One exception so far: the 10 effect hashes changed WITHOUT a rev bump when
+// `goodDirection` was added (owner decision 2026-12-25). A rev bump shows "The
+// built-in value changed" on every household version of the row, but a
+// version made before the field has no good direction, so the built-in value
+// already reaches it: there is nothing to review. A new field that a version
+// cannot have set yet may do this; a change of an existing value may not.
 export const REFERENCE_PINS: Record<string, { rev: number; hash: string }> = {
   'nutrients:fatty-acids': { rev: 1, hash: '4383ba9d7202c924' },
   'nutrients:omega-3': { rev: 1, hash: '2631f9231b2e4088' },
@@ -38,16 +45,16 @@ export const REFERENCE_PINS: Record<string, { rev: number; hash: string }> = {
   'nutrients:tyramine': { rev: 1, hash: 'e03b4509696ea7ce' },
   'nutrients:live-cultures': { rev: 1, hash: 'f4566e62d9a486b8' },
   'nutrients:caffeine': { rev: 1, hash: 'ef48e19a375bc312' },
-  'effects:inflammation': { rev: 1, hash: '8e2a365867d7c750' },
-  'effects:bowel-regularity': { rev: 1, hash: '0280bf01fe557c88' },
-  'effects:blood-lipids': { rev: 1, hash: '98067efdc1fb24f7' },
-  'effects:oxidative-stress': { rev: 1, hash: 'f692f32aa75acd69' },
-  'effects:bones': { rev: 1, hash: 'd416cdd43eac023a' },
-  'effects:tiredness': { rev: 1, hash: 'e17bb340f7cf379d' },
-  'effects:alertness': { rev: 1, hash: '4b835f1ca773a9f8' },
-  'effects:sleep': { rev: 1, hash: 'a1c8b0206d211ef0' },
-  'effects:food-intolerance': { rev: 1, hash: '9b356ea581d842cf' },
-  'effects:lactose-digestion': { rev: 1, hash: '7275c5f6cf34833c' },
+  'effects:inflammation': { rev: 1, hash: '421de0da2075e28c' },
+  'effects:bowel-regularity': { rev: 1, hash: '02a09a9d2b24b1b2' },
+  'effects:blood-lipids': { rev: 1, hash: '47abdbfa948632ad' },
+  'effects:oxidative-stress': { rev: 1, hash: '5feaf37bf9c83dd9' },
+  'effects:bones': { rev: 1, hash: '135d69ba5a156ea8' },
+  'effects:tiredness': { rev: 1, hash: 'ef8919d3b26edb18' },
+  'effects:alertness': { rev: 1, hash: 'c09e7186c8043d61' },
+  'effects:sleep': { rev: 1, hash: '2bbe4cbea021be7a' },
+  'effects:food-intolerance': { rev: 1, hash: '71ec8302441cb356' },
+  'effects:lactose-digestion': { rev: 1, hash: 'b030cc98bf180924' },
   'nutrientEffects:epa-dha>inflammation': { rev: 1, hash: 'e6811146f6bec71c' },
   'nutrientEffects:olive-oil-polyphenols>inflammation': { rev: 1, hash: 'bfea2ff734b1b53f' },
   'nutrientEffects:catechins>inflammation': { rev: 1, hash: '9d849819a6ace5e6' },
