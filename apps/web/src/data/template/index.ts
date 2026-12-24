@@ -20,6 +20,7 @@ import { personalCareItems } from './items/personalCare'
 import { petItems } from './items/pets'
 import { produceItems } from './items/produce'
 import { seasoningItems } from './items/seasonings'
+import { stationeryToolItems } from './items/stationeryTools'
 import { supplementItems } from './items/supplements'
 import type { TemplateItem } from './types'
 
@@ -38,6 +39,7 @@ export const templateItems: TemplateItem[] = [
   ...personalCareItems,
   ...supplementItems,
   ...householdItems,
+  ...stationeryToolItems,
   ...medicineItems,
   ...babyKidsItems,
   ...petItems,

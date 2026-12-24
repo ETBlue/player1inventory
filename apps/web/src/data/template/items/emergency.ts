@@ -722,8 +722,8 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'aa-batteries',
     names: { en: 'Batteries (AA)', tw: '電池（3號）' },
-    tagKeys: ['room-temperature', 'light-and-power'],
-    shopping: 'household',
+    tagKeys: ['room-temperature', 'light-and-power', 'home-tools'],
+    shopping: 'electrical',
     packageUnit: 'pack',
     measurementUnit: 'piece-ke',
     amountPerPackage: 4,
@@ -916,7 +916,7 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'notebook',
     names: { en: 'Notebook', tw: '筆記本' },
-    tagKeys: ['room-temperature', 'documents'],
+    tagKeys: ['room-temperature', 'documents', 'stationery'],
     shopping: 'household',
     packageUnit: 'piece-ben',
     targetUnit: 'package',
@@ -929,9 +929,10 @@ export const emergencyItems: TemplateItem[] = [
     },
   },
   {
+    // Renamed from 筆 Pens (owner review of #703, round 1)
     key: 'pens',
-    names: { en: 'Pens', tw: '筆' },
-    tagKeys: ['room-temperature', 'documents'],
+    names: { en: 'Ballpoint Pens', tw: '原子筆' },
+    tagKeys: ['room-temperature', 'documents', 'stationery'],
     shopping: 'household',
     packageUnit: 'piece-zhi-stick',
     targetUnit: 'package',
@@ -1049,7 +1050,7 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'work-gloves',
     names: { en: 'Work Gloves', tw: '工作手套' },
-    tagKeys: ['room-temperature', 'tools'],
+    tagKeys: ['room-temperature', 'tools', 'home-tools'],
     shopping: 'household',
     packageUnit: 'pair-shuang',
     targetUnit: 'package',
@@ -1098,7 +1099,7 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'cloth-tape',
     names: { en: 'Cloth Tape', tw: '布膠帶' },
-    tagKeys: ['room-temperature', 'tools'],
+    tagKeys: ['room-temperature', 'tools', 'home-tools'],
     shopping: 'household',
     packageUnit: 'roll-juan',
     targetUnit: 'package',
@@ -1127,7 +1128,7 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'swiss-army-knife',
     names: { en: 'Swiss Army Knife', tw: '瑞士刀' },
-    tagKeys: ['room-temperature', 'tools'],
+    tagKeys: ['room-temperature', 'tools', 'home-tools'],
     shopping: 'outdoor',
     packageUnit: 'piece-ge',
     targetUnit: 'package',
@@ -1172,7 +1173,7 @@ export const emergencyItems: TemplateItem[] = [
   {
     key: 'rope',
     names: { en: 'Rope', tw: '繩索' },
-    tagKeys: ['room-temperature', 'tools'],
+    tagKeys: ['room-temperature', 'tools', 'home-tools'],
     shopping: 'outdoor',
     packageUnit: 'piece-tiao',
     targetUnit: 'package',

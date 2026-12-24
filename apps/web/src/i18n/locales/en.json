@@ -1595,7 +1595,10 @@
       "medicine": "Medicines",
       "otc-medicine": "Class B over-the-counter medicines",
       "special-food": "Special nutrition foods",
-      "no-store": "Not sold in stores"
+      "no-store": "Not sold in stores",
+      "stationery": "Stationery",
+      "hardware": "Home tools",
+      "electrical": "Light and power"
     },
     "nutrients": {
       "heading": "Nutrients for items you have",

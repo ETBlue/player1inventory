@@ -353,6 +353,24 @@ describe('planTemplateAdd', () => {
       ],
       'special-food': ['pharmacy', 'drugstore'],
       'no-store': [],
+      stationery: [
+        'bookstore',
+        'supermarket',
+        'hypermarket',
+        'home-goods',
+        'drugstore',
+        'warehouse',
+      ],
+      hardware: ['hardware', 'home-goods', 'hypermarket'],
+      electrical: [
+        'supermarket',
+        'hypermarket',
+        'home-goods',
+        'drugstore',
+        'pharmacy',
+        'warehouse',
+        'hardware',
+      ],
     })
   })
 
