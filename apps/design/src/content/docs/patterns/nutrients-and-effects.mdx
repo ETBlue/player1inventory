@@ -138,17 +138,28 @@ Everything in the section is read only, for every role.
 ## The effect filter
 
 Every item list with a filter row (Pantry, the unsorted shelf, a cart, the Settings Items
-tabs) has an **Effects** filter after Recipes (design 10.11, plan PR N5). It shows what the
-linked sources report, in both directions. **It never says an item is good or bad.**
+tabs) has an **Effects** filter after Recipes (design 10.11, plan PR N5, owner review of PR
+#707). It shows what the linked sources report, in both directions.
 
 **The menu.** One choice per effect and direction that a link reaches, for example
-"Inflammatory markers ↓". The arrow is never the only signal: a screen reader hears
-"Inflammatory markers, lowers". Under the choices, **Evidence**: **Every level** (the
-default), **Systematic review or better**, **Authorised only**. The level counts for every
-pick and for both directions. The menu shows no count per choice, unlike the other filters:
-a count would need one more request per choice.
+"Inflammatory markers ↓", with the number of items it shows in brackets, like the other
+filters. The arrow is never the only signal: a screen reader hears "Inflammatory markers,
+lowers, 2 items". The choices are in three colour groups:
 
-**Three groups.** Each pick sorts the items that the other filters left:
+| Group | Choices | Colour |
+|---|---|---|
+| **Healthy direction** | the direction is the effect's good direction | the `ok` badge colours |
+| **Unhealthy direction** | the other direction of such an effect | the `error` badge colours |
+| **Other** | the effect has no good direction | the neutral outline badge |
+
+- The card badge has the same colour as its menu choice.
+- A group heading shows only when there is more than one group.
+- A household chooses the good direction of its own effects (owner decision, 2026-12-25).
+
+Under the choices, **Evidence**: **Every level** (the default), **Systematic review or
+better**, **Authorised only**. The level counts for every pick and for both directions.
+
+**Three groups of items.** Each pick sorts the items that the other filters left:
 
 | The item has, for the picked effect | Where it shows |
 |---|---|
@@ -161,29 +172,45 @@ a count would need one more request per choice.
 - A stricter evidence level can move an item. A household link (no reviewed source) does
   not count under **Systematic review or better**, so an item whose only raising link is a
   household link moves from Both ways to the main list.
+- On a Settings Items tab the Both ways rows keep their ticked state, and use the same order
+  as the main list: ticked rows first, then a divider, then the others.
 
-**The Both ways section.** A real heading, so a screen reader can jump to it: "Both ways: 2
-items also raise inflammatory markers" ("… also lower …" under an ↑ pick). The intro says
-the app does not weigh one side against the other, and names the evidence level when it is
-not every level. Each card in it says which nutrients lower and which raise, with their
-levels, strongest first: "Lowers: Carotenoids (systematic review). Raises: Histamine (added
-by the household, Own)."
+**Evidence icons.** A level is an icon, never a word on the badge. Each icon has an
+accessible name ("evidence: systematic review"), and the info bubble of the count line has
+the legend.
 
-**The badges.** With a pick active, each card shows a badge per effect and direction, with
-the strongest level as a word: "Inflammatory markers ↓ · systematic review". A Both ways card
-shows both badges; the one against the pick is filled, and says its direction in words.
-It does not use the warning colour: the warning badge colours are under the WCAG AA
-contrast at badge size in light mode. A badge opens a popover: each nutrient behind it, its level, **Household version** or
-**Own** when it is one, and its sources.
+| Level | Icon (lucide) |
+|---|---|
+| authorised claim | `ShieldCheck` |
+| systematic review | `BookCheck` |
+| mixed or weak evidence | `Scale` |
+| added by the household | `House` |
+
+**The badges.** With a pick active, each card shows a badge per effect and direction: the
+name, the arrow and the icon of the strongest level. A Both ways card shows both badges; the
+one against the pick has the warning colour, whatever its group (owner answer on PR #707;
+the warning badge colours are under the WCAG AA contrast at badge size in light mode, and the
+owner fixes the tokens later). A badge opens a popover: each nutrient behind it, its level
+in words, **Household version** or **Own** when it is one, and its sources.
 
 **The count line**, under the filter status: "Inflammatory markers ↓: 12 items. Strongest
-evidence: authorised 0, systematic review 4, mixed or weak 7, added by the household 1.
-Both ways: 3 items (see below)."
+evidence: [icon] 0 [icon] 4 [icon] 7 [icon] 1. Both ways: 3 items (see below)."
 
-- Each level count is a toggle button. It narrows the main list to that level; the Both ways
-  section stays, so it is never filtered away without a trace.
+- Each level count is a toggle button, named in words ("Strongest evidence systematic
+  review: 4 items"). It narrows the main list to that level; the Both ways section stays, so
+  it is never filtered away without a trace.
 - "Both ways: 3 items (see below)" moves the focus to the section heading.
-- The caution line follows it.
+- The caution line follows it, always visible (design 10.12).
+
+**Info bubbles.** A text that explains, and is not a count or a heading, sits in an info
+bubble: an info icon that opens a small bubble (`InfoBubble`). It opens on a mouse hover and
+on a tap, a click, Enter or Space: a phone has no hover. Escape or a click outside closes it.
+
+| Bubble | Text |
+|---|---|
+| next to the count line | what the numbers count, and the icon legend |
+| next to the Both ways heading | the app does not weigh one side against the other; the evidence level when it is not every level |
+| on a Both ways card | which nutrients lower and which raise, with their levels, strongest first: "Lowers: Carotenoids (systematic review). Raises: Histamine (added by the household, Own)." |
 
 A page without a filter row (a shelf, vendor or recipe view) does not sort by effect. In this
 app no list shows the items of several groups at once, so the "label strip" of a grouped list
