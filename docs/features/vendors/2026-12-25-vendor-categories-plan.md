@@ -45,7 +45,7 @@ Models for the server work: the [vendor links plan](../../global/catalog-templat
 | VC-W web | VC2 web data: types, hooks, backups, the Info tab picker, the template keys | `feature/vendor-categories-vc2-web-data` | after T4 MERGED and release VC-S ACTIVE on Railway | VC1a, VC1b deployed; T4 merged | ~800 | 🔲 |
 | VC-W web | VC3 grouped vendor lists, the design guide page | `feature/vendor-categories-vc3-grouped-lists` | after VC2 merged | VC2 | ~900 | 🔲 |
 | VC-W web | VC4 review: template proposals, AI suggestions, the review page, the local Dexie table | `feature/vendor-categories-vc4-review` | after VC3 merged (VC3 not needed for the code; one feature PR at a time) | VC2 | ~1000 | 🔲 |
-| any web release | VC5 more categories on template stores (data only, owner review; open question Q2) | `feature/vendor-categories-vc5-template-data` | after VC2 merged | VC2 | data only | 🔲 (only if the owner says yes to Q2) |
+| any web release | VC5 more categories on template stores (data only, owner review; owner decision D2) | `feature/vendor-categories-vc5-template-data` | after VC2 merged | VC2 | data only | 🔲 (owner said yes, D2) |
 
 Sizes count changed lines of code, not tests, stories, docs or generated files. A PR that
 grows past its target is split at a task boundary, and the PR says so.
@@ -55,7 +55,7 @@ grows past its target is split at a task boundary, and the PR says so.
 | Order | Release | Content | Needs |
 |---|---|---|---|
 | 1 | VC-S | VC1a, VC1b, and whatever else is on `develop` | The release PR into `main` runs the full gate and `pnpm gate:e2e:all` (root `CLAUDE.md`). After the merge, check that Railway started a deploy of that commit and that it is ACTIVE |
-| 2 | VC-W | VC2, VC3, VC4 (and VC5 if the owner says yes to Q2) | VC-S ACTIVE on Railway. A web bundle that selects `categories` or `vendorCategorySuggestions` fails GraphQL validation on an older server |
+| 2 | VC-W | VC2, VC3, VC4 together (owner decision D3), and VC5 when its review is done | VC-S ACTIVE on Railway. A web bundle that selects `categories` or `vendorCategorySuggestions` fails GraphQL validation on an older server |
 
 **Order rules:**
 
@@ -94,14 +94,14 @@ grows past its target is split at a task boundary, and the PR says so.
 | Category keys | 26 keys, `bookstore` added on 2026-12-24 | the same; the design was updated in PR #703 | uses the 26 keys of design section 3 |
 | `StoreKind` | 9 keys | **15 keys**: the 9, plus `sports-outdoor`, `pet`, `baby`, `pharmacy`, `hardware`, `bookstore`. All 15 are in the list with the same spelling | VC2 replaces `StoreKind` with the `@p1i/types` type |
 | PR #693 watch item | "may add a sports and outdoor kind; its key must be `sports-outdoor`" | landed as `sports-outdoor` (#693, merged) | nothing to rename |
-| Template stores | not counted | **59 stores**, each with exactly one `kind` | VC2 gives each store `categories: [<its kind>]`; more categories only through VC5 (Q2) |
+| Template stores | not counted | **59 stores**, each with exactly one `kind` | VC2 gives each store `categories: [<its kind>]`; more categories only through VC5 (D2) |
 | "Pick your stores" | matches when ANY category matches | `SHOPPING_STORE_KINDS` and `vendor.kind` in `apps/web/src/lib/addFromTemplate.ts` | VC2 changes the match to `categories.some(...)` |
 | Places: New Item dialog vendor pills | listed as a place | **the New Item dialog has no vendor field** ("Add Item has no vendor field (D1)") | dropped from the list of places |
 | Places: Add Shelf dialog vendor pills | listed as a pill list | the Add Shelf dialog uses **`VendorFilterDropdown`** (a menu) | grouped through the shared menu (VC3) |
 | Places: the location Items tab | not listed (built after the design, #690) | uses `ItemFilters` → `VendorFilterDropdown` | grouped through the shared menu, no extra work |
 | Places: Shopping vendor list | "Shopping › vendor list" | `routes/shopping/index.tsx`, one `VendorCartCard` per vendor | grouped with heading rows (VC3) |
 | Settings top-bar vendor switcher | a menu | `EntitySwitcher` is a popover **with a search box** | groups while the search box is empty; a flat list while searching (P1) |
-| Who sees the review pages | "a household member sees no review page, like the other review lists" | **a member sees Missing names and Suggested links read only**, with `ReadOnlyNote` (vendor links plan, *As built (V2b)*) | open question Q1 |
+| Who sees the review pages | "a household member sees no review page, like the other review lists" | **a member sees Missing names and Suggested links read only**, with `ReadOnlyNote` (vendor links plan, *As built (V2b)*) | owner decision D1: read only |
 | Suggested links page | – | cloud only; local mode moves to `/settings/household` | the new review page is in BOTH modes (design 4.3: local has template proposals) |
 | Vendor writes and the activity log | "if the vendor writes record activity" | `createVendor`, `updateVendor`, `deleteVendor` record no activity | only an accept records an entry (`VENDOR_CATEGORIES_ADDED`) |
 | Import counts | "counts the dropped keys on the import card" | the bulk import mutations answer rows, not a summary (as found in PR L1) | the WEB counts the dropped keys before it sends, like links (`lib/linkBackup.ts`) |
@@ -386,7 +386,7 @@ reads as an empty list. The Dexie version comes in VC4.
 - [ ] **VC2.6 The template.** `apps/web/src/data/template/types.ts`: delete `StoreKind`;
   `TemplateVendor.kind` becomes `categories: readonly VendorCategory[]` (one or more).
   `vendors.ts`: each of the 59 stores gets `categories: ['<its kind>']` (mechanical, no new
-  category; see Q2). `addFromTemplate.ts`: `SHOPPING_STORE_KINDS` is typed with
+  category; the extra categories come in VC5, D2). `addFromTemplate.ts`: `SHOPPING_STORE_KINDS` is typed with
   `VendorCategory`, and "Pick your stores" matches a store when ANY of its categories
   matches. Add from template, onboarding and the template pick in `NewVendorDialog` copy the
   store's categories to a NEW vendor (local path and the cloud bulk input). A matched
@@ -515,7 +515,7 @@ mode has template proposals only).
   vendor), like the Suggested links page. New component
   `components/vendor/VendorCategorySuggestionLine` with stories and a story test.
   Mutations: Accept saves at once instead of adding to the draft → red; a member sees
-  Accept → red (or the Q1 answer).
+  Accept → red (D1: a member sees the lines read only).
 - [ ] **VC4.5 The review page.** `routes/settings/household/vendor-categories.tsx`: grouped
   by vendor; Waiting and Rejected (`components/shared/FilterGroup`); Accept, Reject,
   "Accept all shown" (one `addVendorCategories` call per 500 entries), Restore, Delete
@@ -523,7 +523,7 @@ mode has template proposals only).
   `vendor` search parameter shows one vendor, with "Show all stores". `HOUSEHOLD_SETTINGS_PAGES`
   (`lib/householdSettingsPages.ts`) gets the page and a count component
   `components/settings/VendorCategorySuggestionsCount` (like `LinkSuggestionsCount`), also
-  on the phone `/settings` card. A member: per Q1. Stories, a story test, and a route test
+  on the phone `/settings` card. A member sees the page read only, with `ReadOnlyNote` (D1). Stories, a story test, and a route test
   per mode.
   Mutations: Accept calls reject → red; Delete forever offered on a template row → red;
   the count counts rejected rows → red.
@@ -554,7 +554,7 @@ mode has template proposals only).
 - Before and after screenshots at 390 px (the Info tab, the new page, the sidebar).
 - Gate: focused (`pnpm gate`).
 
-## PR VC5 — more categories on template stores (only if Q2 is yes)
+## PR VC5 — more categories on template stores (owner decision D2)
 
 Data only, in `apps/web/src/data/template/vendors.ts`, for the owner's review, like the T1b
 batches. A batch doc in `docs/features/vendors/` lists each store, the categories it gets
@@ -597,7 +597,7 @@ store (the batch doc shows the count before and after).
 |---|---|---|
 | 4.2 places: "New Item dialog, vendor pills" | the New Item dialog has no vendor field | dropped |
 | 4.2 places: "Add Shelf dialog, vendor pills" | it uses `VendorFilterDropdown` (a menu) | grouped through the menu |
-| 4.3 "a household member sees no review page, like the other review lists" | the other review pages show to a member read only | Q1 |
+| 4.3 "a household member sees no review page, like the other review lists" | the other review pages show to a member read only | owner decision D1: read only |
 | 5.1 "counts the dropped keys on the import card" (server import) | the server import answers rows, so it cannot count | the web counts (VC2.3) |
 | 6.3 skip reasons | no reason for "a pending suggestion exists already". A link suggestion replaces the old one; a category has no title, so there is nothing to replace | new skip `ALREADY_SUGGESTED` |
 | 6.3 "the tool description lists the 26 keys with their EN labels" | the EN labels live in the web locales, which the server cannot read | short English hints in the tool file, with a test that each key has one |
@@ -606,10 +606,12 @@ store (the batch doc shows the count before and after).
 | 8 one server PR | about 1500 lines | split into VC1a and VC1b |
 | 5.4 `requireOwnRowOrUnclaimed` "only if a new model becomes importable" | no bulk import is needed: the restore uses the reject mutation, as M2b did | not added |
 
-## Questions for the owner (new with this plan)
+## Owner decisions (ETBlue, 2026-12-25, review of PR #712)
 
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| Q1 | Who sees the Suggested categories page and the Info tab lines? The design says a member sees nothing. But today a member sees Missing names and Suggested links read only | A: as the design says, a member sees nothing; B: like today's review pages, a member sees them read only, with `ReadOnlyNote` | **B.** The design's reason was "like the other review lists", and those show to a member read only. B keeps all review pages the same |
-| Q2 | The 59 template stores have one kind each. Should some get a second category (for example 誠品 also `department-store`, 家樂福 also `online`)? | A: one category each, as today; B: a separate data PR (VC5) with proposed extra categories for your review, like the T1b batches | **B**, after VC2. VC2 copies each store's one kind, so it needs no review. A second category can link more template items to a store through "Pick your stores", so you should see the list |
-| Q3 | Release VC2, VC3 and VC4 together, or ship VC2 and VC3 first? | A: one web release with all three; B: VC2 and VC3 first, VC4 in a later release | **A.** With A, people get the picker, the grouped lists and the way to fill old vendors at the same time. With B, old vendors sit in "Uncategorized" until VC4 ships |
+The owner took the recommendation for each of the three plan questions. No question is open.
+
+| # | Question | Decision |
+|---|---|---|
+| D1 | Who sees the Suggested categories page and the Info tab lines? The design said a member sees nothing, but today a member sees Missing names and Suggested links read only | **A member sees them read only**, with `ReadOnlyNote`, like the other review pages. A manager or owner can act on them |
+| D2 | Should some of the 59 template stores get a second category? | **Yes, in a separate data PR (VC5)** for the owner's review, like the T1b batches. VC2 only copies each store's one kind |
+| D3 | Release VC2, VC3 and VC4 together, or VC2 and VC3 first? | **One web release (VC-W) with VC2, VC3 and VC4**, so people get the picker, the grouped lists and the way to fill old vendors at the same time |
