@@ -54,6 +54,9 @@ rules here. Paths are under `apps/design/src/content/docs/`.
 - The stock box is off by default here, and writes only at the location it names.
 - Item nutrients are written only from the template, as a whole: with a picked item, or by
   "Add nutrients" (`lib/templateNutrients.ts`). Never a nutrient editor.
+- An emergency pack (design guide `patterns/emergency-packs.mdx`) creates its location FIRST
+  and keeps the id (`onLocationCreated`), so Add again after a failure makes no second
+  location. Targets come only from `packStockTarget` (`lib/emergencyPack.ts`).
 
 ### The Members page
 

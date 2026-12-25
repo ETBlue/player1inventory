@@ -136,7 +136,7 @@ in `lib/addFromTemplate.ts` (`planTemplateAdd`, `runTemplatePlanLocal`,
 (`catalog`, `undefined` while one loads) and `read()` (local: Dexie read again; cloud: the
 loaded lists). `useTemplateStockTarget()` gives `waiting` (the cloud list loads, or the
 active id is still the `'local'` sentinel), `none` (no location, or not `participant` or
-above there) or `ready` with the location id and name. `useRunTemplatePlan()` (answers the new items' ids by template key since PR N3b, and then gives each new item its template nutrients in one `replaceItemNutrients`; a failure there is a toast, not a failed Add) runs the
+above there) or `ready` with the location id and name. `useRunTemplatePlan()` (answers the new items' ids by template key since PR N3b, and then gives each new item its template nutrients in one `replaceItemNutrients`; a failure there is a toast, not a failed Add; since PR T4 a third argument, `onLocationCreated(id)`, is called as soon as an emergency pack's new location exists, also when a later step fails) runs the
 writer of the mode, then reads again: every active Apollo query in cloud (also after a
 failure, so a second run matches the rows already sent), every TanStack query in local.
 Used by the Settings page and `useOnboardingSetup`. Tests `useAddFromTemplate.test.tsx`,

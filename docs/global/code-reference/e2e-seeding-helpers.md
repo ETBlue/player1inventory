@@ -182,6 +182,10 @@ run that wrote Dexie again would find no item on the server. The same PR added
 `catalog-templates.spec.ts` (local, cloud): the first real-SQL run of the imports with
 client-made ids from the web, and of `updateVendor` giving an existing store the template
 links.
+Since catalog templates plan PR T4 it also runs a go bag pack: the `createLocation` mutation
+from the web, then `bulkCreateItemStocks` at the new location's server id, read back with
+`readLocations` and `readStocksForItem` (water target 1200 mL at the new location only).
+`a11y.spec.ts` scans the pack settings, the pack box and the pack preview, light and dark.
 
 The `local` project is 40 spec files: 74 files under `e2e/tests/` minus the 34 in its
 `testIgnore` (measured 2026-12-14). It was 23 on 2026-11-20: 41 files under `e2e/tests/` minus the 18 in its
