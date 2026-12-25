@@ -259,3 +259,20 @@ input UpdateLocationInput {
   notCheckedDays: Int
   warnLowStock: Boolean
 }
+
+# One location's OWN warning counts (sub-locations plan PR S2, design 4.7):
+# how many stocked items count for each switch that is on. A switch that is
+# off counts 0. A sub-location's counts are NOT added to its parent: the web
+# adds them by the person's view choice.
+type LocationWarning {
+  locationId: ID!
+  expiring: Int!
+  notChecked: Int!
+  low: Int!
+}
+
+extend type Query {
+  # One row per location of the caller's household where the caller holds a
+  # role (sub-locations get their top's role).
+  locationWarnings: [LocationWarning!]!
+}

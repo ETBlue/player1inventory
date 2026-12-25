@@ -26,6 +26,7 @@ import {
   requireMoveAllowed,
   treeRefusal,
 } from '../lib/locationTree.js'
+import { locationWarningsOf } from '../lib/locationWarnings.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import {
@@ -402,6 +403,9 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
     // household's location, and a member with no role there.
     //
     // No lock: it is a read.
+    // Sub-locations plan PR S2, task S2.6 (lib/locationWarnings.ts).
+    locationWarnings: (_, __, ctx) => locationWarningsOf(ctx),
+
     locationPeople: async (_, { locationId }, ctx) => {
       const householdId = await requireHousehold(ctx)
       await requireLocationInHousehold(ctx, locationId, householdId)

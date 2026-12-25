@@ -37,6 +37,8 @@
 //     supplies none, while the bulk import mutations must preserve the
 //     payload's original ids.
 //   - `createMany`, row by row through the same insert as `create`.
+//   - `groupBy` of ONE shape: the newest `occurredAt` per (item, location),
+//     for `locationWarnings` (sub-locations plan PR S2). Others throw.
 //   - `findUnique` and `upsert` by id, which is how the bulk import mutations
 //     decide between skipping, inserting and replacing a row. `upsert` keeps
 //     `create` and `update` separate, so a resolver that wrongly carried
@@ -212,6 +214,41 @@ export function createInventoryLogFake() {
   }
 
   const client = {
+    // The newest `occurredAt` per (item, location), the one shape
+    // `locationWarnings` uses (sub-locations plan PR S2). Any other `by` or
+    // aggregate throws, so a resolver cannot lean on a shape nothing models.
+    groupBy: async (args: {
+      by: readonly string[]
+      where?: Where
+      _max: { occurredAt: true }
+    }): Promise<Array<{ itemId: string; locationId: string; _max: { occurredAt: Date | null } }>> => {
+      const keys = Object.keys(args).sort().join(',')
+      if (
+        args.by.join(',') !== 'itemId,locationId' ||
+        keys !== '_max,by,where' ||
+        Object.keys(args._max ?? {}).join(',') !== 'occurredAt'
+      ) {
+        throw new Error(
+          `inventoryLogFake: this groupBy shape is not modelled (${JSON.stringify(args)})`,
+        )
+      }
+      const where = args.where ?? {}
+      checkLogWhere(where)
+      const newest = new Map<string, { itemId: string; locationId: string; occurredAt: Date | null }>()
+      for (const row of state.logs) {
+        if (!matchesLog(row, where)) continue
+        const key = `${row.itemId}\u0000${row.locationId}`
+        const seen = newest.get(key)
+        const time = row.occurredAt ?? null
+        if (!seen) newest.set(key, { itemId: row.itemId, locationId: row.locationId, occurredAt: time })
+        else if (time && (!seen.occurredAt || time > seen.occurredAt)) seen.occurredAt = time
+      }
+      return [...newest.values()].map(({ itemId, locationId, occurredAt }) => ({
+        itemId,
+        locationId,
+        _max: { occurredAt: occurredAt ? new Date(occurredAt) : null },
+      }))
+    },
     findMany: async ({
       where = {},
       orderBy,
