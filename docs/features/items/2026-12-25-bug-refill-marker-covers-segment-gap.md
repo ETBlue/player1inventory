@@ -22,9 +22,10 @@ The owner asked for the tick to go behind the bar.
 - The tick is now rendered BEFORE the bar. The bar sits in a `relative` wrapper
   (`data-testid="progress-track"`). A positioned element with no z-index paints over
   an earlier positioned sibling, so the bar covers the tick.
-- The tick keeps its size: an 8px pill with a border (`w-2 h-3`, `-top-0.5`).
+- The tick keeps its old width: an 8px pill with a border (`w-2`). It is now 16px
+  tall (`h-4`, `-top-1`, was 12px), so 4px shows above and below the 8px bar.
   The first version of this fix made it a 2px line. In the review of #717 the owner
-  asked to try the old width, still behind the bar.
+  chose the old width with the taller height.
 - Known effect: the empty part of a segment is transparent (no background), so the
   8px tick shows through the first 2px of an empty segment next to the gap. An opaque
   segment background is not possible: the bar sits on several backgrounds (the card
