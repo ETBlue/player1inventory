@@ -140,45 +140,6 @@ export const KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST = [
   ['[class*="border-importance-secondary-background"]'],
 ]
 
-// ── The effect badge against the pick: a KNOWN contrast defect ─────────────
-//
-// On a "Both ways" card the badge against the pick uses the
-// `warning-inverse` badge (owner answer on PR #707: the warning colour).
-// Its text measures 4.47:1 at 12 px in light mode (axe, `a11y.spec.ts`).
-// WCAG AA needs 4.5:1. The owner fixes the design tokens later.
-// REMOVAL CONDITION: the `warning-inverse` badge passes 4.5:1.
-export const KNOWN_EFFECT_AGAINST_BADGE_CONTRAST = [
-  ['[data-effect-tone="against"]'],
-]
-
-/**
- * Every WCAG AA rule on `selector`, and `color-contrast` without the named
- * known defects. Use it only with one of the `KNOWN_…` lists above.
- */
-export async function checkA11yAllowingKnownContrast(
-  page: Page,
-  selector: string,
-  knownContrast: string[][],
-) {
-  const other = await getViolations(page, selector, {
-    ...AXE_RUN_OPTIONS,
-    rules: { 'color-contrast': { enabled: false } },
-  })
-  expect(
-    other.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`)),
-    `non-contrast a11y violations in ${selector}`,
-  ).toEqual([])
-  const contrast = await getViolations(
-    page,
-    { include: [[selector]], exclude: knownContrast },
-    { runOnly: { type: 'rule', values: ['color-contrast'] } },
-  )
-  expect(
-    contrast.flatMap((v) => v.nodes.map((n) => n.target.join(' '))),
-    `color-contrast violations in ${selector} outside the known defects`,
-  ).toEqual([])
-}
-
 // ── Item Tags tab badges: one KNOWN defect, waiting for an owner decision ────
 //
 // Found 2026-11-28 (item relations Save, task B.8), the first time an axe scan

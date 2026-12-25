@@ -19,7 +19,9 @@ import { makeGql } from '../utils/cloud'
 //
 // - Salmon has EPA and DHA: lowers inflammatory markers (systematic review).
 // - Aged Cheese has carotenoids (lowers, systematic review) AND histamine,
-//   which the household's OWN link says raises them: "both ways".
+//   which the household's OWN link says raises them: links in both
+//   directions. It stays in the one list with both badges (owner review of
+//   PR #707, round 2).
 // - White Rice has no nutrient: an effect pick never shows it.
 
 const VENDOR = 'vendor-fish-market'
@@ -133,7 +135,7 @@ test.afterEach(async ({ page, baseURL }) => {
   })
 })
 
-test('user can filter the pantry by "Inflammatory markers ↓" and see a "both ways" item apart', async ({
+test('user can filter the pantry by "Inflammatory markers ↓" and see both badges of a "both ways" item', async ({
   page,
   request,
   baseURL,
@@ -162,45 +164,53 @@ test('user can filter the pantry by "Inflammatory markers ↓" and see a "both w
   // When the user picks "Inflammatory markers, lowers"
   await effects.pickEffect('Inflammatory markers', 'lowers')
 
-  // Then the salmon is in the main list, the rice is hidden, and the
-  // cheese is in the "Both ways" section with the line that names both sides
-  await expect(effects.bothWaysHeading()).toHaveText(
-    'Both ways: 1 item also raises inflammatory markers',
-  )
+  // Then the salmon and the cheese are in the one list, the rice is hidden,
+  // and the cheese shows a badge for each direction
+  await expect(
+    effects.effectBadge(
+      'Aged Cheese',
+      'Inflammatory markers',
+      'raises',
+      'added by the household',
+    ),
+  ).toBeVisible()
+  await expect(
+    effects.effectBadge(
+      'Aged Cheese',
+      'Inflammatory markers',
+      'lowers',
+      'systematic review',
+    ),
+  ).toBeVisible()
   await expect(effects.itemName('Salmon')).toBeVisible()
   await expect(effects.itemName('White Rice')).toHaveCount(0)
-  const section = effects.bothWaysSection()
-  await expect(
-    section.getByRole('heading', { name: 'Aged Cheese' }),
-  ).toBeVisible()
-  // The line that names both sides is in the card's info bubble
-  await effects.openBothWaysLine()
-  await expect(
-    page
-      .getByRole('dialog')
-      .getByText(
-        'Lowers: Carotenoids (systematic review). Raises: Histamine (added by the household, Own).',
-      ),
-  ).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(effects.summary()).toContainText(
-    'Inflammatory markers ↓: 1 item.',
-  )
+  await expect(effects.bothWaysHeading()).toHaveCount(0)
 
   // When the user counts only systematic reviews or better
   await effects.chooseEvidence('Systematic review or better')
 
-  // Then the household's own link no longer counts: the cheese moves to the
-  // main list, and the section is gone
-  await expect(effects.summary()).toContainText(
-    'Inflammatory markers ↓: 2 items.',
-  )
-  await expect(effects.bothWaysHeading()).toHaveCount(0)
-  await expect(effects.itemName('Aged Cheese')).toBeVisible()
+  // Then the household's own link no longer counts: the cheese keeps only
+  // its lowering badge
+  await expect(
+    effects.effectBadge(
+      'Aged Cheese',
+      'Inflammatory markers',
+      'raises',
+      'added by the household',
+    ),
+  ).toHaveCount(0)
+  await expect(
+    effects.effectBadge(
+      'Aged Cheese',
+      'Inflammatory markers',
+      'lowers',
+      'systematic review',
+    ),
+  ).toBeVisible()
   await expect(effects.itemName('White Rice')).toHaveCount(0)
 })
 
-test('user sees the "both ways" section at the end of a vendor\'s cart page', async ({
+test('user sees a "both ways" item in the one list of a vendor\'s cart page', async ({
   page,
   request,
   baseURL,
@@ -213,13 +223,16 @@ test('user sees the "both ways" section at the end of a vendor\'s cart page', as
   // When the user opens the cart page filtered by "Inflammatory markers ↓"
   await page.goto(`/shopping/${VENDOR}?f_effects=b%3Ainflammation%3Alowers`)
 
-  // Then the cheese is in the section, after the salmon
-  await expect(effects.bothWaysHeading()).toHaveText(
-    'Both ways: 1 item also raises inflammatory markers',
-  )
-  await expect(effects.itemName('Salmon')).toBeVisible()
+  // Then the salmon and the cheese show, the cheese with both badges
   await expect(
-    effects.bothWaysSection().getByRole('heading', { name: 'Aged Cheese' }),
+    effects.effectBadge(
+      'Aged Cheese',
+      'Inflammatory markers',
+      'raises',
+      'added by the household',
+    ),
   ).toBeVisible()
+  await expect(effects.itemName('Salmon')).toBeVisible()
+  await expect(effects.bothWaysHeading()).toHaveCount(0)
   await expect(effects.itemName('White Rice')).toHaveCount(0)
 })

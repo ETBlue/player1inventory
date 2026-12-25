@@ -4,10 +4,8 @@ import { CLOUD_WEB_URL, PWA_WEB_URL } from '../constants'
 import {
   AXE_OPTIONS,
   AXE_RUN_OPTIONS,
-  checkA11yAllowingKnownContrast,
   checkA11yAllowingKnownTagBadgeDefects,
   checkDialogA11y,
-  KNOWN_EFFECT_AGAINST_BADGE_CONTRAST,
   KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST,
 } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
@@ -599,6 +597,12 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(folded).toHaveCount(0)
         await expect(page.locator('[data-source-list] a').first()).toBeVisible()
       }
+      if (path === '/settings/household/effects') {
+        // Open the notes about the effect filter, with the icon legend
+        // (EffectFilterAbout.tsx, owner review of PR #707, round 2)
+        await page.getByText('About the effect filter').click()
+        await expect(page.getByText('What the icons mean')).toBeVisible()
+      }
 
       await injectAxe(page)
       await checkA11y(page, undefined, AXE_OPTIONS)
@@ -607,9 +611,9 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 // The effect filter (catalog templates plan PR N5, design 10.11): the
-// pantry filtered by "Inflammatory markers ↓", with the count line, the
-// caution line, the badges and the "Both ways" section; then the Effects
-// menu alone and an open badge popover alone. Phone width, light and dark.
+// pantry filtered by "Inflammatory markers ↓", with the badges (the cheese
+// has one for each direction); then the Effects menu alone and an open
+// badge popover alone. Phone width, light and dark.
 for (const theme of ['light', 'dark'] as const) {
   test(`user can filter the pantry by an effect without accessibility violations (${theme})`, async ({
     page,
@@ -675,18 +679,14 @@ for (const theme of ['light', 'dark'] as const) {
     // When the pantry opens with the filter row and the pick
     await page.goto('/?filters=1&f_effects=b%3Ainflammation%3Alowers')
     await expect(
-      page.getByRole('heading', { level: 2, name: /^Both ways:/ }),
+      page.getByRole('button', {
+        name: 'Inflammatory markers, raises, evidence: added by the household',
+      }),
     ).toBeVisible()
 
-    // Then the page, the open menu, the open popover and the info bubbles
-    // have no violations. The badge against the pick has the warning
-    // colour: a known defect (`KNOWN_EFFECT_AGAINST_BADGE_CONTRAST`, axe.ts)
+    // Then the page, the open menu and the open popover have no violations
     await injectAxe(page)
-    await checkA11yAllowingKnownContrast(
-      page,
-      'body',
-      KNOWN_EFFECT_AGAINST_BADGE_CONTRAST,
-    )
+    await checkA11y(page, undefined, AXE_OPTIONS)
 
     await page.getByRole('button', { name: /^Effects/ }).click()
     await expect(page.getByRole('menu')).toBeVisible()
@@ -707,11 +707,6 @@ for (const theme of ['light', 'dark'] as const) {
       KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST,
     )
     await page.keyboard.press('Escape')
-
-    // The info bubble of the count line, with the icon legend
-    await page.getByRole('button', { name: 'About these counts' }).click()
-    await expect(page.getByText('What the icons mean')).toBeVisible()
-    await checkDialogA11y(page, '[role="dialog"]')
   })
 }
 

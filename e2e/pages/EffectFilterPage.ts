@@ -3,9 +3,10 @@ import { withSteps } from './step'
 
 /**
  * The effect filter of an item list (catalog templates plan PR N5, design
- * 10.11): the Effects axis in the filter row, the count line under it, and
- * the "Both ways" section at the end of the list. The same on the pantry,
- * the cart page and the Settings Items tabs.
+ * 10.11): the Effects axis in the filter row and the badges on the cards.
+ * One list: no count line and no "Both ways" section (owner review of
+ * PR #707, round 2). The same on the pantry, the cart page and the Settings
+ * Items tabs.
  */
 export class EffectFilterPage {
   readonly page: Page
@@ -46,17 +47,6 @@ export class EffectFilterPage {
     })
   }
 
-  async openBothWaysLine() {
-    // The card's info bubble "Which nutrients lower it and which raise it"
-    // (effects.bothWays.cardLabel),
-    // src/components/reference/ItemEffectBadges/ItemEffectBadges.tsx
-    await this.bothWaysSection()
-      .getByRole('button', {
-        name: 'Which nutrients lower it and which raise it',
-      })
-      .click()
-  }
-
   async chooseEvidence(
     level: 'Every level' | 'Systematic review or better' | 'Authorised only',
   ) {
@@ -66,21 +56,31 @@ export class EffectFilterPage {
     await this.page.keyboard.press('Escape')
   }
 
+  effectBadge(
+    item: string,
+    effect: string,
+    direction: 'lowers' | 'raises',
+    level: string,
+  ): Locator {
+    // The badge button of a card, aria-label "<effect>, <direction>,
+    // evidence: <level>" (effects.badge.label),
+    // src/components/reference/ItemEffectBadges/ItemEffectBadges.tsx. The
+    // card is the nearest box with the item name <h3> and the badges.
+    return this.page
+      .locator('div')
+      .filter({ has: this.itemName(item) })
+      .filter({ has: this.page.locator('[data-effect-badges]') })
+      .last()
+      .getByRole('button', {
+        name: `${effect}, ${direction}, evidence: ${level}`,
+        exact: true,
+      })
+  }
+
   bothWaysHeading(): Locator {
-    // The <h2> of effects.bothWays.heading*,
-    // src/components/reference/EffectBothWaysSection/EffectBothWaysSection.tsx
-    return this.page.getByRole('heading', { level: 2, name: /^Both ways:/ })
-  }
-
-  bothWaysSection(): Locator {
-    // <section aria-labelledby> named by that heading, same file
-    return this.page.getByRole('region', { name: /^Both ways:/ })
-  }
-
-  summary(): Locator {
-    // data-effect-summary, the count line,
-    // src/components/reference/EffectFilterSummary/EffectFilterSummary.tsx
-    return this.page.locator('[data-effect-summary]')
+    // Gone since round 2 of the owner review of PR #707: a check that it
+    // stays gone
+    return this.page.getByRole('heading', { name: /^Both ways/ })
   }
 
   itemName(name: string): Locator {
