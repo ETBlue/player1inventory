@@ -39,7 +39,7 @@ export const TEMPLATE_TAG_ICONS = [
   'heart-pulse',
   'bandage',
   'bath',
-  'smile',
+  'face-slightly-smiling',
   'baby',
   // Home
   'house',
