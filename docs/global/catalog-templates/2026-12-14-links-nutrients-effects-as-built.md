@@ -202,7 +202,8 @@
   matching items in the list's own order, so **no server change**. **One list (round 2):** no
   "Both ways" section, no count line, no level buttons, no caution line and no info bubble on
   an item list. A card gets `ItemEffectBadges` (`ItemCard`'s `effect` prop): a badge per effect
-  and direction in its tone colour, with the strongest level as an icon (`EvidenceIcon`), and a
+  and direction in its tone colour, with the strongest level as an icon (`EvidenceIcon`; one icon per level, two of them need
+  lucide-react 1.72 or newer), and a
   popover with each nutrient, level, origin and sources. An item with links in both directions
   shows both badges. The explanations and the icon legend are on *Settings › Effects*
   (`EffectFilterAbout`, folded, under the caution line). The rules are pure functions in

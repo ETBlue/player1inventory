@@ -1462,6 +1462,12 @@ Design 10.11, 10.12.
 | evidence icons | `BadgeCheck`, `BookOpenCheck`, `NotepadText` (mixed and household share it) |
 | badge colour = the menu group colour | the warning colour for the badge against the pick and its axe allow-list entry removed |
 
+#### Owner review of PR #707, round 3 (2026-12-25)
+
+| Owner decision | Built |
+|---|---|
+| evidence icons: `message-circle-check` for systematic review, `message-circle-dashed-check` for mixed or weak, `text-pen` for added by the household | `EVIDENCE_ICON`: `BadgeCheck`, `MessageCircleCheck`, `MessageCircleDashedCheck`, `TextPen`. Each level has its own icon. Two of them exist only in lucide-react 1.x, so the upgrade to 1.72.0 went first, in its own PR (#710) |
+
 The N5.2 mutation "put a both ways item in the main list → red" no longer applies. Its
 replacement: "drop the both-ways ids from `filterByEffect` → the item with links in both
 directions is missing → red".
