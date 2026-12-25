@@ -389,6 +389,42 @@ test('user can add from the template without accessibility violations', async ({
   await scanAddFromTemplate(page)
 })
 
+// The emergency packs of "Add from template" (catalog templates plan PR T4):
+// the pack settings of the home stockpile (the place buttons, the number
+// fields, "Also for"), the pack box on the overview, and the preview with the
+// target lines. Light and dark.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can set up an emergency pack without accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') {
+      await page.addInitScript(() =>
+        localStorage.setItem('theme-preference', 'dark'),
+      )
+    }
+    // Given the pack settings of the home stockpile
+    await page.goto('/settings/household/template')
+    await page.getByRole('button', { name: 'Home stockpile' }).click()
+    await expect(page.getByLabel('Number of days')).toBeVisible()
+    if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/dark/)
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    // The pack box on the overview, at the active location
+    await page.getByRole('button', { name: 'My Home' }).click()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(
+      page.getByRole('region', { name: 'Home stockpile' }),
+    ).toBeVisible()
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    // The preview with the target lines
+    await page.getByRole('button', { name: 'Preview' }).click()
+    await expect(page.getByTestId('preview-pack-targets')).toBeVisible()
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+}
+
 // The 👤 Account view of the desktop sidebar (UserSidebar.tsx). It has no
 // route, so it is opened by pressing the button.
 test('user can view the open account sidebar without accessibility violations', async ({
