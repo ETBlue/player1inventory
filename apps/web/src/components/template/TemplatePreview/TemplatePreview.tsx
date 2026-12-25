@@ -31,6 +31,8 @@ interface TemplatePreviewProps {
   stockLocationName?: string | undefined
   /** The emergency pack the plan comes from (plan PR T4) */
   pack?: EmergencyPack | undefined
+  /** The pack's number of people, for the note of the rows with no amount */
+  people?: number | undefined
   /** The names of the emergency sources, for a sourced target */
   sourceNames?:
     | Partial<Record<EmergencySourceKey, { names: LocalizedNames }>>
@@ -58,6 +60,7 @@ export function TemplatePreview({
   household,
   stockLocationName,
   pack,
+  people,
   sourceNames,
   onBack,
   onAdd,
@@ -118,7 +121,9 @@ export function TemplatePreview({
         ? `${number(rule.amount)} ${unit(row.measurementUnitNames, row.measurementUnit)}`.trim()
         : `${number(rule.amount)} ${packUnit}`
     const rule = target.rule
-    let ruleText: string
+    // A row with no sourced amount shows no rule: the note above its group
+    // says it once (owner decision 2026-12-25)
+    let ruleText = ''
     if (rule.kind === 'perPerson') {
       ruleText = t('addFromTemplate.pack.rulePerPerson', {
         amount: amountText(rule),
@@ -130,12 +135,6 @@ export function TemplatePreview({
         days: rule.days,
         people: rule.people,
       })
-    } else if (rule.kind === 'onePerPerson') {
-      ruleText = t('addFromTemplate.pack.ruleOnePerPerson', {
-        people: rule.people,
-      })
-    } else {
-      ruleText = t(`addFromTemplate.pack.ruleOnePerBag.${pack ?? 'go-bag'}`)
     }
     const sourced = rule.kind === 'perPerson' || rule.kind === 'perPersonPerDay'
     const sources = sourced
@@ -150,11 +149,14 @@ export function TemplatePreview({
       target: measured !== undefined ? `${measured} (${packs})` : packs,
       rule: ruleText,
       sources,
+      sourced,
     }
   }
   const packLines = plan.stocks
     .map(packLine)
     .filter((line) => line !== undefined)
+  const sourcedLines = packLines.filter((line) => line.sourced)
+  const ownLines = packLines.filter((line) => !line.sourced)
 
   return (
     <div className="min-h-[100cqh] flex flex-col items-center p-6 gap-4">
@@ -209,27 +211,65 @@ export function TemplatePreview({
             <p className="text-foreground-muted mb-2">
               {t('addFromTemplate.pack.targetsHint')}
             </p>
-            <ul className="space-y-2">
-              {packLines.map((line) => (
-                <li key={line.id}>
-                  <span className="font-medium capitalize">{line.name}</span>
-                  {': '}
-                  <span>{line.target}</span>
-                  <span className="block text-foreground-muted">
-                    {line.rule}
-                  </span>
-                  {line.sources.length > 0 && (
-                    <span className="block text-foreground-muted">
-                      {t('addFromTemplate.pack.sources', {
-                        sources: line.sources.join(
-                          t('common.templateFill.nameSeparator'),
-                        ),
-                      })}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+            {sourcedLines.length > 0 && (
+              <>
+                <p id="preview-sourced-amounts" className="font-medium mt-3">
+                  {t('addFromTemplate.pack.sourcedGroup')}
+                </p>
+                <ul
+                  aria-labelledby="preview-sourced-amounts"
+                  className="space-y-2 mt-1"
+                >
+                  {sourcedLines.map((line) => (
+                    <li key={line.id}>
+                      <span className="font-medium capitalize">
+                        {line.name}
+                      </span>
+                      {': '}
+                      <span>{line.target}</span>
+                      <span className="block text-foreground-muted">
+                        {line.rule}
+                      </span>
+                      {line.sources.length > 0 && (
+                        <span className="block text-foreground-muted">
+                          {t('addFromTemplate.pack.sources', {
+                            sources: line.sources.join(
+                              t('common.templateFill.nameSeparator'),
+                            ),
+                          })}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {ownLines.length > 0 && (
+              <div data-testid="preview-own-amounts">
+                <p id="preview-own-amounts" className="font-medium mt-3">
+                  {t('addFromTemplate.pack.ownGroup')}
+                </p>
+                <p className="text-foreground-muted">
+                  {t(`addFromTemplate.pack.ownGroupNote.${pack ?? 'go-bag'}`, {
+                    count: people ?? 1,
+                  })}
+                </p>
+                <ul
+                  aria-labelledby="preview-own-amounts"
+                  className="space-y-1 mt-1"
+                >
+                  {ownLines.map((line) => (
+                    <li key={line.id}>
+                      <span className="font-medium capitalize">
+                        {line.name}
+                      </span>
+                      {': '}
+                      <span>{line.target}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
         )}
 

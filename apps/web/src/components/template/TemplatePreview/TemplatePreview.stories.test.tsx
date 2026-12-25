@@ -98,10 +98,25 @@ describe('TemplatePreview stories smoke tests', () => {
     expect(
       within(targets).getByText('1,200 mL per person × 3'),
     ).toBeInTheDocument()
+    // The rows with no sourced amount sit in one group, under ONE note
+    const own = within(targets).getByRole('list', {
+      name: 'Set your own amount',
+    })
+    expect(within(own).getAllByRole('listitem')).toHaveLength(3)
     expect(
-      within(targets).getByText('1 per person × 3. Set your own amount.'),
+      within(targets).getAllByText(
+        'The guides give no amount for these items. The target is 1 per person × 3 people, and 1 per bag for a tool.',
+      ),
+    ).toHaveLength(1)
+    expect(within(own).queryByText(/per person|per bag/)).toBeNull()
+    // The water row keeps its rule, in the group of sourced amounts
+    expect(
+      within(
+        within(targets).getByRole('list', {
+          name: 'Amounts from the national guides',
+        }),
+      ).getByText('1,200 mL per person × 3'),
     ).toBeInTheDocument()
-    expect(within(targets).getAllByText('1 per bag').length).toBe(2)
     // The water line names its sources
     expect(
       within(targets).getByText(/^Source: In Case of Crisis/),
@@ -115,7 +130,11 @@ describe('TemplatePreview stories smoke tests', () => {
     expect(
       within(targets).getByText('3 L per person a day × 7 days × 4'),
     ).toBeInTheDocument()
-    expect(within(targets).getByText('1 for the home')).toBeInTheDocument()
+    expect(
+      within(targets).getByText(
+        'The guides give no amount for these items. The target is 1 per person × 4 people, and 1 for the home for a tool.',
+      ),
+    ).toBeInTheDocument()
     expect(screen.queryByTestId('preview-new-location')).toBeNull()
   })
 })

@@ -1717,15 +1717,18 @@
       "targetsHint": "The refill level is the same as the target, so a missing item goes on the shopping list.",
       "rulePerPerson": "{{amount}} per person × {{people}}",
       "rulePerPersonPerDay": "{{amount}} per person a day × {{days}} days × {{people}}",
-      "ruleOnePerPerson": "1 per person × {{people}}. Set your own amount.",
-      "ruleOnePerBag": {
-        "go-bag": "1 per bag",
-        "home-stockpile": "1 for the home"
-      },
       "sources": "Source: {{sources}}",
       "doneStocked_one": "{{count}} item stocked at {{location}}",
       "doneStocked_other": "{{count}} items stocked at {{location}}",
-      "errorLocationMade": "{{location}} was created, but something went wrong after it. Press Add again to stock the rest there."
+      "errorLocationMade": "{{location}} was created, but something went wrong after it. Press Add again to stock the rest there.",
+      "sourcedGroup": "Amounts from the national guides",
+      "ownGroup": "Set your own amount",
+      "ownGroupNote": {
+        "go-bag_one": "The guides give no amount for these items. The target is 1 per person × {{count}} person, and 1 per bag for a tool.",
+        "go-bag_other": "The guides give no amount for these items. The target is 1 per person × {{count}} people, and 1 per bag for a tool.",
+        "home-stockpile_one": "The guides give no amount for these items. The target is 1 per person × {{count}} person, and 1 for the home for a tool.",
+        "home-stockpile_other": "The guides give no amount for these items. The target is 1 per person × {{count}} people, and 1 for the home for a tool."
+      }
     },
     "views": {
       "nutrients": "Nutrients",

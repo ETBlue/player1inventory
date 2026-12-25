@@ -564,6 +564,7 @@ export function AddFromTemplatePage() {
         household={catalog}
         stockLocationName={stockLocationName}
         pack={packForm?.pack}
+        people={packForm?.people}
         sourceNames={template.emergencySources}
         onBack={() => setStep('overview')}
         onAdd={add}

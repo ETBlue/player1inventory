@@ -171,6 +171,7 @@ export const GoBagPack: Story = {
     household: packHousehold,
     stockLocationName: 'Go bag',
     pack: 'go-bag',
+    people: 3,
     sourceNames: template.emergencySources,
   },
 }
@@ -182,6 +183,7 @@ export const HomeStockpilePack: Story = {
     household: packHousehold,
     stockLocationName: 'My Home',
     pack: 'home-stockpile',
+    people: 4,
     sourceNames: template.emergencySources,
   },
 }

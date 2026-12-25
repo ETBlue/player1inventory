@@ -1717,15 +1717,18 @@
       "targetsHint": "補貨點和目標數量相同，少了任何一個就會列入購物清單。",
       "rulePerPerson": "每人 {{amount}} × {{people}} 人",
       "rulePerPersonPerDay": "每人每天 {{amount}} × {{days}} 天 × {{people}} 人",
-      "ruleOnePerPerson": "每人 1 份 × {{people}} 人。請自行調整數量。",
-      "ruleOnePerBag": {
-        "go-bag": "每包 1 個",
-        "home-stockpile": "全家 1 個"
-      },
       "sources": "來源：{{sources}}",
       "doneStocked_one": "{{count}} 個品項放在 {{location}}",
       "doneStocked_other": "{{count}} 個品項放在 {{location}}",
-      "errorLocationMade": "已建立 {{location}}，但之後的步驟出了問題。請再按一次「加入」，把其餘品項放到那裡。"
+      "errorLocationMade": "已建立 {{location}}，但之後的步驟出了問題。請再按一次「加入」，把其餘品項放到那裡。",
+      "sourcedGroup": "國家指引建議的數量",
+      "ownGroup": "請自行調整數量",
+      "ownGroupNote": {
+        "go-bag_one": "指引沒有建議這些品項的數量。目標數量是每人 1 份 × {{count}} 人，工具類每包 1 個。",
+        "go-bag_other": "指引沒有建議這些品項的數量。目標數量是每人 1 份 × {{count}} 人，工具類每包 1 個。",
+        "home-stockpile_one": "指引沒有建議這些品項的數量。目標數量是每人 1 份 × {{count}} 人，工具類全家 1 個。",
+        "home-stockpile_other": "指引沒有建議這些品項的數量。目標數量是每人 1 份 × {{count}} 人，工具類全家 1 個。"
+      }
     },
     "views": {
       "nutrients": "營養素",
