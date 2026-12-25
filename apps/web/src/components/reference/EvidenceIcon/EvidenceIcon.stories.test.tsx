@@ -16,13 +16,12 @@ describe('EvidenceIcon stories', () => {
     ).toBeInTheDocument()
     const iconOf = (level: string) =>
       container.querySelector(`[data-evidence-icon="${level}"]`)
-    // lucide adds the icon name as a class (owner review of PR #707, round 2)
+    // lucide adds the icon name as a class (owner review of PR #707, round 3).
+    // Each level has its own icon.
     expect(iconOf('authorised')).toHaveClass('lucide-badge-check')
-    expect(iconOf('review')).toHaveClass('lucide-book-open-check')
-    // "Mixed or weak" and "added by the household" share one icon, so the
-    // accessible name is the only difference
-    expect(iconOf('mixed')).toHaveClass('lucide-notepad-text')
-    expect(iconOf('household')).toHaveClass('lucide-notepad-text')
+    expect(iconOf('review')).toHaveClass('lucide-message-circle-check')
+    expect(iconOf('mixed')).toHaveClass('lucide-message-circle-dashed-check')
+    expect(iconOf('household')).toHaveClass('lucide-text-pen')
     expect(screen.getByText('evidence: mixed or weak evidence')).toHaveClass(
       'sr-only',
     )
