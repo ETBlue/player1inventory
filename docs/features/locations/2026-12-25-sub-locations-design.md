@@ -1,13 +1,13 @@
 # Sub-locations (bags inside bags): design
 
 Status: **in review** (written 2026-12-25). Owner answers to N1 to N15 recorded on 2026-12-25
-(section 10); N14, the icon, is still open.
+(section 10). No question is open.
 
 Decisions this design builds on (all answered by the owner on 2026-12-11, not asked again):
 
 - [Emergency supplies addendum](../../global/catalog-templates/2026-12-10-emergency-supplies-addendum.md),
   section 8 (Q42 to Q47, Q51, Q52 to Q61, Q63 to Q66) and section 4.5 (the three warning
-  switches and the `!`, called "the warning icon" here; the icon itself is N14).
+  switches and the `!`, called "the warning icon" here: a plain `!` mark, N14).
 - [Brainstorming log](../../global/catalog-templates/2026-12-10-brainstorming-catalog-templates.md),
   *Sixth round* to *Ninth round*.
 
@@ -352,14 +352,14 @@ On the own view and inside a bag, everything works as it does today.
   location sees the warning icon.
 - The warning icon shows beside the location name in: the location switcher, Settings › Locations,
   and the location page title. It uses a warning design token, never a custom colour.
-- The icon: N14 is open. Recommendation: the existing `TriangleAlert` (the icon `ItemCard`
-  shows for expiry), in the warning colour, instead of a bare `!`. The design names it only
-  "the warning icon", so the choice changes in one place.
+- The icon (N14, owner 2026-12-25): a plain `!` mark beside the location name, in the
+  warning colour token. Not `TriangleAlert`. Its accessible name gives the counts, for
+  example "Needs attention: 2 expiring, 1 low".
 - On a parent: its own items always count. Bag items count only with "Include
   sub-locations" AND "Show warnings from sub-locations" (Q56, Q66). With "{name} only" they
   never count.
 - Accessibility: the warning icon has a name that gives the counts, for example
-  "Needs a look: 2 expiring, 1 not checked". The same text is its tooltip (N15).
+  "Needs attention: 2 expiring, 1 not checked". The same text is its tooltip (N15).
 - The entity switcher rule "names only, no icons" gets one exception for the location warning icon
   (N14).
 
@@ -380,7 +380,7 @@ personal, so one answer serves every person. Local: the same counts, computed fr
 
 | Page | Update |
 |---|---|
-| *Patterns › Entity Switcher* | location rows as a tree; the warning icon exception (N14) |
+| *Patterns › Entity Switcher* | location rows as a tree; **must record the exception** to "names only, no counts and no icons": the `!` mark, for locations only (N14) |
 | *Patterns › List Toolbars* | the "Include sub-locations" choice in the settings menu |
 | *Patterns › Permissions* | a bag's people are read only; the disabled Move targets |
 | *Components › Dialog* | the move confirm with "Gain access" / "Lose access" |
@@ -541,7 +541,7 @@ one-PR-at-a-time rule still holds.
 ## 10. New questions for the owner
 
 Only questions the owner answers of 2026-12-11 did not decide. The owner answered them on
-2026-12-25 (PR #711): all as recommended except N6 and N8 (changed) and N14 (still open).
+2026-12-25 (PR #711): all as recommended except N6 and N8 (changed). N14 was decided the same day: a plain `!` mark.
 
 | # | Question | Recommendation | Owner answer (2026-12-25) |
 |---|---|---|---|
@@ -558,7 +558,7 @@ Only questions the owner answers of 2026-12-11 did not decide. The owner answere
 | N11 | May the local default "My Home" (`isDefault`) go inside another location? | **No.** It stays a top location (it is the fallback when the active location is gone). It may hold sub-locations | As recommended |
 | N12 | A backup's tree is deeper than the household's depth setting. What does the import do? | **Refuse the import, with a message that names the tree and its depth,** so the person raises the setting and tries again. Nothing is moved silently | As recommended |
 | N13 | Should a go bag pack create one sub-location per category bag (power, first aid, …), as 8.4 says it "could"? | **Not in the first version.** One run makes one location or sub-location (Q31). The person runs the pack again, or adds bags by hand. Revisit after the owner uses it | As recommended |
-| N14 | The design guide says the entity switcher shows "names only, no counts and no icons". The owner wants the warning icon in the location switcher | **Allow the warning icon as the one exception, for locations only,** because it is a status the person acts on, not decoration. Update *Patterns › Entity Switcher* | **Open:** the icon choice. Recommendation: `TriangleAlert` (as on `ItemCard` for expiry), in the warning colour, instead of a bare `!` |
+| N14 | The design guide says the entity switcher shows "names only, no counts and no icons". The owner wants the warning icon in the location switcher | **Allow the warning icon as the one exception, for locations only,** because it is a status the person acts on, not decoration. Update *Patterns › Entity Switcher* | **Decided:** a plain `!` mark (not `TriangleAlert`), in the warning colour token, with an accessible name that gives the counts. It is the one exception to the entity switcher's "no icons" rule, for locations only; the design guide page records it when it is built |
 | N15 | What happens when a person taps the warning icon? | **Nothing new in the first version:** its name and tooltip give the counts ("2 expiring, 1 not checked"). A tap on the row opens the location as before. A filtered "needs a look" list is a later idea | As recommended |
 
 ---
