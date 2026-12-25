@@ -1,8 +1,9 @@
 import { GraphQLError } from 'graphql'
-import { STOCK_FRESH_DAYS_DEFAULT } from '@p1i/types'
+import { DEFAULT_LOCATION_DEPTH, STOCK_FRESH_DAYS_DEFAULT } from '@p1i/types'
 import type { Prisma } from '@prisma/client'
 import type { AppLanguage } from '../context.js'
 import { prisma } from './prisma.js'
+import { newLocationData } from './locationTree.js'
 
 // First sign-in: the household and its first location (households H3a,
 // task 3.5; docs/global/permissions/2026-11-04-households-plan-h3a.md,
@@ -283,7 +284,13 @@ export async function createHouseholdFor(
     // `stockFreshDays` written here although the column defaults to the same
     // value: the Prisma fakes apply no default (prisma/CLAUDE.md), so a value
     // left to the database is one no test can see (MCP plan PR 1c).
-    data: { name: args.name, ownerId: args.userId, stockFreshDays: STOCK_FRESH_DAYS_DEFAULT },
+    // `maxLocationDepth` likewise (sub-locations plan PR S1).
+    data: {
+      name: args.name,
+      ownerId: args.userId,
+      stockFreshDays: STOCK_FRESH_DAYS_DEFAULT,
+      maxLocationDepth: DEFAULT_LOCATION_DEPTH,
+    },
   })
   await tx.householdMember.create({
     data: { householdId: household.id, userId: args.userId, role: 'owner' },
@@ -329,8 +336,12 @@ export async function createFirstLocation(
   tx: Prisma.TransactionClient,
   args: { householdId: string; userId: string; name: string },
 ): Promise<{ id: string }> {
+  // A top location: `newLocationData` (lib/locationTree.ts) makes the id and
+  // sets `topLocationId` to it.
+  const tree = await newLocationData(tx, { householdId: args.householdId })
   const location = await tx.location.create({
     data: {
+      ...tree,
       name: args.name,
       order: 0,
       householdId: args.householdId,

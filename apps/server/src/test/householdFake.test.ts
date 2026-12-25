@@ -46,7 +46,7 @@ function household(id: string, ownerId: string | null): HouseholdRow {
     name: `${id} name`,
     description: null,
     ownerId,
-    ownerGoneAt: null, stockFreshDays: 1,
+    ownerGoneAt: null, stockFreshDays: 1, maxLocationDepth: 4,
     createdAt: T0,
     updatedAt: T0,
   }

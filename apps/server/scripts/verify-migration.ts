@@ -876,8 +876,17 @@ async function assertHouseholdsConstraints(): Promise<void> {
   const recipe = await prisma.recipe.create({ data: { name: 'Toast', ...scope } })
   await prisma.recipeItem.create({ data: { recipeId: recipe.id, itemId: item.id, defaultAmount: 1 } })
   await prisma.shelf.create({ data: { name: 'Top', type: 'manual', order: 0, itemIds: [], ...scope } })
+  // A top location names itself as its top (add_location_tree). This block
+  // runs after the last deploy, so the column is there.
   const location = await prisma.location.create({
-    data: { name: 'Cellar', order: 0, ...scope, members: { create: { userId: cascadeUser, role: 'organizer' } } },
+    data: {
+      id: 'loc-cascade-cellar',
+      topLocationId: 'loc-cascade-cellar',
+      name: 'Cellar',
+      order: 0,
+      ...scope,
+      members: { create: { userId: cascadeUser, role: 'organizer' } },
+    },
   })
   await prisma.itemStock.create({ data: { itemId: item.id, locationId: location.id } })
   const cart = await prisma.cart.create({
@@ -1931,6 +1940,8 @@ async function makeTwoLocationHousehold(
     await prisma.location.create({
       data: {
         id,
+        // A top location names itself as its top (add_location_tree).
+        topLocationId: id,
         name: `Lock ${tag} ${order + 1}`,
         order,
         householdId: household.id,
@@ -2133,8 +2144,11 @@ async function assertHouseholdLock(): Promise<void> {
         // `await createFirstLocation(tx, { householdId, userId, name: … })`,
         // whose body (src/lib/household.ts) is a location.create and a
         // locationMember.create. The name is "Home", firstLocationName('en').
+        // newLocationData (src/lib/locationTree.ts) makes the id first, so a
+        // top location names itself as its top in the same INSERT.
+        const homeId = `loc-lock-home-${householdId}`
         const home = await tx.location.create({
-          data: { name: 'Home', order: 0, householdId },
+          data: { id: homeId, topLocationId: homeId, name: 'Home', order: 0, householdId },
         })
         await tx.locationMember.create({
           data: { locationId: home.id, userId, role: 'organizer' },
@@ -2189,6 +2203,7 @@ const NAME_SUGGESTIONS_MIGRATION = '20261217000000_add_name_suggestions'
 const NAME_SUGGESTION_KEEP_REJECTED_MIGRATION = '20261219000000_name_suggestion_keep_rejected'
 const CART_DESCRIPTION_MIGRATION = '20261220000000_add_cart_description'
 const VENDOR_CATEGORIES_MIGRATION = '20261226000000_add_vendor_categories'
+const LOCATION_TREE_MIGRATION = '20261227000000_add_location_tree'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -4395,6 +4410,124 @@ async function assertVendorCategories(): Promise<void> {
   )
 }
 
+/**
+ * add_location_tree (sub-locations plan PR S1, task S1.1): every location from
+ * before the deploy is a top location (`parentId` NULL, `topLocationId` =
+ * its own id) with every warning switch off and 180 days; every household
+ * reads `maxLocationDepth` 4; every preference row reads NULL for the two
+ * view choices. Reads only: it runs right after the deploy, before any block
+ * writes a location.
+ */
+async function assertLocationTreeBackfill(): Promise<void> {
+  console.log('add_location_tree:')
+  const top = await columnMetaOf('Location', 'topLocationId')
+  assert(
+    top?.isNullable === 'NO',
+    `"Location"."topLocationId" is NOT NULL (read: ${top ? `nullable=${top.isNullable}` : 'column missing'})`,
+  )
+  const parent = await columnMetaOf('Location', 'parentId')
+  assert(
+    parent?.isNullable === 'YES',
+    `"Location"."parentId" is nullable (read: ${parent ? `nullable=${parent.isNullable}` : 'column missing'})`,
+  )
+  const rows = await prisma.$queryRaw<{ total: number; old: number }[]>`
+    SELECT count(*)::int AS total,
+           count(*) FILTER (
+             WHERE "parentId" IS NULL AND "topLocationId" = "id"
+               AND NOT "warnExpiring" AND NOT "warnNotChecked" AND NOT "warnLowStock"
+               AND "notCheckedDays" = 180
+           )::int AS old
+    FROM "Location"
+  `
+  const total = rows[0]?.total ?? 0
+  assert(total > 0, `some location rows from before the deploy are still there to check (read: ${total})`)
+  assert(
+    rows[0]?.old === total,
+    `every location from before the deploy is a top location with its switches off and 180 days (read: ${rows[0]?.old ?? 0} of ${total})`,
+  )
+  const households = await prisma.$queryRaw<{ total: number; four: number }[]>`
+    SELECT count(*)::int AS total,
+           count(*) FILTER (WHERE "maxLocationDepth" = 4)::int AS four
+    FROM "Household"
+  `
+  const householdTotal = households[0]?.total ?? 0
+  assert(householdTotal > 0, `some households from before the deploy are still there (read: ${householdTotal})`)
+  assert(
+    households[0]?.four === householdTotal,
+    `every household from before the deploy reads maxLocationDepth 4 (read: ${households[0]?.four ?? 0} of ${householdTotal})`,
+  )
+  const preferences = await prisma.$queryRaw<{ total: number; unset: number }[]>`
+    SELECT count(*)::int AS total,
+           count(*) FILTER (
+             WHERE "includeSubLocations" IS NULL AND "includeSubLocationWarnings" IS NULL
+           )::int AS unset
+    FROM "LocationPreference"
+  `
+  assert(
+    preferences[0]?.unset === preferences[0]?.total,
+    `every preference row from before the deploy reads NULL for both view choices (read: ${preferences[0]?.unset ?? 0} of ${preferences[0]?.total ?? 0})`,
+  )
+}
+
+/**
+ * add_location_tree, the foreign keys and checks (design 2.1, risk R3). A
+ * household with House › Go bag › Power:
+ *
+ * - a single DELETE of a parent that still has a child fails with 23503;
+ * - one DELETE of the whole household's locations passes (NO ACTION checks
+ *   at the end of the statement);
+ * - `notCheckedDays` 0 and `maxLocationDepth` 9 fail with 23514.
+ *
+ * It writes its own rows, so it runs last.
+ */
+async function assertLocationTreeForeignKeys(): Promise<void> {
+  console.log('add_location_tree, foreign keys:')
+  const household = await prisma.household.create({ data: { name: 'Tree household' } })
+  const householdId = household.id
+  await prisma.location.create({
+    data: { id: 'loc-tree-house', topLocationId: 'loc-tree-house', name: 'House', order: 0, householdId },
+  })
+  await prisma.location.create({
+    data: {
+      id: 'loc-tree-bag',
+      parentId: 'loc-tree-house',
+      topLocationId: 'loc-tree-house',
+      name: 'Go bag',
+      order: 0,
+      householdId,
+    },
+  })
+  await prisma.location.create({
+    data: {
+      id: 'loc-tree-power',
+      parentId: 'loc-tree-bag',
+      topLocationId: 'loc-tree-house',
+      name: 'Power',
+      order: 0,
+      householdId,
+    },
+  })
+  const single = await postgresCodeOf(
+    () => prisma.$executeRaw`DELETE FROM "Location" WHERE "id" = 'loc-tree-bag'`,
+  )
+  assert(single === '23503', `a single DELETE of a parent with a child fails with 23503 (read: ${single ?? 'no error'})`)
+  const days = await postgresCodeOf(
+    () => prisma.$executeRaw`UPDATE "Location" SET "notCheckedDays" = 0 WHERE "id" = 'loc-tree-house'`,
+  )
+  assert(days === '23514', `notCheckedDays 0 fails the CHECK with 23514 (read: ${days ?? 'no error'})`)
+  const depth = await postgresCodeOf(
+    () => prisma.$executeRaw`UPDATE "Household" SET "maxLocationDepth" = 9 WHERE "id" = ${householdId}`,
+  )
+  assert(depth === '23514', `maxLocationDepth 9 fails the CHECK with 23514 (read: ${depth ?? 'no error'})`)
+  const all = await postgresCodeOf(
+    () => prisma.$executeRaw`DELETE FROM "Location" WHERE "householdId" = ${householdId}`,
+  )
+  assert(all === undefined, `one DELETE of every location of the household passes (read: ${all ?? 'no error'})`)
+  const left = await prisma.location.count({ where: { householdId } })
+  assert(left === 0, `the one DELETE removed all three locations (left: ${left})`)
+  await prisma.household.delete({ where: { id: householdId } })
+}
+
 // ══════════════════════════════════════════════════════════════════════
 // add_descriptions (notes plan PR 1, task 1.2)
 // ══════════════════════════════════════════════════════════════════════
@@ -5481,6 +5614,11 @@ async function main(): Promise<void> {
   console.log(`Asserting, after ${VENDOR_CATEGORIES_MIGRATION}...`)
   await assertVendorCategories()
 
+  // Right after assertVendorCategories: reads only, before any block below
+  // writes a location or a household.
+  console.log(`Asserting, after ${LOCATION_TREE_MIGRATION}...`)
+  await assertLocationTreeBackfill()
+
   // FIFTH after the deploy: drop_item_note, before the next block deletes
   // the seeded items it reads.
   console.log(`Asserting, after ${DROP_ITEM_NOTE_MIGRATION}...`)
@@ -5715,6 +5853,9 @@ async function main(): Promise<void> {
 
   // Last: it writes its own households and locations.
   await assertHouseholdLock()
+
+  // After the lock checks: it writes (and deletes) its own household.
+  await assertLocationTreeForeignKeys()
 
   console.log('\nMigration verified.')
 }

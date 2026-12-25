@@ -134,7 +134,7 @@ function seed(householdRole: HouseholdRole, locationRole: 'organizer' | 'partici
         description: STORED,
         ownerId: 'owner',
         ownerGoneAt: null,
-        stockFreshDays: 1,
+        stockFreshDays: 1, maxLocationDepth: 4,
         createdAt: T,
         updatedAt: T,
       },
