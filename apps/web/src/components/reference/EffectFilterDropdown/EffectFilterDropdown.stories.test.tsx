@@ -87,8 +87,8 @@ describe('EffectFilterDropdown stories', () => {
       'neutral',
       'neutral',
     ])
-    expect(screen.getByText('Healthy direction')).toBeInTheDocument()
-    expect(screen.getByText('Unhealthy direction')).toBeInTheDocument()
+    expect(screen.getByText('Good for health')).toBeInTheDocument()
+    expect(screen.getByText('Bad for health')).toBeInTheDocument()
     expect(screen.getByText('Other')).toBeInTheDocument()
     // The healthy choice has the same badge colour as the card badge
     expect(

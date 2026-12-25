@@ -692,8 +692,8 @@
       "evidenceReview": "系統性回顧或更高",
       "evidenceAuthorised": "僅限主管機關核准",
       "manage": "管理功效",
-      "groupHealthy": "有益方向",
-      "groupUnhealthy": "不利方向",
+      "groupHealthy": "有益健康",
+      "groupUnhealthy": "不利健康",
       "groupOther": "其他",
       "choiceCount_one": "{{effect}}，{{direction}}，{{count}} 個品項",
       "choiceCount_other": "{{effect}}，{{direction}}，{{count}} 個品項"
@@ -1935,37 +1935,16 @@
       "mixed": "證據不一致或有限",
       "household": "家庭自行新增"
     },
-    "summary": {
-      "picked_one": "{{effects}}：{{count}} 個品項。",
-      "picked_other": "{{effects}}：{{count}} 個品項。",
-      "strongest": "最強證據：",
-      "bothWays_one": "雙向：{{count}} 個品項（見下方）",
-      "bothWays_other": "雙向：{{count}} 個品項（見下方）",
-      "loading": "正在依功效整理品項…",
-      "levelButton_one": "最強證據為{{level}}：{{count}} 個品項",
-      "levelButton_other": "最強證據為{{level}}：{{count}} 個品項",
-      "aboutLabel": "關於這些數字",
-      "about": "這些數字依最強證據計算主清單中的品項。點一個數字，只顯示那些品項；再點一次，顯示全部。"
-    },
-    "bothWays": {
-      "heading_one": "雙向：{{count}} 個品項也會提高{{effect}}",
-      "heading_other": "雙向：{{count}} 個品項也會提高{{effect}}",
-      "headingUp_one": "雙向：{{count}} 個品項也會降低{{effect}}",
-      "headingUp_other": "雙向：{{count}} 個品項也會降低{{effect}}",
-      "headingMixed_one": "雙向：{{count}} 個品項對{{effect}}同時有降低與提高的成分",
-      "headingMixed_other": "雙向：{{count}} 個品項對{{effect}}同時有降低與提高的成分",
-      "intro": "這些品項同時含有會降低與會提高{{effect}}的成分。本應用程式不會替你權衡兩者。請點開標籤查看資料來源，再自行判斷。",
-      "introLevel": "兩個方向都只計入證據等級為{{level}}或更高的連結。",
-      "explain": "降低：{{lowering}}。提高：{{raising}}。",
-      "explainNamed": "{{effect}}：降低：{{lowering}}。提高：{{raising}}。",
-      "nutrient": "{{nutrient}}（{{level}}）",
-      "nutrientOrigin": "{{nutrient}}（{{level}}，{{origin}}）",
-      "aboutLabel": "關於雙向區塊",
-      "cardLabel": "哪些成分會降低、哪些會提高"
-    },
     "legend": {
       "heading": "圖示說明",
       "iconLabel": "證據：{{level}}"
+    },
+    "about": {
+      "heading": "關於功效篩選",
+      "filter": "品項清單的功效篩選只顯示含有「資料來源指出與所選功效有關的成分」的品項。清單維持原本的排序。",
+      "groups": "有益健康：對該功效有益的方向。不利健康：另一個方向。其他：該功效沒有設定有益方向。請在功效頁面選擇有益方向。",
+      "bothWays": "若品項同時含有會降低與會提高該功效的成分，會顯示兩個標籤。本應用程式不會替你權衡兩者。請點開標籤查看每個成分與資料來源，再自行判斷。",
+      "evidence": "「系統性回顧或更高」與「僅限主管機關核准」在兩個方向都只計入達到該證據等級或更高的連結。每個標籤以圖示顯示其最強證據。"
     }
   },
   "reference": {

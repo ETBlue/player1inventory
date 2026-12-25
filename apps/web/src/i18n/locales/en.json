@@ -692,8 +692,8 @@
       "evidenceReview": "Systematic review or better",
       "evidenceAuthorised": "Authorised only",
       "manage": "Manage effects",
-      "groupHealthy": "Healthy direction",
-      "groupUnhealthy": "Unhealthy direction",
+      "groupHealthy": "Good for health",
+      "groupUnhealthy": "Bad for health",
       "groupOther": "Other",
       "choiceCount_one": "{{effect}}, {{direction}}, {{count}} item",
       "choiceCount_other": "{{effect}}, {{direction}}, {{count}} items"
@@ -1935,37 +1935,16 @@
       "mixed": "mixed or weak",
       "household": "added by the household"
     },
-    "summary": {
-      "picked_one": "{{effects}}: {{count}} item.",
-      "picked_other": "{{effects}}: {{count}} items.",
-      "strongest": "Strongest evidence:",
-      "bothWays_one": "Both ways: {{count}} item (see below)",
-      "bothWays_other": "Both ways: {{count}} items (see below)",
-      "loading": "Sorting the items by effect…",
-      "levelButton_one": "Strongest evidence {{level}}: {{count}} item",
-      "levelButton_other": "Strongest evidence {{level}}: {{count}} items",
-      "aboutLabel": "About these counts",
-      "about": "The numbers count the items in the main list by their strongest evidence. Press one to show only those items. Press it again to show them all."
-    },
-    "bothWays": {
-      "heading_one": "Both ways: {{count}} item also raises {{effect}}",
-      "heading_other": "Both ways: {{count}} items also raise {{effect}}",
-      "headingUp_one": "Both ways: {{count}} item also lowers {{effect}}",
-      "headingUp_other": "Both ways: {{count}} items also lower {{effect}}",
-      "headingMixed_one": "Both ways: {{count}} item both lowers and raises {{effect}}",
-      "headingMixed_other": "Both ways: {{count}} items both lower and raise {{effect}}",
-      "intro": "These items have a nutrient that lowers {{effect}} and a nutrient that raises it. The app does not weigh one against the other. Open a badge to see the sources, and decide for yourself.",
-      "introLevel": "Only links with evidence of {{level}} or stronger are counted, in both directions.",
-      "explain": "Lowers: {{lowering}}. Raises: {{raising}}.",
-      "explainNamed": "{{effect}}: lowers: {{lowering}}. Raises: {{raising}}.",
-      "nutrient": "{{nutrient}} ({{level}})",
-      "nutrientOrigin": "{{nutrient}} ({{level}}, {{origin}})",
-      "aboutLabel": "About the Both ways section",
-      "cardLabel": "Which nutrients lower it and which raise it"
-    },
     "legend": {
       "heading": "What the icons mean",
       "iconLabel": "evidence: {{level}}"
+    },
+    "about": {
+      "heading": "About the effect filter",
+      "filter": "The Effects filter of an item list shows only the items with a nutrient that the linked sources tie to the picked effect. The list keeps its normal order.",
+      "groups": "Good for health: the direction that is good for the effect. Bad for health: the other direction. Other: the effect has no good direction. Choose the good direction on the page of an effect.",
+      "bothWays": "An item with a nutrient that lowers the effect and another one that raises it shows both badges. The app does not weigh one against the other. Open a badge to see each nutrient and its sources, and decide for yourself.",
+      "evidence": "\"Systematic review or better\" and \"Authorised only\" count only the links with that evidence or stronger, in both directions. Each badge shows its strongest evidence as an icon."
     }
   },
   "reference": {

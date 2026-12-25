@@ -3,6 +3,7 @@ import { ArrowLeft, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CautionLine } from '@/components/reference/CautionLine'
+import { EffectFilterAbout } from '@/components/reference/EffectFilterAbout'
 import { OriginBadges } from '@/components/reference/ReferenceBadges'
 import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
@@ -153,7 +154,12 @@ export function ReferenceListPage({ kind }: { kind: ReferencePageKind }) {
       </div>
       <div className="overflow-y-auto [container-type:size] pb-4">
         {roleKnown && !canEditCatalog && <ReadOnlyNote />}
-        {kind === 'effect' && <CautionLine className="px-4 py-2" />}
+        {kind === 'effect' && (
+          <>
+            <CautionLine className="px-4 py-2" />
+            <EffectFilterAbout className="mx-4 mb-2" />
+          </>
+        )}
         {loading ? (
           <LoadingSpinner />
         ) : rows.length === 0 ? (
