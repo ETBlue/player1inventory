@@ -17,6 +17,7 @@ import {
   runTemplatePlanCloud,
   runTemplatePlanLocal,
   type TemplatePlan,
+  type TemplateRunOptions,
 } from '@/lib/addFromTemplate'
 import { loadTemplate } from '@/lib/templateLoader'
 import { nutrientLimitsOf, templateNutrientRows } from '@/lib/templateNutrients'
@@ -113,10 +114,14 @@ export function useTemplateStockTarget(): TemplateStockTarget {
  * write after the run (owner change 2026-12-17, `lib/templateNutrients.ts`).
  * When that write fails the items stay, a toast says so, and the items show
  * under "Add nutrients" on the "Add from template" page.
+ *
+ * An emergency pack plan with a new location (plan PR T4) creates it first;
+ * `onLocationCreated` gets its id as soon as it exists.
  */
 export function useRunTemplatePlan(): (
   plan: TemplatePlan,
   onProgress?: (done: number, total: number) => void,
+  onLocationCreated?: TemplateRunOptions['onLocationCreated'],
 ) => Promise<Map<string, string>> {
   const { mode } = useDataMode()
   const client = useApolloClient()
@@ -129,10 +134,14 @@ export function useRunTemplatePlan(): (
     async (
       plan: TemplatePlan,
       onProgress?: (done: number, total: number) => void,
+      onLocationCreated?: TemplateRunOptions['onLocationCreated'],
     ) => {
       if (mode === 'cloud') {
         try {
-          return await runTemplatePlanCloud(client, plan, { onProgress })
+          return await runTemplatePlanCloud(client, plan, {
+            onProgress,
+            onLocationCreated,
+          })
         } finally {
           await client.refetchQueries({ include: 'active' }).catch(() => {})
         }
@@ -140,6 +149,7 @@ export function useRunTemplatePlan(): (
       try {
         return await runTemplatePlanLocal(plan, activeLocationId, {
           onProgress,
+          onLocationCreated,
         })
       } finally {
         await queryClient.invalidateQueries()
@@ -148,8 +158,8 @@ export function useRunTemplatePlan(): (
     [mode, client, queryClient, activeLocationId],
   )
   return useCallback(
-    async (plan, onProgress) => {
-      const itemIds = await writeItems(plan, onProgress)
+    async (plan, onProgress, onLocationCreated) => {
+      const itemIds = await writeItems(plan, onProgress, onLocationCreated)
       try {
         const template = await loadTemplate()
         const limits = nutrientLimitsOf(nutrients.data)
