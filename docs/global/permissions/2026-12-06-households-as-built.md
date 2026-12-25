@@ -460,7 +460,7 @@ Plan: [`../../features/locations/2026-12-25-sub-locations-plan.md`](../../featur
   `SUB_LOCATION_HAS_NO_MEMBERS`): `setLocationRole`, `removeLocationRole`, `leaveLocation`,
   `createInvite`. The invite join keeps only top locations (`parentId: null`), so an invite
   made before a demotion gives no row on the now-sub-location. `requireLocationInTree`
-  (`LOCATION_NOT_IN_TREE`) is for S2.
+  (`LOCATION_NOT_IN_TREE`) checks the checkout and cooking targets (PR S2, below).
 - **The guard test** `resolvers/locationMember.guard.test.ts` lists every `locationMember.`
   call outside `lib/authz.ts`, as a write on a top location or a read of a top on purpose.
 
@@ -483,6 +483,38 @@ Plan: [`../../features/locations/2026-12-25-sub-locations-plan.md`](../../featur
   `organizer` on it. A sub-location gets no member row. An upsert never moves a stored row.
 - Migration `20261227000000_add_location_tree` (additive) also adds the four warning
   switches and the two sub-location preferences. They are stored only; S2 uses them.
+
+## Sub-locations: views, targets and warnings (sub-locations plan PR S2, 2026-12-25)
+
+Plan: [`../../features/locations/2026-12-25-sub-locations-plan.md`](../../features/locations/2026-12-25-sub-locations-plan.md), *PR S2*.
+No migration: S1 added every column. GraphQL changes are additions only;
+`CLIENT_API_LEVEL` stays 2. No web document selects or sends the new fields yet.
+
+| Field | Role | Rule |
+|---|---|---|
+| `itemStocks(locationId, includeSubLocations)` | `viewer` of the location (its top's role) | `true`: the rows of the location and every sub-location below it (`subtreeIds`), each with its own `locationId`. Absent, null or false: the old answer |
+| `CheckoutItemInput.locationId` | `participant` of the cart's location | a line's stock and log row go to that place. It must be in the cart location's tree (`requireLocationInTree` through `tx`, before any write), else `BAD_USER_INPUT`, `LOCATION_NOT_IN_TREE`. Absent: the cart's location |
+| `ConsumeRecipesItemInput.locationId` | `participant` of the cook's location | the same rule for one cooked item. The row lock, the stock write and the log row name that place. One item may come from two places in one cook; rows lock in (item, place) order |
+| `setLocationViewPreference(locationId, includeSubLocations, includeSubLocationWarnings)` | any role (`viewer`), location in the caller's household | writes only the caller's own `LocationPreference` row. An argument left out keeps the value; null resets it |
+| `Location.includeSubLocations`, `Location.includeSubLocationWarnings` | — | the caller's own choice, `true` when no choice is saved (owner answer N5). Read with the one per-request read of the caller's rows (`locationPreferencesOf`) |
+| `UpdateLocationInput.warnExpiring`, `warnNotChecked`, `notCheckedDays`, `warnLowStock` | `organizer` of the location's top (Q64) | absent or null keeps a switch. Days 1 to 365, else `NOT_CHECKED_DAYS_RANGE` (the same reason as the import) |
+| `locationWarnings` | any role | one row per location of the caller's household where the caller has a role (`locationIdsWithRole`), with that location's OWN counts. A sub-location's counts are not added to its parent: the web adds them by the person's choice (Q56) |
+
+- The counting rule is shared code: `locationWarningCounts` and `isExpiringSoon` in
+  `packages/types/src/quantity.ts`, and the expiry date rule (`computeExpiryDate`) moved to
+  `packages/types/src/expiration.ts`. The item card uses the same `isExpiringSoon`.
+- What counts: only rows active at the location (`isStockActive`) whose item is in the
+  household. Expiring: a consumable item with an amount above 0 and an expiry date inside
+  its threshold. A "days from purchase" item counts from its newest purchase at that
+  location (one `inventoryLog.groupBy`, the `lastPurchaseDates` rule). Not checked:
+  `isStockStale(lastCheckedAt, notCheckedDays)`. Low: below the refill level (exactly at
+  it is not counted); a non-consumable item counts whole packs.
+- Live updates: checkout and cooking publish `STOCK` and `LOG` (checkout also `CART`) for
+  every location they changed, in one call. `setLocationViewPreference` publishes
+  nothing; `updateLocation` publishes `LOCATION` as before.
+- Tests: `itemStock-tree`, `cart-checkout-tree`, `recipe-consume-tree`, `location-views`
+  and `location-warnings` resolver tests, `lib/locationWarnings.test.ts`, and on real SQL
+  tests 6 to 8 of `e2e/tests/location-tree-api.spec.ts`.
 
 ## Authorization: root `CLAUDE.md` text of 2026-12-14
 

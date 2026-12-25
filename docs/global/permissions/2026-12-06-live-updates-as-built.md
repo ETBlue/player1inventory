@@ -164,6 +164,19 @@ when nothing changed (a move to the same parent, the same depth). `createLocatio
 parent and `deleteLocation` with children publish `LOCATION` as before. No new kind. Pinned
 in `live-publish.guard.test.ts` and `location-tree.resolver.test.ts`.
 
+## Sub-locations (plan PR S2, 2026-12-25)
+
+- `setLocationViewPreference` publishes nothing (`publishesNothing`): it writes only the
+  caller's own view choice, like `reorderLocations`.
+- `updateLocation` with the warning switches publishes `LOCATION`, as every
+  `updateLocation` does.
+- `checkout` and `consumeRecipes` with a line in a sub-location publish for EVERY location
+  they changed, in one call: the cart's (or cook's) location and each line's place. So a
+  sub-location's `STOCK` and `LOG` events go out under its own id; `shouldDeliver` reads
+  the top's role.
+- The new query `locationWarnings` is not in `QUERIES_BY_KIND` yet: no web document uses
+  it. PR W3 adds it under `STOCK` and `CATALOG` (`LOCATION` refetches every query already).
+
 ## Live updates: root `CLAUDE.md` text of 2026-12-15
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made
