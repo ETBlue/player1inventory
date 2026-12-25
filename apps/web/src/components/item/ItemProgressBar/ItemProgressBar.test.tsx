@@ -247,7 +247,9 @@ describe('ItemProgressBar with partial segments', () => {
     expect(progressBar).toBeInTheDocument()
     // The Progress component renders a child div with the fill color via [&>div]
     // We verify the wrapper has the inactive-muted class applied
-    const wrapper = container.querySelector('.flex-1 > div')
+    const wrapper = container.querySelector(
+      '[data-testid="progress-track"] > div',
+    )
     expect(wrapper).toHaveClass('[&>div]:bg-status-inactive-background-muted')
   })
 
@@ -361,6 +363,40 @@ describe('ItemProgressBar refill threshold marker', () => {
     expect(markers).toHaveLength(1)
     expect(markers[0]).toHaveAttribute('data-threshold', '2')
     expect(markers[0]).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  // jsdom does not paint, so these tests check the two things that decide
+  // the paint order in CSS: the marker comes BEFORE the track in the DOM, and
+  // the track is positioned (`relative`). A positioned element with no
+  // z-index paints over an earlier positioned sibling. So the track covers
+  // the marker, and the gap between segments stays visible.
+  it.each([
+    ['segmented', { current: 2, target: 2, refillThreshold: 1 }],
+    ['continuous', { current: 12, target: 40, refillThreshold: 10 }],
+  ])('user sees the segment gap at the refill marker: the marker is behind the %s bar', (_label, props) => {
+    // Given a bar with a refill marker
+    const { container } = render(<ItemProgressBar status="ok" {...props} />)
+
+    // When the bar is drawn
+    const marker = getMarker(container) as HTMLElement
+    const track = container.querySelector(
+      '[data-testid="progress-track"]',
+    ) as HTMLElement
+
+    // Then the marker comes before the track, so the track paints over it
+    expect(track).not.toBeNull()
+    expect(
+      marker.compareDocumentPosition(track) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(track).toHaveClass('relative')
+  })
+
+  it('user still hears the same bar text with the marker behind the bar', () => {
+    // Given a bar with target 2 and refill at 1
+    render(<ItemProgressBar current={2} target={2} refillThreshold={1} />)
+
+    // Then the screen reader text is unchanged
+    expect(screen.getByText('Refill when below 1')).toBeInTheDocument()
   })
 
   it('positions the marker by percentage on a continuous bar', () => {

@@ -296,6 +296,60 @@ export const WithRefillThreshold: Story = {
   ),
 }
 
+// The refill tick sits behind the bar, so the gap between two segments
+// stays visible where the tick is (owner report, 2026-12-25).
+export const RefillMarkerInGap: Story = {
+  render: () => (
+    <div className="space-y-4 max-w-md">
+      <div>
+        <p className="text-sm mb-2">Segmented (2/2), refill at 1</p>
+        <ItemProgressBar
+          current={2}
+          target={2}
+          status="ok"
+          refillThreshold={1}
+        />
+      </div>
+      <div>
+        <p className="text-sm mb-2">Segmented (0/2), refill at 1 - Error</p>
+        <ItemProgressBar
+          current={0}
+          target={2}
+          status="error"
+          refillThreshold={1}
+        />
+      </div>
+      <div>
+        <p className="text-sm mb-2">Segmented (3/5), refill at 2</p>
+        <ItemProgressBar
+          current={3}
+          target={5}
+          status="ok"
+          refillThreshold={2}
+        />
+      </div>
+      <div>
+        <p className="text-sm mb-2">Segmented (1/5), refill at 2 - Warning</p>
+        <ItemProgressBar
+          current={1}
+          target={5}
+          status="warning"
+          refillThreshold={2}
+        />
+      </div>
+      <div>
+        <p className="text-sm mb-2">Continuous (12/40), refill at 10</p>
+        <ItemProgressBar
+          current={12}
+          target={40}
+          status="ok"
+          refillThreshold={10}
+        />
+      </div>
+    </div>
+  ),
+}
+
 export const WithRefillThresholdContinuous: Story = {
   render: () => (
     <div className="space-y-4 max-w-md">
