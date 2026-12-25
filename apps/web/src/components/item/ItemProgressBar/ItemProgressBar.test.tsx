@@ -389,10 +389,6 @@ describe('ItemProgressBar refill threshold marker', () => {
       marker.compareDocumentPosition(track) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(track).toHaveClass('relative')
-    // And the marker is no wider than the 2px gap, so it does not show
-    // through the empty part of a segment next to the gap
-    expect(marker).toHaveClass('w-0.5')
-    expect(marker).not.toHaveClass('w-2')
   })
 
   it('user still hears the same bar text with the marker behind the bar', () => {
