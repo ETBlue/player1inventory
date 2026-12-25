@@ -3,7 +3,7 @@
 Status: **in review** (written 2026-12-25). Owner answers to N1 to N15 recorded on 2026-12-25
 (section 10). No question is open.
 
-Plan: [`2026-12-25-sub-locations-plan.md`](2026-12-25-sub-locations-plan.md) (in review).
+Plan: [`2026-12-25-sub-locations-plan.md`](2026-12-25-sub-locations-plan.md) (approved 2026-12-25).
 
 Decisions this design builds on (all answered by the owner on 2026-12-11, not asked again):
 

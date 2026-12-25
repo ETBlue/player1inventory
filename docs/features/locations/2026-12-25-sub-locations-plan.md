@@ -30,7 +30,7 @@ section 8. Written from `develop` at `acb86513d` (2026-12-25, the design merged)
 asked for this plan on 2026-12-25.
 
 In this plan, "Qnn" is an owner answer from the addendum, "Nn" an owner answer from the
-design, "Pn" a decision this plan makes, and "SQn" a new question for the owner (the last
+design, "Pn" a decision this plan makes, and "SQn" an owner decision on this plan (the last
 section).
 
 ---
@@ -55,9 +55,9 @@ W1; this plan splits it in two (W1a, W1b), because one PR would be about 2000 li
 
 | Order | Release | Content | Needs |
 |---|---|---|---|
-| 1 | R1, server | VC1a, S1, S2, and whatever else is on `develop` (T4 too, if it is merged: it is web only and needs no new server field) | The release PR into `main` runs the full gate and `pnpm gate:e2e:all` (root `CLAUDE.md`), plus `pnpm gate:e2e:all:neon` if it is a checkpoint release. After the merge, check that Railway started a deploy of that commit and that it is ACTIVE |
+| 1 | R1, server | VC1a, S1, S2, and whatever else is on `develop` (T4 too, if it is merged: it is web only and needs no new server field) | The release PR into `main` runs the full gate and `pnpm gate:e2e:all` (root `CLAUDE.md`), plus `pnpm gate:e2e:all:neon` (owner decision SQ3). After the merge, check that Railway started a deploy of that commit and that it is ACTIVE |
 | 2 | R2, web | W1a, W1b. Also VC1b if it is merged by then (server additions only; nothing in R2 uses it) | R1 ACTIVE on Railway. A web bundle that selects `parentId` or calls `moveLocation` fails GraphQL validation on an older server |
-| 3 | R3, web | W2, W3, W4 | R2 merged into `main`. R3 may join R2 in one release when all are ready (design 7) |
+| 3 | R3, web | W2, W3, W4 | R2 merged into `main`. R3 may join R2 when W2 to W4 are ready within a few days of R2 (owner decision SQ2) |
 
 ### Order rules
 
@@ -86,8 +86,7 @@ W1; this plan splits it in two (W1a, W1b), because one PR would be about 2000 li
 
    Server PR beside web PR: the shared files are few (`en.json`, `tw.json`, the generated web
    types, `activitySentence.ts`). On a rebase conflict take `develop`'s generated file and
-   run `pnpm codegen` again; merge locale lines by hand. If the owner wants VC1b before S1,
-   see SQ1.
+   run `pnpm codegen` again; merge locale lines by hand. The owner chose this queue (SQ1).
 4. **Migration names.** Each migration folder is named `<YYYYMMDDhhmmss>_<topic>`, and the
    name must sort AFTER the last migration on `origin/develop` on the day it is built (today
    `20261225000000_add_effect_good_direction`). Before you name it, run
@@ -704,10 +703,12 @@ Design 6. Starts after T4 is merged (order rule 7).
 | N10 "a bag's Pantry gets Mark as checked" | a top location can have the "Not checked" switch too | Mark as checked shows on every location whose switch is on (W3.2) |
 | 2.2 "v28 today; T4 may take one first" | T4 adds no Dexie version; VC4 adds one | order rule 5 |
 
-## Owner questions (new, plan review)
+## Owner decisions (ETBlue, 2026-12-25, review of PR #714)
 
-| # | Question | Recommendation |
+The owner took the recommendation for each of the three plan questions. No question is open.
+
+| # | Question | Decision |
 |---|---|---|
-| SQ1 | The server queue: VC1a (in progress) → S1 → S2 → VC1b, so release R1 holds VC1a, S1 and S2, and VC1b runs beside the sub-locations web PRs. Or VC1b right after VC1a, before S1? | **VC1a → S1 → S2 → VC1b** (order rule 3). It follows your order (sub-locations first). VC1b is not needed until the vendor web PRs, which come after W4 anyway, and it can run beside W1a to W4 because those are web only |
-| SQ2 | Release R2 (the tree and moves) and R3 (total view, warnings, the pack choice): two web releases, or one? | **Two releases.** People get the tree and moves first. The total view changes Pantry, Shopping and Cooking, so it is good to see the tree alone in daily use first. If W2 to W4 are ready within a few days of R2, join them |
-| SQ3 | Release R1 holds a migration that adds a column with no default (`topLocationId`, filled from `id` in the same migration). Should it also be a checkpoint release (`pnpm gate:e2e:all:neon`)? | **Yes.** It changes how every role check reads. A run on the Neon test branch is the only E2E run against the production kind of database before deploy |
+| SQ1 | The server queue: VC1a → S1 → S2 → VC1b, or VC1b right after VC1a? | **VC1a → S1 → S2 → VC1b** (order rule 3). Release R1 holds VC1a, S1 and S2. VC1b may run beside the sub-locations web PRs (W1a to W4), never beside S1 or S2 |
+| SQ2 | Two web releases (R2, then R3) or one? | **Two releases, R2 then R3.** They may join when W2 to W4 are ready within a few days of R2 |
+| SQ3 | Should release R1 also run `pnpm gate:e2e:all:neon`? | **Yes.** R1 runs the full gate, `pnpm gate:e2e:all` and `pnpm gate:e2e:all:neon` |
