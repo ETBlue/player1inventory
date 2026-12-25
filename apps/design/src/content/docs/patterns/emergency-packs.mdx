@@ -20,7 +20,7 @@ new person may not expect (owner answer Q38).
 | 2. Pack settings | where the items go, **Number of people**, for the home stockpile also **Number of days** and **Water bottle size (L)**, then **Also for** (Babies, Older adults, Pets, Period products). Back and Next both return to the Emergency packs view |
 | 3. The pack box | the Emergency packs view shows the **pack box**: the pack name, the people (and days), and where the items go, with **Change** and **Stop using the pack**. The pack's rows are ticked in the item picker; the person can untick any row or pick more. On the overview the row says the pack and the people ("Go bag, 2 people"), and the stock box is gone |
 | 4. Stores | as before |
-| 5. Preview | as before, plus the location line, the items the household has that are stocked there too, and one target line per pack row |
+| 5. Preview | as before, plus the location line, the items the household has that are stocked there too, and the targets in two groups (below) |
 | 6. Add | the location is created first, then the items, then the stock rows. The summary says how many items are stocked at the location |
 
 ## Where the items go
@@ -55,12 +55,18 @@ be picked, because the pack stocks it at its location.
 Each pack row gets a target and a refill level at the pack location. The refill
 level is the same as the target, so any missing unit goes on the shopping list.
 
-| Row | Target | Preview line (EN) |
+| Row | Target | In the preview |
 |---|---|---|
-| a guide gives an amount per person | amount × people, rounded UP to whole packages | "1,200 mL per person × 3" |
-| a guide gives an amount per person a day (home water: 3 L, Q33) | amount × days × people, rounded UP to whole bottles | "3 L per person a day × 7 days × 4" |
-| a tool (flashlight, whistle) | 1 per bag; 1 for the home stockpile | "1 per bag" / "1 for the home" |
-| any other row (no guide gives an amount, Q34) | 1 package per person | "1 per person × 3. Set your own amount." |
+| a guide gives an amount per person | amount × people, rounded UP to whole packages | group **Amounts from the national guides**; its own line "1,200 mL per person × 3" and its sources |
+| a guide gives an amount per person a day (home water: 3 L, Q33) | amount × days × people, rounded UP to whole bottles | same group; "3 L per person a day × 7 days × 4" and its sources |
+| a tool (flashlight, whistle) | 1 per bag; 1 for the home stockpile | group **Set your own amount**: name and target only |
+| any other row (no guide gives an amount, Q34) | 1 package per person | same group: name and target only |
+
+**One note, not one per row** (owner decision 2026-12-25). The group **Set your own
+amount** has ONE note under its name, for example "The guides give no amount for these
+items. The target is 1 per person × 3 people, and 1 per bag for a tool." The rows under
+it show only the name and the target. Each group is a list named by its title, so a
+screen reader reads the group name with the list. No mark (such as *) is needed.
 
 - The target shows in the item's own unit, as on a card: a row counted in mL
   shows "3,600 mL (6 bottle)".

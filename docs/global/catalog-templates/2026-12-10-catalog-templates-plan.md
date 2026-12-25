@@ -910,6 +910,12 @@ items of Q39. They belong to the sub-locations feature.
   (gone while a pack is in use) and Back / Preview. Design guide
   `patterns/add-from-template.mdx` (new page).
 
+**Owner review, round 2 (2026-12-25).** The preview said "Set your own amount" on every
+row with no sourced amount. Now the targets come in two groups: **Amounts from the
+national guides** (each row keeps its rule and sources) and **Set your own amount** (ONE
+note under the group name, then name and target only). Design guide
+`patterns/emergency-packs.mdx`, *The targets*.
+
 ## PR T2 — "Add from template", onboarding (release C)
 
 Design 7, 7.3.1.
