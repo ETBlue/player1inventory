@@ -35,6 +35,17 @@ type Location {
   # Each person sees only their own value. Written by `markLocationVisited`.
   # The web's "Last visited" sort reads it.
   lastVisitedAt: String
+  # The location tree (sub-locations design 2026-12-25, 2.1). Null = a top
+  # location. A sub-location has no members: every role on it is the role on
+  # its top location (`topLocationId`, which is `id` on a top location).
+  parentId: ID
+  topLocationId: ID!
+  # The warning switches (design 4.7). Stored since PR S1; the warnings
+  # themselves come in PR S2. `notCheckedDays` is 1 to 365.
+  warnExpiring: Boolean!
+  warnNotChecked: Boolean!
+  notCheckedDays: Int!
+  warnLowStock: Boolean!
 }
 
 # The three location roles (decision H14). `organizer` > `participant` >
@@ -102,12 +113,25 @@ extend type Query {
 extend type Mutation {
   # Household role `member`. The caller becomes the new location's organizer.
   # `description`: optional, the rule of `UpdateLocationInput.description`.
-  createLocation(name: String!, description: String): Location!
+  #
+  # `parentId` (sub-locations plan PR S1, owner answer N1): a sub-location
+  # inside that location. Then the caller must be `organizer` of its top
+  # location, and nobody gets a member row (a sub-location has no members).
+  # A parent at the deepest level the household allows is BAD_USER_INPUT
+  # with the reason LOCATION_TREE_TOO_DEEP.
+  createLocation(name: String!, description: String, parentId: ID): Location!
   # Location role `organizer`.
   updateLocation(id: ID!, input: UpdateLocationInput!): Location!
   # Household role `manager`. Any location of the caller's household, the
   # last one too (since households H5 task F.7; before, LAST_LOCATION).
-  deleteLocation(id: ID!): Boolean!
+  #
+  # Sub-locations (plan PR S1, owner answers N2, N3): a sub-location may also
+  # be deleted by an `organizer` of its top location. `withSubLocations`:
+  # absent or false moves the sub-locations up one level (into the deleted
+  # location's parent; when a top location is deleted, each becomes a top
+  # location and gets the deleted location's members with the same roles);
+  # true deletes them too.
+  deleteLocation(id: ID!, withSubLocations: Boolean): Boolean!
   # Household role `owner` (households H6 task J.4, decision T55). Deletes
   # every location of the caller's household, with its stock, logs, carts,
   # cart rows and role rows. The catalog, the household and its people stay.
@@ -172,6 +196,36 @@ extend type Mutation {
   # The caller leaves the location. Any role may leave, the only organizer
   # too (owner decision O25-A). `false` when the caller has no role there.
   leaveLocation(locationId: ID!): Boolean!
+
+  # Move a location, with everything inside it (sub-locations plan PR S1,
+  # design 2.4, 3.3). `parentId` null makes it a top location (a promotion).
+  #
+  # | Move | Who |
+  # |---|---|
+  # | inside one tree | `organizer` of the top location |
+  # | to another tree, or a top location inside another (a demotion) | `organizer` at both top locations |
+  # | a promotion | `organizer` of its current top location |
+  #
+  # `expectedGain` and `expectedLoss` are the people the dialog showed as
+  # gaining and losing access. When the server finds other people, it
+  # refuses with BAD_USER_INPUT, reason LOCATION_MOVE_CHANGED, and writes
+  # nothing. A demotion deletes the location's own member rows (N4).
+  # `members` is read for a promotion only: the people the new top location
+  # gets, with their roles (absent = the old top's people, all kept, Q47).
+  # Other refusals: LOCATION_CYCLE, LOCATION_TREE_TOO_DEEP.
+  moveLocation(
+    id: ID!
+    parentId: ID
+    expectedGain: [ID!]!
+    expectedLoss: [ID!]!
+    members: [LocationMemberInput!]
+  ): Location!
+}
+
+# One person and the role they get (moveLocation, a promotion).
+input LocationMemberInput {
+  userId: ID!
+  role: LocationRole!
 }
 
 input UpdateLocationInput {

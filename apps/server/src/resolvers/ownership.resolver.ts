@@ -1,3 +1,4 @@
+import { DEFAULT_LOCATION_DEPTH } from '@p1i/types'
 import { GraphQLError } from 'graphql'
 import type { Prisma } from '@prisma/client'
 import { requireAuth } from '../context.js'
@@ -179,6 +180,19 @@ export const ownershipResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Househo
         select: { ownerId: true },
       })
       return row?.ownerId != null
+    },
+    // The depth setting of the location tree (sub-locations plan PR S1).
+    // Read here, not in `householdAnswer`, so the seven resolvers that answer
+    // a `Household` need no change. `setMaxLocationDepth` puts the value it
+    // wrote on the parent, so its answer needs no second read.
+    maxLocationDepth: async (parent) => {
+      const known = (parent as { maxLocationDepth?: unknown }).maxLocationDepth
+      if (typeof known === 'number') return known
+      const row = await prisma.household.findUnique({
+        where: { id: parent.id },
+        select: { maxLocationDepth: true },
+      })
+      return row?.maxLocationDepth ?? DEFAULT_LOCATION_DEPTH
     },
     // Every household role (since 2026-12-09, design guide *Read only, never
     // hidden*; owner only until then, decision T65). The parent resolver has

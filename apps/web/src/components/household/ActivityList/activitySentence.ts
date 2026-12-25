@@ -44,6 +44,9 @@ const KEY_BY_ACTION: Record<ActivityAction, string> = {
   LINKS_ADDED: 'linksAdded',
   // Location Items tab plan PR L1 (design 2026-12-18, section 5).
   LOCATION_ITEMS_UNSTOCKED: 'locationItemsUnstocked',
+  // Sub-locations plan PR S1. The generic text: this web does not select the
+  // entry's `toName` yet (the sub-locations web PRs add the names).
+  LOCATION_MOVED: 'locationMoved',
 }
 
 const LOCATION_ROLES = new Set(['organizer', 'participant', 'viewer'])

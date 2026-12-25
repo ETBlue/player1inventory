@@ -141,6 +141,11 @@ const EVERY_ACTION: [ActivityEntry, string][] = [
     }),
     'Olive removed 1 item from old Garage',
   ],
+  // Sub-locations plan PR S1: the generic text, with no parent names yet.
+  [
+    entry('a27', 'LOCATION_MOVED', { locationName: 'my Go bag' }),
+    'Olive moved my Go bag',
+  ],
 ]
 
 function rows() {

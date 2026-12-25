@@ -200,7 +200,7 @@ const ACTIVITY = `query A($before: ID, $first: Int) {
     id action createdAt
     actorName actorIsMe actorDeleted
     targetName targetIsMe targetDeleted
-    locationName fromRole toRole householdRole count
+    locationName fromRole toRole householdRole count fromName toName
     importCounts {
       items tags tagTypes vendors recipes shelves locations
       itemStocks inventoryLogs shoppingCarts cartItems locationNotes
@@ -540,6 +540,26 @@ describe('householdActivity: the fields of an entry', () => {
       count: null,
       importCounts: null,
     })
+  })
+
+  it('user sees the old and new parent of a moved location (sub-locations plan PR S1)', async () => {
+    // Given a move from Go bag to the top, and a role row that has the same keys
+    seed([
+      row('act_mv', 'hh_h', at(1), OWEN, 'LOCATION_MOVED', {
+        details: { locationName: 'Power', fromName: 'Go bag', toName: null, gained: 0, lost: 0 },
+      }),
+      row('act_mv2', 'hh_h', at(2), OWEN, 'LOCATION_MOVED', {
+        details: { locationName: 'Power', fromName: null, toName: 'Car', gained: 1, lost: 2 },
+      }),
+      row('act_rs', 'hh_h', at(3), OWEN, 'LOCATION_ROLE_SET', {
+        details: { locationName: 'Kitchen', fromName: 'X', toName: 'Y' },
+      }),
+    ])
+    const seen = await byId(OWEN)
+    expect(seen.get('act_mv')).toMatchObject({ locationName: 'Power', fromName: 'Go bag', toName: null })
+    expect(seen.get('act_mv2')).toMatchObject({ fromName: null, toName: 'Car' })
+    // Only a LOCATION_MOVED row gives the two names
+    expect(seen.get('act_rs')).toMatchObject({ fromName: null, toName: null })
   })
 
   it('createdAt is an ISO date string', async () => {
