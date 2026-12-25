@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { withSteps } from '../step'
+import { AddFromTemplatePage } from './AddFromTemplatePage'
 
 /**
  * Add from template › the tag conversion step (catalog templates plan PR N4,
@@ -13,8 +14,11 @@ export class TagConversionPage {
     withSteps(this)
   }
 
+  /** Opens Add from template, then its Nutrients view, where the section is */
   async navigateTo() {
-    await this.page.goto('/settings/household/template')
+    const template = new AddFromTemplatePage(this.page)
+    await template.navigateTo()
+    await template.openNutrients()
   }
 
   section(): Locator {

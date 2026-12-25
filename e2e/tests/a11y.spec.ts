@@ -13,6 +13,7 @@ import { seedLocalFixture } from '../helpers/localSeed'
 import { seedRows } from '../helpers/locationSeed'
 import { PantryPage } from '../pages/PantryPage'
 import { StockPagerPage } from '../pages/StockPagerPage'
+import { AddFromTemplatePage } from '../pages/settings/AddFromTemplatePage'
 import { TagConversionPage } from '../pages/settings/TagConversionPage'
 
 // The axe rule set (`WCAG_AA_TAGS`, `AXE_RUN_OPTIONS`, `AXE_OPTIONS`) lives in
@@ -390,9 +391,10 @@ test('user can add from the template without accessibility violations', async ({
 })
 
 // The emergency packs of "Add from template" (catalog templates plan PR T4):
-// the pack settings of the home stockpile (the place buttons, the number
-// fields, "Also for"), the pack box on the overview, and the preview with the
-// target lines. Light and dark.
+// the Emergency packs view, the pack settings of the home stockpile (the
+// place buttons, the number fields, "Also for"), the pack box in that view,
+// the overview menu with the pack row, and the preview with the target
+// lines. Light and dark.
 for (const theme of ['light', 'dark'] as const) {
   test(`user can set up an emergency pack without accessibility violations (${theme})`, async ({
     page,
@@ -402,15 +404,20 @@ for (const theme of ['light', 'dark'] as const) {
         localStorage.setItem('theme-preference', 'dark'),
       )
     }
-    // Given the pack settings of the home stockpile
-    await page.goto('/settings/household/template')
-    await page.getByRole('button', { name: 'Home stockpile' }).click()
-    await expect(page.getByLabel('Number of days')).toBeVisible()
+    // Given the Emergency packs view of Add from template
+    const template = new AddFromTemplatePage(page)
+    await template.navigateTo()
+    await template.openEmergencyPacks()
     if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/dark/)
     await injectAxe(page)
     await checkA11y(page, undefined, AXE_OPTIONS)
 
-    // The pack box on the overview, at the active location
+    // The pack settings of the home stockpile
+    await page.getByRole('button', { name: 'Home stockpile' }).click()
+    await expect(page.getByLabel('Number of days')).toBeVisible()
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    // The pack box in the Emergency packs view, at the active location
     await page.getByRole('button', { name: 'My Home' }).click()
     await page.getByRole('button', { name: 'Next' }).click()
     await expect(
@@ -418,7 +425,12 @@ for (const theme of ['light', 'dark'] as const) {
     ).toBeVisible()
     await checkA11y(page, undefined, AXE_OPTIONS)
 
-    // The preview with the target lines
+    // The overview menu with the pack row, then the preview with the targets
+    await template.back()
+    await expect(template.row('Emergency packs')).toContainText(
+      'Home stockpile',
+    )
+    await checkA11y(page, undefined, AXE_OPTIONS)
     await page.getByRole('button', { name: 'Preview' }).click()
     await expect(page.getByTestId('preview-pack-targets')).toBeVisible()
     await checkA11y(page, undefined, AXE_OPTIONS)
@@ -834,8 +846,10 @@ for (const theme of ['light', 'dark'] as const) {
       recipes: [],
     })
 
-    // Add from template, with "Add nutrients"
-    await page.goto('/settings/household/template')
+    // Add from template, its Nutrients view, with "Add nutrients"
+    const template = new AddFromTemplatePage(page)
+    await template.navigateTo()
+    await template.openNutrients()
     const section = page.getByRole('region', {
       name: 'Nutrients for items you have',
     })

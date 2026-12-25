@@ -10,6 +10,7 @@ import {
   readLocations,
   readStocksForItem,
 } from '../helpers/stockReadback'
+import { AddFromTemplatePage } from '../pages/settings/AddFromTemplatePage'
 import { makeGql } from '../utils/cloud'
 
 // "Add from template", catalog templates plan PR T2 (design
@@ -328,15 +329,22 @@ test('user can add a go bag into a new location, with the water target', async (
 }) => {
   await seed(page, request, baseURL)
   const before = await readLocations(page, request, baseURL)
-  await page.goto('/settings/household/template')
+  const template = new AddFromTemplatePage(page)
+  await template.navigateTo()
 
-  // When the user starts from the go bag, keeps the name and adds
+  // When the user opens Emergency packs, starts from the go bag, keeps the
+  // name and adds
+  await template.openEmergencyPacks()
   await page.getByRole('button', { name: 'Go bag' }).click()
   await expect(page.getByLabel('Name of the location')).toHaveValue('Go bag')
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(
     page.getByText('Stocked at a new location, Go bag'),
   ).toBeVisible()
+  await template.back()
+  await expect(template.row('Emergency packs')).toContainText(
+    'Go bag, 1 person',
+  )
   await page.getByRole('button', { name: 'Preview' }).click()
   await expect(
     page.getByText('A new location, Go bag, will be created.'),
