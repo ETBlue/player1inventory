@@ -212,7 +212,7 @@ describe('the MCP server', () => {
     const { body } = await rpc('tools/call', { name: 'list_vendors', arguments: {} })
     const expected = {
       household: { id: 'hh_a', name: 'The Lin home', description: null },
-      vendors: [{ id: 'v1', names: { en: 'Costco' }, description: null, links: [] }],
+      vendors: [{ id: 'v1', names: { en: 'Costco' }, description: null, links: [], categories: [] }],
     }
     expect(body.result.structuredContent).toEqual(expected)
     expect(JSON.parse(body.result.content[0].text)).toEqual(expected)

@@ -25,11 +25,15 @@ export interface VendorQueryRow {
   description?: string | null
   /** Optional for small test fixtures; the query always selects it (vendor links plan PR V1b). */
   links?: LinkQueryRow[] | null
+  /** Optional for small test fixtures; the query always selects it (vendor categories plan PR VC1a). */
+  categories?: string[] | null
 }
 
 /** A vendor in the `list_vendors` answer: with its links (vendor links design 4.6). */
 export interface VendorWithLinks extends VendorWithDescription {
   links: LinkAnswer[]
+  /** The vendor's category keys, in the built-in order (vendor categories design 5.1). */
+  categories: string[]
 }
 
 export interface ListVendorsAnswer {
@@ -53,9 +57,14 @@ export function vendorsWithDescription(rows: readonly VendorQueryRow[]): VendorW
 /** The answer from the two query results. Pure. */
 export function shapeVendors(household: HouseholdRow, rows: readonly VendorQueryRow[]): ListVendorsAnswer {
   const links = new Map(rows.map((row) => [row.id, linkAnswers(row.links)]))
+  const categories = new Map(rows.map((row) => [row.id, row.categories ?? []]))
   return {
     household: placeRef(household),
-    vendors: vendorsWithDescription(rows).map((v) => ({ ...v, links: links.get(v.id) ?? [] })),
+    vendors: vendorsWithDescription(rows).map((v) => ({
+      ...v,
+      links: links.get(v.id) ?? [],
+      categories: categories.get(v.id) ?? [],
+    })),
   }
 }
 

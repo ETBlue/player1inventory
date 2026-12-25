@@ -235,7 +235,7 @@ export function buildMcpServer(auth: McpAuth, deps: McpServerDeps = {}): McpServ
     {
       title: 'List vendors',
       description:
-        'The shops of the household, with their names in English and in Chinese (Taiwan). Each vendor has a "description" (what the shop is), or null, and its "links" ({ url, kind, and a "title" only when a person wrote one }; kind is website, online-shop, store-list or map).',
+        'The shops of the household, with their names in English and in Chinese (Taiwan). Each vendor has a "description" (what the shop is), or null, and its "links" ({ url, kind, and a "title" only when a person wrote one }; kind is website, online-shop, store-list or map). "categories" lists the kinds of shop, as built-in keys in a fixed order (for example supermarket, convenience, online), or an empty list when nobody set one.',
       inputSchema: z.object({}),
       annotations: READ_ONLY,
     },
