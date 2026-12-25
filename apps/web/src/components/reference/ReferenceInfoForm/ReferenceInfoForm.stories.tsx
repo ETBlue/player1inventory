@@ -36,5 +36,19 @@ export const OwnEditable: Story = {
     names: { en: 'Low FODMAP' },
     description: 'Foods our family can eat on the low FODMAP diet.',
     links: [],
+    goodDirection: null,
+  },
+}
+
+// A household version of a built-in effect: its good direction is Lowers in
+// the app, so "None" is not offered (a version cannot remove it)
+export const HouseholdVersionGoodDirection: Story = {
+  args: {
+    idPrefix: 'effect',
+    names: { en: 'Inflammatory markers' },
+    description: '',
+    links: [],
+    goodDirection: 'lowers',
+    allowNoGoodDirection: false,
   },
 }

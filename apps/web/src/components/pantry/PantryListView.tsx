@@ -25,6 +25,7 @@ import {
   useCreateHere,
 } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage } from '@/hooks/useDisplayName'
+import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useLocationNotesPlace, useNotesPanel } from '@/hooks/useNotesPanel'
@@ -155,6 +156,10 @@ export function PantryListView() {
     trackingUnitFilter,
   )
 
+  // The Effects axis is the last step of Branch B: one list, in the normal
+  // sort order (owner review of PR #707, round 2)
+  const effect = useEffectFilter()
+
   const {
     quantities: allQuantities,
     expiryDates: allExpiryDates,
@@ -162,7 +167,7 @@ export function PantryListView() {
   } = useItemSortData(items)
 
   const sortedItems = sortItems(
-    search.trim() ? searchedItems : filteredItems,
+    search.trim() ? searchedItems : effect.filter(filteredItems),
     allQuantities ?? new Map(),
     allExpiryDates ?? new Map(),
     allPurchaseDates ?? new Map(),
@@ -447,6 +452,7 @@ export function PantryListView() {
                 onTagClick={handleTagClick}
                 onVendorClick={handleVendorClick}
                 onRecipeClick={handleRecipeClick}
+                effect={effect.entryOf(item.id)}
                 {...bulk.cardProps(item)}
               />
             ))}
@@ -478,6 +484,7 @@ export function PantryListView() {
                 onTagClick={handleTagClick}
                 onVendorClick={handleVendorClick}
                 onRecipeClick={handleRecipeClick}
+                effect={effect.entryOf(item.id)}
                 {...bulk.cardProps(item)}
               />
             ))}

@@ -2,6 +2,14 @@
 
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import { useMemo } from 'react'
+import {
+  type EffectAxisPick,
+  effectPicksParam,
+  type MinEvidenceChoice,
+  parseEffectPicks,
+  parseMinEvidence,
+  samePick,
+} from '@/lib/effectFilter'
 import type { ConsumableFilter, FilterState } from '@/lib/filterUtils'
 import {
   type TrackingUnitFilter,
@@ -9,10 +17,18 @@ import {
   trackingUnitParam,
 } from '@/lib/trackingUnitFilter'
 
-// `f_` params that are NOT a tag type: vendor, recipe, consumable and unit
-// each have their own param. A tag type id is a uuid or a cuid, so it cannot be one of
-// these words.
-const RESERVED_FILTER_KEYS = new Set(['vendor', 'recipe', 'consumable', 'unit'])
+// `f_` params that are NOT a tag type: vendor, recipe, consumable, unit and
+// the Effects axis (effects, evidence; plan PR N5) each have their
+// own param. A tag type id is a uuid or a cuid, so it cannot be one of these
+// words.
+const RESERVED_FILTER_KEYS = new Set([
+  'vendor',
+  'recipe',
+  'consumable',
+  'unit',
+  'effects',
+  'evidence',
+])
 
 // The Consumable filter in the URL: `yes`, `no`, or no param (All). Any other
 // value also reads as All.
@@ -76,6 +92,16 @@ export function useUrlSearchAndFilters() {
     () => trackingUnitFromParam(unitParam),
     [unitParam],
   )
+
+  // The Effects axis (catalog templates design 10.11): `f_effects` holds the
+  // picks, `f_evidence` the `minEvidence` of every pick (absent: every
+  // level). Memoised on the params.
+  const effectsParam = params.get('f_effects')
+  const effectPicks = useMemo<EffectAxisPick[]>(
+    () => parseEffectPicks(effectsParam),
+    [effectsParam],
+  )
+  const minEvidence = parseMinEvidence(params.get('f_evidence'))
 
   // Write helpers — update URL params only (no sessionStorage; state lives in nav history)
   function updateParams(updater: (p: URLSearchParams) => void): void {
@@ -162,6 +188,34 @@ export function useUrlSearchAndFilters() {
     })
   }
 
+  function toggleEffectPick(pick: EffectAxisPick): void {
+    updateParams((p) => {
+      const current = parseEffectPicks(p.get('f_effects'))
+      const next = current.some((q) => samePick(q, pick))
+        ? current.filter((q) => !samePick(q, pick))
+        : [...current, pick]
+      if (next.length > 0) p.set('f_effects', effectPicksParam(next))
+      else {
+        p.delete('f_effects')
+        p.delete('f_evidence')
+      }
+    })
+  }
+
+  function setMinEvidence(level: MinEvidenceChoice | undefined): void {
+    updateParams((p) => {
+      if (level) p.set('f_evidence', level)
+      else p.delete('f_evidence')
+    })
+  }
+
+  function clearEffectPicks(): void {
+    updateParams((p) => {
+      p.delete('f_effects')
+      p.delete('f_evidence')
+    })
+  }
+
   function clearVendorIds(): void {
     updateParams((p) => p.delete('f_vendor'))
   }
@@ -170,7 +224,7 @@ export function useUrlSearchAndFilters() {
     updateParams((p) => p.delete('f_recipe'))
   }
 
-  // Clears all filters (tags, vendors, recipes, consumable, unit) in a single atomic URL update
+  // Clears all filters (tags, vendors, recipes, consumable, unit, effects) in a single atomic URL update
   function clearAllFilters(): void {
     updateParams((p) => {
       for (const key of [...p.keys()]) {
@@ -188,6 +242,8 @@ export function useUrlSearchAndFilters() {
     selectedRecipeIds,
     consumableFilter,
     trackingUnitFilter,
+    effectPicks,
+    minEvidence,
     isFiltersVisible,
     isTagsVisible,
     setSearch,
@@ -198,6 +254,9 @@ export function useUrlSearchAndFilters() {
     toggleRecipeId,
     setConsumableFilter,
     setTrackingUnitFilter,
+    toggleEffectPick,
+    setMinEvidence,
+    clearEffectPicks,
     clearVendorIds,
     clearRecipeIds,
     clearAllFilters,

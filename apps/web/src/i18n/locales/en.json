@@ -683,6 +683,20 @@
       "all": "All",
       "packages": "Packages",
       "measurement": "Measurement"
+    },
+    "effects": {
+      "label": "Effects",
+      "choice": "{{effect}}, {{direction}}",
+      "evidenceHeading": "Evidence",
+      "evidenceAll": "Every level",
+      "evidenceReview": "Systematic review or better",
+      "evidenceAuthorised": "Authorised only",
+      "manage": "Manage effects",
+      "groupHealthy": "Good for health",
+      "groupUnhealthy": "Bad for health",
+      "groupOther": "Other",
+      "choiceCount_one": "{{effect}}, {{direction}}, {{count}} item",
+      "choiceCount_other": "{{effect}}, {{direction}}, {{count}} items"
     }
   },
   "filterStatus": {
@@ -1911,6 +1925,24 @@
       "review": "systematic review",
       "mixed": "mixed or weak evidence",
       "household": "added by the household"
+    },
+    "badge": {
+      "label": "{{effect}}, {{direction}}, evidence: {{level}}"
+    },
+    "levelName": {
+      "authorised": "authorised",
+      "review": "systematic review",
+      "mixed": "mixed or weak",
+      "household": "added by the household"
+    },
+    "legend": {
+      "heading": "What the icons mean",
+      "iconLabel": "evidence: {{level}}"
+    },
+    "about": {
+      "heading": "About the effect filter",
+      "colours": "Colour: Good for health, Bad for health or Other, as in the Effects menu.",
+      "bothWays": "An item can show badges in both directions."
     }
   },
   "reference": {
@@ -1949,7 +1981,19 @@
     "hiddenLink": "Hidden by your household",
     "retiredLink": "No longer listed",
     "infoods": "INFOODS: {{ids}}",
-    "fdc": "FoodData Central: {{ids}}"
+    "fdc": "FoodData Central: {{ids}}",
+    "goodDirection": {
+      "label": "Good direction",
+      "hint": "The direction that is good for health. The Effects filter groups its choices by it and colours them.",
+      "none": "None",
+      "value": {
+        "lowers": "Lowers is good",
+        "raises": "Raises is good",
+        "none": "No good direction"
+      },
+      "lowers": "Lowers",
+      "raises": "Raises"
+    }
   },
   "itemNutrients": {
     "heading": "Nutrients",

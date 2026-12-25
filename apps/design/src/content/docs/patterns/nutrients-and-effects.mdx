@@ -1,12 +1,12 @@
 ---
 title: Nutrients and Effects
-description: The origin marks, household versions, item nutrients from the template, the Nutrients section of an item, and the caution line.
+description: The origin marks, household versions, item nutrients from the template, the Nutrients section of an item, the effect filter, and the caution line.
 ---
 
 Nutrients and effects are built into the app, with cited sources. A household can
 replace a built-in value with its **household version**, and can add its **own**
 rows. Design: `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`,
-sections 10.2, 10.3.5, 10.9, 10.10 and 10.12.
+sections 10.2, 10.3.5, 10.9 to 10.12.
 
 ## Origin marks
 
@@ -64,9 +64,10 @@ and shows the source name or the host under its address.
 
 ## The caution line
 
-Shown under the Effects list, on the effect and nutrient link tabs, above the derived effects
-in the Nutrients section of an item, and later under an active effect filter (key
-`effects.caution`):
+Shown under the Effects list, on the effect and nutrient link tabs, and above the derived
+effects in the Nutrients section of an item (key `effects.caution`). **Never on an item
+list**, also not under an active effect filter (owner decision on PR #707, 2026-12-25: the
+explanations are details, not part of managing home stock):
 
 > Effects are what the linked sources report. Study results may not apply to you.
 > This is not medical advice. Ask a doctor or a dietitian about your own health.
@@ -134,3 +135,74 @@ nothing.
    links.
 
 Everything in the section is read only, for every role.
+
+## The effect filter
+
+Every item list with a filter row (Pantry, the unsorted shelf, a cart, the Settings Items
+tabs) has an **Effects** filter after Recipes (design 10.11, plan PR N5, owner reviews of PR
+#707). It shows only the items with a link to the picked effect. The list keeps its normal
+order and shows no extra text.
+
+**The menu.** One choice per effect and direction that a link reaches, for example
+"Inflammatory markers ↓", with the number of items it shows in brackets, like the other
+filters. The arrow is never the only signal: a screen reader hears "Inflammatory markers,
+lowers, 2 items". The choices are in three colour groups (the titles are drafts, owner
+review of PR #707, round 2):
+
+| Group (EN / TW) | Choices | Colour |
+|---|---|---|
+| **Good for health** / 有益健康 | the direction is the effect's good direction | the `ok` badge colours |
+| **Bad for health** / 不利健康 | the other direction of such an effect | the `error` badge colours |
+| **Other** / 其他 | the effect has no good direction | the neutral outline badge |
+
+- A group heading shows only when there is more than one group.
+- A household chooses the good direction of its own effects (owner decision, 2026-12-25),
+  in *Settings › Effects*, on the effect's Info tab: **Lowers**, **Raises** or **None**, a
+  group of buttons (*Forms › A choice of 2 or 3 options*), saved with the form's Save. A
+  household version of a built-in effect may turn the built-in good direction around, but
+  cannot remove it, so it offers no **None** when the app has one.
+
+Under the choices, **Evidence**: **Every level** (the default), **Systematic review or
+better**, **Authorised only**. The level counts for every pick and for both directions.
+
+**One list** (owner decision on PR #707, round 2). The filter does not sort or group items:
+
+| The item has, for the picked effect | What shows |
+|---|---|
+| a link in the picked direction | the item, in its normal place, with one badge |
+| links in both directions | the item, in its normal place, with both badges |
+| no link to the picked effect | nothing: the item is hidden |
+
+- An item with no nutrients is never shown by an effect pick.
+- Several picks are OR, as for tags.
+- A stricter evidence level can remove a badge. A household link (no reviewed source) does
+  not count under **Systematic review or better**.
+- A Settings Items tab keeps its normal order: ticked rows first, then a divider, then the
+  others.
+
+**The badges.** With a pick active, each card shows a badge per effect and direction: the
+name, the arrow and the icon of the strongest level. **Every badge has the colour of its
+group in the menu**, also the one against the pick. A badge opens a popover: each nutrient
+behind it, its level in words, **Household version** or **Own** when it is one, and its
+sources.
+
+**Evidence icons.** A level is an icon, never a word on the badge. Each icon has an
+accessible name ("evidence: systematic review"). Each level has its own icon
+(owner decision on PR #707, round 3).
+
+| Level | Icon (lucide) |
+|---|---|
+| authorised claim | `BadgeCheck` |
+| systematic review | `MessageCircleCheck` |
+| mixed or weak evidence | `MessageCircleDashedCheck` |
+| added by the household | `TextPen` |
+
+**No explaining text on the list** (owner decision on PR #707, round 2, 2026-12-25). There is
+no count line, no "Both ways" section, no caution line and no info bubble under the filter
+row. The key to the badges is on *Settings › Effects*, under the caution line, in
+**About the effect filter**. It is short, so it is open, not folded (owner decision on PR
+#707, round 4): the icon legend (four rows, icon and level name), one line on the colours
+(the groups of the Effects menu) and one line saying that an item can show badges in both
+directions. No longer text: people learn the rest from the badges and their popovers.
+
+A page without a filter row (a shelf, vendor or recipe view) does not filter by effect.

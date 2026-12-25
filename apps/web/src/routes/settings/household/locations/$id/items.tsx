@@ -26,6 +26,7 @@ import {
   useDisplayName,
   useUnitName,
 } from '@/hooks/useDisplayName'
+import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemTickDraft } from '@/hooks/useItemTickDraft'
 import {
@@ -269,8 +270,11 @@ function LocationItemsList({ locationId }: { locationId: string }) {
     ),
     trackingUnitFilter,
   )
+  // The Effects axis is the last step of Branch B: one list, in the normal
+  // stocked-first order (owner review of PR #707, round 2)
+  const effect = useEffectFilter()
   const sortedItems = sortItems(
-    search.trim() ? searchedItems : filtered,
+    search.trim() ? searchedItems : effect.filter(filtered),
     allQuantities ?? new Map(),
     allExpiryDates ?? new Map(),
     allPurchaseDates ?? new Map(),
@@ -437,6 +441,7 @@ function LocationItemsList({ locationId }: { locationId: string }) {
                     activeTagIds={activeTagIds}
                     activeVendorIds={selectedVendorIds}
                     activeRecipeIds={selectedRecipeIds}
+                    effect={effect.entryOf(item.id)}
                     isChecked={draft.isTicked(item.id)}
                     onCheckboxToggle={() => draft.press(item.id)}
                     disabled={saving || !draft.canPress(item.id)}

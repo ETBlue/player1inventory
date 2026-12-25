@@ -155,6 +155,7 @@ Used by the Settings page and `useOnboardingSetup`. Tests `useAddFromTemplate.te
 | `useItemNutrients(itemId)` | `ItemNutrients` (`item(id) { nutrients }`); an item the answer does not hold reads as `[]` | `['itemNutrients', itemId]`, sorted by `nutrientRef` |
 | `useAllItemNutrients()` (plan PR N3b) | `AllItemNutrients`, as a `Map` by item id | `['allItemNutrients']`: `getAllItemNutrients()` |
 | `useItemsByEffect(picks)` | `ItemsByEffect` (only item ids; no `locationId` or stock yet) | `['itemsByEffect', picks]`: `effectGroupsOf` over every item, the server's pure function |
+| `useEffectFilter()` (`useEffectFilter.ts`, plan PR N5) | reads the Effects axis from the URL (`f_effects`, `f_evidence`) and calls `useItemsByEffect` | not active while a search is typed. `filter(items)` keeps the list order and keeps the items of the answer (main AND both ways) among the items the OTHER filters left: one list (owner review of PR #707, round 2). Until the answer arrives the list is empty. `entryOf(id)` is `undefined` when not active |
 | `useReferenceOverride()` → `setOverride(kind, key, fields)`, `keep`, `restore` | the three mutations | `setReferenceOverride`, `keepReferenceOverride`, `restoreReference` |
 | `useOwnReferenceWrites()` → create, update, delete of own nutrients and effects, `setNutrientEffect`, `removeNutrientEffect` | the eight mutations | the eight local writers |
 | `useSetItemNutrients()` → `setItemNutrients(itemId, list)` | `SetItemNutrients` | `setItemNutrients` |

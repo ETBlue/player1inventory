@@ -683,6 +683,20 @@
       "all": "全部",
       "packages": "包裝",
       "measurement": "計量單位"
+    },
+    "effects": {
+      "label": "功效",
+      "choice": "{{effect}}，{{direction}}",
+      "evidenceHeading": "證據",
+      "evidenceAll": "所有等級",
+      "evidenceReview": "系統性回顧或更高",
+      "evidenceAuthorised": "僅限主管機關核准",
+      "manage": "管理功效",
+      "groupHealthy": "有益健康",
+      "groupUnhealthy": "不利健康",
+      "groupOther": "其他",
+      "choiceCount_one": "{{effect}}，{{direction}}，{{count}} 個品項",
+      "choiceCount_other": "{{effect}}，{{direction}}，{{count}} 個品項"
     }
   },
   "filterStatus": {
@@ -1911,6 +1925,24 @@
       "review": "系統性回顧",
       "mixed": "證據不一致或有限",
       "household": "家庭自行新增"
+    },
+    "badge": {
+      "label": "{{effect}}，{{direction}}，證據：{{level}}"
+    },
+    "levelName": {
+      "authorised": "主管機關核准",
+      "review": "系統性回顧",
+      "mixed": "證據不一致或有限",
+      "household": "家庭自行新增"
+    },
+    "legend": {
+      "heading": "圖示說明",
+      "iconLabel": "證據：{{level}}"
+    },
+    "about": {
+      "heading": "關於功效篩選",
+      "colours": "顏色：有益健康、不利健康或其他，與功效選單相同。",
+      "bothWays": "一個品項可能同時顯示兩個方向的標籤。"
     }
   },
   "reference": {
@@ -1949,7 +1981,19 @@
     "hiddenLink": "你的家庭已隱藏",
     "retiredLink": "已不再列出",
     "infoods": "INFOODS：{{ids}}",
-    "fdc": "FoodData Central：{{ids}}"
+    "fdc": "FoodData Central：{{ids}}",
+    "goodDirection": {
+      "label": "有益方向",
+      "hint": "對健康有益的方向。功效篩選會依此分組並上色。",
+      "none": "無",
+      "value": {
+        "lowers": "降低為佳",
+        "raises": "提高為佳",
+        "none": "沒有有益方向"
+      },
+      "lowers": "降低",
+      "raises": "提高"
+    }
   },
   "itemNutrients": {
     "heading": "營養素",

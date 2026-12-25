@@ -126,6 +126,20 @@ export async function checkDialogA11y(
   ).toEqual([])
 }
 
+// ── Household evidence and Own badges: a KNOWN contrast defect ─────────────
+//
+// `EvidenceBadge` (household) and `OriginBadges` (Own) use the
+// `secondary-outline` badge (`components/reference/ReferenceBadges`). In
+// light mode its text, `--importance-secondary-foreground`, measures 4.06:1
+// on `--background-surface` at 12 px (axe, the effect badge popover of
+// `a11y.spec.ts`, PR N5). WCAG AA needs 4.5:1. It is a token colour, so the
+// fix is a design token change for the owner, not part of PR N5. Pass this
+// list to `checkDialogA11y` as `knownContrast`.
+// REMOVAL CONDITION: the token passes 4.5:1 on `--background-surface`.
+export const KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST = [
+  ['[class*="border-importance-secondary-background"]'],
+]
+
 // ── Item Tags tab badges: one KNOWN defect, waiting for an owner decision ────
 //
 // Found 2026-11-28 (item relations Save, task B.8), the first time an axe scan

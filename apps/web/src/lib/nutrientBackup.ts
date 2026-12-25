@@ -4,9 +4,9 @@
 //
 // | File key | One row | Built-in rows |
 // |---|---|---|
-// | `referenceOverrides` | `{ id, kind, key, names?, description?, links?, direction?, hidden, baseRev }`: only the REPLACED fields | never: a version names its built-in row by `key` |
+// | `referenceOverrides` | `{ id, kind, key, names?, description?, links?, direction?, goodDirection?, hidden, baseRev }`: only the REPLACED fields | never: a version names its built-in row by `key` |
 // | `nutrients` | `{ id, names, description, parentRef, links }` (own rows) | never |
-// | `effects` | `{ id, names, description, links }` (own rows) | never |
+// | `effects` | `{ id, names, description, goodDirection, links }` (own rows; `goodDirection` since server PR #708, absent in an older file) | never |
 // | `nutrientEffects` | `{ id, nutrientRef, effectRef, direction, description, links }` (own links) | never |
 // | `itemNutrients` | `{ itemId, nutrientRef, level, amount, unit, basis, links }`; no id: one row per item and nutrient | – |
 //
@@ -88,6 +88,8 @@ export interface BackupReferenceOverride {
   description?: string
   links?: Link[]
   direction?: EffectDirection
+  /** `effect` only (server PR #708). */
+  goodDirection?: EffectDirection
   hidden: boolean
   baseRev: number
 }
@@ -102,6 +104,7 @@ export interface BackupEffect {
   id: string
   names: ReferenceNames
   description: string | null
+  goodDirection: EffectDirection | null
   links: Link[]
 }
 export interface BackupNutrientEffect {
@@ -166,6 +169,9 @@ export async function localNutrientBackup(): Promise<NutrientBackup> {
           : {}),
         ...(o.data.links ? { links: o.data.links } : {}),
         ...(o.data.direction ? { direction: o.data.direction } : {}),
+        ...(o.data.goodDirection
+          ? { goodDirection: o.data.goodDirection }
+          : {}),
         hidden: o.hidden === true,
         baseRev: o.baseRev,
       }),
@@ -185,6 +191,7 @@ export async function localNutrientBackup(): Promise<NutrientBackup> {
       id: e.id,
       names: e.names,
       description: e.description ?? null,
+      goodDirection: e.goodDirection ?? null,
       links: e.links,
     })),
     nutrientEffects: links.map((l) => ({
@@ -219,10 +226,13 @@ type WireVersioned = {
   names: NutrientsQuery['nutrients'][number]['names']
   description: NutrientsQuery['nutrients'][number]['description']
   links: NutrientsQuery['nutrients'][number]['links']
+  /** An effect only. */
+  goodDirection?: EffectDirection | null
   builtIn?: {
     rev: number
     names: NutrientsQuery['nutrients'][number]['names']
     links: NutrientsQuery['nutrients'][number]['links']
+    goodDirection?: EffectDirection | null
   } | null
   builtInChangedSince: boolean
 }
@@ -247,6 +257,11 @@ function namedVersion(
     ...(sameJson(names, fromNamePairs(row.builtIn.names)) ? {} : { names }),
     ...(description !== null ? { description } : {}),
     ...(sameJson(links, storedLinksOf(row.builtIn.links)) ? {} : { links }),
+    ...(kind === 'effect' &&
+    row.goodDirection &&
+    row.goodDirection !== (row.builtIn.goodDirection ?? null)
+      ? { goodDirection: row.goodDirection }
+      : {}),
     hidden: false,
     baseRev: baseRevOf(row.builtIn, row.builtInChangedSince),
   }
@@ -296,6 +311,7 @@ export function cloudNutrientBackup(
         id,
         names: fromNamePairs(e.names),
         description: plainText(descriptionOfWire(e.description)),
+        goodDirection: e.goodDirection ?? null,
         links: storedLinksOf(e.links),
       })
     }
@@ -471,6 +487,9 @@ export function nutrientRowsInput(payload: NutrientPayload): NutrientDataInput {
         ...(row.kind === 'nutrientEffect' && isDirection(row.direction)
           ? { direction: row.direction }
           : {}),
+        ...(row.kind === 'effect' && isDirection(row.goodDirection)
+          ? { goodDirection: row.goodDirection }
+          : {}),
         ...(row.kind === 'nutrientEffect'
           ? { hidden: row.hidden === true }
           : {}),
@@ -485,6 +504,9 @@ export function nutrientRowsInput(payload: NutrientPayload): NutrientDataInput {
             id: row.id,
             names: toNamePairs(namesOfRow(row.names)),
             description: str(row.description),
+            ...(isDirection(row.goodDirection)
+              ? { goodDirection: row.goodDirection }
+              : {}),
             links: linkInputs(linksOfRow(row.links, 'effect') ?? []),
           },
         ]
@@ -614,6 +636,10 @@ export async function importLocalNutrientData(
               row.kind === 'nutrientEffect' && isDirection(row.direction)
                 ? row.direction
                 : null,
+            goodDirection:
+              row.kind === 'effect' && isDirection(row.goodDirection)
+                ? row.goodDirection
+                : null,
             hidden: row.kind === 'nutrientEffect' ? row.hidden === true : null,
           },
           { forImport: true },
@@ -653,6 +679,9 @@ export async function importLocalNutrientData(
           id: row.id,
           names: requiredReferenceNames(namesOfRow(row.names)),
           ...(description !== null ? { description } : {}),
+          goodDirection: isDirection(row.goodDirection)
+            ? row.goodDirection
+            : null,
           links: linksOfRow(row.links, 'effect') ?? [],
           createdAt: stored?.createdAt ?? now,
           updatedAt: now,

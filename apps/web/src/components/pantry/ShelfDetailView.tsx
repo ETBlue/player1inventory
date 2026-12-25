@@ -37,6 +37,7 @@ import {
   useDisplayName,
   useUnitName,
 } from '@/hooks/useDisplayName'
+import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemStocks } from '@/hooks/useItemStocks'
@@ -231,7 +232,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
 
   const trimmedSearch = search.trim()
 
-  const displayedInShelfItems = useMemo(() => {
+  const filteredInShelfItems = useMemo(() => {
     if (trimmedSearch) {
       return sortedInShelfItems.filter((item) =>
         rowNameIncludes(item, trimmedSearch),
@@ -259,6 +260,14 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     recipes,
     tags,
   ])
+  // The Effects axis, the last step of Branch B, on the `unsorted` page only
+  // (the only one with filters): one list, already sorted (owner review of
+  // PR #707, round 2).
+  const effect = useEffectFilter()
+  const effectActive = isUnsorted && effect.active
+  const displayedInShelfItems = effectActive
+    ? effect.filter(filteredInShelfItems)
+    : filteredInShelfItems
 
   const inShelfItemIds = useMemo(
     () => new Set(inShelfItems.map((i) => i.id)),
@@ -806,6 +815,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
                 {...(canEditHere && {
                   onQuickUpdate: () => setQuickUpdateItemId(item.id),
                 })}
+                effect={effectActive ? effect.entryOf(item.id) : undefined}
                 {...bulk.cardProps(item)}
               />
             )

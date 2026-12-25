@@ -23,6 +23,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useTags } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import {
@@ -128,7 +129,9 @@ export function ItemListToolbar({
     setIsFiltersVisible,
     setIsTagsVisible,
     clearAllFilters,
+    effectPicks,
   } = useUrlSearchAndFilters()
+  const effect = useEffectFilter()
 
   // searchVisible is internal state, initialized to true when q is non-empty.
   // The effect ensures the search row opens when navigating back to a URL with ?q=
@@ -143,18 +146,27 @@ export function ItemListToolbar({
     selectedVendorIds.length > 0 ||
     selectedRecipeIds.length > 0 ||
     consumableFilter !== 'all' ||
-    trackingUnitFilter.kind !== 'all'
+    trackingUnitFilter.kind !== 'all' ||
+    effectPicks.length > 0
 
   // Pass tags to enable descendant expansion (selecting a parent tag matches its children too)
   const tagFiltered = filterItems(items, filterState, tags)
   const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
-  const filteredCount = filterItemsByTrackingUnit(
+  const otherFiltered = filterItemsByTrackingUnit(
     filterItemsByConsumable(
       filterItemsByRecipes(vendorFiltered, selectedRecipeIds, recipes ?? []),
       consumableFilter,
     ),
     trackingUnitFilter,
-  ).length
+  )
+  // The Effects axis is the last step: the other axes filter first (design
+  // 10.11.1). A page with no filters (`hideFiltersToggle`: the shelf, vendor
+  // and recipe views) does not filter by effect, even with `f_effects` in
+  // its URL.
+  const effectOn = effect.active && !hideFiltersToggle
+  const filteredCount = effectOn
+    ? effect.filter(otherFiltered).length
+    : otherFiltered.length
   const totalCount = items.length
 
   const handleCriteriaChange = (field: SortField) => {

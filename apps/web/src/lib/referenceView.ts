@@ -98,12 +98,15 @@ export interface EffectView {
   origin: ReferenceOrigin
   names: ReferenceNames
   description: ReferenceDescription
+  /** The direction that is good for health; `null` when it has none. */
+  goodDirection: EffectDirection | null
   links: Link[]
   retired: RetiredView | null
   builtIn: {
     rev: number
     names: ReferenceNames
     description: ReferenceDescription
+    goodDirection: EffectDirection | null
     links: Link[]
   } | null
   builtInChangedSince: boolean
@@ -226,6 +229,7 @@ function effectViewOf(row: EffectiveEffect): EffectView {
     origin: row.origin,
     names: row.names,
     description: row.description,
+    goodDirection: row.goodDirection,
     links: storedLinksOf(row.links),
     retired: retiredViewOf(row.retired),
     builtIn: row.builtIn
@@ -233,6 +237,7 @@ function effectViewOf(row: EffectiveEffect): EffectView {
           rev: row.builtIn.rev,
           names: row.builtIn.names,
           description: row.builtIn.description,
+          goodDirection: row.builtIn.goodDirection ?? null,
           links: storedLinksOf(row.builtIn.links),
         }
       : null,
@@ -445,6 +450,7 @@ export function effectViewOfWire(
     origin: row.origin,
     names: fromNamePairs(row.names),
     description: descriptionOfWire(row.description),
+    goodDirection: row.goodDirection ?? null,
     links: linksOfWire(row.links),
     retired: retiredOfWire(row.retired),
     builtIn: row.builtIn
@@ -452,6 +458,7 @@ export function effectViewOfWire(
           rev: row.builtIn.rev,
           names: fromNamePairs(row.builtIn.names),
           description: descriptionOfWire(row.builtIn.description),
+          goodDirection: row.builtIn.goodDirection ?? null,
           links: linksOfWire(row.builtIn.links),
         }
       : null,
