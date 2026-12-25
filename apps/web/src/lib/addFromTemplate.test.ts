@@ -8,6 +8,7 @@ import type {
 } from '@/data/template/types'
 import { db } from '@/db'
 import {
+  createItem,
   createLocation,
   createTag,
   createTagType,
@@ -15,6 +16,7 @@ import {
   getAllItems,
   getAllTags,
   getAllTagTypes,
+  getLocations,
   getVendors,
 } from '@/db/operations'
 import { defined } from '@/test/narrow'
@@ -26,6 +28,7 @@ import {
   SHOPPING_STORE_KINDS,
   type TemplateRows,
 } from './addFromTemplate'
+import { type PackSettings, packLocationTarget } from './emergencyPack'
 
 const must = <T>(value: T | undefined): T => defined(value, 'a row')
 
@@ -574,5 +577,174 @@ describe('runTemplatePlanLocal', () => {
     )
     expect(grains.parentId).toBe(food.id)
     expect(grains.typeId).toBe(usage.id)
+  })
+})
+
+// Emergency packs (plan PR T4, task T4.2): the location is made first, and
+// every picked item is stocked there, the household's own ones too
+describe('runTemplatePlanLocal with an emergency pack', () => {
+  const goBag: PackSettings = {
+    pack: 'go-bag',
+    people: 1,
+    days: 7,
+    care: [],
+    bottleLitres: 2,
+  }
+
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.tagTypes.clear()
+    await db.tags.clear()
+    await db.vendors.clear()
+    await db.shoppingCarts.clear()
+    await db.locations.where('id').notEqual(DEFAULT_LOCATION_ID).delete()
+  })
+
+  async function runPack(stockAt: string | undefined, name?: string) {
+    const plan = planTemplateAdd(template, await householdNow(), {
+      itemKeys: ['drinking-water-small', 'flashlight'],
+      vendorKeys: [],
+      stockAt,
+      ...(name !== undefined ? { newLocationName: name } : {}),
+      pack: goBag,
+      language: 'en',
+    })
+    const created: string[] = []
+    await runTemplatePlanLocal(plan, DEFAULT_LOCATION_ID, {
+      onLocationCreated: (id) => created.push(id),
+    })
+    return { plan, created }
+  }
+
+  it('user can add a go bag: a new location, every stock row at it, none at the active location', async () => {
+    // Given the household has a flashlight, stocked at My Home only
+    const flashlight = await createItem(
+      {
+        names: { en: 'Flashlight' },
+        tagIds: [],
+        targetQuantity: 2,
+        refillThreshold: 1,
+      },
+      DEFAULT_LOCATION_ID,
+    )
+    const homeRowsBefore = await db.itemStocks
+      .where('locationId')
+      .equals(DEFAULT_LOCATION_ID)
+      .toArray()
+
+    // When the user runs the go bag pack into a new location, "Go bag"
+    const { created } = await runPack(undefined, 'Go bag')
+
+    // Then "Go bag" exists, and the callback named it
+    const bag = must((await getLocations()).find((l) => l.name === 'Go bag'))
+    expect(created).toEqual([bag.id])
+    // Every new stock row is at the go bag: water (new) and the household's
+    // own flashlight
+    const bagRows = await db.itemStocks
+      .where('locationId')
+      .equals(bag.id)
+      .toArray()
+    expect(bagRows).toHaveLength(2)
+    expect(bagRows.map((row) => row.itemId)).toContain(flashlight.id)
+    // My Home is not touched
+    expect(
+      await db.itemStocks
+        .where('locationId')
+        .equals(DEFAULT_LOCATION_ID)
+        .toArray(),
+    ).toEqual(homeRowsBefore)
+    // The pack targets: water 2 × 600 mL, refill the same; one flashlight
+    const water = must(
+      (await getAllItems()).find(
+        (item) => item.name === 'Bottled Water (Small)',
+      ),
+    )
+    expect(must(bagRows.find((row) => row.itemId === water.id))).toMatchObject({
+      targetQuantity: 1200,
+      refillThreshold: 1200,
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      isActive: true,
+    })
+    expect(
+      must(bagRows.find((row) => row.itemId === flashlight.id)),
+    ).toMatchObject({ targetQuantity: 1, refillThreshold: 1 })
+  })
+
+  it('user can run the go bag pack again with the same name, and gets no second location or row', async () => {
+    // Given a first run into "Go bag"
+    await runPack(undefined, 'Go bag')
+    const locationsBefore = await getLocations()
+    const rowsBefore = await db.itemStocks.count()
+
+    // When the page finds the location by name and runs again
+    const target = packLocationTarget(
+      'go bag',
+      locationsBefore.map((l) => ({ id: l.id, name: l.name, canStock: true })),
+    )
+    expect(target.kind).toBe('existing')
+    const { created } = await runPack(
+      target.kind === 'existing' ? target.id : undefined,
+    )
+
+    // Then no location and no stock row was added
+    expect(created).toEqual([])
+    expect(await getLocations()).toHaveLength(locationsBefore.length)
+    expect(await db.itemStocks.count()).toBe(rowsBefore)
+  })
+})
+
+describe('planTemplateAdd with an emergency pack', () => {
+  const homePack: PackSettings = {
+    pack: 'home-stockpile',
+    people: 2,
+    days: 7,
+    care: [],
+    bottleLitres: 1.5,
+  }
+
+  it('gives the new home water row the bottle size of the pack settings', () => {
+    const plan = planTemplateAdd(
+      template,
+      empty,
+      {
+        itemKeys: ['drinking-water-large'],
+        vendorKeys: [],
+        stockAt: 'pantry',
+        pack: homePack,
+        language: 'en',
+      },
+      counter(),
+    )
+    expect(must(plan.items[0]).amountPerPackage).toBe(1.5)
+    // 3 L × 7 days × 2 people = 42 L = 28 bottles of 1.5 L
+    expect(must(plan.stocks[0]).targetQuantity).toBe(42)
+  })
+
+  it('does not stock a household item again where it is stocked already', () => {
+    const household: HouseholdCatalog = {
+      ...empty,
+      items: [
+        { id: 'my-flashlight', names: { en: 'Flashlight' } },
+        { id: 'my-whistle', names: { en: 'Whistle' } },
+      ],
+    }
+    const plan = planTemplateAdd(
+      template,
+      household,
+      {
+        itemKeys: ['flashlight', 'whistle'],
+        vendorKeys: [],
+        stockAt: 'pantry',
+        pack: homePack,
+        alreadyStocked: new Set(['my-flashlight']),
+        language: 'en',
+      },
+      counter(),
+    )
+    expect(plan.items).toEqual([])
+    expect(plan.stocks.map((stock) => stock.itemId)).toEqual(['my-whistle'])
+    expect(must(plan.stocks[0]).existingItem).toBe(true)
   })
 })

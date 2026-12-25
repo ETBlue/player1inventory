@@ -33,6 +33,12 @@
 //   with quantity 0 (the app does not know what the household owns), a target
 //   of one package (`oneTemplatePackage`, decision D25 of the catalog names
 //   design: the template has no target field), refill 0, and "Active here" on.
+// - An emergency pack (`pack`, emergency supplies addendum 4.3 and 4.4; plan
+//   PR T4) stocks EVERY picked item at the pack location, the ones the
+//   household has too (unless `alreadyStocked` says it is stocked there),
+//   with the pack's target and refill (`packStockTarget`). With
+//   `newLocationName` the location does not exist yet: the plan stocks at
+//   `NEW_LOCATION_ID`, and the writer creates the location first.
 import type { ApolloClient } from '@apollo/client'
 import type {
   ShoppingKind,
@@ -45,10 +51,13 @@ import type {
 import { templateUnits, type UnitKey } from '@/data/units'
 import {
   createItem,
+  createLocation,
   createTag,
   createTagType,
   createVendor,
+  getItemStock,
   updateVendor,
+  upsertItemStock,
 } from '@/db/operations'
 import {
   BulkCreateItemStocksDocument,
@@ -56,6 +65,9 @@ import {
   BulkCreateTagsDocument,
   BulkCreateTagTypesDocument,
   BulkCreateVendorsDocument,
+  CreateLocationDocument,
+  type CreateLocationMutation,
+  type CreateLocationMutationVariables,
   UpdateVendorDocument,
 } from '@/generated/graphql'
 import {
@@ -65,6 +77,13 @@ import {
   type TagColor,
 } from '@/types'
 import { type NamedRow, rowNames } from './catalogNameRows'
+import {
+  type ItemUnits,
+  type PackSettings,
+  type PackTarget,
+  packStockTarget,
+  templateItemUnits,
+} from './emergencyPack'
 import {
   toItemInput,
   toItemStockInput,
@@ -179,7 +198,15 @@ export interface TemplateRows {
 
 /** The household's rows the plan matches against. */
 export interface HouseholdCatalog {
-  items: readonly (NamedRow & { id: string; createdAt?: Date | string })[]
+  items: readonly (NamedRow & {
+    id: string
+    createdAt?: Date | string
+    /** The unit setup, for a pack target (absent: counted by the package) */
+    targetUnit?: 'package' | 'measurement'
+    amountPerPackage?: number | undefined
+    measurementUnit?: string | undefined
+    measurementUnitNames?: LocalizedNames | undefined
+  })[]
   tags: readonly (NamedRow & { id: string; typeId: string })[]
   tagTypes: readonly (NamedRow & { id: string })[]
   vendors: readonly (NamedRow & {
@@ -194,6 +221,15 @@ export interface TemplateAddInput {
   vendorKeys: readonly string[]
   /** Stock the new items at this location. Absent: catalog only. */
   stockAt?: string | undefined
+  /**
+   * An emergency pack (plan PR T4): every picked item is stocked at
+   * `stockAt` (or the new location), with the pack's targets.
+   */
+  pack?: PackSettings | undefined
+  /** The pack location does not exist yet: the writer creates it first */
+  newLocationName?: string | undefined
+  /** Household item ids already stocked at `stockAt`: no second row */
+  alreadyStocked?: ReadonlySet<string> | undefined
   /** The language of each new row's mirror `name` */
   language: Language
 }
@@ -249,10 +285,17 @@ export interface PlannedItem extends NamedNew {
 
 export interface PlannedStock {
   id: string
+  /** A new item's plan id, or the id of the household item it matched */
   itemId: string
+  /** The template row it comes from */
+  key: string
+  /** True for a household item the pack stocks at its location */
+  existingItem: boolean
+  /** The pack rule behind the target, for the preview */
+  packTarget?: PackTarget
   locationId: string
   targetQuantity: number
-  refillThreshold: 0
+  refillThreshold: number
   packedQuantity: 0
   unpackedQuantity: 0
   isActive: true
@@ -282,7 +325,12 @@ export interface TemplatePlan {
   /** Template names that matched more than one household row */
   severalMatches: LocalizedNames[]
   stockAt: string | undefined
+  /** Set when the writer must create the stock location first */
+  newLocation?: { name: string }
 }
+
+/** The stand-in id of a pack location that the writer creates first */
+export const NEW_LOCATION_ID = 'new-pack-location'
 
 /** The match keys of every name of a row */
 function keysOf(names: LocalizedNames): Set<string> {
@@ -346,9 +394,10 @@ function unitFields(
  * 'measurement' (milk: 936 mL). `template.test.ts` checks every
  * measurement item has an amount, so the `?? 1` is only for the type.
  */
-export function oneTemplatePackage(
-  item: Pick<PlannedItem, 'targetUnit' | 'amountPerPackage'>,
-): number {
+export function oneTemplatePackage(item: {
+  targetUnit: 'package' | 'measurement'
+  amountPerPackage?: number | undefined
+}): number {
   return item.targetUnit === 'measurement' ? (item.amountPerPackage ?? 1) : 1
 }
 
@@ -388,9 +437,16 @@ export function planTemplateAdd(
   )
   const skippedItemKeys: string[] = []
   const newItems: TemplateItem[] = []
+  const matchedItems: {
+    item: TemplateItem
+    row: HouseholdCatalog['items'][number]
+  }[] = []
   for (const item of pickedItems) {
-    if (firstMatch(household.items, item.names)) skippedItemKeys.push(item.key)
-    else newItems.push(item)
+    const found = firstMatch(household.items, item.names)
+    if (found) {
+      skippedItemKeys.push(item.key)
+      matchedItems.push({ item, row: found })
+    } else newItems.push(item)
   }
 
   // Tags: the ones the new items use. A new tag's parent is resolved when
@@ -528,6 +584,10 @@ export function planTemplateAdd(
     const tagIds = item.tagKeys
       .map((key) => tagIdByKey.get(key))
       .filter((id): id is string => id !== undefined)
+    // A pack's home water takes the bottle size of the pack settings (Q33)
+    const amountPerPackage = input.pack
+      ? templateItemUnits(item, input.pack).amountPerPackage
+      : item.amountPerPackage
     return {
       id: makeId(),
       key: item.key,
@@ -541,9 +601,7 @@ export function planTemplateAdd(
         : {}),
       ...unitFields('packageUnit', item.packageUnit, language),
       ...unitFields('measurementUnit', item.measurementUnit, language),
-      ...(item.amountPerPackage !== undefined
-        ? { amountPerPackage: item.amountPerPackage }
-        : {}),
+      ...(amountPerPackage !== undefined ? { amountPerPackage } : {}),
       targetUnit: item.targetUnit,
       consumeAmount: item.consumeAmount,
       consumable: item.consumable ?? true,
@@ -558,22 +616,63 @@ export function planTemplateAdd(
     }
   })
 
-  const stockAt = input.stockAt
-  const stocks: PlannedStock[] =
-    stockAt === undefined
-      ? []
-      : items.map((item) => ({
-          id: makeId(),
-          itemId: item.id,
-          locationId: stockAt,
-          targetQuantity: oneTemplatePackage(item),
-          refillThreshold: 0,
-          packedQuantity: 0,
-          unpackedQuantity: 0,
-          isActive: true,
-          createdAt: now,
-          updatedAt: now,
-        }))
+  const pack = input.pack
+  const stockAt =
+    input.newLocationName !== undefined ? NEW_LOCATION_ID : input.stockAt
+  const stockRow = (
+    itemId: string,
+    item: TemplateItem,
+    units: ItemUnits,
+    existingItem: boolean,
+  ): PlannedStock => {
+    const packTarget = pack ? packStockTarget(item, pack, units) : undefined
+    return {
+      id: makeId(),
+      itemId,
+      key: item.key,
+      existingItem,
+      ...(packTarget ? { packTarget } : {}),
+      locationId: stockAt ?? '',
+      targetQuantity:
+        packTarget?.targetQuantity ??
+        oneTemplatePackage({
+          targetUnit: units.targetUnit,
+          amountPerPackage: units.amountPerPackage,
+        }),
+      refillThreshold: packTarget?.refillThreshold ?? 0,
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    }
+  }
+  const stocks: PlannedStock[] = []
+  if (stockAt !== undefined) {
+    newItems.forEach((item, index) => {
+      const planned = items[index]
+      if (!planned) return
+      stocks.push(
+        stockRow(
+          planned.id,
+          item,
+          {
+            targetUnit: planned.targetUnit,
+            amountPerPackage: planned.amountPerPackage,
+            sameMeasurementUnit: true,
+          },
+          false,
+        ),
+      )
+    })
+    // A pack stocks the household's own matching items at its location too
+    if (pack) {
+      for (const { item, row } of matchedItems) {
+        if (input.alreadyStocked?.has(row.id)) continue
+        stocks.push(stockRow(row.id, item, householdUnits(row, item), true))
+      }
+    }
+  }
 
   return {
     tagTypes,
@@ -587,6 +686,56 @@ export function planTemplateAdd(
     matchedVendors,
     severalMatches,
     stockAt,
+    ...(input.newLocationName !== undefined && stockAt !== undefined
+      ? { newLocation: { name: input.newLocationName.trim() } }
+      : {}),
+  }
+}
+
+/**
+ * The unit setup of a household item, for a pack target. A measured
+ * template amount applies only when the item's measurement unit has one of
+ * the template unit's names.
+ */
+function householdUnits(
+  row: HouseholdCatalog['items'][number],
+  item: TemplateItem,
+): ItemUnits {
+  const wanted =
+    item.measurementUnit === undefined
+      ? undefined
+      : unitNamesByKey.get(item.measurementUnit)
+  const names = [
+    ...Object.values(row.measurementUnitNames ?? {}),
+    row.measurementUnit,
+  ].filter((name): name is string => typeof name === 'string')
+  const same =
+    wanted === undefined ||
+    names.some((name) =>
+      Object.values(wanted).some(
+        (unit) => unit.trim().toLowerCase() === name.trim().toLowerCase(),
+      ),
+    )
+  return {
+    targetUnit: row.targetUnit ?? 'package',
+    amountPerPackage: row.amountPerPackage,
+    sameMeasurementUnit: same,
+  }
+}
+
+/**
+ * The plan with its stock at a real location: the id the writer got when
+ * it created the pack location.
+ */
+export function planAtLocation(
+  plan: TemplatePlan,
+  locationId: string,
+): TemplatePlan {
+  const { newLocation: _newLocation, ...rest } = plan
+  return {
+    ...rest,
+    stockAt: locationId,
+    stocks: plan.stocks.map((stock) => ({ ...stock, locationId })),
   }
 }
 
@@ -639,13 +788,20 @@ export function isEmptyPlan(plan: TemplatePlan): boolean {
     plan.tags.length === 0 &&
     plan.vendors.length === 0 &&
     plan.vendorLinks.length === 0 &&
-    plan.items.length === 0
+    plan.items.length === 0 &&
+    plan.stocks.length === 0
   )
 }
 
 export interface TemplateRunOptions {
   /** Called after each step with the steps done and the steps in all */
   onProgress?: ((done: number, total: number) => void) | undefined
+  /**
+   * Called as soon as the pack location exists, with its id. When a later
+   * step fails the location stays: the caller keeps the id, so pressing Add
+   * again stocks there and makes no second location.
+   */
+  onLocationCreated?: ((locationId: string) => void) | undefined
 }
 
 /**
@@ -656,21 +812,33 @@ export interface TemplateRunOptions {
  * location), as when a store is made by hand.
  */
 export async function runTemplatePlanLocal(
-  plan: TemplatePlan,
+  givenPlan: TemplatePlan,
   cartLocationId: string,
-  { onProgress }: TemplateRunOptions = {},
+  { onProgress, onLocationCreated }: TemplateRunOptions = {},
 ): Promise<Map<string, string>> {
+  const existingStocks = givenPlan.stocks.filter((stock) => stock.existingItem)
   const total =
-    plan.tagTypes.length +
-    plan.tags.length +
-    plan.vendors.length +
-    plan.vendorLinks.length +
-    plan.items.length
+    (givenPlan.newLocation ? 1 : 0) +
+    givenPlan.tagTypes.length +
+    givenPlan.tags.length +
+    givenPlan.vendors.length +
+    givenPlan.vendorLinks.length +
+    givenPlan.items.length +
+    existingStocks.length
   let done = 0
   const step = () => {
     done++
     onProgress?.(done, total)
   }
+  // The pack location first (addendum 4.3, step 6)
+  let plan = givenPlan
+  if (givenPlan.newLocation) {
+    const made = await createLocation(givenPlan.newLocation.name)
+    plan = planAtLocation(givenPlan, made.id)
+    onLocationCreated?.(made.id)
+    step()
+  }
+  const stockByItemId = new Map(plan.stocks.map((s) => [s.itemId, s]))
   const ids = new Map<string, string>()
   const real = (id: string) => ids.get(id) ?? id
   // The id of each new item, by its template key (the nutrient step writes to them)
@@ -718,14 +886,15 @@ export async function runTemplatePlanLocal(
       ...fields
     } = item
     const stockAt = plan.stockAt
+    const stock = stockByItemId.get(item.id)
     const made = await createItem(
       {
         ...fields,
         tagIds: item.tagIds.map(real),
         vendorIds: item.vendorIds.map(real),
         // The stock row's state (written only when `stockAt` is set)
-        targetQuantity: oneTemplatePackage(item),
-        refillThreshold: 0,
+        targetQuantity: stock?.targetQuantity ?? oneTemplatePackage(item),
+        refillThreshold: stock?.refillThreshold ?? 0,
         packedQuantity: 0,
         unpackedQuantity: 0,
       },
@@ -733,6 +902,21 @@ export async function runTemplatePlanLocal(
       { catalogOnly: stockAt === undefined },
     )
     itemIds.set(item.key, made.id)
+    step()
+  }
+  // A pack stocks the household's own items too; a row that is there stays
+  for (const stock of plan.stocks) {
+    if (!stock.existingItem) continue
+    const there = await getItemStock(stock.itemId, stock.locationId)
+    if (!there) {
+      await upsertItemStock(stock.itemId, stock.locationId, {
+        targetQuantity: stock.targetQuantity,
+        refillThreshold: stock.refillThreshold,
+        packedQuantity: 0,
+        unpackedQuantity: 0,
+        isActive: true,
+      })
+    }
     step()
   }
   onProgress?.(total, total)
@@ -759,9 +943,29 @@ function chunk<T>(rows: readonly T[]): T[][] {
  */
 export async function runTemplatePlanCloud(
   client: ApolloClient,
-  plan: TemplatePlan,
-  { onProgress }: TemplateRunOptions = {},
+  givenPlan: TemplatePlan,
+  { onProgress, onLocationCreated }: TemplateRunOptions = {},
 ): Promise<Map<string, string>> {
+  // The pack location first (addendum 4.3, step 6): the existing
+  // `createLocation`, which makes the caller `organizer` there, so the
+  // stock import passes its `participant` check
+  let plan = givenPlan
+  let done = 0
+  const steps = (calls: number) => calls + (givenPlan.newLocation ? 1 : 0)
+  if (givenPlan.newLocation) {
+    const result = await client.mutate<
+      CreateLocationMutation,
+      CreateLocationMutationVariables
+    >({
+      mutation: CreateLocationDocument,
+      variables: { name: givenPlan.newLocation.name },
+    })
+    const id = result.data?.createLocation.id
+    if (!id) throw new Error('createLocation gave no location')
+    plan = planAtLocation(givenPlan, id)
+    onLocationCreated?.(id)
+    done++
+  }
   const calls: (() => Promise<unknown>)[] = []
   for (const batch of chunk(plan.tagTypes)) {
     calls.push(() =>
@@ -817,13 +1021,14 @@ export async function runTemplatePlanCloud(
       }),
     )
   }
-  let done = 0
+  const total = steps(calls.length)
+  if (done > 0) onProgress?.(done, total)
   for (const call of calls) {
     await call()
     done++
-    onProgress?.(done, calls.length)
+    onProgress?.(done, total)
   }
-  onProgress?.(calls.length, calls.length)
+  onProgress?.(total, total)
   // The bulk import keeps the plan's ids
   return new Map(plan.items.map((item) => [item.key, item.id]))
 }
