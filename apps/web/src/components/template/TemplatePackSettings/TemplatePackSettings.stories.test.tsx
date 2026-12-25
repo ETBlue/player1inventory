@@ -1,14 +1,15 @@
 import { composeStories } from '@storybook/react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { fn } from 'storybook/test'
+import { describe, expect, it } from 'vitest'
 import * as stories from './TemplatePackSettings.stories'
 
 const { GoBag, HomeStockpile, ExistingName } = composeStories(stories)
 
 describe('TemplatePackSettings stories', () => {
   it('user sets a go bag for two people with pets, and Next gives the settings', async () => {
-    const onNext = vi.fn()
+    const onNext = fn()
     render(<GoBag onNext={onNext} />)
     // A go bag has no days, no bottle size and no choice of place
     expect(screen.queryByLabelText('Number of days')).toBeNull()
@@ -32,7 +33,7 @@ describe('TemplatePackSettings stories', () => {
   })
 
   it('user sees an error and no Next for a number of people that is not whole', async () => {
-    const onNext = vi.fn()
+    const onNext = fn()
     render(<GoBag onNext={onNext} />)
     const people = screen.getByLabelText('Number of people')
     await userEvent.clear(people)
@@ -46,7 +47,7 @@ describe('TemplatePackSettings stories', () => {
   })
 
   it('user can put the home stockpile at the active location, by name, with 14 days', async () => {
-    const onNext = vi.fn()
+    const onNext = fn()
     render(<HomeStockpile onNext={onNext} />)
     const group = screen.getByRole('group', { name: 'Where to put the items' })
     expect(group).toBeInTheDocument()
