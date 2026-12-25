@@ -2188,6 +2188,7 @@ const REFERENCE_MODELS_MIGRATION = '20261215000000_add_reference_models'
 const NAME_SUGGESTIONS_MIGRATION = '20261217000000_add_name_suggestions'
 const NAME_SUGGESTION_KEEP_REJECTED_MIGRATION = '20261219000000_name_suggestion_keep_rejected'
 const CART_DESCRIPTION_MIGRATION = '20261220000000_add_cart_description'
+const VENDOR_CATEGORIES_MIGRATION = '20261226000000_add_vendor_categories'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -4367,6 +4368,33 @@ async function assertCartDescription(): Promise<void> {
   )
 }
 
+/**
+ * add_vendor_categories (vendor categories plan PR VC1a, task VC1a.2):
+ * "Vendor"."categories" is a NOT NULL text[] with DEFAULT '{}'. No backfill.
+ * Every vendor row written before the deploy must read '{}'.
+ */
+async function assertVendorCategories(): Promise<void> {
+  console.log('add_vendor_categories:')
+  const meta = await columnMetaOf('Vendor', 'categories')
+  assert(
+    meta?.dataType === 'ARRAY' && meta.isNullable === 'NO',
+    `"Vendor"."categories" is a NOT NULL array (read: ${meta ? `${meta.dataType}, nullable=${meta.isNullable}` : 'column missing'})`,
+  )
+  // No block before this one writes a vendor's categories, so every vendor
+  // row here is an old row.
+  const rows = await prisma.$queryRaw<{ total: number; empty: number }[]>`
+    SELECT count(*)::int AS total,
+           count(*) FILTER (WHERE "categories" = '{}'::text[])::int AS empty
+    FROM "Vendor"
+  `
+  const total = rows[0]?.total ?? 0
+  assert(total > 0, `some vendor rows from before the deploy are still there to check (read: ${total})`)
+  assert(
+    rows[0]?.empty === total,
+    `every vendor row from before the deploy reads categories '{}' (read: ${rows[0]?.empty ?? 0} of ${total})`,
+  )
+}
+
 // ══════════════════════════════════════════════════════════════════════
 // add_descriptions (notes plan PR 1, task 1.2)
 // ══════════════════════════════════════════════════════════════════════
@@ -5447,6 +5475,11 @@ async function main(): Promise<void> {
   // merges any cart row, so every "Cart" row is one from before the deploy.
   console.log(`Asserting, after ${CART_DESCRIPTION_MIGRATION}...`)
   await assertCartDescription()
+
+  // Right after assertCartDescription: no block before it writes a vendor's
+  // categories, so every "Vendor" row reads the column default.
+  console.log(`Asserting, after ${VENDOR_CATEGORIES_MIGRATION}...`)
+  await assertVendorCategories()
 
   // FIFTH after the deploy: drop_item_note, before the next block deletes
   // the seeded items it reads.
