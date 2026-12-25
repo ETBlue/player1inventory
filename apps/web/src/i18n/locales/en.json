@@ -1941,10 +1941,8 @@
     },
     "about": {
       "heading": "About the effect filter",
-      "filter": "The Effects filter of an item list shows only the items with a nutrient that the linked sources tie to the picked effect. The list keeps its normal order.",
-      "groups": "Good for health: the direction that is good for the effect. Bad for health: the other direction. Other: the effect has no good direction. Choose the good direction on the page of an effect.",
-      "bothWays": "An item with a nutrient that lowers the effect and another one that raises it shows both badges. The app does not weigh one against the other. Open a badge to see each nutrient and its sources, and decide for yourself.",
-      "evidence": "\"Systematic review or better\" and \"Authorised only\" count only the links with that evidence or stronger, in both directions. Each badge shows its strongest evidence as an icon."
+      "colours": "Colour: Good for health, Bad for health or Other, as in the Effects menu.",
+      "bothWays": "An item can show badges in both directions."
     }
   },
   "reference": {

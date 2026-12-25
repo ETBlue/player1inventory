@@ -10,12 +10,10 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-// Folded, as Settings › Effects shows it first
-export const Folded: Story = {}
+// As Settings › Effects shows it: open, the icon legend and two short lines
+export const Default: Story = {}
 
-// Opened: the four texts and the icon legend
-export const Opened: Story = {
-  play: async ({ canvasElement }) => {
-    canvasElement.querySelector('details')?.setAttribute('open', '')
-  },
+// A narrow screen (390 px)
+export const Narrow: Story = {
+  args: { className: 'max-w-[358px]' },
 }

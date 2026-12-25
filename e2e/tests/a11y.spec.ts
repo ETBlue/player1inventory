@@ -598,9 +598,11 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(page.locator('[data-source-list] a').first()).toBeVisible()
       }
       if (path === '/settings/household/effects') {
-        // Open the notes about the effect filter, with the icon legend
-        // (EffectFilterAbout.tsx, owner review of PR #707, round 2)
-        await page.getByText('About the effect filter').click()
+        // The notes about the effect filter are open, with the icon legend
+        // (EffectFilterAbout.tsx, owner review of PR #707, round 4)
+        await expect(
+          page.getByRole('heading', { name: 'About the effect filter' }),
+        ).toBeVisible()
         await expect(page.getByText('What the icons mean')).toBeVisible()
       }
 
