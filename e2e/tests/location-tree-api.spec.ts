@@ -22,6 +22,14 @@ import { makeGql } from '../utils/cloud'
 //   | 4    | delete with "move up" keeps the children; delete with sub-locations removes the whole tree in one statement |
 //   | 5    | `deleteAllLocations` and `clearAllData` delete whole trees in one statement (NO ACTION is checked at the statement's end); the next test's `/e2e/cleanup` does the same |
 //
+// PR S2 (task S2 E2E) adds the tree reads and writes on real SQL:
+//
+//   | Test | What it proves on real SQL |
+//   |------|----------------------------|
+//   | 6    | `itemStocks(includeSubLocations)` reads the subtree only; the view choice is saved per person; the switches and `locationWarnings` count each location's own rows |
+//   | 7    | `checkout` sends a line into a sub-location; a place in another tree is refused and writes nothing |
+//   | 8    | `consumeRecipes` takes an item from a sub-location (the raw row lock names that place) |
+//
 // No browser: this file checks the API only.
 // Cloud only: it is in `CLOUD_SPECS` and in the `local` project's `testIgnore`
 // (e2e/playwright.config.ts). Not in `NEON_SPECS`: no lock race or socket.
@@ -50,6 +58,27 @@ const ADD_TO_LOCATION = `mutation ($itemId: ID!, $locationId: ID!) {
   addItemToLocation(itemId: $itemId, locationId: $locationId) { itemId locationId }
 }`
 const STOCKS = `query ($locationId: ID!) { itemStocks(locationId: $locationId) { itemId } }`
+const TREE_STOCKS = `query ($locationId: ID!, $all: Boolean) {
+  itemStocks(locationId: $locationId, includeSubLocations: $all) { itemId locationId packedQuantity }
+}`
+const UPSERT_STOCK = `mutation ($itemId: ID!, $locationId: ID!, $input: ItemStockInput!) {
+  upsertItemStock(itemId: $itemId, locationId: $locationId, input: $input) { id }
+}`
+const SET_VIEW = `mutation ($id: ID!, $sub: Boolean) {
+  setLocationViewPreference(locationId: $id, includeSubLocations: $sub) { id includeSubLocations includeSubLocationWarnings }
+}`
+const VIEWS = `query { locations { name includeSubLocations includeSubLocationWarnings } }`
+const UPDATE_LOCATION = `mutation ($id: ID!, $input: UpdateLocationInput!) {
+  updateLocation(id: $id, input: $input) { id warnLowStock warnNotChecked notCheckedDays }
+}`
+const WARNINGS = `query { locationWarnings { locationId expiring notChecked low } }`
+const VENDOR_CART = `query ($locationId: ID!) { vendorCart(locationId: $locationId) { id } }`
+const ADD_TO_CART = `mutation ($cartId: ID!, $itemId: ID!, $quantity: Int!) {
+  addToCart(cartId: $cartId, itemId: $itemId, quantity: $quantity) { id quantity }
+}`
+const CHECKOUT = `mutation ($cartId: ID!, $items: [CheckoutItemInput!]!) { checkout(cartId: $cartId, items: $items) { id } }`
+const COOK = `mutation ($input: ConsumeRecipesInput!) { consumeRecipes(input: $input) { allSucceeded } }`
+const NOT_IN_TREE = /"reason":"LOCATION_NOT_IN_TREE"/
 
 /** `makeGql` throws the GraphQL errors as JSON text. These match the refusals. */
 const FORBIDDEN = /"code":"FORBIDDEN"/
@@ -279,4 +308,198 @@ test('user can delete every location and clear all data while trees exist', asyn
 
   // And a tree is left on purpose for the next test's `/e2e/cleanup`
   await seedTree(gql)
+})
+
+type StockRow = { itemId: string; locationId: string; packedQuantity: number }
+
+async function newItem(gql: Gql, name: string) {
+  const { createItem } = await gql<{ createItem: { id: string } }>(
+    CREATE_ITEM,
+    {
+      input: { name },
+    },
+  )
+  return createItem.id
+}
+
+async function treeStocks(gql: Gql, locationId: string, all?: boolean) {
+  const { itemStocks } = await gql<{ itemStocks: StockRow[] }>(TREE_STOCKS, {
+    locationId,
+    all,
+  })
+  return itemStocks
+}
+
+test('user can read a location with its sub-locations, choose the view, and see the warnings', async ({
+  request,
+}) => {
+  // Given the tree, and one item stocked at House, Power and Car
+  const gql = makeGql(request, OWNER)
+  const { house, bag, power, car } = await seedTree(gql)
+  const water = await newItem(gql, 'Tree water')
+  for (const [locationId, packed] of [
+    [house.id, 1],
+    [power.id, 2],
+    [car.id, 9],
+  ] as const) {
+    await gql(UPSERT_STOCK, {
+      itemId: water,
+      locationId,
+      input: {
+        packedQuantity: packed,
+        targetQuantity: 4,
+        refillThreshold: 3,
+        isActive: true,
+      },
+    })
+  }
+
+  // When House is read alone, then with its sub-locations
+  const own = await treeStocks(gql, house.id)
+  const all = await treeStocks(gql, house.id, true)
+
+  // Then the own view has House's row only, and the tree view adds Power's,
+  // never Car's (another tree)
+  expect(own.map((r) => r.locationId)).toEqual([house.id])
+  expect(all.map((r) => r.locationId).sort()).toEqual(
+    [house.id, power.id].sort(),
+  )
+
+  // And the view choice is saved for the caller (default: include)
+  const before = await gql<{
+    locations: { name: string; includeSubLocations: boolean }[]
+  }>(VIEWS)
+  expect(
+    before.locations.find((l) => l.name === 'House')?.includeSubLocations,
+  ).toBe(true)
+  const { setLocationViewPreference } = await gql<{
+    setLocationViewPreference: {
+      includeSubLocations: boolean
+      includeSubLocationWarnings: boolean
+    }
+  }>(SET_VIEW, { id: house.id, sub: false })
+  expect(setLocationViewPreference).toMatchObject({
+    includeSubLocations: false,
+    includeSubLocationWarnings: true,
+  })
+
+  // When the Low stock switch is on at House and Power
+  for (const id of [house.id, power.id]) {
+    await gql(UPDATE_LOCATION, { id, input: { warnLowStock: true } })
+  }
+
+  // Then each location counts its OWN low rows: House 1, Power 1, Go bag 0
+  // (Power's row is not added to its parents)
+  const { locationWarnings } = await gql<{
+    locationWarnings: { locationId: string; low: number }[]
+  }>(WARNINGS)
+  const lowAt = new Map(locationWarnings.map((w) => [w.locationId, w.low]))
+  expect(lowAt.get(house.id)).toBe(1)
+  expect(lowAt.get(power.id)).toBe(1)
+  expect(lowAt.get(bag.id)).toBe(0)
+  expect(lowAt.get(car.id)).toBe(0)
+
+  // And after a stock write at Power that fills it, Power counts 0
+  await gql(UPSERT_STOCK, {
+    itemId: water,
+    locationId: power.id,
+    input: { packedQuantity: 4 },
+  })
+  const after = await gql<{
+    locationWarnings: { locationId: string; low: number }[]
+  }>(WARNINGS)
+  expect(
+    after.locationWarnings.find((w) => w.locationId === power.id)?.low,
+  ).toBe(0)
+
+  // And "Not checked" days out of range are refused
+  await expect(
+    gql(UPDATE_LOCATION, { id: house.id, input: { notCheckedDays: 0 } }),
+  ).rejects.toThrow(/NOT_CHECKED_DAYS_RANGE/)
+})
+
+test('user can check out a cart line into a sub-location', async ({
+  request,
+}) => {
+  // Given the tree and a House cart with two lines
+  const gql = makeGql(request, OWNER)
+  const { house, bag, car } = await seedTree(gql)
+  const water = await newItem(gql, 'Tree checkout water')
+  const torch = await newItem(gql, 'Tree checkout torch')
+  const cartId = (
+    await gql<{ vendorCart: { id: string } }>(VENDOR_CART, {
+      locationId: house.id,
+    })
+  ).vendorCart.id
+  const { addToCart: waterLine } = await gql<{
+    addToCart: { id: string; quantity: number }
+  }>(ADD_TO_CART, { cartId, itemId: water, quantity: 3 })
+  const { addToCart: torchLine } = await gql<{
+    addToCart: { id: string; quantity: number }
+  }>(ADD_TO_CART, { cartId, itemId: torch, quantity: 1 })
+
+  // When a line names Car (another tree), the checkout is refused
+  await expect(
+    gql(CHECKOUT, {
+      cartId,
+      items: [
+        { cartItemId: waterLine.id, quantity: 3, locationId: car.id },
+        { cartItemId: torchLine.id, quantity: 1 },
+      ],
+    }),
+  ).rejects.toThrow(NOT_IN_TREE)
+  // And nothing was written: Car has no row, the cart lines are still there
+  expect(await treeStocks(gql, car.id)).toEqual([])
+
+  // When the water line goes to Go bag
+  await gql(CHECKOUT, {
+    cartId,
+    items: [
+      { cartItemId: waterLine.id, quantity: 3, locationId: bag.id },
+      { cartItemId: torchLine.id, quantity: 1 },
+    ],
+  })
+
+  // Then Go bag holds the water, and House holds the torch (no location)
+  const bagRows = await treeStocks(gql, bag.id)
+  expect(bagRows.map((r) => [r.itemId, r.packedQuantity])).toEqual([[water, 3]])
+  const houseRows = await treeStocks(gql, house.id)
+  expect(houseRows.map((r) => [r.itemId, r.packedQuantity])).toEqual([
+    [torch, 1],
+  ])
+})
+
+test('user can cook with an item from a sub-location', async ({ request }) => {
+  // Given rice at House and at Power
+  const gql = makeGql(request, OWNER)
+  const { house, power, car } = await seedTree(gql)
+  const rice = await newItem(gql, 'Tree rice')
+  for (const locationId of [house.id, power.id]) {
+    await gql(UPSERT_STOCK, {
+      itemId: rice,
+      locationId,
+      input: { packedQuantity: 5, targetQuantity: 5, isActive: true },
+    })
+  }
+  const cook = (locationId: string | null) =>
+    gql(COOK, {
+      input: {
+        occurredAt: new Date().toISOString(),
+        recipeIds: [],
+        items: [{ itemId: rice, delta: -2, locationId }],
+        locationId: house.id,
+      },
+    })
+
+  // When the cook names Car (another tree), it is refused
+  await expect(cook(car.id)).rejects.toThrow(NOT_IN_TREE)
+
+  // When the cook takes rice from Power
+  await cook(power.id)
+
+  // Then only Power's rice went down
+  const rows = await treeStocks(gql, house.id, true)
+  const packed = new Map(rows.map((r) => [r.locationId, r.packedQuantity]))
+  expect(packed.get(power.id)).toBe(3)
+  expect(packed.get(house.id)).toBe(5)
 })
