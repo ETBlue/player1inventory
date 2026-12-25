@@ -181,10 +181,7 @@ describe('Add from template page: emergency packs', () => {
       const template = await loadTemplate()
       const rows = packItems(template.templateItems, {
         pack: 'go-bag',
-        people: 1,
-        days: 7,
         care: [],
-        bottleLitres: 2,
       })
       renderAt('/settings/household/template')
       const user = userEvent.setup()

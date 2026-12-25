@@ -254,6 +254,8 @@ describe('TemplateItemsBrowser for an emergency pack', () => {
     expect(screen.getByText('In the household')).toBeInTheDocument()
     expect(screen.queryByText('Already added')).toBeNull()
     await userEvent.click(screen.getByRole('checkbox', { name: /Flashlight/i }))
-    expect(defined(changes[0])).toEqual(new Set(['drinking-water-small']))
+    expect(defined(changes[0], 'the new picks')).toEqual(
+      new Set(['drinking-water-small']),
+    )
   })
 })
