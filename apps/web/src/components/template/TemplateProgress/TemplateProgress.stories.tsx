@@ -37,7 +37,10 @@ export const PackDone: Story = {
       items: 30,
       vendors: 0,
       vendorLinks: 0,
-      stocked: { count: 33, location: 'Go bag' },
+      stocked: [
+        { count: 2, location: 'My Home' },
+        { count: 33, location: 'Go bag' },
+      ],
     },
   },
 }

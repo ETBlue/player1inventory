@@ -33,12 +33,12 @@ import { Button } from '@/components/ui/button'
 import type { EmergencyPack } from '@/data/template/types'
 import {
   useRunTemplatePlan,
+  useStockedItemIdsAt,
   useTemplateHousehold,
   useTemplateStockTarget,
 } from '@/hooks/useAddFromTemplate'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
-import { useItems } from '@/hooks/useItems'
 import { useLocations } from '@/hooks/useLocations'
 import {
   useAllItemNutrients,
@@ -84,6 +84,7 @@ type Step =
   | 'overview'
   | 'packs'
   | 'packSettings'
+  | 'packItems'
   | 'nutrients'
   | 'items'
   | 'vendors'
@@ -122,7 +123,6 @@ export function AddFromTemplatePage() {
   const { goBack } = useAppNavigation('/settings/household')
   const { roleKnown, canEditCatalog, canEditLocation } = usePermissions()
   const locations = useLocations()
-  const activeItems = useItems()
   const template = useTemplate()
   const { catalog } = useTemplateHousehold()
   const stockTarget = useTemplateStockTarget()
@@ -146,6 +146,9 @@ export function AddFromTemplatePage() {
   // The emergency pack (plan PR T4)
   const [editingPack, setEditingPack] = useState<EmergencyPack>('go-bag')
   const [packForm, setPackForm] = useState<PackForm | undefined>()
+  // The ticked rows of the pack (owner decision 2026-12-25): picked like
+  // items, apart from the normal picks
+  const [packKeys, setPackKeys] = useState<Set<string>>(new Set())
   // The pack location a run created, so pressing Add again after a failure
   // stocks there and creates no second one
   const [madeLocation, setMadeLocation] = useState<
@@ -326,9 +329,9 @@ export function AddFromTemplatePage() {
     return packLocationTarget(form.locationName, packCandidates)
   }
   const packLocation = packForm ? packWhere(packForm) : undefined
-  const stockLocationName = packLocation
-    ? packLocation.name
-    : stockTarget.state === 'ready'
+  // Where the normal picks are stocked: the active location, with the box on
+  const stockLocationName =
+    stockOn && stockTarget.state === 'ready'
       ? stockTarget.locationName
       : undefined
 
@@ -350,59 +353,65 @@ export function AddFromTemplatePage() {
           bottleLitres: PACK_DEFAULTS.bottleLitres,
           care: [],
         }
+  const packRowKeys = (form: PackForm) =>
+    template
+      ? packItems(template.templateItems, form).map((item) => item.key)
+      : []
   const applyPack = (form: PackForm) => {
     if (!template) return
-    setPackForm(form)
-    setItemKeys(
-      new Set(packItems(template.templateItems, form).map((item) => item.key)),
+    // Every row starts ticked; a row the person unticked stays unticked
+    const unticked = packForm
+      ? packRowKeys(packForm).filter((key) => !packKeys.has(key))
+      : []
+    setPackKeys(
+      new Set(packRowKeys(form).filter((key) => !unticked.includes(key))),
     )
+    setPackForm(form)
     setStep('packs')
   }
   const stopPack = () => {
     setPackForm(undefined)
-    setItemKeys(new Set())
+    setPackKeys(new Set())
   }
+  const packRows = useMemo(
+    () =>
+      new Set(
+        packForm && template
+          ? packItems(template.templateItems, packForm).map((item) => item.key)
+          : [],
+      ),
+    [packForm, template],
+  )
+  // The household's own items at an existing pack location: no second row,
+  // and the preview does not count them
+  const stockedAtPack = useStockedItemIdsAt(
+    packLocation?.kind === 'existing' ? packLocation.id : undefined,
+  )
 
   const openPreview = () => {
     if (!template || !catalog) return
     setFailed(false)
-    if (packForm && packLocation) {
-      const atActive =
-        stockTarget.state === 'ready' &&
-        packLocation.kind === 'existing' &&
-        packLocation.id === stockTarget.locationId
-      setPlan(
-        planTemplateAdd(template, catalog, {
-          itemKeys: [...itemKeys],
-          vendorKeys: [...vendorKeys],
-          ...(packLocation.kind === 'existing'
-            ? { stockAt: packLocation.id }
-            : { newLocationName: packLocation.name }),
-          pack: packForm,
-          // Items stocked at the active location keep their row there
-          ...(atActive
-            ? {
-                alreadyStocked: new Set(
-                  (activeItems.data ?? [])
-                    .filter((item) => item.stockId !== undefined)
-                    .map((item) => item.id),
-                ),
-              }
-            : {}),
-          language,
-        }),
-      )
-      setStep('preview')
-      return
-    }
     setPlan(
       planTemplateAdd(template, catalog, {
         itemKeys: [...itemKeys],
         vendorKeys: [...vendorKeys],
+        // The normal picks go where they go without a pack
         stockAt:
           stockOn && stockTarget.state === 'ready'
             ? stockTarget.locationId
             : undefined,
+        ...(packForm && packLocation
+          ? {
+              pack: packForm,
+              packItemKeys: [...packKeys],
+              ...(packLocation.kind === 'existing'
+                ? {
+                    packAt: packLocation.id,
+                    alreadyStocked: stockedAtPack ?? new Set<string>(),
+                  }
+                : { newLocationName: packLocation.name }),
+            }
+          : {}),
         language,
       }),
     )
@@ -414,7 +423,7 @@ export function AddFromTemplatePage() {
     setFailed(false)
     setProgress({ done: 0, total: 0 })
     setStep('progress')
-    const locationName = plan.newLocation?.name ?? stockLocationName
+    const packName = plan.newLocation?.name ?? packLocation?.name
     try {
       await run(
         plan,
@@ -430,9 +439,24 @@ export function AddFromTemplatePage() {
         items: plan.items.length,
         vendors: plan.vendors.length,
         vendorLinks: plan.vendorLinks.length,
-        ...(packForm && locationName !== undefined
-          ? { stocked: { count: plan.stocks.length, location: locationName } }
-          : {}),
+        stocked: [
+          ...(stockLocationName !== undefined
+            ? [
+                {
+                  count: plan.stocks.filter((stock) => !stock.inPack).length,
+                  location: stockLocationName,
+                },
+              ]
+            : []),
+          ...(packName !== undefined
+            ? [
+                {
+                  count: plan.stocks.filter((stock) => stock.inPack).length,
+                  location: packName,
+                },
+              ]
+            : []),
+        ],
       })
     } catch {
       setFailed(true)
@@ -499,6 +523,9 @@ export function AddFromTemplatePage() {
               name: packLocation.name,
               isNew: packLocation.kind === 'new',
             }}
+            pickedCount={packKeys.size}
+            totalCount={packRows.size}
+            onEditItems={() => setStep('packItems')}
             onChange={() => openPack(packForm.pack)}
             onStop={stopPack}
           />
@@ -537,14 +564,24 @@ export function AddFromTemplatePage() {
         )}
       </TemplateSectionView>
     )
+  } else if (step === 'packItems') {
+    body = (
+      <TemplateItemsBrowser
+        selectedKeys={packKeys}
+        onSelectionChange={setPackKeys}
+        onBack={() => setStep('packs')}
+        onlyKeys={packRows}
+        // A pack stocks the household's own items too, so they can be picked
+        {...(inHousehold ? { householdKeys: inHousehold.items } : {})}
+      />
+    )
   } else if (step === 'items') {
     body = (
       <TemplateItemsBrowser
         selectedKeys={itemKeys}
         onSelectionChange={setItemKeys}
         onBack={() => setStep('overview')}
-        // A pack stocks the household's own items too, so they can be picked
-        {...(inHousehold && !packForm ? { addedKeys: inHousehold.items } : {})}
+        {...(inHousehold ? { addedKeys: inHousehold.items } : {})}
       />
     )
   } else if (step === 'vendors') {
@@ -563,6 +600,7 @@ export function AddFromTemplatePage() {
         plan={plan}
         household={catalog}
         stockLocationName={stockLocationName}
+        packLocationName={packLocation?.name}
         pack={packForm?.pack}
         people={packForm?.people}
         sourceNames={template.emergencySources}
@@ -622,7 +660,13 @@ export function AddFromTemplatePage() {
       <TemplateOverview
         title={t('addFromTemplate.title')}
         confirmLabel={t('addFromTemplate.preview')}
-        confirmDisabled={stockTarget.state === 'waiting'}
+        confirmDisabled={
+          stockTarget.state === 'waiting' ||
+          // Wait for the stock of a reused pack location, or the preview
+          // would count rows that are there already
+          (packLocation?.kind === 'existing' && stockedAtPack === undefined)
+        }
+        otherSelectionCount={packForm ? packKeys.size : 0}
         selectedItemCount={itemKeys.size}
         selectedVendorCount={vendorKeys.size}
         totalItemCount={template.templateItems.length}
@@ -638,7 +682,12 @@ export function AddFromTemplatePage() {
             summary: packForm
               ? t('addFromTemplate.views.packInUse', {
                   pack: t(`addFromTemplate.pack.names.${packForm.pack}`),
-                  count: packForm.people,
+                  people: t('addFromTemplate.pack.summaryPeople', {
+                    count: packForm.people,
+                  }),
+                  items: t('addFromTemplate.views.packItems', {
+                    count: packKeys.size,
+                  }),
                 })
               : t('addFromTemplate.views.packNone'),
             onClick: () => setStep('packs'),
@@ -651,13 +700,11 @@ export function AddFromTemplatePage() {
           },
         ]}
       >
-        {packForm ? undefined : (
-          <TemplateStockBox
-            target={stockTarget}
-            checked={stockOn}
-            onCheckedChange={setStockOn}
-          />
-        )}
+        <TemplateStockBox
+          target={stockTarget}
+          checked={stockOn}
+          onCheckedChange={setStockOn}
+        />
       </TemplateOverview>
     )
   }

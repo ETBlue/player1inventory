@@ -30,5 +30,6 @@ describe('TemplateProgress stories smoke tests', () => {
   it('PackDone names the location the pack stocked', () => {
     render(<PackDone />)
     expect(screen.getByText('33 items stocked at Go bag')).toBeInTheDocument()
+    expect(screen.getByText('2 items stocked at My Home')).toBeInTheDocument()
   })
 })

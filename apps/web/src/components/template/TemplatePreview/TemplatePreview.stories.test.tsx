@@ -13,6 +13,7 @@ const {
   Medicines,
   GoBagPack,
   HomeStockpilePack,
+  PicksAndGoBag,
 } = composeStories(stories)
 
 describe('TemplatePreview stories smoke tests', () => {
@@ -136,5 +137,22 @@ describe('TemplatePreview stories smoke tests', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.queryByTestId('preview-new-location')).toBeNull()
+  })
+
+  it('user sees each part counted at its own place: the picks at My Home, the pack at Go bag', () => {
+    render(<PicksAndGoBag />)
+    expect(
+      screen.getByText(
+        '2 items will be stocked at My Home, with nothing on hand.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('preview-pack-stock')).toHaveTextContent(
+      '2 items will be stocked at Go bag, with nothing on hand.',
+    )
+    expect(
+      screen.getByText(
+        '1 item the household has will be stocked at Go bag too.',
+      ),
+    ).toBeInTheDocument()
   })
 })

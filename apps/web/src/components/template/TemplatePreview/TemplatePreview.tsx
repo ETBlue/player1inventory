@@ -29,6 +29,8 @@ interface TemplatePreviewProps {
   household: HouseholdCatalog
   /** The stock location's name, when the plan stocks the items */
   stockLocationName?: string | undefined
+  /** The pack location's name, when the plan has a pack (plan PR T4) */
+  packLocationName?: string | undefined
   /** The emergency pack the plan comes from (plan PR T4) */
   pack?: EmergencyPack | undefined
   /** The pack's number of people, for the note of the rows with no amount */
@@ -59,6 +61,7 @@ export function TemplatePreview({
   plan,
   household,
   stockLocationName,
+  packLocationName,
   pack,
   people,
   sourceNames,
@@ -96,7 +99,16 @@ export function TemplatePreview({
     return [{ kind, names: ids.map((id) => vendorNames.get(id) ?? id) }]
   })
   const empty = isEmptyPlan(plan)
-  const existingStocks = plan.stocks.filter((stock) => stock.existingItem)
+  // Each part counts exactly the rows the writer writes: the normal picks at
+  // their location, the pack rows at the pack location (owner review round
+  // 3, 2026-12-25)
+  const normalStocks = plan.stocks.filter((stock) => !stock.inPack)
+  const packStocks = plan.stocks.filter((stock) => stock.inPack)
+  const existingStocks = packStocks.filter((stock) => stock.existingItem)
+  const stockedItemIds = new Set(plan.stocks.map((stock) => stock.itemId))
+  const unstockedNewItems = plan.items.filter(
+    (item) => !stockedItemIds.has(item.id),
+  )
 
   // One line per pack row: its name, its target and the rule behind it
   // (addendum 4.3, step 5). From the plan, so the preview is the write.
@@ -183,29 +195,45 @@ export function TemplatePreview({
             })}
           </p>
         )}
-        {(plan.items.length > 0 || plan.stocks.length > 0) && (
-          <p data-preview-stock>
-            {plan.stocks.length > 0 && stockLocationName !== undefined
-              ? t('addFromTemplate.stockLine', {
-                  count: plan.stocks.length,
-                  location: stockLocationName,
-                })
-              : t('addFromTemplate.catalogOnly')}
-          </p>
+        {plan.items.length > 0 && plan.stocks.length === 0 && (
+          <p data-preview-stock>{t('addFromTemplate.catalogOnly')}</p>
         )}
-        {existingStocks.length > 0 && stockLocationName !== undefined && (
-          <p>
-            {t('addFromTemplate.pack.existingStock', {
-              count: existingStocks.length,
+        {normalStocks.length > 0 && stockLocationName !== undefined && (
+          <p data-preview-stock>
+            {t('addFromTemplate.stockLine', {
+              count: normalStocks.length,
               location: stockLocationName,
             })}
           </p>
         )}
-        {packLines.length > 0 && stockLocationName !== undefined && (
+        {packStocks.length > 0 && packLocationName !== undefined && (
+          <p data-testid="preview-pack-stock">
+            {t('addFromTemplate.stockLine', {
+              count: packStocks.length,
+              location: packLocationName,
+            })}
+          </p>
+        )}
+        {existingStocks.length > 0 && packLocationName !== undefined && (
+          <p>
+            {t('addFromTemplate.pack.existingStock', {
+              count: existingStocks.length,
+              location: packLocationName,
+            })}
+          </p>
+        )}
+        {plan.stocks.length > 0 && unstockedNewItems.length > 0 && (
+          <p>
+            {t('addFromTemplate.pack.catalogOnlySome', {
+              count: unstockedNewItems.length,
+            })}
+          </p>
+        )}
+        {packLines.length > 0 && packLocationName !== undefined && (
           <section data-testid="preview-pack-targets">
             <SectionHeading className="mb-1">
               {t('addFromTemplate.pack.targetsHeading', {
-                location: stockLocationName,
+                location: packLocationName,
               })}
             </SectionHeading>
             <p className="text-foreground-muted mb-2">

@@ -202,8 +202,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   'lib/locationSort.ts': { name: 2, reason: 'location names' },
   'routes/items/$id/stock.tsx': { name: 10, reason: 'location names' },
   'routes/settings/household/template.tsx': {
-    name: 9,
-    reason: 'location names: the pack location and the made location',
+    name: 10,
+    reason:
+      'location names: the pack location (also on the done screen) and the made location',
   },
   'routes/settings/household/locations/$id.tsx': {
     name: 2,

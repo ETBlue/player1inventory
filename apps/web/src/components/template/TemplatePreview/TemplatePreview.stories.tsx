@@ -137,7 +137,13 @@ const goBagPlan = planTemplateAdd(
   template,
   packHousehold,
   {
-    itemKeys: ['drinking-water-small', 'canned-food', 'flashlight', 'whistle'],
+    itemKeys: [],
+    packItemKeys: [
+      'drinking-water-small',
+      'canned-food',
+      'flashlight',
+      'whistle',
+    ],
     vendorKeys: [],
     newLocationName: 'Go bag',
     pack: { pack: 'go-bag', people: 3, days: 7, care: [], bottleLitres: 2 },
@@ -149,9 +155,10 @@ const homePlan = planTemplateAdd(
   template,
   packHousehold,
   {
-    itemKeys: ['drinking-water-large', 'canned-food', 'flashlight'],
+    itemKeys: [],
+    packItemKeys: ['drinking-water-large', 'canned-food', 'flashlight'],
     vendorKeys: [],
-    stockAt: 'loc-home',
+    packAt: 'loc-home',
     pack: {
       pack: 'home-stockpile',
       people: 4,
@@ -169,7 +176,7 @@ export const GoBagPack: Story = {
   args: {
     plan: goBagPlan,
     household: packHousehold,
-    stockLocationName: 'Go bag',
+    packLocationName: 'Go bag',
     pack: 'go-bag',
     people: 3,
     sourceNames: template.emergencySources,
@@ -181,9 +188,37 @@ export const HomeStockpilePack: Story = {
   args: {
     plan: homePlan,
     household: packHousehold,
-    stockLocationName: 'My Home',
+    packLocationName: 'My Home',
     pack: 'home-stockpile',
     people: 4,
+    sourceNames: template.emergencySources,
+  },
+}
+
+const picksAndPackPlan = planTemplateAdd(
+  template,
+  packHousehold,
+  {
+    itemKeys: ['rice', 'eggs'],
+    packItemKeys: ['drinking-water-small', 'flashlight'],
+    vendorKeys: [],
+    stockAt: 'loc-home',
+    newLocationName: 'Go bag',
+    pack: { pack: 'go-bag', people: 2, days: 7, care: [], bottleLitres: 2 },
+    language: 'en',
+  },
+  makeId,
+)
+
+/** Items picked in Items (stocked at My Home) and a go bag (at its new location) */
+export const PicksAndGoBag: Story = {
+  args: {
+    plan: picksAndPackPlan,
+    household: packHousehold,
+    stockLocationName: 'My Home',
+    packLocationName: 'Go bag',
+    pack: 'go-bag',
+    people: 2,
     sourceNames: template.emergencySources,
   },
 }

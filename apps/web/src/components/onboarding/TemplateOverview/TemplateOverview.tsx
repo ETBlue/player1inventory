@@ -21,6 +21,8 @@ interface TemplateOverviewProps {
   confirmLabel?: string
   /** Turns the confirm button off (the stock box still waits, for example) */
   confirmDisabled?: boolean
+  /** Picks made in another view (an emergency pack's rows): they count too */
+  otherSelectionCount?: number
   /** Shown under the rows: the stock box (plan PR T2) */
   children?: ReactNode
   /**
@@ -53,13 +55,17 @@ export function TemplateOverview({
   title,
   confirmLabel,
   confirmDisabled = false,
+  otherSelectionCount = 0,
   children,
   moreRows = [],
 }: TemplateOverviewProps) {
   const { t } = useTranslation()
 
   const isConfirmDisabled =
-    confirmDisabled || (selectedItemCount === 0 && selectedVendorCount === 0)
+    confirmDisabled ||
+    (selectedItemCount === 0 &&
+      selectedVendorCount === 0 &&
+      otherSelectionCount === 0)
 
   return (
     <div className="min-h-[100cqh] flex flex-col items-center justify-center p-6 gap-6">

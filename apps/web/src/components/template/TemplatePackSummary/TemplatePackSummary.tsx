@@ -1,4 +1,4 @@
-import { Backpack, Pencil, Warehouse, X } from 'lucide-react'
+import { Backpack, ChevronRight, Pencil, Warehouse, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import type { EmergencyPack } from '@/data/template/types'
@@ -10,20 +10,29 @@ interface TemplatePackSummaryProps {
   days?: number | undefined
   /** Where the items go, and whether the pack creates that location */
   location: { name: string; isNew: boolean }
+  /** The ticked pack rows, and all of them (owner decision 2026-12-25) */
+  pickedCount: number
+  totalCount: number
+  /** Opens the pick list of the pack's rows */
+  onEditItems: () => void
   onChange: () => void
   onStop: () => void
 }
 
 /**
- * The pack box on the overview of "Add from template", in the place of the
- * stock box (emergency supplies addendum 4.3: a pack always stocks at its
- * location). It names the location; it never says "here".
+ * The pack box in the Emergency packs view of "Add from template"
+ * (emergency supplies addendum 4.3: a pack always stocks at its location).
+ * It names the location; it never says "here". Its row opens the pick list
+ * of the pack's rows, like the Items row of the overview.
  */
 export function TemplatePackSummary({
   pack,
   people,
   days,
   location,
+  pickedCount,
+  totalCount,
+  onEditItems,
   onChange,
   onStop,
 }: TemplatePackSummaryProps) {
@@ -53,6 +62,21 @@ export function TemplatePackSummary({
           ? t('addFromTemplate.pack.summaryNew', { location: location.name })
           : t('addFromTemplate.pack.summaryAt', { location: location.name })}
       </p>
+      <Button
+        type="button"
+        variant="neutral-outline"
+        onClick={onEditItems}
+        className="w-full justify-between h-auto py-2 bg-background-elevated"
+      >
+        <span>{t('addFromTemplate.pack.itemsRow')}</span>
+        <span className="flex items-center gap-2 text-foreground-muted">
+          {t('addFromTemplate.pack.itemsPicked', {
+            count: pickedCount,
+            total: totalCount,
+          })}
+          <ChevronRight className="shrink-0" />
+        </span>
+      </Button>
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"

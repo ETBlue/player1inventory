@@ -1728,19 +1728,25 @@
         "go-bag_other": "The guides give no amount for these items. The target is 1 per person × {{count}} people, and 1 per bag for a tool.",
         "home-stockpile_one": "The guides give no amount for these items. The target is 1 per person × {{count}} person, and 1 for the home for a tool.",
         "home-stockpile_other": "The guides give no amount for these items. The target is 1 per person × {{count}} people, and 1 for the home for a tool."
-      }
+      },
+      "itemsRow": "Items in the pack",
+      "itemsPicked_one": "{{count}} of {{total}} items",
+      "itemsPicked_other": "{{count}} of {{total}} items",
+      "catalogOnlySome_one": "{{count}} other new item goes into the catalog only.",
+      "catalogOnlySome_other": "{{count}} other new items go into the catalog only."
     },
     "views": {
       "nutrients": "Nutrients",
       "packNone": "Not used",
-      "packInUse_one": "{{pack}}, {{count}} person",
-      "packInUse_other": "{{pack}}, {{count}} people",
       "nutrientItems_one": "{{count}} item can get nutrients",
       "nutrientItems_other": "{{count}} items can get nutrients",
       "nutrientTags_one": "{{count}} tag matches a nutrient",
       "nutrientTags_other": "{{count}} tags match a nutrient",
       "nutrientsNone": "Nothing to add",
-      "nutrientsEmpty": "The template has no nutrients to add to your items, and you have no composition tags to turn into nutrients."
+      "nutrientsEmpty": "The template has no nutrients to add to your items, and you have no composition tags to turn into nutrients.",
+      "packInUse": "{{pack}}, {{people}}, {{items}}",
+      "packItems_one": "{{count}} item",
+      "packItems_other": "{{count}} items"
     }
   },
   "locationSwitcher": {

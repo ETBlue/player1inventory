@@ -9,8 +9,11 @@ export interface TemplateAddResult {
   items: number
   vendors: number
   vendorLinks: number
-  /** An emergency pack: how many items it stocked, and where (plan PR T4) */
-  stocked?: { count: number; location: string } | undefined
+  /**
+   * How many stock rows were written, and where: one line per place (the
+   * normal picks, an emergency pack; plan PR T4)
+   */
+  stocked?: { count: number; location: string }[] | undefined
 }
 
 interface TemplateProgressProps {
@@ -76,14 +79,16 @@ export function TemplateProgress({
             {t('addFromTemplate.doneLinks', { count: result.vendorLinks })}
           </li>
         )}
-        {result.stocked && result.stocked.count > 0 && (
-          <li>
-            {t('addFromTemplate.pack.doneStocked', {
-              count: result.stocked.count,
-              location: result.stocked.location,
-            })}
-          </li>
-        )}
+        {(result.stocked ?? [])
+          .filter((place) => place.count > 0)
+          .map((place) => (
+            <li key={place.location}>
+              {t('addFromTemplate.pack.doneStocked', {
+                count: place.count,
+                location: place.location,
+              })}
+            </li>
+          ))}
       </ul>
       <div className="w-full max-w-sm flex gap-6">
         {onGoToStores && (

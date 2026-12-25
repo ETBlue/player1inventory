@@ -2,16 +2,18 @@
 // plan PR T2). The rules live in `lib/addFromTemplate.ts`; these hooks give
 // it the household's rows, the stock location and the writer of the mode.
 import { useApolloClient } from '@apollo/client/react'
-import { useQueryClient } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
   getAllItems,
   getAllTags,
   getAllTagTypes,
+  getItemStocksByLocation,
   getVendors,
 } from '@/db/operations'
+import { usePantryDataQuery } from '@/generated/graphql'
 import {
   type HouseholdCatalog,
   runTemplatePlanCloud,
@@ -180,5 +182,37 @@ export function useRunTemplatePlan(): (
       return itemIds
     },
     [writeItems, nutrients.data, replaceItemNutrients, t],
+  )
+}
+
+/**
+ * The ids of the items stocked at one location, or `undefined` while they
+ * load (or with no location). An emergency pack that reuses a location
+ * passes these as `alreadyStocked`, so the preview counts only the rows the
+ * writer writes (owner review round 3 of plan PR T4, 2026-12-25). Cloud
+ * reads `PantryData` for that location, the pantry's own document.
+ */
+export function useStockedItemIdsAt(
+  locationId: string | undefined,
+): ReadonlySet<string> | undefined {
+  const { mode } = useDataMode()
+  const isCloud = mode === 'cloud'
+  const local = useQuery({
+    queryKey: ['itemStocks', 'location', locationId],
+    queryFn: () => getItemStocksByLocation(locationId ?? ''),
+    enabled: !isCloud && locationId !== undefined,
+  })
+  const cloud = usePantryDataQuery({
+    variables: { locationId: locationId ?? '' },
+    skip: !isCloud || locationId === undefined,
+    fetchPolicy: 'cache-and-network',
+  })
+  const rows = isCloud ? cloud.data?.itemStocks : local.data
+  return useMemo(
+    () =>
+      locationId === undefined || rows === undefined
+        ? undefined
+        : new Set(rows.map((row) => row.itemId)),
+    [locationId, rows],
   )
 }

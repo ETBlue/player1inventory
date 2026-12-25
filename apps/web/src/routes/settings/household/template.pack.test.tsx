@@ -7,11 +7,13 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
-import { createItem, getLocations } from '@/db/operations'
+import { createItem, createLocation, getLocations } from '@/db/operations'
+import { packItems } from '@/lib/emergencyPack'
+import { loadTemplate } from '@/lib/templateLoader'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
@@ -87,14 +89,15 @@ describe('Add from template page: emergency packs', () => {
         within(summary).getByText('Stocked at a new location, Go bag'),
       ).toBeInTheDocument()
 
-      // Back on the overview, the row names the pack, and there is no stock box
+      // Back on the overview, the row names the pack, its people and its
+      // ticked rows; the stock box stays for the Items view picks, off
       await user.click(screen.getByRole('button', { name: 'Back' }))
       expect(
         await screen.findByRole('button', { name: /^Emergency packs/ }),
-      ).toHaveTextContent('Go bag, 2 people')
+      ).toHaveTextContent(/Go bag, 2 people, \d+ items/)
       expect(
-        screen.queryByRole('checkbox', { name: /Also stock them at/ }),
-      ).toBeNull()
+        screen.getByRole('checkbox', { name: /Also stock them at/ }),
+      ).not.toBeChecked()
 
       // The preview names the new location and the water target
       await user.click(screen.getByRole('button', { name: /preview/i }))
@@ -164,6 +167,118 @@ describe('Add from template page: emergency packs', () => {
       await user.click(screen.getByRole('button', { name: /preview/i }))
       expect(await screen.findByText(/Targets at My Home/)).toBeInTheDocument()
       expect(screen.queryByTestId('preview-new-location')).toBeNull()
+    },
+  )
+
+  it(
+    'user sees the preview count only the rows the writer adds, at a reused location that is not the active one',
+    APP_TEST_TIMEOUT,
+    async () => {
+      // Given a location "Go bag" (not the active one) that already stocks
+      // the household's flashlight; the active location is My Home
+      const bag = await createLocation('Go bag')
+      await createItem({ names: { en: 'Flashlight' }, tagIds: [] }, bag.id)
+      const template = await loadTemplate()
+      const rows = packItems(template.templateItems, {
+        pack: 'go-bag',
+        people: 1,
+        days: 7,
+        care: [],
+        bottleLitres: 2,
+      })
+      renderAt('/settings/household/template')
+      const user = userEvent.setup()
+
+      // When the user starts the go bag: it reuses "Go bag" by name
+      await user.click(
+        await screen.findByRole(
+          'button',
+          { name: /^Emergency packs/ },
+          APP_LOAD_WAIT,
+        ),
+      )
+      await user.click(await screen.findByRole('button', { name: 'Go bag' }))
+      await user.click(screen.getByRole('button', { name: 'Next' }))
+      await screen.findByText('Stocked at Go bag')
+      await user.click(screen.getByRole('button', { name: 'Back' }))
+      const preview = await screen.findByRole('button', { name: /preview/i })
+      await waitFor(() => expect(preview).toBeEnabled())
+      await user.click(preview)
+
+      // Then the pack line counts every row but the flashlight, which is
+      // stocked there already, and no line says the flashlight is added
+      expect(await screen.findByTestId('preview-pack-stock')).toHaveTextContent(
+        `${rows.length - 1} items will be stocked at Go bag, with nothing on hand.`,
+      )
+      expect(
+        screen.queryByText(/the household has will be stocked at Go bag too/),
+      ).toBeNull()
+    },
+  )
+
+  it(
+    'user can untick a pack row and add a normal pick: each goes to its own place',
+    APP_TEST_TIMEOUT,
+    async () => {
+      renderAt('/settings/household/template')
+      const user = userEvent.setup()
+
+      // Given the go bag with the whistle unticked
+      await user.click(
+        await screen.findByRole(
+          'button',
+          { name: /^Emergency packs/ },
+          APP_LOAD_WAIT,
+        ),
+      )
+      await user.click(await screen.findByRole('button', { name: 'Go bag' }))
+      await user.click(screen.getByRole('button', { name: 'Next' }))
+      await user.click(
+        await screen.findByRole('button', { name: /Items in the pack/ }),
+      )
+      await user.click(
+        await screen.findByRole('checkbox', { name: 'Remove Whistle' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Back' }))
+      expect(
+        await screen.findByRole('button', { name: /Items in the pack/ }),
+      ).toHaveTextContent(/^Items in the pack\d+ of \d+ items$/)
+      await user.click(screen.getByRole('button', { name: 'Back' }))
+
+      // And rice picked in Items, with the stock box on (My Home)
+      await user.click(
+        await screen.findByRole('button', { name: /^\d+ items/ }),
+      )
+      await user.click(
+        await screen.findByRole('checkbox', { name: 'Add Rice' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Back' }))
+      await user.click(
+        await screen.findByRole('checkbox', { name: /Also stock them at/ }),
+      )
+
+      // When the user adds
+      await user.click(screen.getByRole('button', { name: /preview/i }))
+      await user.click(await screen.findByRole('button', { name: 'Add' }))
+      await screen.findByRole(
+        'heading',
+        { name: 'Added from the template' },
+        APP_LOAD_WAIT,
+      )
+
+      // Then rice is at My Home only, the whistle is not stocked anywhere
+      // (and not even made), and the water is at the go bag only
+      const bag = (await getLocations()).find((l) => l.name === 'Go bag')
+      expect(bag).toBeDefined()
+      const items = await db.items.toArray()
+      const idOf = (en: string) => items.find((i) => i.names?.en === en)?.id
+      const placesOf = async (en: string) =>
+        (await db.itemStocks.toArray())
+          .filter((row) => row.itemId === idOf(en))
+          .map((row) => row.locationId)
+      expect(await placesOf('Rice')).toEqual([DEFAULT_LOCATION_ID])
+      expect(idOf('Whistle')).toBeUndefined()
+      expect(await placesOf('Bottled Water (Small)')).toEqual([bag?.id])
     },
   )
 })

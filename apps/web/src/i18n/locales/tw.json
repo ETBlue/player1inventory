@@ -1728,19 +1728,25 @@
         "go-bag_other": "指引沒有建議這些品項的數量。目標數量是每人 1 份 × {{count}} 人，工具類每包 1 個。",
         "home-stockpile_one": "指引沒有建議這些品項的數量。目標數量是每人 1 份 × {{count}} 人，工具類全家 1 個。",
         "home-stockpile_other": "指引沒有建議這些品項的數量。目標數量是每人 1 份 × {{count}} 人，工具類全家 1 個。"
-      }
+      },
+      "itemsRow": "防災包的品項",
+      "itemsPicked_one": "已選 {{count}} / {{total}} 個品項",
+      "itemsPicked_other": "已選 {{count}} / {{total}} 個品項",
+      "catalogOnlySome_one": "另外 {{count}} 個新品項只加入目錄，不建立庫存。",
+      "catalogOnlySome_other": "另外 {{count}} 個新品項只加入目錄，不建立庫存。"
     },
     "views": {
       "nutrients": "營養素",
       "packNone": "未使用",
-      "packInUse_one": "{{pack}}，{{count}} 人",
-      "packInUse_other": "{{pack}}，{{count}} 人",
       "nutrientItems_one": "{{count}} 個品項可加入營養素",
       "nutrientItems_other": "{{count}} 個品項可加入營養素",
       "nutrientTags_one": "{{count}} 個標籤符合營養素",
       "nutrientTags_other": "{{count}} 個標籤符合營養素",
       "nutrientsNone": "沒有可加入的項目",
-      "nutrientsEmpty": "模版沒有可以加到你品項的營養素，你也沒有可以轉成營養素的成分標籤。"
+      "nutrientsEmpty": "模版沒有可以加到你品項的營養素，你也沒有可以轉成營養素的成分標籤。",
+      "packInUse": "{{pack}}，{{people}}，{{items}}",
+      "packItems_one": "{{count}} 個品項",
+      "packItems_other": "{{count}} 個品項"
     }
   },
   "locationSwitcher": {

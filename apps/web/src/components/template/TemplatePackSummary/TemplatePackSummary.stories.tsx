@@ -5,7 +5,7 @@ import { TemplatePackSummary } from './TemplatePackSummary'
 const meta = {
   title: 'Template/TemplatePackSummary',
   component: TemplatePackSummary,
-  args: { onChange: fn(), onStop: fn() },
+  args: { onChange: fn(), onStop: fn(), onEditItems: fn() },
   decorators: [
     (Story) => (
       <div className="max-w-sm p-4">
@@ -24,6 +24,8 @@ export const GoBag: Story = {
     pack: 'go-bag',
     people: 1,
     location: { name: 'Go bag', isNew: true },
+    pickedCount: 18,
+    totalCount: 20,
   },
 }
 
@@ -34,5 +36,7 @@ export const HomeAtActiveLocation: Story = {
     people: 4,
     days: 7,
     location: { name: 'My Home', isNew: false },
+    pickedCount: 52,
+    totalCount: 52,
   },
 }
