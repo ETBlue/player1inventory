@@ -238,6 +238,22 @@ describe('the built-in reference data', () => {
     })
   })
 
+  it('every built-in effect has the good direction its description and sources give (owner decision 2026-12-25)', () => {
+    const goodDirections = Object.fromEntries(BUILT_IN_EFFECTS.map((e) => [e.key, e.goodDirection ?? null]))
+    expect(goodDirections).toEqual({
+      inflammation: 'lowers',
+      'bowel-regularity': 'raises',
+      'blood-lipids': 'lowers',
+      'oxidative-stress': 'lowers',
+      bones: 'raises',
+      tiredness: 'lowers',
+      alertness: 'raises',
+      sleep: 'raises',
+      'food-intolerance': 'lowers',
+      'lactose-digestion': 'raises',
+    })
+  })
+
   describe('rev', () => {
     const rows: { table: string; row: Row }[] = TABLES.flatMap(({ name, rows }) =>
       rows.map((row) => ({ table: name, row })),

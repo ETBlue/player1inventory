@@ -85,6 +85,24 @@ describe('referenceOverrideForWrite', () => {
     )
   })
 
+  it('an effect version takes a good direction only when it differs from the built-in one', () => {
+    // inflammation: the built-in good direction is `lowers`
+    expect(referenceOverrideForWrite('effect', inflammation, { goodDirection: 'raises' }).data).toEqual({
+      goodDirection: 'raises',
+    })
+    expect(referenceOverrideForWrite('effect', inflammation, { goodDirection: 'lowers' }).data).toEqual({})
+    expect(referenceOverrideForWrite('effect', inflammation, { goodDirection: null }).data).toEqual({})
+  })
+
+  it('a nutrient or link version refuses a good direction', () => {
+    expect(reasonOf(() => referenceOverrideForWrite('nutrient', vitaminC, { goodDirection: 'lowers' }))).toBe(
+      REFERENCE_FIELD_INVALID,
+    )
+    expect(
+      reasonOf(() => referenceOverrideForWrite('nutrientEffect', firstLink, { goodDirection: 'lowers' })),
+    ).toBe(REFERENCE_FIELD_INVALID)
+  })
+
   it('refuses an http link, a text over 1000 and an empty name map', () => {
     expect(reasonOf(() => referenceOverrideForWrite('nutrient', vitaminC, { links: [{ url: 'http://x.org' }] }))).toBe(
       'LINK_URL_INVALID',

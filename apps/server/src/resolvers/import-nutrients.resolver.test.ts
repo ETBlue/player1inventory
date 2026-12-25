@@ -239,6 +239,47 @@ describe('bulkUpsertNutrientData (strategy replace)', () => {
   })
 })
 
+describe('the good direction of an effect in a backup', () => {
+  it.each([
+    ['bulkCreateNutrientData', CREATE],
+    ['bulkUpsertNutrientData', UPSERT],
+  ])('user can restore the good direction of an own effect and of a household version (%s)', async (_, mutation) => {
+    // Given a backup with an own effect that has a good direction, one that
+    // has none, and a household version that turns a built-in good direction
+    const res = await run(mutation, {
+      input: {
+        referenceOverrides: [{ id: 'ov_gd', kind: 'effect', key: 'tiredness', goodDirection: 'raises' }],
+        effects: [
+          { id: 'e_gd', names: en('Mood'), goodDirection: 'raises' },
+          { id: 'e_none', names: en('Thirst') },
+        ],
+      },
+    })
+    expect(res.errors).toBeUndefined()
+
+    // Then the read gives each one back
+    const read = await run(`query { effects { ref goodDirection builtIn { goodDirection } } }`)
+    const effects = (read.data as { effects: { ref: string; goodDirection: string | null }[] }).effects
+    const byRef = (ref: string) => effects.find((e) => e.ref === ref)
+    expect(byRef('h:e_gd')).toMatchObject({ goodDirection: 'raises' })
+    expect(byRef('h:e_none')).toMatchObject({ goodDirection: null })
+    expect(byRef('b:tiredness')).toEqual({
+      ref: 'b:tiredness',
+      goodDirection: 'raises',
+      builtIn: { goodDirection: 'lowers' },
+    })
+  })
+
+  it('a good direction on a nutrient version refuses the whole call', async () => {
+    const before = snapshot()
+    const res = await run(CREATE, {
+      input: { referenceOverrides: [{ id: 'ov_bad', kind: 'nutrient', key: 'iron', goodDirection: 'lowers' }] },
+    })
+    expect(errorOf(res)).toEqual({ code: 'BAD_USER_INPUT', reason: 'REFERENCE_FIELD_INVALID' })
+    expect(snapshot()).toBe(before)
+  })
+})
+
 describe('the nutrient imports refuse a whole call', () => {
   for (const [name, query] of [
     ['bulkCreateNutrientData', CREATE],

@@ -137,6 +137,7 @@ export const MIGRATION_DEPLOYS = [
       '20261220000000_add_cart_description',
       '20261221000000_add_link_suggestions',
       '20261222000000_add_location_items_unstocked',
+      '20261225000000_add_effect_good_direction',
     ],
   },
 ] as const

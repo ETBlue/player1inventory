@@ -1,8 +1,12 @@
 import { expect, type Page, test } from '@playwright/test'
 import { CLOUD_WEB_URL } from '../../constants'
+import { seedCloudFixture } from '../../helpers/cloudSeed'
 import { cleanupCloudData } from '../../helpers/cloudTeardown'
+import type { Fixture } from '../../helpers/fixture'
+import { seedLocalFixture } from '../../helpers/localSeed'
 import { ItemPage } from '../../pages/ItemPage'
 import { PantryPage } from '../../pages/PantryPage'
+import { TagConversionPage } from '../../pages/settings/TagConversionPage'
 import { TagDetailPage } from '../../pages/settings/TagDetailPage'
 import { TagsPage } from '../../pages/settings/TagsPage'
 import { makeGql } from '../../utils/cloud'
@@ -1220,4 +1224,76 @@ test('user sees every tag count on the tags page from one request', async ({
   })
   expect(count('ItemCountByTag')).toBe(0)
   expect(count('ItemCountsByTag')).toBe(1)
+})
+
+// The tag conversion of Add from template (catalog templates plan PR N4,
+// design 10.8), seen from the Tags page: a cancel at the preview changes
+// nothing; Confirm removes the converted tags and keeps the other one.
+const CONVERT_TAGS: Fixture = {
+  locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+  vendors: [],
+  tagTypes: [{ id: 'type-composition', name: 'Composition', color: 'green' }],
+  tags: [
+    { id: 'tag-omega-3', name: 'Omega-3', typeId: 'type-composition' },
+    { id: 'tag-carotenoids', name: 'Carotenoids', typeId: 'type-composition' },
+    { id: 'tag-refined', name: 'Refined Carbs', typeId: 'type-composition' },
+  ],
+  items: [
+    { id: 'item-salmon', name: 'Salmon', tagIds: ['tag-omega-3'] },
+    {
+      id: 'item-carrot',
+      name: 'Carrot',
+      tagIds: ['tag-carotenoids', 'tag-refined'],
+    },
+  ],
+  stocks: [
+    { itemId: 'item-salmon', location: 'HOME' },
+    { itemId: 'item-carrot', location: 'HOME' },
+  ],
+  shelves: [],
+  recipes: [],
+}
+
+test('user sees converted composition tags leave the Tags page, and a cancel changes nothing', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  // Given three Composition tags, two that match a nutrient
+  if (baseURL === CLOUD_WEB_URL) await seedCloudFixture(request, CONVERT_TAGS)
+  else await seedLocalFixture(page, CONVERT_TAGS)
+  const conversion = new TagConversionPage(page)
+  const tagsPage = new TagsPage(page)
+
+  // When the user opens the preview and goes back without confirming
+  await conversion.navigateTo()
+  await conversion.reviewTags()
+  await conversion.openPreview()
+  await conversion.back()
+  await conversion.back()
+  await expect(conversion.section()).toBeVisible()
+
+  // Then the Tags page still has all three tags
+  await tagsPage.navigateTo()
+  await expect(tagsPage.getTagBadge('Omega-3')).toHaveText('Omega-3 (1)')
+  await expect(tagsPage.getTagBadge('Carotenoids')).toHaveText(
+    'Carotenoids (1)',
+  )
+  await expect(tagsPage.getTagBadge('Refined Carbs')).toHaveText(
+    'Refined Carbs (1)',
+  )
+
+  // When the user converts the tags with the default choices
+  await conversion.navigateTo()
+  await conversion.reviewTags()
+  await conversion.openPreview()
+  await conversion.confirm()
+
+  // Then only the kept tag is on the Tags page
+  await tagsPage.navigateTo()
+  await expect(tagsPage.getTagBadge('Refined Carbs')).toHaveText(
+    'Refined Carbs (1)',
+  )
+  await expect(tagsPage.getTagBadge('Omega-3')).toHaveCount(0)
+  await expect(tagsPage.getTagBadge('Carotenoids')).toHaveCount(0)
 })

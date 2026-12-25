@@ -9,7 +9,13 @@ import { TemplateVendorsBrowser } from '@/components/onboarding/TemplateVendorsB
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
+import { TagConversionForm } from '@/components/template/TagConversionForm'
+import {
+  type ConversionPreviewLine,
+  TagConversionPreview,
+} from '@/components/template/TagConversionPreview'
 import { TemplateAddNutrients } from '@/components/template/TemplateAddNutrients'
+import { TemplateConvertTags } from '@/components/template/TemplateConvertTags'
 import { TemplatePreview } from '@/components/template/TemplatePreview'
 import {
   type TemplateAddResult,
@@ -26,15 +32,28 @@ import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import {
   useAllItemNutrients,
+  useConvertTags,
   useNutrients,
   useReplaceItemNutrients,
 } from '@/hooks/useNutrients'
 import { usePermissions } from '@/hooks/usePermissions'
+import { useItemCountsByTag, useTags, useTagTypes } from '@/hooks/useTags'
 import {
   planTemplateAdd,
   type TemplatePlan,
   templateKeysInHousehold,
 } from '@/lib/addFromTemplate'
+import { sortRowsByName } from '@/lib/catalogNameRows'
+import {
+  type ConversionDraft,
+  conversionPreview,
+  conversionRows,
+  countMatchingTags,
+  defaultConversionDrafts,
+  findCompositionTypeId,
+  matchTag,
+  nutrientMatchIndex,
+} from '@/lib/tagConversion'
 import { useTemplate } from '@/lib/templateLoader'
 import {
   itemsThatCanGetNutrients,
@@ -45,7 +64,14 @@ export const Route = createFileRoute('/settings/household/template')({
   component: AddFromTemplatePage,
 })
 
-type Step = 'overview' | 'items' | 'vendors' | 'preview' | 'progress'
+type Step =
+  | 'overview'
+  | 'items'
+  | 'vendors'
+  | 'preview'
+  | 'progress'
+  | 'convert'
+  | 'convertPreview'
 
 /**
  * Settings › General › Add from template (catalog templates design 7; plan
@@ -53,7 +79,9 @@ type Step = 'overview' | 'items' | 'vendors' | 'preview' | 'progress'
  * default, owner answer Q5), the preview, then Add with a progress bar. A
  * picked item gets its template nutrients with it (`useRunTemplatePlan`);
  * items the household has get theirs only through "Add nutrients" (owner
- * change 2026-12-17).
+ * change 2026-12-17). The household's composition tags become nutrients
+ * through the conversion step (design 10.8, plan PR N4): Review tags, the
+ * rows, the preview, then ONE write on Confirm (`useConvertTags`).
  * Cloud: household `owner` or `manager` (the bulk imports ask `manager`);
  * a `member` sees a read-only note. Local: always.
  */
@@ -81,6 +109,18 @@ export function AddFromTemplatePage() {
   const [progress, setProgress] = useState({ done: 0, total: 0 })
   const [result, setResult] = useState<TemplateAddResult | undefined>()
   const [failed, setFailed] = useState(false)
+
+  // The tag conversion (design 10.8)
+  const tagTypes = useTagTypes()
+  const tags = useTags()
+  const tagCounts = useItemCountsByTag()
+  const { convert, isPending: converting } = useConvertTags()
+  const [pickedTypeId, setPickedTypeId] = useState<string | undefined>()
+  const [drafts, setDrafts] = useState<ConversionDraft[]>([])
+  const [convertFailed, setConvertFailed] = useState(false)
+  // On at the press, before the write starts (design guide, Forms › While
+  // a save runs: the lock starts on the press, never on `isPending`)
+  const [confirming, setConfirming] = useState(false)
 
   const inHousehold = useMemo(
     () =>
@@ -119,6 +159,92 @@ export function AddFromTemplatePage() {
       )
     } catch {
       toast.error(t('addFromTemplate.nutrients.failed'))
+    }
+  }
+
+  const matchIndex = useMemo(
+    () => nutrientMatchIndex(nutrients.data ?? []),
+    [nutrients.data],
+  )
+  const typeOptions = useMemo(
+    () =>
+      sortRowsByName(tagTypes.data ?? [], language).map((type) => ({
+        id: type.id,
+        label: displayName(type),
+      })),
+    [tagTypes.data, language, displayName],
+  )
+  // The picked type wins while it exists; else the one named "Composition"
+  const typeId =
+    pickedTypeId && typeOptions.some((o) => o.id === pickedTypeId)
+      ? pickedTypeId
+      : findCompositionTypeId(tagTypes.data ?? [])
+  const typeTags = useMemo(
+    () =>
+      sortRowsByName(
+        (tags.data ?? []).filter((tag) => tag.typeId === typeId),
+        language,
+      ),
+    [tags.data, typeId, language],
+  )
+  const nutrientOptions = useMemo(
+    () =>
+      (nutrients.data ?? [])
+        .filter((n) => !n.retired)
+        .map((n) => ({ ref: n.ref, label: displayName(n) }))
+        .sort((a, b) => a.label.localeCompare(b.label, language)),
+    [nutrients.data, displayName, language],
+  )
+  const openConversion = () => {
+    if (!typeId) return
+    setConvertFailed(false)
+    setDrafts(defaultConversionDrafts(typeTags, typeId, matchIndex))
+    setStep('convert')
+  }
+  const previewLines = (): ConversionPreviewLine[] => {
+    const byRef = new Map((nutrients.data ?? []).map((n) => [n.ref, n]))
+    const nameOfRef = (ref: string | null) => {
+      const nutrient = ref ? byRef.get(ref) : undefined
+      return nutrient ? displayName(nutrient) : null
+    }
+    return conversionPreview(
+      drafts,
+      typeTags,
+      tagCounts.data,
+      nutrients.data ?? [],
+    ).map((row) => ({
+      tagId: row.tagId,
+      tagName: displayName({ names: row.tagNames }),
+      itemCount: row.itemCount,
+      action: row.action,
+      nutrientName: nameOfRef(row.nutrientRef),
+      shownName: row.shownNames ? displayName({ names: row.shownNames }) : null,
+      parentName: nameOfRef(row.parentRef),
+    }))
+  }
+  const confirmConversion = async () => {
+    if (confirming) return
+    setConfirming(true)
+    setConvertFailed(false)
+    try {
+      const done = await convert(
+        conversionRows(drafts, typeTags, nutrients.data ?? []),
+      )
+      toast.success(
+        t('addFromTemplate.convert.done', {
+          count: done.deleted,
+        }),
+      )
+      if (done.skipped.length > 0) {
+        toast.warning(
+          t('addFromTemplate.convert.skipped', { count: done.skipped.length }),
+        )
+      }
+      setStep('overview')
+    } catch {
+      setConvertFailed(true)
+    } finally {
+      setConfirming(false)
     }
   }
 
@@ -205,6 +331,35 @@ export function AddFromTemplatePage() {
         error={failed}
       />
     )
+  } else if (step === 'convert') {
+    body = (
+      <TagConversionForm
+        tags={typeTags.map((tag) => ({
+          tagId: tag.id,
+          label: displayName(tag),
+          itemCount: tagCounts.data.get(tag.id) ?? 0,
+          matchRef: matchTag(tag, matchIndex),
+        }))}
+        drafts={drafts}
+        onDraftsChange={setDrafts}
+        nutrients={nutrientOptions}
+        onBack={() => setStep('overview')}
+        onPreview={() => {
+          setConvertFailed(false)
+          setStep('convertPreview')
+        }}
+      />
+    )
+  } else if (step === 'convertPreview') {
+    body = (
+      <TagConversionPreview
+        lines={previewLines()}
+        onBack={() => setStep('convert')}
+        onConfirm={confirmConversion}
+        isConverting={confirming || converting}
+        error={convertFailed}
+      />
+    )
   } else if (step === 'progress') {
     body = (
       <TemplateProgress
@@ -239,6 +394,16 @@ export function AddFromTemplatePage() {
           itemNames={canGetNutrients.map(({ item }) => displayName(item))}
           onAdd={addNutrients}
           pending={addingNutrients}
+        />
+        <TemplateConvertTags
+          typeOptions={typeOptions}
+          typeId={typeId}
+          onTypeChange={setPickedTypeId}
+          tagCount={typeTags.length}
+          matchCount={
+            typeId ? countMatchingTags(typeTags, typeId, matchIndex) : 0
+          }
+          onReview={openConversion}
         />
       </TemplateOverview>
     )

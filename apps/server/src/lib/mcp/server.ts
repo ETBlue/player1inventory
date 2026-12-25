@@ -328,7 +328,7 @@ export function buildMcpServer(auth: McpAuth, deps: McpServerDeps = {}): McpServ
     {
       title: 'List effects',
       description:
-        'Every effect (a body function or a marker, such as "Inflammatory markers"), with the same "ref", "origin", names, "description", "links" and "builtIn" fields as list_nutrients, and the nutrients that lower it ("lowers") and raise it ("raises"). Each link has its nutrient, its evidence level (authorised, review, mixed, household), "hidden", "retired" and its sources.',
+        'Every effect (a body function or a marker, such as "Inflammatory markers"), with the same "ref", "origin", names, "description", "links" and "builtIn" fields as list_nutrients, its "goodDirection" (the direction that is good for health: "lowers" or "raises", null when none), and the nutrients that lower it ("lowers") and raise it ("raises"). Each link has its nutrient, its evidence level (authorised, review, mixed, household), "hidden", "retired" and its sources.',
       inputSchema: z.object({}),
       annotations: READ_ONLY,
     },
