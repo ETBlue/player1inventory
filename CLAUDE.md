@@ -142,7 +142,7 @@ location's stock, carts and logs).
 
 - **Every catalog writer builds its Prisma `data` with the helpers in `apps/server/src/lib/`:**
   `namesForWrite`, `unitNamesForWrite`, `descriptionForWrite`, `linksForWrite` (items:
-  `itemLinksForWrite`), `referenceOverrideForWrite`. **Never write a map without its
+  `itemLinksForWrite`), `vendorCategoriesForWrite`, `referenceOverrideForWrite`. **Never write a map without its
   mirror** (the old `name`, `packageUnit`, `measurementUnit` columns).
 - Web: show `useDisplayName()` / `useUnitName()`, never `row.name`
   (`lib/catalogNameReads.guard.test.ts`). Send a map only from `newNames`; never send a

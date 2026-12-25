@@ -40,7 +40,7 @@ Models for the server work: the [vendor links plan](../../global/catalog-templat
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| VC-S server | VC1a the key list, `Vendor.categories`, the write helper, imports, `list_vendors` | `feature/vendor-categories-vc1a-field-server` | `origin/develop` | this plan merged. May run beside T4 (web) and the sub-locations design (docs) | ~500 | 🔲 |
+| VC-S server | VC1a the key list, `Vendor.categories`, the write helper, imports, `list_vendors` | `feature/vendor-categories-vc1a-field-server` | `origin/develop` | this plan merged. May run beside T4 (web) and the sub-locations design (docs) | ~500 | 🔄 PR open (see *As built (PR VC1a)*) |
 | VC-S server | VC1b the review model, review query and mutations, `suggest_vendor_categories`, `SERVER_INSTRUCTIONS` | `feature/vendor-categories-vc1b-suggestions-server` | after VC1a MERGED | VC1a | ~1000 | 🔲 |
 | VC-W web | VC2 web data: types, hooks, backups, the Info tab picker, the template keys | `feature/vendor-categories-vc2-web-data` | after T4 MERGED and release VC-S ACTIVE on Railway | VC1a, VC1b deployed; T4 merged | ~800 | 🔲 |
 | VC-W web | VC3 grouped vendor lists, the design guide page | `feature/vendor-categories-vc3-grouped-lists` | after VC2 merged | VC2 | ~900 | 🔲 |
@@ -185,7 +185,7 @@ These are easy to miss. Each row names the PR that does it.
 
 Design 3, 5.1. Server and `packages/types` only, apart from the generated web types.
 
-- [ ] **VC1a.1 The key list.** `packages/types/src/vendorCategories.ts` (+ export from the
+- [x] **VC1a.1 The key list.** `packages/types/src/vendorCategories.ts` (+ export from the
   package index): `VENDOR_CATEGORIES` (the 26 keys of design section 3, in that order,
   `as const`), `type VendorCategory`, `isVendorCategory(value)`, and
   `normalizeVendorCategories(input)` → `{ categories, unknown }`: known keys only, in the
@@ -196,7 +196,7 @@ Design 3, 5.1. Server and `packages/types` only, apart from the generated web ty
   `['supermarket', 'online']`, drops a repeat, reports an unknown key.
   Mutations: remove the sort in `normalizeVendorCategories` → red; remove the repeat check →
   red; make `isVendorCategory` lower-case its input → red.
-- [ ] **VC1a.2 Migration.** `apps/server/prisma/migrations/<date>_add_vendor_categories/migration.sql`:
+- [x] **VC1a.2 Migration.** `apps/server/prisma/migrations/<date>_add_vendor_categories/migration.sql`:
   `ALTER TABLE "Vendor" ADD COLUMN "categories" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]`.
   `schema.prisma`: `categories String[] @default([])` on `Vendor`, with a comment that only
   `vendorCategoriesForWrite` writes it. The folder name must sort after
@@ -206,7 +206,7 @@ Design 3, 5.1. Server and `packages/types` only, apart from the generated web ty
   `prisma migrate diff` (no database); apply it to the local E2E database only
   (`pnpm --filter server e2e:db:migrate`). Follow `apps/server/prisma/CLAUDE.md`.
   Proof: `migrationDeploys.test.ts` is red before the folder is listed.
-- [ ] **VC1a.3 `vendorCategoriesForWrite`.** `apps/server/src/lib/vendorCategories.ts`,
+- [x] **VC1a.3 `vendorCategoriesForWrite`.** `apps/server/src/lib/vendorCategories.ts`,
   next to `links.ts`: `vendorCategoriesForWrite({ categories }, { forImport })`.
   Absent or `null` → `{}` (keep the stored list); `[]` → `{ categories: [] }`; a direct
   write with an unknown key throws `BAD_USER_INPUT`, `extensions.reason:
@@ -214,7 +214,7 @@ Design 3, 5.1. Server and `packages/types` only, apart from the generated web ty
   Test `apps/server/src/lib/vendorCategories.test.ts`.
   Mutations: let `null` clear the list → red; throw in import mode → red; store the input
   order instead of the built-in order → red.
-- [ ] **VC1a.4 Schema and writers.** `vendor.graphql`: `Vendor.categories: [String!]!`; an
+- [x] **VC1a.4 Schema and writers.** `vendor.graphql`: `Vendor.categories: [String!]!`; an
   OPTIONAL `categories: [String!]` on `createVendor` and `updateVendor`. `import.graphql`:
   optional `categories: [String!]` on `VendorInput`. Only additions. `vendor.resolver.ts`
   spreads the helper in create and update; `import.resolver.ts` (`bulkCreateVendors`,
@@ -226,9 +226,9 @@ Design 3, 5.1. Server and `packages/types` only, apart from the generated web ty
   `member` cannot set categories (`FORBIDDEN`).
   Mutations: `updateVendor` ignores `categories` → red; the import refuses an unknown key →
   red; `createVendor` skips the helper and writes the input as it came → red.
-- [ ] **VC1a.5 MCP read.** `lib/mcp/documents.ts` `VENDORS` adds `categories`;
+- [x] **VC1a.5 MCP read.** `lib/mcp/documents.ts` `VENDORS` adds `categories`;
   `readOnly.test.ts`; `listVendors.test.ts` pins the new field.
-- [ ] **VC1a.6 Docs.** Root `CLAUDE.md` *Catalog names*: add `vendorCategoriesForWrite` to
+- [x] **VC1a.6 Docs.** Root `CLAUDE.md` *Catalog names*: add `vendorCategoriesForWrite` to
   the helper list (one line). `apps/server/prisma/CLAUDE.md`: the migration count line.
   The MCP as-built doc: `list_vendors` answers `categories`. This plan: tick the tasks, add
   *As built (VC1a)*.
@@ -240,6 +240,25 @@ Design 3, 5.1. Server and `packages/types` only, apart from the generated web ty
   `e2e/tests/mcp-shopping-api.spec.ts` (it pins the `list_vendors` answer: add
   `categories: []`).
 - Gate: focused (`pnpm gate`).
+
+### As built (PR VC1a)
+
+Built as planned, with these differences:
+
+| Plan | As built | Why |
+|---|---|---|
+| VC1a.1 test in `packages/types/src/vendorCategories.test.ts` | `apps/server/src/lib/vendorCategoryRules.test.ts` | `@p1i/types` has no test runner. The rules of `links.ts` are tested the same way (`linkRules.test.ts`) |
+| VC1a.2 migration `<date>_add_vendor_categories` | `20261226000000_add_vendor_categories`: `TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]` | `prisma migrate diff` writes a list column as NULLABLE. `NOT NULL` was added by hand, as the plan asks. A diff of the migrated local E2E database against `schema.prisma` shows no change for the column, so Prisma sees no drift |
+| VC1a.3 `vendorCategoriesForWrite` | also `storedVendorCategoriesOf`, the read of the column for the `Vendor.categories` field | a test fake row that no writer touched has no `categories`; the field answers `[]` for it, like `storedLinksOf` |
+| VC1a.4 "regenerate `apps/web/src/generated/graphql.ts`" | regenerated, but nothing to commit | both generated files are gitignored. The PR changes no web file |
+| VC1a.4 writers | `createVendor`, `bulkCreateVendors` and the create branch of `bulkUpsertVendors` write `categories: []` when none is sent | the Prisma fakes do not apply the column default; the same rule as `links` |
+| VC1a.5 | the `list_vendors` tool description names `categories` too | so an agent knows what the keys are |
+| VC1a.6 "`apps/server/prisma/CLAUDE.md`: the migration count line" | not changed | that file has no migration count line |
+| E2E | `vendor-categories-api.spec.ts` has a fifth test: a household member is refused (`FORBIDDEN`) | the unit test proves it on the fake only |
+
+Not run: `pnpm --filter server verify:migration`. It drops and rebuilds the database named by
+`TEST_DATABASE_URL` (the Neon test branch), and this PR may touch no database but the local E2E
+one. The new check (`assertVendorCategories`) runs at the release.
 
 ## PR VC1b — suggestions and rejections, server (release VC-S)
 

@@ -159,6 +159,7 @@ Entity names are displayed in title case using Tailwind's `capitalize` class (`t
 | `names` (`{ en?, tw? }`) and the two unit maps | `namesForWrite`, `unitNamesForWrite` | The old `name`, `packageUnit`, `measurementUnit` columns are a mirror for old bundles. **Never write a map without its mirror.** A refused `names` in an import refuses the whole batch |
 | `description` on `Item`, `Vendor`, `Cart`, … | `descriptionForWrite` | Absent keeps, blank clears, over 1000 code points is `TEXT_TOO_LONG` (items and item imports have options, see the doc) |
 | `links` on `Item`, `Vendor`, `Cart` | `linksForWrite`; items use `itemLinksForWrite` | Absent or `null` keeps, `[]` clears. Imports pass `forImport: true` and drop a broken link. `Item.wikidataUrl` is a mirror until plan PR L3/L4; the web never sends it. "Custom" is not a stored kind |
+| `categories` on `Vendor` | `vendorCategoriesForWrite` (`lib/vendorCategories.ts`, vendor categories plan PR VC1a) | Built-in keys only, stored in the built-in order with no repeats. Absent or `null` keeps, `[]` clears. A direct write with an unknown key is `VENDOR_CATEGORY_INVALID`; imports pass `forImport: true` and drop the key |
 | a household version of a nutrient or effect | `referenceOverrideForWrite` | Stores the replaced fields only |
 
 - Web: show `useDisplayName()` / `useUnitName()`, never `row.name`
