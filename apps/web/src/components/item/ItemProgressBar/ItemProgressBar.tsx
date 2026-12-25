@@ -91,7 +91,12 @@ function RefillMarker({
       data-threshold={x}
       aria-hidden="true"
       className={cn(
-        'pointer-events-none absolute -top-0.5 h-3 w-2 rounded-full bg-foreground-muted border border-accessory-default',
+        // The tick is drawn BEHIND the track (see `ItemProgressBar`). It is
+        // as wide as the 2px gap between segments (`w-0.5`), and taller than
+        // the bar, so it shows above and below the bar and in the gap. A
+        // wider tick would show through the empty part of the segments
+        // next to the gap.
+        'pointer-events-none absolute -top-1 h-4 w-0.5 rounded-full bg-foreground-muted',
         // At either end, keep the tick inside the bar instead of centring
         // it on the edge.
         atEnd
@@ -390,34 +395,40 @@ export function ItemProgressBar({
 
   return (
     <div className="relative flex-1">
-      {useContinuous ? (
-        <ContinuousProgressBar
-          current={current}
-          target={target}
-          {...(status ? { status } : {})}
-          packed={packed}
-          unpacked={unpacked}
-        />
-      ) : (
-        <SegmentedProgressBar
-          current={current / scale}
-          target={packageTarget}
-          {...(status ? { status } : {})}
-          packed={packed / scale}
-          unpacked={unpacked / scale}
+      {/* The refill tick comes FIRST, so the track paints over it: a
+          positioned element with no z-index paints over an earlier positioned
+          sibling. The gap between two segments then stays visible where the
+          tick is (owner report, 2026-12-25). Keep the track `relative`. */}
+      {showMarker && (
+        <RefillMarker
+          threshold={markerThreshold}
+          target={markerTarget}
+          segmented={!useContinuous}
         />
       )}
-      {showMarker && (
-        <>
-          <RefillMarker
-            threshold={markerThreshold}
-            target={markerTarget}
-            segmented={!useContinuous}
+      <div data-testid="progress-track" className="relative">
+        {useContinuous ? (
+          <ContinuousProgressBar
+            current={current}
+            target={target}
+            {...(status ? { status } : {})}
+            packed={packed}
+            unpacked={unpacked}
           />
-          <span className="sr-only">
-            {t('common.refillWhenBelow', { value: refillThreshold })}
-          </span>
-        </>
+        ) : (
+          <SegmentedProgressBar
+            current={current / scale}
+            target={packageTarget}
+            {...(status ? { status } : {})}
+            packed={packed / scale}
+            unpacked={unpacked / scale}
+          />
+        )}
+      </div>
+      {showMarker && (
+        <span className="sr-only">
+          {t('common.refillWhenBelow', { value: refillThreshold })}
+        </span>
       )}
     </div>
   )
