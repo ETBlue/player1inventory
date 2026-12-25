@@ -64,9 +64,10 @@ and shows the source name or the host under its address.
 
 ## The caution line
 
-Shown under the Effects list, on the effect and nutrient link tabs, above the derived effects
-in the Nutrients section of an item, and under an active effect filter (key
-`effects.caution`):
+Shown under the Effects list, on the effect and nutrient link tabs, and above the derived
+effects in the Nutrients section of an item (key `effects.caution`). **Never on an item
+list**, also not under an active effect filter (owner decision on PR #707, 2026-12-25: the
+explanations are details, not part of managing home stock):
 
 > Effects are what the linked sources report. Study results may not apply to you.
 > This is not medical advice. Ask a doctor or a dietitian about your own health.
@@ -138,21 +139,22 @@ Everything in the section is read only, for every role.
 ## The effect filter
 
 Every item list with a filter row (Pantry, the unsorted shelf, a cart, the Settings Items
-tabs) has an **Effects** filter after Recipes (design 10.11, plan PR N5, owner review of PR
-#707). It shows what the linked sources report, in both directions.
+tabs) has an **Effects** filter after Recipes (design 10.11, plan PR N5, owner reviews of PR
+#707). It shows only the items with a link to the picked effect. The list keeps its normal
+order and shows no extra text.
 
 **The menu.** One choice per effect and direction that a link reaches, for example
 "Inflammatory markers ↓", with the number of items it shows in brackets, like the other
 filters. The arrow is never the only signal: a screen reader hears "Inflammatory markers,
-lowers, 2 items". The choices are in three colour groups:
+lowers, 2 items". The choices are in three colour groups (the titles are drafts, owner
+review of PR #707, round 2):
 
-| Group | Choices | Colour |
+| Group (EN / TW) | Choices | Colour |
 |---|---|---|
-| **Healthy direction** | the direction is the effect's good direction | the `ok` badge colours |
-| **Unhealthy direction** | the other direction of such an effect | the `error` badge colours |
-| **Other** | the effect has no good direction | the neutral outline badge |
+| **Good for health** / 有益健康 | the direction is the effect's good direction | the `ok` badge colours |
+| **Bad for health** / 不利健康 | the other direction of such an effect | the `error` badge colours |
+| **Other** / 其他 | the effect has no good direction | the neutral outline badge |
 
-- The card badge has the same colour as its menu choice.
 - A group heading shows only when there is more than one group.
 - A household chooses the good direction of its own effects (owner decision, 2026-12-25),
   in *Settings › Effects*, on the effect's Info tab: **Lowers**, **Raises** or **None**, a
@@ -163,59 +165,42 @@ lowers, 2 items". The choices are in three colour groups:
 Under the choices, **Evidence**: **Every level** (the default), **Systematic review or
 better**, **Authorised only**. The level counts for every pick and for both directions.
 
-**Three groups of items.** Each pick sorts the items that the other filters left:
+**One list** (owner decision on PR #707, round 2). The filter does not sort or group items:
 
-| The item has, for the picked effect | Where it shows |
+| The item has, for the picked effect | What shows |
 |---|---|
-| a link in the picked direction, none in the other | the main list |
-| links in both directions | the **Both ways** section, at the end of the list |
-| no link in the picked direction | hidden |
+| a link in the picked direction | the item, in its normal place, with one badge |
+| links in both directions | the item, in its normal place, with both badges |
+| no link to the picked effect | nothing: the item is hidden |
 
 - An item with no nutrients is never shown by an effect pick.
-- Several picks are OR, as for tags: an item is in the main list when one pick puts it there.
-- A stricter evidence level can move an item. A household link (no reviewed source) does
-  not count under **Systematic review or better**, so an item whose only raising link is a
-  household link moves from Both ways to the main list.
-- On a Settings Items tab the Both ways rows keep their ticked state, and use the same order
-  as the main list: ticked rows first, then a divider, then the others.
+- Several picks are OR, as for tags.
+- A stricter evidence level can remove a badge. A household link (no reviewed source) does
+  not count under **Systematic review or better**.
+- A Settings Items tab keeps its normal order: ticked rows first, then a divider, then the
+  others.
+
+**The badges.** With a pick active, each card shows a badge per effect and direction: the
+name, the arrow and the icon of the strongest level. **Every badge has the colour of its
+group in the menu**, also the one against the pick. A badge opens a popover: each nutrient
+behind it, its level in words, **Household version** or **Own** when it is one, and its
+sources.
 
 **Evidence icons.** A level is an icon, never a word on the badge. Each icon has an
-accessible name ("evidence: systematic review"), and the info bubble of the count line has
-the legend.
+accessible name ("evidence: systematic review"). Two levels share one icon, so the
+accessible name is the only difference between them.
 
 | Level | Icon (lucide) |
 |---|---|
-| authorised claim | `ShieldCheck` |
-| systematic review | `BookCheck` |
-| mixed or weak evidence | `Scale` |
-| added by the household | `House` |
+| authorised claim | `BadgeCheck` |
+| systematic review | `BookOpenCheck` |
+| mixed or weak evidence | `NotepadText` |
+| added by the household | `NotepadText` |
 
-**The badges.** With a pick active, each card shows a badge per effect and direction: the
-name, the arrow and the icon of the strongest level. A Both ways card shows both badges; the
-one against the pick has the warning colour, whatever its group (owner answer on PR #707;
-the warning badge colours are under the WCAG AA contrast at badge size in light mode, and the
-owner fixes the tokens later). A badge opens a popover: each nutrient behind it, its level
-in words, **Household version** or **Own** when it is one, and its sources.
+**No explaining text on the list** (owner decision on PR #707, round 2, 2026-12-25). There is
+no count line, no "Both ways" section, no caution line and no info bubble under the filter
+row. The explanations are on *Settings › Effects*, under the caution line, in the folded
+**About the effect filter**: what the filter does, the colour groups, the items with links in
+both directions, the evidence choices, and the icon legend.
 
-**The count line**, under the filter status: "Inflammatory markers ↓: 12 items. Strongest
-evidence: [icon] 0 [icon] 4 [icon] 7 [icon] 1. Both ways: 3 items (see below)."
-
-- Each level count is a toggle button, named in words ("Strongest evidence systematic
-  review: 4 items"). It narrows the main list to that level; the Both ways section stays, so
-  it is never filtered away without a trace.
-- "Both ways: 3 items (see below)" moves the focus to the section heading.
-- The caution line follows it, always visible (design 10.12).
-
-**Info bubbles.** A text that explains, and is not a count or a heading, sits in an info
-bubble: an info icon that opens a small bubble (`InfoBubble`). It opens on a mouse hover and
-on a tap, a click, Enter or Space: a phone has no hover. Escape or a click outside closes it.
-
-| Bubble | Text |
-|---|---|
-| next to the count line | what the numbers count, and the icon legend |
-| next to the Both ways heading | the app does not weigh one side against the other; the evidence level when it is not every level |
-| on a Both ways card | which nutrients lower and which raise, with their levels, strongest first: "Lowers: Carotenoids (systematic review). Raises: Histamine (added by the household, Own)." |
-
-A page without a filter row (a shelf, vendor or recipe view) does not sort by effect. In this
-app no list shows the items of several groups at once, so the "label strip" of a grouped list
-(design 10.11.2) is not used: a group view shows group cards only.
+A page without a filter row (a shelf, vendor or recipe view) does not filter by effect.
