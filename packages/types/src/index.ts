@@ -464,3 +464,8 @@ export * from './links'
 // The Settings Items tabs' "tick, then Save" writes (location Items tab design
 // 2026-12-18): `MAX_SET_ITEMS` and `setItemsProblem`.
 export * from './setItems'
+
+// The 26 built-in vendor categories (vendor categories design 2026-12-19,
+// section 3): `VENDOR_CATEGORIES`, `isVendorCategory` and
+// `normalizeVendorCategories`.
+export * from './vendorCategories'
