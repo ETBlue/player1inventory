@@ -1,5 +1,6 @@
-import { Blocks, ChevronRight, Github } from 'lucide-react'
+import { Blocks, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { GithubMark } from '@/components/shared/GithubMark'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/hooks/useLanguage'
 import type { LanguagePreference } from '@/lib/language'
@@ -128,7 +129,7 @@ export function OnboardingWelcome({
         aria-label="GitHub"
         className="text-foreground-muted hover:text-foreground transition-colors mt-6"
       >
-        <Github className="h-5 w-5" />
+        <GithubMark className="h-5 w-5" />
       </a>
     </div>
   )

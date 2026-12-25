@@ -250,6 +250,7 @@ Reference: [components-shared-layout.md](../../../../docs/global/code-reference/
 | `AddNameDialog` | create by name only. Vendor and location callers pass no `capitalize` |
 | `LoadingSpinner` | page loading. It is a `status` region already: do not wrap it in another |
 | `ReadOnlyNote` | why a page has no edit controls |
+| `GithubMark` | the GitHub mark. lucide-react has no brand icons since 1.0 |
 | `DeleteButton` | a delete with a confirm. `confirmName` is the typed-name confirm: exact match, the dialog stays open |
 | `EmptyState` | centered title and text of an empty list |
 | `ViewToggle`, `GroupByToggle` | pantry list or groups; shelf, vendor or recipe groups |
