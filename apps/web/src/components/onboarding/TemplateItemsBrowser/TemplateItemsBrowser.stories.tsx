@@ -39,3 +39,12 @@ export const WithSelections: Story = {
     selectedKeys: new Set(['rice', 'eggs', 'milk', 'toothpaste', 'dish-soap']),
   },
 }
+
+/** An emergency pack's rows only: the household's own flashlight can be picked */
+export const PackRows: Story = {
+  args: {
+    selectedKeys: new Set(['drinking-water-small', 'flashlight']),
+    onlyKeys: new Set(['drinking-water-small', 'flashlight', 'whistle']),
+    householdKeys: new Set(['flashlight']),
+  },
+}

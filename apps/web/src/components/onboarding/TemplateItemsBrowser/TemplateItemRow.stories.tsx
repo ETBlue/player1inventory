@@ -43,3 +43,12 @@ export const AlreadyAdded: Story = {
     tags: mockTags,
   },
 }
+
+/** An emergency pack row the household has: it can still be picked */
+export const InHousehold: Story = {
+  args: {
+    inHousehold: true,
+    isChecked: true,
+    tags: mockTags,
+  },
+}

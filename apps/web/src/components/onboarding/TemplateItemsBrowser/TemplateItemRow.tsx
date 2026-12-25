@@ -16,6 +16,12 @@ interface TemplateItemRowProps {
    * step 1): it shows "Already added" and cannot be picked.
    */
   isAdded?: boolean
+  /**
+   * The household has this item, and it can still be picked: an emergency
+   * pack stocks the household's own items at the pack location (plan PR T4).
+   * It shows "In the household", as a store does.
+   */
+  inHousehold?: boolean
 }
 
 export function TemplateItemRow({
@@ -25,6 +31,7 @@ export function TemplateItemRow({
   isChecked,
   onToggle,
   isAdded = false,
+  inHousehold = false,
 }: TemplateItemRowProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -47,6 +54,11 @@ export function TemplateItemRow({
           {isAdded && (
             <Badge variant="neutral-outline" className="normal-case">
               {t('addFromTemplate.alreadyAdded')}
+            </Badge>
+          )}
+          {inHousehold && !isAdded && (
+            <Badge variant="neutral-outline" className="normal-case">
+              {t('addFromTemplate.inHousehold')}
             </Badge>
           )}
           {tags.map((tag) => {
