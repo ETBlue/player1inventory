@@ -36,6 +36,14 @@ input ConsumeRecipesItemInput {
   note: String
   logKey: String
   logParams: JSON
+  """
+  The place this item is taken from (sub-locations plan PR S2, design 4.4,
+  owner answer N6): the cook's `locationId` or a place in the same location
+  tree. Absent: the cook's `locationId`, as before. A location outside the
+  tree is refused with BAD_USER_INPUT, reason LOCATION_NOT_IN_TREE, and the
+  cook writes nothing.
+  """
+  locationId: ID
 }
 
 input ConsumeRecipesInput {

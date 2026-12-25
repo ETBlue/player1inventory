@@ -46,6 +46,13 @@ type Location {
   warnNotChecked: Boolean!
   notCheckedDays: Int!
   warnLowStock: Boolean!
+  # The CALLER's own view of this location (sub-locations plan PR S2, design
+  # 4.3, Q44, Q54, Q56): true = "Include sub-locations", false = "{name}
+  # only"; and, with it, whether the sub-locations' warnings count. The
+  # default (no choice saved) is true for both (owner answer N5). Set with
+  # `setLocationViewPreference`.
+  includeSubLocations: Boolean!
+  includeSubLocationWarnings: Boolean!
 }
 
 # The three location roles (decision H14). `organizer` > `participant` >
@@ -168,6 +175,16 @@ extend type Mutation {
   # value, and their own tab already knows it.
   markLocationVisited(locationId: ID!): Boolean!
 
+  # The caller's own view of one location (sub-locations plan PR S2, design
+  # 4.3). Any role at the location's top. Writes only the caller's own
+  # `LocationPreference` row and publishes nothing. An argument left out keeps
+  # the saved value; null resets it to the default (true, owner answer N5).
+  setLocationViewPreference(
+    locationId: ID!
+    includeSubLocations: Boolean
+    includeSubLocationWarnings: Boolean
+  ): Location!
+
   # ── Location roles (households H5c, task H.3, decisions T32–T38) ──
   #
   # Only a location of the household the caller acts in. Another household's
@@ -233,4 +250,29 @@ input UpdateLocationInput {
   # Absent keeps the stored text; null or blank clears it; over 1000 code
   # points is BAD_USER_INPUT with the reason TEXT_TOO_LONG.
   description: String
+  # The warning switches (sub-locations plan PR S2, design 4.7, Q35, Q64,
+  # Q65). Absent or null keeps the stored value. `notCheckedDays` is a whole
+  # number from 1 to 365, else BAD_USER_INPUT with the reason
+  # NOT_CHECKED_DAYS_RANGE.
+  warnExpiring: Boolean
+  warnNotChecked: Boolean
+  notCheckedDays: Int
+  warnLowStock: Boolean
+}
+
+# One location's OWN warning counts (sub-locations plan PR S2, design 4.7):
+# how many stocked items count for each switch that is on. A switch that is
+# off counts 0. A sub-location's counts are NOT added to its parent: the web
+# adds them by the person's view choice.
+type LocationWarning {
+  locationId: ID!
+  expiring: Int!
+  notChecked: Int!
+  low: Int!
+}
+
+extend type Query {
+  # One row per location of the caller's household where the caller holds a
+  # role (sub-locations get their top's role).
+  locationWarnings: [LocationWarning!]!
 }

@@ -1,5 +1,11 @@
 import { GraphQLError } from 'graphql'
-import { MAX_SET_ITEMS, STOCK_COUNT_LOG_KEY, setItemsProblem, stockCountChange } from '@p1i/types'
+import {
+  MAX_SET_ITEMS,
+  STOCK_COUNT_LOG_KEY,
+  setItemsProblem,
+  stockCountChange,
+  subtreeIds,
+} from '@p1i/types'
 import { requireAuth } from '../context.js'
 import { BULK_LIMIT, MAX_BULK_ITEMS } from '../lib/bulkLimits.js'
 import {
@@ -80,11 +86,38 @@ export function toGraphQL(row: PrismaItemStock): ItemStock {
   } as unknown as ItemStock
 }
 
+/**
+ * The id of `locationId` and of every sub-location below it (sub-locations
+ * plan PR S2). Two reads: the row's top, then every row of that tree. Call it
+ * only after a role check on `locationId`.
+ */
+async function subtreeOf(locationId: string): Promise<string[]> {
+  const row = await prisma.location.findFirst({
+    where: { id: locationId },
+    select: { topLocationId: true },
+  })
+  if (!row) return [locationId]
+  const tree = await prisma.location.findMany({
+    where: { topLocationId: row.topLocationId },
+    select: { id: true, parentId: true },
+  })
+  return subtreeIds(tree, locationId)
+}
+
 export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
   Query: {
-    itemStocks: async (_, { locationId }, ctx) => {
+    // One role check on `locationId`. It covers the whole tree below it: a
+    // role on a sub-location is the role on its top (sub-locations PR S1).
+    // With `includeSubLocations` (PR S2, design 4.3) the rows of the
+    // location's subtree are read too: the tree rows of its top, then
+    // `subtreeIds` from the location down. Never the rest of the tree, never
+    // another tree.
+    itemStocks: async (_, { locationId, includeSubLocations }, ctx) => {
       await requireLocationRole(ctx, locationId, 'viewer')
-      const rows = await prisma.itemStock.findMany({ where: { locationId } })
+      const locationIds = includeSubLocations ? await subtreeOf(locationId) : [locationId]
+      const rows = await prisma.itemStock.findMany({
+        where: { locationId: locationIds.length === 1 ? locationIds[0] : { in: locationIds } },
+      })
       return (rows as unknown as PrismaItemStock[]).map(toGraphQL)
     },
 

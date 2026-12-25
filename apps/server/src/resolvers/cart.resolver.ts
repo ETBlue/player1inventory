@@ -1,12 +1,14 @@
 import { GraphQLError } from 'graphql'
 import type { Prisma } from '@prisma/client'
 import {
+  forbidden,
   householdOfLocation,
   type LocationRole,
   locationIdsWithRole,
   requireCatalogIds,
   requireHousehold,
   requireLocationInHousehold,
+  requireLocationInTree,
   requireLocationItems,
   requireLocationOrganizerOrManager,
   requireLocationRole,
@@ -94,6 +96,37 @@ async function findCartItemForWrite(ctx: Context, id: string, role: LocationRole
   if (!(await locationIdsWithRole(ctx)).includes(locationId)) return null
   await requireCartLocation(ctx, row.cartId, role)
   return row
+}
+
+/**
+ * The target location of each checkout line, by cart row id (sub-locations
+ * plan PR S2, design 4.4). A line with no `locationId`, or with the cart's
+ * own, is left out: it goes to the cart's location. Every other id must be in
+ * the cart location's tree (`requireLocationInTree`, through `tx`), or the
+ * checkout is refused with `LOCATION_NOT_IN_TREE` before anything is written.
+ */
+async function checkoutTargets(
+  ctx: Context,
+  tx: Prisma.TransactionClient,
+  cartLocationId: string,
+  items: ReadonlyArray<{ cartItemId: string; locationId?: string | null }>,
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  for (const { cartItemId, locationId } of items) {
+    if (locationId && locationId !== cartLocationId) out.set(cartItemId, locationId)
+  }
+  if (out.size === 0) return out
+  const cartLocation = await tx.location.findFirst({
+    where: { id: cartLocationId },
+    select: { topLocationId: true },
+  })
+  // The role check passed, so the row exists; a delete in the moment between
+  // leaves no tree to check against.
+  if (!cartLocation) throw forbidden()
+  for (const target of [...new Set(out.values())].sort()) {
+    await requireLocationInTree(ctx, target, cartLocation.topLocationId, tx)
+  }
+  return out
 }
 
 /** See the `timeout` option on `checkout`'s transaction. */
@@ -425,6 +458,11 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
         householdId: await householdOfLocation(cartLocationId),
       })
 
+      // Every location whose stock and logs the checkout wrote: the cart's
+      // location and each line's target. Filled inside the callback, read
+      // only after `$transaction` has resolved.
+      const targets = new Set<string>()
+
       // `await`, so the event below is published only after the transaction
       // has COMMITTED. A `CART_CHANGED` refusal, or any other throw, rolls
       // back and leaves this function before the publish.
@@ -439,6 +477,13 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
 
           // Step 2. Throws `CART_CHANGED` before anything is written.
           const bought = matchCheckoutInput(stored, items)
+
+          // Step 2b. Where each line's stock goes (sub-locations plan PR S2,
+          // design 4.4): the cart's location, or a place of the same location
+          // tree. Checked through `tx`, before anything is written, so a
+          // refused target writes nothing. The role check above covers the
+          // whole tree: a role on a sub-location is the role on its top.
+          const targetOf = await checkoutTargets(ctx, tx, cartLocationId, items)
 
           // Step 3. ── WHY THE CLAIM, AND WHY IT NAMES THE AMOUNT ──
           //
@@ -493,13 +538,15 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
           // the same items from different carts lock the stock rows in the
           // same order and cannot deadlock on each other.
           for (const row of [...bought].sort(byKey('itemId'))) {
+            const target = targetOf.get(row.id) ?? cartLocationId
+            targets.add(target)
             // Copy-on-add (since 2026-10-07): stock the item at the cart's
             // location if it is not stocked there yet, inheriting
             // `targetQuantity`, `refillThreshold` and `dueDate` from another
             // location the caller can read. Without it `writeStock` would
             // open the row at `targetQuantity: 0`, which every reader treats
             // as "not active at this location". A no-op on the normal path.
-            await ensureStockAtLocation(row.itemId, cartLocationId, sourceLocationIds, null, tx)
+            await ensureStockAtLocation(row.itemId, target, sourceLocationIds, null, tx)
 
             // `increment`, not a total computed here: another checkout of a
             // different cart may add to the same stock row at the same time.
@@ -509,7 +556,7 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
             // answer 18): the person just put the amount on the shelf.
             const after = await writeStock(
               row.itemId,
-              cartLocationId,
+              target,
               { packedQuantity: { increment: row.quantity }, lastCheckedAt: now },
               tx,
             )
@@ -538,10 +585,11 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
                 occurredAt: now,
                 // The person who checked out. "Who did it", not a scope.
                 userId,
-                // The cart's own location, the same one the stock write above
-                // used. A log row and the stock move it explains must never
-                // name different locations.
-                locationId: cartLocationId,
+                // The line's target (the cart's own location unless the line
+                // named a place of the same tree), the same one the stock
+                // write above used. A log row and the stock move it explains
+                // must never name different locations.
+                locationId: target,
                 ...(note ? { note } : {}),
                 ...(logKey ? { logKey } : {}),
                 ...(logParams ? { logParams: logParams as Prisma.InputJsonValue } : {}),
@@ -593,7 +641,9 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
           ...(purchased.boughtCount > 0 ? (['CART', 'STOCK', 'LOG'] as const) : (['CART'] as const)),
           ...(purchased.noteCleared ? (['NOTE'] as const) : []),
         ],
-        [{ locationId: cartLocationId }],
+        // The cart's location first, then every target of a line (a
+        // sub-location's viewers get the event too, sub-locations PR S2).
+        [cartLocationId, ...targets].map((locationId) => ({ locationId })),
       )
       return purchased.cart
     },

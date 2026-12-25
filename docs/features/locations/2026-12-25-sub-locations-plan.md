@@ -39,8 +39,8 @@ section).
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| R1 server | S1 tree and access: migration, `lib/locationTree.ts`, tree-aware `authz.ts`, create inside, move, delete with children, depth setting, `LOCATION_MOVED`, import, MCP | `feature/sub-locations-s1-tree-server` | `origin/develop` after VC1a MERGED | this plan merged; VC1a merged (shared server files, order rule 3) | ~1200 | ✅ PR open |
-| R1 server | S2 views, targets and warnings: `includeSubLocations` reads, checkout and cooking target locations, view preferences, the warning switches, `locationWarnings` | `feature/sub-locations-s2-views-server` | after S1 MERGED | S1 | ~800 | 🔲 |
+| R1 server | S1 tree and access: migration, `lib/locationTree.ts`, tree-aware `authz.ts`, create inside, move, delete with children, depth setting, `LOCATION_MOVED`, import, MCP | `feature/sub-locations-s1-tree-server` | `origin/develop` after VC1a MERGED | this plan merged; VC1a merged (shared server files, order rule 3) | ~1200 | ✅ merged (#718) |
+| R1 server | S2 views, targets and warnings: `includeSubLocations` reads, checkout and cooking target locations, view preferences, the warning switches, `locationWarnings` | `feature/sub-locations-s2-views-server` | after S1 MERGED | S1 | ~800 | ✅ PR open |
 | R2 web | W1a the tree: Dexie version, local tree operations, documents, the tree in the switchers and Settings › Locations, paths | `feature/sub-locations-w1a-tree-web` | after T4 MERGED and R1 ACTIVE on Railway | S1, S2 deployed; T4 merged | ~900 | 🔲 |
 | R2 web | W1b moves: Move to…, promotion and demotion, delete with sub-locations, Add a location inside, the depth setting, a bag's People | `feature/sub-locations-w1b-move-web` | after W1a merged | W1a | ~1100 | 🔲 |
 | R3 web | W2 the total view: the Q44 / Q56 choices, Pantry, Shopping, Cooking, checkout, the `QuickUpdateDialog` rows (N6) | `feature/sub-locations-w2-total-view-web` | after W1b merged | W1b | ~1100 | 🔲 |
@@ -414,21 +414,21 @@ Design 2.1 (preferences, switches), 4.3, 4.4, 4.7, 5.1. Server and `packages/typ
 apart from the generated web types. No migration: S1 added every column (P4). If S2 finds
 it needs one, follow order rule 4.
 
-- [ ] **S2.1 Shared warning rules.** `packages/types/src/quantity.ts`: `isExpiringSoon(
+- [x] **S2.1 Shared warning rules.** `packages/types/src/quantity.ts`: `isExpiringSoon(
   dueDate, expirationThreshold, now)` with the same rule as `ItemCard.tsx` today, and
   `locationWarningCounts(stocks, items, switches, now)` → `{ expiring, notChecked, low }`
   (design 4.7 table: low = `getStockStatus` is `error`, exactly at the refill level is not
   counted). Test `packages/types/src/quantity.test.ts`.
   Mutations: count "at the refill level" as low → red; count a switch that is off → red;
   `isExpiringSoon` uses `<` where `ItemCard` uses `<=` → red.
-- [ ] **S2.2 Tree reads.** `itemStocks(locationId, includeSubLocations: Boolean)`: one
+- [x] **S2.2 Tree reads.** `itemStocks(locationId, includeSubLocations: Boolean)`: one
   `requireLocationRole` on `locationId` (it covers the tree), then the stock rows of
   `subtreeIds`. Each row keeps its own `locationId`. Absent = today's answer.
   Test `resolvers/itemStock-tree.resolver.test.ts` with the fixture of *Fixtures*: the
   parent's own rows only without the argument; parent + bags with it; never Car's rows.
   Mutations: read the whole household instead of the subtree → red (Car's rows appear);
   ignore the argument → red.
-- [ ] **S2.3 Checkout and cooking targets.** `CheckoutItemInput.locationId: ID` (optional;
+- [x] **S2.3 Checkout and cooking targets.** `CheckoutItemInput.locationId: ID` (optional;
   absent = the cart's location, as today) and the same optional field on
   `ConsumeRecipesItemInput`. Each given id goes through `requireLocationInTree` (same top
   as the cart's or the recipe run's location) inside the transaction, through `tx`. The
@@ -441,7 +441,7 @@ it needs one, follow order rule 4.
   kinds), so the bag's viewers get the event.
   Mutations: drop `requireLocationInTree` → red; write the stock to the cart's location
   even with a `locationId` → red; publish only the cart's location → red.
-- [ ] **S2.4 View preferences.** `setLocationViewPreference(locationId, includeSubLocations:
+- [x] **S2.4 View preferences.** `setLocationViewPreference(locationId, includeSubLocations:
   Boolean, includeSubLocationWarnings: Boolean)`: any role at the location's top; writes
   the caller's `LocationPreference` row only; `null` resets to the default (N5).
   `Location.includeSubLocations: Boolean!` and `includeSubLocationWarnings: Boolean!` read
@@ -449,19 +449,19 @@ it needs one, follow order rule 4.
   `publishesNothing`. Tests: one person's choice does not change another's; the default
   is `true`/`true`.
   Mutations: write another person's row → red; default `false` → red.
-- [ ] **S2.5 The warning switches.** `UpdateLocationInput` gains optional `warnExpiring`,
+- [x] **S2.5 The warning switches.** `UpdateLocationInput` gains optional `warnExpiring`,
   `warnNotChecked`, `notCheckedDays` (1 to 365, else `BAD_USER_INPUT`,
   `NOT_CHECKED_DAYS_INVALID`), `warnLowStock`; `organizer` of the top (Q64). An update that
   changes a switch publishes `LOCATION`. Mutations: a `viewer` can set a switch → red; 0
   days accepted → red.
-- [ ] **S2.6 `locationWarnings`.** New query `locationWarnings: [LocationWarning!]!`, one
+- [x] **S2.6 `locationWarnings`.** New query `locationWarnings: [LocationWarning!]!`, one
   row per location the caller can see (`locationIdsWithRole`), with the OWN counts of the
   switches that are on (`locationWarningCounts`). One read of the stock rows and items of
   those locations. Test `resolvers/location-warnings.resolver.test.ts`: counts per switch;
   a switch off counts nothing; a bag's counts are not added to its parent (the web adds
   them, design 4.7); a location in a tree where the caller has no role is not listed.
   Mutations: add bag counts on the server → red; list every household location → red.
-- [ ] **S2.7 Docs.** Households as-built doc (the new query and preference fields); live
+- [x] **S2.7 Docs.** Households as-built doc (the new query and preference fields); live
   updates as-built doc (`setLocationViewPreference` publishes nothing); this plan.
 - E2E (cloud): extend `e2e/tests/location-tree-api.spec.ts`: `itemStocks` with
   `includeSubLocations`; checkout with a bag `locationId`; `consumeRecipes` with a bag
@@ -471,6 +471,23 @@ it needs one, follow order rule 4.
 - Gate: focused (`pnpm gate`).
 
 ---
+
+### As built (PR S2)
+
+Built as planned, with no migration and no `CLIENT_API_LEVEL` change, except:
+
+| Plan said | As built |
+|---|---|
+| S2.1 moves only `isExpiringSoon` into `packages/types` | the expiry date rule (`computeExpiryDate`, `inferExpirationMode`) moved too, to `packages/types/src/expiration.ts`; `apps/web/src/lib/expiration.ts` re-exports it. Without it the server could not find the expiry date of a "days from purchase" item. The web shows the same thing |
+| `locationWarningCounts(stocks, items, switches, now)` | a fifth, optional argument: the newest purchase date per item, for "days from purchase" items. The server reads it with one `inventoryLog.groupBy` (the log fake gained that one shape) |
+| Tests in `packages/types/src/quantity.test.ts` | in `apps/server/src/lib/locationWarnings.test.ts`: the package has no test runner (as in S1) |
+| Refusal reason `NOT_CHECKED_DAYS_INVALID` | `NOT_CHECKED_DAYS_RANGE`, the reason the S1 import already uses for the same rule. One reason for the web to translate |
+| (not said) which rows count | only rows active at the location (`isStockActive`). A non-consumable item counts whole packs for "Low" and never counts as expiring, as its card shows |
+| S2.3 tests in the `checkout` and `consumeRecipes` resolver tests | new files `cart-checkout-tree.resolver.test.ts` and `recipe-consume-tree.resolver.test.ts`, with the tree fixture; the old files are unchanged and green |
+| `setLocationViewPreference` returns (not said) | `Location!`, so the web cache gets the new values. An argument left out keeps the saved value; null resets it |
+
+`locationWarnings` is not in `QUERIES_BY_KIND` yet: no web document uses it. W3 adds it.
+Rules as built: the households as-built doc, *Sub-locations: views, targets and warnings*.
 
 ## PR W1a — the tree, web (release R2)
 

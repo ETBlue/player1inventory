@@ -22,7 +22,8 @@
 //   - The foreign key from `locationId` to `Location`, as P2003, when the
 //     `locations` option is given. The world passes the CURRENT location rows.
 //   - NOT NULL columns with no default: `userId` and `locationId`. A create
-//     without one throws. `customOrder` and `lastVisitedAt` start null.
+//     without one throws. `customOrder`, `lastVisitedAt`,
+//     `includeSubLocations` and `includeSubLocationWarnings` start null.
 //   - `updatedAt` (`@updatedAt`): set on create and on every update, from the
 //     `now` option (default: the system clock, so a test's fake timers apply).
 //   - A write that names a column the table does not have throws, as Prisma
@@ -55,13 +56,25 @@ export interface LocationPreferenceRow {
   locationId: string
   customOrder: number | null
   lastVisitedAt: Date | null
+  // Sub-locations design 2.1 (PR S2). Nullable, null = the default (N5). A
+  // created row starts with null; a fixture row may leave them out.
+  includeSubLocations?: boolean | null
+  includeSubLocationWarnings?: boolean | null
   updatedAt: Date
 }
 
 type Where = Record<string, unknown>
 type Data = Record<string, unknown>
 
-const COLUMNS = ['userId', 'locationId', 'customOrder', 'lastVisitedAt', 'updatedAt'] as const
+const COLUMNS = [
+  'userId',
+  'locationId',
+  'customOrder',
+  'lastVisitedAt',
+  'includeSubLocations',
+  'includeSubLocationWarnings',
+  'updatedAt',
+] as const
 const KEY_COLUMNS = ['userId', 'locationId'] as const
 
 const WHERE_SPEC: WhereSpec = { userId: 'in', locationId: 'in' }
@@ -210,6 +223,8 @@ export function createLocationPreferenceFake(options: LocationPreferenceFakeOpti
       locationId,
       customOrder: (data.customOrder as number | null | undefined) ?? null,
       lastVisitedAt: (data.lastVisitedAt as Date | null | undefined) ?? null,
+      includeSubLocations: (data.includeSubLocations as boolean | null | undefined) ?? null,
+      includeSubLocationWarnings: (data.includeSubLocationWarnings as boolean | null | undefined) ?? null,
       updatedAt: now(),
     }
     state.rows.push(row)

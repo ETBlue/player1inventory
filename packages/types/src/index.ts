@@ -417,6 +417,10 @@ export interface Location {
 // type-only, so it is erased at build time and makes no runtime cycle.
 export * from './quantity'
 
+// The expiry date rules shared by the web and the server (sub-locations plan
+// PR S2): `inferExpirationMode` and `computeExpiryDate`.
+export * from './expiration'
+
 // The location role rules shared by the web and the server (households H5c,
 // decision T33): the rank map, `locationRoleAtLeast` and
 // `canChangeLocationRole`.

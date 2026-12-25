@@ -79,6 +79,8 @@ on branch `chore/remove-old-bundle-shim`: `cartItemId` is `ID!` again and
 input CheckoutItemInput {
   cartItemId: ID!
   quantity: Float!
+  "Where this line's stock goes (sub-locations plan PR S2, design 4.4): the cart's location or a place in the same location tree. Absent: the cart's location, as before. A location outside the tree is refused with BAD_USER_INPUT, reason LOCATION_NOT_IN_TREE."
+  locationId: ID
 }
 
 extend type Query {

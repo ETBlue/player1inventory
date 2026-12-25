@@ -66,6 +66,8 @@ describe('locationPreferenceFake: the store keyed on (userId, locationId)', () =
       locationId: 'loc-a',
       customOrder: null,
       lastVisitedAt: null,
+      includeSubLocations: null,
+      includeSubLocationWarnings: null,
       updatedAt: T0,
     })
     // And the result is a copy: changing it does not change the store
@@ -89,6 +91,8 @@ describe('locationPreferenceFake: the store keyed on (userId, locationId)', () =
       locationId: 'loc-a',
       customOrder: 1,
       lastVisitedAt: T1,
+      includeSubLocations: null,
+      includeSubLocationWarnings: null,
       updatedAt: T1,
     })
     expect(fake.state.rows).toHaveLength(3)

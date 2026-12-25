@@ -1,5 +1,5 @@
 import { GraphQLError } from 'graphql'
-import { canChangeLocationRole, LOCATION_ROLE_RANK } from '@p1i/types'
+import { canChangeLocationRole, isValidNotCheckedDays, LOCATION_ROLE_RANK } from '@p1i/types'
 import { type Context, requireAuth } from '../context.js'
 import {
   forbidden,
@@ -26,9 +26,12 @@ import {
   requireMoveAllowed,
   treeRefusal,
 } from '../lib/locationTree.js'
+import { locationWarningsOf } from '../lib/locationWarnings.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import {
+  DEFAULT_INCLUDE_SUB_LOCATION_WARNINGS,
+  DEFAULT_INCLUDE_SUB_LOCATIONS,
   DEFAULT_LOCATION_SORT,
   locationPreferencesOf,
   VISIT_INTERVAL_MS,
@@ -400,6 +403,9 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
     // household's location, and a member with no role there.
     //
     // No lock: it is a read.
+    // Sub-locations plan PR S2, task S2.6 (lib/locationWarnings.ts).
+    locationWarnings: (_, __, ctx) => locationWarningsOf(ctx),
+
     locationPeople: async (_, { locationId }, ctx) => {
       const householdId = await requireHousehold(ctx)
       await requireLocationInHousehold(ctx, locationId, householdId)
@@ -434,6 +440,18 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
     lastVisitedAt: async (parent, _, ctx) => {
       const preferences = await locationPreferencesOf(ctx)
       return preferences.get(parent.id)?.lastVisitedAt?.toISOString() ?? null
+    },
+    // The CALLER's own view (sub-locations plan PR S2, design 4.3). The same
+    // one read of the caller's rows. No row, or null: the default (N5).
+    includeSubLocations: async (parent, _, ctx) => {
+      const preferences = await locationPreferencesOf(ctx)
+      return preferences.get(parent.id)?.includeSubLocations ?? DEFAULT_INCLUDE_SUB_LOCATIONS
+    },
+    includeSubLocationWarnings: async (parent, _, ctx) => {
+      const preferences = await locationPreferencesOf(ctx)
+      return (
+        preferences.get(parent.id)?.includeSubLocationWarnings ?? DEFAULT_INCLUDE_SUB_LOCATION_WARNINGS
+      )
     },
   },
 
@@ -491,12 +509,33 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
     // Location role `organizer`: renaming changes the location for everyone
     // who shares it. The description (descriptions and notes, D2 and D3)
     // follows the name's rule: the same check, the same `LOCATION` event.
+    //
+    // The warning switches (sub-locations plan PR S2, design 4.7, Q64) follow
+    // the same rule: `organizer` of the location's top, one `LOCATION` event
+    // (the `!` mark changes for everyone). Absent or null keeps a switch.
     updateLocation: async (_, { id, input }, ctx) => {
       await requireLocationRole(ctx, id, 'organizer')
-      const data: { name?: string; description?: string | null } = {
+      // Before the write: a refused value writes nothing.
+      if (input.notCheckedDays != null && !isValidNotCheckedDays(input.notCheckedDays)) {
+        throw new GraphQLError('"Not checked" takes 1 to 365 days.', {
+          extensions: { code: 'BAD_USER_INPUT', reason: 'NOT_CHECKED_DAYS_RANGE' },
+        })
+      }
+      const data: {
+        name?: string
+        description?: string | null
+        warnExpiring?: boolean
+        warnNotChecked?: boolean
+        notCheckedDays?: number
+        warnLowStock?: boolean
+      } = {
         ...descriptionForWrite({ description: input.description }),
       }
       if (typeof input.name === 'string') data.name = input.name.trim()
+      if (input.warnExpiring != null) data.warnExpiring = input.warnExpiring
+      if (input.warnNotChecked != null) data.warnNotChecked = input.warnNotChecked
+      if (input.notCheckedDays != null) data.notCheckedDays = input.notCheckedDays
+      if (input.warnLowStock != null) data.warnLowStock = input.warnLowStock
       const row = await prisma.location.update({ where: { id }, data })
       await publishHouseholdChange(ctx, ['LOCATION'], row.householdId)
       return toGraphQL(row as unknown as PrismaLocation)
@@ -903,6 +942,40 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
         update: { lastVisitedAt: now },
       })
       return true
+    },
+
+    // The caller's own view of one location (sub-locations plan PR S2,
+    // design 4.3, Q44 and Q56). Any role at the location's top: a role on a
+    // sub-location is the role on its top. Writes only the caller's own row,
+    // like `markLocationVisited`: no transaction, no lock, no event
+    // (`publishesNothing`). An argument left out (`undefined`) keeps the
+    // saved value; `null` writes null, which reads as the default (N5).
+    setLocationViewPreference: async (
+      _,
+      { locationId, includeSubLocations, includeSubLocationWarnings },
+      ctx,
+    ) => {
+      const userId = requireAuth(ctx)
+      const householdId = await requireHousehold(ctx)
+      // In the household the caller acts in, then a counted role there. Both
+      // refuse with the same FORBIDDEN, so an id cannot be probed.
+      await requireLocationInHousehold(ctx, locationId, householdId)
+      await requireLocationRole(ctx, locationId, 'viewer')
+      const values = {
+        ...(includeSubLocations !== undefined ? { includeSubLocations } : {}),
+        ...(includeSubLocationWarnings !== undefined ? { includeSubLocationWarnings } : {}),
+      }
+      await prisma.locationPreference.upsert({
+        where: { userId_locationId: { userId, locationId } },
+        create: { userId, locationId, ...values },
+        update: values,
+      })
+      // The field resolvers read the caller's rows again, not a cached copy
+      // from before this write.
+      if (ctx.requestCache) ctx.requestCache.locationPreferences = undefined
+      const row = await prisma.location.findFirst({ where: { id: locationId } })
+      if (!row) throw forbidden()
+      return toGraphQL(row as unknown as PrismaLocation)
     },
 
     // Adds a role or changes it. The same role again writes nothing, sends

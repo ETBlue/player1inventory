@@ -1,3 +1,4 @@
+import { isExpiringSoon } from '@p1i/types'
 import { Link } from '@tanstack/react-router'
 import {
   Calculator,
@@ -393,9 +394,13 @@ export function ItemCard({
                     const daysUntilExpiration = Math.ceil(
                       (estimatedDueDate.getTime() - Date.now()) / 86400000,
                     )
-                    const isWarning =
-                      item.expirationThreshold != null &&
-                      daysUntilExpiration <= item.expirationThreshold
+                    // The shared rule (`@p1i/types`), so the server's
+                    // location warnings count the same items.
+                    const isWarning = isExpiringSoon(
+                      estimatedDueDate,
+                      item.expirationThreshold,
+                      new Date(),
+                    )
 
                     return (
                       <span
