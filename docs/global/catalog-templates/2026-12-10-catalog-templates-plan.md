@@ -876,7 +876,7 @@ Web only, both modes, no server change, no Dexie version. What people see: desig
 | Part | What was built |
 |---|---|
 | T4.1 the pure rule | `lib/emergencyPack.ts`: `packItems` (the rows of a pack; care rows only with their box on), `packStockTarget` (the target, refill = target, the rule for the preview, the sources), `templateItemUnits` (the home water bottle size), `validPackSettings`, `packLocationTarget` (reuse a visible, stockable location with the same name) |
-| T4.2 the plan and the writers | `planTemplateAdd` takes `pack`, `newLocationName` and `alreadyStocked`. With a pack it stocks EVERY picked item at the pack location, the household's matching items too, with the pack targets; with `newLocationName` it stocks at `NEW_LOCATION_ID` and sets `plan.newLocation`. `runTemplatePlanLocal` and `runTemplatePlanCloud` create the location first (local `createLocation`, cloud the existing `CreateLocation` mutation), move the plan there (`planAtLocation`) and call `onLocationCreated`. Local writes a household item's row with `upsertItemStock` only when none is there; cloud's `bulkCreateItemStocks` already skips an existing pair |
+| T4.2 the plan and the writers | `planTemplateAdd` takes `pack`, `newLocationName` and `alreadyStocked` (and, since round 3 below, `packItemKeys` and `packAt`). With a pack it stocks every ticked pack row at the pack location, the household's matching items too, with the pack targets; with `newLocationName` it stocks at `NEW_LOCATION_ID` and sets `plan.newLocation`. `runTemplatePlanLocal` and `runTemplatePlanCloud` create the location first (local `createLocation`, cloud the existing `CreateLocation` mutation), move the plan there (`planAtLocation`) and call `onLocationCreated`. Local writes a household item's row with `upsertItemStock` only when none is there; cloud's `bulkCreateItemStocks` already skips an existing pair |
 | T4.3 the page | **Go bag** and **Home stockpile** in the Emergency packs view (`TemplatePackStart`; a view since the owner review, below), the settings (`TemplatePackSettings`: where, people, days, bottle size, Also for), the pack box in the place of the stock box (`TemplatePackSummary`), the location line and one target line per row in `TemplatePreview`, the stocked count in `TemplateProgress`. EN and TW texts under `addFromTemplate.pack` |
 | T4.4 E2E | `catalog-templates.spec.ts`: a go bag into a new location (local, cloud), read back from the backend; `a11y.spec.ts`: the pack settings, the pack box and the preview, light and dark |
 
@@ -915,6 +915,22 @@ row with no sourced amount. Now the targets come in two groups: **Amounts from t
 national guides** (each row keeps its rule and sources) and **Set your own amount** (ONE
 note under the group name, then name and target only). Design guide
 `patterns/emergency-packs.mdx`, *The targets*.
+
+**Owner review, round 3 (2026-12-25).** Two known gaps of the PR were fixed:
+
+- *The preview count.* A pack that reused a location that was not the active one counted
+  the rows that were there already. The page now reads the stock of the pack location
+  (`useStockedItemIdsAt`, local Dexie or cloud `PantryData`) and passes it as
+  `alreadyStocked` for every existing pack location. Preview waits until it has loaded.
+- *Owner decision: a pack's rows are picked like items, and a pack no longer replaces the
+  normal picks.* The pack box opens the pack's rows in `TemplateItemsBrowser` (new props
+  `onlyKeys` and `householdKeys`: "In the household", still pickable). All rows start
+  ticked. `planTemplateAdd` takes `packItemKeys` and `packAt`: pack rows go to the pack
+  location with the pack targets; the Items view picks go to `stockAt` (the active
+  location, stock box on) as without a pack. An item in both, at the same place, gets one
+  row (the pack's). The stock box stays on the overview with a pack. The preview and the
+  done screen count each place apart. Design guide `patterns/emergency-packs.mdx`, *The
+  pack's rows are picked like items* and *Each pick goes to its own place*.
 
 ## PR T2 — "Add from template", onboarding (release C)
 

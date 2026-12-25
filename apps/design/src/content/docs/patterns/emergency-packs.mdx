@@ -39,16 +39,36 @@ new person may not expect (owner answer Q38).
 - **No sub-location choice yet.** The addendum's third choice, a bag inside a
   location, comes with the sub-locations feature.
 
-## Every picked item is stocked at the pack location
+## The pack's rows are picked like items
 
-A pack stocks **every picked item** at its location, the items the household
-already has too: water in the go bag and water in the kitchen are two stock rows
-of one item. A household item that is already stocked at the active location
-keeps its row there (its target does not change). Quantities start at 0: the app
+After the pack settings, the pack box has a row **Items in the pack**, "18 of 20
+items". It opens the pack's rows in the same pick list as the Items view
+(owner decision 2026-12-25):
+
+- Every row starts ticked. A person can untick a row; only ticked rows are stocked.
+  Changing the settings later keeps a row unticked.
+- An item the household already has shows **In the household** and can be ticked,
+  because the pack stocks it at its location.
+- The overview's Emergency packs row says "Go bag, 2 people, 18 items".
+
+## Each pick goes to its own place
+
+A pack does not replace the normal item picks. Items ticked in the Items view are
+added too (owner decision 2026-12-25):
+
+| Picked in | Stocked at |
+|---|---|
+| the pack's rows | the pack location, with the pack targets |
+| the Items view | where it goes without a pack: the active location when the stock box is on, else the catalog only |
+
+The preview names both places, each with its own count: "2 items will be stocked at
+**My Home**", "18 items will be stocked at **Go bag**". The done screen does the same.
+
+A pack row the household has is stocked at the pack location too: water in the go
+bag and water in the kitchen are two stock rows of one item. A row that is there
+already stays as it is (its target does not change), and the preview does not count
+it, also when the pack location is not the active one. Quantities start at 0: the app
 does not know what the household owns.
-
-The item picker shows no "Already added" in a pack: an item the household has can
-be picked, because the pack stocks it at its location.
 
 ## The targets
 
