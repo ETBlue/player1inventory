@@ -11,6 +11,7 @@ import { cartIdFor, type Link, linkUrlKey, parseCartId } from '@p1i/types'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { descriptionForWrite } from '../lib/longText.js'
 import { linksForWrite, storedLinksOf } from '../lib/links.js'
+import { storedVendorCategoriesOf, vendorCategoriesForWrite } from '../lib/vendorCategories.js'
 import { prisma } from '../lib/prisma.js'
 import { setCatalogItems } from '../lib/setCatalogItems.js'
 import { locationsWithNotesOf } from '../lib/noteLocations.js'
@@ -38,6 +39,9 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
     // A `Json` column, answered as a list of `{ url, kind }` (catalog
     // templates design 2026-12-10, 5.1). A hand-edited value reads as no links.
     links: (row) => storedLinksOf((row as unknown as { links?: unknown }).links),
+    // A `text[]` column (vendor categories design 2026-12-19, 5.1). Prisma
+    // answers `[]` for the default; a row no writer touched reads as [].
+    categories: (row) => storedVendorCategoriesOf((row as unknown as { categories?: unknown }).categories),
   },
   Query: {
     vendors: async (_, __, ctx) => {
@@ -57,7 +61,7 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
     // vendor created while viewing the Garage gets its cart in the Garage.
     // When the household has NO location (an empty household is real since
     // F.7), the web sends none, and the vendor is written with no cart.
-    createVendor: async (_, { name, names, locationId, description, links }, ctx) => {
+    createVendor: async (_, { name, names, locationId, description, links, categories }, ctx) => {
       requireAuth(ctx)
 
       // This mutation writes at two levels. The Vendor is a catalog row and
@@ -99,6 +103,9 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
         ...descriptionForWrite({ description }),
         links: [],
         ...linksForWrite({ links }, { entity: 'vendor' }),
+        // No categories sent: an empty list, written out (same reason as links).
+        categories: [],
+        ...vendorCategoriesForWrite({ categories }),
       }
       let role: LocationRole | null = null
       if (locationId != null) {
@@ -144,7 +151,7 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
     // throws FORBIDDEN for another household's vendor. No call site compares a
     // `userId` or a `householdId`. Before 2026-11-04 both writes below used
     // `where: { id }` alone — docs/global/bugs/2026-11-04-bug-unscoped-catalog-writes.md.
-    updateVendor: async (_, { id, name, names, description, links }, ctx) => {
+    updateVendor: async (_, { id, name, names, description, links, categories }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       if ((await requireOwnRowOrUnclaimed(ctx, 'vendor', id, householdId)) === 'unclaimed') {
         throw new GraphQLError('Vendor not found', { extensions: { code: 'NOT_FOUND' } })
@@ -156,7 +163,12 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
           ? (await prisma.vendor.findFirst({ where: { id, householdId }, select: { names: true } }))?.names
           : undefined
       const linksWrite = linksForWrite({ links }, { entity: 'vendor' })
-      const data: Record<string, unknown> = { ...namesForWrite({ names, name, stored }), ...descriptionForWrite({ description }), ...linksWrite }
+      const data: Record<string, unknown> = {
+        ...namesForWrite({ names, name, stored }),
+        ...descriptionForWrite({ description }),
+        ...linksWrite,
+        ...vendorCategoriesForWrite({ categories }),
+      }
       // The address keys of the links this write stores (vendor links plan PR
       // V1b, task V1b.4; design 4.2, the last rule). A person who adds a
       // suggested address by hand finishes that suggestion: its PENDING row

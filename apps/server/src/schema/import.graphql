@@ -86,6 +86,9 @@ input VendorInput {
   # stored list on upsert. A broken link (no kind, http://) is DROPPED; the
   # row is written.
   links: [LinkInput!]
+  # Optional (vendor categories design 2026-12-19, 5.1). Absent keeps the
+  # stored list on upsert. An unknown key is DROPPED; the row is written.
+  categories: [String!]
 }
 
 input RecipeInput {
