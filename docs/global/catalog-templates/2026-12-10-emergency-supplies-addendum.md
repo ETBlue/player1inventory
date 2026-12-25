@@ -538,6 +538,8 @@ recommendations of Q30 and Q31). The owner answered Q30 and Q31 with this sectio
 switcher in both modes, so they get their own design and plan later. T4 does not wait for
 them, and does not build them. Plan: *Not planned yet: sub-locations*.
 
+**Design (2026-12-25, in review):** [`2026-12-25-sub-locations-design.md`](../../features/locations/2026-12-25-sub-locations-design.md).
+
 ### 8.1 The problem
 
 Owner's words, shortened: a modular go bag holds mini bags grouped by category (power,
