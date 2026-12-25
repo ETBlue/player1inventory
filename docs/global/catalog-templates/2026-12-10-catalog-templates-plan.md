@@ -1451,6 +1451,21 @@ Design 10.11, 10.12.
 
 **Release order:** N5 must NOT ship before #708 is live in production.
 
+#### Owner review of PR #707, round 2 (2026-12-25)
+
+| Owner decision | Built |
+|---|---|
+| hide the count line and the level buttons: people see the levels in the list | `EffectFilterSummary` and `f_strongest` removed |
+| hide every explaining text on the list pages, the caution line too; show them in Settings | `EffectFilterAbout` on *Settings › Effects*, folded, under the caution line. `InfoBubble` removed. Design 10.12 and the design guide changed |
+| menu group titles like 有益健康 | drafts: 有益健康 / 不利健康 / 其他, "Good for health" / "Bad for health" / "Other" |
+| do not sort or group items by effect | `useEffectFilter().filter`: one list in the normal order. `EffectBothWaysSection` and the Settings both-ways buckets removed |
+| evidence icons | `BadgeCheck`, `BookOpenCheck`, `NotepadText` (mixed and household share it) |
+| badge colour = the menu group colour | the warning colour for the badge against the pick and its axe allow-list entry removed |
+
+The N5.2 mutation "put a both ways item in the main list → red" no longer applies. Its
+replacement: "drop the both-ways ids from `filterByEffect` → the item with links in both
+directions is missing → red".
+
 ## PR L4 — contract (later)
 
 - [ ] Read the hourly `client-api-level via=… level=… requests=… refused=…` lines; no level

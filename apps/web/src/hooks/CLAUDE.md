@@ -336,7 +336,7 @@ Reference:
 | `useTemplateHousehold`, `useTemplateStockTarget`, `useRunTemplatePlan` (`useAddFromTemplate.ts`) | Add from template: the lists to match, where to stock, the writer |
 | `useOnboardingSetup` | the onboarding write; the same writer |
 | `useNutrients`, `useEffects`, `useItemNutrients`, `useAllItemNutrients`, `useItemsByEffect` (`useNutrients.ts`) | nutrient and effect reads |
-| `useEffectFilter` | the effect filter of an item list: `split` is the last step of Branch B, `entryOf` feeds `ItemCard`'s `effect`. Not active while a search is typed |
+| `useEffectFilter` | the effect filter of an item list: `filter` is the last step of Branch B (one list, normal order), `entryOf` feeds `ItemCard`'s `effect`. Not active while a search is typed |
 | `useReferenceOverride`, `useOwnReferenceWrites`, `useSetItemNutrients`, `useReplaceItemNutrients`, `useConvertTags` (`useNutrients.ts`) | nutrient and effect writes. `useConvertTags` also changes tags and items |
 
 `useVendors`, `useRecipes`, `useTags` and `useTagTypes` (`useVendors.ts`, `useRecipes.ts`,
