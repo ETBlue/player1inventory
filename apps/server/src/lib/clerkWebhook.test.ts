@@ -40,7 +40,7 @@ function seedTokenHousehold() {
         name: 'One',
         ownerId: null,
         ownerGoneAt: null,
-        stockFreshDays: 1,
+        stockFreshDays: 1, maxLocationDepth: 4,
         createdAt: TOKEN_TIME,
         updatedAt: TOKEN_TIME,
       },

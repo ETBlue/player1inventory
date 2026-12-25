@@ -683,6 +683,20 @@
       "all": "全部",
       "packages": "包裝",
       "measurement": "計量單位"
+    },
+    "effects": {
+      "label": "功效",
+      "choice": "{{effect}}，{{direction}}",
+      "evidenceHeading": "證據",
+      "evidenceAll": "所有等級",
+      "evidenceReview": "系統性回顧或更高",
+      "evidenceAuthorised": "僅限主管機關核准",
+      "manage": "管理功效",
+      "groupHealthy": "有益健康",
+      "groupUnhealthy": "不利健康",
+      "groupOther": "其他",
+      "choiceCount_one": "{{effect}}，{{direction}}，{{count}} 個品項",
+      "choiceCount_other": "{{effect}}，{{direction}}，{{count}} 個品項"
     }
   },
   "filterStatus": {
@@ -806,6 +820,7 @@
         "unknownAction": "{{actor}} 做了一項變更",
         "locationRoleSet": "{{actor}} 把 {{location}} 的{{role}}角色給了 {{target}}",
         "locationRoleRemoved": "{{actor}} 把 {{target}} 移出了 {{location}}",
+        "locationMoved": "{{actor}} 移動了 {{location}}",
         "locationLeft": "{{actor}} 離開了 {{location}}",
         "householdRoleChanged": "{{actor}} 把 {{target}} 設為{{role}}",
         "inviteCreated": "{{actor}} 建立了一個{{role}}的邀請",
@@ -1652,7 +1667,87 @@
       "skipped_other": "略過 {{count}} 個標籤：它們已被刪除，或現在有品項。",
       "failed": "標籤變更失敗，沒有寫入任何資料。請再試一次。"
     },
-    "nutrientsFailed": "品項已加入，但營養素沒有儲存。請到「從模版加入」按「加入營養素」再試一次。"
+    "nutrientsFailed": "品項已加入，但營養素沒有儲存。請到「從模版加入」按「加入營養素」再試一次。",
+    "pack": {
+      "heading": "防災包",
+      "intro": "從國家指引的防災物資清單開始。品項會放在同一個地點，並依人數設定目標數量。",
+      "names": {
+        "go-bag": "緊急避難包",
+        "home-stockpile": "日常居家儲備"
+      },
+      "defaultLocation": {
+        "go-bag": "緊急避難包",
+        "home-stockpile": "防災儲備"
+      },
+      "settingsIntro": {
+        "go-bag": "每人一包，放在門口附近。下一包請再跑一次。",
+        "home-stockpile": "全家在家避難幾天所需的物資。"
+      },
+      "where": "品項要放在哪裡",
+      "whereNew": "新的地點",
+      "locationName": "地點名稱",
+      "locationExists": "{{location}} 已經存在，品項會放在那裡。",
+      "people": "人數",
+      "days": "天數",
+      "daysHint": "國家指引建議至少 7 天。",
+      "bottle": "瓶裝水容量（公升）",
+      "alsoFor": "也準備給",
+      "care": {
+        "baby": "嬰幼兒",
+        "older-adult": "長者",
+        "pet": "寵物",
+        "period": "生理用品"
+      },
+      "wholeNumber": "請輸入 1 以上的整數。",
+      "positiveNumber": "請輸入大於 0 的數字。",
+      "nameNeeded": "請輸入地點名稱。",
+      "next": "下一步",
+      "summaryPeople_one": "{{count}} 人",
+      "summaryPeople_other": "{{count}} 人",
+      "summaryDays_one": "{{count}} 天",
+      "summaryDays_other": "{{count}} 天",
+      "summaryNew": "放在新的地點：{{location}}",
+      "summaryAt": "放在 {{location}}",
+      "change": "修改",
+      "stop": "不使用防災包",
+      "newLocationLine": "會建立新的地點：{{location}}。",
+      "existingStock_one": "家裡已有的 {{count}} 個品項也會放到 {{location}}。",
+      "existingStock_other": "家裡已有的 {{count}} 個品項也會放到 {{location}}。",
+      "targetsHeading": "{{location}} 的目標數量",
+      "targetsHint": "補貨點和目標數量相同，少了任何一個就會列入購物清單。",
+      "rulePerPerson": "每人 {{amount}} × {{people}} 人",
+      "rulePerPersonPerDay": "每人每天 {{amount}} × {{days}} 天 × {{people}} 人",
+      "sources": "來源：{{sources}}",
+      "doneStocked_one": "{{count}} 個品項放在 {{location}}",
+      "doneStocked_other": "{{count}} 個品項放在 {{location}}",
+      "errorLocationMade": "已建立 {{location}}，但之後的步驟出了問題。請再按一次「加入」，把其餘品項放到那裡。",
+      "sourcedGroup": "國家指引建議的數量",
+      "ownGroup": "請自行調整數量",
+      "ownGroupNote": {
+        "go-bag_one": "指引沒有建議這些品項的數量。目標數量是每人 1 份 × {{count}} 人，工具類每包 1 個。",
+        "go-bag_other": "指引沒有建議這些品項的數量。目標數量是每人 1 份 × {{count}} 人，工具類每包 1 個。",
+        "home-stockpile_one": "指引沒有建議這些品項的數量。目標數量是每人 1 份 × {{count}} 人，工具類全家 1 個。",
+        "home-stockpile_other": "指引沒有建議這些品項的數量。目標數量是每人 1 份 × {{count}} 人，工具類全家 1 個。"
+      },
+      "itemsRow": "防災包的品項",
+      "itemsPicked_one": "已選 {{count}} / {{total}} 個品項",
+      "itemsPicked_other": "已選 {{count}} / {{total}} 個品項",
+      "catalogOnlySome_one": "另外 {{count}} 個新品項只加入目錄，不建立庫存。",
+      "catalogOnlySome_other": "另外 {{count}} 個新品項只加入目錄，不建立庫存。"
+    },
+    "views": {
+      "nutrients": "營養素",
+      "packNone": "未使用",
+      "nutrientItems_one": "{{count}} 個品項可加入營養素",
+      "nutrientItems_other": "{{count}} 個品項可加入營養素",
+      "nutrientTags_one": "{{count}} 個標籤符合營養素",
+      "nutrientTags_other": "{{count}} 個標籤符合營養素",
+      "nutrientsNone": "沒有可加入的項目",
+      "nutrientsEmpty": "模版沒有可以加到你品項的營養素，你也沒有可以轉成營養素的成分標籤。",
+      "packInUse": "{{pack}}，{{people}}，{{items}}",
+      "packItems_one": "{{count}} 個品項",
+      "packItems_other": "{{count}} 個品項"
+    }
   },
   "locationSwitcher": {
     "triggerLabel": "切換據點（目前：{{name}}）",
@@ -1911,6 +2006,24 @@
       "review": "系統性回顧",
       "mixed": "證據不一致或有限",
       "household": "家庭自行新增"
+    },
+    "badge": {
+      "label": "{{effect}}，{{direction}}，證據：{{level}}"
+    },
+    "levelName": {
+      "authorised": "主管機關核准",
+      "review": "系統性回顧",
+      "mixed": "證據不一致或有限",
+      "household": "家庭自行新增"
+    },
+    "legend": {
+      "heading": "圖示說明",
+      "iconLabel": "證據：{{level}}"
+    },
+    "about": {
+      "heading": "關於功效篩選",
+      "colours": "顏色：有益健康、不利健康或其他，與功效選單相同。",
+      "bothWays": "一個品項可能同時顯示兩個方向的標籤。"
     }
   },
   "reference": {
@@ -1949,7 +2062,19 @@
     "hiddenLink": "你的家庭已隱藏",
     "retiredLink": "已不再列出",
     "infoods": "INFOODS：{{ids}}",
-    "fdc": "FoodData Central：{{ids}}"
+    "fdc": "FoodData Central：{{ids}}",
+    "goodDirection": {
+      "label": "有益方向",
+      "hint": "對健康有益的方向。功效篩選會依此分組並上色。",
+      "none": "無",
+      "value": {
+        "lowers": "降低為佳",
+        "raises": "提高為佳",
+        "none": "沒有有益方向"
+      },
+      "lowers": "降低",
+      "raises": "提高"
+    }
   },
   "itemNutrients": {
     "heading": "營養素",

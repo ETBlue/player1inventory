@@ -1,9 +1,11 @@
 import { GraphQLError } from 'graphql'
 import type { Prisma } from '@prisma/client'
 import {
+  forbidden,
   requireCatalogIds,
   requireCatalogRole,
   requireHousehold,
+  requireLocationInTree,
   requireLocationItems,
   requireLocationRole,
 } from '../lib/authz.js'
@@ -215,14 +217,44 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
           if (notConsumable.length > 0) throw notConsumableError(notConsumable)
           const itemById = new Map(itemRows.map((i) => [i.id, i]))
 
+          // The place each item is taken from (sub-locations plan PR S2,
+          // design 4.4, owner answer N6): the cook's location, or a place of
+          // the same location tree. Checked through `tx`, before the first
+          // write, so a refused place writes nothing. The role check above
+          // covers the whole tree: a role on a sub-location is the role on
+          // its top.
+          const placeOf = (item: { locationId?: string | null }) => item.locationId ?? consumeLocationId
+          const otherPlaces = [...new Set(items.map(placeOf))].filter((id) => id !== consumeLocationId)
+          if (otherPlaces.length > 0) {
+            const cookLocation = await tx.location.findFirst({
+              where: { id: consumeLocationId },
+              select: { topLocationId: true },
+            })
+            if (!cookLocation) throw forbidden()
+            for (const place of otherPlaces.sort()) {
+              await requireLocationInTree(ctx, place, cookLocation.topLocationId, tx)
+            }
+          }
+
           // Items in id order, so two cooks lock the same stock rows in the
           // same order and cannot deadlock on each other. A stable sort keeps
           // two rows for one item in the order they were sent.
+          // Then by place, so one item taken from two places also locks its
+          // rows in one order.
           const ordered = [...items].sort((a, b) =>
-            a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0,
+            a.itemId < b.itemId
+              ? -1
+              : a.itemId > b.itemId
+                ? 1
+                : placeOf(a) < placeOf(b)
+                  ? -1
+                  : placeOf(a) > placeOf(b)
+                    ? 1
+                    : 0,
           )
 
           for (const item of ordered) {
+            const place = placeOf(item)
             const unit = itemById.get(item.itemId)
             // `requireLocationItems` checked every id above, so this is only a
             // row deleted in the moment between. Fail, and roll back.
@@ -255,10 +287,10 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
             // An item with no row here locks nothing, and that is safe: two
             // such cooks both compute from 0 and both write 0, and
             // `writeStock` is one upsert, so neither fails.
-            await tx.$queryRaw`SELECT id FROM "ItemStock" WHERE "itemId" = ${item.itemId} AND "locationId" = ${consumeLocationId} FOR UPDATE`
+            await tx.$queryRaw`SELECT id FROM "ItemStock" WHERE "itemId" = ${item.itemId} AND "locationId" = ${place} FOR UPDATE`
 
             const stock = await tx.itemStock.findUnique({
-              where: { itemId_locationId: { itemId: item.itemId, locationId: consumeLocationId } },
+              where: { itemId_locationId: { itemId: item.itemId, locationId: place } },
             })
 
             // The shared rule (`@p1i/types`), the same function local mode and
@@ -285,7 +317,7 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
             // upserts, so the row opens at the computed numbers (0 and 0).
             const after = await writeStock(
               item.itemId,
-              consumeLocationId,
+              place,
               {
                 packedQuantity: next.packedQuantity,
                 unpackedQuantity: next.unpackedQuantity,
@@ -313,10 +345,11 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
                 }),
                 occurredAt: occurredAtDate,
                 userId,
-                // The cook's own location, the same one the stock write above
-                // used. A log row and the stock move it explains must never
-                // name different locations.
-                locationId: consumeLocationId,
+                // The line's place (the cook's own location unless the line
+                // named a place of the same tree), the same one the stock
+                // write above used. A log row and the stock move it explains
+                // must never name different locations.
+                locationId: place,
                 ...(item.note ? { note: item.note } : {}),
                 ...(item.logKey ? { logKey: item.logKey } : {}),
                 ...(item.logParams ? { logParams: item.logParams as Prisma.InputJsonValue } : {}),
@@ -364,7 +397,14 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
       // household of the cook's location: a person in two households can cook
       // at a location of the second one and mark recipes of the first.
       if (items.length > 0) {
-        await publishChange(ctx, ['STOCK', 'LOG'], [{ locationId: consumeLocationId }])
+        // Every place the cook took from (sub-locations PR S2), the cook's
+        // location first. One call.
+        const places = new Set([consumeLocationId, ...items.map((i) => i.locationId ?? consumeLocationId)])
+        await publishChange(
+          ctx,
+          ['STOCK', 'LOG'],
+          [...places].map((locationId) => ({ locationId })),
+        )
       }
       if (recipesMarked > 0) {
         await publishHouseholdChange(ctx, ['CATALOG'], householdId)

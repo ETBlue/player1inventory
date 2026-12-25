@@ -61,6 +61,7 @@ vi.mock('../lib/prisma.js', async () => {
 import { prisma } from '../lib/prisma.js'
 import type { HouseholdWorld } from '../test/householdWorld.js'
 import { householdMemberRow, householdRow, locationMemberRow } from '../test/householdRows.js'
+import { assertTreeConsistent } from '../test/assertTreeConsistent.js'
 
 const mockPrisma = prisma as unknown as { $world: HouseholdWorld }
 const world = mockPrisma.$world
@@ -551,5 +552,85 @@ describe('LocationInput carries no isDefault', () => {
     // Then the mutation does not run at all
     expect(result.errors?.[0]?.message).toContain('isDefault')
     expect(storedRow('loc_sneaky')).toBeUndefined()
+  })
+})
+
+// ─── The location tree (sub-locations plan PR S1, task S1.9) ─────────────────
+
+describe('a location import with sub-locations', () => {
+  it('user importing a tree gets parents written before children, and no member row on a sub-location', async () => {
+    // Given a child listed BEFORE its parent, and a grandchild
+    const payload = [
+      input('imp_power', { name: 'Power', parentId: 'imp_bag' }),
+      input('imp_bag', { name: 'Go bag', parentId: 'imp_house' }),
+      input('imp_house', { name: 'House', warnExpiring: true, notCheckedDays: 30 }),
+    ]
+
+    // When the import runs
+    const result = await exec(BULK_CREATE, payload)
+
+    // Then every row is stored with the right top, in the order of the file
+    expect(result.errors).toBeUndefined()
+    expect((result.data?.bulkCreateLocations as { id: string }[]).map((l) => l.id)).toEqual([
+      'imp_power',
+      'imp_bag',
+      'imp_house',
+    ])
+    expect(storedRow('imp_power')).toMatchObject({ parentId: 'imp_bag', topLocationId: 'imp_house' })
+    expect(storedRow('imp_house')).toMatchObject({ warnExpiring: true, notCheckedDays: 30 })
+    // And only the top location has a member row: the importer as organizer
+    expect(rolesOn('imp_house')).toEqual([{ userId: USER, role: 'organizer' }])
+    expect(rolesOn('imp_bag')).toEqual([])
+    expect(rolesOn('imp_power')).toEqual([])
+    assertTreeConsistent(stored())
+  })
+
+  it('user may import a sub-location into a location the household already has', async () => {
+    const result = await exec(BULK_CREATE, [input('imp_box', { parentId: LOC_OTHER })])
+    expect(result.errors).toBeUndefined()
+    expect(storedRow('imp_box')).toMatchObject({ parentId: LOC_OTHER, topLocationId: LOC_OTHER })
+    expect(rolesOn('imp_box')).toEqual([])
+    assertTreeConsistent(stored())
+  })
+
+  it('a parent that is neither in the file nor in the household is refused, and nothing is written', async () => {
+    const result = await exec(BULK_CREATE, [
+      input('imp_ok'),
+      input('imp_box', { parentId: LOC_STRANGER }),
+    ])
+    expect(result.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+    expect(storedRow('imp_ok')).toBeUndefined()
+  })
+
+  it('a cycle in the file is refused, and nothing is written', async () => {
+    const result = await exec(BULK_CREATE, [
+      input('imp_a', { parentId: 'imp_b' }),
+      input('imp_b', { parentId: 'imp_a' }),
+    ])
+    expect(result.errors?.[0]?.extensions?.reason).toBe('LOCATION_CYCLE')
+    expect(stored()).toHaveLength(5)
+  })
+
+  it('a tree deeper than the setting is refused, naming the tree (N12)', async () => {
+    const household = world.households.state.households.find((h) => h.id === HH_USER)
+    if (household) household.maxLocationDepth = 1
+    const result = await exec(BULK_CREATE, [
+      input('imp_house', { name: 'House' }),
+      input('imp_bag', { name: 'Go bag', parentId: 'imp_house' }),
+      input('imp_power', { name: 'Power', parentId: 'imp_bag' }),
+    ])
+    expect(result.errors?.[0]?.extensions).toMatchObject({
+      reason: 'LOCATION_TREE_TOO_DEEP',
+      locationName: 'House',
+      depth: 2,
+    })
+    expect(stored()).toHaveLength(5)
+  })
+
+  it('a sub-location under a household location the importer does not organize is refused', async () => {
+    // USER is only a participant of LOC_SHARED (N1: an organizer adds sub-locations)
+    const result = await exec(BULK_CREATE, [input('imp_box', { parentId: LOC_SHARED })])
+    expect(result.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+    expect(storedRow('imp_box')).toBeUndefined()
   })
 })

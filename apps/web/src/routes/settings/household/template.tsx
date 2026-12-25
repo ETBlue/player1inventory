@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, FlaskConical, Siren } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -16,20 +16,30 @@ import {
 } from '@/components/template/TagConversionPreview'
 import { TemplateAddNutrients } from '@/components/template/TemplateAddNutrients'
 import { TemplateConvertTags } from '@/components/template/TemplateConvertTags'
+import {
+  type PackForm,
+  TemplatePackSettings,
+} from '@/components/template/TemplatePackSettings'
+import { TemplatePackStart } from '@/components/template/TemplatePackStart'
+import { TemplatePackSummary } from '@/components/template/TemplatePackSummary'
 import { TemplatePreview } from '@/components/template/TemplatePreview'
 import {
   type TemplateAddResult,
   TemplateProgress,
 } from '@/components/template/TemplateProgress'
+import { TemplateSectionView } from '@/components/template/TemplateSectionView'
 import { TemplateStockBox } from '@/components/template/TemplateStockBox'
 import { Button } from '@/components/ui/button'
+import type { EmergencyPack } from '@/data/template/types'
 import {
   useRunTemplatePlan,
+  useStockedItemIdsAt,
   useTemplateHousehold,
   useTemplateStockTarget,
 } from '@/hooks/useAddFromTemplate'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useLocations } from '@/hooks/useLocations'
 import {
   useAllItemNutrients,
   useConvertTags,
@@ -39,11 +49,17 @@ import {
 import { usePermissions } from '@/hooks/usePermissions'
 import { useItemCountsByTag, useTags, useTagTypes } from '@/hooks/useTags'
 import {
+  planAtLocation,
   planTemplateAdd,
   type TemplatePlan,
   templateKeysInHousehold,
 } from '@/lib/addFromTemplate'
 import { sortRowsByName } from '@/lib/catalogNameRows'
+import {
+  PACK_DEFAULTS,
+  packItems,
+  packLocationTarget,
+} from '@/lib/emergencyPack'
 import {
   type ConversionDraft,
   conversionPreview,
@@ -66,6 +82,10 @@ export const Route = createFileRoute('/settings/household/template')({
 
 type Step =
   | 'overview'
+  | 'packs'
+  | 'packSettings'
+  | 'packItems'
+  | 'nutrients'
   | 'items'
   | 'vendors'
   | 'preview'
@@ -84,12 +104,25 @@ type Step =
  * rows, the preview, then ONE write on Confirm (`useConvertTags`).
  * Cloud: household `owner` or `manager` (the bulk imports ask `manager`);
  * a `member` sees a read-only note. Local: always.
+ *
+ * The overview is a short menu (owner decision 2026-12-25): Items, Vendors,
+ * Emergency packs and Nutrients, each a row with a one-line summary that
+ * opens its own view, plus the stock box and Back / Preview.
+ *
+ * Emergency packs (emergency supplies addendum 4.3; plan PR T4): in the
+ * Emergency packs view, "Go bag" or "Home stockpile" opens the pack
+ * settings; Next ticks the pack's rows, and the view shows the pack box.
+ * While a pack is in use the overview has no stock box. The
+ * preview and Add stock every picked item at the pack location (a new one,
+ * an existing one with the same name, or the active one), with the pack's
+ * targets. Sub-locations do not exist yet, so they are not offered.
  */
 export function AddFromTemplatePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { goBack } = useAppNavigation('/settings/household')
-  const { roleKnown, canEditCatalog } = usePermissions()
+  const { roleKnown, canEditCatalog, canEditLocation } = usePermissions()
+  const locations = useLocations()
   const template = useTemplate()
   const { catalog } = useTemplateHousehold()
   const stockTarget = useTemplateStockTarget()
@@ -109,6 +142,18 @@ export function AddFromTemplatePage() {
   const [progress, setProgress] = useState({ done: 0, total: 0 })
   const [result, setResult] = useState<TemplateAddResult | undefined>()
   const [failed, setFailed] = useState(false)
+
+  // The emergency pack (plan PR T4)
+  const [editingPack, setEditingPack] = useState<EmergencyPack>('go-bag')
+  const [packForm, setPackForm] = useState<PackForm | undefined>()
+  // The ticked rows of the pack (owner decision 2026-12-25): picked like
+  // items, apart from the normal picks
+  const [packKeys, setPackKeys] = useState<Set<string>>(new Set())
+  // The pack location a run created, so pressing Add again after a failure
+  // stocks there and creates no second one
+  const [madeLocation, setMadeLocation] = useState<
+    { id: string; name: string } | undefined
+  >()
 
   // The tag conversion (design 10.8)
   const tagTypes = useTagTypes()
@@ -240,7 +285,7 @@ export function AddFromTemplatePage() {
           t('addFromTemplate.convert.skipped', { count: done.skipped.length }),
         )
       }
-      setStep('overview')
+      setStep('nutrients')
     } catch {
       setConvertFailed(true)
     } finally {
@@ -256,8 +301,92 @@ export function AddFromTemplatePage() {
     setVendorKeys(new Set(inHousehold.vendors))
   }, [inHousehold])
 
-  const stockLocationName =
+  const activeLocationName =
     stockTarget.state === 'ready' ? stockTarget.locationName : undefined
+  // The locations a pack may reuse by name: visible, and stockable by the person
+  const packCandidates = useMemo(
+    () =>
+      (locations.data ?? []).map((location) => ({
+        id: location.id,
+        name: location.name,
+        canStock: canEditLocation(location.id),
+      })),
+    [locations.data, canEditLocation],
+  )
+  // Where the pack stocks: the active location, the location a failed run
+  // made, an existing one with the typed name, or a new one
+  const packWhere = (form: PackForm) => {
+    if (form.where === 'active' && stockTarget.state === 'ready') {
+      return {
+        kind: 'existing' as const,
+        id: stockTarget.locationId,
+        name: stockTarget.locationName,
+      }
+    }
+    if (madeLocation && madeLocation.name === form.locationName) {
+      return { kind: 'existing' as const, ...madeLocation }
+    }
+    return packLocationTarget(form.locationName, packCandidates)
+  }
+  const packLocation = packForm ? packWhere(packForm) : undefined
+  // Where the normal picks are stocked: the active location, with the box on
+  const stockLocationName =
+    stockOn && stockTarget.state === 'ready'
+      ? stockTarget.locationName
+      : undefined
+
+  const openPack = (pack: EmergencyPack) => {
+    setEditingPack(pack)
+    setStep('packSettings')
+  }
+  const packInitial = (): PackForm =>
+    packForm && packForm.pack === editingPack
+      ? packForm
+      : {
+          pack: editingPack,
+          where: 'new',
+          locationName: t(
+            `addFromTemplate.pack.defaultLocation.${editingPack}`,
+          ),
+          people: PACK_DEFAULTS.people,
+          days: PACK_DEFAULTS.days,
+          bottleLitres: PACK_DEFAULTS.bottleLitres,
+          care: [],
+        }
+  const packRowKeys = (form: PackForm) =>
+    template
+      ? packItems(template.templateItems, form).map((item) => item.key)
+      : []
+  const applyPack = (form: PackForm) => {
+    if (!template) return
+    // Every row starts ticked; a row the person unticked stays unticked
+    const unticked = packForm
+      ? packRowKeys(packForm).filter((key) => !packKeys.has(key))
+      : []
+    setPackKeys(
+      new Set(packRowKeys(form).filter((key) => !unticked.includes(key))),
+    )
+    setPackForm(form)
+    setStep('packs')
+  }
+  const stopPack = () => {
+    setPackForm(undefined)
+    setPackKeys(new Set())
+  }
+  const packRows = useMemo(
+    () =>
+      new Set(
+        packForm && template
+          ? packItems(template.templateItems, packForm).map((item) => item.key)
+          : [],
+      ),
+    [packForm, template],
+  )
+  // The household's own items at an existing pack location: no second row,
+  // and the preview does not count them
+  const stockedAtPack = useStockedItemIdsAt(
+    packLocation?.kind === 'existing' ? packLocation.id : undefined,
+  )
 
   const openPreview = () => {
     if (!template || !catalog) return
@@ -266,10 +395,23 @@ export function AddFromTemplatePage() {
       planTemplateAdd(template, catalog, {
         itemKeys: [...itemKeys],
         vendorKeys: [...vendorKeys],
+        // The normal picks go where they go without a pack
         stockAt:
           stockOn && stockTarget.state === 'ready'
             ? stockTarget.locationId
             : undefined,
+        ...(packForm && packLocation
+          ? {
+              pack: packForm,
+              packItemKeys: [...packKeys],
+              ...(packLocation.kind === 'existing'
+                ? {
+                    packAt: packLocation.id,
+                    alreadyStocked: stockedAtPack ?? new Set<string>(),
+                  }
+                : { newLocationName: packLocation.name }),
+            }
+          : {}),
         language,
       }),
     )
@@ -281,17 +423,67 @@ export function AddFromTemplatePage() {
     setFailed(false)
     setProgress({ done: 0, total: 0 })
     setStep('progress')
+    const packName = plan.newLocation?.name ?? packLocation?.name
     try {
-      await run(plan, (done, total) => setProgress({ done, total }))
+      await run(
+        plan,
+        (done, total) => setProgress({ done, total }),
+        (locationId) => {
+          // The location exists now: a second Add stocks there
+          const name = plan.newLocation?.name ?? ''
+          setMadeLocation({ id: locationId, name })
+          setPlan((now) => (now ? planAtLocation(now, locationId) : now))
+        },
+      )
       setResult({
         items: plan.items.length,
         vendors: plan.vendors.length,
         vendorLinks: plan.vendorLinks.length,
+        stocked: [
+          ...(stockLocationName !== undefined
+            ? [
+                {
+                  count: plan.stocks.filter((stock) => !stock.inPack).length,
+                  location: stockLocationName,
+                },
+              ]
+            : []),
+          ...(packName !== undefined
+            ? [
+                {
+                  count: plan.stocks.filter((stock) => stock.inPack).length,
+                  location: packName,
+                },
+              ]
+            : []),
+        ],
       })
     } catch {
       setFailed(true)
       setStep('preview')
     }
+  }
+
+  const matchCount = typeId
+    ? countMatchingTags(typeTags, typeId, matchIndex)
+    : 0
+  /** The one-line summary of the Nutrients row on the overview */
+  const nutrientsSummary = () => {
+    const parts = [
+      ...(canGetNutrients.length > 0
+        ? [
+            t('addFromTemplate.views.nutrientItems', {
+              count: canGetNutrients.length,
+            }),
+          ]
+        : []),
+      ...(matchCount > 0
+        ? [t('addFromTemplate.views.nutrientTags', { count: matchCount })]
+        : []),
+    ]
+    return parts.length > 0
+      ? parts.join(', ')
+      : t('addFromTemplate.views.nutrientsNone')
   }
 
   let body: React.ReactNode
@@ -301,6 +493,88 @@ export function AddFromTemplatePage() {
     )
   } else if (!template || !catalog || !roleKnown) {
     body = <LoadingSpinner />
+  } else if (step === 'packSettings') {
+    body = (
+      <TemplatePackSettings
+        key={editingPack}
+        initial={packInitial()}
+        activeLocationName={activeLocationName}
+        existingLocationName={(name) => {
+          const found = packLocationTarget(name, packCandidates)
+          return found.kind === 'existing' ? found.name : undefined
+        }}
+        onBack={() => setStep('packs')}
+        onNext={applyPack}
+      />
+    )
+  } else if (step === 'packs') {
+    body = (
+      <TemplateSectionView
+        title={t('addFromTemplate.pack.heading')}
+        icon={<Siren aria-hidden="true" />}
+        onBack={() => setStep('overview')}
+      >
+        {packForm && packLocation ? (
+          <TemplatePackSummary
+            pack={packForm.pack}
+            people={packForm.people}
+            days={packForm.days}
+            location={{
+              name: packLocation.name,
+              isNew: packLocation.kind === 'new',
+            }}
+            pickedCount={packKeys.size}
+            totalCount={packRows.size}
+            onEditItems={() => setStep('packItems')}
+            onChange={() => openPack(packForm.pack)}
+            onStop={stopPack}
+          />
+        ) : (
+          <TemplatePackStart onPick={openPack} />
+        )}
+      </TemplateSectionView>
+    )
+  } else if (step === 'nutrients') {
+    body = (
+      <TemplateSectionView
+        title={t('addFromTemplate.views.nutrients')}
+        icon={<FlaskConical aria-hidden="true" />}
+        onBack={() => setStep('overview')}
+      >
+        {/* The first section needs no line above it: the heading is there */}
+        <div className="[&>section:first-child]:mt-0 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0">
+          <TemplateAddNutrients
+            itemNames={canGetNutrients.map(({ item }) => displayName(item))}
+            onAdd={addNutrients}
+            pending={addingNutrients}
+          />
+          <TemplateConvertTags
+            typeOptions={typeOptions}
+            typeId={typeId}
+            onTypeChange={setPickedTypeId}
+            tagCount={typeTags.length}
+            matchCount={matchCount}
+            onReview={openConversion}
+          />
+        </div>
+        {canGetNutrients.length === 0 && typeOptions.length === 0 && (
+          <p className="text-foreground-muted">
+            {t('addFromTemplate.views.nutrientsEmpty')}
+          </p>
+        )}
+      </TemplateSectionView>
+    )
+  } else if (step === 'packItems') {
+    body = (
+      <TemplateItemsBrowser
+        selectedKeys={packKeys}
+        onSelectionChange={setPackKeys}
+        onBack={() => setStep('packs')}
+        onlyKeys={packRows}
+        // A pack stocks the household's own items too, so they can be picked
+        {...(inHousehold ? { householdKeys: inHousehold.items } : {})}
+      />
+    )
   } else if (step === 'items') {
     body = (
       <TemplateItemsBrowser
@@ -326,9 +600,20 @@ export function AddFromTemplatePage() {
         plan={plan}
         household={catalog}
         stockLocationName={stockLocationName}
+        packLocationName={packLocation?.name}
+        pack={packForm?.pack}
+        people={packForm?.people}
+        sourceNames={template.emergencySources}
         onBack={() => setStep('overview')}
         onAdd={add}
         error={failed}
+        {...(failed && madeLocation && plan.newLocation === undefined
+          ? {
+              errorText: t('addFromTemplate.pack.errorLocationMade', {
+                location: madeLocation.name,
+              }),
+            }
+          : {})}
       />
     )
   } else if (step === 'convert') {
@@ -343,7 +628,7 @@ export function AddFromTemplatePage() {
         drafts={drafts}
         onDraftsChange={setDrafts}
         nutrients={nutrientOptions}
-        onBack={() => setStep('overview')}
+        onBack={() => setStep('nutrients')}
         onPreview={() => {
           setConvertFailed(false)
           setStep('convertPreview')
@@ -375,7 +660,13 @@ export function AddFromTemplatePage() {
       <TemplateOverview
         title={t('addFromTemplate.title')}
         confirmLabel={t('addFromTemplate.preview')}
-        confirmDisabled={stockTarget.state === 'waiting'}
+        confirmDisabled={
+          stockTarget.state === 'waiting' ||
+          // Wait for the stock of a reused pack location, or the preview
+          // would count rows that are there already
+          (packLocation?.kind === 'existing' && stockedAtPack === undefined)
+        }
+        otherSelectionCount={packForm ? packKeys.size : 0}
         selectedItemCount={itemKeys.size}
         selectedVendorCount={vendorKeys.size}
         totalItemCount={template.templateItems.length}
@@ -384,26 +675,35 @@ export function AddFromTemplatePage() {
         onEditVendors={() => setStep('vendors')}
         onBack={goBack}
         onConfirm={openPreview}
+        moreRows={[
+          {
+            key: 'packs',
+            label: t('addFromTemplate.pack.heading'),
+            summary: packForm
+              ? t('addFromTemplate.views.packInUse', {
+                  pack: t(`addFromTemplate.pack.names.${packForm.pack}`),
+                  people: t('addFromTemplate.pack.summaryPeople', {
+                    count: packForm.people,
+                  }),
+                  items: t('addFromTemplate.views.packItems', {
+                    count: packKeys.size,
+                  }),
+                })
+              : t('addFromTemplate.views.packNone'),
+            onClick: () => setStep('packs'),
+          },
+          {
+            key: 'nutrients',
+            label: t('addFromTemplate.views.nutrients'),
+            summary: nutrientsSummary(),
+            onClick: () => setStep('nutrients'),
+          },
+        ]}
       >
         <TemplateStockBox
           target={stockTarget}
           checked={stockOn}
           onCheckedChange={setStockOn}
-        />
-        <TemplateAddNutrients
-          itemNames={canGetNutrients.map(({ item }) => displayName(item))}
-          onAdd={addNutrients}
-          pending={addingNutrients}
-        />
-        <TemplateConvertTags
-          typeOptions={typeOptions}
-          typeId={typeId}
-          onTypeChange={setPickedTypeId}
-          tagCount={typeTags.length}
-          matchCount={
-            typeId ? countMatchingTags(typeTags, typeId, matchIndex) : 0
-          }
-          onReview={openConversion}
         />
       </TemplateOverview>
     )

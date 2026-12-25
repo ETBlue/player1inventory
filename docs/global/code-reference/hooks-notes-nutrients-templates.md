@@ -136,9 +136,13 @@ in `lib/addFromTemplate.ts` (`planTemplateAdd`, `runTemplatePlanLocal`,
 (`catalog`, `undefined` while one loads) and `read()` (local: Dexie read again; cloud: the
 loaded lists). `useTemplateStockTarget()` gives `waiting` (the cloud list loads, or the
 active id is still the `'local'` sentinel), `none` (no location, or not `participant` or
-above there) or `ready` with the location id and name. `useRunTemplatePlan()` (answers the new items' ids by template key since PR N3b, and then gives each new item its template nutrients in one `replaceItemNutrients`; a failure there is a toast, not a failed Add) runs the
+above there) or `ready` with the location id and name. `useRunTemplatePlan()` (answers the new items' ids by template key since PR N3b, and then gives each new item its template nutrients in one `replaceItemNutrients`; a failure there is a toast, not a failed Add; since PR T4 a third argument, `onLocationCreated(id)`, is called as soon as an emergency pack's new location exists, also when a later step fails) runs the
 writer of the mode, then reads again: every active Apollo query in cloud (also after a
 failure, so a second run matches the rows already sent), every TanStack query in local.
+`useStockedItemIdsAt(locationId)` (PR T4, owner review round 3) gives the ids of the items
+stocked at one location (local `getItemStocksByLocation`, cloud `PantryData`), or
+`undefined` while they load or with no location; an emergency pack that reuses a location
+passes them as `alreadyStocked`, so the preview counts only the rows the writer writes.
 Used by the Settings page and `useOnboardingSetup`. Tests `useAddFromTemplate.test.tsx`,
 `lib/addFromTemplate.test.ts`, `lib/addFromTemplate.cloud.test.ts`.
 
@@ -155,6 +159,7 @@ Used by the Settings page and `useOnboardingSetup`. Tests `useAddFromTemplate.te
 | `useItemNutrients(itemId)` | `ItemNutrients` (`item(id) { nutrients }`); an item the answer does not hold reads as `[]` | `['itemNutrients', itemId]`, sorted by `nutrientRef` |
 | `useAllItemNutrients()` (plan PR N3b) | `AllItemNutrients`, as a `Map` by item id | `['allItemNutrients']`: `getAllItemNutrients()` |
 | `useItemsByEffect(picks)` | `ItemsByEffect` (only item ids; no `locationId` or stock yet) | `['itemsByEffect', picks]`: `effectGroupsOf` over every item, the server's pure function |
+| `useEffectFilter()` (`useEffectFilter.ts`, plan PR N5) | reads the Effects axis from the URL (`f_effects`, `f_evidence`) and calls `useItemsByEffect` | not active while a search is typed. `filter(items)` keeps the list order and keeps the items of the answer (main AND both ways) among the items the OTHER filters left: one list (owner review of PR #707, round 2). Until the answer arrives the list is empty. `entryOf(id)` is `undefined` when not active |
 | `useReferenceOverride()` → `setOverride(kind, key, fields)`, `keep`, `restore` | the three mutations | `setReferenceOverride`, `keepReferenceOverride`, `restoreReference` |
 | `useOwnReferenceWrites()` → create, update, delete of own nutrients and effects, `setNutrientEffect`, `removeNutrientEffect` | the eight mutations | the eight local writers |
 | `useSetItemNutrients()` → `setItemNutrients(itemId, list)` | `SetItemNutrients` | `setItemNutrients` |

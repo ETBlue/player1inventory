@@ -25,7 +25,10 @@ type ItemStock {
 
 extend type Query {
   # Every stock in one location — the pantry's join source.
-  itemStocks(locationId: ID!): [ItemStock!]!
+  # `includeSubLocations: true` (sub-locations plan PR S2) also returns the
+  # rows of every sub-location below it, each with its own `locationId`.
+  # Absent, null or false: the location's own rows only, as before.
+  itemStocks(locationId: ID!, includeSubLocations: Boolean): [ItemStock!]!
   # Every location's row for one item — the Stock-tab all-locations pager.
   itemStocksForItem(itemId: ID!): [ItemStock!]!
   # Every ItemStock the caller can reach, across all of their locations in

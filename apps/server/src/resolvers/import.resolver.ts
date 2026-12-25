@@ -21,6 +21,8 @@ import { recordActivity } from '../lib/activity.js'
 import { type NameWrite, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
 import { cleanTextOrRefuse, descriptionForWrite } from '../lib/longText.js'
 import { itemLinksForWrite, linksForWrite } from '../lib/links.js'
+import { householdTree, maxDepthOf, newLocationData, planImportedTree } from '../lib/locationTree.js'
+import { vendorCategoriesForWrite } from '../lib/vendorCategories.js'
 import { prisma } from '../lib/prisma.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
@@ -361,28 +363,111 @@ async function createImportedLocation(
   ctx: Context,
   userId: string,
   householdId: string,
-  input: { id: string; name: string; order: number; createdAt: string; updatedAt: string },
+  input: ImportedLocationInput,
   // The `descriptionForWrite` answer, computed before the first write.
   descriptionData: { description?: string | null },
 ): Promise<PrismaLocation> {
+  const parentId = input.parentId ?? null
   const created = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    // A sub-location is a tree write: the household lock FIRST (decision
+    // T16), then `newLocationData` reads the tree through `tx` and checks the
+    // parent and the depth again (sub-locations plan PR S1).
+    if (parentId !== null) await lockHouseholdOrForbid(tx, householdId)
+    const tree = await newLocationData(tx, { householdId, id: input.id, parentId })
     const created = await tx.location.create({
       data: {
-        id: input.id,
+        ...tree,
         name: input.name,
         order: input.order,
         ...descriptionData,
+        ...locationSwitchData(input),
         createdAt: new Date(input.createdAt),
         updatedAt: new Date(input.updatedAt),
         householdId,
       },
     })
-    await tx.locationMember.create({
-      data: { locationId: created.id, userId, role: 'organizer' },
-    })
+    // A sub-location gets no member row (sub-locations design 5.2): its
+    // people come from its top location. A top location gets the importer
+    // as organizer, as before.
+    if (tree.parentId === null) {
+      await tx.locationMember.create({
+        data: { locationId: created.id, userId, role: 'organizer' },
+      })
+    }
     return created
   })
   return created
+}
+
+/** A location of an import, with the tree fields of sub-locations plan PR S1. */
+interface ImportedLocationInput {
+  id: string
+  name: string
+  order: number
+  createdAt: string
+  updatedAt: string
+  parentId?: string | null
+  warnExpiring?: boolean | null
+  warnNotChecked?: boolean | null
+  notCheckedDays?: number | null
+  warnLowStock?: boolean | null
+}
+
+/**
+ * The warning switches a location import writes (sub-locations design 4.7,
+ * 5.2). Absent or null leaves the column alone: the default on create, the
+ * stored value on upsert.
+ */
+function locationSwitchData(input: ImportedLocationInput): {
+  warnExpiring?: boolean
+  warnNotChecked?: boolean
+  notCheckedDays?: number
+  warnLowStock?: boolean
+} {
+  return {
+    ...(typeof input.warnExpiring === 'boolean' ? { warnExpiring: input.warnExpiring } : {}),
+    ...(typeof input.warnNotChecked === 'boolean' ? { warnNotChecked: input.warnNotChecked } : {}),
+    ...(typeof input.notCheckedDays === 'number' ? { notCheckedDays: input.notCheckedDays } : {}),
+    ...(typeof input.warnLowStock === 'boolean' ? { warnLowStock: input.warnLowStock } : {}),
+  }
+}
+
+/**
+ * The tree check of a location import, before any write (sub-locations plan
+ * PR S1, task S1.9; design 5.2): `notCheckedDays` 1 to 365, then
+ * `planImportedTree` (a parent in the file or in the household, no cycle, no
+ * tree deeper than the setting, N12), then `organizer` on every parent that
+ * is not in the file (owner answer N1: a sub-location is made by an
+ * organizer of its top). Returns the order to create the new rows in:
+ * parents before children.
+ */
+async function checkImportedTree(
+  ctx: Context,
+  householdId: string,
+  locations: readonly ImportedLocationInput[],
+  existing: ReadonlySet<string>,
+): Promise<string[]> {
+  for (const location of locations) {
+    const days = location.notCheckedDays
+    if (typeof days === 'number' && (!Number.isInteger(days) || days < 1 || days > 365)) {
+      throw new GraphQLError('"Not checked" takes 1 to 365 days.', {
+        extensions: { code: 'BAD_USER_INPUT', reason: 'NOT_CHECKED_DAYS_RANGE' },
+      })
+    }
+  }
+  const stored = await householdTree(prisma as unknown as Prisma.TransactionClient, householdId)
+  const maxDepth = await maxDepthOf(prisma as unknown as Prisma.TransactionClient, householdId)
+  const { order, outsideParents } = planImportedTree(stored, locations, existing, maxDepth)
+  for (const parentId of outsideParents) await requireLocationRole(ctx, parentId, 'organizer')
+  return order
+}
+
+/** `locations` in `order` (ids); a row whose id is not in `order` keeps its place after them. */
+function inCreationOrder<T extends { id: string }>(locations: readonly T[], order: readonly string[]): T[] {
+  const rank = new Map(order.map((id, index) => [id, index]))
+  return [...locations].sort(
+    (a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1),
+  )
 }
 
 /**
@@ -1595,7 +1680,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       const ids = vendors.map((v) => v.id)
       // `name` and `names` are written from `namesForWrite`, never spread.
       const docs = vendors.map((v) => {
-        const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, links: _l, ...rest } = v as unknown as Record<string, unknown>
+        const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, links: _l, categories: _c, ...rest } = v as unknown as Record<string, unknown>
         return {
           id: id as string,
           ...rest,
@@ -1605,6 +1690,10 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           // design 2026-12-10, 5.2). No links: an empty list, written out.
           links: [],
           ...linksForWrite({ links: v.links }, { entity: 'vendor', forImport: true }),
+          // An unknown key is DROPPED, the row is written (vendor categories
+          // design 2026-12-19, 5.1). No categories: an empty list, written out.
+          categories: [],
+          ...vendorCategoriesForWrite({ categories: v.categories }, { forImport: true }),
           householdId,
         }
       })
@@ -2191,13 +2280,17 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // backup), and a new row gets the empty list below.
       const linkData = new Map(vendors.map((v) => [v, linksForWrite({ links: v.links }, { entity: 'vendor', forImport: true })]))
       const descriptionData = new Map(vendors.map((v) => [v, descriptionForWrite({ description: v.description })]))
+      // The categories: an unknown key is DROPPED (vendor categories design
+      // 2026-12-19, 5.1). A row with no `categories` gives `{}`, so a replace
+      // keeps the stored list, and a new row gets the empty list below.
+      const categoryData = new Map(vendors.map((v) => [v, vendorCategoriesForWrite({ categories: v.categories }, { forImport: true })]))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         // Before the writes, for the same reason as `bulkUpsertTagTypes`.
         changed()
         await Promise.all(
           vendors.map((v) => {
-            const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, links: _l, ...rest } = v as unknown as Record<string, unknown>
-            const data = { ...rest, ...descriptionData.get(v), ...linkData.get(v) }
+            const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, links: _l, categories: _c, ...rest } = v as unknown as Record<string, unknown>
+            const data = { ...rest, ...descriptionData.get(v), ...linkData.get(v), ...categoryData.get(v) }
             const names = namesOfRow(nameData, v)
             // `householdId` is in `create` and NOT in `update` — the shape
             // `bulkUpsertLocations` uses. A row's owner is not something an
@@ -2208,7 +2301,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             return prisma.vendor.upsert({
               where: { id: id as string },
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              create: { id: id as string, links: [], ...data, ...names.create, householdId } as any,
+              create: { id: id as string, links: [], categories: [], ...data, ...names.create, householdId } as any,
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               update: { ...data, ...names.update } as any,
             })
@@ -2571,10 +2664,12 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // things: a location of the target household the caller holds a role
       // on, or free.
       const existing = await requireOwnLocationIdsOrUnclaimed(ctx, locations, 'participant', householdId)
+      // The tree, before any write (sub-locations plan PR S1).
+      const creationOrder = await checkImportedTree(ctx, householdId, locations, existing)
       // Every row's description BEFORE the first write: a long text refuses
       // the whole batch and writes nothing.
       const descriptionData = new Map(locations.map((l) => [l, descriptionForWrite({ description: l.description })]))
-      const results: Location[] = []
+      const resultOf = new Map<(typeof locations)[number], Location>()
       // ── THE LIVE EVENT (households H3c-2 task D.3) ──
       //
       // One household-level `LOCATION` event per household a location was
@@ -2583,7 +2678,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // saved some. A skipped row writes nothing and adds no household.
       const changed = new Set<string>()
       try {
-        for (const location of locations) {
+        // Parents before children (sub-locations plan PR S1); the answer
+        // keeps the order of the file.
+        for (const location of inCreationOrder(locations, creationOrder)) {
           if (existing.has(location.id)) {
             // "Skip conflicts": the stored row is returned unchanged, and no
             // role row is added. UNSCOPED read: the pre-check above already
@@ -2593,21 +2690,24 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             // check the household, and such a filter would have missed a
             // location of another household the caller shares.)
             const row = await prisma.location.findUnique({ where: { id: location.id } })
-            if (row) results.push(locationToGraphQL(row as unknown as PrismaLocation))
+            if (row) resultOf.set(location, locationToGraphQL(row as unknown as PrismaLocation))
             continue
           }
           const row = await createImportedLocation(ctx, userId, householdId, location, descriptionData.get(location) ?? {})
           changed.add(row.householdId)
           // A second payload row with the same id is now a skip, not a P2002.
           existing.add(location.id)
-          results.push(locationToGraphQL(row as unknown as PrismaLocation))
+          resultOf.set(location, locationToGraphQL(row as unknown as PrismaLocation))
         }
       } finally {
         for (const changedHousehold of changed) {
           await publishHouseholdChange(ctx, ['LOCATION'], changedHousehold)
         }
       }
-      return results
+      return locations.flatMap((location) => {
+        const result = resultOf.get(location)
+        return result ? [result] : []
+      })
     },
 
     // `updatedAt` is passed through from the payload, and whether it SURVIVES
@@ -2799,9 +2899,11 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // write the same value again. If the pre-check is ever weakened, the
       // missing column is what stops an import from moving a location.
       const existing = await requireOwnLocationIdsOrUnclaimed(ctx, locations, 'organizer', householdId)
+      // The tree, before any write (sub-locations plan PR S1).
+      const creationOrder = await checkImportedTree(ctx, householdId, locations, existing)
       // Before the first write, as in `bulkCreateLocations`.
       const descriptionData = new Map(locations.map((l) => [l, descriptionForWrite({ description: l.description })]))
-      const results: Location[] = []
+      const resultOf = new Map<(typeof locations)[number], Location>()
       // ── THE LIVE EVENT (households H3c-2 task D.3) ──
       //
       // One household-level `LOCATION` event per household of a location
@@ -2811,7 +2913,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // other), so this is one event for that household.
       const changed = new Set<string>()
       try {
-        for (const location of locations) {
+        // Parents before children (sub-locations plan PR S1); the answer
+        // keeps the order of the file.
+        for (const location of inCreationOrder(locations, creationOrder)) {
           const { id, name, order, createdAt, updatedAt } = location
           if (!existing.has(id)) {
             // A new id: the location, its `householdId` and the caller's
@@ -2821,7 +2925,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             changed.add(row.householdId)
             // A second payload row with the same id is now an update.
             existing.add(id)
-            results.push(locationToGraphQL(row as unknown as PrismaLocation))
+            resultOf.set(location, locationToGraphQL(row as unknown as PrismaLocation))
             continue
           }
           // An existing location the caller organizes. Only its own columns
@@ -2841,19 +2945,26 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
               order,
               // Absent keeps the stored text (an old backup, trap T7).
               ...descriptionData.get(location),
+              // The warning switches: absent keeps the stored value. No
+              // `parentId`: an import never moves a stored location (it
+              // would change who may see it).
+              ...locationSwitchData(location),
               createdAt: new Date(createdAt),
               updatedAt: new Date(updatedAt),
             },
           })
           changed.add(row.householdId)
-          results.push(locationToGraphQL(row as unknown as PrismaLocation))
+          resultOf.set(location, locationToGraphQL(row as unknown as PrismaLocation))
         }
       } finally {
         for (const changedHousehold of changed) {
           await publishHouseholdChange(ctx, ['LOCATION'], changedHousehold)
         }
       }
-      return results
+      return locations.flatMap((location) => {
+        const result = resultOf.get(location)
+        return result ? [result] : []
+      })
     },
 
     /**

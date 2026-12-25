@@ -69,6 +69,7 @@ import {
   useDisplayName,
   useUnitName,
 } from '@/hooks/useDisplayName'
+import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSearchTailWiring } from '@/hooks/useItemSearchTailWiring'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useLocationNotes } from '@/hooks/useLocationNotes'
@@ -326,7 +327,12 @@ function VendorCart() {
     trackingUnitFilter,
   )
 
-  const displayItems = search.trim() ? searchedItems : filteredItems
+  // The Effects axis is the last step of Branch B: one list (owner review of
+  // PR #707, round 2)
+  const effect = useEffectFilter()
+  const displayItems = search.trim()
+    ? searchedItems
+    : effect.filter(filteredItems)
 
   const cartSectionItems = sortItems(
     displayItems.filter((item) => cartItemMap.has(item.id)),
@@ -564,6 +570,7 @@ function VendorCart() {
           {...(ci ? { controlAmount: ci.quantity } : {})}
           onCheckboxToggle={() => handleToggleCart(item)}
           amountUnit={packageUnitOf(item)}
+          effect={effect.entryOf(item.id)}
           onAmountEdit={() => {
             if (!ci) return
             setAmountDialog({

@@ -103,6 +103,8 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // No CART, STOCK or LOG for the deleted location's rows (decision Q4):
   // nobody could pass the role check for them, and LOCATION refetches all.
   deleteLocation: { kinds: ['LOCATION'] },
+  // Sub-locations plan PR S1 (design 5.1): the tree and access changed.
+  moveLocation: { kinds: ['LOCATION'] },
   // Households H6 task J.4 (decision T57). Household-level, for the same
   // reason as `deleteLocation`. Nothing when the household had no location.
   deleteAllLocations: { kinds: ['LOCATION'] },
@@ -138,6 +140,8 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // MCP plan PR 1c, task 1c.3. The setting is on `GetHousehold`, which the
   // web refetches for CATALOG. Nothing when the value did not change.
   setStockFreshDays: { kinds: ['CATALOG'] },
+  // Sub-locations plan PR S1: a household setting about locations.
+  setMaxLocationDepth: { kinds: ['LOCATION'] },
   // Households H5b, decision T19: household-level `LOCATION`, which makes
   // every open tab of the household refetch everything, the invite list too.
   // `revokeInvite` publishes only when it revoked something.
@@ -303,6 +307,11 @@ const publishesNothing: Record<string, string> = {
   // not set `Location.dataUpdatedAt`: a visit is not a change of data.
   markLocationVisited:
     "only the caller's own last visit changes, and only they can read it; their other tabs see it on the next refetch",
+  // Sub-locations plan PR S2 (design 4.3, 5.1). It writes only the caller's
+  // own `LocationPreference.includeSubLocations` and
+  // `includeSubLocationWarnings`, which nobody else reads.
+  setLocationViewPreference:
+    "only the caller's own view of the location changes, and only they see it; their other tabs show it on the next refetch",
   // Households H7b task M.3 (decision T78). Until H7 it wrote the shared
   // order and published household-level LOCATION. Now it writes only the
   // caller's own `LocationPreference.customOrder`. An event would make every

@@ -6,12 +6,14 @@ import {
   AXE_RUN_OPTIONS,
   checkA11yAllowingKnownTagBadgeDefects,
   checkDialogA11y,
+  KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST,
 } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import { seedLocalFixture } from '../helpers/localSeed'
 import { seedRows } from '../helpers/locationSeed'
 import { PantryPage } from '../pages/PantryPage'
 import { StockPagerPage } from '../pages/StockPagerPage'
+import { AddFromTemplatePage } from '../pages/settings/AddFromTemplatePage'
 import { TagConversionPage } from '../pages/settings/TagConversionPage'
 
 // The axe rule set (`WCAG_AA_TAGS`, `AXE_RUN_OPTIONS`, `AXE_OPTIONS`) lives in
@@ -388,6 +390,53 @@ test('user can add from the template without accessibility violations', async ({
   await scanAddFromTemplate(page)
 })
 
+// The emergency packs of "Add from template" (catalog templates plan PR T4):
+// the Emergency packs view, the pack settings of the home stockpile (the
+// place buttons, the number fields, "Also for"), the pack box in that view,
+// the overview menu with the pack row, and the preview with the target
+// lines. Light and dark.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can set up an emergency pack without accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') {
+      await page.addInitScript(() =>
+        localStorage.setItem('theme-preference', 'dark'),
+      )
+    }
+    // Given the Emergency packs view of Add from template
+    const template = new AddFromTemplatePage(page)
+    await template.navigateTo()
+    await template.openEmergencyPacks()
+    if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/dark/)
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    // The pack settings of the home stockpile
+    await page.getByRole('button', { name: 'Home stockpile' }).click()
+    await expect(page.getByLabel('Number of days')).toBeVisible()
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    // The pack box in the Emergency packs view, at the active location
+    await page.getByRole('button', { name: 'My Home' }).click()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(
+      page.getByRole('region', { name: 'Home stockpile' }),
+    ).toBeVisible()
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    // The overview menu with the pack row, then the preview with the targets
+    await template.back()
+    await expect(template.row('Emergency packs')).toContainText(
+      'Home stockpile',
+    )
+    await checkA11y(page, undefined, AXE_OPTIONS)
+    await page.getByRole('button', { name: 'Preview' }).click()
+    await expect(page.getByTestId('preview-pack-targets')).toBeVisible()
+    await checkA11y(page, undefined, AXE_OPTIONS)
+  })
+}
+
 // The 👤 Account view of the desktop sidebar (UserSidebar.tsx). It has no
 // route, so it is opened by pressing the button.
 test('user can view the open account sidebar without accessibility violations', async ({
@@ -596,11 +645,119 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(folded).toHaveCount(0)
         await expect(page.locator('[data-source-list] a').first()).toBeVisible()
       }
+      if (path === '/settings/household/effects') {
+        // The notes about the effect filter are open, with the icon legend
+        // (EffectFilterAbout.tsx, owner review of PR #707, round 4)
+        await expect(
+          page.getByRole('heading', { name: 'About the effect filter' }),
+        ).toBeVisible()
+        await expect(page.getByText('What the icons mean')).toBeVisible()
+      }
 
       await injectAxe(page)
       await checkA11y(page, undefined, AXE_OPTIONS)
     })
   }
+}
+
+// The effect filter (catalog templates plan PR N5, design 10.11): the
+// pantry filtered by "Inflammatory markers ↓", with the badges (the cheese
+// has one for each direction); then the Effects menu alone and an open
+// badge popover alone. Phone width, light and dark.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can filter the pantry by an effect without accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    await page.addInitScript((dark) => {
+      localStorage.setItem('e2e-skip-onboarding', 'true')
+      localStorage.setItem('i18n-language', 'en')
+      if (dark) localStorage.setItem('theme-preference', 'dark')
+    }, theme === 'dark')
+    await page.setViewportSize({ width: 390, height: 844 })
+    // Given a salmon (lowers) and an aged cheese (lowers, and raises by the
+    // household's own histamine link)
+    await seedLocalFixture(page, {
+      locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
+      vendors: [],
+      tagTypes: [],
+      tags: [],
+      items: [
+        { id: 'item-salmon', name: 'Salmon' },
+        { id: 'item-aged-cheese', name: 'Aged Cheese' },
+      ],
+      stocks: [
+        { itemId: 'item-salmon', location: 'HOME' },
+        { itemId: 'item-aged-cheese', location: 'HOME' },
+      ],
+      shelves: [],
+      recipes: [],
+    })
+    await seedRows(page, 'itemNutrients', [
+      {
+        id: 'n1',
+        itemId: 'item-salmon',
+        nutrientRef: 'b:epa-dha',
+        level: 'contains',
+        links: [],
+      },
+      {
+        id: 'n2',
+        itemId: 'item-aged-cheese',
+        nutrientRef: 'b:carotenoids',
+        level: 'contains',
+        links: [],
+      },
+      {
+        id: 'n3',
+        itemId: 'item-aged-cheese',
+        nutrientRef: 'b:histamine',
+        level: 'contains',
+        links: [],
+      },
+    ])
+    await seedRows(page, 'nutrientEffects', [
+      {
+        id: 'own-link',
+        nutrientRef: 'b:histamine',
+        effectRef: 'b:inflammation',
+        direction: 'raises',
+        links: [],
+        updatedAt: new Date(),
+      },
+    ])
+
+    // When the pantry opens with the filter row and the pick
+    await page.goto('/?filters=1&f_effects=b%3Ainflammation%3Alowers')
+    await expect(
+      page.getByRole('button', {
+        name: 'Inflammatory markers, raises, evidence: added by the household',
+      }),
+    ).toBeVisible()
+
+    // Then the page, the open menu and the open popover have no violations
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+
+    await page.getByRole('button', { name: /^Effects/ }).click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await checkA11y(page, '[role="menu"]', AXE_OPTIONS)
+    await page.keyboard.press('Escape')
+
+    await page
+      .getByRole('button', {
+        name: 'Inflammatory markers, raises, evidence: added by the household',
+      })
+      .click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    // The popover shows the household evidence badge: a known token
+    // contrast defect (`KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST`, axe.ts)
+    await checkDialogA11y(
+      page,
+      '[role="dialog"]',
+      KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST,
+    )
+    await page.keyboard.press('Escape')
+  })
 }
 
 // The tag conversion of Add from template (catalog templates plan PR N4,
@@ -689,8 +846,10 @@ for (const theme of ['light', 'dark'] as const) {
       recipes: [],
     })
 
-    // Add from template, with "Add nutrients"
-    await page.goto('/settings/household/template')
+    // Add from template, its Nutrients view, with "Add nutrients"
+    const template = new AddFromTemplatePage(page)
+    await template.navigateTo()
+    await template.openNutrients()
     const section = page.getByRole('region', {
       name: 'Nutrients for items you have',
     })

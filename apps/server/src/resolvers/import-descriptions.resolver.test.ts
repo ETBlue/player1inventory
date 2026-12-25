@@ -165,7 +165,7 @@ function seed() {
   )
   world.seedHouseholds({
     households: [
-      { id: 'hh-1', name: 'Home', ownerId: 'owner', ownerGoneAt: null, stockFreshDays: 1, createdAt: T, updatedAt: T },
+      { id: 'hh-1', name: 'Home', ownerId: 'owner', ownerGoneAt: null, stockFreshDays: 1, maxLocationDepth: 4, createdAt: T, updatedAt: T },
     ],
     householdMembers: [
       { householdId: 'hh-1', userId: 'owner', role: 'owner', joinedAt: T },

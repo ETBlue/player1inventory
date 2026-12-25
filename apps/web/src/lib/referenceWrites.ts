@@ -164,6 +164,8 @@ export interface ReferenceOverrideFields {
   description?: string | null
   links?: readonly LinkInputLike[] | null
   direction?: EffectDirection | null
+  /** `effect` only. */
+  goodDirection?: EffectDirection | null
   hidden?: boolean | null
 }
 
@@ -213,6 +215,9 @@ export function referenceOverrideForLocalWrite(
   if (isLink && input.names != null) throw refuseField(kind, 'names')
   if (!isLink && input.direction != null) throw refuseField(kind, 'direction')
   if (!isLink && input.hidden != null) throw refuseField(kind, 'hidden')
+  if (kind !== 'effect' && input.goodDirection != null) {
+    throw refuseField(kind, 'goodDirection')
+  }
 
   const data: ReferenceOverrideData = {}
 
@@ -243,6 +248,13 @@ export function referenceOverrideForLocalWrite(
     data.direction = input.direction
   }
 
+  if (
+    input.goodDirection != null &&
+    input.goodDirection !== (builtIn as BuiltInEffect).goodDirection
+  ) {
+    data.goodDirection = input.goodDirection
+  }
+
   return { data, hidden: isLink ? input.hidden === true : false }
 }
 
@@ -264,6 +276,8 @@ export interface NutrientWriteInput {
 export interface EffectWriteInput {
   names?: ReferenceNames | null
   description?: string | null
+  /** Left out: keep the stored value. `null`: no good direction. */
+  goodDirection?: EffectDirection | null
   links?: readonly LinkInputLike[] | null
 }
 

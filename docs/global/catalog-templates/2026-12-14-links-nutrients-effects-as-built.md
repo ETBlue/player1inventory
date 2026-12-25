@@ -124,6 +124,13 @@
   **Not in this PR:** the web. No web document selects or sends the field yet, so the web
   backup (`lib/nutrientBackup.ts`, built from the `Effects` read and Dexie) does not write it
   until the N5 web PR does; the server import already keeps it.
+  **The web (N5, PR #707):** `query Effects` selects `goodDirection` and
+  `builtIn { goodDirection }` (`EffectView.goodDirection`). The Settings effect form has a
+  Lowers / Raises / None choice; a household version offers no "None" when the built-in
+  effect has a good direction, because a version cannot remove it. Local mode keeps it on the
+  own effect row and in `ReferenceOverride.data`, with no Dexie version (not indexed; see
+  `apps/web/src/db/CLAUDE.md`). The web backup now exports and imports it, for own effects
+  and household versions, in both modes.
 - **The merges, the tag conversion and the nutrient imports** (plan PR N1c-2). `mergeTags`,
   `mergeNutrients` and `convertTagsToNutrients` (`resolvers/referenceMerge.resolver.ts`)
   ask `manager`, check every id with `requireCatalogIds` BEFORE their ONE transaction (at
@@ -184,3 +191,24 @@
   `lib/tagConversion.test.ts`, `template.convert.test.tsx` (run twice; cancel at the
   preview), the three story tests, and the E2E in `nutrients.spec.ts` and
   `settings/tags.spec.ts` (local, cloud) and `a11y.spec.ts`.
+- **The effect filter** (plan PR N5, design 10.11; added 2026-12-24, changed by the owner
+  reviews of PR #707). An **Effects** menu after Recipes in every item list with a filter row
+  (`components/reference/EffectFilterDropdown`), its picks in the URL (`f_effects`,
+  `f_evidence`). The menu groups the choices by tone (good for health, bad for health, other;
+  from `goodDirection`) and counts the items of each choice (`effectChoiceCounts`, from the
+  item nutrients the web already has, no request per choice). `useEffectFilter` asks the
+  existing `useItemsByEffect` (the server's `itemsByEffect` in cloud, the same
+  `effectGroupsOf` on Dexie in local); its `filter` is the LAST step of Branch B and keeps the
+  matching items in the list's own order, so **no server change**. **One list (round 2):** no
+  "Both ways" section, no count line, no level buttons, no caution line and no info bubble on
+  an item list. A card gets `ItemEffectBadges` (`ItemCard`'s `effect` prop): a badge per effect
+  and direction in its tone colour, with the strongest level as an icon (`EvidenceIcon`; one icon per level, two of them need
+  lucide-react 1.72 or newer), and a
+  popover with each nutrient, level, origin and sources. An item with links in both directions
+  shows both badges. The explanations and the icon legend are on *Settings › Effects*
+  (`EffectFilterAbout`, open, under the caution line: the icon legend and two short lines). The rules are pure functions in
+  `lib/effectFilter.ts`. What people see: design guide `patterns/nutrients-and-effects.mdx`,
+  *The effect filter*; differences from the plan: the plan's *As built (PR N5)* and the owner
+  review tables. Tests: `lib/effectFilter.test.ts`, `components/pantry/effectFilter.test.tsx`,
+  `routes/settings/household/itemsTabEffectFilter.test.tsx`, the story tests, and the E2E in
+  `effect-filter.spec.ts` (local, cloud) and `a11y.spec.ts`.

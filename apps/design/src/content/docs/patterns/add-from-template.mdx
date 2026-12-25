@@ -1,0 +1,41 @@
+---
+title: Add from Template
+description: 'The overview of Settings › Add from template is a short menu: Items, Vendors, Emergency packs and Nutrients, each opening its own view.'
+---
+
+Settings › Add from template adds items, stores, emergency packs and
+nutrients from the built-in template. Nothing is written before the person
+presses **Add** (or **Add nutrients**, or **Confirm** in the tag conversion).
+
+## The overview is a short menu
+
+The overview has one row per part, and each row opens its own view (owner
+decision 2026-12-25). A row shows its name and a one-line summary, so the
+person sees what is chosen without opening the view.
+
+| Row | Summary on the row | The view |
+|---|---|---|
+| **Items** | how many template items, how many are picked | the item picker |
+| **Vendors** | how many template stores, how many are picked | the store picker |
+| **Emergency packs** | the pack in use, the number of people and the ticked rows ("Go bag, 2 people, 18 items"), or "Not used" | **Go bag** and **Home stockpile**, the pack settings, the pack box and its pick list. See [Emergency Packs](/patterns/emergency-packs/) |
+| **Nutrients** | how many items can get nutrients, how many tags match a nutrient, or "Nothing to add" | **Nutrients for items you have** and **Nutrients: turn your composition tags into nutrients**. See [Nutrients and Effects](/patterns/nutrients-and-effects/) |
+
+Under the rows: the stock box ("Also stock them at …"), then **Back** and
+**Preview**. The stock box is about the items picked in the Items view. It stays
+while a pack is in use: the pack's rows go to the pack location
+([Each pick goes to its own place](/patterns/emergency-packs/#each-pick-goes-to-its-own-place)).
+
+## Each view
+
+- A view has a heading with the same words as its row, its sections, and
+  **Back** at the bottom. Back goes to the overview.
+- A step that starts in a view comes back to that view: Back or Next in the
+  pack settings returns to Emergency packs; Back in the tag conversion, and
+  the end of a conversion, return to Nutrients.
+- The preview and Add start from the overview, with everything picked in
+  every view.
+
+## Who sees it
+
+A household `member` sees the page read only: the note that says only an
+owner or a manager can add from the template ([Permissions](/patterns/permissions/)).

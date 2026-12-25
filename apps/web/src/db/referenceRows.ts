@@ -35,6 +35,8 @@ export interface ReferenceOverrideData {
   links?: Link[]
   /** `nutrientEffect` only. */
   direction?: EffectDirection
+  /** `effect` only: the household's good direction (server PR #708). */
+  goodDirection?: EffectDirection
 }
 
 export interface ReferenceOverrideRow {
@@ -67,6 +69,11 @@ export interface OwnEffectRow {
   id: string
   names: ReferenceNames
   description?: string | undefined
+  /**
+   * The direction that is good for health (server PR #708). Not indexed, so
+   * no Dexie version: a row stored before it has none, and reads as `null`.
+   */
+  goodDirection?: EffectDirection | null
   links: Link[]
   createdAt: Date
   updatedAt: Date

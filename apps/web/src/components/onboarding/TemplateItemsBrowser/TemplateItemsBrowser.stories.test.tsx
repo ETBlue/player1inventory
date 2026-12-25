@@ -8,7 +8,7 @@ import { defined } from '@/test/narrow'
 import { expectTopBarIconButton } from '@/test/topBarButton'
 import * as stories from './TemplateItemsBrowser.stories'
 
-const { AllItems, WithSelections } = composeStories(stories)
+const { AllItems, WithSelections, PackRows } = composeStories(stories)
 
 // AllItems renders every template row (788 since the stationery and home
 // tools batch). Tests outside the AllItems block render it too, so
@@ -245,3 +245,17 @@ describe(
     })
   },
 )
+
+describe('TemplateItemsBrowser for an emergency pack', () => {
+  it('user sees only the pack rows; a household item says so and can be unticked', async () => {
+    const changes: Set<string>[] = []
+    render(<PackRows onSelectionChange={(keys) => changes.push(keys)} />)
+    expect(await screen.findAllByRole('checkbox')).toHaveLength(3)
+    expect(screen.getByText('In the household')).toBeInTheDocument()
+    expect(screen.queryByText('Already added')).toBeNull()
+    await userEvent.click(screen.getByRole('checkbox', { name: /Flashlight/i }))
+    expect(defined(changes[0], 'the new picks')).toEqual(
+      new Set(['drinking-water-small']),
+    )
+  })
+})

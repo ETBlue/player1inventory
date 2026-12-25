@@ -9,7 +9,12 @@ import { render } from '@testing-library/react'
 import type React from 'react'
 import { expect } from 'vitest'
 
-export const renderWithRouter = async (ui: React.ReactElement) => {
+// `path` is the first URL, for a view that reads its search params (the
+// filters live in the URL).
+export const renderWithRouter = async (
+  ui: React.ReactElement,
+  { path = '/' }: { path?: string } = {},
+) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -19,7 +24,7 @@ export const renderWithRouter = async (ui: React.ReactElement) => {
   const rootRoute = createRootRoute({ component: Wrapper })
   const router = createRouter({
     routeTree: rootRoute,
-    history: createMemoryHistory({ initialEntries: ['/'] }),
+    history: createMemoryHistory({ initialEntries: [path] }),
   })
   const result = render(<RouterProvider router={router} />)
   await router.load()

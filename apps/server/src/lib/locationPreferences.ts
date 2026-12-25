@@ -24,14 +24,25 @@ export function locationPreferencesOf(ctx: Context): Promise<Map<string, Locatio
   const lookup = prisma.locationPreference
     .findMany({
       where: { userId },
-      select: { locationId: true, customOrder: true, lastVisitedAt: true },
+      select: {
+        locationId: true,
+        customOrder: true,
+        lastVisitedAt: true,
+        includeSubLocations: true,
+        includeSubLocationWarnings: true,
+      },
     })
     .then(
       (rows) =>
         new Map(
           rows.map((row) => [
             row.locationId,
-            { customOrder: row.customOrder, lastVisitedAt: row.lastVisitedAt },
+            {
+              customOrder: row.customOrder,
+              lastVisitedAt: row.lastVisitedAt,
+              includeSubLocations: row.includeSubLocations ?? null,
+              includeSubLocationWarnings: row.includeSubLocationWarnings ?? null,
+            },
           ]),
         ),
     )
@@ -51,3 +62,11 @@ export const VISIT_INTERVAL_MS = 60_000
  * migration, so it can change later with no data step.
  */
 export const DEFAULT_LOCATION_SORT = 'custom' as const
+
+/**
+ * The view a person gets on a location before they choose (sub-locations
+ * design 4.3, owner answer N5): "Include sub-locations", with the
+ * sub-locations' warnings. A `LocationPreference` value of null means this.
+ */
+export const DEFAULT_INCLUDE_SUB_LOCATIONS = true
+export const DEFAULT_INCLUDE_SUB_LOCATION_WARNINGS = true

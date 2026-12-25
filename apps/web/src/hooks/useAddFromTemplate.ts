@@ -2,21 +2,24 @@
 // plan PR T2). The rules live in `lib/addFromTemplate.ts`; these hooks give
 // it the household's rows, the stock location and the writer of the mode.
 import { useApolloClient } from '@apollo/client/react'
-import { useQueryClient } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
   getAllItems,
   getAllTags,
   getAllTagTypes,
+  getItemStocksByLocation,
   getVendors,
 } from '@/db/operations'
+import { usePantryDataQuery } from '@/generated/graphql'
 import {
   type HouseholdCatalog,
   runTemplatePlanCloud,
   runTemplatePlanLocal,
   type TemplatePlan,
+  type TemplateRunOptions,
 } from '@/lib/addFromTemplate'
 import { loadTemplate } from '@/lib/templateLoader'
 import { nutrientLimitsOf, templateNutrientRows } from '@/lib/templateNutrients'
@@ -113,10 +116,14 @@ export function useTemplateStockTarget(): TemplateStockTarget {
  * write after the run (owner change 2026-12-17, `lib/templateNutrients.ts`).
  * When that write fails the items stay, a toast says so, and the items show
  * under "Add nutrients" on the "Add from template" page.
+ *
+ * An emergency pack plan with a new location (plan PR T4) creates it first;
+ * `onLocationCreated` gets its id as soon as it exists.
  */
 export function useRunTemplatePlan(): (
   plan: TemplatePlan,
   onProgress?: (done: number, total: number) => void,
+  onLocationCreated?: TemplateRunOptions['onLocationCreated'],
 ) => Promise<Map<string, string>> {
   const { mode } = useDataMode()
   const client = useApolloClient()
@@ -129,10 +136,14 @@ export function useRunTemplatePlan(): (
     async (
       plan: TemplatePlan,
       onProgress?: (done: number, total: number) => void,
+      onLocationCreated?: TemplateRunOptions['onLocationCreated'],
     ) => {
       if (mode === 'cloud') {
         try {
-          return await runTemplatePlanCloud(client, plan, { onProgress })
+          return await runTemplatePlanCloud(client, plan, {
+            onProgress,
+            onLocationCreated,
+          })
         } finally {
           await client.refetchQueries({ include: 'active' }).catch(() => {})
         }
@@ -140,6 +151,7 @@ export function useRunTemplatePlan(): (
       try {
         return await runTemplatePlanLocal(plan, activeLocationId, {
           onProgress,
+          onLocationCreated,
         })
       } finally {
         await queryClient.invalidateQueries()
@@ -148,8 +160,8 @@ export function useRunTemplatePlan(): (
     [mode, client, queryClient, activeLocationId],
   )
   return useCallback(
-    async (plan, onProgress) => {
-      const itemIds = await writeItems(plan, onProgress)
+    async (plan, onProgress, onLocationCreated) => {
+      const itemIds = await writeItems(plan, onProgress, onLocationCreated)
       try {
         const template = await loadTemplate()
         const limits = nutrientLimitsOf(nutrients.data)
@@ -170,5 +182,37 @@ export function useRunTemplatePlan(): (
       return itemIds
     },
     [writeItems, nutrients.data, replaceItemNutrients, t],
+  )
+}
+
+/**
+ * The ids of the items stocked at one location, or `undefined` while they
+ * load (or with no location). An emergency pack that reuses a location
+ * passes these as `alreadyStocked`, so the preview counts only the rows the
+ * writer writes (owner review round 3 of plan PR T4, 2026-12-25). Cloud
+ * reads `PantryData` for that location, the pantry's own document.
+ */
+export function useStockedItemIdsAt(
+  locationId: string | undefined,
+): ReadonlySet<string> | undefined {
+  const { mode } = useDataMode()
+  const isCloud = mode === 'cloud'
+  const local = useQuery({
+    queryKey: ['itemStocks', 'location', locationId],
+    queryFn: () => getItemStocksByLocation(locationId ?? ''),
+    enabled: !isCloud && locationId !== undefined,
+  })
+  const cloud = usePantryDataQuery({
+    variables: { locationId: locationId ?? '' },
+    skip: !isCloud || locationId === undefined,
+    fetchPolicy: 'cache-and-network',
+  })
+  const rows = isCloud ? cloud.data?.itemStocks : local.data
+  return useMemo(
+    () =>
+      locationId === undefined || rows === undefined
+        ? undefined
+        : new Set(rows.map((row) => row.itemId)),
+    [locationId, rows],
   )
 }

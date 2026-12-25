@@ -6,6 +6,7 @@ import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LinksField } from '@/components/shared/LinksField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
+import { Button } from '@/components/ui/button'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useDisplayName } from '@/hooks/useDisplayName'
 import {
@@ -14,13 +15,20 @@ import {
 } from '@/hooks/useSaveControl'
 import { linksForSave, linksHaveError, sameLinks } from '@/lib/linkField'
 import { hasAnyName, sameNames } from '@/lib/nameField'
-import { type Link, type LocalizedNames, normaliseNames } from '@/types'
+import {
+  type EffectDirection,
+  type Link,
+  type LocalizedNames,
+  normaliseNames,
+} from '@/types'
 
 export interface ReferenceInfoSave {
   names: LocalizedNames
   /** Only when the person changed the text. */
   description?: string
   links: Link[]
+  /** An effect only: its good direction; `null` for none. */
+  goodDirection?: EffectDirection | null
 }
 
 interface ReferenceInfoFormProps {
@@ -30,6 +38,16 @@ interface ReferenceInfoFormProps {
   /** The text in the app language (`descriptionText`). */
   description: string
   links: readonly Link[]
+  /**
+   * An effect only: its good direction (server PR #708). Left out for a
+   * nutrient, which has none.
+   */
+  goodDirection?: EffectDirection | null
+  /**
+   * Offer "None". A household version cannot remove a built-in good
+   * direction (the server keeps the built-in value), so it is off there.
+   */
+  allowNoGoodDirection?: boolean
   /**
    * May return a promise. When it rejects, the save failed: the form puts
    * its baseline back, so the edit is unsaved again. The caller shows the
@@ -56,6 +74,8 @@ export function ReferenceInfoForm({
   names: storedNames,
   description: storedDescription,
   links: storedLinks,
+  goodDirection: storedGood,
+  allowNoGoodDirection = true,
   onSave,
   isPending,
   onDirtyChange,
@@ -71,11 +91,17 @@ export function ReferenceInfoForm({
   const [links, setLinks] = useState<Link[]>([...storedLinks])
   const [savedLinks, setSavedLinks] = useState<Link[]>([...storedLinks])
   const description = useDescriptionDraft(storedDescription)
+  const hasGood = storedGood !== undefined
+  const [good, setGood] = useState<EffectDirection | null>(storedGood ?? null)
+  const [savedGood, setSavedGood] = useState<EffectDirection | null>(
+    storedGood ?? null,
+  )
 
   const isDirty =
     !sameNames(names, savedNames) ||
     !sameLinks(links, savedLinks) ||
-    description.changed
+    description.changed ||
+    good !== savedGood
   const nameError = hasAnyName(names) ? undefined : t('validation.required')
 
   useEffect(() => {
@@ -95,23 +121,26 @@ export function ReferenceInfoForm({
   const save = async (): Promise<boolean> => {
     const trimmed = normaliseNames(names)
     const cleanLinks = linksForSave(links, 'item')
-    const previous = { names: savedNames, links: savedLinks }
+    const previous = { names: savedNames, links: savedLinks, good: savedGood }
     const descriptionSave = description.beginSave()
     const result = onSave({
       names: trimmed,
       links: cleanLinks,
       ...descriptionSave.patch,
+      ...(hasGood && { goodDirection: good }),
     })
     setNames(trimmed)
     setSavedNames(trimmed)
     setLinks(cleanLinks)
     setSavedLinks(cleanLinks)
+    setSavedGood(good)
     try {
       await result
       return true
     } catch {
       setSavedNames(previous.names)
       setSavedLinks(previous.links)
+      setSavedGood(previous.good)
       descriptionSave.revert()
       return false
     }
@@ -151,6 +180,15 @@ export function ReferenceInfoForm({
           readOnly={readOnly}
           readOnlyHint={false}
         />
+        {hasGood && (
+          <GoodDirectionField
+            id={`${idPrefix}-good-direction`}
+            value={good}
+            onChange={setGood}
+            readOnly={readOnly}
+            allowNone={allowNoGoodDirection}
+          />
+        )}
         {readOnly ? (
           // Read only, the links are sources: folded, like every source
           // list (`SourceList`, owner review of #664, round 2)
@@ -185,5 +223,77 @@ export function ReferenceInfoForm({
         )}
       </form>
     </FormLockProvider>
+  )
+}
+
+/**
+ * The good direction of an effect: Lowers, Raises and (for an own effect)
+ * None, as a group of buttons (design guide `patterns/forms.mdx`, *A choice
+ * of 2 or 3 options*). Part of the form's draft: the top bar Save writes it.
+ */
+function GoodDirectionField({
+  id,
+  value,
+  onChange,
+  readOnly,
+  allowNone,
+}: {
+  id: string
+  value: EffectDirection | null
+  onChange: (value: EffectDirection | null) => void
+  readOnly: boolean
+  allowNone: boolean
+}) {
+  const { t } = useTranslation()
+  const options: (EffectDirection | null)[] = allowNone
+    ? ['lowers', 'raises', null]
+    : ['lowers', 'raises']
+  if (readOnly) {
+    return (
+      <div className="space-y-1">
+        <h3 className="text-sm font-medium leading-none">
+          {t('reference.goodDirection.label')}
+        </h3>
+        <p className="text-sm" data-good-direction={value ?? 'none'}>
+          {t(`reference.goodDirection.value.${value ?? 'none'}`)}
+        </p>
+      </div>
+    )
+  }
+  return (
+    <fieldset className="space-y-1" aria-describedby={`${id}-hint`}>
+      <legend className="mb-1 text-sm font-medium leading-none">
+        {t('reference.goodDirection.label')}
+      </legend>
+      <div className="flex max-w-sm">
+        {options.map((option, index) => {
+          const pressed = value === option
+          return (
+            <Button
+              key={option ?? 'none'}
+              type="button"
+              size="sm"
+              aria-pressed={pressed}
+              variant={pressed ? 'neutral' : 'neutral-outline'}
+              onClick={() => onChange(option)}
+              className={`flex-1 ${
+                index === 0
+                  ? 'rounded-r-none'
+                  : index === options.length - 1
+                    ? 'rounded-l-none -ml-px'
+                    : 'rounded-none -ml-px'
+              }`}
+            >
+              {option === null
+                ? t('reference.goodDirection.none')
+                : t(`reference.goodDirection.${option}`)}
+            </Button>
+          )
+        })}
+      </div>
+      <p id={`${id}-hint`} className="text-xs text-foreground-muted">
+        {t('reference.goodDirection.hint')}
+      </p>
+    </fieldset>
   )
 }

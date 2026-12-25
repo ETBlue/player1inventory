@@ -108,6 +108,9 @@ export const MIGRATION_DEPLOYS = [
     // no backfill. Its check reads cart rows the earlier steps wrote.
     // add_location_items_unstocked (location Items tab plan PR L1) needs no
     // seed step: one new ActivityAction value.
+    // add_vendor_categories (vendor categories plan PR VC1a) needs no seed
+    // step: one NOT NULL column with DEFAULT '{}' on "Vendor", no backfill.
+    // Its check reads vendor rows the earlier steps wrote.
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -138,6 +141,8 @@ export const MIGRATION_DEPLOYS = [
       '20261221000000_add_link_suggestions',
       '20261222000000_add_location_items_unstocked',
       '20261225000000_add_effect_good_direction',
+      '20261226000000_add_vendor_categories',
+      '20261227000000_add_location_tree',
     ],
   },
 ] as const

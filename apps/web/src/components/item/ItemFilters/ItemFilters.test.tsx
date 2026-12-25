@@ -22,6 +22,12 @@ vi.mock('@/hooks/useUrlSearchAndFilters', () => ({
     setConsumableFilter: vi.fn(),
     trackingUnitFilter: { kind: 'all' as const },
     setTrackingUnitFilter: vi.fn(),
+    effectPicks: [],
+    minEvidence: undefined,
+    toggleEffectPick: vi.fn(),
+    setMinEvidence: vi.fn(),
+    setStrongestLevel: vi.fn(),
+    clearEffectPicks: vi.fn(),
   })),
 }))
 
@@ -44,6 +50,16 @@ const { useTagTypes, useTags, useTagsWithDepth } = await import(
 // here returned `{ data }` alone, so the two flags came back `undefined` where
 // the hook declares `boolean`. Both are `false` for a settled, successful read,
 // which is the state every test in this file describes.
+// The Effects axis fields of `useUrlSearchAndFilters` (plan PR N5): no pick
+const EFFECT_STATE = {
+  effectPicks: [],
+  minEvidence: undefined,
+  toggleEffectPick: vi.fn(),
+  setMinEvidence: vi.fn(),
+  setStrongestLevel: vi.fn(),
+  clearEffectPicks: vi.fn(),
+}
+
 const QUERY_RESULT = <T,>(data: T) => ({
   data,
   isLoading: false,
@@ -116,6 +132,7 @@ describe('ItemFilters count badges', () => {
       setIsFiltersVisible: vi.fn(),
       setIsTagsVisible: vi.fn(),
       clearAllFilters: vi.fn(),
+      ...EFFECT_STATE,
     })
     vi.mocked(useTagTypes).mockReturnValue(QUERY_RESULT([]))
     vi.mocked(useTags).mockReturnValue(QUERY_RESULT([]))
@@ -144,6 +161,7 @@ describe('ItemFilters count badges', () => {
       setIsFiltersVisible: vi.fn(),
       setIsTagsVisible: vi.fn(),
       clearAllFilters: vi.fn(),
+      ...EFFECT_STATE,
     })
 
     // When the filter bar renders with vendors
@@ -177,6 +195,7 @@ describe('ItemFilters count badges', () => {
       setIsFiltersVisible: vi.fn(),
       setIsTagsVisible: vi.fn(),
       clearAllFilters: vi.fn(),
+      ...EFFECT_STATE,
     })
 
     // When the filter bar renders with recipes
@@ -230,6 +249,7 @@ describe('ItemFilters count badges', () => {
       setIsFiltersVisible: vi.fn(),
       setIsTagsVisible: vi.fn(),
       clearAllFilters: vi.fn(),
+      ...EFFECT_STATE,
     })
 
     // When the filter bar renders
@@ -261,6 +281,7 @@ describe('ItemFilters Consumable filter', () => {
     consumableFilter: 'all' | 'consumable' | 'notConsumable',
     setConsumableFilter = vi.fn(),
     setTrackingUnitFilter = vi.fn(),
+    toggleEffectPick = vi.fn(),
   ) {
     vi.mocked(useUrlSearchAndFilters).mockReturnValue({
       filterState: {},
@@ -282,6 +303,11 @@ describe('ItemFilters Consumable filter', () => {
       setIsFiltersVisible: vi.fn(),
       setIsTagsVisible: vi.fn(),
       clearAllFilters: vi.fn(),
+      effectPicks: [],
+      minEvidence: undefined,
+      toggleEffectPick,
+      setMinEvidence: vi.fn(),
+      clearEffectPicks: vi.fn(),
     })
     return setConsumableFilter
   }
@@ -307,6 +333,39 @@ describe('ItemFilters Consumable filter', () => {
 
     // Then the URL filter changes
     expect(setConsumableFilter).toHaveBeenCalledWith('notConsumable')
+  })
+
+  it('user can pick an effect and a direction in the Effects axis, after Recipes', async () => {
+    // Given the built-in effects (local mode reads them from the code)
+    const toggleEffectPick = vi.fn()
+    hookState('all', vi.fn(), vi.fn(), toggleEffectPick)
+    await renderWithRouter(
+      <ItemFilters items={mockItems} recipes={mockRecipes} />,
+    )
+    const user = userEvent.setup()
+
+    // Then the Effects trigger comes right after the Recipes trigger
+    const effects = await screen.findByRole('button', { name: 'Effects' })
+    const buttons = screen.getAllByRole('button')
+    const recipesAt = buttons.findIndex((b) =>
+      /Recipes/.test(b.textContent ?? ''),
+    )
+    expect(buttons.indexOf(effects)).toBe(recipesAt + 1)
+
+    // When the user picks "Inflammatory markers, lowers"
+    await user.click(effects)
+    // (with its count: no item here has a nutrient)
+    await user.click(
+      await screen.findByRole('menuitemcheckbox', {
+        name: 'Inflammatory markers, lowers, 0 items',
+      }),
+    )
+
+    // Then the URL gets that pick
+    expect(toggleEffectPick).toHaveBeenCalledWith({
+      effectRef: 'b:inflammation',
+      direction: 'lowers',
+    })
   })
 
   it('user sees the active Consumable choice from the URL', async () => {

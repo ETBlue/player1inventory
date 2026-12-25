@@ -42,6 +42,10 @@ export interface LocationRow {
   description?: string | null
   myRole: string | null
   lastVisitedAt: string | null
+  // The parent location, or null for a top location (sub-locations plan PR
+  // S1). Optional in this type only for small test fixtures; the query
+  // always selects it. Missing reads as null.
+  parentId?: string | null
 }
 
 /** The household as `documents.ts` selects it. */

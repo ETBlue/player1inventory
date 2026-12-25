@@ -94,13 +94,13 @@ model Tag {
 }
 
 model Vendor {
-  id          String  @id @default(cuid())
+  id          String   @id @default(cuid())
   // A mirror of mirrorName(names) for old web bundles (catalog names in two
   // languages, PR 2). The cleanup PR removes it (decision D10).
   name        String
   // One name per language, for example { "en": "Milk", "tw": "牛奶" }. The
   // keys are NAME_LANGUAGES in packages/types/src/catalogNames.ts.
-  names       Json    @default("{}")
+  names       Json     @default("{}")
   // What this row is, in the words of the people who may edit its name
   // (design 2026-12-07, descriptions and notes, D1). Plain text, at most 1000
   // code points (cleanText). Null = no description.
@@ -109,7 +109,12 @@ model Vendor {
   // 5.1): its website, online shop and store list. `kind` is required on a
   // vendor (LINK_KINDS in packages/types/src/links.ts). Always written by
   // linksForWrite (src/lib/links.ts), never from the input as it came.
-  links       Json    @default("[]")
+  links       Json     @default("[]")
+  // The vendor's categories: built-in keys only (VENDOR_CATEGORIES in
+  // packages/types/src/vendorCategories.ts), in the built-in order, no
+  // repeats (vendor categories design 2026-12-19, 5.1). Only
+  // vendorCategoriesForWrite (src/lib/vendorCategories.ts) writes it.
+  categories  String[] @default([])
   householdId String
 
   household Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
@@ -393,26 +398,48 @@ model Shelf {
 }
 
 model Location {
-  id            String    @id @default(cuid())
-  name          String
+  id             String    @id @default(cuid())
+  name           String
   // What this row is, in the words of the people who may edit its name
   // (design 2026-12-07, descriptions and notes, D1). Plain text, at most 1000
   // code points (cleanText). Null = no description.
-  description   String?
-  order         Int
+  description    String?
+  order          Int
   // No `isDefault` and no `userId` since the drop_user_scope migration
   // (households H3a task 3.14). A location belongs to a household, and a
   // person's rights on it come from LocationMember.
-  householdId   String
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  householdId    String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
   // When the data at this location last changed: its stock, carts or logs
   // (households H7b, decision T79). The "Last updated" sort reads it.
   // `publishChange` sets it after a write that sends STOCK, CART or LOG for
   // this location. Null means nothing has changed here since the column was
   // added, and the location had no stock row then. The add_location_preferences
   // migration fills it once from the newest `ItemStock.updatedAt`.
-  dataUpdatedAt DateTime?
+  dataUpdatedAt  DateTime?
+  // The location tree (sub-locations design 2026-12-25, 2.1). Null = a top
+  // location. `topLocationId` is the top of this row's `parentId` chain; it
+  // equals `id` on a top location. It is a stored copy, so a role check stays
+  // one read (every role on a sub-location is the role on its top location).
+  // ONLY `src/lib/locationTree.ts` writes these two columns.
+  parentId       String?
+  topLocationId  String
+  // The warning switches (design 4.7). Stored since PR S1; read from PR S2 on.
+  // Off by default. `notCheckedDays` is 1 to 365 (a CHECK in the migration).
+  warnExpiring   Boolean   @default(false)
+  warnNotChecked Boolean   @default(false)
+  notCheckedDays Int       @default(180)
+  warnLowStock   Boolean   @default(false)
+
+  // NoAction, not Restrict: Postgres checks the foreign key at the END of the
+  // statement, so a one-statement delete of every location of a household
+  // (deleteHouseholdData, deleteAllLocations, /e2e/cleanup, the Household
+  // cascade) still works. A single delete of a parent with children fails.
+  parent        Location?  @relation("LocationParent", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children      Location[] @relation("LocationParent")
+  top           Location   @relation("LocationTop", fields: [topLocationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  treeLocations Location[] @relation("LocationTop")
 
   household     Household            @relation(fields: [householdId], references: [id], onDelete: Cascade)
   members       LocationMember[]
@@ -427,6 +454,8 @@ model Location {
   notes         LocationNote[]
 
   @@index([householdId, order])
+  @@index([parentId])
+  @@index([topLocationId])
 }
 
 // Per-(item × location) stock STATE. Configuration (units, packaging,
@@ -557,27 +586,31 @@ enum LocationRole {
 // A group of people who share a catalog and locations. Households H3a. See
 // docs/global/permissions/2026-10-04-households-design.md.
 model Household {
-  id             String    @id @default(cuid())
-  name           String
+  id               String    @id @default(cuid())
+  name             String
   // What this row is, in the words of the people who may edit its name
   // (design 2026-12-07, descriptions and notes, D1). Plain text, at most 1000
   // code points (cleanText). Null = no description.
-  description    String?
+  description      String?
   // Mirrors the HouseholdMember row with role owner, and is written in the same
   // transaction as that row (decision H15). The member row is the source of
   // truth for rights. Null after the owner's account is deleted, until someone
   // accepts the hand-over (H6).
-  ownerId        String?
-  owner          User?     @relation("HouseholdOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  ownerGoneAt    DateTime?
+  ownerId          String?
+  owner            User?     @relation("HouseholdOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerGoneAt      DateTime?
   // How many days a stock status stays fresh: a stock row not checked for
   // longer shows a label (MCP design 2026-12-06, M5 and section 7). 1 to 365,
   // checked by `setStockFreshDays`. Every writer still writes it itself: the
   // Prisma fakes apply no default (prisma/CLAUDE.md, the "NOT NULL with a
   // constant default" section).
-  stockFreshDays Int       @default(1)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  stockFreshDays   Int       @default(1)
+  // How many levels of sub-locations a top location may hold (sub-locations
+  // design 2.3, Q43): 1 to 8 (a CHECK in the migration), default 4. The top
+  // location is level 0. Written by `setMaxLocationDepth`.
+  maxLocationDepth Int       @default(4)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   members                HouseholdMember[]
   locations              Location[]
@@ -739,6 +772,10 @@ enum ActivityAction {
   // setLocationItems removed items from one location.
   // details: { locationName, count }.
   LOCATION_ITEMS_UNSTOCKED
+  // Sub-locations plan PR S1 (design 5.4): moveLocation moved a location.
+  // details: { locationName, fromName, toName, gained, lost }; toName is
+  // null when the location became a top location.
+  LOCATION_MOVED
 }
 
 // One row of the household activity log (households H6, decision T46). Owners
@@ -860,11 +897,18 @@ enum LocationSort {
 // not data a person would lose, so a household that holds only preference
 // rows is still "empty" at a join, and the rows go with it.
 model LocationPreference {
-  userId        String
-  locationId    String
-  customOrder   Int?
-  lastVisitedAt DateTime?
-  updatedAt     DateTime  @updatedAt
+  userId                     String
+  locationId                 String
+  customOrder                Int?
+  lastVisitedAt              DateTime?
+  // Sub-locations design 2.1 (Q44, Q54): true = "Include sub-locations",
+  // false = "{name} only". Null = the default (N5). Added in PR S1, used from
+  // PR S2 on.
+  includeSubLocations        Boolean?
+  // Q56: with "Include sub-locations", show the sub-locations' warnings too.
+  // Null = the default (N5).
+  includeSubLocationWarnings Boolean?
+  updatedAt                  DateTime  @updatedAt
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)

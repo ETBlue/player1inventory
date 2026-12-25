@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react'
 import {
   Cloud,
   CreditCard,
-  Github,
   Keyboard,
   LifeBuoy,
   LogOut,
@@ -16,6 +15,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useState } from 'react'
+import { GithubMark } from '@/components/shared/GithubMark'
 import { Button } from './button'
 import {
   DropdownMenu,
@@ -250,7 +250,7 @@ export const WithSeparatorsAndLabels: Story = {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem>
-          <Github />
+          <GithubMark />
           GitHub
         </DropdownMenuItem>
         <DropdownMenuItem>

@@ -417,6 +417,10 @@ export interface Location {
 // type-only, so it is erased at build time and makes no runtime cycle.
 export * from './quantity'
 
+// The expiry date rules shared by the web and the server (sub-locations plan
+// PR S2): `inferExpirationMode` and `computeExpiryDate`.
+export * from './expiration'
+
 // The location role rules shared by the web and the server (households H5c,
 // decision T33): the rank map, `locationRoleAtLeast` and
 // `canChangeLocationRole`.
@@ -464,3 +468,13 @@ export * from './links'
 // The Settings Items tabs' "tick, then Save" writes (location Items tab design
 // 2026-12-18): `MAX_SET_ITEMS` and `setItemsProblem`.
 export * from './setItems'
+
+// The 26 built-in vendor categories (vendor categories design 2026-12-19,
+// section 3): `VENDOR_CATEGORIES`, `isVendorCategory` and
+// `normalizeVendorCategories`.
+export * from './vendorCategories'
+
+// The location tree rules (sub-locations design 2026-12-25, 2.3):
+// `buildLocationTree`, `levelOf`, `heightOf`, `subtreeIds`, `topOf`,
+// `locationPath`, `canMoveTo`, `canAddInside` and `deepestTree`.
+export * from './locationTree'

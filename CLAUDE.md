@@ -102,6 +102,8 @@ location's stock, carts and logs).
   Never write `row.userId === ctx.userId` or `row.householdId === …` as a check. A `where`
   filter on a read is fine. Local mode (`apps/web/src/db/`) has no role checks.
 - For a read across locations use `locationIdsWithRole`. Never write a new membership query.
+- A role on a sub-location is the role on its top location (`Location.topLocationId`); only
+  `lib/locationTree.ts` writes the tree.
 - Inside an interactive transaction pass `tx` as the `db` argument.
 - Who may change a location role: ONE pure function, `canChangeLocationRole`
   (`packages/types/src/locationRoles.ts`). The server and the web both call it.
@@ -142,7 +144,7 @@ location's stock, carts and logs).
 
 - **Every catalog writer builds its Prisma `data` with the helpers in `apps/server/src/lib/`:**
   `namesForWrite`, `unitNamesForWrite`, `descriptionForWrite`, `linksForWrite` (items:
-  `itemLinksForWrite`), `referenceOverrideForWrite`. **Never write a map without its
+  `itemLinksForWrite`), `vendorCategoriesForWrite`, `referenceOverrideForWrite`. **Never write a map without its
   mirror** (the old `name`, `packageUnit`, `measurementUnit` columns).
 - Web: show `useDisplayName()` / `useUnitName()`, never `row.name`
   (`lib/catalogNameReads.guard.test.ts`). Send a map only from `newNames`; never send a

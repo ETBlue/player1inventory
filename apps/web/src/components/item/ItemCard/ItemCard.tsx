@@ -1,3 +1,4 @@
+import { isExpiringSoon } from '@p1i/types'
 import { Link } from '@tanstack/react-router'
 import {
   Calculator,
@@ -12,12 +13,14 @@ import type React from 'react'
 import { Fragment, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemStockSummary } from '@/components/item/ItemStockSummary'
+import { ItemEffectBadges } from '@/components/reference/ItemEffectBadges'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import type { ItemEffectEntry } from '@/hooks/useEffectFilter'
 import { computeExpiryDate, inferExpirationMode } from '@/lib/expiration'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
 import {
@@ -104,6 +107,10 @@ interface ItemCardProps {
   // card is not a link. The quick edit button does not show. Pass
   // `isChecked` and `onCheckboxToggle` with it.
   selectMode?: boolean
+  // An active effect filter (catalog templates plan PR N5): how it matched
+  // this item. Shows the effect badges (both directions when the item has
+  // links in both). Pass `useEffectFilter().entryOf(item.id)`.
+  effect?: ItemEffectEntry | undefined
 }
 
 export function ItemCard({
@@ -138,6 +145,7 @@ export function ItemCard({
   highlightedName,
   showDescription = false,
   selectMode = false,
+  effect,
 }: ItemCardProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -371,6 +379,7 @@ export function ItemCard({
       {/* Outside the name link, so the link's name stays the item's */}
       {showDescription && <DescriptionLine text={item.description} />}
       <CardContent className={`mt-1 ${showsInactive ? 'opacity-muted' : ''}`}>
+        {effect && <ItemEffectBadges entry={effect} />}
         <div className="flex items-center gap-1">
           {[
             // A non-consumable item shows no expiry (design, PR 2). Its
@@ -385,9 +394,13 @@ export function ItemCard({
                     const daysUntilExpiration = Math.ceil(
                       (estimatedDueDate.getTime() - Date.now()) / 86400000,
                     )
-                    const isWarning =
-                      item.expirationThreshold != null &&
-                      daysUntilExpiration <= item.expirationThreshold
+                    // The shared rule (`@p1i/types`), so the server's
+                    // location warnings count the same items.
+                    const isWarning = isExpiringSoon(
+                      estimatedDueDate,
+                      item.expirationThreshold,
+                      new Date(),
+                    )
 
                     return (
                       <span

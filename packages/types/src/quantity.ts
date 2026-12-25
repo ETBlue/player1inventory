@@ -23,7 +23,8 @@
 // `isStockActive` is a value import from `./index`, which also re-exports this
 // file. The cycle is safe: `shoppingNeedOf` reads it only when it is called,
 // never while the modules load.
-import { isStockActive, type StockConfigFields, type StockFields } from './index'
+import { computeExpiryDate } from './expiration'
+import { isConsumable, isStockActive, type StockConfigFields, type StockFields } from './index'
 
 // Quantity helpers operate on the whole joined stock shape: the per-location
 // state (StockFields, on ItemStock) plus the global configuration
@@ -86,6 +87,139 @@ export function isStockStale(
 ): boolean {
   if (lastCheckedAt == null) return true
   return now.getTime() - lastCheckedAt.getTime() > days * DAY_MS
+}
+
+// True when an expiry date is close enough for the item's warning: the whole
+// days left (rounded UP, so 2.5 days is 3) are at most `expirationThreshold`.
+// A date in the past is always soon. No date or no threshold: false.
+// The same rule the item card shows (`ItemCard.tsx`), moved here in
+// sub-locations plan PR S2 (task S2.1) so the server's `locationWarnings` can
+// count it.
+export function isExpiringSoon(
+  dueDate: Date | null | undefined,
+  expirationThreshold: number | null | undefined,
+  now: Date,
+): boolean {
+  if (dueDate == null || expirationThreshold == null) return false
+  const daysLeft = Math.ceil((dueDate.getTime() - now.getTime()) / DAY_MS)
+  return daysLeft <= expirationThreshold
+}
+
+// ── THE LOCATION WARNINGS (sub-locations design 4.7) ──
+
+// The "Not checked" days of a location (Q65): a whole number from 1 to 365,
+// 180 by default (the column default, sub-locations PR S1).
+export const NOT_CHECKED_DAYS_MIN = 1
+export const NOT_CHECKED_DAYS_MAX = 365
+export const NOT_CHECKED_DAYS_DEFAULT = 180
+
+/** True for a whole number of days from 1 to 365 (`notCheckedDays`). */
+export function isValidNotCheckedDays(days: number): boolean {
+  return Number.isInteger(days) && days >= NOT_CHECKED_DAYS_MIN && days <= NOT_CHECKED_DAYS_MAX
+}
+
+/** A location's three warning switches (Q35, Q64, Q65). */
+export interface LocationWarningSwitches {
+  warnExpiring: boolean
+  warnNotChecked: boolean
+  notCheckedDays: number
+  warnLowStock: boolean
+}
+
+/** One location's OWN warning counts. A switch that is off counts 0. */
+export interface LocationWarningCounts {
+  expiring: number
+  notChecked: number
+  low: number
+}
+
+/** The stock row fields the counts read. A Prisma row and a Dexie row both fit. */
+export interface WarningStockRow {
+  itemId: string
+  targetQuantity: number
+  refillThreshold: number
+  packedQuantity: number
+  unpackedQuantity: number
+  isActive?: boolean | null
+  dueDate?: Date | null
+  lastCheckedAt?: Date | null
+}
+
+/** The item fields the counts read, with the web's spelling of `expirationMode`. */
+export interface WarningItem {
+  id: string
+  targetUnit: 'package' | 'measurement'
+  measurementUnit?: string | null
+  amountPerPackage?: number | null
+  consumable?: boolean | null
+  expirationMode?: StockConfigFields['expirationMode'] | null
+  estimatedDueDays?: number | null
+  expirationThreshold?: number | null
+}
+
+/**
+ * Count one location's stock rows for its warning switches (design 4.7):
+ *
+ * | Switch | A row counts when |
+ * |---|---|
+ * | Expiring | the item card's expiry warning is on: a consumable item with an amount above 0, an expiry date (`computeExpiryDate`), and `isExpiringSoon` |
+ * | Not checked | `isStockStale(lastCheckedAt, notCheckedDays, now)` |
+ * | Low stock | `getStockStatus` is `error` (below the refill level; exactly at it is not counted) |
+ *
+ * A row that is not active at the location (`isStockActive`), or whose item is
+ * not in `items`, counts for nothing. A non-consumable item counts its whole
+ * packages only, as its card does.
+ *
+ * `lastPurchaseDates` (by item id) gives the date a "days from purchase" item
+ * counts from. Without it such an item has no expiry date, so it is not
+ * counted as expiring.
+ *
+ * The counts are the location's OWN. A caller that shows a parent with its
+ * sub-locations adds the sub-locations' counts itself.
+ */
+export function locationWarningCounts(
+  stocks: readonly WarningStockRow[],
+  items: readonly WarningItem[],
+  switches: LocationWarningSwitches,
+  now: Date,
+  lastPurchaseDates?: ReadonlyMap<string, Date>,
+): LocationWarningCounts {
+  const itemById = new Map(items.map((i) => [i.id, i]))
+  const counts: LocationWarningCounts = { expiring: 0, notChecked: 0, low: 0 }
+  for (const row of stocks) {
+    const item = itemById.get(row.itemId)
+    if (!item || !isStockActive(row)) continue
+    const consumable = isConsumable(item)
+    const quantity = consumable
+      ? getCurrentQuantity({
+          ...row,
+          targetUnit: item.targetUnit,
+          measurementUnit: item.measurementUnit ?? undefined,
+          amountPerPackage: item.amountPerPackage ?? undefined,
+          consumeAmount: 1,
+        } as Stock)
+      : Math.max(0, Math.floor(row.packedQuantity))
+
+    if (switches.warnExpiring && consumable && quantity > 0) {
+      // Keys only when set: the web compiles with `exactOptionalPropertyTypes`.
+      const expiry = computeExpiryDate(
+        {
+          ...(item.expirationMode != null ? { expirationMode: item.expirationMode } : {}),
+          ...(item.estimatedDueDays != null ? { estimatedDueDays: item.estimatedDueDays } : {}),
+          ...(row.dueDate != null ? { dueDate: row.dueDate } : {}),
+        },
+        lastPurchaseDates?.get(row.itemId),
+      )
+      if (isExpiringSoon(expiry, item.expirationThreshold, now)) counts.expiring += 1
+    }
+    if (switches.warnNotChecked && isStockStale(row.lastCheckedAt, switches.notCheckedDays, now)) {
+      counts.notChecked += 1
+    }
+    if (switches.warnLowStock && getStockStatus(quantity, row.refillThreshold) === 'error') {
+      counts.low += 1
+    }
+  }
+  return counts
 }
 
 // The household setting "stock status stays fresh for N days" (MCP shopping

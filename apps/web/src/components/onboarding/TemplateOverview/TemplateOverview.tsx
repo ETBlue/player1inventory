@@ -2,6 +2,7 @@ import { ArrowLeft, Blocks, Check, ChevronRight, Loader2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 interface TemplateOverviewProps {
   selectedItemCount: number
@@ -20,8 +21,24 @@ interface TemplateOverviewProps {
   confirmLabel?: string
   /** Turns the confirm button off (the stock box still waits, for example) */
   confirmDisabled?: boolean
-  /** Shown under the two rows: the stock box (plan PR T2) */
+  /** Picks made in another view (an emergency pack's rows): they count too */
+  otherSelectionCount?: number
+  /** Shown under the rows: the stock box (plan PR T2) */
   children?: ReactNode
+  /**
+   * More rows under Items and Vendors, each opening its own view
+   * (Add from template: Emergency packs and Nutrients, owner decision
+   * 2026-12-25). Onboarding passes none.
+   */
+  moreRows?: OverviewRow[]
+}
+
+/** One more row of the overview: a label, a one-line summary, and a view */
+export interface OverviewRow {
+  key: string
+  label: string
+  summary: string
+  onClick: () => void
 }
 
 export function TemplateOverview({
@@ -38,12 +55,17 @@ export function TemplateOverview({
   title,
   confirmLabel,
   confirmDisabled = false,
+  otherSelectionCount = 0,
   children,
+  moreRows = [],
 }: TemplateOverviewProps) {
   const { t } = useTranslation()
 
   const isConfirmDisabled =
-    confirmDisabled || (selectedItemCount === 0 && selectedVendorCount === 0)
+    confirmDisabled ||
+    (selectedItemCount === 0 &&
+      selectedVendorCount === 0 &&
+      otherSelectionCount === 0)
 
   return (
     <div className="min-h-[100cqh] flex flex-col items-center justify-center p-6 gap-6">
@@ -86,9 +108,10 @@ export function TemplateOverview({
           variant="neutral-outline"
           size="lg"
           onClick={onEditVendors}
-          className="w-full justify-between py-4 h-auto
-          rounded-tl-none rounded-tr-none -mt-px
-          bg-background-elevated"
+          className={cn(
+            'w-full justify-between py-4 h-auto rounded-tl-none rounded-tr-none -mt-px bg-background-elevated',
+            moreRows.length > 0 && 'rounded-bl-none rounded-br-none',
+          )}
         >
           <span>
             <span className="font-bold">{totalVendorCount}</span>{' '}
@@ -102,6 +125,27 @@ export function TemplateOverview({
             <ChevronRight className="shrink-0" />
           </span>
         </Button>
+
+        {moreRows.map((row, index) => (
+          <Button
+            key={row.key}
+            type="button"
+            variant="neutral-outline"
+            size="lg"
+            onClick={row.onClick}
+            className={cn(
+              'w-full justify-between gap-4 py-4 h-auto -mt-px rounded-tl-none rounded-tr-none bg-background-elevated whitespace-normal text-left',
+              index < moreRows.length - 1 && 'rounded-bl-none rounded-br-none',
+            )}
+          >
+            <span className="font-bold">{row.label}</span>
+            <span className="flex-1" />
+            <span className="flex items-center gap-2 text-foreground-muted text-right">
+              <span>{row.summary}</span>
+              <ChevronRight className="shrink-0" />
+            </span>
+          </Button>
+        ))}
       </div>
 
       {children !== undefined && (

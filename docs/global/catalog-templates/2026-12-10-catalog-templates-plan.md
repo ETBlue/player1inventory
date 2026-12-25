@@ -52,7 +52,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the emergency batch merged (#693, 2026-12-19); the household goods batch merged (#697, 2026-12-19); the personal care batch merged (#698, 2026-12-21); the more food batch merged (#699, 2026-12-21); the baby, kids, pets and snacks batch merged (#700, merge `3e65e4952`, 2026-12-23); the medicine, drinks and kitchen batch merged (#701, merge `2f0fd0c20`, 2026-12-23); the frozen food, sauces and supplements batch merged (#702, merge `f9013ed4c`, 2026-12-24); the stationery and home tools batch, the last planned batch, PR #703 open (2026-12-24), owner review round 1 applied ([batch doc](2026-12-24-stationery-tools-batch-sources.md)) |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | deployed (#628, release #632; see *As built (PR T2)*) |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | deployed (#626, release #632) |
-| C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
+| C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🟡 PR open 2026-12-25 (web only, no server change; owner reviews the screenshots before merge), see *As built (PR T4)* |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged; released with M1b or after it | ~700 | deployed (#636, release #638 (merge `7f9224e7`, 2026-12-13); see *As built (PR M2)*) |
 | D2 server | M1b keep rejected suggestions (option A: one pending row per slot), delete forever, remember rejected template proposals (owner decisions 2026-12-13) | `feature/templates-m1b-suggestions-keep` | `origin/develop` | M1 deployed | ~500 | deployed (#637, release #638 (merge `7f9224e7`, 2026-12-13)) |
@@ -64,8 +64,8 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | H | N3a Settings › Nutrients and Effects (task N3.1 and its part of N3.4) | `feature/templates-n3-pages` | after N2 and T2 | N2, T2 | ~1000 (built: about 1,460 code lines without comments) | ✅ deployed (#664) in release #671 (merge `a1851fc8c`, 2026-12-18), see *As built (PR N3a)* |
 | H | N3b item nutrients from the template (owner change 2026-12-17: tasks N3.2 and N3.3 as changed, the rest of N3.4) | `feature/templates-n3b-item-nutrients` | after N3a merged | N3a | ~1000 | ✅ deployed (#666) in release #671 (merge `a1851fc8c`, 2026-12-18), see *As built (PR N3b)* |
 | H | ~~N3c the N3a gaps: link writes on the nutrient and effect pages (household version, Hide, Add link), the Items tab of a nutrient, the item count on the list~~ | — | — | — | — | ❌ dropped 2026-12-17 (owner: nutrients are a side feature, more for AI agents than for people; nobody manages them by hand) |
-| H | N4 the tag conversion step | `feature/templates-n4-conversion` | after N2 | N2 | ~700 | 🟡 PR open 2026-12-24 (web only, no server change), see *As built (PR N4)* |
-| H | N5 the effect filter, "Both ways", evidence counts | `feature/templates-n5-effect-filter` | after N2 | N2 | ~900 | 🔲 |
+| H | N4 the tag conversion step | `feature/templates-n4-conversion` | after N2 | N2 | ~700 | ✅ merged 2026-12-24 (#706, web only, no server change), see *As built (PR N4)* |
+| H | N5 the effect filter, "Both ways", evidence counts | `feature/templates-n5-effect-filter` | after N2 | N2 | ~900 | 🟡 PR open 2026-12-24 (web only, no server change), see *As built (PR N5)* |
 | later | L4 raise `MIN_CLIENT_API_LEVEL`, drop the `wikidataUrl` column | `feature/templates-l4-drop-wikidata-column` | after F, when the level log shows no level 1 | F deployed + log | ~200 | 🔲 |
 | later | AI item creation; the API-key route | own designs (design section 11) | – | – | – | 🔲 |
 
@@ -868,6 +868,70 @@ server change: the location comes from the existing `createLocation` (local and 
 Gate: full (i18n changes). E2E: `e2e/tests/catalog-templates.spec.ts` (local, cloud),
 `e2e/tests/a11y.spec.ts` (local).
 
+### As built (PR T4, 2026-12-25)
+
+Web only, both modes, no server change, no Dexie version. What people see: design guide
+`patterns/emergency-packs.mdx` (a new page: the guide had no "Add from template" page).
+
+| Part | What was built |
+|---|---|
+| T4.1 the pure rule | `lib/emergencyPack.ts`: `packItems` (the rows of a pack; care rows only with their box on), `packStockTarget` (the target, refill = target, the rule for the preview, the sources), `templateItemUnits` (the home water bottle size), `validPackSettings`, `packLocationTarget` (reuse a visible, stockable location with the same name) |
+| T4.2 the plan and the writers | `planTemplateAdd` takes `pack`, `newLocationName` and `alreadyStocked` (and, since round 3 below, `packItemKeys` and `packAt`). With a pack it stocks every ticked pack row at the pack location, the household's matching items too, with the pack targets; with `newLocationName` it stocks at `NEW_LOCATION_ID` and sets `plan.newLocation`. `runTemplatePlanLocal` and `runTemplatePlanCloud` create the location first (local `createLocation`, cloud the existing `CreateLocation` mutation), move the plan there (`planAtLocation`) and call `onLocationCreated`. Local writes a household item's row with `upsertItemStock` only when none is there; cloud's `bulkCreateItemStocks` already skips an existing pair |
+| T4.3 the page | **Go bag** and **Home stockpile** in the Emergency packs view (`TemplatePackStart`; a view since the owner review, below), the settings (`TemplatePackSettings`: where, people, days, bottle size, Also for), the pack box in the place of the stock box (`TemplatePackSummary`), the location line and one target line per row in `TemplatePreview`, the stocked count in `TemplateProgress`. EN and TW texts under `addFromTemplate.pack` |
+| T4.4 E2E | `catalog-templates.spec.ts`: a go bag into a new location (local, cloud), read back from the backend; `a11y.spec.ts`: the pack settings, the pack box and the preview, light and dark |
+
+**Left out on purpose (owner brief for T4):** the sub-location choice of Q30, the warning
+switches beside a location name (section 4.5 of the addendum, Q35, Q63 to Q66), and the later
+items of Q39. They belong to the sub-locations feature.
+
+**What the plan got wrong.**
+
+- *"Water target 2"* (T4.4). The water rows count in mL or L (`targetUnit: 'measurement'`,
+  set in the T1b batch), and a target is stored in the tracking unit. So the go bag water
+  target for one person is **1200** (mL), shown as "1,200 mL (2 bottle)".
+- *"Stock rows only for new items"* (T2's plan, reused by T4). A pack must also stock the
+  household's own matching items at the pack location, or a household that has water gets a
+  go bag with no water. T4 adds this, only for a pack.
+- *Tools at the home stockpile.* The addendum says "1 per bag" for tools; for the home
+  stockpile the pack gives 1 for the household (not 1 per person).
+- *A failed run after the location was made* would make a second location on Add again.
+  The page keeps the made location's id (`onLocationCreated`) and the error line names it.
+
+**Owner review, round 1 (2026-12-25).**
+
+- *Decided as recommended:* a go bag counts 3 days for a per-day row; in the home
+  stockpile a tool gets 1 for the household; the default names are "Go bag" / 緊急避難包
+  and "Emergency stockpile" / 防災儲備; the go bag water is 1200 mL for one person.
+- *Owner decision: the overview becomes a menu.* Items, Vendors, **Emergency packs** and
+  **Nutrients** are rows with a one-line summary, each opening its own view
+  (`TemplateSectionView`). The pack buttons, the pack settings and the pack box moved into
+  the Emergency packs view; "Nutrients for items you have" and the composition tag
+  conversion (N3b, N4) moved into the Nutrients view. The overview keeps the stock box
+  (gone while a pack is in use) and Back / Preview. Design guide
+  `patterns/add-from-template.mdx` (new page).
+
+**Owner review, round 2 (2026-12-25).** The preview said "Set your own amount" on every
+row with no sourced amount. Now the targets come in two groups: **Amounts from the
+national guides** (each row keeps its rule and sources) and **Set your own amount** (ONE
+note under the group name, then name and target only). Design guide
+`patterns/emergency-packs.mdx`, *The targets*.
+
+**Owner review, round 3 (2026-12-25).** Two known gaps of the PR were fixed:
+
+- *The preview count.* A pack that reused a location that was not the active one counted
+  the rows that were there already. The page now reads the stock of the pack location
+  (`useStockedItemIdsAt`, local Dexie or cloud `PantryData`) and passes it as
+  `alreadyStocked` for every existing pack location. Preview waits until it has loaded.
+- *Owner decision: a pack's rows are picked like items, and a pack no longer replaces the
+  normal picks.* The pack box opens the pack's rows in `TemplateItemsBrowser` (new props
+  `onlyKeys` and `householdKeys`: "In the household", still pickable). All rows start
+  ticked. `planTemplateAdd` takes `packItemKeys` and `packAt`: pack rows go to the pack
+  location with the pack targets; the Items view picks go to `stockAt` (the active
+  location, stock box on) as without a pack. An item in both, at the same place, gets one
+  row (the pack's). The stock box stays on the overview with a pack. The preview and the
+  done screen count each place apart. Design guide `patterns/emergency-packs.mdx`, *The
+  pack's rows are picked like items* and *Each pick goes to its own place*.
+
 ## PR T2 — "Add from template", onboarding (release C)
 
 Design 7, 7.3.1.
@@ -1405,23 +1469,78 @@ Design 10.8.
 
 Design 10.11, 10.12.
 
-- [ ] **N5.1 The axis.** `ItemFilters` gets "Effects" after Recipes; URL param `effects`;
+- [x] **N5.1 The axis.** `ItemFilters` gets "Effects" after Recipes; URL param `effects`;
   `minEvidence` choice; OR within the axis, AND with the others. Tests in `ItemFilters`
   and the filter pipeline (`routes/CLAUDE.md`, *filter pipeline*).
-- [ ] **N5.2 Both ways.** Flat lists: the "Both ways" section with heading and intro; grouped
+- [x] **N5.2 Both ways.** Flat lists: the "Both ways" section with heading and intro; grouped
   lists: the label strip, the end of the group and the group line; the "Lowers: … Raises: …"
   line with `Intl.ListFormat`; both badges with words. Tests: a card test reads both sides;
   the section heading is a heading. Mutation: put a "both ways" item in the main list → red.
-- [ ] **N5.3 Evidence coverage.** The badge word, the popover, the line under the filter with
+- [x] **N5.3 Evidence coverage.** The badge word, the popover, the line under the filter with
   the "Both ways" link that moves focus. Mutation: count the strongest level as the weakest →
   red.
-- [ ] **N5.4** The caution line; the design guide page *Patterns › Effects*.
+- [x] **N5.4** The caution line; the design guide page *Patterns › Effects*.
 - E2E: new `e2e/tests/effect-filter.spec.ts` (local, cloud: "Inflammatory markers ↓", a "both
   ways" item in its section with the line, "authorised only" moves it),
   `e2e/tests/shelves.spec.ts`, `e2e/tests/vendors-group.spec.ts`,
   `e2e/tests/recipes-group.spec.ts` (grouped views), `e2e/tests/shopping.spec.ts`,
   `e2e/tests/a11y.spec.ts` (local).
 - Gate: full.
+
+### As built (PR N5)
+
+| Plan or design said | Built |
+|---|---|
+| a server change for N5 | none: `itemsByEffect` and `useItemsByEffect` existed since N1b and N2. N5 is web only; `CLIENT_API_LEVEL` stays |
+| URL param `effects` (design 10.11) | `f_effects`, plus `f_evidence` (the `minEvidence` of every pick) and `f_strongest` (the level button). Filters live as `f_…` keys, so **Clear filter** removes them too |
+| `minEvidence` per pick | one choice for the whole axis, in the Effects menu. The design's menu (10.11.3) has one choice too |
+| grouped lists: the label strip, the end of the group, the group line (N5.2, design 10.11.2) | **not built**: no list in this app shows the items of several groups at once. A group view (`/?groupBy=…`) shows group cards only, and the shelf, vendor and recipe views have no filter row, except the unsorted shelf. So every list with the filter is flat and gets the section. The `effects.bothWays.label` and `groupLine` keys were not added |
+| the ↑ badge in the warning colour (design 10.11.2) | the badge against the pick is the filled `neutral` badge, with its direction in words. axe measured the `warning-inverse` badge at 4.47:1 and the filled `warning` at 3.23:1, at 12 px in light mode (WCAG AA needs 4.5:1) |
+| E2E: "authorised only moves it" | no built-in link to inflammatory markers is `authorised` (`reference.test.ts`), so "authorised only" hides every item. The E2E uses **Systematic review or better**: the household's own histamine link no longer counts, and the cheese moves from Both ways to the main list |
+| E2E: `shelves.spec.ts`, `vendors-group.spec.ts`, `recipes-group.spec.ts` "(grouped views)" | run as regression only: those views have no filter row. The new spec covers the pantry and the cart page (local, cloud); the Settings Items tabs and the unsorted shelf are covered by unit tests |
+| the menu counts each choice (design guide *List toolbars*, every filter) | no count per choice: a count needs one more `itemsByEffect` request per choice |
+| (not in the plan) the popover scan | the household evidence badge and the Own badge (`secondary-outline`) measure 4.06:1 on `--background-surface` at 12 px in light mode. A token colour, older than N5 | the dialog scan allows it as `KNOWN_SECONDARY_OUTLINE_BADGE_CONTRAST` (`e2e/helpers/axe.ts`); the token fix is an owner question |
+| a choice per effect | only the effect and direction pairs that a shown link reaches (`effectChoicesOf`): the 10 built-in effects give 10 choices today (each has links in one direction only), not 20 |
+
+#### Owner review of PR #707, round 1 (2026-12-25)
+
+| Owner decision | Built |
+|---|---|
+| the badge against the pick has the warning colour | `warning-inverse`; the scans allow it by name (`KNOWN_EFFECT_AGAINST_BADGE_CONTRAST`) until the token is fixed |
+| the level is an icon, not text, with a legend | `EvidenceIcon`, `EvidenceLegend` (`components/reference/EvidenceIcon`) |
+| explaining texts go into a bubble on an info icon | `InfoBubble` (`components/shared/InfoBubble`): the count line, the Both ways intro, the card's "Lowers: … Raises: …" line. The caution line stays visible (design 10.12) until the owner says otherwise |
+| healthy and unhealthy choices in colour groups, the same colour on the badge | `EffectTone` and `toneOf` (`lib/effectFilter.ts`). The good direction comes from server PR #708 (merged 2026-12-25); the web reads it and the Settings effect form sets it (Lowers / Raises / None). The web backup keeps it. No Dexie version: the field is not indexed |
+| a count per Effects choice | `effectChoiceCounts`: the list's items with the tag filters applied, from `useAllItemNutrients` and the nutrient links. No request per choice, no server change |
+| Settings Items tabs: Both ways rows keep the ticked state | they also use the assigned-first order and the divider |
+
+**Release order:** N5 must NOT ship before #708 is live in production.
+
+#### Owner review of PR #707, round 2 (2026-12-25)
+
+| Owner decision | Built |
+|---|---|
+| hide the count line and the level buttons: people see the levels in the list | `EffectFilterSummary` and `f_strongest` removed |
+| hide every explaining text on the list pages, the caution line too; show them in Settings | `EffectFilterAbout` on *Settings › Effects*, folded, under the caution line. `InfoBubble` removed. Design 10.12 and the design guide changed |
+| menu group titles like 有益健康 | drafts: 有益健康 / 不利健康 / 其他, "Good for health" / "Bad for health" / "Other" |
+| do not sort or group items by effect | `useEffectFilter().filter`: one list in the normal order. `EffectBothWaysSection` and the Settings both-ways buckets removed |
+| evidence icons | `BadgeCheck`, `BookOpenCheck`, `NotepadText` (mixed and household share it) |
+| badge colour = the menu group colour | the warning colour for the badge against the pick and its axe allow-list entry removed |
+
+#### Owner review of PR #707, round 3 (2026-12-25)
+
+| Owner decision | Built |
+|---|---|
+| evidence icons: `message-circle-check` for systematic review, `message-circle-dashed-check` for mixed or weak, `text-pen` for added by the household | `EVIDENCE_ICON`: `BadgeCheck`, `MessageCircleCheck`, `MessageCircleDashedCheck`, `TextPen`. Each level has its own icon. Two of them exist only in lucide-react 1.x, so the upgrade to 1.72.0 went first, in its own PR (#710) |
+
+#### Owner review of PR #707, round 4 (2026-12-25)
+
+| Owner decision | Built |
+|---|---|
+| "About the effect filter" is too long: remove or shorten the descriptions; then it need not be folded | `EffectFilterAbout` is an open section: the icon legend, one line on the colours, one line on badges in both directions. The texts on what the filter does and on the evidence choices are removed (EN and TW). The caution line stays above it |
+
+The N5.2 mutation "put a both ways item in the main list → red" no longer applies. Its
+replacement: "drop the both-ways ids from `filterByEffect` → the item with links in both
+directions is missing → red".
 
 ## PR L4 — contract (later)
 

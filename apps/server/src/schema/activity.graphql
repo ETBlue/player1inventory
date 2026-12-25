@@ -44,6 +44,10 @@ enum ActivityAction {
   # "Remove all items".) An older web bundle shows it as "{actor} made a
   # change".
   LOCATION_ITEMS_UNSTOCKED
+  # Sub-locations plan PR S1 (design 5.4): moveLocation moved a location.
+  # locationName, fromName and toName are set; toName is null when the
+  # location became a top location. An old web shows "made a change".
+  LOCATION_MOVED
 }
 
 # How many rows of each kind one import sent. Only on an IMPORT entry. The
@@ -99,6 +103,11 @@ type HouseholdActivityEntry {
   count: Int
   # Only on an IMPORT entry.
   importCounts: ActivityImportCounts
+  # LOCATION_MOVED only (sub-locations plan PR S1): the parent the location
+  # left and the parent it went into, by name. Null on every other action,
+  # and fromName / toName are null when that side is "a top location".
+  fromName: String
+  toName: String
 }
 
 extend type Query {

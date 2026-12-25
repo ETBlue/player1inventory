@@ -10,6 +10,7 @@ import {
   readLocations,
   readStocksForItem,
 } from '../helpers/stockReadback'
+import { AddFromTemplatePage } from '../pages/settings/AddFromTemplatePage'
 import { makeGql } from '../utils/cloud'
 
 // "Add from template", catalog templates plan PR T2 (design
@@ -312,4 +313,77 @@ test('user picks Brown Rice, and it gets its template nutrients with it', async 
         .sort()
     })
     .toEqual(['b:dietary-fibre contains', 'b:protein contains'])
+})
+
+// Emergency packs (catalog templates plan PR T4, task T4.4; emergency
+// supplies addendum 4.3). A go bag into a new location: the location is
+// created, the water row is stocked there with the pack's target (2 × 600 mL
+// for one person, stored in mL: the row counts in mL), and the household's
+// own Milk is not stocked there (it is not a pack row). What lets it fail: a
+// pack that stocks at My Home leaves no row at the new location, and a
+// target of one package would read 600.
+test('user can add a go bag into a new location, with the water target', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await seed(page, request, baseURL)
+  const before = await readLocations(page, request, baseURL)
+  const template = new AddFromTemplatePage(page)
+  await template.navigateTo()
+
+  // When the user opens Emergency packs, starts from the go bag, keeps the
+  // name and adds
+  await template.openEmergencyPacks()
+  await page.getByRole('button', { name: 'Go bag' }).click()
+  await expect(page.getByLabel('Name of the location')).toHaveValue('Go bag')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(
+    page.getByText('Stocked at a new location, Go bag'),
+  ).toBeVisible()
+  await template.back()
+  await expect(template.row('Emergency packs')).toContainText(
+    'Go bag, 1 person',
+  )
+  await page.getByRole('button', { name: 'Preview' }).click()
+  await expect(
+    page.getByText('A new location, Go bag, will be created.'),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Added from the template' }),
+  ).toBeVisible()
+
+  // Then the backend has one more location, "Go bag"
+  await expect
+    .poll(async () => (await readLocations(page, request, baseURL)).length)
+    .toBe(before.length + 1)
+  const locations = byName(await readLocations(page, request, baseURL))
+  const bag = locations['Go bag']
+  expect(bag).toBeDefined()
+
+  // And the small water bottles are stocked there only, target 1200 mL,
+  // refill the same, nothing on hand
+  const water = (await readBack(page, request, baseURL)).items.find(
+    (item) => item.name === 'Bottled Water (Small)',
+  )
+  expect(water).toBeDefined()
+  await expect
+    .poll(async () =>
+      (await readStocksForItem(page, request, baseURL, water?.id ?? '')).map(
+        (row) => [
+          row.locationId,
+          row.targetQuantity,
+          row.refillThreshold,
+          row.packedQuantity,
+        ],
+      ),
+    )
+    .toEqual([[bag, 1200, 1200, 0]])
+  // Milk (not a pack row) stays at My Home only
+  expect(
+    (await readStocksForItem(page, request, baseURL, MILK)).map(
+      (row) => row.locationId,
+    ),
+  ).toEqual([locations['My Home']])
 })

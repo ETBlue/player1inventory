@@ -59,7 +59,10 @@ describe('onboarding vendors picker search', () => {
   })
 })
 
-describe('onboarding items picker search', () => {
+// The items picker renders every template row (788). Alone this test takes
+// under 1 s, but it went past the 5 s default in two gate runs of PR T4 on a
+// loaded machine (load 27 to 131), as the TemplateItemsBrowser story tests did.
+describe('onboarding items picker search', { timeout: 15_000 }, () => {
   it('an IME Escape does not clear the item search, a plain one does', async () => {
     // Given the search row open with a query
     const user = userEvent.setup()

@@ -353,6 +353,14 @@ Not here: `mergeNutrients` and `mergeTags` (not in plan PR N2).
 random row id, so a test that read a list in insertion order was flaky (measured during
 PR N2). The server keeps no order either.
 
+**The good direction of an effect (server PR #708, web PR N5).** An own effect row may have
+`goodDirection` (`'lowers'`, `'raises'` or `null`), and a household version of a built-in
+effect may have `data.goodDirection`. Neither is indexed, so there is **no Dexie version and
+no upgrade**, the same as the cart `description` above: a row stored before it has no key and
+reads as `null` (an own row) or as the built-in value (a version). `updateEffect`: absent
+keeps, `null` removes. A version stores it only when it differs from the built-in value.
+Tests: `operations.reference.test.ts`, *the good direction of an effect (local)*.
+
 **Cascades.** `deleteItem` deletes the item's `itemNutrients` (pinned in
 `operations.reference.test.ts`, *the item cascade*). A tag delete does not touch nutrients.
 

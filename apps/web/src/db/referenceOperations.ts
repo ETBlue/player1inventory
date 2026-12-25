@@ -109,6 +109,7 @@ export async function getLocalReference(): Promise<EffectiveReference> {
       id: e.id,
       names: e.names ?? {},
       description: e.description ?? null,
+      goodDirection: e.goodDirection ?? null,
       links: e.links ?? [],
     })),
     nutrientEffects: links.map((l) => {
@@ -389,6 +390,7 @@ export async function createEffect(input: EffectWriteInput): Promise<string> {
     id,
     names,
     ...(description !== undefined ? { description } : {}),
+    goodDirection: input.goodDirection ?? null,
     links,
     createdAt: now,
     updatedAt: now,
@@ -406,6 +408,9 @@ export async function updateEffect(
       ? { names: requiredReferenceNames(input.names) }
       : {}),
     ...descriptionUpdate(input.description),
+    ...(input.goodDirection !== undefined
+      ? { goodDirection: input.goodDirection }
+      : {}),
     ...(input.links != null
       ? { links: linksForLocalWrite(input.links, 'effect') }
       : {}),

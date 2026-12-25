@@ -453,9 +453,9 @@ Paths are under `e2e/tests/`. "In the file" means: read the comment at the top o
 
 | Kind | Files |
 |---|---|
-| API only, cloud | `access-tokens-api`, `item-counts-api`, `links-api`, `location-items-api`, `mcp-suggestions-api`, `nutrients-api`, `stock-checked-api` |
+| API only, cloud | `access-tokens-api`, `item-counts-api`, `links-api`, `location-items-api`, `mcp-suggestions-api`, `nutrients-api`, `stock-checked-api`, `vendor-categories-api` |
 | live updates, cloud | `live-cart`, `live-pantry` (more in `docs/global/permissions/2026-12-06-live-updates-as-built.md`) |
 | cloud | `client-too-old` |
 | `pwa` only | `pwa-offline` |
-| both modes | `back-scroll-position`, `cooking`, `descriptions`, `item-logs`, `item-management`, `missing-names`, `notes`, `settings/notes-tabs`, `shopping`, `unsaved-dialog-save` |
+| both modes | `back-scroll-position`, `cooking`, `descriptions`, `effect-filter`, `item-logs`, `item-management`, `missing-names`, `notes`, `settings/notes-tabs`, `shopping`, `unsaved-dialog-save` |
 | helpers | `domOrder.ts` (`expectInDocumentOrder`), `headerRows.ts` (`readHeaderRows`), `saveDone.ts`, `liveSocket.ts`, `e2eDatabase.ts`, `selectedProjects.ts` |

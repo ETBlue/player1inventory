@@ -488,6 +488,13 @@ the rows are then ordinary template items that "Pick items yourself" can add, wi
   the new location appears, water target 2, read back from the backend; `a11y.spec.ts`
   (local) for the pack step.
 
+*As built (PR T4, 2026-12-25):* the "where" step offers only a new location and the active
+location (sub-locations do not exist yet; section 8.4); the warning switches of section 4.5
+are not built (they come with sub-locations). Three differences from the text above: the
+water target is stored in the row's tracking unit (1200 mL, not "2"); a pack also stocks
+the household's own matching items at the pack location; a tool in the home stockpile gets
+1 for the household. Details: the plan, *As built (PR T4)*.
+
 ## 6. Questions for the owner (answered 2026-12-11)
 
 | # | Question | Recommendation | Owner answer (2026-12-11) |
@@ -537,6 +544,8 @@ recommendations of Q30 and Q31). The owner answered Q30 and Q31 with this sectio
 **Sub-locations are a separate feature.** They change locations, access and the location
 switcher in both modes, so they get their own design and plan later. T4 does not wait for
 them, and does not build them. Plan: *Not planned yet: sub-locations*.
+
+**Design (2026-12-25, in review):** [`2026-12-25-sub-locations-design.md`](../../features/locations/2026-12-25-sub-locations-design.md).
 
 ### 8.1 The problem
 

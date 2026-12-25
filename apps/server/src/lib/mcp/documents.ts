@@ -16,12 +16,14 @@ const PERSON = 'userId displayName deleted'
 export const HOUSEHOLD = parse(`query McpHousehold { household { id name description stockFreshDays } }`)
 
 /** The locations of the household the person holds a role on, with their descriptions. */
-export const LOCATIONS = parse(`query McpLocations { locations { id name description myRole lastVisitedAt } }`)
+// `parentId` since sub-locations plan PR S1 (design 5.3): `list_locations`
+// builds each location's path from it.
+export const LOCATIONS = parse(`query McpLocations { locations { id name description myRole lastVisitedAt parentId } }`)
 
 /** The vendors of the household, with both names and their descriptions. */
 // `links` since vendor links plan PR V1b (design 4.6): an agent sees which
 // links a vendor has before it calls `suggest_links`.
-export const VENDORS = parse(`query McpVendors { vendors { id ${NAMES} description links { url kind title } } }`)
+export const VENDORS = parse(`query McpVendors { vendors { id ${NAMES} description links { url kind title } categories } }`)
 
 /**
  * Every note at one location (notes plan PR 4; design

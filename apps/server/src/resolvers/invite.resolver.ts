@@ -1,7 +1,7 @@
 import { GraphQLError } from 'graphql'
 import type { Prisma } from '@prisma/client'
 import { requireAuth } from '../context.js'
-import { forbidden, requireHousehold, requireHouseholdRole } from '../lib/authz.js'
+import { forbidden, requireHousehold, requireHouseholdRole, requireTopLocation } from '../lib/authz.js'
 import {
   displayNamesOf,
   HOUSEHOLD_MOVE_TIMEOUT_MS,
@@ -200,6 +200,10 @@ export const inviteResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
           select: { id: true },
         })
         if (found.length !== ids.length) throw forbidden()
+        // A sub-location has no members (sub-locations design 3.2), so an
+        // invite may not give a role on one. It is checked again when the
+        // invite is used: a location demoted in between is skipped there.
+        for (const id of ids) await requireTopLocation(ctx, id)
       }
 
       const entries: InviteLocationRoleEntry[] = locationRoles.map((entry) => ({
@@ -375,8 +379,11 @@ export const inviteResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
         // activity row below.
         const given: NamedLocationRole[] = []
         if (wanted.length > 0) {
+          // `parentId: null`: only TOP locations. An invite made before a
+          // location became a sub-location gives no role there (sub-locations
+          // design 3.2): a sub-location has no members.
           const existing = await tx.location.findMany({
-            where: { id: { in: wanted.map((entry) => entry.locationId) }, householdId },
+            where: { id: { in: wanted.map((entry) => entry.locationId) }, householdId, parentId: null },
             select: { id: true, name: true },
           })
           const names = new Map(existing.map((location) => [location.id, location.name]))

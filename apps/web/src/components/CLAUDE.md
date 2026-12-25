@@ -250,6 +250,7 @@ Reference: [components-shared-layout.md](../../../../docs/global/code-reference/
 | `AddNameDialog` | create by name only. Vendor and location callers pass no `capitalize` |
 | `LoadingSpinner` | page loading. It is a `status` region already: do not wrap it in another |
 | `ReadOnlyNote` | why a page has no edit controls |
+| `GithubMark` | the GitHub mark. lucide-react has no brand icons since 1.0 |
 | `DeleteButton` | a delete with a confirm. `confirmName` is the typed-name confirm: exact match, the dialog stays open |
 | `EmptyState` | centered title and text of an empty list |
 | `ViewToggle`, `GroupByToggle` | pantry list or groups; shelf, vendor or recipe groups |
@@ -281,7 +282,7 @@ Reference: [components-item.md](../../../../docs/global/code-reference/component
 | `ItemCard` | the one row of every item list. `onAmountEdit` (one button, the cart) wins over `onAmountChange` (`− n +`) |
 | `ItemStockSummary` | name, quantity text and bar of a card |
 | `ItemListToolbar` | sort, filter, tags toggle and search of an item list |
-| `ItemFilters` | the filter row: Consumable, Unit, tag, vendor and recipe menus |
+| `ItemFilters` | the filter row: Consumable, Unit, tag, vendor, recipe and Effects menus |
 | `ConsumableFilterDropdown`, `TrackingUnitFilterDropdown` | two of those filters. `fitsUnit` is stricter than `sameUnitNames` on purpose |
 | `NewItemDialog` (`useAddItemDialog`) | **Add Item**: pick an existing item, or create one. With a `context` it only creates |
 | `ItemForm` | the form of the item Info and Stock tabs |
@@ -298,6 +299,7 @@ Reference: [components-item.md](../../../../docs/global/code-reference/component
 | `StockProgressRow` | Clear, `x / y`, bar, Fill. It does no unit maths |
 | `StockNumberGrid`, `StockNumberRow` | the one 3-column grid of stock numbers in a dialog. Wrap conditional cells in a fragment, not an element |
 | `ItemNutrientsSection` | the item's nutrients on the Info tab: folded, read only, hidden when there are none. No entry: read the source comment |
+| `EffectFilterDropdown`, `ItemEffectBadges`, `EffectFilterAbout`, `EvidenceIcon` / `EvidenceLegend` (`reference/`) | the effect filter: the Effects menu, the badges on a card (`ItemCard`'s `effect` prop), the notes on Settings › Effects, one icon per evidence level. Rules in `lib/effectFilter.ts`; what people see: design guide `patterns/nutrients-and-effects.mdx`, *The effect filter*. No entry: read the source comment |
 | `QuickUpdateDialog` | the pantry quick edit: stock, stock settings and their confirm. Everything reads the LOCAL values, never `item.*` |
 | `ItemSearchTail` | while searching: items not in this list, then items not stocked at the location. Wire it with `useItemSearchTailWiring` |
 
@@ -356,6 +358,7 @@ Reference: [components-settings.md](../../../../docs/global/code-reference/compo
 | `AddFromTemplateCard`, `MissingNameLine`, `MissingNamesCount`, `RejectedSuggestionLine` | Add from template; the Missing names page. No entry: read the source comment |
 | `LinkSuggestionLine`, `LinkSuggestionsCount`, `VendorLinkSuggestionsNote` (`vendor/`), `FilterGroup` (`shared/`) | the Suggested links page: a row (the one read-only place that shows an address), the sidebar count, the vendor Info tab line; the toggle row of the review pages. Reference: `routes-settings-pages.md`, *The Suggested links page* |
 | `TemplateStockBox`, `TemplatePreview`, `TemplateProgress`, `TemplateAddNutrients`, `TemplateConvertTags`, `TagConversionForm`, `TagConversionPreview` (`template/`) | steps of "Add from template"; "Add nutrients" for items the household has; the tag conversion (rules in `lib/tagConversion.ts`). No entry: read the source comment |
+| `TemplatePackStart`, `TemplatePackSettings`, `TemplatePackSummary`, `TemplateSectionView` (`template/`) | the emergency packs of "Add from template": the two pack buttons, the pack settings form, the pack box in the Emergency packs view; `TemplateSectionView` is the layout of a view opened from an overview row (heading, sections, Back; design guide `patterns/add-from-template.mdx`) (rules in `lib/emergencyPack.ts`; design guide `patterns/emergency-packs.mdx`). No entry: read the source comment |
 | `OnboardingWelcome`, `TemplateOverview`, `TemplateItemsBrowser`, `TemplateVendorsBrowser` (`onboarding/`) | onboarding and the pickers. No entry: read the source |
 
 ### Household and Location Components

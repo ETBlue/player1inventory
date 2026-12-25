@@ -185,14 +185,14 @@ const tagRows = [
     names: { en: 'Personal Care', tw: '個人保養' },
     typeKey: 'category',
     parentKey: 'health-and-beauty',
-    icon: 'smile',
+    icon: 'face-slightly-smiling',
   },
   {
     key: 'oral-health',
     names: { en: 'Oral Health', tw: '口腔保健' },
     typeKey: 'category',
     parentKey: 'health-and-beauty',
-    icon: 'smile',
+    icon: 'face-slightly-smiling',
   },
 
   {

@@ -2023,6 +2023,12 @@ active effect filter (section 10.11).
 
 ### 10.11 The effect filter
 
+> **Changed by the owner on PR #707, round 2 (2026-12-25).** The filter shows ONE list in its
+> normal order: no "Both ways" section, no count line, no level buttons and no explaining
+> text. An item with links in both directions shows both badges. Every badge has the colour
+> of its group in the Effects menu. What people see now: design guide *Patterns › Nutrients
+> and Effects*, *The effect filter*. The text below is the first design.
+
 **The derived effects.** One pure function, `effectsOfItem(itemNutrients, reference)`, in
 `packages/types/src/effects.ts`, used by the web and by the server (`itemsByEffect`, the MCP).
 `reference` is the answer of `effectiveReference` (section 10.2.1), so household versions are
@@ -2175,8 +2181,10 @@ linked sources report, in both directions, and the person decides.
 
 ### 10.12 Caution, i18n and a11y
 
-**The caution line**, shown under an active effect filter, on the item Nutrients tab and on
-the Effects pages (i18n key `effects.caution`):
+**The caution line**, shown on the item Nutrients tab and on the Effects pages (i18n key
+`effects.caution`). **Owner decision on PR #707, 2026-12-25:** not under an active effect
+filter. An item list shows no explaining text; the explanations are on *Settings › Effects*
+(design guide *Patterns › Nutrients and Effects*, *The effect filter*).
 
 - EN: "Effects are what the linked sources report. Study results may not apply to you. This
   is not medical advice. Ask a doctor or a dietitian about your own health."

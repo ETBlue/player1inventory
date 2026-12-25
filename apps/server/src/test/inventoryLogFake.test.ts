@@ -53,3 +53,49 @@ describe('inventoryLogFake createMany', () => {
     expect(fake.state.logs.map((l) => l.itemId)).toEqual(['item_0'])
   })
 })
+
+// `inventoryLog.groupBy` (sub-locations plan PR S2): `locationWarnings` reads
+// the newest purchase of each item at each location in one call. The fake
+// models ONLY that shape: `by: ['itemId', 'locationId']`, a `where`, and
+// `_max: { occurredAt: true }`.
+describe('inventoryLogFake groupBy', () => {
+  const at = (iso: string) => new Date(iso)
+
+  it('gives the newest occurredAt per item and location, after the where', async () => {
+    // Given purchases and a use of one item at two locations
+    const fake = createInventoryLogFake()
+    const base = { userId: 'user_1', quantity: 1, logKey: null }
+    await fake.client.createMany({
+      data: [
+        { ...base, itemId: 'rice', locationId: 'loc_a', delta: 2, occurredAt: at('2026-03-01T00:00:00Z') },
+        { ...base, itemId: 'rice', locationId: 'loc_a', delta: 1, occurredAt: at('2026-03-05T00:00:00Z') },
+        { ...base, itemId: 'rice', locationId: 'loc_a', delta: -1, occurredAt: at('2026-03-09T00:00:00Z') },
+        { ...base, itemId: 'rice', locationId: 'loc_b', delta: 3, occurredAt: at('2026-03-02T00:00:00Z') },
+      ],
+    })
+
+    // When the newest purchase is asked for
+    const groups = await fake.client.groupBy({
+      by: ['itemId', 'locationId'],
+      where: { locationId: { in: ['loc_a', 'loc_b'] }, delta: { gt: 0 } },
+      _max: { occurredAt: true },
+    })
+
+    // Then the use (delta below 0) is not counted, and each place has its own
+    expect(
+      groups
+        .map((g) => [g.itemId, g.locationId, g._max.occurredAt?.toISOString()])
+        .sort(),
+    ).toEqual([
+      ['rice', 'loc_a', '2026-03-05T00:00:00.000Z'],
+      ['rice', 'loc_b', '2026-03-02T00:00:00.000Z'],
+    ])
+  })
+
+  it('refuses any other shape', async () => {
+    const fake = createInventoryLogFake()
+    await expect(
+      fake.client.groupBy({ by: ['itemId'], where: {}, _max: { occurredAt: true } } as never),
+    ).rejects.toThrow(/groupBy/)
+  })
+})

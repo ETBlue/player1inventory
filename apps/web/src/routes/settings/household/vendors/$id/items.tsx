@@ -17,6 +17,7 @@ import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useItems, useTagTypes } from '@/hooks'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemTickDraft } from '@/hooks/useItemTickDraft'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -234,8 +235,11 @@ function VendorItemsTab() {
   )
 
   // Converge at sort
+  // The Effects axis is the last step of Branch B: one list, in the normal
+  // assigned-first order (owner review of PR #707, round 2)
+  const effect = useEffectFilter()
   const sortedItems = sortItems(
-    search.trim() ? searchedItems : recipeFiltered,
+    search.trim() ? searchedItems : effect.filter(recipeFiltered),
     allQuantities ?? new Map(),
     allExpiryDates ?? new Map(),
     allPurchaseDates ?? new Map(),
@@ -376,6 +380,7 @@ function VendorItemsTab() {
                       activeTagIds={activeTagIds}
                       activeVendorIds={selectedVendorIds}
                       activeRecipeIds={selectedRecipeIds}
+                      effect={effect.entryOf(item.id)}
                       isChecked={draft.isTicked(item.id)}
                       onCheckboxToggle={() => draft.press(item.id)}
                       disabled={saving || !draft.canPress(item.id)}
@@ -391,7 +396,8 @@ function VendorItemsTab() {
             selectedVendorIds.length > 0 ||
             selectedRecipeIds.length > 0 ||
             consumableFilter !== 'all' ||
-            trackingUnitFilter.kind !== 'all') &&
+            trackingUnitFilter.kind !== 'all' ||
+            effect.active) &&
           !search.trim() && (
             <p className="text-sm text-foreground-muted py-4 px-1">
               {t('settings.tags.items.emptyFiltered')}

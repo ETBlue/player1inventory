@@ -458,6 +458,7 @@ export function useReferenceOverride() {
                 description: fields.description,
                 links: linkInputs(fields.links),
                 direction: fields.direction,
+                goodDirection: fields.goodDirection,
                 hidden: fields.hidden,
               }) as never,
             },
@@ -503,6 +504,7 @@ function effectInput(input: EffectWriteInput) {
   return definedKeys({
     names: namesInput(input.names),
     description: input.description,
+    goodDirection: input.goodDirection,
     links: linkInputs(input.links),
   })
 }

@@ -1,7 +1,7 @@
 # Brainstorming: vendor categories
 
 Date: 2026-12-19. Design: [`2026-12-19-vendor-categories-design.md`](2026-12-19-vendor-categories-design.md).
-Plan: not written yet.
+Plan: [`2026-12-25-vendor-categories-plan.md`](2026-12-25-vendor-categories-plan.md).
 
 ## The request (owner, 2026-12-19)
 
