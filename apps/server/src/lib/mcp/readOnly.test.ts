@@ -198,6 +198,8 @@ vi.mock('../prisma.js', async () => {
         description: 'The big shop on the hill',
         // Vendor links plan PR V1b, task V1b.7: list_vendors gives the links.
         links: [{ url: 'https://www.costco.com.tw/', kind: 'website', title: 'Costco TW' }],
+        // Vendor categories plan PR VC1a, task VC1a.5: list_vendors gives the categories.
+        categories: ['warehouse', 'online'],
       },
     ],
   })
@@ -314,6 +316,7 @@ describe('each MCP tool, against a Prisma client whose writes throw', () => {
             names: { en: 'Costco', tw: '好市多' },
             description: 'The big shop on the hill',
             links: [{ url: 'https://www.costco.com.tw/', kind: 'website', title: 'Costco TW' }],
+            categories: ['warehouse', 'online'],
           },
         ])],
     [

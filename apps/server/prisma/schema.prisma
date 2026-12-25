@@ -110,6 +110,11 @@ model Vendor {
   // vendor (LINK_KINDS in packages/types/src/links.ts). Always written by
   // linksForWrite (src/lib/links.ts), never from the input as it came.
   links       Json    @default("[]")
+  // The vendor's categories: built-in keys only (VENDOR_CATEGORIES in
+  // packages/types/src/vendorCategories.ts), in the built-in order, no
+  // repeats (vendor categories design 2026-12-19, 5.1). Only
+  // vendorCategoriesForWrite (src/lib/vendorCategories.ts) writes it.
+  categories  String[] @default([])
   householdId String
 
   household Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)

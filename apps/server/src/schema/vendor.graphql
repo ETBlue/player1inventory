@@ -11,6 +11,10 @@ type Vendor {
   # each with its kind, `website`, `online-shop`, `store-list` or `map`. An empty
   # list when there are none.
   links: [Link!]!
+  # The vendor's categories (vendor categories design 2026-12-19, 5.1):
+  # built-in keys only (VENDOR_CATEGORIES in packages/types/src/vendorCategories.ts),
+  # in the built-in order, no repeats. An empty list when there are none.
+  categories: [String!]!
 }
 
 extend type Query {
@@ -37,12 +41,16 @@ extend type Mutation {
   location must still be one the caller has a role on. An old web bundle
   always sends it, so the change is backwards compatible.
   """
-  createVendor(name: String!, names: [LocalizedNameInput!], locationId: ID, description: String, links: [LinkInput!]): Vendor!
+  createVendor(name: String!, names: [LocalizedNameInput!], locationId: ID, description: String, links: [LinkInput!], categories: [String!]): Vendor!
   """
   Absent or null `links` keeps the stored list; [] clears it. Every link
   needs a kind (`linksForWrite`, apps/server/src/lib/links.ts).
+
+  The same for `categories`: absent or null keeps the stored list; [] clears
+  it. An unknown key is refused with `VENDOR_CATEGORY_INVALID`
+  (`vendorCategoriesForWrite`, apps/server/src/lib/vendorCategories.ts).
   """
-  updateVendor(id: ID!, name: String, names: [LocalizedNameInput!], description: String, links: [LinkInput!]): Vendor!
+  updateVendor(id: ID!, name: String, names: [LocalizedNameInput!], description: String, links: [LinkInput!], categories: [String!]): Vendor!
   deleteVendor(id: ID!): Boolean!
   # The vendor Items tab's Save: the same as `setTagItems`, for a vendor.
   setVendorItems(vendorId: ID!, addItemIds: [ID!]!, removeItemIds: [ID!]!): [Item!]!

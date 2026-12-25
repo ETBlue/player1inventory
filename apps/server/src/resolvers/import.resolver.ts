@@ -21,6 +21,7 @@ import { recordActivity } from '../lib/activity.js'
 import { type NameWrite, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
 import { cleanTextOrRefuse, descriptionForWrite } from '../lib/longText.js'
 import { itemLinksForWrite, linksForWrite } from '../lib/links.js'
+import { vendorCategoriesForWrite } from '../lib/vendorCategories.js'
 import { prisma } from '../lib/prisma.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { type Context, requireAuth } from '../context.js'
@@ -1595,7 +1596,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       const ids = vendors.map((v) => v.id)
       // `name` and `names` are written from `namesForWrite`, never spread.
       const docs = vendors.map((v) => {
-        const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, links: _l, ...rest } = v as unknown as Record<string, unknown>
+        const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, links: _l, categories: _c, ...rest } = v as unknown as Record<string, unknown>
         return {
           id: id as string,
           ...rest,
@@ -1605,6 +1606,10 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           // design 2026-12-10, 5.2). No links: an empty list, written out.
           links: [],
           ...linksForWrite({ links: v.links }, { entity: 'vendor', forImport: true }),
+          // An unknown key is DROPPED, the row is written (vendor categories
+          // design 2026-12-19, 5.1). No categories: an empty list, written out.
+          categories: [],
+          ...vendorCategoriesForWrite({ categories: v.categories }, { forImport: true }),
           householdId,
         }
       })
@@ -2191,13 +2196,17 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       // backup), and a new row gets the empty list below.
       const linkData = new Map(vendors.map((v) => [v, linksForWrite({ links: v.links }, { entity: 'vendor', forImport: true })]))
       const descriptionData = new Map(vendors.map((v) => [v, descriptionForWrite({ description: v.description })]))
+      // The categories: an unknown key is DROPPED (vendor categories design
+      // 2026-12-19, 5.1). A row with no `categories` gives `{}`, so a replace
+      // keeps the stored list, and a new row gets the empty list below.
+      const categoryData = new Map(vendors.map((v) => [v, vendorCategoriesForWrite({ categories: v.categories }, { forImport: true })]))
       return withCatalogEvent(ctx, householdId, async (changed) => {
         // Before the writes, for the same reason as `bulkUpsertTagTypes`.
         changed()
         await Promise.all(
           vendors.map((v) => {
-            const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, links: _l, ...rest } = v as unknown as Record<string, unknown>
-            const data = { ...rest, ...descriptionData.get(v), ...linkData.get(v) }
+            const { id, userId: _u, familyId: _f, name: _n, names: _ns, description: _d, links: _l, categories: _c, ...rest } = v as unknown as Record<string, unknown>
+            const data = { ...rest, ...descriptionData.get(v), ...linkData.get(v), ...categoryData.get(v) }
             const names = namesOfRow(nameData, v)
             // `householdId` is in `create` and NOT in `update` — the shape
             // `bulkUpsertLocations` uses. A row's owner is not something an
@@ -2208,7 +2217,7 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             return prisma.vendor.upsert({
               where: { id: id as string },
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              create: { id: id as string, links: [], ...data, ...names.create, householdId } as any,
+              create: { id: id as string, links: [], categories: [], ...data, ...names.create, householdId } as any,
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               update: { ...data, ...names.update } as any,
             })

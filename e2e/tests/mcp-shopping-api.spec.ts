@@ -233,6 +233,8 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
     description: null,
     // No links (vendor links plan PR V1b): an empty list.
     links: [],
+    // No categories (vendor categories plan PR VC1a): an empty list.
+    categories: [],
   })
 
   const carts = await callTool<{
