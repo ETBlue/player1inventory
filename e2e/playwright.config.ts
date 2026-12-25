@@ -197,6 +197,9 @@ const CLOUD_SPECS = [
   // Links on items and vendors, catalog templates plan PR L1 task L1.7
   // (2026-12-10). Cloud only, no browser.
   '**/links-api.spec.ts',
+  // Vendor categories on real SQL, vendor categories plan PR VC1a
+  // (2026-12-25). Cloud only, no browser.
+  '**/vendor-categories-api.spec.ts',
   // Nutrient and effect reads, catalog templates plan PR N1b task N1b.6
   // (2026-12-10). Cloud only, no browser.
   '**/nutrients-api.spec.ts',
@@ -369,6 +372,8 @@ export default defineConfig({
       // Consumable rule (shelf PR A task A.6).
       // links-api.spec.ts does the same for item and vendor links (catalog
       // templates plan PR L1 task L1.7).
+      // vendor-categories-api.spec.ts does the same for vendor categories
+      // (vendor categories plan PR VC1a).
       // nutrients-api.spec.ts does the same for the nutrient and effect
       // reads (catalog templates plan PR N1b task N1b.6).
       testIgnore: [
@@ -395,6 +400,7 @@ export default defineConfig({
         '**/location-sort.spec.ts',
         '**/catalog-names-api.spec.ts',
         '**/links-api.spec.ts',
+        '**/vendor-categories-api.spec.ts',
         '**/nutrients-api.spec.ts',
         '**/shelf-filter-consumable-api.spec.ts',
         '**/bulk-update-items-api.spec.ts',

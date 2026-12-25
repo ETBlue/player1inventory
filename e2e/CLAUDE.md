@@ -453,7 +453,7 @@ Paths are under `e2e/tests/`. "In the file" means: read the comment at the top o
 
 | Kind | Files |
 |---|---|
-| API only, cloud | `access-tokens-api`, `item-counts-api`, `links-api`, `location-items-api`, `mcp-suggestions-api`, `nutrients-api`, `stock-checked-api` |
+| API only, cloud | `access-tokens-api`, `item-counts-api`, `links-api`, `location-items-api`, `mcp-suggestions-api`, `nutrients-api`, `stock-checked-api`, `vendor-categories-api` |
 | live updates, cloud | `live-cart`, `live-pantry` (more in `docs/global/permissions/2026-12-06-live-updates-as-built.md`) |
 | cloud | `client-too-old` |
 | `pwa` only | `pwa-offline` |
