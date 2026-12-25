@@ -284,6 +284,16 @@ No new tool: still eleven, nine read and two write.
 |---|---|
 | `list_vendors` (document `VENDORS`) | each vendor adds `categories`: the stored keys, in the built-in order (`VENDOR_CATEGORIES` in `packages/types/src/vendorCategories.ts`), or `[]`. The tool description names the field. Keys are not text people wrote, so `SERVER_INSTRUCTIONS` does not change |
 
+## Added by sub-locations plan PR S1 (2026-12-25, branch `feature/sub-locations-s1-tree-server`)
+
+Plan: [`../../features/locations/2026-12-25-sub-locations-plan.md`](../../features/locations/2026-12-25-sub-locations-plan.md), *PR S1*, task S1.9.
+No new tool.
+
+| Part | What it does |
+|---|---|
+| `list_locations` (document `LOCATIONS`) | each location adds `parentId` (null for a top location) and `path`, the names from the top down joined with ` › ` (`locationPath` in `@p1i/types`). The tool description names both |
+| `SERVER_INSTRUCTIONS` | one line: a location may sit inside another, each location's stock is its own, and a parent's numbers do not include its sub-locations |
+
 ## Traps
 
 - **graphql's two builds.** Under Vitest, `import { execute } from 'graphql'` gives the ESM

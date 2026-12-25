@@ -99,6 +99,22 @@ export interface FakeLocation {
   // Nullable (descriptions and notes PR 1, design D1). A created row with no
   // description starts with null, as in Postgres.
   description?: string | null
+  // The location tree (sub-locations plan PR S1). OPTIONAL in a fixture: a
+  // fixture row with no `parentId` is a top location, and one with no
+  // `topLocationId` reads as its own top (`topOf` below). A row the fake
+  // CREATES always has both, because `create` refuses a row with no
+  // `topLocationId` (NOT NULL) and checks both self foreign keys.
+  parentId?: string | null
+  topLocationId?: string
+  warnExpiring?: boolean
+  warnNotChecked?: boolean
+  notCheckedDays?: number
+  warnLowStock?: boolean
+}
+
+/** The top of a fake location row: its `topLocationId`, or its own id in a fixture. */
+export function topLocationIdOf(row: Pick<FakeLocation, 'id' | 'topLocationId'>): string {
+  return row.topLocationId ?? row.id
 }
 
 export interface FakeStock {
@@ -153,6 +169,10 @@ type Where = Record<string, unknown>
 const LOCATION_WHERE: WhereSpec = {
   id: 'in',
   householdId: 'equals',
+  // The location tree (sub-locations plan PR S1): the children of a row, and
+  // every row of one tree.
+  parentId: 'nullableIn',
+  topLocationId: 'in',
 }
 const STOCK_WHERE: WhereSpec = {
   // A string, or `{ in: [...] }` since households H4 task E.2: `importCheck`
@@ -219,6 +239,13 @@ const LOCATION_COLUMNS = new Set([
   'createdAt',
   'updatedAt',
   'dataUpdatedAt',
+  // The location tree (sub-locations plan PR S1).
+  'parentId',
+  'topLocationId',
+  'warnExpiring',
+  'warnNotChecked',
+  'notCheckedDays',
+  'warnLowStock',
 ])
 
 function checkLocationData(data: Record<string, unknown>): void {
@@ -260,6 +287,27 @@ export class StockIdConstraintError extends Error {
   code = 'P2002'
   constructor(id: string) {
     super(`Unique constraint failed on the fields: (\`id\`) — (${id})`)
+  }
+}
+
+// P2003: a foreign key failed. The two self foreign keys of `Location`
+// (`parentId`, `topLocationId`, sub-locations plan PR S1) are `NO ACTION`:
+// Postgres checks them at the END of each statement. So a `delete` of a parent
+// that still has a child fails, but ONE `deleteMany` that removes the whole
+// tree passes. A write that points to a row that does not exist fails too.
+export class LocationForeignKeyError extends Error {
+  code = 'P2003'
+  constructor(detail: string) {
+    super(`Foreign key constraint failed on Location: ${detail}`)
+  }
+}
+
+// `Location.topLocationId` is NOT NULL (sub-locations plan PR S1). Prisma
+// refuses a create with no value for it; the fake refuses it here, so a
+// writer that skips `newLocationData` (lib/locationTree.ts) fails a test.
+export class MissingTopLocationError extends Error {
+  constructor() {
+    super('stockFake(location): `topLocationId` is required (NOT NULL since the add_location_tree migration).')
   }
 }
 
@@ -320,7 +368,53 @@ function matchesLocation(row: FakeLocation, where: Where): boolean {
     if (!ids.includes(row.id)) return false
   }
   if (where.householdId !== undefined && row.householdId !== where.householdId) return false
+  if (where.parentId !== undefined) {
+    const parentId = row.parentId ?? null
+    const filter = where.parentId
+    if (filter === null || typeof filter === 'string') {
+      if (parentId !== filter) return false
+    } else if (parentId === null || !(filter as { in: string[] }).in.includes(parentId)) {
+      return false
+    }
+  }
+  if (where.topLocationId !== undefined) {
+    const tops =
+      typeof where.topLocationId === 'string'
+        ? [where.topLocationId]
+        : (where.topLocationId as { in: string[] }).in
+    if (!tops.includes(topLocationIdOf(row))) return false
+  }
   return true
+}
+
+/**
+ * A location row as a read returns it: a copy, with the two tree columns
+ * always there. A fixture row written before the tree has neither, and
+ * Postgres would answer `parentId: null` and `topLocationId: id` for it (the
+ * add_location_tree backfill), so the read fills them in the same way.
+ */
+function readLocation(row: FakeLocation): FakeLocation {
+  return { ...copy(row), parentId: row.parentId ?? null, topLocationId: topLocationIdOf(row) }
+}
+
+/**
+ * The two self foreign keys of `Location`, checked at the end of a statement
+ * (`NO ACTION`, sub-locations plan PR S1). Every `parentId` and
+ * `topLocationId` must name a row that still exists. A fixture row with no
+ * `topLocationId` names itself.
+ */
+function checkLocationForeignKeys(rows: readonly FakeLocation[]): void {
+  const ids = new Set(rows.map((row) => row.id))
+  for (const row of rows) {
+    const parentId = row.parentId ?? null
+    if (parentId !== null && !ids.has(parentId)) {
+      throw new LocationForeignKeyError(`"${row.id}".parentId names "${parentId}", which does not exist`)
+    }
+    const top = topLocationIdOf(row)
+    if (!ids.has(top)) {
+      throw new LocationForeignKeyError(`"${row.id}".topLocationId names "${top}", which does not exist`)
+    }
+  }
 }
 
 function matchesStock(row: FakeStock, where: Where, locations: FakeLocation[]): boolean {
@@ -624,10 +718,18 @@ export function createStockFake() {
     if (state.locations.some((l) => l.id === id)) {
       throw new LocationIdConstraintError(id)
     }
+    if (typeof data.topLocationId !== 'string') throw new MissingTopLocationError()
     const now = new Date()
     const row: FakeLocation = {
       id,
       householdId,
+      parentId: (data.parentId as string | null | undefined) ?? null,
+      topLocationId: data.topLocationId,
+      // The column defaults, as Postgres applies them.
+      warnExpiring: (data.warnExpiring as boolean | undefined) ?? false,
+      warnNotChecked: (data.warnNotChecked as boolean | undefined) ?? false,
+      notCheckedDays: (data.notCheckedDays as number | undefined) ?? 180,
+      warnLowStock: (data.warnLowStock as boolean | undefined) ?? false,
       name: data.name as string,
       order: data.order as number,
       createdAt: (data.createdAt as Date | undefined) ?? now,
@@ -635,6 +737,7 @@ export function createStockFake() {
       dataUpdatedAt: (data.dataUpdatedAt as Date | null | undefined) ?? null,
       description: (data.description as string | null | undefined) ?? null,
     }
+    checkLocationForeignKeys([...state.locations, row])
     state.locations.push(row)
     return row
   }
@@ -658,6 +761,15 @@ export function createStockFake() {
     if ('updatedAt' in data) row.updatedAt = data.updatedAt as Date
     if ('dataUpdatedAt' in data) row.dataUpdatedAt = data.dataUpdatedAt as Date | null
     if ('description' in data) row.description = data.description as string | null
+    if ('parentId' in data) row.parentId = data.parentId as string | null
+    if ('topLocationId' in data) {
+      if (typeof data.topLocationId !== 'string') throw new MissingTopLocationError()
+      row.topLocationId = data.topLocationId
+    }
+    for (const key of ['warnExpiring', 'warnNotChecked', 'warnLowStock'] as const) {
+      if (key in data) row[key] = data[key] as boolean
+    }
+    if ('notCheckedDays' in data) row.notCheckedDays = data.notCheckedDays as number
     return row
   }
 
@@ -669,7 +781,7 @@ export function createStockFake() {
       findFirst: async ({ where = {} }: { where?: Where } = {}) => {
         checkLocationWhere(where)
         const row = state.locations.find((l) => matchesLocation(l, where))
-        return row ? copy(row) : null
+        return row ? readLocation(row) : null
       },
       // Prisma's `findUnique` takes a WhereUniqueInput, which since Prisma 5
       // may carry extra non-unique filters alongside the unique key — so
@@ -680,7 +792,7 @@ export function createStockFake() {
       findUnique: async ({ where }: { where: Where }) => {
         checkLocationWhere(where)
         const row = state.locations.find((l) => matchesLocation(l, where))
-        return row ? copy(row) : null
+        return row ? readLocation(row) : null
       },
       findMany: async ({
         where = {},
@@ -690,7 +802,7 @@ export function createStockFake() {
         return sortLocations(
           state.locations.filter((l) => matchesLocation(l, where)),
           orderBy,
-        ).map(copy)
+        ).map(readLocation)
       },
       count: async ({ where = {} }: { where?: Where } = {}) => {
         checkLocationWhere(where)
@@ -706,6 +818,7 @@ export function createStockFake() {
         if (!row) throw new LocationNotFoundError(where)
         applyLocationUpdate(row, data)
         if (!('updatedAt' in data)) row.updatedAt = new Date()
+        checkLocationForeignKeys(state.locations)
         return copy(row)
       },
       // Every matching row (households H7b task M.2: `publishChange` sets
@@ -720,6 +833,7 @@ export function createStockFake() {
           applyLocationUpdate(row, data)
           if (!('updatedAt' in data)) row.updatedAt = new Date()
         }
+        checkLocationForeignKeys(state.locations)
         return { count: rows.length }
       },
       // One row, and its stock rows with it: `ItemStock.locationId` is
@@ -730,6 +844,11 @@ export function createStockFake() {
         checkLocationWhere(where)
         const index = state.locations.findIndex((l) => matchesLocation(l, where))
         if (index === -1) throw new LocationNotFoundError(where)
+        const target = state.locations[index]
+        if (!target) throw new LocationNotFoundError(where)
+        // The self foreign keys, before anything is removed: a child or a
+        // tree row that still names this row makes the delete fail (P2003).
+        checkLocationForeignKeys(state.locations.filter((l) => l !== target))
         const [row] = state.locations.splice(index, 1)
         if (!row) throw new LocationNotFoundError(where)
         state.itemStocks = state.itemStocks.filter((s) => s.locationId !== row.id)
@@ -743,6 +862,8 @@ export function createStockFake() {
       deleteMany: async ({ where = {} }: { where?: Where } = {}) => {
         checkLocationWhere(where)
         const gone = state.locations.filter((l) => matchesLocation(l, where)).map((l) => l.id)
+        // NO ACTION: checked once, on what is left after the whole statement.
+        checkLocationForeignKeys(state.locations.filter((l) => !gone.includes(l.id)))
         state.locations = state.locations.filter((l) => !gone.includes(l.id))
         state.itemStocks = state.itemStocks.filter((s) => !gone.includes(s.locationId))
         return { count: gone.length }

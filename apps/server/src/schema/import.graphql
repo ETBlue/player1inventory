@@ -152,6 +152,20 @@ input LocationInput {
   # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
   # upsert (an old backup has no such key); `null` or blank clears it.
   description: String
+  # Optional (sub-locations plan PR S1, design 5.2). Absent or null = a top
+  # location (an old backup). A parent must be a location in the same file or
+  # a location of the household. A cycle is refused (LOCATION_CYCLE); a tree
+  # deeper than the household's setting is refused, naming the tree
+  # (LOCATION_TREE_TOO_DEEP, owner answer N12). A sub-location gets no member
+  # row. On upsert of a location that already exists, `parentId` is not read:
+  # an import never moves a stored location.
+  parentId: ID
+  # Optional: the warning switches (design 4.7). Absent = off, 180 days on
+  # create; absent keeps the stored value on upsert.
+  warnExpiring: Boolean
+  warnNotChecked: Boolean
+  notCheckedDays: Int
+  warnLowStock: Boolean
   # No `isDefault` field. Cloud locations have had no `isDefault` column since
   # households H3a task 3.14 (the drop_user_scope migration). A cloud backup's
   # first location is the one with the lowest `order`.

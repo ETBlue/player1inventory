@@ -469,3 +469,8 @@ export * from './setItems'
 // section 3): `VENDOR_CATEGORIES`, `isVendorCategory` and
 // `normalizeVendorCategories`.
 export * from './vendorCategories'
+
+// The location tree rules (sub-locations design 2026-12-25, 2.3):
+// `buildLocationTree`, `levelOf`, `heightOf`, `subtreeIds`, `topOf`,
+// `locationPath`, `canMoveTo`, `canAddInside` and `deepestTree`.
+export * from './locationTree'

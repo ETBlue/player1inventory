@@ -21,6 +21,9 @@ type Household {
   # shopping, M5). 1 to 365, 1 by default. A stock row not checked for
   # longer shows a label.
   stockFreshDays: Int!
+  # How many levels of sub-locations a top location may hold (sub-locations
+  # design 2.3, Q43). 1 to 8, 4 by default. The top location is level 0.
+  maxLocationDepth: Int!
 }
 
 extend type Query {
@@ -41,6 +44,13 @@ extend type Mutation {
   # STOCK_FRESH_DAYS_RANGE (a fraction is already refused by the Int type).
   # The same value again writes nothing and sends no live event.
   setStockFreshDays(days: Int!): Household!
+  # Household role `manager` or higher (sub-locations plan PR S1, design
+  # 2.3). A whole number from 1 to 8, else BAD_USER_INPUT with the reason
+  # LOCATION_DEPTH_RANGE. A value below the deepest location tree is
+  # BAD_USER_INPUT with the reason LOCATION_TREE_TOO_DEEP and
+  # `extensions.locationName` and `extensions.depth` (that tree's top and its
+  # levels). The same value again writes nothing and sends no live event.
+  setMaxLocationDepth(depth: Int!): Household!
   # Household role `owner` (households H6 task J.4, owner decision O38-A).
   # Deletes the household the caller acts in, with all its data, its people's
   # memberships, its invites and its activity log. Everyone loses access:

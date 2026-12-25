@@ -145,6 +145,14 @@ describe('the MCP server', () => {
     }
   })
 
+  it('answers initialize with the line about sub-locations (sub-locations plan PR S1, task S1.9)', async () => {
+    const { body } = await rpc('initialize', INIT)
+    const lines = (body.result.instructions as string).split('\n')
+    expect(lines).toContain(
+      "A location may sit inside another (a bag inside a house). Each location's stock is its own; a parent's numbers do not include its sub-locations.",
+    )
+  })
+
   it('answers initialize with the line about rejected names, with no 30 days (catalog templates plan PR M1b)', async () => {
     const { body } = await rpc('initialize', INIT)
     const instructions = body.result.instructions as string
@@ -177,8 +185,9 @@ describe('the MCP server', () => {
     }
     // Every older line is still there: notes PR 4 and PR M1, the link title
     // line of PR L1b, the rejected-names line of PR M1b, and the three
-    // link suggestion lines of vendor links plan PR V1b.
-    expect(lines).toHaveLength(20)
+    // link suggestion lines of vendor links plan PR V1b, and the
+    // sub-locations line of sub-locations plan PR S1.
+    expect(lines).toHaveLength(21)
   })
 
   it('answers initialize with the line about link titles (catalog templates plan PR L1b)', async () => {

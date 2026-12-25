@@ -102,6 +102,8 @@ location's stock, carts and logs).
   Never write `row.userId === ctx.userId` or `row.householdId === …` as a check. A `where`
   filter on a read is fine. Local mode (`apps/web/src/db/`) has no role checks.
 - For a read across locations use `locationIdsWithRole`. Never write a new membership query.
+- A role on a sub-location is the role on its top location (`Location.topLocationId`); only
+  `lib/locationTree.ts` writes the tree.
 - Inside an interactive transaction pass `tx` as the `db` argument.
 - Who may change a location role: ONE pure function, `canChangeLocationRole`
   (`packages/types/src/locationRoles.ts`). The server and the web both call it.

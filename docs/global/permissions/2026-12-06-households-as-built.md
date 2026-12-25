@@ -430,6 +430,60 @@ transaction. Every check runs before it.
   `removeItemsFromLocation` (both in `lib/itemStockWrite.ts`; `removeItemFromLocation` calls
   the second one too).
 
+## Sub-locations: the tree and its roles (sub-locations plan PR S1, 2026-12-25)
+
+Design: [`../../features/locations/2026-12-25-sub-locations-design.md`](../../features/locations/2026-12-25-sub-locations-design.md).
+Plan: [`../../features/locations/2026-12-25-sub-locations-plan.md`](../../features/locations/2026-12-25-sub-locations-plan.md), *PR S1*.
+
+**A role on a sub-location is the role on its top location.** A sub-location has no
+`LocationMember` rows.
+
+| Column | Meaning |
+|---|---|
+| `Location.parentId` | the location it sits inside; null for a top location |
+| `Location.topLocationId` | a stored copy of the top of the chain; equals `id` on a top location |
+| `Household.maxLocationDepth` | levels under a top location, 1 to 8 (default 4) |
+
+- Both self keys are `ON DELETE NO ACTION`. Postgres checks them at the end of each
+  statement, so one statement that deletes a whole tree passes (`deleteHouseholdData`,
+  `deleteAllLocations`, `/e2e/cleanup`). A single delete of a parent with a child fails
+  with `23503`. Proved in `e2e/tests/location-tree-api.spec.ts` and `verify-migration.ts`.
+- **Only `lib/locationTree.ts` writes the tree:** `newLocationData` (the id is made in code,
+  so `topLocationId = id` goes in the same INSERT), `moveSubtree`, `deleteWithChildren`,
+  `requireMoveAllowed`, `requireDepthFits`, `planImportedTree`. The pure rules are in
+  `packages/types/src/locationTree.ts`.
+- **The helpers read the top.** `requireLocationRole` and `locationRoleOf` match the member
+  row through `location.treeLocations.some.id`. `locationIdsWithRole`,
+  `locationRolesByLocation` and `locationIdsWithOrganizer` read the member rows, then one
+  `Location` read of the trees (`topLocationId in …`, with the household filter again).
+- `requireTopLocation` refuses a role write on a sub-location (`BAD_USER_INPUT`,
+  `SUB_LOCATION_HAS_NO_MEMBERS`): `setLocationRole`, `removeLocationRole`, `leaveLocation`,
+  `createInvite`. The invite join keeps only top locations (`parentId: null`), so an invite
+  made before a demotion gives no row on the now-sub-location. `requireLocationInTree`
+  (`LOCATION_NOT_IN_TREE`) is for S2.
+- **The guard test** `resolvers/locationMember.guard.test.ts` lists every `locationMember.`
+  call outside `lib/authz.ts`, as a write on a top location or a read of a top on purpose.
+
+| Mutation | Role | Lock | Activity | Publish |
+|---|---|---|---|---|
+| `createLocation(parentId)` | `organizer` of the parent's top; no member row for a sub-location | yes, with a parent | none | `LOCATION` |
+| `moveLocation(id, parentId, expectedGain, expectedLoss, members)` | `organizer` of the current top, and of the new top when the tree changes | yes | `LOCATION_MOVED` `{ locationName, fromName, toName, gained, lost }` | `LOCATION`, not for a no-op |
+| `deleteLocation(id, withSubLocations)` | household `manager` or `owner` for any location; an `organizer` of the top for a sub-location | yes | `LOCATIONS_DELETED` with the count when more than one row went | `LOCATION` |
+| `setMaxLocationDepth(depth)` | household `manager` | yes | none | `LOCATION`, not for the same value |
+
+- `moveLocation` refuses with `LOCATION_MOVE_CHANGED` when the people who gain or lose access
+  are not the ones the dialog showed. A demotion deletes the moved top's member rows (N4). A
+  promotion writes `members`, or the old top's people when `members` is left out.
+- Delete "move up": children of a deleted sub-location go to its parent. Children of a
+  deleted top location become top locations, each with the deleted top's people (N3).
+- Refusals: `LOCATION_CYCLE`, `LOCATION_TREE_TOO_DEEP` (with `locationName` and `depth` from
+  `setMaxLocationDepth` and imports), `LOCATION_DEPTH_RANGE`, `NOT_CHECKED_DAYS_RANGE`.
+- Import: `LocationInput.parentId` and the four switches. Parents are written before
+  children; a parent outside the file must be in the household, and the importer needs
+  `organizer` on it. A sub-location gets no member row. An upsert never moves a stored row.
+- Migration `20261227000000_add_location_tree` (additive) also adds the four warning
+  switches and the two sub-location preferences. They are stored only; S2 uses them.
+
 ## Authorization: root `CLAUDE.md` text of 2026-12-14
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made

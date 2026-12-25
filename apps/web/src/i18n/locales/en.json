@@ -820,6 +820,7 @@
         "unknownAction": "{{actor}} made a change",
         "locationRoleSet": "{{actor}} gave {{target}} the {{role}} role on {{location}}",
         "locationRoleRemoved": "{{actor}} removed {{target}} from {{location}}",
+        "locationMoved": "{{actor}} moved {{location}}",
         "locationLeft": "{{actor}} left {{location}}",
         "householdRoleChanged": "{{actor}} made {{target}} {{role}}",
         "inviteCreated": "{{actor}} created an invite for a {{role}}",

@@ -268,6 +268,10 @@ export interface LocationRef {
   // Read by the "is it empty" `locations: { every: { description: null } }`
   // key (descriptions and notes PR 1).
   description?: string | null
+  // The top of the row's location tree (sub-locations plan PR S1). Read by
+  // `location: { treeLocations: { some: { id } } }`. A row with no value is
+  // its own top, as a fixture row from before the tree.
+  topLocationId?: string
 }
 
 type Where = Record<string, unknown>
@@ -429,6 +433,10 @@ const LOCATION_MEMBER_WHERE: WhereSpec = {
     nested: {
       householdId: 'in',
       household: { nested: { members: MEMBERS_RELATION } },
+      // "This member row is on the TOP location of `id`" (sub-locations plan
+      // PR S1): the rows whose `topLocationId` is the member row's location.
+      // `requireLocationRole` and `locationRoleOf` read the role this way.
+      treeLocations: { nested: { some: { nested: { id: 'equals' } } } },
     },
   },
   // "The person on this row is a member of household X" (households H5 task
@@ -632,6 +640,9 @@ const HOUSEHOLD_COLUMNS = [
   'ownerId',
   'ownerGoneAt',
   'stockFreshDays',
+  // The depth setting of the location tree (sub-locations plan PR S1). No
+  // default here either, for the same reason as `stockFreshDays`.
+  'maxLocationDepth',
   'createdAt',
   'updatedAt',
 ] as const
@@ -989,6 +1000,15 @@ export function createHouseholdFake(options: HouseholdFakeOptions = {}) {
       if (filter === undefined) continue
       if (key === 'householdId') {
         if (!matchesScalar(householdId, filter)) return false
+        continue
+      }
+      if (key === 'treeLocations') {
+        // `some: { id }`: a location whose top is this row, with that id.
+        const id = ((filter as Where).some as Where).id
+        const inTree = locations('LocationMember').some(
+          (l) => l.id === id && (l.topLocationId ?? l.id) === locationId,
+        )
+        if (!inTree) return false
         continue
       }
       // key === 'household': a relation to a row that must exist.

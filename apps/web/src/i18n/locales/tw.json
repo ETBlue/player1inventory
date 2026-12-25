@@ -820,6 +820,7 @@
         "unknownAction": "{{actor}} 做了一項變更",
         "locationRoleSet": "{{actor}} 把 {{location}} 的{{role}}角色給了 {{target}}",
         "locationRoleRemoved": "{{actor}} 把 {{target}} 移出了 {{location}}",
+        "locationMoved": "{{actor}} 移動了 {{location}}",
         "locationLeft": "{{actor}} 離開了 {{location}}",
         "householdRoleChanged": "{{actor}} 把 {{target}} 設為{{role}}",
         "inviteCreated": "{{actor}} 建立了一個{{role}}的邀請",

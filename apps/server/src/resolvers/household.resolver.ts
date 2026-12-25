@@ -1,9 +1,15 @@
 import { GraphQLError } from 'graphql'
-import { STOCK_FRESH_DAYS_MAX, STOCK_FRESH_DAYS_MIN } from '@p1i/types'
+import {
+  MAX_LOCATION_DEPTH,
+  MIN_LOCATION_DEPTH,
+  STOCK_FRESH_DAYS_MAX,
+  STOCK_FRESH_DAYS_MIN,
+} from '@p1i/types'
 import type { HouseholdRole, Prisma } from '@prisma/client'
 import { requireAuth } from '../context.js'
 import { forbidden, requireHousehold, requireHouseholdRole } from '../lib/authz.js'
 import { descriptionForWrite } from '../lib/longText.js'
+import { householdTree, requireDepthFits } from '../lib/locationTree.js'
 import {
   alreadyInHousehold,
   createHouseholdFor,
@@ -309,6 +315,52 @@ export const householdResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Househo
       // `GetHousehold` holds the setting and is refetched for `CATALOG`.
       if (changed) await publishHouseholdChange(ctx, ['CATALOG'], row.id)
       return householdAnswer({ ...row, role })
+    },
+
+    // How many levels of sub-locations a top location may hold
+    // (sub-locations plan PR S1, design 2.3, Q43). Household role `manager`
+    // or higher. The shape of `setStockFreshDays`: the household lock FIRST,
+    // then the role through `tx`, then the range check, so a member gets
+    // FORBIDDEN whatever value they send. Then the deepest tree, read under
+    // the lock: a value below it is refused and names that tree.
+    //
+    // The same value again writes nothing and publishes nothing. A change
+    // publishes `LOCATION` (design 5.1): a household setting about locations.
+    setMaxLocationDepth: async (_, { depth }, ctx) => {
+      const householdId = await requireHousehold(ctx)
+      const { row, role, changed } = await prisma.$transaction(async (tx) => {
+        await lockHouseholdOrForbid(tx, householdId)
+        const role = await requireHouseholdRole(ctx, householdId, 'manager', tx)
+        if (depth < MIN_LOCATION_DEPTH || depth > MAX_LOCATION_DEPTH) {
+          throw new GraphQLError(
+            `A location tree may have ${MIN_LOCATION_DEPTH} to ${MAX_LOCATION_DEPTH} levels.`,
+            { extensions: { code: 'BAD_USER_INPUT', reason: 'LOCATION_DEPTH_RANGE' } },
+          )
+        }
+        const select = {
+          id: true,
+          name: true,
+          description: true,
+          stockFreshDays: true,
+          maxLocationDepth: true,
+        } as const
+        const current = await tx.household.findUnique({ where: { id: householdId }, select })
+        // Unreachable: the lock above found this row.
+        if (!current) throw forbidden()
+        if (current.maxLocationDepth === depth) return { row: current, role, changed: false }
+        requireDepthFits(await householdTree(tx, householdId), depth)
+        const row = await tx.household.update({
+          where: { id: householdId },
+          data: { maxLocationDepth: depth },
+          select,
+        })
+        return { row, role, changed: true }
+      })
+      // After the commit.
+      if (changed) await publishHouseholdChange(ctx, ['LOCATION'], row.id)
+      // The value is put on the answer, so `Household.maxLocationDepth`
+      // (ownership.resolver.ts) does not read it again.
+      return { ...householdAnswer({ ...row, role }), maxLocationDepth: row.maxLocationDepth }
     },
 
     // Household role `owner` (households H6 task J.4, owner decision O38-A).

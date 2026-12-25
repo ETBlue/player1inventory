@@ -220,7 +220,14 @@ test('user can read carts and shopping needs through the MCP endpoint with a tok
   expect(locations.household.id).toBe(household.id)
   expect(locations.defaultLocationId).toBe(home)
   expect(locations.locations).toEqual([
-    expect.objectContaining({ id: home, role: 'organizer' }),
+    // A top location (sub-locations plan PR S1): no parent, and a path that
+    // is its own name.
+    expect.objectContaining({
+      id: home,
+      role: 'organizer',
+      parentId: null,
+      path: expect.any(String),
+    }),
   ])
 
   const vendors = await callTool<{

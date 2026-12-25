@@ -39,7 +39,7 @@ section).
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| R1 server | S1 tree and access: migration, `lib/locationTree.ts`, tree-aware `authz.ts`, create inside, move, delete with children, depth setting, `LOCATION_MOVED`, import, MCP | `feature/sub-locations-s1-tree-server` | `origin/develop` after VC1a MERGED | this plan merged; VC1a merged (shared server files, order rule 3) | ~1200 | 🔲 |
+| R1 server | S1 tree and access: migration, `lib/locationTree.ts`, tree-aware `authz.ts`, create inside, move, delete with children, depth setting, `LOCATION_MOVED`, import, MCP | `feature/sub-locations-s1-tree-server` | `origin/develop` after VC1a MERGED | this plan merged; VC1a merged (shared server files, order rule 3) | ~1200 | ✅ PR open |
 | R1 server | S2 views, targets and warnings: `includeSubLocations` reads, checkout and cooking target locations, view preferences, the warning switches, `locationWarnings` | `feature/sub-locations-s2-views-server` | after S1 MERGED | S1 | ~800 | 🔲 |
 | R2 web | W1a the tree: Dexie version, local tree operations, documents, the tree in the switchers and Settings › Locations, paths | `feature/sub-locations-w1a-tree-web` | after T4 MERGED and R1 ACTIVE on Railway | S1, S2 deployed; T4 merged | ~900 | 🔲 |
 | R2 web | W1b moves: Move to…, promotion and demotion, delete with sub-locations, Add a location inside, the depth setting, a bag's People | `feature/sub-locations-w1b-move-web` | after W1a merged | W1a | ~1100 | 🔲 |
@@ -226,7 +226,7 @@ These are easy to miss. Each row names the PR that does it.
 Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Server and
 `packages/types` only, apart from the generated web types and one activity text.
 
-- [ ] **S1.1 Migration.** `apps/server/prisma/migrations/<date>_add_location_tree/migration.sql`
+- [x] **S1.1 Migration.** `apps/server/prisma/migrations/<date>_add_location_tree/migration.sql`
   (order rule 4): add `parentId TEXT NULL`, `topLocationId TEXT NULL`, the four switch
   columns of design 2.1 (`warnExpiring`, `warnNotChecked`, `notCheckedDays` default 180,
   `warnLowStock`; the switches are only stored in S1 and used in S2), `Household.maxLocationDepth INT NOT NULL DEFAULT 4`,
@@ -244,7 +244,7 @@ Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Ser
   which ones run before the new migration exists; those must not send `topLocationId`
   (use raw SQL there if the client type forces it).
   Proof: `migrationDeploys.test.ts` is red before the folder is listed.
-- [ ] **S1.2 Tree helpers, pure.** `packages/types/src/locationTree.ts` (+ export from the
+- [x] **S1.2 Tree helpers, pure.** `packages/types/src/locationTree.ts` (+ export from the
   package index), shared by the server and both web modes: `buildLocationTree(rows)`,
   `levelOf`, `heightOf`, `subtreeIds`, `topOf`, `locationPath(rows, id)` (names joined with
   " › "), `canMoveTo(rows, id, newParentId, maxDepth)` → `ok` or a reason
@@ -257,7 +257,7 @@ Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Ser
   `topLocationId` equals the top of the `parentId` chain, and no chain is longer than 9.
   Mutations: count the top as level 1 → the limit test is red; walk only one step up in the
   cycle check → the grandchild case is red; drop the height of the moved subtree → red.
-- [ ] **S1.3 One writer: `apps/server/src/lib/locationTree.ts`.** `newLocationData(tx, {
+- [x] **S1.3 One writer: `apps/server/src/lib/locationTree.ts`.** `newLocationData(tx, {
   householdId, parentId })` (P2: makes the id, sets `topLocationId`), `moveSubtree(tx, id,
   newParentId)` (updates `parentId` of the row and `topLocationId` of the whole subtree, in
   at most two statements), `promote`, `demote`, `deleteWithChildren(tx, id, mode)`.
@@ -269,7 +269,7 @@ Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Ser
   children throws; `deleteMany` of a whole subtree passes).
   Mutations: `moveSubtree` updates only the moved row's `topLocationId` → `assertTreeConsistent`
   red on the grandchild; `newLocationData` leaves `topLocationId` empty for a top row → red.
-- [ ] **S1.4 `authz.ts` reads the top.** Design 3.2 table: `requireLocationRole`,
+- [x] **S1.4 `authz.ts` reads the top.** Design 3.2 table: `requireLocationRole`,
   `locationRoleOf`, `locationIdsWithRole` (one query on `Location`: `top: { members: { some:
   … } }`), `locationRolesByLocation` (an entry for every sub-location with the top's role),
   `countedOrganizerIds`, `locationIdsWithOrganizer`; `writableLocationIds` and `cartVerdict`
@@ -284,7 +284,7 @@ Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Ser
   Mutations: `requireLocationRole` reads the bag's own member row → red (nobody has one);
   `locationIdsWithRole` drops the household filter → the two-household test is red;
   `locationRolesByLocation` leaves sub-locations out → the `myRole` test is red.
-- [ ] **S1.5 Role writers refuse a sub-location.** `setLocationRole`, `removeLocationRole`,
+- [x] **S1.5 Role writers refuse a sub-location.** `setLocationRole`, `removeLocationRole`,
   `leaveLocation` call `requireTopLocation` under the household lock. The invite writers
   check each id in `HouseholdInvite.locationRoles` when the invite is MADE (refuse) and when
   it is USED (skip the row; design 3.2: an invite made before a demotion gives no role
@@ -292,7 +292,7 @@ Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Ser
   Tests in `location-roles.resolver.test.ts` and `invite-join.resolver.test.ts`.
   Mutations: drop `requireTopLocation` from `setLocationRole` → red; the join writes a row
   for a now-sub-location → red.
-- [ ] **S1.6 The guard test.** `apps/server/src/resolvers/locationMember.guard.test.ts`, built
+- [x] **S1.6 The guard test.** `apps/server/src/resolvers/locationMember.guard.test.ts`, built
   like `lastCheckedWriters.guard.test.ts`: reads the source as text, finds every
   `locationMember.` call outside `lib/authz.ts` and the test files, and requires each to be
   in ONE list with a reason (`writes on a top location`, `reads the top on purpose`). Start
@@ -300,7 +300,7 @@ Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Ser
   lists, or a stale entry. Move `peopleOfLocation` and `roleOfPerson` so they read the top
   (a bag's People list is its top's people, design 4.6).
   Mutation: add a `prisma.locationMember.findFirst` call to `itemStock.resolver.ts` → red.
-- [ ] **S1.7 Schema and mutations.** `location.graphql` (additions only):
+- [x] **S1.7 Schema and mutations.** `location.graphql` (additions only):
   `Location.parentId: ID`, `Location.topLocationId: ID!`, the four switch fields,
   `Household.maxLocationDepth: Int!`; `createLocation(name, description, parentId: ID)`;
   `deleteLocation(id, withSubLocations: Boolean)` (absent = move up, design 7);
@@ -330,7 +330,7 @@ Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Ser
   skip the `expectedLoss` compare → red; demotion keeps the member rows → red; children of a
   deleted top get no members → red; `setMaxLocationDepth` allows a value below the deepest
   tree → red.
-- [ ] **S1.8 Activity and live updates.** `moveLocation` calls `recordActivity` LAST with
+- [x] **S1.8 Activity and live updates.** `moveLocation` calls `recordActivity` LAST with
   `LOCATION_MOVED`, `details: { locationName, fromName, toName, gained, lost }` (`toName:
   null` for a promotion). A delete with children records `LOCATIONS_DELETED` with the count
   of every deleted row. `publishHouseholdChange(…, ['LOCATION'])` after the commit for
@@ -346,7 +346,7 @@ Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Ser
   Mutations: `recordActivity` before `moveSubtree` → the order test is red; publish inside
   the transaction callback → red; `setMaxLocationDepth` publishes when the value did not
   change → red.
-- [ ] **S1.9 Import and MCP.** `import.graphql`: optional `parentId` and the switch fields on
+- [x] **S1.9 Import and MCP.** `import.graphql`: optional `parentId` and the switch fields on
   the location input. `import.resolver.ts`: writes parents before children (sorts the input
   by level), refuses a cycle and a parent that is neither in the input nor in the household,
   refuses a tree deeper than the setting with a reason that names the tree (N12), gives a
@@ -359,7 +359,7 @@ Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Ser
   Mutations: write children before parents → red (the fake models the foreign key); give a
   sub-location a member row → red; drop the depth check on import → red; drop the
   instructions line → red.
-- [ ] **S1.10 Cloud E2E: real SQL.** New `e2e/tests/location-tree-api.spec.ts` (add to
+- [x] **S1.10 Cloud E2E: real SQL.** New `e2e/tests/location-tree-api.spec.ts` (add to
   `CLOUD_SPECS`), through `makeGql`:
   - create House › Go bag › Power, read the rows back: `topLocationId` is right on every row;
   - move Go bag to Car (a second top with a different member): the subtree's `topLocationId`
@@ -380,7 +380,7 @@ Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Ser
   `settings/import-households.spec.ts`, `mcp-shopping-api.spec.ts` (it pins the
   `list_locations` answer: add `parentId: null` and `path`), and `settings/locations.spec.ts`
   in `local` and `cloud` (today's web still creates, renames and deletes a location).
-- [ ] **S1.11 Docs.** The households as-built doc
+- [x] **S1.11 Docs.** The households as-built doc
   (`docs/global/permissions/2026-12-06-households-as-built.md`): helpers read the top;
   `requireTopLocation`, `requireLocationInTree`; the guard test. Root `CLAUDE.md`
   *Authorization*: ONE line, "A role on a sub-location is the role on its top location
@@ -388,6 +388,25 @@ Design 2.1, 2.3, 2.4, 2.5, 3, 5.1 (tree rows), 5.2 (cloud import), 5.3, 5.4. Ser
   doc: `list_locations`. `apps/server/prisma/CLAUDE.md` if it counts migrations. This plan:
   tick the tasks, add *As built (S1)*.
 - Gate: focused (`pnpm gate`).
+
+### As built (PR S1)
+
+Built as planned, except:
+
+| Plan said | As built |
+|---|---|
+| Tests for `packages/types/src/locationTree.ts` beside it | in `apps/server/src/lib/locationTreeRules.test.ts`: the package has no test runner |
+| `promote` and `demote` helpers in `lib/locationTree.ts` | one `moveSubtree` (at most two statements); `moveLocation` writes and deletes the member rows |
+| The activity sentence names the new parent | "{{actor}} moved {{location}}" for now: no web document may select `toName` before release R1 is live. W1a can use `fromName` and `toName` |
+| `Household.maxLocationDepth` on every household answer | a field resolver (`ownership.resolver.ts`), so the household answers did not change |
+| An import may move a stored location | an upsert never changes a stored row's `parentId`; only new rows get a parent |
+| `locationIdsWithRole` as one nested query | one membership read plus one `Location` read of the trees, with the household filter on both |
+| `reorderLocations` changes | none: it stores a personal order and already takes a flat list |
+| `verify-migration.ts` seeds unchanged | its three `location.create` seeds now send `id` and `topLocationId`: they run after the last migration |
+
+The households as-built doc has the role rules and the mutation table
+(*Sub-locations: the tree and its roles*). The migration is
+`20261227000000_add_location_tree`.
 
 ## PR S2 — views, targets and warnings, server (release R1)
 

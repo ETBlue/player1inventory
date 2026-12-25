@@ -95,6 +95,8 @@ export const SERVER_INSTRUCTIONS = [
   'A household owner or manager may reject a link suggestion. The app keeps each rejected address until a person deletes or restores it, and suggest_links skips that address (reason REJECTED_BEFORE).',
   // Catalog templates plan PR N1d, task N1d.3 (design 10.2.5, 10.11.3, 10.14).
   ...NUTRIENT_INSTRUCTIONS,
+  // Sub-locations plan PR S1, task S1.9 (design 5.3).
+  "A location may sit inside another (a bag inside a house). Each location's stock is its own; a parent's numbers do not include its sub-locations.",
 ].join('\n')
 
 /** The read tools, by name. */
@@ -223,7 +225,7 @@ export function buildMcpServer(auth: McpAuth, deps: McpServerDeps = {}): McpServ
     {
       title: 'List locations',
       description:
-        'The locations of the household this token reads (a home, an office, ...), with your role on each, and the default location. The household and each location have a "description" (what it is), or null.',
+        'The locations of the household this token reads (a home, an office, ...), with your role on each, and the default location. The household and each location have a "description" (what it is), or null. A location inside another has a "parentId" (null for a top location), and every location has a "path" from the top down, such as "House › Go bag".',
       inputSchema: z.object({}),
       annotations: READ_ONLY,
     },

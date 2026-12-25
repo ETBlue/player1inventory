@@ -141,6 +141,10 @@ function toEntry(
         : null,
     count: wholeCount(details.count),
     importCounts: row.action === 'IMPORT' ? importCounts(details) : null,
+    // Sub-locations plan PR S1: the old and new parent of a moved location
+    // (null for "top location"). Only a LOCATION_MOVED row has them.
+    fromName: row.action === 'LOCATION_MOVED' ? text(details, 'fromName') : null,
+    toName: row.action === 'LOCATION_MOVED' ? text(details, 'toName') : null,
   }
 }
 

@@ -11,11 +11,21 @@ import {
   requireHouseholdRole,
   requireLocationInHousehold,
   requireLocationRole,
+  requireTopLocation,
   roleAtLeast,
 } from '../lib/authz.js'
 import { displayNamesOf, lockHouseholdOrForbid } from '../lib/household.js'
 import { recordActivity } from '../lib/activity.js'
 import { descriptionForWrite } from '../lib/longText.js'
+import {
+  deleteWithChildren,
+  householdTree,
+  maxDepthOf,
+  moveSubtree,
+  newLocationData,
+  requireMoveAllowed,
+  treeRefusal,
+} from '../lib/locationTree.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import {
@@ -162,8 +172,10 @@ async function peopleOfLocation(ctx: Context, locationId: string, householdId: s
   const rows = await prisma.locationMember.findMany({
     // `deletedAt: null`: a deleted account is not listed (households H6 task
     // K.2, decision T61), even while its role row is still there.
+    // The member rows of the TOP location of `locationId` (sub-locations
+    // design 4.6): a sub-location's people are its top location's people.
     where: {
-      locationId,
+      location: { treeLocations: { some: { id: locationId } } },
       user: { deletedAt: null, householdMemberships: { some: { householdId } } },
     },
     select: { userId: true, role: true },
@@ -238,6 +250,50 @@ async function roleOfPerson(
  *
  * It checks no rule: the caller does that with `canChangeLocationRole`.
  */
+/**
+ * The people who hold a counted role on the TOP location `topId`, with their
+ * roles (decision H18: the row's own person is still a member of
+ * `householdId`). `moveLocation` compares the people before and after a move
+ * (sub-locations design 2.4). Read through `tx`, after the household lock.
+ * It checks no role of the caller.
+ */
+async function peopleOfTop(
+  tx: Prisma.TransactionClient,
+  topId: string,
+  householdId: string,
+): Promise<Map<string, LocationRole>> {
+  const rows = await tx.locationMember.findMany({
+    where: { locationId: topId, user: { householdMemberships: { some: { householdId } } } },
+    select: { userId: true, role: true },
+  })
+  return new Map(rows.map((row) => [row.userId, row.role]))
+}
+
+/**
+ * Refuse unless every id in `userIds` is a member of `householdId`
+ * (`FORBIDDEN`, the same answer as every role check). For the people a
+ * promotion gives a role (`moveLocation`, Q47). Through `tx`.
+ */
+async function requireHouseholdPeople(
+  tx: Prisma.TransactionClient,
+  householdId: string,
+  userIds: readonly string[],
+): Promise<void> {
+  if (userIds.length === 0) return
+  const rows = await tx.householdMember.findMany({
+    where: { householdId, userId: { in: [...new Set(userIds)] } },
+    select: { userId: true },
+  })
+  if (rows.length !== new Set(userIds).size) throw forbidden()
+}
+
+/** True when the two lists hold the same ids, in any order. */
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  const left = new Set(a)
+  const right = new Set(b)
+  return left.size === right.size && [...left].every((id) => right.has(id))
+}
+
 async function lockAndReadRoles(
   ctx: Context,
   tx: Prisma.TransactionClient,
@@ -251,6 +307,10 @@ async function lockAndReadRoles(
     select: { id: true, name: true },
   })
   if (!location) throw forbidden()
+  // A sub-location has no members (sub-locations design 3.2): a role write
+  // on one is BAD_USER_INPUT, SUB_LOCATION_HAS_NO_MEMBERS. Under the lock,
+  // so a location demoted at the same time is seen as a sub-location.
+  await requireTopLocation(ctx, locationId, tx)
   const householdRole = await requireHouseholdRole(ctx, householdId, 'member', tx)
   const callerRole = await locationRoleOf(ctx, locationId, tx)
   const membership = await tx.householdMember.findUnique({
@@ -380,7 +440,7 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
   Mutation: {
     // Household role `member`, the lowest: anyone in the household may add a
     // location. The creator organizes it.
-    createLocation: async (_, { name, description }, ctx) => {
+    createLocation: async (_, { name, description, parentId }, ctx) => {
       const userId = requireAuth(ctx)
       const householdId = await requireHousehold(ctx)
       await requireHouseholdRole(ctx, householdId, 'member')
@@ -391,6 +451,19 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
       // row. Without that row nobody could rename it, stock it or see it:
       // every location check reads `LocationMember` (lib/authz.ts).
       const row = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // A sub-location (sub-locations plan PR S1, owner answer N1): the
+        // household lock FIRST (decision T16), then the parent in THIS
+        // household, then `organizer` of its top location, all through `tx`.
+        if (parentId) {
+          await lockHouseholdOrForbid(tx, householdId)
+          const parent = await tx.location.findFirst({
+            where: { id: parentId, householdId },
+            select: { id: true },
+          })
+          if (!parent) throw forbidden()
+          const role = await locationRoleOf(ctx, parentId, tx)
+          if (role !== 'organizer') throw forbidden()
+        }
         // max + 1 within the HOUSEHOLD, including locations the caller has no
         // role on, so a new location never shares an order with one that
         // another member sees.
@@ -399,12 +472,16 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
           select: { order: true },
         })
         const maxOrder = siblings.reduce((max, l) => Math.max(max, l.order), -1)
+        const tree = await newLocationData(tx, { householdId, parentId: parentId ?? null })
         const created = await tx.location.create({
-          data: { name: name.trim(), ...descriptionData, order: maxOrder + 1, householdId },
+          data: { ...tree, name: name.trim(), ...descriptionData, order: maxOrder + 1, householdId },
         })
-        await tx.locationMember.create({
-          data: { locationId: created.id, userId, role: 'organizer' },
-        })
+        // A sub-location gets no member row: its people come from its top.
+        if (tree.parentId === null) {
+          await tx.locationMember.create({
+            data: { locationId: created.id, userId, role: 'organizer' },
+          })
+        }
         return created
       })
       await publishHouseholdChange(ctx, ['LOCATION'], row.householdId)
@@ -425,55 +502,195 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
       return toGraphQL(row as unknown as PrismaLocation)
     },
 
-    // Household role `manager`. The LOCATION role does not count here, either
-    // way: a manager with no role on a location may delete it, and a
-    // household `member` who organizes one may not.
-    deleteLocation: async (_, { id }, ctx) => {
+    // Household role `manager` for a TOP location. The LOCATION role does
+    // not count there, either way: a manager with no role on a location may
+    // delete it, and a household `member` who organizes one may not.
+    //
+    // A SUB-location (sub-locations plan PR S1, owner answer N2) may also be
+    // deleted by an `organizer` of its top location: a person who may add a
+    // sub-location may remove it.
+    //
+    // `withSubLocations` (design 2.4, Q59): absent or false moves the
+    // sub-locations up one level (the safe default for an old web bundle);
+    // true deletes them too. When a TOP location is deleted and its
+    // sub-locations move up, each becomes a top location and gets the deleted
+    // location's member rows with the same roles (owner answer N3), so
+    // nobody gains or loses access. `lib/locationTree.ts` does the tree
+    // writes.
+    deleteLocation: async (_, { id, withSubLocations }, ctx) => {
+      const userId = requireAuth(ctx)
       const householdId = await requireHousehold(ctx)
 
       await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-        // FIRST, before the reads below. Until H5 task F.7 this stopped two
-        // deletes at once from both counting 2 and leaving no location. That
-        // count is gone (the last location may go now), but the lock stays:
+        // FIRST, before the reads below (decision T8 of the H5 plan; T52):
         // `deleteLocation`, `clearAllData` and the H6 purges take it in the
-        // same order (decision T8 of the H5 plan). A second delete in the
-        // same household waits here for the first to commit.
-        //
-        // Since households H6 task J.4 (decision T52) it is
-        // `lockHouseholdOrForbid`, so a household deleted since
-        // `requireHousehold` found it gives FORBIDDEN, not Prisma's P2025.
-        // And the `manager` role is read AFTER it, through `tx`, so a
-        // manager demoted at the same moment is refused.
+        // same order, and every tree write takes it first (decision T16). A
+        // household deleted since `requireHousehold` found it gives
+        // FORBIDDEN. Every role is read AFTER it, through `tx`.
         await lockHouseholdOrForbid(tx, householdId)
-        await requireHouseholdRole(ctx, householdId, 'manager', tx)
+        const householdRole = await requireHouseholdRole(ctx, householdId, 'member', tx)
 
         // The location must be in the caller's household. A `where` filter,
         // and the same `Forbidden` for "another household's" and "no such
         // id", so a caller cannot probe for ids.
         const location = await tx.location.findFirst({
           where: { id, householdId },
-          select: { id: true },
+          select: { id: true, parentId: true },
         })
         if (!location) throw forbidden()
 
-        // Any location may go, the last one too. Decision H13 refused the
-        // last location (error code LAST_LOCATION) while there was no screen
-        // for a household with none. H5 task F.7 lifted it (owner answer O8):
-        // Pantry, Shopping and Cooking now show "You have no locations in
-        // this household yet." with Create a location.
+        const isManager = householdRole === 'owner' || householdRole === 'manager'
+        if (!isManager) {
+          // Only a sub-location, and only for an organizer of its top.
+          if (location.parentId === null) throw forbidden()
+          if ((await locationRoleOf(ctx, id, tx)) !== 'organizer') throw forbidden()
+        }
 
-        // ItemStock, Cart, InventoryLog and LocationMember all cascade via
-        // their foreign keys, so this one delete removes the location's stock
-        // rows, its carts (and through Cart, its cart items), its inventory
-        // logs and its role rows. Matches local mode's deleteLocation
-        // (apps/web/src/db/operations.ts).
-        await tx.location.delete({ where: { id } })
+        // Any location may go, the last one too (H5 task F.7, owner answer
+        // O8). ItemStock, Cart, InventoryLog, LocationMember, the preferences
+        // and the notes all cascade from each deleted row.
+        const rows = await householdTree(tx, householdId)
+        // Read BEFORE the delete: the member rows go with the location.
+        const members =
+          location.parentId === null
+            ? await tx.locationMember.findMany({
+                where: { locationId: id },
+                select: { userId: true, role: true },
+              })
+            : []
+        const result = await deleteWithChildren(
+          tx,
+          rows,
+          id,
+          withSubLocations ? 'deleteAll' : 'moveUp',
+        )
+        // N3: each sub-location that became a top location gets the deleted
+        // top's people, with the same roles.
+        for (const childId of result.promoted) {
+          for (const member of members) {
+            await tx.locationMember.create({
+              data: { locationId: childId, userId: member.userId, role: member.role },
+            })
+          }
+        }
+        // A delete of more than one location is logged with the full count
+        // (design 5.4), like `deleteAllLocations`. A single delete is not
+        // logged, as before. LAST step of the transaction.
+        if (result.deleted > 1) {
+          await recordActivity(tx, {
+            householdId,
+            actorId: userId,
+            action: 'LOCATIONS_DELETED',
+            details: { count: result.deleted },
+          })
+        }
       })
       // The location was found with `householdId` in its filter, so its
-      // household is the caller's. Nothing moves to another location: the
-      // rows of the deleted location are deleted, not reassigned.
+      // household is the caller's. After the commit.
       await publishHouseholdChange(ctx, ['LOCATION'], householdId)
       return true
+    },
+
+    // Move a location with everything under it (sub-locations plan PR S1,
+    // design 2.4, 3.3, 3.4). See `moveLocation` in location.graphql for the
+    // rules. ONE transaction:
+    //
+    //   1. the household lock FIRST (decision T16: a move between trees is a
+    //      role write);
+    //   2. the tree and every role, through `tx`;
+    //   3. the tree rules (`requireMoveAllowed`) and the "who gains, who
+    //      loses access" compare with what the dialog showed, before any
+    //      write (`LOCATION_MOVE_CHANGED`);
+    //   4. the member rows: a demotion deletes the row's own (N4); a
+    //      promotion writes the people the dialog kept (Q47);
+    //   5. the tree columns (`moveSubtree`, lib/locationTree.ts);
+    //   6. `recordActivity` LAST.
+    //
+    // A move to the parent the location already has changes nothing: no
+    // write, no activity, no event.
+    moveLocation: async (_, { id, parentId, expectedGain, expectedLoss, members }, ctx) => {
+      const callerId = requireAuth(ctx)
+      const householdId = await requireHousehold(ctx)
+      const newParentId = parentId ?? null
+
+      const changed = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        await lockHouseholdOrForbid(tx, householdId)
+        await requireHouseholdRole(ctx, householdId, 'member', tx)
+        const rows = await householdTree(tx, householdId)
+        const row = rows.find((r) => r.id === id)
+        if (!row) throw forbidden()
+        const newParent = newParentId === null ? null : rows.find((r) => r.id === newParentId)
+        if (newParent === undefined) throw forbidden()
+
+        // `organizer` of the current top (N1, Q47), and of the new top when
+        // the move changes the tree (Q45).
+        if ((await locationRoleOf(ctx, id, tx)) !== 'organizer') throw forbidden()
+        const fromTop = row.topLocationId
+        const toTop = newParent === null ? id : newParent.topLocationId
+        if (newParent !== null && toTop !== fromTop) {
+          if ((await locationRoleOf(ctx, newParent.id, tx)) !== 'organizer') throw forbidden()
+        }
+
+        if (row.parentId === newParentId) return false
+        requireMoveAllowed(rows, id, newParentId, await maxDepthOf(tx, householdId))
+
+        // Who may see the location before and after the move.
+        const before = await peopleOfTop(tx, fromTop, householdId)
+        let after: Map<string, LocationRole>
+        if (newParent === null) {
+          // A promotion: the people the dialog kept, or the old top's people.
+          after = members
+            ? new Map(members.map((m) => [m.userId, m.role]))
+            : new Map(before)
+          if (members) await requireHouseholdPeople(tx, householdId, [...after.keys()])
+        } else if (toTop === fromTop) {
+          after = before
+        } else {
+          after = await peopleOfTop(tx, toTop, householdId)
+        }
+        const gained = [...after.keys()].filter((u) => !before.has(u))
+        const lost = [...before.keys()].filter((u) => !after.has(u))
+        if (!sameIds(gained, expectedGain) || !sameIds(lost, expectedLoss)) {
+          throw treeRefusal(
+            'LOCATION_MOVE_CHANGED',
+            'The people who gain or lose access changed. Look again before you move it.',
+          )
+        }
+
+        // A top location going inside another tree: its own member rows go
+        // (N4). A sub-location has no members.
+        if (row.parentId === null) {
+          await tx.locationMember.deleteMany({ where: { locationId: id } })
+        }
+        await moveSubtree(tx, rows, id, newParentId)
+        if (newParent === null) {
+          for (const [userId, role] of after) {
+            await tx.locationMember.create({ data: { locationId: id, userId, role } })
+          }
+        }
+
+        const nameOf = (rowId: string | null) =>
+          rowId === null ? null : (rows.find((r) => r.id === rowId)?.name ?? null)
+        await recordActivity(tx, {
+          householdId,
+          actorId: callerId,
+          action: 'LOCATION_MOVED',
+          locationId: id,
+          details: {
+            locationName: row.name,
+            fromName: nameOf(row.parentId),
+            toName: nameOf(newParentId),
+            gained: gained.length,
+            lost: lost.length,
+          },
+        })
+        return true
+      })
+      // After the commit, and only when something moved.
+      if (changed) await publishHouseholdChange(ctx, ['LOCATION'], householdId)
+      const saved = await prisma.location.findUnique({ where: { id } })
+      if (!saved) throw forbidden()
+      return toGraphQL(saved as unknown as PrismaLocation)
     },
 
     // ── The two location purges (households H6 task J.4, decision T55) ──
@@ -794,6 +1011,8 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
           select: { id: true, name: true },
         })
         if (!location) throw forbidden()
+        // A sub-location has no members to leave (sub-locations design 3.2).
+        await requireTopLocation(ctx, locationId, tx)
         await requireHouseholdRole(ctx, householdId, 'member', tx)
         // No role: `false`, not an error (a second press, decision T38).
         const from = await locationRoleOf(ctx, locationId, tx)

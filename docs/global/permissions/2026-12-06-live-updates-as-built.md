@@ -157,6 +157,13 @@
 > Test 2 uses an ORDER check, not a fixed wait: events for one socket are queued and checked
 > in order, so once a later event has arrived, an earlier one would have arrived first.
 
+## Sub-locations (plan PR S1, 2026-12-25)
+
+`moveLocation` and `setMaxLocationDepth` publish `LOCATION` after the commit, and nothing
+when nothing changed (a move to the same parent, the same depth). `createLocation` with a
+parent and `deleteLocation` with children publish `LOCATION` as before. No new kind. Pinned
+in `live-publish.guard.test.ts` and `location-tree.resolver.test.ts`.
+
 ## Live updates: root `CLAUDE.md` text of 2026-12-15
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made

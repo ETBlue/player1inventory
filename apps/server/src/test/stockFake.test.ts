@@ -100,7 +100,7 @@ describe('stockFake models the constraints resolvers rely on', () => {
     // When a writer still sends either dropped column
     for (const extra of [{ userId: 'user_1' }, { isDefault: true }]) {
       const create = fake.client.location.create({
-        data: { name: 'Home', order: 0, householdId: 'hh_1', ...extra },
+        data: { id: 'loc_x', topLocationId: 'loc_x', name: 'Home', order: 0, householdId: 'hh_1', ...extra },
       })
 
       // Then it is refused, the way Prisma refuses an unknown argument. A
@@ -138,7 +138,7 @@ describe('stockFake models the constraints resolvers rely on', () => {
 
     // When a row is created WITH an id, the way the import mutations do
     const row = await fake.client.location.create({
-      data: { id: 'loc_from_payload', name: 'Pantry', order: 3, householdId: 'hh_1' },
+      data: { id: 'loc_from_payload', topLocationId: 'loc_from_payload', name: 'Pantry', order: 3, householdId: 'hh_1' },
     })
 
     // Then that exact id is stored. `inventoryLogFake` threw `data.id` away
@@ -150,13 +150,16 @@ describe('stockFake models the constraints resolvers rely on', () => {
   })
 
   it('location.create still generates an id when the writer sends none', async () => {
-    // Given an empty table
+    // Given a table with one top location. Since the location tree
+    // (sub-locations plan PR S1) every app writer makes the id itself
+    // (`newLocationData`), so only a sub-location can be created without one
+    // here: a top location must name its own id in `topLocationId`.
     const fake = createStockFake()
-    fake.reset([], [])
+    fake.reset([{ id: 'top', householdId: 'hh_1' }], [])
 
-    // When first sign-in (lib/household.ts) or `createLocation` creates without an id
+    // When a writer creates a row without an id
     const row = await fake.client.location.create({
-      data: { name: 'Home', order: 0, householdId: 'hh_1' },
+      data: { name: 'Home', order: 0, householdId: 'hh_1', parentId: 'top', topLocationId: 'top' },
     })
 
     // Then the fake supplies one, as the database's @default(cuid()) would
@@ -264,7 +267,7 @@ describe('stockFake models the constraints resolvers rely on', () => {
 
     // When user_1's import tries to create the same id
     const create = fake.client.location.create({
-      data: { id: 'loc_taken', name: 'Mine', order: 1, householdId: 'hh_1' },
+      data: { id: 'loc_taken', topLocationId: 'loc_taken', name: 'Mine', order: 1, householdId: 'hh_1' },
     })
 
     // Then it is rejected and the existing row is left alone. A fake that
@@ -564,7 +567,7 @@ describe('stockFake keeps the household of a location', () => {
 
     // When a location is created inside a household
     const row = await fake.client.location.create({
-      data: { name: 'Home', order: 0, householdId: 'hh_1' },
+      data: { id: 'loc_new', topLocationId: 'loc_new', name: 'Home', order: 0, householdId: 'hh_1' },
     })
 
     // Then the returned row and the stored row both carry it
@@ -688,7 +691,9 @@ describe('stockFake location calls for location.resolver.ts', () => {
   it('location.create starts dataUpdatedAt at null', async () => {
     const fake = createStockFake()
 
-    const row = await fake.client.location.create({ data: { householdId: 'hh_1', name: 'N', order: 0 } })
+    const row = await fake.client.location.create({
+      data: { id: 'loc_n', topLocationId: 'loc_n', householdId: 'hh_1', name: 'N', order: 0 },
+    })
 
     expect(row.dataUpdatedAt).toBeNull()
   })
@@ -1006,7 +1011,7 @@ describe('stockFake returns copies, not the stored rows', () => {
 
     // When it is created and the caller changes what came back
     const row = await fake.client.location.create({
-      data: { id: 'loc_b', householdId: 'hh_1', name: 'Garage', order: 1 },
+      data: { id: 'loc_b', topLocationId: 'loc_b', householdId: 'hh_1', name: 'Garage', order: 1 },
     })
     row.name = 'Changed'
 
