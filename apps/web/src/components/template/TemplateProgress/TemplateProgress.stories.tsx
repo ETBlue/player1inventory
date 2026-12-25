@@ -27,3 +27,17 @@ export const Done: Story = {
     result: { items: 12, vendors: 2, vendorLinks: 1 },
   },
 }
+
+/** An emergency pack finished: it says where the items are stocked */
+export const PackDone: Story = {
+  args: {
+    done: 4,
+    total: 4,
+    result: {
+      items: 30,
+      vendors: 0,
+      vendorLinks: 0,
+      stocked: { count: 33, location: 'Go bag' },
+    },
+  },
+}

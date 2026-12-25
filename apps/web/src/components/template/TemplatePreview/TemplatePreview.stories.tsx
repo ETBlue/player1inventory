@@ -127,3 +127,61 @@ export const PetSupplies: Story = {
 export const Medicines: Story = {
   args: { plan: medicines, household: noStores, stockLocationName: undefined },
 }
+
+// Emergency packs (plan PR T4). The household has a flashlight already.
+const packHousehold: HouseholdCatalog = {
+  ...noStores,
+  items: [{ id: 'h-flashlight', names: { en: 'Flashlight', tw: '手電筒' } }],
+}
+const goBagPlan = planTemplateAdd(
+  template,
+  packHousehold,
+  {
+    itemKeys: ['drinking-water-small', 'canned-food', 'flashlight', 'whistle'],
+    vendorKeys: [],
+    newLocationName: 'Go bag',
+    pack: { pack: 'go-bag', people: 3, days: 7, care: [], bottleLitres: 2 },
+    language: 'en',
+  },
+  makeId,
+)
+const homePlan = planTemplateAdd(
+  template,
+  packHousehold,
+  {
+    itemKeys: ['drinking-water-large', 'canned-food', 'flashlight'],
+    vendorKeys: [],
+    stockAt: 'loc-home',
+    pack: {
+      pack: 'home-stockpile',
+      people: 4,
+      days: 7,
+      care: [],
+      bottleLitres: 2,
+    },
+    language: 'en',
+  },
+  makeId,
+)
+
+/** A go bag for 3 people into a new location: the targets and their rules */
+export const GoBagPack: Story = {
+  args: {
+    plan: goBagPlan,
+    household: packHousehold,
+    stockLocationName: 'Go bag',
+    pack: 'go-bag',
+    sourceNames: template.emergencySources,
+  },
+}
+
+/** The home stockpile for 4 people for 7 days, at the active location */
+export const HomeStockpilePack: Story = {
+  args: {
+    plan: homePlan,
+    household: packHousehold,
+    stockLocationName: 'My Home',
+    pack: 'home-stockpile',
+    sourceNames: template.emergencySources,
+  },
+}

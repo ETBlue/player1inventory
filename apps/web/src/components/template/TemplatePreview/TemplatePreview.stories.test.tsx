@@ -11,6 +11,8 @@ const {
   WorshipGoods,
   PetSupplies,
   Medicines,
+  GoBagPack,
+  HomeStockpilePack,
 } = composeStories(stories)
 
 describe('TemplatePreview stories smoke tests', () => {
@@ -72,5 +74,48 @@ describe('TemplatePreview stories smoke tests', () => {
     const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
     expect(lines).toContain('Medicines: Great Tree Pharmacy')
     expect(lines).toContain('Personal care: PX Mart, POYA, Great Tree Pharmacy')
+  })
+
+  it('user sees the new go bag location and each target with its rule', () => {
+    render(<GoBagPack />)
+    expect(screen.getByTestId('preview-new-location')).toHaveTextContent(
+      'A new location, Go bag, will be created.',
+    )
+    // 3 new items and the household's flashlight, all at the go bag
+    expect(
+      screen.getByText(
+        '4 items will be stocked at Go bag, with nothing on hand.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        '1 item the household has will be stocked at Go bag too.',
+      ),
+    ).toBeInTheDocument()
+    const targets = screen.getByTestId('preview-pack-targets')
+    // 2 × 600 mL × 3 people = 3,600 mL, 6 bottles (units show as stored, as on a card)
+    expect(within(targets).getByText('3,600 mL (6 bottle)')).toBeInTheDocument()
+    expect(
+      within(targets).getByText('1,200 mL per person × 3'),
+    ).toBeInTheDocument()
+    expect(
+      within(targets).getByText('1 per person × 3. Set your own amount.'),
+    ).toBeInTheDocument()
+    expect(within(targets).getAllByText('1 per bag').length).toBe(2)
+    // The water line names its sources
+    expect(
+      within(targets).getByText(/^Source: In Case of Crisis/),
+    ).toBeInTheDocument()
+  })
+
+  it('user sees the home water as litres per person a day', () => {
+    render(<HomeStockpilePack />)
+    const targets = screen.getByTestId('preview-pack-targets')
+    expect(within(targets).getByText('84 L (42 bottle)')).toBeInTheDocument()
+    expect(
+      within(targets).getByText('3 L per person a day × 7 days × 4'),
+    ).toBeInTheDocument()
+    expect(within(targets).getByText('1 for the home')).toBeInTheDocument()
+    expect(screen.queryByTestId('preview-new-location')).toBeNull()
   })
 })

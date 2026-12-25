@@ -9,6 +9,8 @@ export interface TemplateAddResult {
   items: number
   vendors: number
   vendorLinks: number
+  /** An emergency pack: how many items it stocked, and where (plan PR T4) */
+  stocked?: { count: number; location: string } | undefined
 }
 
 interface TemplateProgressProps {
@@ -72,6 +74,14 @@ export function TemplateProgress({
         {result.vendorLinks > 0 && (
           <li>
             {t('addFromTemplate.doneLinks', { count: result.vendorLinks })}
+          </li>
+        )}
+        {result.stocked && result.stocked.count > 0 && (
+          <li>
+            {t('addFromTemplate.pack.doneStocked', {
+              count: result.stocked.count,
+              location: result.stocked.location,
+            })}
           </li>
         )}
       </ul>

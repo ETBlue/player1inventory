@@ -206,6 +206,9 @@ export interface HouseholdCatalog {
     amountPerPackage?: number | undefined
     measurementUnit?: string | undefined
     measurementUnitNames?: LocalizedNames | undefined
+    /** For the unit in a pack's preview line */
+    packageUnit?: string | undefined
+    packageUnitNames?: LocalizedNames | undefined
   })[]
   tags: readonly (NamedRow & { id: string; typeId: string })[]
   tagTypes: readonly (NamedRow & { id: string })[]
