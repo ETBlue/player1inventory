@@ -86,10 +86,10 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'the pack location name',
   },
   'components/template/TemplatePreview/TemplatePreview.tsx': {
-    name: 2,
+    name: 3,
     unit: 3,
     reason:
-      'the new location name; a pack line holds `displayName(row)`; the unit mirror is the fallback argument of `useUnitName().unit`',
+      'the new location name; a pack line holds `displayName(row)` (shown in two groups); the unit mirror is the fallback argument of `useUnitName().unit`',
   },
   'components/item/LocationPager/LocationPager.tsx': {
     name: 4,
