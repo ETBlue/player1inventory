@@ -1468,6 +1468,12 @@ Design 10.11, 10.12.
 |---|---|
 | evidence icons: `message-circle-check` for systematic review, `message-circle-dashed-check` for mixed or weak, `text-pen` for added by the household | `EVIDENCE_ICON`: `BadgeCheck`, `MessageCircleCheck`, `MessageCircleDashedCheck`, `TextPen`. Each level has its own icon. Two of them exist only in lucide-react 1.x, so the upgrade to 1.72.0 went first, in its own PR (#710) |
 
+#### Owner review of PR #707, round 4 (2026-12-25)
+
+| Owner decision | Built |
+|---|---|
+| "About the effect filter" is too long: remove or shorten the descriptions; then it need not be folded | `EffectFilterAbout` is an open section: the icon legend, one line on the colours, one line on badges in both directions. The texts on what the filter does and on the evidence choices are removed (EN and TW). The caution line stays above it |
+
 The N5.2 mutation "put a both ways item in the main list → red" no longer applies. Its
 replacement: "drop the both-ways ids from `filterByEffect` → the item with links in both
 directions is missing → red".

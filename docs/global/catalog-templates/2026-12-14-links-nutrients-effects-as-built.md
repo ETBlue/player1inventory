@@ -206,7 +206,7 @@
   lucide-react 1.72 or newer), and a
   popover with each nutrient, level, origin and sources. An item with links in both directions
   shows both badges. The explanations and the icon legend are on *Settings › Effects*
-  (`EffectFilterAbout`, folded, under the caution line). The rules are pure functions in
+  (`EffectFilterAbout`, open, under the caution line: the icon legend and two short lines). The rules are pure functions in
   `lib/effectFilter.ts`. What people see: design guide `patterns/nutrients-and-effects.mdx`,
   *The effect filter*; differences from the plan: the plan's *As built (PR N5)* and the owner
   review tables. Tests: `lib/effectFilter.test.ts`, `components/pantry/effectFilter.test.tsx`,
