@@ -307,6 +307,11 @@ const publishesNothing: Record<string, string> = {
   // not set `Location.dataUpdatedAt`: a visit is not a change of data.
   markLocationVisited:
     "only the caller's own last visit changes, and only they can read it; their other tabs see it on the next refetch",
+  // Sub-locations plan PR S2 (design 4.3, 5.1). It writes only the caller's
+  // own `LocationPreference.includeSubLocations` and
+  // `includeSubLocationWarnings`, which nobody else reads.
+  setLocationViewPreference:
+    "only the caller's own view of the location changes, and only they see it; their other tabs show it on the next refetch",
   // Households H7b task M.3 (decision T78). Until H7 it wrote the shared
   // order and published household-level LOCATION. Now it writes only the
   // caller's own `LocationPreference.customOrder`. An event would make every

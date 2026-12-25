@@ -107,6 +107,17 @@ export function isExpiringSoon(
 
 // ── THE LOCATION WARNINGS (sub-locations design 4.7) ──
 
+// The "Not checked" days of a location (Q65): a whole number from 1 to 365,
+// 180 by default (the column default, sub-locations PR S1).
+export const NOT_CHECKED_DAYS_MIN = 1
+export const NOT_CHECKED_DAYS_MAX = 365
+export const NOT_CHECKED_DAYS_DEFAULT = 180
+
+/** True for a whole number of days from 1 to 365 (`notCheckedDays`). */
+export function isValidNotCheckedDays(days: number): boolean {
+  return Number.isInteger(days) && days >= NOT_CHECKED_DAYS_MIN && days <= NOT_CHECKED_DAYS_MAX
+}
+
 /** A location's three warning switches (Q35, Q64, Q65). */
 export interface LocationWarningSwitches {
   warnExpiring: boolean

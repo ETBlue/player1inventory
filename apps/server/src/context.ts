@@ -162,6 +162,9 @@ export interface AccountNameValues {
 export interface LocationPreferenceValues {
   customOrder: number | null
   lastVisitedAt: Date | null
+  // Sub-locations PR S2. Null = the default (owner answer N5).
+  includeSubLocations: boolean | null
+  includeSubLocationWarnings: boolean | null
 }
 
 export interface Context {
