@@ -1,12 +1,13 @@
 # Sub-locations (bags inside bags): design
 
-Status: **in review** (written 2026-12-25; the owner reviews it before any plan or code).
+Status: **in review** (written 2026-12-25). Owner answers to N1 to N15 recorded on 2026-12-25
+(section 10); N14, the icon, is still open.
 
 Decisions this design builds on (all answered by the owner on 2026-12-11, not asked again):
 
 - [Emergency supplies addendum](../../global/catalog-templates/2026-12-10-emergency-supplies-addendum.md),
   section 8 (Q42 to Q47, Q51, Q52 to Q61, Q63 to Q66) and section 4.5 (the three warning
-  switches and the `!`).
+  switches and the `!`, called "the warning icon" here; the icon itself is N14).
 - [Brainstorming log](../../global/catalog-templates/2026-12-10-brainstorming-catalog-templates.md),
   *Sixth round* to *Ninth round*.
 
@@ -31,6 +32,7 @@ members of its own. Moving a bag moves everything inside it.
 | level | how far a sub-location is under its top location. The top is level 0, its children level 1 |
 | total view | a parent seen with "Include sub-locations" (Q44) |
 | own view | a parent seen with "{name} only" (Q44, label: see N8) |
+| TW words | 據點 is location, 子據點 is sub-location (N8) |
 
 ### 1.1 User stories
 
@@ -39,7 +41,7 @@ members of its own. Moving a bag moves everything inside it.
 | household owner or manager | each mini bag in my go bag to have its own stock, dates and targets | see what is in a bag without opening it |
 | household owner or manager | to see which mini bag is in which backpack, and which backpack is in House or Car | find a bag, and move a backpack with its bags in one step |
 | location organizer | bags that take their people from the top location | not manage access for every small bag |
-| location organizer | a `!` beside a bag's name when something in it expires, is low, or was not checked for a long time | check the go bag only when it needs it |
+| location organizer | a warning icon beside a bag's name when something in it expires, is low, or was not checked for a long time | check the go bag only when it needs it |
 | household member | to choose, for each parent, whether its lists include the bags inside | see House's daily stock without the go bag food, or see the go bag's total |
 | household manager | an emergency pack to put a go bag inside House | keep the go bag with the house it belongs to |
 | app coder (also an AI agent) | every access check to keep going through `authz.ts` | add trees without a new way to leak a location |
@@ -280,7 +282,7 @@ the design guide in the PR that builds them (4.9); code notes link to it.
   entity switcher (*Patterns › Entity Switcher*, "tag rows").
 - A sub-location can be the active location: Pantry, Shopping and Cooking work in it as in
   any location (Q54).
-- The `!` (4.7) shows at the end of a row.
+- The warning icon (4.7) shows at the end of a row.
 
 ### 4.3 "Include sub-locations" / "{name} only" (Q44, Q54, Q56)
 
@@ -292,7 +294,7 @@ the design guide in the PR that builds them (4.9); code notes link to it.
 - Default: N5.
 - Labels: "This location only" breaks the copy rule, so the label names the location (N8).
 
-| Choice | Bag items in Pantry, Shopping, Cooking | Bag warnings (lines and the parent's `!`) |
+| Choice | Bag items in Pantry, Shopping, Cooking | Bag warnings (lines and the parent's warning icon) |
 |---|---|---|
 | {name} only | hidden; counts are the parent's own | hidden |
 | Include sub-locations | shown, counted in the totals; each line names its bag | shown only when "Show warnings from sub-locations" is on (Q56, Q66) |
@@ -303,7 +305,7 @@ the design guide in the PR that builds them (4.9); code notes link to it.
 |---|---|---|
 | Pantry line | one line per item, with the total of all places in the tree, and the bag names. Opening the line shows the amount in each place | Q44 |
 | status of a line | the worst status of its places: "all bags OK" only when every place is OK. Targets stay on each place | Q44 |
-| +/− and quantity edits | when the item is in one place only, they change that place. In several places the total is read only; the person opens the line and changes one place (N6) | new |
+| +/− and quantity edits | the existing quick update dialog (`components/item/QuickUpdateDialog/`) shows one row per place: the location's own stock first, then each sub-location below it, each with its own amount. A change in a row goes to that place only. When the item is in one place only, the line edits that place as today | N6 (owner, 2026-12-25) |
 | "not stocked at {name}" groups, filters, search | "stocked" means stocked anywhere in the tree | filter pipeline |
 | Shopping list | the needs of every place in the tree, each line naming its bag | Q54 |
 | cart | the parent's cart (one per location and vendor), as today | Q52 |
@@ -338,7 +340,7 @@ On the own view and inside a bag, everything works as it does today.
 | the warning switches | three switches and the "Not checked" days (default 180, 1 to 365), for an organizer; read only for others | Q35, Q64, Q65 |
 | location page switcher (entity switcher) | the tree, in the order of Settings › Locations | *Patterns › Entity Switcher* |
 
-### 4.7 The three warning switches and the `!` (section 4.5 of the addendum)
+### 4.7 The three warning switches and the warning icon (section 4.5 of the addendum)
 
 | Switch | An item stocked at the location counts when | Source |
 |---|---|---|
@@ -347,15 +349,18 @@ On the own view and inside a bag, everything works as it does today.
 | Low stock | `getStockStatus(quantity, refillThreshold)` is `error` (below the refill level; exactly at it is not counted) | Q35 refined |
 
 - The switches are set once per location by an organizer (Q64). Everyone who sees the
-  location sees the `!`.
-- The `!` shows beside the location name in: the location switcher, Settings › Locations,
+  location sees the warning icon.
+- The warning icon shows beside the location name in: the location switcher, Settings › Locations,
   and the location page title. It uses a warning design token, never a custom colour.
+- The icon: N14 is open. Recommendation: the existing `TriangleAlert` (the icon `ItemCard`
+  shows for expiry), in the warning colour, instead of a bare `!`. The design names it only
+  "the warning icon", so the choice changes in one place.
 - On a parent: its own items always count. Bag items count only with "Include
   sub-locations" AND "Show warnings from sub-locations" (Q56, Q66). With "{name} only" they
   never count.
-- Accessibility: the `!` is an icon with a name that gives the counts, for example
+- Accessibility: the warning icon has a name that gives the counts, for example
   "Needs a look: 2 expiring, 1 not checked". The same text is its tooltip (N15).
-- The entity switcher rule "names only, no icons" gets one exception for the location `!`
+- The entity switcher rule "names only, no icons" gets one exception for the location warning icon
   (N14).
 
 **Where the counts come from.** Cloud: a new query `locationWarnings` returns, for every
@@ -375,7 +380,7 @@ personal, so one answer serves every person. Local: the same counts, computed fr
 
 | Page | Update |
 |---|---|
-| *Patterns › Entity Switcher* | location rows as a tree; the `!` exception (N14) |
+| *Patterns › Entity Switcher* | location rows as a tree; the warning icon exception (N14) |
 | *Patterns › List Toolbars* | the "Include sub-locations" choice in the settings menu |
 | *Patterns › Permissions* | a bag's people are read only; the disabled Move targets |
 | *Components › Dialog* | the move confirm with "Gain access" / "Lose access" |
@@ -390,7 +395,7 @@ personal, so one answer serves every person. Local: the same counts, computed fr
 | Mutation | Publishes | Why |
 |---|---|---|
 | `createLocation` with a parent, `moveLocation`, delete with children | `LOCATION` (household level) | the tree and access changed; `LOCATION` refetches every active query |
-| `updateLocation` with the warning switches | `LOCATION` | the `!` changes for everyone |
+| `updateLocation` with the warning switches | `LOCATION` | the warning icon changes for everyone |
 | `setMaxLocationDepth` | `LOCATION` | a household setting about locations |
 | `setLocationViewPreference` (Q44, Q56) | nothing (`publishesNothing`: personal, like `reorderLocations` since H7b) | only the caller's view changes |
 | stock, cart, log and note writes in a bag | unchanged: one event per (kind, bag) | — |
@@ -477,7 +482,7 @@ web after Railway shows the server as active).
 |---|---|---|
 | R1, server only | the migration (2.1); tree-aware `authz.ts`; new fields `Location.parentId`, `Location.topLocationId`, the switch fields, `Household.maxLocationDepth`, the preference fields; optional arguments: `createLocation(parentId)`, `deleteLocation(withSubLocations)`, `itemStocks(includeSubLocations)`, `CheckoutItemInput.locationId`, the per-line location in `ConsumeRecipesInput`, the switch fields in `UpdateLocationInput`, `parentId` in the import inputs; new mutations `moveLocation`, `setMaxLocationDepth`, `setLocationViewPreference`; new query `locationWarnings`; `LOCATION_MOVED`; MCP `list_locations` | no web can build a tree before the role checks read the top. With no tree in the database, every check gives the same answer as today |
 | R2, web | the tree UI, Move to…, the depth setting, the bag People view, Dexie v28, local tree operations | needs R1 live |
-| R3, web | the total view (Q44), checkout and cooking targets, the warning switches and the `!`, local `lastCheckedAt`, "Mark as checked" (N10), the T4 third choice | needs R2; may join R2 if both are ready |
+| R3, web | the total view (Q44), checkout and cooking targets, the warning switches and the warning icon, local `lastCheckedAt`, "Mark as checked" (N10), the T4 third choice | needs R2; may join R2 if both are ready |
 
 **`CLIENT_API_LEVEL`: no bump.** Nothing is removed or changed; every argument and input
 field is new and optional.
@@ -506,9 +511,9 @@ the old levels are gone. This design does not need it.
 | R3 | the self foreign keys block a bulk delete (`deleteHouseholdData`, `deleteAllLocations`, `/e2e/cleanup`, a household cascade) | `NoAction`, not `Restrict`; cloud E2E deletes a household with a 3-level tree |
 | R4 | two people move locations at the same time and build a cycle | the household lock first; the cycle check reads through `tx` |
 | R5 | an old bundle meets the new `LOCATION_MOVED` action in the activity log | the plan checks the web's fallback for an unknown action before R1 |
-| R6 | the total view's merged lines make a write go to the wrong place | N6: merged lines are read only for amounts; every write names one location |
-| R7 | the `!` costs a big read on every page | one `locationWarnings` query per household, own counts only; local reads Dexie once |
-| R8 | "Not checked" shows `!` on every new pack at once, because new stock rows have no `lastCheckedAt` | N9 and N10: a "Mark as checked" action, and the person sees why in the `!` name |
+| R6 | a write on the total view goes to the wrong place | N6: the quick update dialog has one row per place, and every write names one location |
+| R7 | the warning icon costs a big read on every page | one `locationWarnings` query per household, own counts only; local reads Dexie once |
+| R8 | "Not checked" shows the warning icon on every new pack at once, because new stock rows have no `lastCheckedAt` | N9 and N10: a "Mark as checked" action, and the person sees why in the `!` name |
 | R9 | the active location moves to a tree the person cannot see | reuse today's fallback (Q53); a test moves the active bag to a top where the person has no role |
 | R10 | a person with no role at the new top still has the bag open in a tab | the next event or refetch is refused; the page shows today's "no access" fallback |
 
@@ -525,7 +530,7 @@ The plan comes after the owner approves this design. One feature PR at a time (o
 | S2 server: views and warnings | `includeSubLocations` reads; checkout and cooking target locations; `setLocationViewPreference`; switch fields; `locationWarnings`; server `markStockChecked` reuse | R1 |
 | W1 web: the tree | Dexie v28 and local tree operations; GraphQL documents; the tree in the switcher and Settings › Locations; Move to…, promotion and delete dialogs; Add a location inside; the depth setting; a bag's People view; design guide pages | R2 |
 | W2 web: the total view | the Q44 / Q56 choices; Pantry, Shopping, Cooking and checkout on the total view | R3 |
-| W3 web: warnings | the switches; the `!`; local `lastCheckedAt`; "Mark as checked" | R3 |
+| W3 web: warnings | the switches; the warning icon; local `lastCheckedAt`; "Mark as checked" | R3 |
 | W4 web: T4 third choice | "Inside {location}" in the pack's "where" step | R3 |
 
 S1 and S2 may be one PR if small enough. W2 and W3 do not touch the same files much, but the
@@ -535,25 +540,26 @@ one-PR-at-a-time rule still holds.
 
 ## 10. New questions for the owner
 
-Only questions the owner answers of 2026-12-11 did not decide.
+Only questions the owner answers of 2026-12-11 did not decide. The owner answered them on
+2026-12-25 (PR #711): all as recommended except N6 and N8 (changed) and N14 (still open).
 
-| # | Question | Recommendation |
-|---|---|---|
-| N1 | Who may create a sub-location, move a location inside one tree, or promote a sub-location? (Q45 covers only moves between trees) | **An `organizer` of the top location** (local: anyone). It is the same person who renames the location and sets its warnings |
-| N2 | Who may delete a sub-location? Today only a household `owner` or `manager` deletes a location | **Owner or manager, and also an `organizer` of the top location.** An organizer who may add a bag should be able to remove it. Deleting a TOP location stays owner or manager only |
-| N3 | When a top location is deleted and its sub-locations move up, they become top locations. Who are their members? | **The deleted top's members, with the same roles.** Nobody gains or loses access. The confirm says so |
-| N4 | When a top location goes inside another (demotion), what happens to its own member rows? | **They are deleted.** The confirm lists those people under "Lose access" (unless they hold a role at the new top). A later promotion offers the new top's people, not the old rows |
-| N5 | Default of the Q44 choice and the Q56 switch, before a person picks | **"Include sub-locations", with warnings from sub-locations on.** A parent of bags (a go bag) would look empty with "{name} only", and its warnings are the reason for the feature. People with no sub-locations never see the choice |
-| N6 | On the total view, an item may be in several places. Which place does a write change: Pantry +/−, cooking, a quantity edit? | **Pantry: the merged line's amount is read only; the person opens the line and changes one place.** In one place only, the line edits that place. **Cooking: the parent's own stock first, then the place whose date comes first; the person may pick another place** |
-| N7 | On the total view, does the notes panel show the bags' notes too? | **No: the parent's own notes only.** A bag's notes show when the person opens the bag (the same as Q57: open the bag for its details) |
-| N8 | Labels. "This location only" breaks the copy rule (never "this location"). What are the words? | **EN: "Include sub-locations" / "{name} only"; "Add a location inside {name}"; "Move to…". TW: 「包含子位置」/「只看 {name}」; 「在 {name} 裡新增位置」; 「移到…」.** The UI word is "sub-location" (TW 「子位置」), not "bag", because a sub-location may be a room or a box |
-| N9 | Defaults of the three warning switches | **Off for every existing and every new location. A location made by an emergency pack turns all three on** (and keeps "Not checked" at 180 days) |
-| N10 | "Not checked" needs `lastCheckedAt`. Local mode never writes it, and the web has no "checked, nothing changed" action, so a new bag shows `!` until each number is saved again | **Add both in this feature:** local mode writes `lastCheckedAt` with the cloud rules, and a bag's Pantry gets **Mark as checked** (selected items, or all), using the existing `markStockChecked` in cloud. `participant` or higher |
-| N11 | May the local default "My Home" (`isDefault`) go inside another location? | **No.** It stays a top location (it is the fallback when the active location is gone). It may hold sub-locations |
-| N12 | A backup's tree is deeper than the household's depth setting. What does the import do? | **Refuse the import, with a message that names the tree and its depth,** so the person raises the setting and tries again. Nothing is moved silently |
-| N13 | Should a go bag pack create one sub-location per category bag (power, first aid, …), as 8.4 says it "could"? | **Not in the first version.** One run makes one location or sub-location (Q31). The person runs the pack again, or adds bags by hand. Revisit after the owner uses it |
-| N14 | The design guide says the entity switcher shows "names only, no counts and no icons". The owner wants the `!` in the location switcher | **Allow the `!` as the one exception, for locations only,** because it is a status the person acts on, not decoration. Update *Patterns › Entity Switcher* |
-| N15 | What happens when a person taps the `!`? | **Nothing new in the first version:** its name and tooltip give the counts ("2 expiring, 1 not checked"). A tap on the row opens the location as before. A filtered "needs a look" list is a later idea |
+| # | Question | Recommendation | Owner answer (2026-12-25) |
+|---|---|---|---|
+| N1 | Who may create a sub-location, move a location inside one tree, or promote a sub-location? (Q45 covers only moves between trees) | **An `organizer` of the top location** (local: anyone). It is the same person who renames the location and sets its warnings | As recommended |
+| N2 | Who may delete a sub-location? Today only a household `owner` or `manager` deletes a location | **Owner or manager, and also an `organizer` of the top location.** An organizer who may add a bag should be able to remove it. Deleting a TOP location stays owner or manager only | As recommended |
+| N3 | When a top location is deleted and its sub-locations move up, they become top locations. Who are their members? | **The deleted top's members, with the same roles.** Nobody gains or loses access. The confirm says so | As recommended |
+| N4 | When a top location goes inside another (demotion), what happens to its own member rows? | **They are deleted.** The confirm lists those people under "Lose access" (unless they hold a role at the new top). A later promotion offers the new top's people, not the old rows | As recommended |
+| N5 | Default of the Q44 choice and the Q56 switch, before a person picks | **"Include sub-locations", with warnings from sub-locations on.** A parent of bags (a go bag) would look empty with "{name} only", and its warnings are the reason for the feature. People with no sub-locations never see the choice | As recommended |
+| N6 | On the total view, an item may be in several places. Which place does a write change: Pantry +/−, cooking, a quantity edit? | **Pantry: the merged line's amount is read only; the person opens the line and changes one place.** In one place only, the line edits that place. **Cooking: the parent's own stock first, then the place whose date comes first; the person may pick another place** | **Changed:** the Pantry total is not read only. The quick update dialog shows one row per place (the location's own stock, then each sub-location), each with its own amount; a change goes to that place. Cooking: as recommended |
+| N7 | On the total view, does the notes panel show the bags' notes too? | **No: the parent's own notes only.** A bag's notes show when the person opens the bag (the same as Q57: open the bag for its details) | As recommended |
+| N8 | Labels. "This location only" breaks the copy rule (never "this location"). What are the words? | **EN: "Include sub-locations" / "{name} only"; "Add a location inside {name}"; "Move to…". TW: 「包含子據點」/「只看 {name}」; 「在 {name} 裡新增據點」; 「移到…」.** The UI word is "sub-location" (TW 子據點), not "bag", because a sub-location may be a room or a box | **Changed:** TW uses 據點 for location, so a sub-location is 子據點. Labels: 「包含子據點」/「只看 {name}」; 「在 {name} 裡新增據點」; 「移到…」. EN as recommended ("sub-location", not "bag") |
+| N9 | Defaults of the three warning switches | **Off for every existing and every new location. A location made by an emergency pack turns all three on** (and keeps "Not checked" at 180 days) | As recommended |
+| N10 | "Not checked" needs `lastCheckedAt`. Local mode never writes it, and the web has no "checked, nothing changed" action, so a new bag shows the warning icon until each number is saved again | **Add both in this feature:** local mode writes `lastCheckedAt` with the cloud rules, and a bag's Pantry gets **Mark as checked** (selected items, or all), using the existing `markStockChecked` in cloud. `participant` or higher | As recommended |
+| N11 | May the local default "My Home" (`isDefault`) go inside another location? | **No.** It stays a top location (it is the fallback when the active location is gone). It may hold sub-locations | As recommended |
+| N12 | A backup's tree is deeper than the household's depth setting. What does the import do? | **Refuse the import, with a message that names the tree and its depth,** so the person raises the setting and tries again. Nothing is moved silently | As recommended |
+| N13 | Should a go bag pack create one sub-location per category bag (power, first aid, …), as 8.4 says it "could"? | **Not in the first version.** One run makes one location or sub-location (Q31). The person runs the pack again, or adds bags by hand. Revisit after the owner uses it | As recommended |
+| N14 | The design guide says the entity switcher shows "names only, no counts and no icons". The owner wants the warning icon in the location switcher | **Allow the warning icon as the one exception, for locations only,** because it is a status the person acts on, not decoration. Update *Patterns › Entity Switcher* | **Open:** the icon choice. Recommendation: `TriangleAlert` (as on `ItemCard` for expiry), in the warning colour, instead of a bare `!` |
+| N15 | What happens when a person taps the warning icon? | **Nothing new in the first version:** its name and tooltip give the counts ("2 expiring, 1 not checked"). A tap on the row opens the location as before. A filtered "needs a look" list is a later idea | As recommended |
 
 ---
 
@@ -563,12 +569,12 @@ Only questions the owner answers of 2026-12-11 did not decide.
 |---|---|---|
 | Q44 label "this location only" | the copy rule forbids "this location" (`locales.test.ts`) | "{name} only" (N8) |
 | 4.5: "`ItemStock.lastCheckedAt` exists in `packages/types` but no page shows or sets it" | cloud writes it since the MCP work (`upsertItemStock`, `checkout`, `consumeRecipes`; rule M1). Local mode does not write it at all | local starts writing it; "Mark as checked" (N10) |
-| 4.5: "the household list" shows the `!` | there is no "household list" of locations other than Settings › Locations and the switchers | the `!` shows in the switchers, Settings › Locations and the location page title |
+| 4.5: "the household list" shows the `!` | there is no "household list" of locations other than Settings › Locations and the switchers | the warning icon shows in the switchers, Settings › Locations and the location page title |
 | section 8 says nothing about the entity switcher rule "no icons" | the design guide forbids icons there | N14 |
 | Q43: "4 levels under a top location" | not said whether the top counts | the top is level 0; 4 means four levels of bags under it |
 | Q59: children "move up one level" | when the deleted location is a top location, the children become top locations and need members | N3 |
 | Q47: promotion and demotion | demotion leaves member rows that a sub-location may not have | N4 |
-| Q44, Q55: writes on the total view | only checkout was decided; Pantry +/− and cooking were not | N6 |
+| Q44, Q55: writes on the total view | only checkout was decided; Pantry edits and cooking were not | N6 (decided 2026-12-25) |
 | Q58: who sees a bag's notes | not said whether the parent's total view shows them | N7 |
 | Q64: who sets the switches | for a sub-location, "an organizer there" means an organizer of its top location (a bag has no members) | 3.3 |
 | Q42: drag reorders | the cloud reorder sends every row of the household (H5 task F.2), and old bundles send a flat list | the server sorts within each parent and accepts a flat list (section 7) |
