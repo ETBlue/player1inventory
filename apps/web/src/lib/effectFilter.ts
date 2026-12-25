@@ -5,10 +5,11 @@
 // The sorting itself is `effectGroupsOf` from `@p1i/types`, run by the
 // server (`itemsByEffect`) or by `localItemsByEffect`. This file only:
 // - reads and writes the URL params of the Effects axis;
-// - joins the answer's item ids to the list a page already filtered by the
-//   other axes ("the other axes filter first", design 10.11.1);
-// - counts the shown main list per strongest level (design 10.11.3);
-// - builds the badges and the "Lowers: … Raises: …" line of a card;
+// - keeps the items of the answer in the list a page already filtered by the
+//   other axes ("the other axes filter first", design 10.11.1), in the
+//   list's own order: one list, no "Both ways" section (owner review of
+//   PR #707, round 2);
+// - builds the badges of a card;
 // - gives each effect and direction its tone (healthy, unhealthy, neutral)
 //   and counts the items of each Effects choice.
 import type {
@@ -20,7 +21,6 @@ import type {
 } from '@/lib/referenceView'
 import {
   type EffectDirection,
-  EVIDENCE_LEVELS,
   type EvidenceLevel,
   evidenceAtLeast,
   evidenceRank,
@@ -76,63 +76,21 @@ export function parseMinEvidence(
     : undefined
 }
 
-/** `f_strongest`: one evidence level, the per-level button of the count line. */
-export function parseStrongest(
-  value: string | null,
-): EvidenceLevel | undefined {
-  return (EVIDENCE_LEVELS as readonly string[]).includes(value ?? '')
-    ? (value as EvidenceLevel)
-    : undefined
-}
-
 /**
- * Splits a list that the other axes already filtered into the main list and
- * the "Both ways" list, in the list's own order. An item in neither group
- * is hidden. `strongest` narrows the MAIN list only: the "Both ways" list
- * is never filtered away without a trace (design 10.11.2).
+ * The items of a list that the other axes already filtered which match the
+ * picks, in the list's own order. An item with links in both directions
+ * matches too: it stays in the same list and shows both badges (owner
+ * review of PR #707, round 2). An item with no link to the picks is hidden.
  */
-export function splitByEffect<T extends { id: string }>(
+export function filterByEffect<T extends { id: string }>(
   items: readonly T[],
   view: ItemsByEffectView,
-  strongest?: EvidenceLevel,
-): { main: T[]; bothWays: T[] } {
-  const mainLevel = new Map(
-    view.main.map((m) => [m.itemId, m.strongestEvidence] as const),
-  )
-  const bothIds = new Set(view.bothWays.map((m) => m.itemId))
-  const main: T[] = []
-  const bothWays: T[] = []
-  for (const item of items) {
-    const level = mainLevel.get(item.id)
-    if (level !== undefined) {
-      if (strongest === undefined || level === strongest) main.push(item)
-    } else if (bothIds.has(item.id)) {
-      bothWays.push(item)
-    }
-  }
-  return { main, bothWays }
-}
-
-/**
- * The main list counted per strongest level, over the items the other axes
- * left (design 10.11.3), every level present. Not narrowed by `strongest`:
- * the buttons must still show the other levels.
- */
-export function levelCountsOf(
-  items: readonly { id: string }[],
-  view: ItemsByEffectView,
-): Record<EvidenceLevel, number> {
-  const counts = Object.fromEntries(
-    EVIDENCE_LEVELS.map((level) => [level, 0]),
-  ) as Record<EvidenceLevel, number>
-  const mainLevel = new Map(
-    view.main.map((m) => [m.itemId, m.strongestEvidence] as const),
-  )
-  for (const item of items) {
-    const level = mainLevel.get(item.id)
-    if (level !== undefined) counts[level] += 1
-  }
-  return counts
+): T[] {
+  const ids = new Set([
+    ...view.main.map((m) => m.itemId),
+    ...view.bothWays.map((m) => m.itemId),
+  ])
+  return items.filter((item) => ids.has(item.id))
 }
 
 /** The strongest level of some links; `undefined` for none. */
@@ -201,14 +159,13 @@ export interface EffectBadge {
   direction: EffectDirection
   evidence: EvidenceLevel
   sides: NutrientSide[]
-  /** The direction against the person's pick, on a "Both ways" card. */
-  against: boolean
 }
 
 /**
  * The badges of one card. A main item gets one badge per pick it matched,
- * in the picked direction. A "Both ways" item gets both directions of each
- * pick it matched, the picked one first; the other one is `against`.
+ * in the picked direction. An item with links in both directions gets both
+ * directions of each pick it matched, the picked one first. Each badge has
+ * the colour of its own direction's tone, like the Effects menu.
  */
 export function effectBadgesOf(
   match: ItemsByEffectView['main'][number],
@@ -236,46 +193,10 @@ export function effectBadgesOf(
         direction,
         evidence,
         sides: nutrientSidesOf(links),
-        against: direction !== m.direction,
       })
     }
   }
   return badges
-}
-
-/**
- * `Intl.ListFormat` for the app language. `lib` is ES2020, which has no
- * types for it, and an old browser may lack it: then a plain separator.
- */
-export function formatList(
-  parts: readonly string[],
-  language: string,
-  type: 'conjunction' | 'disjunction' = 'conjunction',
-  fallbackSeparator = ', ',
-): string {
-  const ListFormat = (
-    Intl as unknown as {
-      ListFormat?: new (
-        locale: string,
-        options: { type: string; style: string },
-      ) => { format: (list: readonly string[]) => string }
-    }
-  ).ListFormat
-  if (!ListFormat) return parts.join(fallbackSeparator)
-  const locale = language === 'tw' ? 'zh-Hant-TW' : 'en'
-  return new ListFormat(locale, { type, style: 'long' }).format(parts)
-}
-
-/**
- * An effect name inside an EN sentence: "Inflammatory markers" becomes
- * "inflammatory markers", but a name that starts with two capitals ("IL-6
- * levels") keeps its case. TW has no case.
- */
-export function nameInSentence(name: string, language: string): string {
-  if (language !== 'en' || name.length < 2) return name
-  const [first = '', second = ''] = [name.charAt(0), name.charAt(1)]
-  if (second !== second.toLowerCase()) return name
-  return first.toLowerCase() + name.slice(1)
 }
 
 /**

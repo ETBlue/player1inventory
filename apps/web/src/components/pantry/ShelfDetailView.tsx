@@ -15,7 +15,6 @@ import { NoteHeading } from '@/components/notes/NoteHeading'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
-import { EffectBothWaysSection } from '@/components/reference/EffectBothWaysSection'
 import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
@@ -262,14 +261,13 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
     tags,
   ])
   // The Effects axis, the last step of Branch B, on the `unsorted` page only
-  // (the only one with filters): the main list, and the "Both ways" section
-  // at its end (design 10.11.2). The list is already sorted.
+  // (the only one with filters): one list, already sorted (owner review of
+  // PR #707, round 2).
   const effect = useEffectFilter()
   const effectActive = isUnsorted && effect.active
-  const { main: displayedInShelfItems, bothWays: bothWaysInShelfItems } =
-    effectActive
-      ? effect.split(filteredInShelfItems)
-      : { main: filteredInShelfItems, bothWays: [] as PantryItem[] }
+  const displayedInShelfItems = effectActive
+    ? effect.filter(filteredInShelfItems)
+    : filteredInShelfItems
 
   const inShelfItemIds = useMemo(
     () => new Set(inShelfItems.map((i) => i.id)),
@@ -753,9 +751,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
           bulk.active ? (
             <SelectAllCheckbox
               {...bulk.selectAllProps(
-                [...displayedInShelfItems, ...bothWaysInShelfItems].map(
-                  (item) => item.id,
-                ),
+                displayedInShelfItems.map((item) => item.id),
               )}
             />
           ) : undefined
@@ -835,9 +831,6 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
                   </ListSectionDivider>
                 )}
                 {inactiveDisplayed.map(renderItemCard)}
-                <EffectBothWaysSection count={bothWaysInShelfItems.length}>
-                  {bothWaysInShelfItems.map(renderItemCard)}
-                </EffectBothWaysSection>
               </>
             )
           })()}
@@ -879,7 +872,6 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
               three. */}
           {!hasTail &&
             displayedInShelfItems.length === 0 &&
-            bothWaysInShelfItems.length === 0 &&
             (sortedInShelfItems.length > 0 && trimmedSearch ? (
               // A search that finds nothing names the query and offers to
               // clear it (design guide *Patterns › Search*, *When nothing

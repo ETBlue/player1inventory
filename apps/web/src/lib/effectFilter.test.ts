@@ -11,14 +11,11 @@ import {
   effectChoiceCounts,
   effectChoicesOf,
   effectPicksParam,
+  filterByEffect,
   goodDirectionOf,
-  levelCountsOf,
-  nameInSentence,
   nutrientSidesOf,
   parseEffectPicks,
   parseMinEvidence,
-  parseStrongest,
-  splitByEffect,
   toneOf,
 } from './effectFilter'
 
@@ -100,12 +97,10 @@ describe('the URL params of the Effects axis', () => {
     expect(parseMinEvidence('authorised')).toBe('authorised')
     expect(parseMinEvidence('mixed')).toBeUndefined()
     expect(parseMinEvidence(null)).toBeUndefined()
-    expect(parseStrongest('household')).toBe('household')
-    expect(parseStrongest('strong')).toBeUndefined()
   })
 })
 
-describe('splitByEffect', () => {
+describe('filterByEffect', () => {
   const items = [
     { id: 'rice' },
     { id: 'cheese' },
@@ -113,64 +108,41 @@ describe('splitByEffect', () => {
     { id: 'salmon' },
   ]
 
-  it('keeps the list order, puts "both ways" items apart, and hides the rest', () => {
+  it('keeps the matching items in ONE list, in the list order, and hides the rest', () => {
     // Given the answer of the server and a list the other axes filtered
-    // When the list is split
-    const { main, bothWays } = splitByEffect(items, VIEW)
-    // Then the main list keeps the page order, the cheese is apart, and the
-    // rice (no link to the effect) is not shown
-    expect(main.map((i) => i.id)).toEqual(['tea', 'salmon'])
-    expect(bothWays.map((i) => i.id)).toEqual(['cheese'])
+    // When the list is filtered
+    const shown = filterByEffect(items, VIEW)
+    // Then the cheese (links in both directions) stays in the same list, in
+    // its place, and the rice (no link to the effect) is not shown
+    expect(shown.map((i) => i.id)).toEqual(['cheese', 'tea', 'salmon'])
   })
 
   it('never shows an item the other axes removed', () => {
-    const { main, bothWays } = splitByEffect([{ id: 'tea' }], VIEW)
-    expect(main.map((i) => i.id)).toEqual(['tea'])
-    expect(bothWays).toEqual([])
-  })
-
-  it('narrows only the main list to one strongest level', () => {
-    const { main, bothWays } = splitByEffect(items, VIEW, 'review')
-    expect(main.map((i) => i.id)).toEqual(['salmon'])
-    expect(bothWays.map((i) => i.id)).toEqual(['cheese'])
-  })
-})
-
-describe('levelCountsOf', () => {
-  it('counts the shown main list per strongest level', () => {
-    expect(levelCountsOf([{ id: 'salmon' }, { id: 'cheese' }], VIEW)).toEqual({
-      authorised: 0,
-      review: 1,
-      mixed: 0,
-      household: 0,
-    })
-  })
-
-  it('counts each item at its strongest level, not its weakest', () => {
-    // Given an item with a review link and a mixed link
-    const view: ItemsByEffectView = {
-      ...VIEW,
-      main: [
-        match('oil', 'review', [
-          link('b:olive-oil-polyphenols', 'lowers', 'mixed'),
-          link('b:epa-dha', 'lowers', 'review'),
-        ]),
-      ],
-    }
-    // Then it counts once, under "systematic review"
-    expect(levelCountsOf([{ id: 'oil' }], view).review).toBe(1)
-    expect(levelCountsOf([{ id: 'oil' }], view).mixed).toBe(0)
+    expect(filterByEffect([{ id: 'tea' }], VIEW).map((i) => i.id)).toEqual([
+      'tea',
+    ])
   })
 })
 
 describe('the badges of a card', () => {
+  it('shows each badge at its strongest level, not its weakest', () => {
+    // Given an item with a mixed link and a review link in the picked direction
+    const oil = match('oil', 'review', [
+      link('b:olive-oil-polyphenols', 'lowers', 'mixed'),
+      link('b:epa-dha', 'lowers', 'review'),
+    ])
+    // Then its one badge says "systematic review"
+    expect(effectBadgesOf(oil, 'main').map((b) => b.evidence)).toEqual([
+      'review',
+    ])
+  })
+
   it('gives a main item one badge in the picked direction', () => {
     const [main] = VIEW.main
     expect(main && effectBadgesOf(main, 'main')).toEqual([
       expect.objectContaining({
         direction: 'lowers',
         evidence: 'review',
-        against: false,
       }),
     ])
   })
@@ -178,9 +150,9 @@ describe('the badges of a card', () => {
   it('gives a "both ways" item both badges, the picked one first', () => {
     const [both] = VIEW.bothWays
     const badges = both ? effectBadgesOf(both, 'bothWays') : []
-    expect(badges.map((b) => [b.direction, b.evidence, b.against])).toEqual([
-      ['lowers', 'review', false],
-      ['raises', 'household', true],
+    expect(badges.map((b) => [b.direction, b.evidence])).toEqual([
+      ['lowers', 'review'],
+      ['raises', 'household'],
     ])
     expect(badges[1]?.sides[0]).toMatchObject({
       nutrientRef: 'b:histamine',
@@ -198,16 +170,6 @@ describe('the badges of a card', () => {
       ['b:epa-dha', 'review'],
       ['b:vitamin-c', 'review'],
     ])
-  })
-})
-
-describe('nameInSentence', () => {
-  it('lowers the first letter of an EN name only', () => {
-    expect(nameInSentence('Inflammatory markers', 'en')).toBe(
-      'inflammatory markers',
-    )
-    expect(nameInSentence('IL-6 levels', 'en')).toBe('IL-6 levels')
-    expect(nameInSentence('發炎指標', 'tw')).toBe('發炎指標')
   })
 })
 

@@ -106,9 +106,9 @@ interface ItemCardProps {
   // card is not a link. The quick edit button does not show. Pass
   // `isChecked` and `onCheckboxToggle` with it.
   selectMode?: boolean
-  // An active effect filter (catalog templates plan PR N5): how it placed
-  // this item. Shows the effect badges, and on a "Both ways" card the
-  // "Lowers: … Raises: …" line. Pass `useEffectFilter().entryOf(item.id)`.
+  // An active effect filter (catalog templates plan PR N5): how it matched
+  // this item. Shows the effect badges (both directions when the item has
+  // links in both). Pass `useEffectFilter().entryOf(item.id)`.
   effect?: ItemEffectEntry | undefined
 }
 

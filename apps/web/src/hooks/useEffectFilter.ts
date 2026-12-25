@@ -3,17 +3,19 @@ import { useItemsByEffect } from '@/hooks/useNutrients'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import {
   type EffectAxisPick,
-  levelCountsOf,
+  filterByEffect,
   type MinEvidenceChoice,
-  splitByEffect,
 } from '@/lib/effectFilter'
 import type {
   ItemEffectMatchView,
   ItemsByEffectView,
 } from '@/lib/referenceView'
-import type { EffectPick, EvidenceLevel } from '@/types'
+import type { EffectPick } from '@/types'
 
-/** How the effect filter placed one item: its match and its group. */
+/**
+ * How the effect filter matched one item. `group` is `bothWays` when the
+ * item has links in both directions: its card then shows both badges.
+ */
 export interface ItemEffectEntry {
   match: ItemEffectMatchView
   group: 'main' | 'bothWays'
@@ -22,23 +24,17 @@ export interface ItemEffectEntry {
 export interface EffectFilter {
   /** Picks are set AND no search is typed (a search ignores every filter). */
   active: boolean
-  /** The answer is not there yet: the lists are empty until it is. */
+  /** The answer is not there yet: the list is empty until it is. */
   isLoading: boolean
   picks: readonly EffectAxisPick[]
   minEvidence: MinEvidenceChoice | undefined
-  strongestLevel: EvidenceLevel | undefined
   /**
    * The last step of Branch B (`routes/CLAUDE.md`, *filter pipeline*): the
-   * list the other axes left, split into the main list and the "Both ways"
-   * list. Not active: every item is in `main`.
+   * items of the list the other axes left that match the picks, in the
+   * list's own order. ONE list: an item with links in both directions stays
+   * in it (owner review of PR #707, round 2). Not active: every item.
    */
-  split: <T extends { id: string }>(
-    items: readonly T[],
-  ) => { main: T[]; bothWays: T[] }
-  /** The shown main list per strongest level (the count line). */
-  levelCounts: (
-    items: readonly { id: string }[],
-  ) => Record<EvidenceLevel, number>
+  filter: <T extends { id: string }>(items: readonly T[]) => T[]
   /** For `ItemCard`'s `effect` prop; `undefined` when not active. */
   entryOf: (itemId: string) => ItemEffectEntry | undefined
 }
@@ -57,8 +53,7 @@ const EMPTY: ItemsByEffectView = {
  * joins the answer's item ids to the page's own list.
  */
 export function useEffectFilter(): EffectFilter {
-  const { search, effectPicks, minEvidence, strongestLevel } =
-    useUrlSearchAndFilters()
+  const { search, effectPicks, minEvidence } = useUrlSearchAndFilters()
   const active = effectPicks.length > 0 && !search.trim()
   const picks = useMemo<EffectPick[]>(
     () =>
@@ -84,12 +79,7 @@ export function useEffectFilter(): EffectFilter {
     isLoading: active && isLoading,
     picks: effectPicks,
     minEvidence,
-    strongestLevel,
-    split: (items) =>
-      active
-        ? splitByEffect(items, view, strongestLevel)
-        : { main: [...items], bothWays: [] },
-    levelCounts: (items) => levelCountsOf(items, view),
+    filter: (items) => (active ? filterByEffect(items, view) : [...items]),
     entryOf: (itemId) => (active ? entries.get(itemId) : undefined),
   }
 }

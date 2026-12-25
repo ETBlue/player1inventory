@@ -8,7 +8,6 @@ import {
   type MinEvidenceChoice,
   parseEffectPicks,
   parseMinEvidence,
-  parseStrongest,
   samePick,
 } from '@/lib/effectFilter'
 import type { ConsumableFilter, FilterState } from '@/lib/filterUtils'
@@ -17,10 +16,9 @@ import {
   trackingUnitFromParam,
   trackingUnitParam,
 } from '@/lib/trackingUnitFilter'
-import type { EvidenceLevel } from '@/types'
 
 // `f_` params that are NOT a tag type: vendor, recipe, consumable, unit and
-// the Effects axis (effects, evidence, strongest; plan PR N5) each have their
+// the Effects axis (effects, evidence; plan PR N5) each have their
 // own param. A tag type id is a uuid or a cuid, so it cannot be one of these
 // words.
 const RESERVED_FILTER_KEYS = new Set([
@@ -30,7 +28,6 @@ const RESERVED_FILTER_KEYS = new Set([
   'unit',
   'effects',
   'evidence',
-  'strongest',
 ])
 
 // The Consumable filter in the URL: `yes`, `no`, or no param (All). Any other
@@ -98,15 +95,13 @@ export function useUrlSearchAndFilters() {
 
   // The Effects axis (catalog templates design 10.11): `f_effects` holds the
   // picks, `f_evidence` the `minEvidence` of every pick (absent: every
-  // level), `f_strongest` the level button of the count line, which narrows
-  // the main list only (design 10.11.3). Memoised on the params.
+  // level). Memoised on the params.
   const effectsParam = params.get('f_effects')
   const effectPicks = useMemo<EffectAxisPick[]>(
     () => parseEffectPicks(effectsParam),
     [effectsParam],
   )
   const minEvidence = parseMinEvidence(params.get('f_evidence'))
-  const strongestLevel = parseStrongest(params.get('f_strongest'))
 
   // Write helpers — update URL params only (no sessionStorage; state lives in nav history)
   function updateParams(updater: (p: URLSearchParams) => void): void {
@@ -193,14 +188,12 @@ export function useUrlSearchAndFilters() {
     })
   }
 
-  // A new pick changes the counts, so the level button is let go.
   function toggleEffectPick(pick: EffectAxisPick): void {
     updateParams((p) => {
       const current = parseEffectPicks(p.get('f_effects'))
       const next = current.some((q) => samePick(q, pick))
         ? current.filter((q) => !samePick(q, pick))
         : [...current, pick]
-      p.delete('f_strongest')
       if (next.length > 0) p.set('f_effects', effectPicksParam(next))
       else {
         p.delete('f_effects')
@@ -211,16 +204,8 @@ export function useUrlSearchAndFilters() {
 
   function setMinEvidence(level: MinEvidenceChoice | undefined): void {
     updateParams((p) => {
-      p.delete('f_strongest')
       if (level) p.set('f_evidence', level)
       else p.delete('f_evidence')
-    })
-  }
-
-  function setStrongestLevel(level: EvidenceLevel | undefined): void {
-    updateParams((p) => {
-      if (level) p.set('f_strongest', level)
-      else p.delete('f_strongest')
     })
   }
 
@@ -228,7 +213,6 @@ export function useUrlSearchAndFilters() {
     updateParams((p) => {
       p.delete('f_effects')
       p.delete('f_evidence')
-      p.delete('f_strongest')
     })
   }
 
@@ -260,7 +244,6 @@ export function useUrlSearchAndFilters() {
     trackingUnitFilter,
     effectPicks,
     minEvidence,
-    strongestLevel,
     isFiltersVisible,
     isTagsVisible,
     setSearch,
@@ -273,7 +256,6 @@ export function useUrlSearchAndFilters() {
     setTrackingUnitFilter,
     toggleEffectPick,
     setMinEvidence,
-    setStrongestLevel,
     clearEffectPicks,
     clearVendorIds,
     clearRecipeIds,

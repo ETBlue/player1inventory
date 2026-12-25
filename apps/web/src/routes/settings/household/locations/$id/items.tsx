@@ -14,7 +14,6 @@ import {
   sortRemoveRows,
 } from '@/components/location/RemoveLocationItemsDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
-import { EffectBothWaysHeader } from '@/components/reference/EffectBothWaysSection'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
@@ -271,12 +270,11 @@ function LocationItemsList({ locationId }: { locationId: string }) {
     ),
     trackingUnitFilter,
   )
-  // The Effects axis is the last step of Branch B: the main list, and the
-  // "Both ways" rows at the end, under their heading (design 10.11.2)
+  // The Effects axis is the last step of Branch B: one list, in the normal
+  // stocked-first order (owner review of PR #707, round 2)
   const effect = useEffectFilter()
-  const effectSplit = effect.split(filtered)
   const sortedItems = sortItems(
-    search.trim() ? searchedItems : effectSplit.main,
+    search.trim() ? searchedItems : effect.filter(filtered),
     allQuantities ?? new Map(),
     allExpiryDates ?? new Map(),
     allPurchaseDates ?? new Map(),
@@ -284,35 +282,12 @@ function LocationItemsList({ locationId }: { locationId: string }) {
     sortDirection,
     language,
   )
-  const bothWaysItems = search.trim()
-    ? []
-    : sortItems(
-        effectSplit.bothWays,
-        allQuantities ?? new Map(),
-        allExpiryDates ?? new Map(),
-        allPurchaseDates ?? new Map(),
-        sortBy,
-        sortDirection,
-        language,
-      )
   // Groups follow the SAVED list, not the draft, so a row does not jump to
   // the other group under the finger (design section 3, *Row order*)
   const savedSet = new Set(saved)
   const stockedItems = sortedItems.filter((item) => savedSet.has(item.id))
   const otherItems = sortedItems.filter((item) => !savedSet.has(item.id))
-  // The "Both ways" rows follow the same assigned-first rule, under their own
-  // heading (owner ruling on PR #707): ticked rows first, then a divider.
-  const bothAssignedItems = bothWaysItems.filter((item) =>
-    savedSet.has(item.id),
-  )
-  const bothUnassignedItems = bothWaysItems.filter(
-    (item) => !savedSet.has(item.id),
-  )
-  const shownIds = [
-    ...sortedItems,
-    ...bothAssignedItems,
-    ...bothUnassignedItems,
-  ].map((item) => item.id)
+  const shownIds = sortedItems.map((item) => item.id)
 
   // Select all shown: tri-state over the rows the person may change
   const pressable = shownIds.filter(draft.canPress)
@@ -431,18 +406,8 @@ function LocationItemsList({ locationId }: { locationId: string }) {
         {[
           { key: 'stocked', rows: stockedItems },
           { key: 'other', rows: otherItems },
-          { key: 'bothAssigned', rows: bothAssignedItems },
-          { key: 'bothUnassigned', rows: bothUnassignedItems },
         ].map(({ key, rows }) => (
           <Fragment key={key}>
-            {key === 'bothAssigned' && (
-              <EffectBothWaysHeader count={bothWaysItems.length} />
-            )}
-            {key === 'bothUnassigned' &&
-              bothAssignedItems.length > 0 &&
-              bothUnassignedItems.length > 0 && (
-                <div className="h-px bg-accessory-default" />
-              )}
             {key === 'other' &&
               stockedItems.length > 0 &&
               otherItems.length > 0 && (
@@ -452,11 +417,7 @@ function LocationItemsList({ locationId }: { locationId: string }) {
               {rows.map((item) => (
                 <div
                   key={item.id}
-                  className={
-                    key === 'stocked' || key === 'bothAssigned'
-                      ? 'bg-background-surface'
-                      : ''
-                  }
+                  className={key === 'stocked' ? 'bg-background-surface' : ''}
                 >
                   <ItemCard
                     lastPurchaseDate={allPurchaseDates?.get(item.id)}
@@ -490,14 +451,11 @@ function LocationItemsList({ locationId }: { locationId: string }) {
             </div>
           </Fragment>
         ))}
-        {sortedItems.length === 0 &&
-          bothWaysItems.length === 0 &&
-          items.length > 0 &&
-          !search.trim() && (
-            <p className="text-sm text-foreground-muted py-4 px-1">
-              {t('settings.locations.items.emptyFiltered')}
-            </p>
-          )}
+        {sortedItems.length === 0 && items.length > 0 && !search.trim() && (
+          <p className="text-sm text-foreground-muted py-4 px-1">
+            {t('settings.locations.items.emptyFiltered')}
+          </p>
+        )}
         {sortedItems.length === 0 && search.trim() && (
           <SearchNoMatch
             query={search}

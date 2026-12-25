@@ -24,7 +24,6 @@ vi.mock('@/hooks/useUrlSearchAndFilters', () => ({
     setTrackingUnitFilter: vi.fn(),
     effectPicks: [],
     minEvidence: undefined,
-    strongestLevel: undefined,
     toggleEffectPick: vi.fn(),
     setMinEvidence: vi.fn(),
     setStrongestLevel: vi.fn(),
@@ -55,7 +54,6 @@ const { useTagTypes, useTags, useTagsWithDepth } = await import(
 const EFFECT_STATE = {
   effectPicks: [],
   minEvidence: undefined,
-  strongestLevel: undefined,
   toggleEffectPick: vi.fn(),
   setMinEvidence: vi.fn(),
   setStrongestLevel: vi.fn(),
@@ -307,10 +305,8 @@ describe('ItemFilters Consumable filter', () => {
       clearAllFilters: vi.fn(),
       effectPicks: [],
       minEvidence: undefined,
-      strongestLevel: undefined,
       toggleEffectPick,
       setMinEvidence: vi.fn(),
-      setStrongestLevel: vi.fn(),
       clearEffectPicks: vi.fn(),
     })
     return setConsumableFilter

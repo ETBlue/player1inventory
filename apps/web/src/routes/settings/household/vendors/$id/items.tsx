@@ -9,7 +9,6 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
-import { EffectBothWaysHeader } from '@/components/reference/EffectBothWaysSection'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
@@ -236,12 +235,11 @@ function VendorItemsTab() {
   )
 
   // Converge at sort
-  // The Effects axis is the last step of Branch B: the main list, and the
-  // "Both ways" rows at the end, under their heading (design 10.11.2)
+  // The Effects axis is the last step of Branch B: one list, in the normal
+  // assigned-first order (owner review of PR #707, round 2)
   const effect = useEffectFilter()
-  const effectSplit = effect.split(recipeFiltered)
   const sortedItems = sortItems(
-    search.trim() ? searchedItems : effectSplit.main,
+    search.trim() ? searchedItems : effect.filter(recipeFiltered),
     allQuantities ?? new Map(),
     allExpiryDates ?? new Map(),
     allPurchaseDates ?? new Map(),
@@ -249,17 +247,6 @@ function VendorItemsTab() {
     sortDirection,
     language,
   )
-  const bothWaysItems = search.trim()
-    ? []
-    : sortItems(
-        effectSplit.bothWays,
-        allQuantities ?? new Map(),
-        allExpiryDates ?? new Map(),
-        allPurchaseDates ?? new Map(),
-        sortBy,
-        sortDirection,
-        language,
-      )
   // Two-bucket ordering: assigned before unassigned, each keeping the sort
   // order. There is deliberately no active/inactive split — "inactive" is
   // the "Active here" switch, a per-location fact, and this page edits a global
@@ -271,20 +258,7 @@ function VendorItemsTab() {
   const savedSet = new Set(saved)
   const assignedItems = sortedItems.filter((item) => savedSet.has(item.id))
   const unassignedItems = sortedItems.filter((item) => !savedSet.has(item.id))
-  // The "Both ways" rows follow the same assigned-first rule, under their own
-  // heading (owner ruling on PR #707): ticked rows first, then a divider.
-  const bothAssignedItems = bothWaysItems.filter((item) =>
-    savedSet.has(item.id),
-  )
-  const bothUnassignedItems = bothWaysItems.filter(
-    (item) => !savedSet.has(item.id),
-  )
-  const filteredItems = [
-    ...assignedItems,
-    ...unassignedItems,
-    ...bothAssignedItems,
-    ...bothUnassignedItems,
-  ]
+  const filteredItems = [...assignedItems, ...unassignedItems]
   const shownIds = filteredItems.map((item) => item.id)
 
   // Select all shown: tri-state over the rows on screen
@@ -362,18 +336,8 @@ function VendorItemsTab() {
         {[
           { key: 'assigned', items: assignedItems },
           { key: 'unassigned', items: unassignedItems },
-          { key: 'bothAssigned', items: bothAssignedItems },
-          { key: 'bothUnassigned', items: bothUnassignedItems },
         ].map(({ key, items }) => (
           <Fragment key={key}>
-            {key === 'bothAssigned' && (
-              <EffectBothWaysHeader count={bothWaysItems.length} />
-            )}
-            {key === 'bothUnassigned' &&
-              bothAssignedItems.length > 0 &&
-              bothUnassignedItems.length > 0 && (
-                <div className="h-px bg-accessory-default" />
-              )}
             {key === 'unassigned' &&
               assignedItems.length > 0 &&
               unassignedItems.length > 0 && (
@@ -389,9 +353,7 @@ function VendorItemsTab() {
                   <div
                     key={item.id}
                     className={
-                      key === 'assigned' || key === 'bothAssigned'
-                        ? 'bg-background-surface'
-                        : ''
+                      key === 'assigned' ? 'bg-background-surface' : ''
                     }
                   >
                     <ItemCard

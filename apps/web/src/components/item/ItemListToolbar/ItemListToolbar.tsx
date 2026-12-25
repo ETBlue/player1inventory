@@ -12,7 +12,6 @@ import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemFilters } from '@/components/item/ItemFilters'
-import { EffectFilterSummary } from '@/components/reference/EffectFilterSummary'
 import { FilterStatus } from '@/components/shared/FilterStatus'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
@@ -131,7 +130,6 @@ export function ItemListToolbar({
     setIsTagsVisible,
     clearAllFilters,
     effectPicks,
-    setStrongestLevel,
   } = useUrlSearchAndFilters()
   const effect = useEffectFilter()
 
@@ -162,14 +160,13 @@ export function ItemListToolbar({
     trackingUnitFilter,
   )
   // The Effects axis is the last step: the other axes filter first (design
-  // 10.11.1). "Showing N" counts the main list and the "Both ways" section.
-  // A page with no filters (`hideFiltersToggle`: the shelf, vendor and
-  // recipe views) does not sort by effect, even with `f_effects` in its URL.
+  // 10.11.1). A page with no filters (`hideFiltersToggle`: the shelf, vendor
+  // and recipe views) does not filter by effect, even with `f_effects` in
+  // its URL.
   const effectOn = effect.active && !hideFiltersToggle
-  const effectSplit = effectOn
-    ? effect.split(otherFiltered)
-    : { main: otherFiltered, bothWays: [] }
-  const filteredCount = effectSplit.main.length + effectSplit.bothWays.length
+  const filteredCount = effectOn
+    ? effect.filter(otherFiltered).length
+    : otherFiltered.length
   const totalCount = items.length
 
   const handleCriteriaChange = (field: SortField) => {
@@ -348,18 +345,6 @@ export function ItemListToolbar({
           hasActiveFilters={hasActiveFilters}
           onClearAll={clearAllFilters}
           disabled={!!search}
-        />
-      )}
-
-      {/* Row 3b: the effect filter's count line and the caution line */}
-      {effectOn && (
-        <EffectFilterSummary
-          picks={effect.picks}
-          levelCounts={effect.levelCounts(otherFiltered)}
-          bothWaysCount={effectSplit.bothWays.length}
-          strongestLevel={effect.strongestLevel}
-          onStrongestChange={setStrongestLevel}
-          isLoading={effect.isLoading}
         />
       )}
 

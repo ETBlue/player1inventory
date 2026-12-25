@@ -1,5 +1,4 @@
 import { screen, within } from '@testing-library/react'
-import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
 import { createItem } from '@/db/operations'
@@ -18,6 +17,19 @@ import { PantryListView } from './PantryListView'
 // - White Rice has no nutrient: never shown by an effect pick.
 
 const LOWERS = '/?f_effects=b%3Ainflammation%3Alowers'
+
+// One list, in the normal order: no "Both ways" section, no count line and
+// no explaining text (owner review of PR #707, round 2).
+
+/** The card of an item name: the nearest box that holds its badges. */
+function cardOf(name: HTMLElement): HTMLElement {
+  let node: HTMLElement | null = name
+  while (node && !node.querySelector('[data-effect-badges]')) {
+    node = node.parentElement
+  }
+  if (!node) throw new Error('no card with badges')
+  return node
+}
 
 async function stock(name: string) {
   return createItem(
@@ -98,71 +110,51 @@ describe('PantryListView effect filter', () => {
     localStorage.clear()
   })
 
-  it('user sees a "both ways" item apart, under a heading, with both sides named', async () => {
-    // Given the three items
+  it('user sees an item with links in both directions in the one list, with both badges', async () => {
+    // Given the four items
     await seed()
 
     // When the user filters by "Inflammatory markers ↓"
     await renderWithRouter(<PantryListView />, { path: LOWERS })
 
-    // Then the section heading is a real heading
-    const heading = await screen.findByRole('heading', {
-      level: 2,
-      name: 'Both ways: 1 item also raises inflammatory markers',
-    })
-    const section = heading.closest('section') as HTMLElement
-    // And the cheese is in it; its info bubble names both sides
-    expect(within(section).getByText('Aged Cheese')).toBeInTheDocument()
-    await userEvent.setup().click(
-      within(section).getByRole('button', {
-        name: 'Which nutrients lower it and which raise it',
+    // Then the cheese is in the same list as the salmon and the kale, with
+    // a badge for each direction (owner review of PR #707, round 2)
+    const card = cardOf(await screen.findByText('Aged Cheese'))
+    expect(
+      await within(card).findByRole('button', {
+        name: 'Inflammatory markers, lowers, evidence: systematic review',
       }),
-    )
+    ).toBeInTheDocument()
     expect(
-      await screen.findByText(
-        'Lowers: Carotenoids (systematic review). Raises: Histamine (added by the household, Own).',
-      ),
-    ).toBeVisible()
-    expect(
-      within(section).getByRole('button', {
+      within(card).getByRole('button', {
         name: 'Inflammatory markers, raises, evidence: added by the household',
       }),
     ).toBeInTheDocument()
-    // And the salmon is in the main list, before the section
-    const salmon = screen.getByText('Salmon')
-    expect(section.contains(salmon)).toBe(false)
+    expect(screen.getByText('Salmon')).toBeInTheDocument()
+    expect(screen.getByText('Kale')).toBeInTheDocument()
+    // And there is no "Both ways" section
     expect(
-      salmon.compareDocumentPosition(heading) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+      screen.queryByRole('heading', { name: /Both ways/ }),
+    ).not.toBeInTheDocument()
     // And the rice, with no nutrient, is not shown
     expect(screen.queryByText('White Rice')).not.toBeInTheDocument()
   })
 
-  it('user sees the count per strongest level and the caution line', async () => {
+  it('user sees no count line and no explaining text above the list', async () => {
     await seed()
     await renderWithRouter(<PantryListView />, { path: LOWERS })
+    // Something present first: the list has loaded
+    expect(await screen.findByText('Salmon')).toBeInTheDocument()
     expect(
-      await screen.findByText('Inflammatory markers ↓: 2 items.'),
-    ).toBeInTheDocument()
-    // Kale counts once, under its STRONGEST level
+      screen.queryByRole('button', { name: /Strongest evidence/ }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(/This is not medical advice/)).toBeNull()
     expect(
-      screen.getByRole('button', {
-        name: 'Strongest evidence systematic review: 2 items',
-      }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', {
-        name: 'Strongest evidence mixed or weak evidence: 0 items',
-      }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Both ways: 1 item (see below)' }),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/This is not medical advice/)).toBeInTheDocument()
+      screen.queryByRole('button', { name: /About these counts/ }),
+    ).not.toBeInTheDocument()
   })
 
-  it('user can count only systematic reviews, which moves the cheese to the main list', async () => {
+  it('user can count only systematic reviews: the household link no longer shows', async () => {
     // Given the filter with "systematic review or better": the household's
     // own histamine link (no reviewed source) no longer counts
     await seed()
@@ -170,25 +162,15 @@ describe('PantryListView effect filter', () => {
       path: `${LOWERS}&f_evidence=review`,
     })
 
-    // Then both items are in the main list and there is no section
+    // Then the cheese is shown with only the lowering badge
+    const card = cardOf(await screen.findByText('Aged Cheese'))
     expect(
-      await screen.findByText('Inflammatory markers ↓: 3 items.'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('Aged Cheese')).toBeInTheDocument()
-    expect(
-      screen.queryByRole('heading', { name: /Both ways/ }),
-    ).not.toBeInTheDocument()
-  })
-
-  it('user can move the focus to the "Both ways" section from the count line', async () => {
-    await seed()
-    const user = userEvent.setup()
-    await renderWithRouter(<PantryListView />, { path: LOWERS })
-    await user.click(
-      await screen.findByRole('button', {
-        name: 'Both ways: 1 item (see below)',
+      await within(card).findByRole('button', {
+        name: 'Inflammatory markers, lowers, evidence: systematic review',
       }),
-    )
-    expect(screen.getByRole('heading', { name: /^Both ways/ })).toHaveFocus()
+    ).toBeInTheDocument()
+    expect(
+      within(card).queryByRole('button', { name: /raises/ }),
+    ).not.toBeInTheDocument()
   })
 })
