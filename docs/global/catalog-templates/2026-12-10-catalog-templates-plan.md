@@ -877,7 +877,7 @@ Web only, both modes, no server change, no Dexie version. What people see: desig
 |---|---|
 | T4.1 the pure rule | `lib/emergencyPack.ts`: `packItems` (the rows of a pack; care rows only with their box on), `packStockTarget` (the target, refill = target, the rule for the preview, the sources), `templateItemUnits` (the home water bottle size), `validPackSettings`, `packLocationTarget` (reuse a visible, stockable location with the same name) |
 | T4.2 the plan and the writers | `planTemplateAdd` takes `pack`, `newLocationName` and `alreadyStocked`. With a pack it stocks EVERY picked item at the pack location, the household's matching items too, with the pack targets; with `newLocationName` it stocks at `NEW_LOCATION_ID` and sets `plan.newLocation`. `runTemplatePlanLocal` and `runTemplatePlanCloud` create the location first (local `createLocation`, cloud the existing `CreateLocation` mutation), move the plan there (`planAtLocation`) and call `onLocationCreated`. Local writes a household item's row with `upsertItemStock` only when none is there; cloud's `bulkCreateItemStocks` already skips an existing pair |
-| T4.3 the page | **Go bag** and **Home stockpile** under the stock box (`TemplatePackStart`), the settings (`TemplatePackSettings`: where, people, days, bottle size, Also for), the pack box in the place of the stock box (`TemplatePackSummary`), the location line and one target line per row in `TemplatePreview`, the stocked count in `TemplateProgress`. EN and TW texts under `addFromTemplate.pack` |
+| T4.3 the page | **Go bag** and **Home stockpile** in the Emergency packs view (`TemplatePackStart`; a view since the owner review, below), the settings (`TemplatePackSettings`: where, people, days, bottle size, Also for), the pack box in the place of the stock box (`TemplatePackSummary`), the location line and one target line per row in `TemplatePreview`, the stocked count in `TemplateProgress`. EN and TW texts under `addFromTemplate.pack` |
 | T4.4 E2E | `catalog-templates.spec.ts`: a go bag into a new location (local, cloud), read back from the backend; `a11y.spec.ts`: the pack settings, the pack box and the preview, light and dark |
 
 **Left out on purpose (owner brief for T4):** the sub-location choice of Q30, the warning
@@ -896,6 +896,19 @@ items of Q39. They belong to the sub-locations feature.
   stockpile the pack gives 1 for the household (not 1 per person).
 - *A failed run after the location was made* would make a second location on Add again.
   The page keeps the made location's id (`onLocationCreated`) and the error line names it.
+
+**Owner review, round 1 (2026-12-25).**
+
+- *Decided as recommended:* a go bag counts 3 days for a per-day row; in the home
+  stockpile a tool gets 1 for the household; the default names are "Go bag" / 緊急避難包
+  and "Emergency stockpile" / 防災儲備; the go bag water is 1200 mL for one person.
+- *Owner decision: the overview becomes a menu.* Items, Vendors, **Emergency packs** and
+  **Nutrients** are rows with a one-line summary, each opening its own view
+  (`TemplateSectionView`). The pack buttons, the pack settings and the pack box moved into
+  the Emergency packs view; "Nutrients for items you have" and the composition tag
+  conversion (N3b, N4) moved into the Nutrients view. The overview keeps the stock box
+  (gone while a pack is in use) and Back / Preview. Design guide
+  `patterns/add-from-template.mdx` (new page).
 
 ## PR T2 — "Add from template", onboarding (release C)
 

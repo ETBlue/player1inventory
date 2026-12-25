@@ -32,6 +32,7 @@ rules here. Paths are under `apps/design/src/content/docs/`.
 | the Notes tab | `patterns/notes.mdx`, *The Notes tab in Settings* |
 | dialogs and confirms | `components/dialog.mdx`, *Confirms*, *Where the buttons go* |
 | name the location in a text | `voice-tone/copy-guidelines.mdx` |
+| Add from template: the overview menu and its views | `patterns/add-from-template.mdx` |
 
 ## Rules: pages
 
