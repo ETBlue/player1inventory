@@ -9,7 +9,7 @@ Owner request (2026-12-19):
 > good idea?
 
 Brainstorming log: [`2026-12-19-brainstorming-vendor-categories.md`](2026-12-19-brainstorming-vendor-categories.md).
-Plan: not written yet.
+Plan: [`2026-12-25-vendor-categories-plan.md`](2026-12-25-vendor-categories-plan.md) (written 2026-12-25, in review).
 
 **Status:** design approved by the owner (ETBlue, 2026-12-19). **The build starts after all
 work-in-progress plans are done** (owner, 2026-12-19): the T1b template batches, T4, N4 and
