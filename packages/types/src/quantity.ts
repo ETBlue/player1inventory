@@ -201,11 +201,12 @@ export function locationWarningCounts(
       : Math.max(0, Math.floor(row.packedQuantity))
 
     if (switches.warnExpiring && consumable && quantity > 0) {
+      // Keys only when set: the web compiles with `exactOptionalPropertyTypes`.
       const expiry = computeExpiryDate(
         {
-          expirationMode: item.expirationMode ?? undefined,
-          estimatedDueDays: item.estimatedDueDays ?? undefined,
-          dueDate: row.dueDate ?? undefined,
+          ...(item.expirationMode != null ? { expirationMode: item.expirationMode } : {}),
+          ...(item.estimatedDueDays != null ? { estimatedDueDays: item.estimatedDueDays } : {}),
+          ...(row.dueDate != null ? { dueDate: row.dueDate } : {}),
         },
         lastPurchaseDates?.get(row.itemId),
       )
