@@ -165,6 +165,49 @@ function countedLocationRole(userId: string) {
 }
 
 /**
+ * The `where` for "a counted role of `userId` on the TOP location of
+ * `locationId`" (sub-locations design 2026-12-25, 3.1 and 3.2).
+ *
+ * A sub-location has no members of its own: every role on it is the role on
+ * its top location. Member rows exist only on top locations, and the top of
+ * a row is `Location.topLocationId` (written only by lib/locationTree.ts).
+ * So the member row that decides is the one whose location has `locationId`
+ * among its tree rows (`treeLocations`, the rows whose `topLocationId` is
+ * it). A top location is in its own tree, so for a top location this is the
+ * same row as before the tree. ONE read, as before.
+ *
+ * The decision H18 filter of `countedLocationRole` stays in the same
+ * `location` object: a second `location` key would replace it.
+ */
+function countedTopRole(userId: string, locationId: string) {
+  const counted = countedLocationRole(userId)
+  return {
+    ...counted,
+    location: { ...counted.location, treeLocations: { some: { id: locationId } } },
+  }
+}
+
+/**
+ * Every location of the trees whose TOP is in `topIds`, as a map from
+ * location id to its top (sub-locations design 3.2). One read of `Location`.
+ * With `householdId`, only that household's rows count. An empty `topIds`
+ * reads nothing.
+ */
+async function treeRowsOf(
+  topIds: readonly string[],
+  householdId?: string,
+): Promise<{ id: string; topLocationId: string }[]> {
+  if (topIds.length === 0) return []
+  return prisma.location.findMany({
+    where: {
+      topLocationId: { in: [...new Set(topIds)] },
+      ...(householdId === undefined ? {} : { householdId }),
+    },
+    select: { id: true, topLocationId: true },
+  })
+}
+
+/**
  * The single authorization seam for location-scoped data.
  *
  * Call sites ask "does the caller hold this role, or a higher one, on this
@@ -187,8 +230,10 @@ export async function requireLocationRole(
 ): Promise<{ id: string; role: LocationRole }> {
   const userId = requireAuth(ctx)
 
+  // The role on the TOP location (sub-locations design 3.2): a sub-location
+  // has no member rows. `countedTopRole` says how.
   const membership = await prisma.locationMember.findFirst({
-    where: { locationId, ...countedLocationRole(userId) },
+    where: countedTopRole(userId, locationId),
     select: { role: true },
   })
 
@@ -224,11 +269,66 @@ export async function locationRoleOf(
   db: { locationMember: Prisma.TransactionClient['locationMember'] } = prisma,
 ): Promise<LocationRole | null> {
   const userId = requireAuth(ctx)
+  // The role on the TOP location (sub-locations design 3.2).
   const membership = await db.locationMember.findFirst({
-    where: { locationId, ...countedLocationRole(userId) },
+    where: countedTopRole(userId, locationId),
     select: { role: true },
   })
   return membership?.role ?? null
+}
+
+/**
+ * Refuse unless `locationId` is a TOP location (sub-locations design 3.2).
+ * A sub-location has no members, so a role write on it is refused with
+ * `BAD_USER_INPUT`, reason `SUB_LOCATION_HAS_NO_MEMBERS`. A location that
+ * does not exist is the usual `FORBIDDEN`.
+ *
+ * `setLocationRole`, `removeLocationRole`, `leaveLocation` and the invite
+ * writers call it under the household lock, with `tx` as `db`. It checks no
+ * role: call it next to the role check.
+ */
+export async function requireTopLocation(
+  ctx: Context,
+  locationId: string,
+  db: { location: Prisma.TransactionClient['location'] } = prisma,
+): Promise<void> {
+  requireAuth(ctx)
+  const row = await db.location.findUnique({
+    where: { id: locationId },
+    select: { parentId: true },
+  })
+  if (!row) throw forbidden()
+  if ((row.parentId ?? null) !== null) {
+    throw new GraphQLError('A sub-location has no members. Its people come from its top location.', {
+      extensions: { code: 'BAD_USER_INPUT', reason: 'SUB_LOCATION_HAS_NO_MEMBERS' },
+    })
+  }
+}
+
+/**
+ * Refuse unless `locationId` is in the tree whose top is `topLocationId`
+ * (sub-locations plan PR S1, task S1.4): `BAD_USER_INPUT`, reason
+ * `LOCATION_NOT_IN_TREE`. For a write that names a second location in the
+ * same tree as one already checked (PR S2: a checkout line or a cooking line
+ * that goes to a sub-location). One SCOPED read; it checks no role. Pass
+ * `tx` inside a transaction.
+ */
+export async function requireLocationInTree(
+  ctx: Context,
+  locationId: string,
+  topLocationId: string,
+  db: { location: Prisma.TransactionClient['location'] } = prisma,
+): Promise<void> {
+  requireAuth(ctx)
+  const row = await db.location.findFirst({
+    where: { id: locationId, topLocationId },
+    select: { id: true },
+  })
+  if (!row) {
+    throw new GraphQLError('That location is not in the same location tree.', {
+      extensions: { code: 'BAD_USER_INPUT', reason: 'LOCATION_NOT_IN_TREE' },
+    })
+  }
 }
 
 /**
@@ -323,7 +423,15 @@ export async function locationIdsWithRole(
     },
     select: { locationId: true },
   })
-  return memberships.map((m) => m.locationId)
+  // Member rows exist only on top locations. Every location of those trees
+  // counts (sub-locations design 3.2): one read of `Location`, not a second
+  // membership query. The household filter is applied again here, so a tree
+  // row of another household can never be listed.
+  const rows = await treeRowsOf(
+    memberships.map((m) => m.locationId),
+    options.householdId,
+  )
+  return rows.map((row) => row.id)
 }
 
 /**
@@ -358,7 +466,18 @@ export function locationRolesByLocation(
       },
       select: { locationId: true, role: true },
     })
-    .then((rows) => new Map(rows.map((r) => [r.locationId, r.role])))
+    .then(async (rows) => {
+      // Every sub-location gets its top's role (sub-locations design 3.2), so
+      // `Location.myRole` on a sub-location is the inherited role.
+      const topRoles = new Map(rows.map((r) => [r.locationId, r.role]))
+      const tree = await treeRowsOf([...topRoles.keys()], householdId)
+      const roles = new Map<string, LocationRole>()
+      for (const row of tree) {
+        const role = topRoles.get(row.topLocationId)
+        if (role) roles.set(row.id, role)
+      }
+      return roles
+    })
   if (cache) {
     cache.locationRoles ??= new Map()
     cache.locationRoles.set(householdId, lookup)
@@ -478,9 +597,12 @@ export function locationIdsWithOrganizer(ctx: Context, householdId: string): Pro
   const cache = ctx.requestCache
   const known = cache?.organizedLocations?.get(householdId)
   if (known) return known
+  // Organizer rows exist only on top locations; a sub-location has the
+  // organizer of its top (sub-locations design 3.2).
   const lookup = prisma.locationMember
     .findMany({ where: countedOrganizerIn(householdId), select: { locationId: true } })
-    .then((rows) => new Set(rows.map((r) => r.locationId)))
+    .then((rows) => treeRowsOf(rows.map((r) => r.locationId), householdId))
+    .then((rows) => new Set(rows.map((r) => r.id)))
   if (cache) {
     cache.organizedLocations ??= new Map()
     cache.organizedLocations.set(householdId, lookup)
