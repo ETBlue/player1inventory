@@ -2772,6 +2772,12 @@ const ACTIVITY_ACTIONS = [
   'NUTRIENTS_CONVERTED',
   // add_name_suggestions (catalog templates plan PR M1)
   'NAMES_FILLED',
+  // add_link_suggestions
+  'LINKS_ADDED',
+  // add_location_items_unstocked
+  'LOCATION_ITEMS_UNSTOCKED',
+  // add_location_tree (sub-locations plan PR S1)
+  'LOCATION_MOVED',
 ] as const
 
 /** The values migration 20261216000000_add_reference_activity adds. */
@@ -2828,7 +2834,7 @@ async function assertHouseholdActivity(): Promise<void> {
   `
   assert(
     enumValues.map((v) => v.value).join(',') === ACTIVITY_ACTIONS.join(','),
-    `"ActivityAction" holds exactly the ${ACTIVITY_ACTIONS.length} values: decision T51 (H6b's included), add_reference_activity and add_name_suggestions (read: ${enumValues.map((v) => v.value).join(', ') || 'no type'})`,
+    `"ActivityAction" holds exactly the ${ACTIVITY_ACTIONS.length} values of ACTIVITY_ACTIONS (read: ${enumValues.map((v) => v.value).join(', ') || 'no type'})`,
   )
 
   // ── 3. Foreign keys: ONE, on "householdId", to "Household", CASCADE ──
