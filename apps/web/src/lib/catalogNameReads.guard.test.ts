@@ -81,6 +81,16 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     name: 1,
     reason: 'household name',
   },
+  'components/template/TemplatePackSummary/TemplatePackSummary.tsx': {
+    name: 2,
+    reason: 'the pack location name',
+  },
+  'components/template/TemplatePreview/TemplatePreview.tsx': {
+    name: 2,
+    unit: 3,
+    reason:
+      'the new location name; a pack line holds `displayName(row)`; the unit mirror is the fallback argument of `useUnitName().unit`',
+  },
   'components/item/LocationPager/LocationPager.tsx': {
     name: 4,
     reason: 'location names',
@@ -176,10 +186,14 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   'hooks/useLocations.ts': { name: 2, reason: 'location name write' },
   'lib/addFromTemplate.ts': {
-    name: 3,
-    unit: 2,
+    name: 5,
+    unit: 5,
     reason:
-      'template item units, and the plan rows passed on to the local writers',
+      'template item units, the plan rows passed on to the local writers, the name of the new pack location, and a household unit mirror compared with the template unit names (not shown)',
+  },
+  'lib/emergencyPack.ts': {
+    name: 2,
+    reason: 'location names: the pack reuses a location with the same name',
   },
   'lib/itemSettingsChange.ts': {
     name: 1,
@@ -187,6 +201,10 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   'lib/locationSort.ts': { name: 2, reason: 'location names' },
   'routes/items/$id/stock.tsx': { name: 10, reason: 'location names' },
+  'routes/settings/household/template.tsx': {
+    name: 9,
+    reason: 'location names: the pack location and the made location',
+  },
   'routes/settings/household/locations/$id.tsx': {
     name: 2,
     reason: 'location name (the heading, the title switcher rows)',
