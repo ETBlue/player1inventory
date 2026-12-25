@@ -52,6 +52,16 @@ interface TemplateItemsBrowserProps {
   onBack: () => void
   /** Template items the household has already: shown, not pickable */
   addedKeys?: ReadonlySet<string>
+  /**
+   * Show only these template items (an emergency pack's rows, plan PR T4).
+   * Absent: every template item.
+   */
+  onlyKeys?: ReadonlySet<string>
+  /**
+   * Template items the household has, that can still be picked: they show
+   * "In the household" (a pack stocks them at its location)
+   */
+  householdKeys?: ReadonlySet<string>
 }
 
 const NO_KEYS: ReadonlySet<string> = new Set()
@@ -65,6 +75,8 @@ export function TemplateItemsBrowser({
   onSelectionChange,
   onBack,
   addedKeys = NO_KEYS,
+  onlyKeys,
+  householdKeys = NO_KEYS,
 }: TemplateItemsBrowserProps) {
   const { t, i18n } = useTranslation()
   // Read the language from i18next, the same source useOnboardingSetup uses.
@@ -73,7 +85,12 @@ export function TemplateItemsBrowser({
   // language change, and a list that only shows names would write the language.
   const language = convertDetectedLanguage(i18n.language ?? 'en')
   // The items load on demand; the list is empty for that moment
-  const templateItems = useTemplate()?.templateItems ?? NO_ITEMS
+  const allItems = useTemplate()?.templateItems ?? NO_ITEMS
+  const templateItems = useMemo(
+    () =>
+      onlyKeys ? allItems.filter((item) => onlyKeys.has(item.key)) : allItems,
+    [allItems, onlyKeys],
+  )
 
   // Unified filter state: tagTypeId → selected tag ids
   const [filterState, setFilterState] = useState<Record<string, string[]>>({})
@@ -359,6 +376,7 @@ export function TemplateItemsBrowser({
               tagTypes={mockTagTypes}
               isChecked={isChecked}
               isAdded={addedKeys.has(templateItem.key)}
+              inHousehold={householdKeys.has(templateItem.key)}
               onToggle={() => {
                 const next = new Set(selectedKeys)
                 if (isChecked) {

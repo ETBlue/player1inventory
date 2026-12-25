@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './TemplateProgress.stories'
 
-const { Running, Done } = composeStories(stories)
+const { Running, Done, PackDone } = composeStories(stories)
 
 describe('TemplateProgress stories smoke tests', () => {
   it('Running shows the bar and the step count', () => {
@@ -25,5 +25,11 @@ describe('TemplateProgress stories smoke tests', () => {
       screen.getByText('1 store got the template links'),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Go to Pantry' })).toBeEnabled()
+  })
+
+  it('PackDone names the location the pack stocked', () => {
+    render(<PackDone />)
+    expect(screen.getByText('33 items stocked at Go bag')).toBeInTheDocument()
+    expect(screen.getByText('2 items stocked at My Home')).toBeInTheDocument()
   })
 })

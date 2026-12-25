@@ -10,6 +10,7 @@ import { cleanupCloudData } from '../helpers/cloudTeardown'
 import type { Fixture } from '../helpers/fixture'
 import { seedLocalFixture } from '../helpers/localSeed'
 import { readRows } from '../helpers/locationSeed'
+import { AddFromTemplatePage } from '../pages/settings/AddFromTemplatePage'
 import { NutrientDetailPage } from '../pages/settings/NutrientDetailPage'
 import { TagConversionPage } from '../pages/settings/TagConversionPage'
 import { makeGql } from '../utils/cloud'
@@ -206,8 +207,11 @@ test('user can add template nutrients to an item they have, and sees them on its
   if (baseURL === CLOUD_WEB_URL) await seedCloudFixture(request, RICE_FIXTURE)
   else await seedLocalFixture(page, RICE_FIXTURE)
 
-  // When the user presses "Add nutrients" in Add from template
-  await page.goto('/settings/household/template')
+  // When the user presses "Add nutrients" in the Nutrients view of Add from
+  // template
+  const template = new AddFromTemplatePage(page)
+  await template.navigateTo()
+  await template.openNutrients()
   const section = page.getByRole('region', {
     name: 'Nutrients for items you have',
   })

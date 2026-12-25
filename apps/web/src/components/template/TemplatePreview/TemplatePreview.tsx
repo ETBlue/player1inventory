@@ -3,14 +3,24 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SectionHeading } from '@/components/shared/SectionHeading'
 import { Button } from '@/components/ui/button'
-import type { ShoppingKind } from '@/data/template/types'
-import { useDisplayName } from '@/hooks/useDisplayName'
+import type {
+  EmergencyPack,
+  EmergencySourceKey,
+  ShoppingKind,
+} from '@/data/template/types'
+import {
+  useAppLanguage,
+  useDisplayName,
+  useUnitName,
+} from '@/hooks/useDisplayName'
 import {
   type HouseholdCatalog,
   isEmptyPlan,
+  type PlannedStock,
   SHOPPING_STORE_KINDS,
   type TemplatePlan,
 } from '@/lib/addFromTemplate'
+import type { PackRule } from '@/lib/emergencyPack'
 import type { LocalizedNames } from '@/types'
 
 interface TemplatePreviewProps {
@@ -19,10 +29,22 @@ interface TemplatePreviewProps {
   household: HouseholdCatalog
   /** The stock location's name, when the plan stocks the items */
   stockLocationName?: string | undefined
+  /** The pack location's name, when the plan has a pack (plan PR T4) */
+  packLocationName?: string | undefined
+  /** The emergency pack the plan comes from (plan PR T4) */
+  pack?: EmergencyPack | undefined
+  /** The pack's number of people, for the note of the rows with no amount */
+  people?: number | undefined
+  /** The names of the emergency sources, for a sourced target */
+  sourceNames?:
+    | Partial<Record<EmergencySourceKey, { names: LocalizedNames }>>
+    | undefined
   onBack: () => void
   onAdd: () => void
   isAdding?: boolean
   error?: boolean
+  /** The error line in the place of the plain one (a pack location was made) */
+  errorText?: string | undefined
 }
 
 // Every item kind, in the order of the kind-to-store table. Read from the
@@ -39,13 +61,22 @@ export function TemplatePreview({
   plan,
   household,
   stockLocationName,
+  packLocationName,
+  pack,
+  people,
+  sourceNames,
   onBack,
   onAdd,
   isAdding = false,
   error = false,
+  errorText,
 }: TemplatePreviewProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
+  const { unit, packageUnit } = useUnitName()
+  const language = useAppLanguage()
+  const number = (value: number) =>
+    value.toLocaleString(language === 'tw' ? 'zh-TW' : 'en')
   const nameOf = (names: LocalizedNames) => displayName({ names })
 
   // Names of every tag type and store id the plan can name
@@ -68,6 +99,76 @@ export function TemplatePreview({
     return [{ kind, names: ids.map((id) => vendorNames.get(id) ?? id) }]
   })
   const empty = isEmptyPlan(plan)
+  // Each part counts exactly the rows the writer writes: the normal picks at
+  // their location, the pack rows at the pack location (owner review round
+  // 3, 2026-12-25)
+  const normalStocks = plan.stocks.filter((stock) => !stock.inPack)
+  const packStocks = plan.stocks.filter((stock) => stock.inPack)
+  const existingStocks = packStocks.filter((stock) => stock.existingItem)
+  const stockedItemIds = new Set(plan.stocks.map((stock) => stock.itemId))
+  const unstockedNewItems = plan.items.filter(
+    (item) => !stockedItemIds.has(item.id),
+  )
+
+  // One line per pack row: its name, its target and the rule behind it
+  // (addendum 4.3, step 5). From the plan, so the preview is the write.
+  const packLine = (stock: PlannedStock) => {
+    const target = stock.packTarget
+    if (!target) return undefined
+    const row = stock.existingItem
+      ? household.items.find((item) => item.id === stock.itemId)
+      : plan.items.find((item) => item.id === stock.itemId)
+    if (!row) return undefined
+    const packUnit = packageUnit({
+      packageUnitNames: row.packageUnitNames ?? null,
+      packageUnit: row.packageUnit ?? null,
+    })
+    const packs = `${number(target.packages)} ${packUnit}`
+    const measured =
+      row.targetUnit === 'measurement'
+        ? `${number(stock.targetQuantity)} ${unit(row.measurementUnitNames, row.measurementUnit)}`.trim()
+        : undefined
+    const amountText = (rule: Extract<PackRule, { amount: number }>) =>
+      rule.in === 'measurement'
+        ? `${number(rule.amount)} ${unit(row.measurementUnitNames, row.measurementUnit)}`.trim()
+        : `${number(rule.amount)} ${packUnit}`
+    const rule = target.rule
+    // A row with no sourced amount shows no rule: the note above its group
+    // says it once (owner decision 2026-12-25)
+    let ruleText = ''
+    if (rule.kind === 'perPerson') {
+      ruleText = t('addFromTemplate.pack.rulePerPerson', {
+        amount: amountText(rule),
+        people: rule.people,
+      })
+    } else if (rule.kind === 'perPersonPerDay') {
+      ruleText = t('addFromTemplate.pack.rulePerPersonPerDay', {
+        amount: amountText(rule),
+        days: rule.days,
+        people: rule.people,
+      })
+    }
+    const sourced = rule.kind === 'perPerson' || rule.kind === 'perPersonPerDay'
+    const sources = sourced
+      ? target.sources
+          .map((key) => sourceNames?.[key])
+          .filter((source) => source !== undefined)
+          .map((source) => nameOf(source.names))
+      : []
+    return {
+      id: stock.id,
+      name: displayName(row),
+      target: measured !== undefined ? `${measured} (${packs})` : packs,
+      rule: ruleText,
+      sources,
+      sourced,
+    }
+  }
+  const packLines = plan.stocks
+    .map(packLine)
+    .filter((line) => line !== undefined)
+  const sourcedLines = packLines.filter((line) => line.sourced)
+  const ownLines = packLines.filter((line) => !line.sourced)
 
   return (
     <div className="min-h-[100cqh] flex flex-col items-center p-6 gap-4">
@@ -87,15 +188,117 @@ export function TemplatePreview({
             })}
           </p>
         )}
-        {plan.items.length > 0 && (
-          <p data-preview-stock>
-            {plan.stocks.length > 0 && stockLocationName !== undefined
-              ? t('addFromTemplate.stockLine', {
-                  count: plan.stocks.length,
-                  location: stockLocationName,
-                })
-              : t('addFromTemplate.catalogOnly')}
+        {plan.newLocation && (
+          <p className="font-medium" data-testid="preview-new-location">
+            {t('addFromTemplate.pack.newLocationLine', {
+              location: plan.newLocation.name,
+            })}
           </p>
+        )}
+        {plan.items.length > 0 && plan.stocks.length === 0 && (
+          <p data-preview-stock>{t('addFromTemplate.catalogOnly')}</p>
+        )}
+        {normalStocks.length > 0 && stockLocationName !== undefined && (
+          <p data-preview-stock>
+            {t('addFromTemplate.stockLine', {
+              count: normalStocks.length,
+              location: stockLocationName,
+            })}
+          </p>
+        )}
+        {packStocks.length > 0 && packLocationName !== undefined && (
+          <p data-testid="preview-pack-stock">
+            {t('addFromTemplate.stockLine', {
+              count: packStocks.length,
+              location: packLocationName,
+            })}
+          </p>
+        )}
+        {existingStocks.length > 0 && packLocationName !== undefined && (
+          <p>
+            {t('addFromTemplate.pack.existingStock', {
+              count: existingStocks.length,
+              location: packLocationName,
+            })}
+          </p>
+        )}
+        {plan.stocks.length > 0 && unstockedNewItems.length > 0 && (
+          <p>
+            {t('addFromTemplate.pack.catalogOnlySome', {
+              count: unstockedNewItems.length,
+            })}
+          </p>
+        )}
+        {packLines.length > 0 && packLocationName !== undefined && (
+          <section data-testid="preview-pack-targets">
+            <SectionHeading className="mb-1">
+              {t('addFromTemplate.pack.targetsHeading', {
+                location: packLocationName,
+              })}
+            </SectionHeading>
+            <p className="text-foreground-muted mb-2">
+              {t('addFromTemplate.pack.targetsHint')}
+            </p>
+            {sourcedLines.length > 0 && (
+              <>
+                <p id="preview-sourced-amounts" className="font-medium mt-3">
+                  {t('addFromTemplate.pack.sourcedGroup')}
+                </p>
+                <ul
+                  aria-labelledby="preview-sourced-amounts"
+                  className="space-y-2 mt-1"
+                >
+                  {sourcedLines.map((line) => (
+                    <li key={line.id}>
+                      <span className="font-medium capitalize">
+                        {line.name}
+                      </span>
+                      {': '}
+                      <span>{line.target}</span>
+                      <span className="block text-foreground-muted">
+                        {line.rule}
+                      </span>
+                      {line.sources.length > 0 && (
+                        <span className="block text-foreground-muted">
+                          {t('addFromTemplate.pack.sources', {
+                            sources: line.sources.join(
+                              t('common.templateFill.nameSeparator'),
+                            ),
+                          })}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {ownLines.length > 0 && (
+              <div data-testid="preview-own-amounts">
+                <p id="preview-own-amounts" className="font-medium mt-3">
+                  {t('addFromTemplate.pack.ownGroup')}
+                </p>
+                <p className="text-foreground-muted">
+                  {t(`addFromTemplate.pack.ownGroupNote.${pack ?? 'go-bag'}`, {
+                    count: people ?? 1,
+                  })}
+                </p>
+                <ul
+                  aria-labelledby="preview-own-amounts"
+                  className="space-y-1 mt-1"
+                >
+                  {ownLines.map((line) => (
+                    <li key={line.id}>
+                      <span className="font-medium capitalize">
+                        {line.name}
+                      </span>
+                      {': '}
+                      <span>{line.target}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
         )}
 
         <PreviewList
@@ -180,7 +383,7 @@ export function TemplatePreview({
           role="alert"
           className="w-full max-w-sm text-sm text-importance-destructive-foreground text-center"
         >
-          {t('addFromTemplate.error')}
+          {errorText ?? t('addFromTemplate.error')}
         </p>
       )}
     </div>

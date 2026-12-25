@@ -50,6 +50,14 @@ export default defineConfig({
             { label: 'Entity Switcher', slug: 'patterns/entity-switcher' },
             { label: 'Notes', slug: 'patterns/notes' },
             {
+              label: 'Add from Template',
+              slug: 'patterns/add-from-template',
+            },
+            {
+              label: 'Emergency Packs',
+              slug: 'patterns/emergency-packs',
+            },
+            {
               label: 'Nutrients and Effects',
               slug: 'patterns/nutrients-and-effects',
             },

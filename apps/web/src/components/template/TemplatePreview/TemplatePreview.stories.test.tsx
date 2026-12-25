@@ -11,6 +11,9 @@ const {
   WorshipGoods,
   PetSupplies,
   Medicines,
+  GoBagPack,
+  HomeStockpilePack,
+  PicksAndGoBag,
 } = composeStories(stories)
 
 describe('TemplatePreview stories smoke tests', () => {
@@ -72,5 +75,84 @@ describe('TemplatePreview stories smoke tests', () => {
     const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
     expect(lines).toContain('Medicines: Great Tree Pharmacy')
     expect(lines).toContain('Personal care: PX Mart, POYA, Great Tree Pharmacy')
+  })
+
+  it('user sees the new go bag location and each target with its rule', () => {
+    render(<GoBagPack />)
+    expect(screen.getByTestId('preview-new-location')).toHaveTextContent(
+      'A new location, Go bag, will be created.',
+    )
+    // 3 new items and the household's flashlight, all at the go bag
+    expect(
+      screen.getByText(
+        '4 items will be stocked at Go bag, with nothing on hand.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        '1 item the household has will be stocked at Go bag too.',
+      ),
+    ).toBeInTheDocument()
+    const targets = screen.getByTestId('preview-pack-targets')
+    // 2 × 600 mL × 3 people = 3,600 mL, 6 bottles (units show as stored, as on a card)
+    expect(within(targets).getByText('3,600 mL (6 bottle)')).toBeInTheDocument()
+    expect(
+      within(targets).getByText('1,200 mL per person × 3'),
+    ).toBeInTheDocument()
+    // The rows with no sourced amount sit in one group, under ONE note
+    const own = within(targets).getByRole('list', {
+      name: 'Set your own amount',
+    })
+    expect(within(own).getAllByRole('listitem')).toHaveLength(3)
+    expect(
+      within(targets).getAllByText(
+        'The guides give no amount for these items. The target is 1 per person × 3 people, and 1 per bag for a tool.',
+      ),
+    ).toHaveLength(1)
+    expect(within(own).queryByText(/per person|per bag/)).toBeNull()
+    // The water row keeps its rule, in the group of sourced amounts
+    expect(
+      within(
+        within(targets).getByRole('list', {
+          name: 'Amounts from the national guides',
+        }),
+      ).getByText('1,200 mL per person × 3'),
+    ).toBeInTheDocument()
+    // The water line names its sources
+    expect(
+      within(targets).getByText(/^Source: In Case of Crisis/),
+    ).toBeInTheDocument()
+  })
+
+  it('user sees the home water as litres per person a day', () => {
+    render(<HomeStockpilePack />)
+    const targets = screen.getByTestId('preview-pack-targets')
+    expect(within(targets).getByText('84 L (42 bottle)')).toBeInTheDocument()
+    expect(
+      within(targets).getByText('3 L per person a day × 7 days × 4'),
+    ).toBeInTheDocument()
+    expect(
+      within(targets).getByText(
+        'The guides give no amount for these items. The target is 1 per person × 4 people, and 1 for the home for a tool.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('preview-new-location')).toBeNull()
+  })
+
+  it('user sees each part counted at its own place: the picks at My Home, the pack at Go bag', () => {
+    render(<PicksAndGoBag />)
+    expect(
+      screen.getByText(
+        '2 items will be stocked at My Home, with nothing on hand.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('preview-pack-stock')).toHaveTextContent(
+      '2 items will be stocked at Go bag, with nothing on hand.',
+    )
+    expect(
+      screen.getByText(
+        '1 item the household has will be stocked at Go bag too.',
+      ),
+    ).toBeInTheDocument()
   })
 })

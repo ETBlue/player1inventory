@@ -333,7 +333,7 @@ Reference:
 | `useNotesDeletedWith` | does a delete take notes with it? Call it only while the confirm is open |
 | `useNotesAbout` | the answer from the cache; may miss notes at locations not loaded yet |
 | `useTemplateNutrientSyncNeeded`, `useTemplateNutrientSyncRun` (`useTemplateNutrientSync.ts`) | items follow the template's nutrients: one run at app start per new version |
-| `useTemplateHousehold`, `useTemplateStockTarget`, `useRunTemplatePlan` (`useAddFromTemplate.ts`) | Add from template: the lists to match, where to stock, the writer |
+| `useTemplateHousehold`, `useTemplateStockTarget`, `useRunTemplatePlan`, `useStockedItemIdsAt` (`useAddFromTemplate.ts`) | Add from template: the lists to match, where to stock, the writer, what a pack location stocks already |
 | `useOnboardingSetup` | the onboarding write; the same writer |
 | `useNutrients`, `useEffects`, `useItemNutrients`, `useAllItemNutrients`, `useItemsByEffect` (`useNutrients.ts`) | nutrient and effect reads |
 | `useEffectFilter` | the effect filter of an item list: `filter` is the last step of Branch B (one list, normal order), `entryOf` feeds `ItemCard`'s `effect`. Not active while a search is typed |

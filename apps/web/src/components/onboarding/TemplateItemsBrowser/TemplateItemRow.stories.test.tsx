@@ -3,7 +3,8 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './TemplateItemRow.stories'
 
-const { Unchecked, Checked, AlreadyAdded } = composeStories(stories)
+const { Unchecked, Checked, AlreadyAdded, InHousehold } =
+  composeStories(stories)
 
 describe('TemplateItemRow stories smoke tests', () => {
   describe('Unchecked', () => {
@@ -28,5 +29,14 @@ describe('TemplateItemRow stories smoke tests', () => {
       expect(screen.getByText('Already added')).toBeInTheDocument()
       expect(screen.getByRole('checkbox', { name: /rice/i })).toBeDisabled()
     })
+  })
+})
+
+describe('TemplateItemRow InHousehold', () => {
+  it('user sees "In the household" on a row that can still be picked', () => {
+    render(<InHousehold />)
+    expect(screen.getByText('In the household')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox')).toBeEnabled()
+    expect(screen.getByRole('checkbox')).toBeChecked()
   })
 })

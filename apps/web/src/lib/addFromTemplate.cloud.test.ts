@@ -168,4 +168,78 @@ describe('runTemplatePlanCloud', () => {
     )
     expect(mutate).toHaveBeenCalledTimes(1)
   })
+
+  it('user can add a go bag in cloud: the location first, then every stock row at its id', async () => {
+    // Given the household has a flashlight, and the go bag pack picks it and water
+    const withFlashlight: HouseholdCatalog = {
+      ...household,
+      items: [{ id: 'my-flashlight', names: { en: 'Flashlight' } }],
+    }
+    const plan = planTemplateAdd(template, withFlashlight, {
+      itemKeys: [],
+      packItemKeys: ['drinking-water-small', 'flashlight'],
+      vendorKeys: [],
+      newLocationName: ' Go bag ',
+      pack: { pack: 'go-bag', people: 3, days: 7, care: [], bottleLitres: 2 },
+      language: 'en',
+    })
+    const { client, mutate } = fakeClient()
+    mutate.mockImplementation(async (options: unknown) => {
+      const name = (
+        options as { mutation: { definitions: { name?: { value: string } }[] } }
+      ).mutation.definitions[0]?.name?.value
+      return name === 'CreateLocation'
+        ? { data: { createLocation: { id: 'loc-bag' } } }
+        : { data: {} }
+    })
+    const created: string[] = []
+
+    // When the plan runs
+    await runTemplatePlanCloud(client, plan, {
+      onLocationCreated: (id) => created.push(id),
+    })
+
+    // Then the location is created first, with the trimmed name
+    const calls = callsOf(mutate)
+    expect(must(calls[0]).name).toBe('CreateLocation')
+    expect(must(calls[0]).variables).toEqual({ name: 'Go bag' })
+    expect(created).toEqual(['loc-bag'])
+    // And every stock row is at its id: the new water and the household's flashlight
+    const stockCall = must(calls.find((c) => c.name === 'BulkCreateItemStocks'))
+    const rows = must(stockCall.variables.itemStocks) as {
+      itemId: string
+      locationId: string
+      targetQuantity: number
+      refillThreshold: number
+    }[]
+    expect(rows.map((row) => row.locationId)).toEqual(['loc-bag', 'loc-bag'])
+    expect(rows.map((row) => row.itemId)).toContain('my-flashlight')
+    const water = must(rows.find((row) => row.itemId !== 'my-flashlight'))
+    // 2 × 600 mL × 3 people
+    expect(water.targetQuantity).toBe(3600)
+    expect(water.refillThreshold).toBe(3600)
+  })
+
+  it('keeps the new location when a later import fails, and says so through the callback', async () => {
+    const plan = planTemplateAdd(template, household, {
+      itemKeys: [],
+      packItemKeys: ['flashlight'],
+      vendorKeys: [],
+      newLocationName: 'Go bag',
+      pack: { pack: 'go-bag', people: 1, days: 7, care: [], bottleLitres: 2 },
+      language: 'en',
+    })
+    const { client, mutate } = fakeClient()
+    mutate.mockResolvedValueOnce({
+      data: { createLocation: { id: 'loc-bag' } },
+    } as never)
+    mutate.mockRejectedValueOnce(new Error('FORBIDDEN'))
+    const created: string[] = []
+    await expect(
+      runTemplatePlanCloud(client, plan, {
+        onLocationCreated: (id) => created.push(id),
+      }),
+    ).rejects.toThrow('FORBIDDEN')
+    expect(created).toEqual(['loc-bag'])
+  })
 })

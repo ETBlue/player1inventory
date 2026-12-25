@@ -52,7 +52,7 @@ Branch of the design and this plan: `docs/catalog-templates-design` (PR #597), r
 | C | T1b template content, the rest (owner review) | `feature/templates-t1b-content` | after T1a | T1a; owner review of each batch (Q28) | data only | 🚧 義美 and healthy items deployed (#643, release #654 (merge `a954b0267`, 2026-12-14)); the emergency batch merged (#693, 2026-12-19); the household goods batch merged (#697, 2026-12-19); the personal care batch merged (#698, 2026-12-21); the more food batch merged (#699, 2026-12-21); the baby, kids, pets and snacks batch merged (#700, merge `3e65e4952`, 2026-12-23); the medicine, drinks and kitchen batch merged (#701, merge `2f0fd0c20`, 2026-12-23); the frozen food, sauces and supplements batch merged (#702, merge `f9013ed4c`, 2026-12-24); the stationery and home tools batch, the last planned batch, PR #703 open (2026-12-24), owner review round 1 applied ([batch doc](2026-12-24-stationery-tools-batch-sources.md)) |
 | C | T2 "Add from template", onboarding (#347) | `feature/templates-t2-add-from-template` | after T1a | T1a | ~1000 | deployed (#628, release #632; see *As built (PR T2)*) |
 | C | T3 "Missing names" page | `feature/templates-t3-missing-names` | after T1a (may go before T2) | T1a | ~800 | deployed (#626, release #632) |
-| C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🔲 |
+| C or later web | T4 emergency packs (go bag, home stockpile; added 2026-12-10, [addendum](2026-12-10-emergency-supplies-addendum.md)) | `feature/templates-t4-emergency-packs` | after T2 | T2 (`addFromTemplate`, `stockAt`), the T1b emergency batch (owner answered Q30 to Q41 and Q63 on 2026-12-11) | ~700 | 🟡 PR open 2026-12-25 (web only, no server change; owner reviews the screenshots before merge), see *As built (PR T4)* |
 | D server | M1 name suggestions, MCP write tool | `feature/templates-m1-suggestions-server` | `origin/develop` (after L1 merged) | L1 (item answers carry `links`) | ~900 | deployed (#608), release #611 |
 | E web | M2 the review list | `feature/templates-m2-suggestions-web` | after release D is ACTIVE | D deployed, T3 merged; released with M1b or after it | ~700 | deployed (#636, release #638 (merge `7f9224e7`, 2026-12-13); see *As built (PR M2)*) |
 | D2 server | M1b keep rejected suggestions (option A: one pending row per slot), delete forever, remember rejected template proposals (owner decisions 2026-12-13) | `feature/templates-m1b-suggestions-keep` | `origin/develop` | M1 deployed | ~500 | deployed (#637, release #638 (merge `7f9224e7`, 2026-12-13)) |
@@ -867,6 +867,70 @@ sections 4.3 to 4.5 and 5.1 (tasks T4.1 to T4.4 are listed there). Web only, bot
 server change: the location comes from the existing `createLocation` (local and cloud).
 Gate: full (i18n changes). E2E: `e2e/tests/catalog-templates.spec.ts` (local, cloud),
 `e2e/tests/a11y.spec.ts` (local).
+
+### As built (PR T4, 2026-12-25)
+
+Web only, both modes, no server change, no Dexie version. What people see: design guide
+`patterns/emergency-packs.mdx` (a new page: the guide had no "Add from template" page).
+
+| Part | What was built |
+|---|---|
+| T4.1 the pure rule | `lib/emergencyPack.ts`: `packItems` (the rows of a pack; care rows only with their box on), `packStockTarget` (the target, refill = target, the rule for the preview, the sources), `templateItemUnits` (the home water bottle size), `validPackSettings`, `packLocationTarget` (reuse a visible, stockable location with the same name) |
+| T4.2 the plan and the writers | `planTemplateAdd` takes `pack`, `newLocationName` and `alreadyStocked` (and, since round 3 below, `packItemKeys` and `packAt`). With a pack it stocks every ticked pack row at the pack location, the household's matching items too, with the pack targets; with `newLocationName` it stocks at `NEW_LOCATION_ID` and sets `plan.newLocation`. `runTemplatePlanLocal` and `runTemplatePlanCloud` create the location first (local `createLocation`, cloud the existing `CreateLocation` mutation), move the plan there (`planAtLocation`) and call `onLocationCreated`. Local writes a household item's row with `upsertItemStock` only when none is there; cloud's `bulkCreateItemStocks` already skips an existing pair |
+| T4.3 the page | **Go bag** and **Home stockpile** in the Emergency packs view (`TemplatePackStart`; a view since the owner review, below), the settings (`TemplatePackSettings`: where, people, days, bottle size, Also for), the pack box in the place of the stock box (`TemplatePackSummary`), the location line and one target line per row in `TemplatePreview`, the stocked count in `TemplateProgress`. EN and TW texts under `addFromTemplate.pack` |
+| T4.4 E2E | `catalog-templates.spec.ts`: a go bag into a new location (local, cloud), read back from the backend; `a11y.spec.ts`: the pack settings, the pack box and the preview, light and dark |
+
+**Left out on purpose (owner brief for T4):** the sub-location choice of Q30, the warning
+switches beside a location name (section 4.5 of the addendum, Q35, Q63 to Q66), and the later
+items of Q39. They belong to the sub-locations feature.
+
+**What the plan got wrong.**
+
+- *"Water target 2"* (T4.4). The water rows count in mL or L (`targetUnit: 'measurement'`,
+  set in the T1b batch), and a target is stored in the tracking unit. So the go bag water
+  target for one person is **1200** (mL), shown as "1,200 mL (2 bottle)".
+- *"Stock rows only for new items"* (T2's plan, reused by T4). A pack must also stock the
+  household's own matching items at the pack location, or a household that has water gets a
+  go bag with no water. T4 adds this, only for a pack.
+- *Tools at the home stockpile.* The addendum says "1 per bag" for tools; for the home
+  stockpile the pack gives 1 for the household (not 1 per person).
+- *A failed run after the location was made* would make a second location on Add again.
+  The page keeps the made location's id (`onLocationCreated`) and the error line names it.
+
+**Owner review, round 1 (2026-12-25).**
+
+- *Decided as recommended:* a go bag counts 3 days for a per-day row; in the home
+  stockpile a tool gets 1 for the household; the default names are "Go bag" / 緊急避難包
+  and "Emergency stockpile" / 防災儲備; the go bag water is 1200 mL for one person.
+- *Owner decision: the overview becomes a menu.* Items, Vendors, **Emergency packs** and
+  **Nutrients** are rows with a one-line summary, each opening its own view
+  (`TemplateSectionView`). The pack buttons, the pack settings and the pack box moved into
+  the Emergency packs view; "Nutrients for items you have" and the composition tag
+  conversion (N3b, N4) moved into the Nutrients view. The overview keeps the stock box
+  (gone while a pack is in use) and Back / Preview. Design guide
+  `patterns/add-from-template.mdx` (new page).
+
+**Owner review, round 2 (2026-12-25).** The preview said "Set your own amount" on every
+row with no sourced amount. Now the targets come in two groups: **Amounts from the
+national guides** (each row keeps its rule and sources) and **Set your own amount** (ONE
+note under the group name, then name and target only). Design guide
+`patterns/emergency-packs.mdx`, *The targets*.
+
+**Owner review, round 3 (2026-12-25).** Two known gaps of the PR were fixed:
+
+- *The preview count.* A pack that reused a location that was not the active one counted
+  the rows that were there already. The page now reads the stock of the pack location
+  (`useStockedItemIdsAt`, local Dexie or cloud `PantryData`) and passes it as
+  `alreadyStocked` for every existing pack location. Preview waits until it has loaded.
+- *Owner decision: a pack's rows are picked like items, and a pack no longer replaces the
+  normal picks.* The pack box opens the pack's rows in `TemplateItemsBrowser` (new props
+  `onlyKeys` and `householdKeys`: "In the household", still pickable). All rows start
+  ticked. `planTemplateAdd` takes `packItemKeys` and `packAt`: pack rows go to the pack
+  location with the pack targets; the Items view picks go to `stockAt` (the active
+  location, stock box on) as without a pack. An item in both, at the same place, gets one
+  row (the pack's). The stock box stays on the overview with a pack. The preview and the
+  done screen count each place apart. Design guide `patterns/emergency-packs.mdx`, *The
+  pack's rows are picked like items* and *Each pick goes to its own place*.
 
 ## PR T2 — "Add from template", onboarding (release C)
 

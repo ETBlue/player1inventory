@@ -1667,7 +1667,87 @@
       "skipped_other": "{{count}} tags were skipped. They were deleted, or they have items now.",
       "failed": "The tags could not be changed. Nothing was written. Please try again."
     },
-    "nutrientsFailed": "The items were added, but their nutrients could not be saved. Press \"Add nutrients\" in Add from template to try again."
+    "nutrientsFailed": "The items were added, but their nutrients could not be saved. Press \"Add nutrients\" in Add from template to try again.",
+    "pack": {
+      "heading": "Emergency packs",
+      "intro": "Start from a list of emergency supplies from the national guides. The items are stocked at one location, with a target for the number of people.",
+      "names": {
+        "go-bag": "Go bag",
+        "home-stockpile": "Home stockpile"
+      },
+      "defaultLocation": {
+        "go-bag": "Go bag",
+        "home-stockpile": "Emergency stockpile"
+      },
+      "settingsIntro": {
+        "go-bag": "One bag for each person, by the door. Run the pack again for the next bag.",
+        "home-stockpile": "Supplies for the whole household, for several days at home."
+      },
+      "where": "Where to put the items",
+      "whereNew": "A new location",
+      "locationName": "Name of the location",
+      "locationExists": "{{location}} already exists. The items are stocked there.",
+      "people": "Number of people",
+      "days": "Number of days",
+      "daysHint": "The national guide asks for at least 7 days.",
+      "bottle": "Water bottle size (L)",
+      "alsoFor": "Also for",
+      "care": {
+        "baby": "Babies",
+        "older-adult": "Older adults",
+        "pet": "Pets",
+        "period": "Period products"
+      },
+      "wholeNumber": "Type a whole number of 1 or more.",
+      "positiveNumber": "Type a number above 0.",
+      "nameNeeded": "Type a name for the location.",
+      "next": "Next",
+      "summaryPeople_one": "{{count}} person",
+      "summaryPeople_other": "{{count}} people",
+      "summaryDays_one": "{{count}} day",
+      "summaryDays_other": "{{count}} days",
+      "summaryNew": "Stocked at a new location, {{location}}",
+      "summaryAt": "Stocked at {{location}}",
+      "change": "Change",
+      "stop": "Stop using the pack",
+      "newLocationLine": "A new location, {{location}}, will be created.",
+      "existingStock_one": "{{count}} item the household has will be stocked at {{location}} too.",
+      "existingStock_other": "{{count}} items the household has will be stocked at {{location}} too.",
+      "targetsHeading": "Targets at {{location}}",
+      "targetsHint": "The refill level is the same as the target, so a missing item goes on the shopping list.",
+      "rulePerPerson": "{{amount}} per person × {{people}}",
+      "rulePerPersonPerDay": "{{amount}} per person a day × {{days}} days × {{people}}",
+      "sources": "Source: {{sources}}",
+      "doneStocked_one": "{{count}} item stocked at {{location}}",
+      "doneStocked_other": "{{count}} items stocked at {{location}}",
+      "errorLocationMade": "{{location}} was created, but something went wrong after it. Press Add again to stock the rest there.",
+      "sourcedGroup": "Amounts from the national guides",
+      "ownGroup": "Set your own amount",
+      "ownGroupNote": {
+        "go-bag_one": "The guides give no amount for these items. The target is 1 per person × {{count}} person, and 1 per bag for a tool.",
+        "go-bag_other": "The guides give no amount for these items. The target is 1 per person × {{count}} people, and 1 per bag for a tool.",
+        "home-stockpile_one": "The guides give no amount for these items. The target is 1 per person × {{count}} person, and 1 for the home for a tool.",
+        "home-stockpile_other": "The guides give no amount for these items. The target is 1 per person × {{count}} people, and 1 for the home for a tool."
+      },
+      "itemsRow": "Items in the pack",
+      "itemsPicked_one": "{{count}} of {{total}} items",
+      "itemsPicked_other": "{{count}} of {{total}} items",
+      "catalogOnlySome_one": "{{count}} other new item goes into the catalog only.",
+      "catalogOnlySome_other": "{{count}} other new items go into the catalog only."
+    },
+    "views": {
+      "nutrients": "Nutrients",
+      "packNone": "Not used",
+      "nutrientItems_one": "{{count}} item can get nutrients",
+      "nutrientItems_other": "{{count}} items can get nutrients",
+      "nutrientTags_one": "{{count}} tag matches a nutrient",
+      "nutrientTags_other": "{{count}} tags match a nutrient",
+      "nutrientsNone": "Nothing to add",
+      "nutrientsEmpty": "The template has no nutrients to add to your items, and you have no composition tags to turn into nutrients.",
+      "packInUse": "{{pack}}, {{people}}, {{items}}",
+      "packItems_one": "{{count}} item",
+      "packItems_other": "{{count}} items"
+    }
   },
   "locationSwitcher": {
     "triggerLabel": "Switch location (current: {{name}})",

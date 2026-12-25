@@ -1,6 +1,7 @@
 import { composeStories } from '@storybook/react'
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 import * as stories from './TemplateOverview.stories'
 
 const { NothingSelected, SomeSelected, Loading, WithError, AsAddFromTemplate } =
@@ -47,6 +48,28 @@ describe('TemplateOverview stories smoke tests', () => {
       ).toBeInTheDocument()
       expect(screen.getByText('The stock box goes here')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /preview/i })).toBeEnabled()
+    })
+  })
+
+  describe('AsAddFromTemplate rows', () => {
+    it('user sees one row per view, each with its summary', async () => {
+      const onClick = vi.fn()
+      render(
+        <AsAddFromTemplate
+          moreRows={[
+            {
+              key: 'packs',
+              label: 'Emergency packs',
+              summary: 'Go bag, 2 people',
+              onClick,
+            },
+          ]}
+        />,
+      )
+      const row = screen.getByRole('button', { name: /Emergency packs/ })
+      expect(row).toHaveTextContent('Go bag, 2 people')
+      await userEvent.click(row)
+      expect(onClick).toHaveBeenCalledTimes(1)
     })
   })
 })

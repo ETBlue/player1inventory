@@ -1,0 +1,105 @@
+---
+title: Emergency Packs
+description: 'The go bag and the home stockpile in "Add from template": the pack settings, where the items go, the targets, and the preview lines.'
+---
+
+Settings › Add from template can start from an **emergency pack**: a go bag
+(緊急避難包) or a home stockpile (日常居家儲備). A pack is the list of emergency
+supplies of the national guides, with an amount per person where a guide gives
+one. Design: `docs/global/catalog-templates/2026-12-10-emergency-supplies-addendum.md`,
+sections 4.3 and 4.4 (plan PR T4).
+
+Packs are only in Settings, never in onboarding: a pack makes a location, which a
+new person may not expect (owner answer Q38).
+
+## The steps
+
+| Step | What the person sees |
+|---|---|
+| 1. Start | the **Emergency packs** row of the overview opens the Emergency packs view ([Add from Template](/patterns/add-from-template/)), with two buttons, **Go bag** and **Home stockpile** |
+| 2. Pack settings | where the items go, **Number of people**, for the home stockpile also **Number of days** and **Water bottle size (L)**, then **Also for** (Babies, Older adults, Pets, Period products). Back and Next both return to the Emergency packs view |
+| 3. The pack box | the Emergency packs view shows the **pack box**: the pack name, the people (and days), and where the items go, with **Change** and **Stop using the pack**. The pack's rows are ticked in the item picker; the person can untick any row or pick more. On the overview the row says the pack and the people ("Go bag, 2 people"), and the stock box is gone |
+| 4. Stores | as before |
+| 5. Preview | as before, plus the location line, the items the household has that are stocked there too, and the targets in two groups (below) |
+| 6. Add | the location is created first, then the items, then the stock rows. The summary says how many items are stocked at the location |
+
+## Where the items go
+
+| Pack | Choices | Default |
+|---|---|---|
+| Go bag | always its own location (one bag for each person: run the pack again for the next bag, Q31) | a new location, **Go bag** / **緊急避難包** |
+| Home stockpile | a new location, or the active location, by its name (Q30). The two choices are a group of two buttons ([Forms › A choice of 2 or 3 options](/patterns/forms/#a-choice-of-2-or-3-options)). The active location is offered only when the person may stock there | a new location, **Emergency stockpile** / **防災儲備** |
+
+- The name field is editable. When the typed name is a location the household
+  has, and the person may stock there, a line says "**Go bag** already exists. The
+  items are stocked there." The pack uses it and creates no second location. So
+  running the same pack twice creates nothing twice.
+- Every text names the location. None says "here"
+  ([Copy Guidelines](/voice-tone/copy-guidelines/)).
+- **No sub-location choice yet.** The addendum's third choice, a bag inside a
+  location, comes with the sub-locations feature.
+
+## The pack's rows are picked like items
+
+After the pack settings, the pack box has a row **Items in the pack**, "18 of 20
+items". It opens the pack's rows in the same pick list as the Items view
+(owner decision 2026-12-25):
+
+- Every row starts ticked. A person can untick a row; only ticked rows are stocked.
+  Changing the settings later keeps a row unticked.
+- An item the household already has shows **In the household** and can be ticked,
+  because the pack stocks it at its location.
+- The overview's Emergency packs row says "Go bag, 2 people, 18 items".
+
+## Each pick goes to its own place
+
+A pack does not replace the normal item picks. Items ticked in the Items view are
+added too (owner decision 2026-12-25):
+
+| Picked in | Stocked at |
+|---|---|
+| the pack's rows | the pack location, with the pack targets |
+| the Items view | where it goes without a pack: the active location when the stock box is on, else the catalog only |
+
+The preview names both places, each with its own count: "2 items will be stocked at
+**My Home**", "18 items will be stocked at **Go bag**". The done screen does the same.
+
+A pack row the household has is stocked at the pack location too: water in the go
+bag and water in the kitchen are two stock rows of one item. A row that is there
+already stays as it is (its target does not change), and the preview does not count
+it, also when the pack location is not the active one. Quantities start at 0: the app
+does not know what the household owns.
+
+## The targets
+
+Each pack row gets a target and a refill level at the pack location. The refill
+level is the same as the target, so any missing unit goes on the shopping list.
+
+| Row | Target | In the preview |
+|---|---|---|
+| a guide gives an amount per person | amount × people, rounded UP to whole packages | group **Amounts from the national guides**; its own line "1,200 mL per person × 3" and its sources |
+| a guide gives an amount per person a day (home water: 3 L, Q33) | amount × days × people, rounded UP to whole bottles | same group; "3 L per person a day × 7 days × 4" and its sources |
+| a tool (flashlight, whistle) | 1 per bag; 1 for the home stockpile | group **Set your own amount**: name and target only |
+| any other row (no guide gives an amount, Q34) | 1 package per person | same group: name and target only |
+
+**One note, not one per row** (owner decision 2026-12-25). The group **Set your own
+amount** has ONE note under its name, for example "The guides give no amount for these
+items. The target is 1 per person × 3 people, and 1 per bag for a tool." The rows under
+it show only the name and the target. Each group is a list named by its title, so a
+screen reader reads the group name with the list. No mark (such as *) is needed.
+
+- The target shows in the item's own unit, as on a card: a row counted in mL
+  shows "3,600 mL (6 bottle)".
+- A sourced line also names its sources ("Source: …").
+- The home water bottle size (default 2 L) is the new item's amount per package.
+  An item the household has keeps its own units. When its units cannot take the
+  guide's amount (another measurement unit), it gets the "1 per person" rule.
+- No pack sets a warning before the printed date (owner answers Q35 and Q63): the
+  person sets it on the item.
+
+## What a pack does not do (later ideas)
+
+- The warning marks beside a location name (expiring, not checked, low stock,
+  Q35) come with the sub-locations feature.
+- A "check every 6 months" reminder and "move to another location" (Q39) are their
+  own later designs.
