@@ -6,7 +6,7 @@ import * as stories from './EvidenceIcon.stories'
 const { EveryLevel, Legend } = composeStories(stories)
 
 describe('EvidenceIcon stories', () => {
-  it('user hears each level by name, with a different icon per level', () => {
+  it('user hears each level by name; the owner picked the icons', () => {
     const { container } = render(<EveryLevel />)
     expect(screen.getByText('evidence: systematic review')).toHaveClass(
       'sr-only',
@@ -14,11 +14,18 @@ describe('EvidenceIcon stories', () => {
     expect(
       screen.getByText('evidence: added by the household'),
     ).toBeInTheDocument()
-    const icons = [...container.querySelectorAll('[data-evidence-icon]')]
-    const classes = new Set(icons.map((icon) => icon.getAttribute('class')))
-    expect(icons).toHaveLength(4)
-    // lucide adds the icon name as a class: four levels, four icons
-    expect(classes.size).toBe(4)
+    const iconOf = (level: string) =>
+      container.querySelector(`[data-evidence-icon="${level}"]`)
+    // lucide adds the icon name as a class (owner review of PR #707, round 2)
+    expect(iconOf('authorised')).toHaveClass('lucide-badge-check')
+    expect(iconOf('review')).toHaveClass('lucide-book-open-check')
+    // "Mixed or weak" and "added by the household" share one icon, so the
+    // accessible name is the only difference
+    expect(iconOf('mixed')).toHaveClass('lucide-notepad-text')
+    expect(iconOf('household')).toHaveClass('lucide-notepad-text')
+    expect(screen.getByText('evidence: mixed or weak evidence')).toHaveClass(
+      'sr-only',
+    )
   })
 
   it('user sees what each icon means in the legend', () => {

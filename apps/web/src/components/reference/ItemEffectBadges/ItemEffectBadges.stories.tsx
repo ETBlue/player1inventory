@@ -70,8 +70,8 @@ export const Main: Story = {
 }
 
 // An aged cheese with a household link "histamine raises inflammatory
-// markers": the line, and both badges, the one against the pick in the
-// warning colour
+// markers": both badges, each in the colour of its own direction (green
+// for lowers, red for raises), like the Effects menu
 export const BothWays: Story = {
   args: {
     entry: {

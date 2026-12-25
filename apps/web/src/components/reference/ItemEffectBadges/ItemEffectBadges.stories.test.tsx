@@ -18,42 +18,30 @@ describe('ItemEffectBadges stories', () => {
     expect(
       screen.queryByText('systematic review', { exact: false }),
     ).not.toBeInTheDocument()
-    // A main card has no "both ways" bubble
+    // And no explaining text or info bubble on the card
     expect(
-      screen.queryByRole('button', {
-        name: 'Which nutrients lower it and which raise it',
-      }),
+      screen.queryByRole('button', { name: /Which nutrients/ }),
     ).not.toBeInTheDocument()
   })
 
-  it('user sees both sides of a "both ways" card, in words', async () => {
-    const user = userEvent.setup()
+  it('user sees both badges of an item with links in both directions, each in its menu colour', async () => {
     render(<BothWays />)
-    // When the user opens the card's info bubble
-    await user.click(
-      await screen.findByRole('button', {
-        name: 'Which nutrients lower it and which raise it',
-      }),
-    )
-    // Then the line names each nutrient with its level, strongest first
-    expect(
-      await screen.findByText(
-        'Lowers: Carotenoids (systematic review) and Vitamin C (mixed or weak evidence). Raises: Histamine (added by the household, Own).',
-      ),
-    ).toBeInTheDocument()
-    // And both badges show, each with its direction as a word
-    expect(
-      screen.getByRole('button', {
-        name: 'Inflammatory markers, lowers, evidence: systematic review',
-      }),
-    ).toBeInTheDocument()
-    const against = screen.getByRole('button', {
+    const lowers = await screen.findByRole('button', {
+      name: 'Inflammatory markers, lowers, evidence: systematic review',
+    })
+    const raises = screen.getByRole('button', {
       name: 'Inflammatory markers, raises, evidence: added by the household',
     })
-    // And the badge against the pick has the warning colour
-    expect(against.querySelector('[data-effect-tone="against"]')).toHaveClass(
-      'bg-status-warning-background-inverse',
+    // Lowering inflammatory markers is good for health: the green badge.
+    // Raising them is bad for health: the red badge, also against the pick
+    expect(lowers.querySelector('[data-effect-tone="healthy"]')).toHaveClass(
+      'bg-status-ok-background-inverse',
     )
+    expect(raises.querySelector('[data-effect-tone="unhealthy"]')).toHaveClass(
+      'bg-status-error-background-inverse',
+    )
+    // And no "Lowers: … Raises: …" line
+    expect(screen.queryByText(/^Lowers:/)).not.toBeInTheDocument()
   })
 
   it('user can open a badge to see the nutrients and their sources', async () => {

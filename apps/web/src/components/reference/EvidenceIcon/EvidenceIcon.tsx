@@ -1,25 +1,26 @@
 import {
-  BookCheck,
-  House,
+  BadgeCheck,
+  BookOpenCheck,
   type LucideIcon,
-  Scale,
-  ShieldCheck,
+  NotepadText,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { EVIDENCE_LEVELS, type EvidenceLevel } from '@/types'
 
 /**
- * One icon per evidence level (owner review of PR #707): the effect badge
- * and the count line show the level as an icon, not as text. The legend
- * (`EvidenceLegend`) says what each icon means. Design guide
+ * The icon of each evidence level (owner review of PR #707, round 2): the
+ * effect badge shows the level as an icon, not as text. "Mixed or weak" and
+ * "added by the household" share `NotepadText`, so the accessible name is
+ * the only difference between them. The legend (`EvidenceLegend`, on
+ * Settings › Effects) says what each icon means. Design guide
  * `patterns/nutrients-and-effects.mdx`, *The effect filter*.
  */
 export const EVIDENCE_ICON: Record<EvidenceLevel, LucideIcon> = {
-  authorised: ShieldCheck,
-  review: BookCheck,
-  mixed: Scale,
-  household: House,
+  authorised: BadgeCheck,
+  review: BookOpenCheck,
+  mixed: NotepadText,
+  household: NotepadText,
 }
 
 /**
