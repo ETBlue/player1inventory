@@ -1726,6 +1726,18 @@
       "doneStocked_one": "{{count}} 個品項放在 {{location}}",
       "doneStocked_other": "{{count}} 個品項放在 {{location}}",
       "errorLocationMade": "已建立 {{location}}，但之後的步驟出了問題。請再按一次「加入」，把其餘品項放到那裡。"
+    },
+    "views": {
+      "nutrients": "營養素",
+      "packNone": "未使用",
+      "packInUse_one": "{{pack}}，{{count}} 人",
+      "packInUse_other": "{{pack}}，{{count}} 人",
+      "nutrientItems_one": "{{count}} 個品項可加入營養素",
+      "nutrientItems_other": "{{count}} 個品項可加入營養素",
+      "nutrientTags_one": "{{count}} 個標籤符合營養素",
+      "nutrientTags_other": "{{count}} 個標籤符合營養素",
+      "nutrientsNone": "沒有可加入的項目",
+      "nutrientsEmpty": "模版沒有可以加到你品項的營養素，你也沒有可以轉成營養素的成分標籤。"
     }
   },
   "locationSwitcher": {

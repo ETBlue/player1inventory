@@ -135,6 +135,15 @@ describe('Add from template: item nutrients', () => {
       renderAt('/settings/household/template')
       const user = userEvent.setup()
 
+      // The overview row counts them; the section is in the Nutrients view
+      const row = await screen.findByRole(
+        'button',
+        { name: /^Nutrients/ },
+        APP_LOAD_WAIT,
+      )
+      expect(row).toHaveTextContent('1 item can get nutrients')
+      await user.click(row)
+
       // The section lists Brown Rice only
       const section = await screen.findByRole(
         'region',

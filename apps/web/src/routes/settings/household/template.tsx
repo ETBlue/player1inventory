@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, FlaskConical, Siren } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -27,6 +27,7 @@ import {
   type TemplateAddResult,
   TemplateProgress,
 } from '@/components/template/TemplateProgress'
+import { TemplateSectionView } from '@/components/template/TemplateSectionView'
 import { TemplateStockBox } from '@/components/template/TemplateStockBox'
 import { Button } from '@/components/ui/button'
 import type { EmergencyPack } from '@/data/template/types'
@@ -81,7 +82,9 @@ export const Route = createFileRoute('/settings/household/template')({
 
 type Step =
   | 'overview'
+  | 'packs'
   | 'packSettings'
+  | 'nutrients'
   | 'items'
   | 'vendors'
   | 'preview'
@@ -101,9 +104,14 @@ type Step =
  * Cloud: household `owner` or `manager` (the bulk imports ask `manager`);
  * a `member` sees a read-only note. Local: always.
  *
- * Emergency packs (emergency supplies addendum 4.3; plan PR T4): "Go bag"
- * or "Home stockpile" opens the pack settings; Next ticks the pack's rows,
- * and the overview shows the pack box in the place of the stock box. The
+ * The overview is a short menu (owner decision 2026-12-25): Items, Vendors,
+ * Emergency packs and Nutrients, each a row with a one-line summary that
+ * opens its own view, plus the stock box and Back / Preview.
+ *
+ * Emergency packs (emergency supplies addendum 4.3; plan PR T4): in the
+ * Emergency packs view, "Go bag" or "Home stockpile" opens the pack
+ * settings; Next ticks the pack's rows, and the view shows the pack box.
+ * While a pack is in use the overview has no stock box. The
  * preview and Add stock every picked item at the pack location (a new one,
  * an existing one with the same name, or the active one), with the pack's
  * targets. Sub-locations do not exist yet, so they are not offered.
@@ -274,7 +282,7 @@ export function AddFromTemplatePage() {
           t('addFromTemplate.convert.skipped', { count: done.skipped.length }),
         )
       }
-      setStep('overview')
+      setStep('nutrients')
     } catch {
       setConvertFailed(true)
     } finally {
@@ -348,7 +356,7 @@ export function AddFromTemplatePage() {
     setItemKeys(
       new Set(packItems(template.templateItems, form).map((item) => item.key)),
     )
-    setStep('overview')
+    setStep('packs')
   }
   const stopPack = () => {
     setPackForm(undefined)
@@ -432,6 +440,28 @@ export function AddFromTemplatePage() {
     }
   }
 
+  const matchCount = typeId
+    ? countMatchingTags(typeTags, typeId, matchIndex)
+    : 0
+  /** The one-line summary of the Nutrients row on the overview */
+  const nutrientsSummary = () => {
+    const parts = [
+      ...(canGetNutrients.length > 0
+        ? [
+            t('addFromTemplate.views.nutrientItems', {
+              count: canGetNutrients.length,
+            }),
+          ]
+        : []),
+      ...(matchCount > 0
+        ? [t('addFromTemplate.views.nutrientTags', { count: matchCount })]
+        : []),
+    ]
+    return parts.length > 0
+      ? parts.join(', ')
+      : t('addFromTemplate.views.nutrientsNone')
+  }
+
   let body: React.ReactNode
   if (roleKnown && !canEditCatalog) {
     body = (
@@ -449,9 +479,63 @@ export function AddFromTemplatePage() {
           const found = packLocationTarget(name, packCandidates)
           return found.kind === 'existing' ? found.name : undefined
         }}
-        onBack={() => setStep('overview')}
+        onBack={() => setStep('packs')}
         onNext={applyPack}
       />
+    )
+  } else if (step === 'packs') {
+    body = (
+      <TemplateSectionView
+        title={t('addFromTemplate.pack.heading')}
+        icon={<Siren aria-hidden="true" />}
+        onBack={() => setStep('overview')}
+      >
+        {packForm && packLocation ? (
+          <TemplatePackSummary
+            pack={packForm.pack}
+            people={packForm.people}
+            days={packForm.days}
+            location={{
+              name: packLocation.name,
+              isNew: packLocation.kind === 'new',
+            }}
+            onChange={() => openPack(packForm.pack)}
+            onStop={stopPack}
+          />
+        ) : (
+          <TemplatePackStart onPick={openPack} />
+        )}
+      </TemplateSectionView>
+    )
+  } else if (step === 'nutrients') {
+    body = (
+      <TemplateSectionView
+        title={t('addFromTemplate.views.nutrients')}
+        icon={<FlaskConical aria-hidden="true" />}
+        onBack={() => setStep('overview')}
+      >
+        {/* The first section needs no line above it: the heading is there */}
+        <div className="[&>section:first-child]:mt-0 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0">
+          <TemplateAddNutrients
+            itemNames={canGetNutrients.map(({ item }) => displayName(item))}
+            onAdd={addNutrients}
+            pending={addingNutrients}
+          />
+          <TemplateConvertTags
+            typeOptions={typeOptions}
+            typeId={typeId}
+            onTypeChange={setPickedTypeId}
+            tagCount={typeTags.length}
+            matchCount={matchCount}
+            onReview={openConversion}
+          />
+        </div>
+        {canGetNutrients.length === 0 && typeOptions.length === 0 && (
+          <p className="text-foreground-muted">
+            {t('addFromTemplate.views.nutrientsEmpty')}
+          </p>
+        )}
+      </TemplateSectionView>
     )
   } else if (step === 'items') {
     body = (
@@ -505,7 +589,7 @@ export function AddFromTemplatePage() {
         drafts={drafts}
         onDraftsChange={setDrafts}
         nutrients={nutrientOptions}
-        onBack={() => setStep('overview')}
+        onBack={() => setStep('nutrients')}
         onPreview={() => {
           setConvertFailed(false)
           setStep('convertPreview')
@@ -546,44 +630,33 @@ export function AddFromTemplatePage() {
         onEditVendors={() => setStep('vendors')}
         onBack={goBack}
         onConfirm={openPreview}
+        moreRows={[
+          {
+            key: 'packs',
+            label: t('addFromTemplate.pack.heading'),
+            summary: packForm
+              ? t('addFromTemplate.views.packInUse', {
+                  pack: t(`addFromTemplate.pack.names.${packForm.pack}`),
+                  count: packForm.people,
+                })
+              : t('addFromTemplate.views.packNone'),
+            onClick: () => setStep('packs'),
+          },
+          {
+            key: 'nutrients',
+            label: t('addFromTemplate.views.nutrients'),
+            summary: nutrientsSummary(),
+            onClick: () => setStep('nutrients'),
+          },
+        ]}
       >
-        {packForm && packLocation ? (
-          <TemplatePackSummary
-            pack={packForm.pack}
-            people={packForm.people}
-            days={packForm.days}
-            location={{
-              name: packLocation.name,
-              isNew: packLocation.kind === 'new',
-            }}
-            onChange={() => openPack(packForm.pack)}
-            onStop={stopPack}
+        {packForm ? undefined : (
+          <TemplateStockBox
+            target={stockTarget}
+            checked={stockOn}
+            onCheckedChange={setStockOn}
           />
-        ) : (
-          <>
-            <TemplateStockBox
-              target={stockTarget}
-              checked={stockOn}
-              onCheckedChange={setStockOn}
-            />
-            <TemplatePackStart onPick={openPack} />
-          </>
         )}
-        <TemplateAddNutrients
-          itemNames={canGetNutrients.map(({ item }) => displayName(item))}
-          onAdd={addNutrients}
-          pending={addingNutrients}
-        />
-        <TemplateConvertTags
-          typeOptions={typeOptions}
-          typeId={typeId}
-          onTypeChange={setPickedTypeId}
-          tagCount={typeTags.length}
-          matchCount={
-            typeId ? countMatchingTags(typeTags, typeId, matchIndex) : 0
-          }
-          onReview={openConversion}
-        />
       </TemplateOverview>
     )
   }

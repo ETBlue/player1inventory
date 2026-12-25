@@ -1726,6 +1726,18 @@
       "doneStocked_one": "{{count}} item stocked at {{location}}",
       "doneStocked_other": "{{count}} items stocked at {{location}}",
       "errorLocationMade": "{{location}} was created, but something went wrong after it. Press Add again to stock the rest there."
+    },
+    "views": {
+      "nutrients": "Nutrients",
+      "packNone": "Not used",
+      "packInUse_one": "{{pack}}, {{count}} person",
+      "packInUse_other": "{{pack}}, {{count}} people",
+      "nutrientItems_one": "{{count}} item can get nutrients",
+      "nutrientItems_other": "{{count}} items can get nutrients",
+      "nutrientTags_one": "{{count}} tag matches a nutrient",
+      "nutrientTags_other": "{{count}} tags match a nutrient",
+      "nutrientsNone": "Nothing to add",
+      "nutrientsEmpty": "The template has no nutrients to add to your items, and you have no composition tags to turn into nutrients."
     }
   },
   "locationSwitcher": {

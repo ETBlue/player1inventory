@@ -10,19 +10,13 @@ interface TemplatePackStartProps {
 /**
  * "Add from template": start from an emergency pack (emergency supplies
  * addendum 4.3, step 1; plan PR T4). Picking a pack opens its settings.
- * "Pick items yourself" is the rest of the page, as before. Settings only,
- * not onboarding (Q38).
+ * It sits in the Emergency packs view, which gives the heading (owner
+ * decision 2026-12-25). Settings only, not onboarding (Q38).
  */
 export function TemplatePackStart({ onPick }: TemplatePackStartProps) {
   const { t } = useTranslation()
   return (
-    <section
-      aria-labelledby="template-pack-start"
-      className="mt-4 border-t border-accessory pt-4 space-y-2"
-    >
-      <h2 id="template-pack-start" className="font-medium">
-        {t('addFromTemplate.pack.heading')}
-      </h2>
+    <div className="space-y-2">
       <p className="text-sm text-foreground-muted">
         {t('addFromTemplate.pack.intro')}
       </p>
@@ -46,6 +40,6 @@ export function TemplatePackStart({ onPick }: TemplatePackStartProps) {
           {t('addFromTemplate.pack.names.home-stockpile')}
         </Button>
       </div>
-    </section>
+    </div>
   )
 }

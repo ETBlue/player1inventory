@@ -117,6 +117,13 @@ const itemNutrients = async () => {
     .sort((a, b) => String(a).localeCompare(String(b)))
 }
 
+/** Opens the Nutrients view from the overview menu */
+async function openNutrientsView(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    await screen.findByRole('button', { name: /^Nutrients/ }, APP_LOAD_WAIT),
+  )
+}
+
 async function openConversion(user: ReturnType<typeof userEvent.setup>) {
   const section = await screen.findByRole(
     'region',
@@ -148,6 +155,16 @@ describe('Add from template: the tag conversion', () => {
       const { otherE } = await seed()
       renderAt('/settings/household/template')
       const user = userEvent.setup()
+
+      // The overview row counts the matching tags; the section is in its view
+      expect(
+        await screen.findByRole(
+          'button',
+          { name: /^Nutrients/ },
+          APP_LOAD_WAIT,
+        ),
+      ).toHaveTextContent('2 tags match a nutrient')
+      await openNutrientsView(user)
 
       // The section finds the Composition type and two matching tags
       const section = await screen.findByRole(
@@ -224,6 +241,7 @@ describe('Add from template: the tag conversion', () => {
       const user = userEvent.setup()
 
       // When the user opens the preview with a "Keep my name" row
+      await openNutrientsView(user)
       await openConversion(user)
       await pick(user, 'Names for Tocopherols (Vitamin E)', 'Keep my name')
       await user.click(screen.getByRole('button', { name: /Preview/ }))
@@ -238,7 +256,7 @@ describe('Add from template: the tag conversion', () => {
       expect(await db.itemNutrients.count()).toBe(0)
       expect(await db.referenceOverrides.count()).toBe(0)
 
-      // When the user goes Back twice, to the overview
+      // When the user goes Back twice, to the Nutrients view
       await user.click(screen.getByRole('button', { name: 'Back' }))
       await screen.findByRole('heading', { name: 'Composition tags' })
       await user.click(screen.getByRole('button', { name: 'Back' }))

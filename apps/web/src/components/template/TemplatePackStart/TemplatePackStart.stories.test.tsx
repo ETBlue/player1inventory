@@ -11,7 +11,7 @@ describe('TemplatePackStart stories', () => {
     const onPick = Default.args.onPick
     render(<Default />)
     expect(
-      screen.getByRole('heading', { name: 'Emergency packs' }),
+      screen.getByText(/emergency supplies from the national guides/),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Go bag' }))
     await userEvent.click(

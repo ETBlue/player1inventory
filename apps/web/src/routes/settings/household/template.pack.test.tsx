@@ -61,10 +61,18 @@ describe('Add from template page: emergency packs', () => {
       renderAt('/settings/household/template')
       const user = userEvent.setup()
 
-      // When the user starts from the go bag, for 2 people
-      await user.click(
-        await screen.findByRole('button', { name: 'Go bag' }, APP_LOAD_WAIT),
+      // The overview is a menu: the packs are in their own view
+      const packsRow = await screen.findByRole(
+        'button',
+        { name: /^Emergency packs/ },
+        APP_LOAD_WAIT,
       )
+      expect(packsRow).toHaveTextContent('Not used')
+      expect(screen.queryByRole('button', { name: 'Go bag' })).toBeNull()
+
+      // When the user opens Emergency packs and starts from the go bag, for 2
+      await user.click(packsRow)
+      await user.click(await screen.findByRole('button', { name: 'Go bag' }))
       expect(await screen.findByLabelText('Name of the location')).toHaveValue(
         'Go bag',
       )
@@ -73,11 +81,17 @@ describe('Add from template page: emergency packs', () => {
       await user.type(people, '2')
       await user.click(screen.getByRole('button', { name: 'Next' }))
 
-      // Then the overview shows the pack box in the place of the stock box
+      // Then the Emergency packs view shows the pack box
       const summary = await screen.findByRole('region', { name: 'Go bag' })
       expect(
         within(summary).getByText('Stocked at a new location, Go bag'),
       ).toBeInTheDocument()
+
+      // Back on the overview, the row names the pack, and there is no stock box
+      await user.click(screen.getByRole('button', { name: 'Back' }))
+      expect(
+        await screen.findByRole('button', { name: /^Emergency packs/ }),
+      ).toHaveTextContent('Go bag, 2 people')
       expect(
         screen.queryByRole('checkbox', { name: /Also stock them at/ }),
       ).toBeNull()
@@ -131,9 +145,12 @@ describe('Add from template page: emergency packs', () => {
       await user.click(
         await screen.findByRole(
           'button',
-          { name: 'Home stockpile' },
+          { name: /^Emergency packs/ },
           APP_LOAD_WAIT,
         ),
+      )
+      await user.click(
+        await screen.findByRole('button', { name: 'Home stockpile' }),
       )
       await user.click(await screen.findByRole('button', { name: 'My Home' }))
       await user.click(screen.getByRole('button', { name: 'Next' }))
@@ -143,6 +160,7 @@ describe('Add from template page: emergency packs', () => {
       expect(
         within(summary).getByText('Stocked at My Home'),
       ).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Back' }))
       await user.click(screen.getByRole('button', { name: /preview/i }))
       expect(await screen.findByText(/Targets at My Home/)).toBeInTheDocument()
       expect(screen.queryByTestId('preview-new-location')).toBeNull()

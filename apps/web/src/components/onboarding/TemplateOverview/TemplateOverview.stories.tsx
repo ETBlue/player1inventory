@@ -58,5 +58,19 @@ export const AsAddFromTemplate: Story = {
     title: 'Add from template',
     confirmLabel: 'Preview',
     children: <p>The stock box goes here</p>,
+    moreRows: [
+      {
+        key: 'packs',
+        label: 'Emergency packs',
+        summary: 'Go bag, 2 people',
+        onClick: () => {},
+      },
+      {
+        key: 'nutrients',
+        label: 'Nutrients',
+        summary: '3 items can get nutrients',
+        onClick: () => {},
+      },
+    ],
   },
 }
