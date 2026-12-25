@@ -176,7 +176,8 @@ describe('runTemplatePlanCloud', () => {
       items: [{ id: 'my-flashlight', names: { en: 'Flashlight' } }],
     }
     const plan = planTemplateAdd(template, withFlashlight, {
-      itemKeys: ['drinking-water-small', 'flashlight'],
+      itemKeys: [],
+      packItemKeys: ['drinking-water-small', 'flashlight'],
       vendorKeys: [],
       newLocationName: ' Go bag ',
       pack: { pack: 'go-bag', people: 3, days: 7, care: [], bottleLitres: 2 },
@@ -221,7 +222,8 @@ describe('runTemplatePlanCloud', () => {
 
   it('keeps the new location when a later import fails, and says so through the callback', async () => {
     const plan = planTemplateAdd(template, household, {
-      itemKeys: ['flashlight'],
+      itemKeys: [],
+      packItemKeys: ['flashlight'],
       vendorKeys: [],
       newLocationName: 'Go bag',
       pack: { pack: 'go-bag', people: 1, days: 7, care: [], bottleLitres: 2 },

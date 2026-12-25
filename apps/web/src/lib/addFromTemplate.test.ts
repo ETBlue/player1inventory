@@ -23,6 +23,7 @@ import { defined } from '@/test/narrow'
 import { DEFAULT_LOCATION_ID, TagColor } from '@/types'
 import {
   type HouseholdCatalog,
+  NEW_LOCATION_ID,
   planTemplateAdd,
   runTemplatePlanLocal,
   SHOPPING_STORE_KINDS,
@@ -601,11 +602,12 @@ describe('runTemplatePlanLocal with an emergency pack', () => {
     await db.locations.where('id').notEqual(DEFAULT_LOCATION_ID).delete()
   })
 
-  async function runPack(stockAt: string | undefined, name?: string) {
+  async function runPack(packAt: string | undefined, name?: string) {
     const plan = planTemplateAdd(template, await householdNow(), {
-      itemKeys: ['drinking-water-small', 'flashlight'],
+      itemKeys: [],
+      packItemKeys: ['drinking-water-small', 'flashlight'],
       vendorKeys: [],
-      stockAt,
+      packAt,
       ...(name !== undefined ? { newLocationName: name } : {}),
       pack: goBag,
       language: 'en',
@@ -709,9 +711,10 @@ describe('planTemplateAdd with an emergency pack', () => {
       template,
       empty,
       {
-        itemKeys: ['drinking-water-large'],
+        itemKeys: [],
+        packItemKeys: ['drinking-water-large'],
         vendorKeys: [],
-        stockAt: 'pantry',
+        packAt: 'pantry',
         pack: homePack,
         language: 'en',
       },
@@ -734,9 +737,10 @@ describe('planTemplateAdd with an emergency pack', () => {
       template,
       household,
       {
-        itemKeys: ['flashlight', 'whistle'],
+        itemKeys: [],
+        packItemKeys: ['flashlight', 'whistle'],
         vendorKeys: [],
-        stockAt: 'pantry',
+        packAt: 'pantry',
         pack: homePack,
         alreadyStocked: new Set(['my-flashlight']),
         language: 'en',
@@ -746,5 +750,138 @@ describe('planTemplateAdd with an emergency pack', () => {
     expect(plan.items).toEqual([])
     expect(plan.stocks.map((stock) => stock.itemId)).toEqual(['my-whistle'])
     expect(must(plan.stocks[0]).existingItem).toBe(true)
+  })
+})
+
+// Owner review round 3 (2026-12-25): a pack's rows are picked like items,
+// and the normal picks are not replaced by a pack
+describe('planTemplateAdd with pack picks and normal picks', () => {
+  const goBag: PackSettings = {
+    pack: 'go-bag',
+    people: 2,
+    days: 7,
+    care: [],
+    bottleLitres: 2,
+  }
+
+  it('does not stock a pack row the user unticked', () => {
+    const plan = planTemplateAdd(
+      template,
+      empty,
+      {
+        itemKeys: [],
+        // The whistle is a go bag row, but it is not ticked
+        packItemKeys: ['drinking-water-small', 'flashlight'],
+        vendorKeys: [],
+        newLocationName: 'Go bag',
+        pack: goBag,
+        language: 'en',
+      },
+      counter(),
+    )
+    expect(plan.items.map((item) => item.key).sort()).toEqual([
+      'drinking-water-small',
+      'flashlight',
+    ])
+    expect(plan.stocks.map((stock) => stock.key).sort()).toEqual([
+      'drinking-water-small',
+      'flashlight',
+    ])
+    expect(
+      plan.stocks.every((stock) => stock.locationId === NEW_LOCATION_ID),
+    ).toBe(true)
+  })
+
+  it('stocks a normal pick at the active location and a pack row at the pack location', () => {
+    const plan = planTemplateAdd(
+      template,
+      empty,
+      {
+        itemKeys: ['rice'],
+        packItemKeys: ['drinking-water-small'],
+        vendorKeys: [],
+        stockAt: 'pantry',
+        newLocationName: 'Go bag',
+        pack: goBag,
+        language: 'en',
+      },
+      counter(),
+    )
+    const where = Object.fromEntries(
+      plan.stocks.map((stock) => [stock.key, stock.locationId]),
+    )
+    expect(where).toEqual({
+      rice: 'pantry',
+      'drinking-water-small': NEW_LOCATION_ID,
+    })
+    // The normal pick has one package, no pack target
+    const rice = must(plan.stocks.find((stock) => stock.key === 'rice'))
+    expect(rice.inPack).toBe(false)
+    expect(rice.packTarget).toBeUndefined()
+  })
+
+  it('writes one row when a normal pick and a pack row are the same item at the same place', () => {
+    const plan = planTemplateAdd(
+      template,
+      empty,
+      {
+        itemKeys: ['flashlight'],
+        packItemKeys: ['flashlight'],
+        vendorKeys: [],
+        stockAt: 'pantry',
+        packAt: 'pantry',
+        pack: { ...goBag, pack: 'home-stockpile' },
+        language: 'en',
+      },
+      counter(),
+    )
+    expect(plan.items).toHaveLength(1)
+    expect(plan.stocks).toHaveLength(1)
+    expect(must(plan.stocks[0]).inPack).toBe(true)
+  })
+})
+
+describe('runTemplatePlanLocal with pack picks and normal picks', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.locations.where('id').notEqual(DEFAULT_LOCATION_ID).delete()
+  })
+
+  it('user can add a normal pick and a go bag: each is stocked at its own place', async () => {
+    // Given the user picked rice in Items (stock box on, at My Home), and
+    // the go bag with only its water ticked
+    const plan = planTemplateAdd(template, await householdNow(), {
+      itemKeys: ['rice'],
+      packItemKeys: ['drinking-water-small'],
+      vendorKeys: [],
+      stockAt: DEFAULT_LOCATION_ID,
+      newLocationName: 'Go bag',
+      pack: {
+        pack: 'go-bag',
+        people: 1,
+        days: 7,
+        care: [],
+        bottleLitres: 2,
+      },
+      language: 'en',
+    })
+
+    // When the plan runs
+    await runTemplatePlanLocal(plan, DEFAULT_LOCATION_ID)
+
+    // Then rice is stocked at My Home only, and the water at the go bag only
+    const bag = must((await getLocations()).find((l) => l.name === 'Go bag'))
+    const items = await getAllItems()
+    const rice = must(items.find((item) => item.name === 'Rice'))
+    const water = must(
+      items.find((item) => item.name === 'Bottled Water (Small)'),
+    )
+    const placesOf = async (itemId: string) =>
+      (await db.itemStocks.where('itemId').equals(itemId).toArray()).map(
+        (row) => row.locationId,
+      )
+    expect(await placesOf(rice.id)).toEqual([DEFAULT_LOCATION_ID])
+    expect(await placesOf(water.id)).toEqual([bag.id])
   })
 })
