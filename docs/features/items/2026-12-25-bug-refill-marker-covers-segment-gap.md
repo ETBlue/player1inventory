@@ -22,15 +22,17 @@ The owner asked for the tick to go behind the bar.
 - The tick is now rendered BEFORE the bar. The bar sits in a `relative` wrapper
   (`data-testid="progress-track"`). A positioned element with no z-index paints over
   an earlier positioned sibling, so the bar covers the tick.
-- The tick keeps its old width: an 8px pill with a border (`w-2`). It is now 16px
-  tall (`h-4`, `-top-1`, was 12px), so 4px shows above and below the 8px bar.
-  The first version of this fix made it a 2px line. In the review of #717 the owner
-  chose the old width with the taller height.
-- Known effect: the empty part of a segment is transparent (no background), so the
-  8px tick shows through the first 2px of an empty segment next to the gap. An opaque
-  segment background is not possible: the bar sits on several backgrounds (the card
-  colours by stock status, dialogs, the Stock tab). The PR shows the options to the
-  owner.
+- The tick is now a 4px pill with a border (`w-1`, was 8px), 16px tall (`h-4`,
+  `-top-1`, was 12px), so 4px shows above and below the 8px bar. The first version of
+  this fix made it a 2px line. In the review of #717 the owner tried the old 8px width,
+  then chose half of it with the taller height.
+- Why 4px: the empty part of a segment is transparent (no background). The 8px tick
+  (tried in the review) showed through the first 2px of an empty segment next to the
+  gap. The 4px tick, centred on the 2px gap, reaches only 1px into each segment, which
+  is the segment's own 1px border. The border paints over it, so nothing shows
+  through (checked in the screenshots). An opaque segment background is not possible:
+  the bar sits on several backgrounds (the card colours by stock status, dialogs, the
+  Stock tab).
 - Colour: `bg-foreground-muted`, the same token as before. Checked in light and dark.
 - The screen reader text (`Refill when below N`) and the bar's role and value did not
   change.

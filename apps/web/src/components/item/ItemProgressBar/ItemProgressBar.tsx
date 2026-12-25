@@ -92,12 +92,12 @@ function RefillMarker({
       aria-hidden="true"
       className={cn(
         // The tick is drawn BEHIND the track (see `ItemProgressBar`), so the
-        // gap between two segments stays visible. It is an 8px pill with a
+        // gap between two segments stays visible. It is a 4px pill with a
         // border, 16px tall on the 8px bar, so 4px shows above and below the
-        // bar (owner review of #717). The empty part of a segment is
-        // see-through, so the tick shows through the first 2px of an empty
-        // segment next to it.
-        'pointer-events-none absolute -top-1 h-4 w-2 rounded-full bg-foreground-muted border border-accessory-default',
+        // bar (owner review of #717). Centred on the 2px gap, it reaches 1px
+        // into each segment, which is the segment's border. The border
+        // paints over it, so nothing shows through an empty segment.
+        'pointer-events-none absolute -top-1 h-4 w-1 rounded-full bg-foreground-muted border border-accessory-default',
         // At either end, keep the tick inside the bar instead of centring
         // it on the edge.
         atEnd
