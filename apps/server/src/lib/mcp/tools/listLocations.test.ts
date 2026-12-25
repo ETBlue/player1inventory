@@ -32,6 +32,8 @@ describe('list_locations', () => {
           description: null,
           role: 'organizer',
           lastVisitedAt: '2026-12-01T00:00:00.000Z',
+          parentId: null,
+          path: 'loc_old name',
         },
         {
           id: 'loc_new',
@@ -39,9 +41,30 @@ describe('list_locations', () => {
           description: null,
           role: 'viewer',
           lastVisitedAt: '2026-12-05T00:00:00.000Z',
+          parentId: null,
+          path: 'loc_new name',
         },
       ],
     })
+  })
+
+  it('user sees the parent and the path of a sub-location (sub-locations plan PR S1)', () => {
+    // Given House › Go bag › Power, and a second top location Car
+    const rows = [
+      loc('house', 'organizer', null),
+      { ...loc('bag', 'organizer', null), parentId: 'house' },
+      { ...loc('power', 'organizer', null), parentId: 'bag' },
+      loc('car', 'viewer', null),
+    ]
+    // When the answer is shaped
+    const answer = shapeLocations(HOUSEHOLD, rows)
+    // Then each location names its parent and its path from the top
+    expect(answer.locations.map((l) => [l.id, l.parentId, l.path])).toEqual([
+      ['house', null, 'house name'],
+      ['bag', 'house', 'house name › bag name'],
+      ['power', 'bag', 'house name › bag name › power name'],
+      ['car', null, 'car name'],
+    ])
   })
 
   it('user sees the description of the household and of each location (notes plan PR 4)', () => {
