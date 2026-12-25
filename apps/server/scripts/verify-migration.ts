@@ -3354,12 +3354,17 @@ async function assertLocationPreferences(): Promise<void> {
   )
 
   // ── 3. The table, its columns, types and nullability ──
+  // The whole "last" group is deployed before this block, so it reads the
+  // final table: 20261227000000_add_location_tree added the two nullable
+  // "includeSub…" columns.
   const expected: Record<string, { type: string; nullable: 'YES' | 'NO' }> = {
     userId: { type: 'text', nullable: 'NO' },
     locationId: { type: 'text', nullable: 'NO' },
     customOrder: { type: 'integer', nullable: 'YES' },
     lastVisitedAt: { type: 'timestamp without time zone', nullable: 'YES' },
     updatedAt: { type: 'timestamp without time zone', nullable: 'NO' },
+    includeSubLocations: { type: 'boolean', nullable: 'YES' },
+    includeSubLocationWarnings: { type: 'boolean', nullable: 'YES' },
   }
   const columns = await columnNamesOf('LocationPreference')
   assert(
@@ -3428,10 +3433,12 @@ async function assertLocationPreferences(): Promise<void> {
     INSERT INTO "Household" ("id","name","createdAt","updatedAt")
     VALUES ('lp-house','Preferences',NOW(),NOW())
   `
+  // "topLocationId" is NOT NULL since 20261227000000_add_location_tree. A
+  // top location names itself as its top.
   await prisma.$executeRaw`
-    INSERT INTO "Location" ("id","name","order","householdId","createdAt","updatedAt") VALUES
-      ('lp-loc-1','One',0,'lp-house',NOW(),NOW()),
-      ('lp-loc-2','Two',1,'lp-house',NOW(),NOW())
+    INSERT INTO "Location" ("id","name","order","householdId","topLocationId","createdAt","updatedAt") VALUES
+      ('lp-loc-1','One',0,'lp-house','lp-loc-1',NOW(),NOW()),
+      ('lp-loc-2','Two',1,'lp-house','lp-loc-2',NOW(),NOW())
   `
   await prisma.$executeRaw`
     INSERT INTO "User" ("id","displayName","createdAt","updatedAt") VALUES
@@ -5022,9 +5029,11 @@ async function assertLocationNotes(): Promise<void> {
   await prisma.$executeRaw`
     INSERT INTO "Household" ("id","name","createdAt","updatedAt") VALUES ('ln-house','Notes',NOW(),NOW())
   `
+  // "topLocationId" is NOT NULL since 20261227000000_add_location_tree. A
+  // top location names itself as its top.
   await prisma.$executeRaw`
-    INSERT INTO "Location" ("id","name","order","householdId","createdAt","updatedAt")
-    VALUES ('ln-loc','Notes Home',0,'ln-house',NOW(),NOW())
+    INSERT INTO "Location" ("id","name","order","householdId","topLocationId","createdAt","updatedAt")
+    VALUES ('ln-loc','Notes Home',0,'ln-house','ln-loc',NOW(),NOW())
   `
   await prisma.$executeRaw`
     INSERT INTO "Vendor" ("id","name","householdId") VALUES ('ln-vendor','Notes Mart','ln-house')
@@ -5293,7 +5302,7 @@ async function assertNameSuggestions(): Promise<void> {
   assert(valuesOf('NameSuggestionState') === 'pending,rejected', `"NameSuggestionState" is pending, rejected (read: ${valuesOf('NameSuggestionState') || 'no type'})`)
 
   // ── 2. NAMES_FILLED is an activity action, and a row can use it ──
-  // (The exact list of 23 is checked in assertHouseholdActivity.)
+  // (The exact list, ACTIVITY_ACTIONS, is checked in assertHouseholdActivity.)
   let castError: string | null = null
   try {
     await prisma.$queryRaw`SELECT 'NAMES_FILLED'::"ActivityAction"`
