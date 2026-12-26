@@ -408,6 +408,24 @@ export interface Location {
   // fallback location", it uses the FIRST location (the server returns them
   // by `order`). So code must test `isDefault === true`, never just read it.
   isDefault?: boolean
+  // Sub-locations (design 2026-12-25, 2.1 and 2.2). The parent location, or
+  // absent (cloud: null) for a top location. Only the tree writers set it:
+  // the Dexie tree operations (`createLocation`, `moveLocation`,
+  // `deleteLocation`, the import) and the server's `lib/locationTree.ts`.
+  // A parent that is not in the list reads as a top location
+  // (`buildLocationTree`).
+  parentId?: string | null
+  // CLOUD ONLY: the top of this row's tree (`id` on a top location). Local
+  // mode does not store it: it has no role checks (design 2.2).
+  topLocationId?: string
+  // The three warning switches and the "Not checked" days (design 4.7).
+  // Optional: a row stored before them has none, and a missing switch is
+  // off (180 days). Sub-locations plan PR W3 builds the UI; the fields travel
+  // in backups since PR W1a.
+  warnExpiring?: boolean
+  warnNotChecked?: boolean
+  notCheckedDays?: number
+  warnLowStock?: boolean
   createdAt: Date
   updatedAt: Date
 }
