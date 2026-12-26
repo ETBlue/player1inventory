@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
@@ -14,6 +14,7 @@ import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
+import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useLocationSort } from '@/hooks/useLocationSort'
@@ -51,7 +52,10 @@ export function LocationSettingsPage() {
   // dragged only with Custom: a drag in a list sorted by name would save an
   // order the person cannot see.
   const { sort, options, setSort, sorted } = useLocationSort()
-  const locations = sorted(unsorted)
+  // Sorted once per list, so the tree rows (`LocationList`) build once.
+  const locations = useMemo(() => sorted(unsorted), [sorted, unsorted])
+  // The branch with the active location is open (sub-locations design 4.2).
+  const { activeLocationId } = useActiveLocation()
   const createLocation = useCreateLocation()
   const deleteLocation = useDeleteLocation()
   const reorderLocations = useReorderLocations()
@@ -194,6 +198,7 @@ export function LocationSettingsPage() {
             // 2026-12-07 (owner request), so the rows have no Rename button.
             // `canOpenLocationPage` is `true` for every row in local mode.
             canOpen={(location) => canOpenLocationPage(location.id)}
+            activeId={activeLocationId}
             deleteNote={(locationId) => (
               <NotesDeletedToo target={{ kind: 'location', id: locationId }} />
             )}

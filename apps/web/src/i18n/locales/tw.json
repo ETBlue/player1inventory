@@ -1751,6 +1751,11 @@
       "packItems_other": "{{count}} 個品項"
     }
   },
+  "locationTree": {
+    "toggle": "{{name}} 的子據點",
+    "folded": "子據點已收合",
+    "opened": "子據點已展開"
+  },
   "locationSwitcher": {
     "triggerLabel": "切換據點（目前：{{name}}）",
     "manage": "管理據點",

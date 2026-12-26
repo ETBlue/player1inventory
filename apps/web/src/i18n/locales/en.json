@@ -1751,6 +1751,11 @@
       "packItems_other": "{{count}} items"
     }
   },
+  "locationTree": {
+    "toggle": "Sub-locations of {{name}}",
+    "folded": "sub-locations hidden",
+    "opened": "sub-locations shown"
+  },
   "locationSwitcher": {
     "triggerLabel": "Switch location (current: {{name}})",
     "manage": "Manage locations",

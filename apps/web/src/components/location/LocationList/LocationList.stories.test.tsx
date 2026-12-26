@@ -16,6 +16,8 @@ const {
   MultipleLocations,
   NoOrganizer,
   SortedByName,
+  SubLocations,
+  SubLocationsActiveDeep,
   WithDescriptions,
 } = composeStories(stories)
 
@@ -228,5 +230,30 @@ describe('LocationList card height', () => {
       screen.getByText('Second floor, room 204. The fridge is shared.'),
     ).toHaveClass('truncate')
     expect(document.querySelectorAll('[data-description-line]')).toHaveLength(1)
+  })
+})
+
+describe('LocationList sub-locations (sub-locations PR W1a)', () => {
+  it('user sees sub-locations folded and can open a branch', async () => {
+    const user = userEvent.setup()
+    render(<SubLocations />)
+    expect(screen.getByText('House')).toBeInTheDocument()
+    expect(screen.queryByText('Go bag')).toBeNull()
+
+    const fold = screen.getByRole('button', { name: 'Sub-locations of House' })
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    await user.click(fold)
+
+    expect(screen.getByText('Go bag')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Sub-locations of House' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByText('Power')).toBeNull()
+  })
+
+  it('user sees the branch of the active location open', () => {
+    render(<SubLocationsActiveDeep />)
+    expect(screen.getByText('Power')).toBeInTheDocument()
+    expect(screen.queryByText('Trunk box')).toBeNull()
   })
 })

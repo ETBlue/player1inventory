@@ -10,7 +10,6 @@ import {
   useSensors,
 } from '@dnd-kit/core'
 import {
-  arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
@@ -18,13 +17,16 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Link } from '@tanstack/react-router'
-import { GripVertical, Lock, MapPin, Trash2 } from 'lucide-react'
+import { ChevronRight, GripVertical, Lock, MapPin, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { Card, CardTitle } from '@/components/ui/card'
 import type { LocationRole } from '@/generated/graphql'
+import { useLocationTreeRows } from '@/hooks/useLocationTreeRows'
+import { hasSubLocations, reorderAmongSiblings } from '@/lib/locationTreeRows'
+import { cn } from '@/lib/utils'
 import type { Location } from '@/types'
 
 /**
@@ -71,7 +73,17 @@ interface LocationListProps {
    * mounts only while the confirm is open. Default: nothing.
    */
   deleteNote?: (locationId: string) => ReactNode
+  /**
+   * The location whose branch is open by default (the active location).
+   * Sub-locations (sub-locations plan PR W1a; design 4.6): the rows are a
+   * tree, folded by default, with the fold states shared with the
+   * switchers (`useLocationTreeRows`). Default: none.
+   */
+  activeId?: string | null
 }
+
+/** The indent of one tree level in the list, in px. */
+const LOCATION_LIST_INDENT = 24
 
 // ----- Sortable / static location row -----
 
@@ -85,6 +97,13 @@ interface LocationRowProps {
   onDelete: () => void
   /** The end of the delete confirm text (`LocationListProps.deleteNote`) */
   deleteNote: ReactNode
+  /** The row's level in the tree (0 = a top location) */
+  depth: number
+  /**
+   * The fold button: `undefined` in a list with no sub-location (no fold
+   * column), `null` for a row with nothing inside it (a spacer).
+   */
+  fold: { open: boolean; onToggle: () => void } | null | undefined
 }
 
 function LocationRow({
@@ -96,6 +115,8 @@ function LocationRow({
   canOpen,
   onDelete,
   deleteNote,
+  depth,
+  fold,
 }: LocationRowProps) {
   const { t } = useTranslation()
   const canDrag = canReorder && !isDefault
@@ -116,7 +137,13 @@ function LocationRow({
   }
 
   return (
-    <li ref={setNodeRef} style={style}>
+    <li
+      ref={setNodeRef}
+      style={{
+        ...style,
+        ...(depth > 0 ? { paddingLeft: depth * LOCATION_LIST_INDENT } : {}),
+      }}
+    >
       <Card className="grid grid-cols-[auto_1fr_auto] items-center gap-4 py-1">
         {/* Drag handle — locked for the default location, absent when the
             list may not be dragged (a sort other than Custom) */}
@@ -143,6 +170,26 @@ function LocationRow({
             after the map pin. */}
         <div className="min-w-0">
           <CardTitle className="flex items-center gap-2 truncate">
+            {fold === null && (
+              <span aria-hidden="true" className="size-6 shrink-0" />
+            )}
+            {fold && (
+              <button
+                type="button"
+                aria-expanded={fold.open}
+                aria-label={t('locationTree.toggle', { name: location.name })}
+                className="-mx-1 flex size-6 shrink-0 items-center justify-center rounded-sm text-foreground-muted hover:bg-background-base hover:text-foreground"
+                onClick={fold.onToggle}
+              >
+                <ChevronRight
+                  aria-hidden="true"
+                  className={cn(
+                    'h-4 w-4 transition-transform',
+                    fold.open && 'rotate-90',
+                  )}
+                />
+              </button>
+            )}
             <MapPin className="h-4 w-4 shrink-0 text-foreground-muted" />
             {/* The name only is the link, never the whole row: the drag
               handle keeps its own listeners, so a click on the link never
@@ -241,9 +288,12 @@ export function LocationList({
   showRoles = false,
   canOpen = () => false,
   deleteNote = () => null,
+  activeId: activeLocationId = null,
 }: LocationListProps) {
   const { t } = useTranslation()
   const [activeId, setActiveId] = useState<string | null>(null)
+  const isTree = hasSubLocations(locations)
+  const { visible, toggle } = useLocationTreeRows(locations, activeLocationId)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -264,12 +314,16 @@ export function LocationList({
     setActiveId(null)
     if (!over || active.id === over.id) return
 
-    const oldIndex = locations.findIndex((l) => l.id === active.id)
-    const newIndex = locations.findIndex((l) => l.id === over.id)
-    if (oldIndex === -1 || newIndex === -1) return
-
-    const reordered = arrayMove(locations, oldIndex, newIndex)
-    onReorder(reordered.map((l) => l.id))
+    // A drag reorders among the rows of one parent only; a drop on a row
+    // of another parent is ignored (design 4.6: moving INTO another
+    // location is never a drag). The answer is the full list, parents
+    // before children, as `reorderLocations` asks.
+    const orderedIds = reorderAmongSiblings(
+      locations,
+      String(active.id),
+      String(over.id),
+    )
+    if (orderedIds) onReorder(orderedIds)
   }
 
   const handleDragCancel = () => setActiveId(null)
@@ -287,7 +341,7 @@ export function LocationList({
       onDragCancel={handleDragCancel}
     >
       <SortableContext
-        items={locations.map((l) => l.id)}
+        items={visible.map((view) => view.row.id)}
         strategy={verticalListSortingStrategy}
       >
         <p className="sr-only" id="location-dnd-instructions">
@@ -298,9 +352,17 @@ export function LocationList({
             attribute here (`noRedundantRoles`), and lint-staged's
             `--unsafe` fix would delete it at commit time. */}
         <ul className="flex flex-col gap-px">
-          {locations.map((location) => (
+          {visible.map(({ row: location, depth, childCount, open }) => (
             <LocationRow
               key={location.id}
+              depth={depth}
+              fold={
+                !isTree
+                  ? undefined
+                  : childCount > 0
+                    ? { open, onToggle: () => toggle(location.id) }
+                    : null
+              }
               location={location}
               // Only a LOCAL row can be the default. Cloud rows carry no
               // `isDefault` (task 3.12): every cloud row can be dragged and

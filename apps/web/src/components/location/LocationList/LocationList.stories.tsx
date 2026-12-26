@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import { type ReactNode, useState } from 'react'
+import { LOCATION_FOLDS_KEY } from '@/hooks/useLocationTreeRows'
 import { WithRouterContext } from '@/test/routerContext'
 import { DEFAULT_LOCATION_ID, type Location } from '@/types'
 import { LocationList } from './LocationList'
@@ -241,4 +243,59 @@ export const WithDescriptions: Story = {
       beachHouse,
     ],
   },
+}
+
+// Sub-locations (sub-locations plan PR W1a; design 4.6): House › Go bag ›
+// Power, and Car › Trunk box. Each story starts with the default folds.
+const treeRow = (
+  id: string,
+  name: string,
+  order: number,
+  parentId?: string,
+): Location => ({
+  id,
+  name,
+  order,
+  isDefault: false,
+  ...(parentId ? { parentId } : {}),
+  createdAt: now,
+  updatedAt: now,
+})
+
+const TREE: Location[] = [
+  defaultLocation,
+  treeRow('house', 'House', 1),
+  treeRow('bag', 'Go bag', 2, 'house'),
+  treeRow('power', 'Power', 3, 'bag'),
+  treeRow('car', 'Car', 4),
+  treeRow('trunk', 'Trunk box', 5, 'car'),
+]
+
+function FreshFolds({ children }: { children: ReactNode }) {
+  useState(() => localStorage.removeItem(LOCATION_FOLDS_KEY))
+  return <>{children}</>
+}
+
+/** Sub-locations, folded by default: only the top locations show. */
+export const SubLocations: Story = {
+  decorators: [
+    (Story) => (
+      <FreshFolds>
+        <Story />
+      </FreshFolds>
+    ),
+  ],
+  args: { locations: TREE },
+}
+
+/** The active location is 2 levels deep: its branch is open. */
+export const SubLocationsActiveDeep: Story = {
+  decorators: [
+    (Story) => (
+      <FreshFolds>
+        <Story />
+      </FreshFolds>
+    ),
+  ],
+  args: { locations: TREE, activeId: 'power' },
 }
