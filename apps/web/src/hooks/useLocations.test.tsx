@@ -944,9 +944,7 @@ describe('cloud locations have no default location', () => {
   // `routes/settings/household/locations/index.cloud.test.tsx`.
   function CloudLocationSettings() {
     const { data = [] } = useLocations()
-    return (
-      <LocationList locations={data} onReorder={() => {}} onDelete={() => {}} />
-    )
+    return <LocationList locations={data} onReorder={() => {}} />
   }
 
   beforeEach(async () => {

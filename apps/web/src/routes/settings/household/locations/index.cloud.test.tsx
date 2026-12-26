@@ -209,8 +209,6 @@ function serverRefusal(code: string, message: string) {
   })
 }
 
-const _generalMessage = (name: string) =>
-  `Could not delete ${name}. Please try again.`
 const OFFLINE_MESSAGE = 'You are offline. Changes cannot be saved right now.'
 const REORDER_MESSAGE =
   'The location list changed. Reloading it now. Try again.'
