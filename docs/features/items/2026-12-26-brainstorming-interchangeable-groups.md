@@ -52,8 +52,10 @@ status of the interchangable groups?"
   while a web PR is tested. The group web PRs come after the sub-locations and vendor
   categories web PRs.
 
-## New question
+## Third round: Q15 (owner answer 2026-12-26)
 
-- **Q15** (from Q8 B): a recipe group line needs more than the chosen member has. A: take the
-  rest from the next member (recommended) / B: only the chosen member, down to 0 / C: ask for
-  a second member. Waiting for the owner.
+| # | Question | Options | Recommended | Owner answer | Reason |
+|---|---|---|---|---|---|
+| Q15 | a recipe group line needs more than the chosen member has | A take the rest from the next member / B only the chosen member, down to 0 / C ask for a second member | A | **B** | owner choice: the cook uses only the member the line names; the line shows the gap, and the person may pick another member before Done |
+
+No question is open.

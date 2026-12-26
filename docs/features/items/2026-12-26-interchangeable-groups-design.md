@@ -1,7 +1,7 @@
 # Interchangeable groups: design
 
-Status: **in review** (written 2026-12-26). The owner answered Q1 to Q14 on 2026-12-26
-(section 11). One new question, Q15, came from the answer to Q8.
+Status: **in review** (written 2026-12-26). The owner answered Q1 to Q15 on 2026-12-26
+(section 11). **No question is open.**
 
 Brainstorming log: [`2026-12-26-brainstorming-interchangeable-groups.md`](2026-12-26-brainstorming-interchangeable-groups.md).
 
@@ -412,8 +412,11 @@ per serving" instead of one vegetable. Item lines stay as they are, and a recipe
 - **Units:** the group amount needed (servings × amount) is divided by the member's "counts
   as" and rounded UP to the member's consume step (`consumeAmount`; 1 when it is not set).
   Example: 1 份 ÷ 4 份 per 顆 = 0.25 顆; 大白菜's step is 0.5, so 0.5 顆.
-- **Not enough of the chosen member:** see Q15 (recommended: take the rest from the next
-  member in the same order, and show both: "大白菜 0.5 顆 + 高麗菜 0.25 顆").
+- **Not enough of the chosen member (Q15 B):** the app takes only the chosen member, down
+  to 0. It never takes the rest from another member. Example: the recipe needs 4 份 of 葉菜;
+  the app picks 大白菜 (expires first), but House has only 0.5 顆 = 2 份. Done uses 0.5 顆 of
+  大白菜 and nothing else. Before Done the line shows "大白菜 0.5 顆 (2 of 4 份)", so the
+  person sees the gap and may pick another member in the menu.
 - The line is "available" when any member is stocked at the location; otherwise it is dimmed
   like an unavailable item (design guide *tokens/colors.mdx*, *Dimmed cards*).
 - The recipe card counts ("A / T at {location}", empty, low stock) count a group line by the
@@ -649,13 +652,4 @@ The questions, the options and the reasons are in the
 | Q12 | two editors | the same race guard as other entities: the notes `baseUpdatedAt` guard, reason `ITEM_GROUP_CHANGED`, plus per-entry member writes (3.6) |
 | Q13 | MCP | A: `groupNeeds` only (6.2) |
 | Q14 | when | the safer B: the server PRs right after sub-locations W1b and before W2; the web PRs after the sub-locations and vendor categories web PRs (7) |
-
-**Q15 (new, from Q8 B). A recipe group line needs more than the chosen member has.**
-Example: the recipe needs 4 份 of 葉菜; the app picks 大白菜 (expires first), but House has
-only 0.5 顆 = 2 份.
-- A: take the rest from the next member in the pick order, and show both on the line
-  ("大白菜 0.5 顆 + 高麗菜 0.5 顆"); the person may change it before Done
-- B: take only the chosen member, down to 0; the rest is not consumed
-- C: ask the person to pick a second member before Done
-- **Recommend A.** The stock stays right with no extra step, and the person still sees and can
-  change what is used.
+| Q15 | a recipe group line needs more than the chosen member has | **B: only the chosen member, down to 0**; the line shows the gap (4.5) |
