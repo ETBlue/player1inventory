@@ -1373,7 +1373,9 @@
           "shoppingCarts": "購物車",
           "cartItems": "購物車內的商品"
         }
-      }
+      },
+      "locationTreeTooDeepCloud": "匯入已停止：{{name}} 有 {{depth}} 層，超過家庭允許的層數。請到「設定 › 據點」調高「據點內的層數」，再重試。",
+      "locationCycleCloud": "匯入已停止：備份裡的據點互相包含，形成循環。"
     },
     "nutrients": {
       "label": "成分",

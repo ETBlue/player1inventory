@@ -1176,7 +1176,41 @@ export type ImportErrorKind =
   | 'role'
   | 'forbidden'
   | 'forbiddenAfterClear'
+  | 'treeTooDeep'
+  | 'treeCycle'
   | 'other'
+
+/**
+ * The server's refusal of a backup's location tree (sub-locations design
+ * 5.2, owner answer N12), or `null` for any other error. `LOCATION_TREE_TOO_DEEP`
+ * carries the name of the deep tree's top location and its levels in
+ * `extensions.locationName` and `extensions.depth` (`planImportedTree` in
+ * `apps/server/src/lib/locationTree.ts`). Reads `extensions.reason`, never
+ * the message text. Sub-locations plan PR W1b: before it, a cloud import
+ * with a bad tree showed the general import error.
+ */
+export function importTreeRefusal(
+  err: unknown,
+):
+  | { reason: 'LOCATION_CYCLE' }
+  | { reason: 'LOCATION_TREE_TOO_DEEP'; locationName: string; depth: number }
+  | null {
+  if (!CombinedGraphQLErrors.is(err)) return null
+  for (const e of err.errors) {
+    const reason = e.extensions?.reason
+    if (reason === 'LOCATION_CYCLE') return { reason }
+    if (reason === 'LOCATION_TREE_TOO_DEEP') {
+      const name = e.extensions?.locationName
+      const depth = e.extensions?.depth
+      return {
+        reason,
+        locationName: typeof name === 'string' ? name : '',
+        depth: typeof depth === 'number' ? depth : 0,
+      }
+    }
+  }
+  return null
+}
 
 export function importErrorKind(
   err: unknown,
@@ -1187,6 +1221,10 @@ export function importErrorKind(
   }
   if (isForbiddenImportError(err)) {
     return strategy === 'clear' ? 'forbiddenAfterClear' : 'forbidden'
+  }
+  const tree = importTreeRefusal(err)
+  if (tree) {
+    return tree.reason === 'LOCATION_CYCLE' ? 'treeCycle' : 'treeTooDeep'
   }
   return 'other'
 }

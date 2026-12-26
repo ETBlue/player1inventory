@@ -1373,7 +1373,9 @@
           "shoppingCarts": "Shopping Carts",
           "cartItems": "Cart Items"
         }
-      }
+      },
+      "locationTreeTooDeepCloud": "The import stopped: {{name}} is {{depth}} levels deep, more than the household allows. Raise “Levels inside a location” in Settings › Locations, then retry.",
+      "locationCycleCloud": "The import stopped: the backup has locations inside each other in a loop."
     },
     "nutrients": {
       "label": "Nutrients",

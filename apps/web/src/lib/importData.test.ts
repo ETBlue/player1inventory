@@ -21,6 +21,7 @@ import {
   importCloudData,
   importErrorKind,
   importLocalData,
+  importTreeRefusal,
   isForbiddenImportError,
   needsImportLocation,
   partitionPayload,
@@ -6812,6 +6813,33 @@ describe('importErrorKind (households H4 decision T17)', () => {
     expect(importErrorKind(forbidden(), 'skip')).toBe('forbidden')
     expect(importErrorKind(forbidden(), 'clear')).toBe('forbiddenAfterClear')
     expect(importErrorKind(new Error('Failed to fetch'), 'skip')).toBe('other')
+  })
+
+  it('tells a refused location tree apart (sub-locations PR W1b)', () => {
+    const refusal = (extensions: Record<string, unknown>) =>
+      new CombinedGraphQLErrors({
+        errors: [
+          {
+            message: 'x',
+            extensions: { code: 'BAD_USER_INPUT', ...extensions },
+          },
+        ],
+      })
+    const deep = refusal({
+      reason: 'LOCATION_TREE_TOO_DEEP',
+      locationName: 'House',
+      depth: 3,
+    })
+    expect(importErrorKind(deep, 'skip')).toBe('treeTooDeep')
+    expect(importTreeRefusal(deep)).toEqual({
+      reason: 'LOCATION_TREE_TOO_DEEP',
+      locationName: 'House',
+      depth: 3,
+    })
+    expect(importErrorKind(refusal({ reason: 'LOCATION_CYCLE' }), 'skip')).toBe(
+      'treeCycle',
+    )
+    expect(importTreeRefusal(new Error('Failed to fetch'))).toBeNull()
   })
 })
 
