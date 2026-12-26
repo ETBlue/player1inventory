@@ -78,13 +78,13 @@ export function MoveLocationPicker({
           <DialogTitle>
             {t('settings.locations.move.pickerTitle', { name: locationName })}
           </DialogTitle>
+        </DialogHeader>
+        <DialogMain className="space-y-3">
           <DialogDescription>
             {t('settings.locations.move.pickerDescription', {
               name: locationName,
             })}
           </DialogDescription>
-        </DialogHeader>
-        <DialogMain>
           <ul className="space-y-px">
             {targets.map((target, index) => {
               const reason = reasonOf(target)

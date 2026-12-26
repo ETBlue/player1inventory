@@ -154,6 +154,8 @@ export function MoveLocationConfirm({
                     target: targetName,
                   })}
             </DialogTitle>
+          </DialogHeader>
+          <DialogMain className="space-y-4">
             <DialogDescription>
               {promotion
                 ? t('settings.locations.move.confirmDescriptionTop', {
@@ -164,8 +166,6 @@ export function MoveLocationConfirm({
                     top: topName,
                   })}
             </DialogDescription>
-          </DialogHeader>
-          <DialogMain className="space-y-4">
             {changed && (
               <p
                 role="alert"
