@@ -46,11 +46,15 @@ import { buildItemUpdateData, toExpirationMode, toGraphQL } from './item.resolve
 export const MAX_BULK_CONVERSIONS = 1000
 /** At most this many recipe lists in one call (check 2). */
 export const MAX_BULK_RECIPES = 200
+/** At most this many ids in each tag or vendor list (check 2, issue #715). */
+export const MAX_BULK_LINK_IDS = 100
 
 /** `extensions.reason` of each refusal this file adds. */
 export const NOTHING_TO_CHANGE = 'NOTHING_TO_CHANGE'
 export const NOT_STOCKED_HERE = 'NOT_STOCKED_HERE'
 export const UNITS_DIFFER = 'UNITS_DIFFER'
+/** One tag or vendor id in both the `add…` and the `remove…` list (issue #715). */
+export const ADD_AND_REMOVE = 'ADD_AND_REMOVE'
 
 function badInput(message: string, extensions: Record<string, unknown> = {}): GraphQLError {
   return new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT', ...extensions } })
@@ -100,10 +104,37 @@ export function writesAmounts(stock: Stock | null | undefined): boolean {
   return stock?.packedQuantity != null || stock?.unpackedQuantity != null
 }
 
+/**
+ * The tag and vendor links to add and remove (issue #715), each list without
+ * repeats. Empty lists: no change.
+ */
+export type BulkLinkChanges = {
+  addTagIds: string[]
+  removeTagIds: string[]
+  addVendorIds: string[]
+  removeVendorIds: string[]
+}
+
+/** The four link lists of the input, each without repeats; absent or null is `[]`. */
+export function linkChangesOf(input: BulkUpdateItemsInput): BulkLinkChanges {
+  const unique = (ids: readonly string[] | null | undefined) => [...new Set(ids ?? [])]
+  return {
+    addTagIds: unique(input.addTagIds),
+    removeTagIds: unique(input.removeTagIds),
+    addVendorIds: unique(input.addVendorIds),
+    removeVendorIds: unique(input.removeVendorIds),
+  }
+}
+
+function hasLinkChanges(links: BulkLinkChanges): boolean {
+  return Object.values(links).some((ids) => ids.length > 0)
+}
+
 /** What the checks found, for the write. */
 export type CheckedBulkUpdate = {
   householdId: string
   itemIds: string[]
+  links: BulkLinkChanges
   /** `locationId` when `stock` writes something there, else `null`. */
   stockLocationId: string | null
   /**
@@ -126,6 +157,7 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   const conversions = input.stockConversions ?? []
   const recipeUpdates = input.recipeUpdates ?? []
   const itemIds = [...input.itemIds]
+  const links = linkChangesOf(input)
 
   // ── 1. The role (owner answer O4) ──
   //
@@ -133,9 +165,16 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   // fields (`stock`) needs only `member`, which finds the household the
   // items must be in. Location rights are check 5. A settings key sent as
   // `null` still counts as a catalog field here: the caller asked for one.
+  // Tags and vendors are catalog data too (issue #715). A tag or vendor list
+  // counts only when it names an id: an empty list asks for nothing, so a
+  // web that always sends `[]` does not lock out a household `member`.
   const settingsGiven = settings != null && Object.values(settings).some((v) => v !== undefined)
   const catalogFields =
-    settingsGiven || perItem.length > 0 || conversions.length > 0 || recipeUpdates.length > 0
+    settingsGiven ||
+    perItem.length > 0 ||
+    conversions.length > 0 ||
+    recipeUpdates.length > 0 ||
+    hasLinkChanges(links)
   const householdId = await requireCatalogRole(ctx, catalogFields ? 'manager' : 'member')
 
   // ── 2. The limits ──
@@ -151,6 +190,21 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   if (recipeUpdates.length > MAX_BULK_RECIPES) {
     throw badInput(`At most ${MAX_BULK_RECIPES} recipe updates.`, { reason: BULK_LIMIT })
   }
+  if (Object.values(links).some((ids) => ids.length > MAX_BULK_LINK_IDS)) {
+    throw badInput(`At most ${MAX_BULK_LINK_IDS} ids in each tag or vendor list.`, { reason: BULK_LIMIT })
+  }
+
+  // ── 2b. A tag or vendor is added OR removed, never both (issue #715) ──
+  for (const [add, remove] of [
+    [links.addTagIds, links.removeTagIds],
+    [links.addVendorIds, links.removeVendorIds],
+  ] as const) {
+    const removed = new Set(remove)
+    const both = add.filter((id) => removed.has(id))
+    if (both.length > 0) {
+      throw badInput(`Added and removed in one call: ${both.join(', ')}`, { reason: ADD_AND_REMOVE, ids: both })
+    }
+  }
 
   // ── 3. Something to write ──
   const settingsWrites = settingsKeysThatWrite(settings)
@@ -159,7 +213,8 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
     settingsWrites.length === 0 &&
     stockWrites.length === 0 &&
     conversions.length === 0 &&
-    recipeUpdates.length === 0
+    recipeUpdates.length === 0 &&
+    !hasLinkChanges(links)
   ) {
     throw badInput('Nothing to change.', { reason: NOTHING_TO_CHANGE })
   }
@@ -169,6 +224,17 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   // Another household's id: FORBIDDEN. An id no row holds: BAD_USER_INPUT.
   const recipeItemIds = recipeUpdates.flatMap((update) => update.items.map((i) => i.itemId))
   await requireCatalogIds(ctx, householdId, 'item', [...new Set([...itemIds, ...recipeItemIds])])
+
+  // ── 4b. Every tag and vendor is the household's (issue #715) ──
+  //
+  // An id to ADD must name a row of this household: it is attached. An id to
+  // REMOVE that no row holds is allowed (another tab may have just deleted
+  // the tag; removing it again is no harm). Another household's id is
+  // FORBIDDEN in both lists.
+  await requireCatalogIds(ctx, householdId, 'tag', links.addTagIds)
+  await requireCatalogIds(ctx, householdId, 'tag', links.removeTagIds, { missing: 'allow' })
+  await requireCatalogIds(ctx, householdId, 'vendor', links.addVendorIds)
+  await requireCatalogIds(ctx, householdId, 'vendor', links.removeVendorIds, { missing: 'allow' })
 
   // ── 5. The location of `stock` ──
   //
@@ -408,6 +474,7 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   return {
     householdId,
     itemIds,
+    links,
     stockLocationId: stockWrites.length > 0 ? locationId : null,
     stockItemIds: stockWrites.length > 0 ? itemIds.filter((id) => !mergedIntoConversion.has(id)) : [],
     conversionsByItem,
@@ -439,13 +506,50 @@ function settingsData(settings: Settings | null): Prisma.ItemUpdateManyMutationI
   ) as Prisma.ItemUpdateManyMutationInput
 }
 
+/**
+ * Write the tag and vendor link changes for every picked item (issue #715).
+ * Removes first, then adds; check 2b makes the two lists disjoint, so the
+ * order changes nothing but is fixed. True when any row was added or removed.
+ */
+async function writeLinkChanges(
+  tx: Prisma.TransactionClient,
+  itemIds: string[],
+  links: BulkLinkChanges,
+): Promise<boolean> {
+  let changed = 0
+  if (links.removeTagIds.length > 0) {
+    changed += (await tx.itemTag.deleteMany({ where: { itemId: { in: itemIds }, tagId: { in: links.removeTagIds } } }))
+      .count
+  }
+  if (links.addTagIds.length > 0) {
+    changed += (
+      await tx.itemTag.createMany({
+        data: itemIds.flatMap((itemId) => links.addTagIds.map((tagId) => ({ itemId, tagId }))),
+        skipDuplicates: true,
+      })
+    ).count
+  }
+  if (links.removeVendorIds.length > 0) {
+    changed += (
+      await tx.itemVendor.deleteMany({ where: { itemId: { in: itemIds }, vendorId: { in: links.removeVendorIds } } })
+    ).count
+  }
+  if (links.addVendorIds.length > 0) {
+    changed += (
+      await tx.itemVendor.createMany({
+        data: itemIds.flatMap((itemId) => links.addVendorIds.map((vendorId) => ({ itemId, vendorId }))),
+        skipDuplicates: true,
+      })
+    ).count
+  }
+  return changed > 0
+}
+
 export const itemBulkResolvers: Resolvers = {
   Mutation: {
     bulkUpdateItems: async (_, { input }, ctx) => {
-      const { householdId, itemIds, stockLocationId, stockItemIds, conversionsByItem } = await checkBulkUpdate(
-        ctx,
-        input,
-      )
+      const { householdId, itemIds, links, stockLocationId, stockItemIds, conversionsByItem } =
+        await checkBulkUpdate(ctx, input)
       const settings = input.settings ?? null
       const itemData = settingsData(settings)
       const stockData = input.stock ? toStockData(input.stock) : {}
@@ -460,13 +564,20 @@ export const itemBulkResolvers: Resolvers = {
       // that are the same for every item are ONE query each, so the time
       // does not grow with the item count. 20 s, not Prisma's 5 s default:
       // 200 items with conversions on Neon (about 52 ms per query) need it.
-      const logged = await prisma.$transaction(
+      const { logged, linksChanged } = await prisma.$transaction(
         async (tx: Prisma.TransactionClient) => {
           // The settings, on every picked item. `householdId` in the `where`
           // is a second guard: check 4 already refused another household's id.
           if (Object.keys(itemData).length > 0) {
             await tx.item.updateMany({ where: { id: { in: itemIds }, householdId }, data: itemData })
           }
+
+          // The tag and vendor links (issue #715). At most four queries,
+          // however many items: one `deleteMany` and one `createMany` per
+          // table. `skipDuplicates` keeps a link an item already has (the
+          // primary key is the pair). The counts say whether anything
+          // really changed, for the `CATALOG` event below.
+          const linksChanged = await writeLinkChanges(tx, itemIds, links)
 
           // What differs per item when Consumable turns off (quick edit Q3):
           // a measurement item moves to packages, with its own consume amount.
@@ -557,7 +668,7 @@ export const itemBulkResolvers: Resolvers = {
           if (settings?.consumable === false) {
             await tx.recipeItem.deleteMany({ where: { itemId: { in: itemIds } } })
           }
-          return logged
+          return { logged, linksChanged }
         },
         { timeout: 20_000 },
       )
@@ -565,14 +676,18 @@ export const itemBulkResolvers: Resolvers = {
       // ── LIVE EVENTS (design section 6, *Live events*) ──
       //
       // After the commit, never inside the callback: a transaction that
-      // throws must reach no other tab. `CATALOG` when item rows or recipe
-      // lists changed. `STOCK` in ONE call, at the `stock` location and at
+      // throws must reach no other tab. `CATALOG` when item rows, recipe
+      // lists or tag and vendor links changed (a tag list that changed no
+      // link, for example a tag every item had already, publishes nothing). `STOCK` in ONE call, at the `stock` location and at
       // every conversion location (`publishChange` removes duplicates and
       // sets `Location.dataUpdatedAt`). `LOG` in the same call, only when an
       // amount write wrote a log row (bulk edit polish). Amounts never come
       // with conversions (check 9), so then the only location is `stock`'s.
       const catalogChanged =
-        Object.keys(itemData).length > 0 || (input.perItem ?? []).length > 0 || recipeUpdates.length > 0
+        Object.keys(itemData).length > 0 ||
+        (input.perItem ?? []).length > 0 ||
+        recipeUpdates.length > 0 ||
+        linksChanged
       if (catalogChanged) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       const stockLocations = [
         ...(stockWritten && stockLocationId != null ? [stockLocationId] : []),

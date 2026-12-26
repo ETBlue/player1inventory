@@ -170,6 +170,17 @@ function byText(a: string, b: string): number {
  *
  * It checks no role of the caller. `locationPeople` does that first.
  */
+/**
+ * The `user` filter of a counted person (decision H18, households H6 task
+ * K.2, decision T61): still a member of `householdId`, and the account is not
+ * deleted. `peopleOfLocation` and `peopleOfTop` share it, so the people the
+ * move dialog shows and the people `moveLocation` compares cannot differ
+ * (docs/features/locations/2026-12-26-bug-move-counts-deleted-accounts.md).
+ */
+function countedPersonWhere(householdId: string) {
+  return { deletedAt: null, householdMemberships: { some: { householdId } } }
+}
+
 async function peopleOfLocation(ctx: Context, locationId: string, householdId: string) {
   const callerId = requireAuth(ctx)
   const rows = await prisma.locationMember.findMany({
@@ -179,7 +190,7 @@ async function peopleOfLocation(ctx: Context, locationId: string, householdId: s
     // design 4.6): a sub-location's people are its top location's people.
     where: {
       location: { treeLocations: { some: { id: locationId } } },
-      user: { deletedAt: null, householdMemberships: { some: { householdId } } },
+      user: countedPersonWhere(householdId),
     },
     select: { userId: true, role: true },
   })
@@ -256,7 +267,7 @@ async function roleOfPerson(
 /**
  * The people who hold a counted role on the TOP location `topId`, with their
  * roles (decision H18: the row's own person is still a member of
- * `householdId`). `moveLocation` compares the people before and after a move
+ * `householdId`, and the account is not deleted). `moveLocation` compares the people before and after a move
  * (sub-locations design 2.4). Read through `tx`, after the household lock.
  * It checks no role of the caller.
  */
@@ -266,7 +277,9 @@ async function peopleOfTop(
   householdId: string,
 ): Promise<Map<string, LocationRole>> {
   const rows = await tx.locationMember.findMany({
-    where: { locationId: topId, user: { householdMemberships: { some: { householdId } } } },
+    // The same people `locationPeople` lists: a deleted account with a role
+    // row left does not count, or every move would see it as "changed".
+    where: { locationId: topId, user: countedPersonWhere(householdId) },
     select: { userId: true, role: true },
   })
   return new Map(rows.map((row) => [row.userId, row.role]))

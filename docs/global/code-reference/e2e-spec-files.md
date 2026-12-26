@@ -485,6 +485,7 @@ request. Every item is stocked at Home AND Office with different numbers. 5 test
 | 3 | MANAGER, a viewer at Office, sends conversions at Home and Office: `FORBIDDEN`, and nothing changed (owner answer O5) |
 | 4 | 200 items (seeded by `bulkUpsertItems` in 4 batches of 50) get one settings key in one call. The time of the call is the `bulkUpdateItems ms` annotation |
 | 5 | `updateItem` and `bulkUpdateItems` with `estimatedDueDays: null` clear the stored value (the bug fix of 2026-12-05) |
+| 7 (2026-12-26, issue #715) | one call adds a tag and a vendor and removes a tag on 2 of 3 items. A link an item had already stays once (`createMany` with `skipDuplicates`), the unpicked item keeps its links. MEMBER: `FORBIDDEN`; one tag in `addTagIds` and `removeTagIds`: `ADD_AND_REMOVE`; nothing changed. Test 6 is described in the file header |
 
 Measured 2026-12-05: `cloud` 5 passed in 4.9 s; `cloud-neon` 5 passed in 2.1 to 2.2 min.
 On Neon test 4 took 85 to 86 s, most of it the 200-item import; the `bulkUpdateItems` call
@@ -495,6 +496,7 @@ Proved by mutation, each in `cloud`, restored from a copy:
 | Mutation | Red test, failure |
 |---|---|
 | check 1 always asks `member` (`itemBulk.resolver.ts`) | 2: `Received promise resolved instead of rejected` |
+| `skipDuplicates` removed from the `itemTag.createMany` of the link write (2026-12-26) | 7: `Unique constraint failed on the fields: (\`itemId\`,\`tagId\`)` |
 | the `stock` `updateMany` without `locationId` | 2: Office target, Expected 5, Received 4 |
 | `updateItem` treats `estimatedDueDays: null` as "not changed" (`item.resolver.ts`) | 5: `toBeNull`, Received 7 |
 
