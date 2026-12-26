@@ -139,6 +139,7 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
           name: 'Home',
           role: 'manager',
           hasOwner: true,
+          maxLocationDepth: 4,
           pendingTransfer: null,
         },
       },

@@ -155,6 +155,12 @@ function locationRow(id: string, order: number) {
     hasOrganizer: Object.values(roles).includes('organizer'),
     dataUpdatedAt: null,
     lastVisitedAt: null,
+    parentId: null,
+    topLocationId: id,
+    warnExpiring: false,
+    warnNotChecked: false,
+    notCheckedDays: 180,
+    warnLowStock: false,
   }
 }
 
@@ -176,6 +182,7 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
             name: 'The Lin home',
             role: myHouseholdRole(),
             hasOwner: true,
+            maxLocationDepth: 4,
             pendingTransfer: null,
           },
         },

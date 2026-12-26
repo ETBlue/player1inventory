@@ -26,6 +26,7 @@ import {
   ReorderLocationsDocument,
   UpdateLocationDocument,
 } from '@/generated/graphql'
+import { cloudLocationTreeFields } from '@/test/cloudFixtures'
 import { DEFAULT_LOCATION_ID } from '@/types'
 import { useCloudLocationKnown } from './useCloudLocationKnown'
 import * as dataModeHooks from './useDataMode'
@@ -75,6 +76,7 @@ const cloudLocation = (id: string, name: string, order: number) => ({
   // And the two dates the sorts read (households H7b task M.4).
   dataUpdatedAt: null,
   lastVisitedAt: null,
+  ...cloudLocationTreeFields(id),
 })
 
 // Named rather than read back out of the array. `noUncheckedIndexedAccess` is
@@ -400,6 +402,7 @@ const settingsRow = (
   hasOrganizer,
   dataUpdatedAt: null,
   lastVisitedAt: null,
+  ...cloudLocationTreeFields(id),
 })
 const SETTINGS_ROWS = [
   settingsRow(CLOUD_FIRST_ID, 'Cloud Warehouse', 0, 'organizer'),
@@ -765,6 +768,7 @@ describe('the settings list is fetched again after a write', () => {
             name: 'Home',
             role: 'owner' as const,
             hasOwner: true,
+            maxLocationDepth: 4,
             pendingTransfer: null,
           },
         },
@@ -782,6 +786,7 @@ describe('the settings list is fetched again after a write', () => {
             name: 'Home',
             role: 'member' as const,
             hasOwner: true,
+            maxLocationDepth: 4,
             pendingTransfer: null,
           },
         },

@@ -11,6 +11,7 @@ query GetHousehold {
     description
     role
     hasOwner
+    maxLocationDepth
     pendingTransfer {
       ...OwnershipOfferFields
     }
@@ -28,6 +29,17 @@ mutation RenameHousehold($name: String!, $description: String) {
 
 # The join page (households H5b, task G.7). Any signed-in person, also one in
 # no household. For INVALID every field except `status` is null.
+# The household depth setting (sub-locations design 2.3, Q43): levels
+# allowed under a top location, 1 to 8. Owner or manager. Refused with
+# `LOCATION_TREE_TOO_DEEP` (and `extensions.locationName`, `depth`) below the
+# deepest tree.
+mutation SetMaxLocationDepth($depth: Int!) {
+  setMaxLocationDepth(depth: $depth) {
+    id
+    maxLocationDepth
+  }
+}
+
 query InvitePreview($token: String!) {
   invitePreview(token: $token) {
     status

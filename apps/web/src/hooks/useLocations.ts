@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import {
   createLocation,
   deleteLocation,
   getLocations,
+  moveLocation,
   reorderLocations,
   updateLocation,
 } from '@/db/operations'
@@ -16,18 +18,65 @@ import {
   useDeleteLocationMutation as useDeleteLocationMutationGql,
   useGetHouseholdLocationsQuery,
   useGetLocationsQuery,
+  useMoveLocationMutation as useMoveLocationMutationGql,
   useReorderLocationsMutation as useReorderLocationsMutationGql,
+  useSetMaxLocationDepthMutation as useSetMaxLocationDepthMutationGql,
   useUpdateLocationMutation as useUpdateLocationMutationGql,
 } from '@/generated/graphql'
 import { descriptionVar } from '@/lib/descriptionInput'
 import { deserializeLocation } from '@/lib/deserialization'
 import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
+import {
+  readLocalLocationDepth,
+  writeLocalLocationDepth,
+} from '@/lib/locationDepth'
 import { expectLocationLoss } from '@/lib/seenLocations'
-import type { Location } from '@/types'
+import {
+  buildLocationTree,
+  deepestTree,
+  type Location,
+  type LocationTreeNode,
+  locationPath,
+} from '@/types'
 import { useDataMode } from './useDataMode'
+import { useHousehold } from './useHousehold'
 import { useServerAnswered } from './useServerAnswered'
 
+/**
+ * The tree of a location list (sub-locations plan task W1a.4). `tree` is
+ * `buildLocationTree` of the rows, in list order; `pathOf(id)` is the path
+ * "House › Go bag › Power" (design 4.1), or `''` for an id not in the list.
+ * A row whose parent is not in the list (cloud: a parent the caller has no
+ * role on) is a top row of `tree`, and its path starts with its own name.
+ */
+export interface LocationTreeView<Row extends Location = Location> {
+  tree: LocationTreeNode<Row>[]
+  pathOf: (id: string) => string
+}
+
+function useTreeView<Row extends Location>(
+  rows: Row[] | undefined,
+): LocationTreeView<Row> {
+  return useMemo(() => {
+    const list = rows ?? []
+    return {
+      tree: buildLocationTree(list),
+      pathOf: (id: string) =>
+        list.some((row) => row.id === id) ? locationPath(list, id) : '',
+    }
+  }, [rows])
+}
+
+/**
+ * The location switcher's list, with its tree (`tree`, `pathOf`). See
+ * `useLocationRows` for the rows.
+ */
 export function useLocations() {
+  const result = useLocationRows()
+  return { ...result, ...useTreeView(result.data) }
+}
+
+function useLocationRows() {
   const { mode } = useDataMode()
   const isCloud = mode === 'cloud'
 
@@ -69,6 +118,17 @@ export function useLocations() {
   // list as "seen" only when this is `true`. The rule: `useServerAnswered`.
   const serverAnswered = useServerAnswered(cloud, isCloud)
 
+  // One array per answer, so `useTreeView` builds the tree once per answer,
+  // not on every render.
+  const cloudRows = useMemo(
+    () =>
+      cloud.data?.locations.map((l, index) => ({
+        ...deserializeLocation(l as Record<string, unknown>),
+        order: index,
+      })),
+    [cloud.data],
+  )
+
   if (isCloud) {
     return {
       // `order` is the row's place in THIS list, not the cached field. Since
@@ -80,10 +140,7 @@ export function useLocations() {
       // an import even carries the stored SHARED order. Each of these writes
       // `order` over the other in the cache. The array itself keeps the
       // order the server sent, so the index is always right for this list.
-      data: cloud.data?.locations.map((l, index) => ({
-        ...deserializeLocation(l as Record<string, unknown>),
-        order: index,
-      })),
+      data: cloudRows,
       // `&& !cloud.data` — with `cache-and-network` Apollo keeps
       // `loading: true` over cached data. Reporting that as loading puts a
       // spinner in front of a list the user can already read. See `useItems`.
@@ -137,19 +194,29 @@ export function useHouseholdLocations(): {
   data: SettingsLocation[] | undefined
   isLoading: boolean
   isError: boolean
+} & LocationTreeView<SettingsLocation> {
+  const result = useHouseholdLocationRows()
+  return { ...result, ...useTreeView(result.data) }
+}
+
+function useHouseholdLocationRows(): {
+  data: SettingsLocation[] | undefined
+  isLoading: boolean
+  isError: boolean
 } {
   const { mode } = useDataMode()
   const isCloud = mode === 'cloud'
-  const local = useLocations()
+  const local = useLocationRows()
 
   const cloud = useGetHouseholdLocationsQuery({
     skip: !isCloud,
     fetchPolicy: 'cache-and-network',
   })
 
-  if (isCloud) {
-    return {
-      data: cloud.data?.householdLocations.map((l, index) => ({
+  // One array per answer (see `useLocationRows`).
+  const cloudRows = useMemo(
+    () =>
+      cloud.data?.householdLocations.map((l, index) => ({
         // The query selects no `createdAt` / `updatedAt`; the list does not
         // show them.
         ...deserializeLocation(l as Record<string, unknown>),
@@ -159,17 +226,28 @@ export function useHouseholdLocations(): {
         myRole: l.myRole ?? null,
         hasOrganizer: l.hasOrganizer,
       })),
+    [cloud.data],
+  )
+  const localRows = useMemo(
+    () =>
+      local.data?.map((l) => ({
+        ...l,
+        myRole: 'organizer' as const,
+        hasOrganizer: true,
+      })),
+    [local.data],
+  )
+
+  if (isCloud) {
+    return {
+      data: cloudRows,
       isLoading: cloud.loading && !cloud.data,
       isError: !!cloud.error && !cloud.data,
     }
   }
 
   return {
-    data: local.data?.map((l) => ({
-      ...l,
-      myRole: 'organizer' as const,
-      hasOrganizer: true,
-    })),
+    data: localRows,
     isLoading: local.isLoading,
     isError: local.isError,
   }
@@ -191,12 +269,33 @@ const LOCATION_LISTS_AFTER_REFUSAL = [
 /** The caller's household role, reloaded after a `FORBIDDEN` reorder. */
 const HOUSEHOLD_ROLE_REFETCH = 'GetHousehold'
 
+/**
+ * What `useCreateLocation` takes: a name (a top location), or a name and
+ * the parent to put it inside (sub-locations plan task W1a.4).
+ */
+export type CreateLocationInput =
+  | string
+  | { name: string; parentId?: string | null }
+
+function createInput(input: CreateLocationInput): {
+  name: string
+  parentId?: string
+} {
+  if (typeof input === 'string') return { name: input }
+  return input.parentId
+    ? { name: input.name, parentId: input.parentId }
+    : { name: input.name }
+}
+
 export function useCreateLocation() {
   const queryClient = useQueryClient()
   const { mode } = useDataMode()
 
   const localMutation = useMutation({
-    mutationFn: (name: string) => createLocation(name),
+    mutationFn: (input: CreateLocationInput) => {
+      const { name, parentId } = createInput(input)
+      return createLocation(name, { parentId: parentId ?? null })
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['locations'] })
     },
@@ -217,17 +316,17 @@ export function useCreateLocation() {
   if (mode === 'cloud') {
     return {
       mutate: (
-        name: string,
+        input: CreateLocationInput,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
-        cloudCreate({ variables: { name } }).then(
+        cloudCreate({ variables: createInput(input) }).then(
           () => options?.onSuccess?.(),
           (err) => {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: (name: string) =>
-        cloudCreate({ variables: { name } }).then(
+      mutateAsync: (input: CreateLocationInput) =>
+        cloudCreate({ variables: createInput(input) }).then(
           (r) => r.data?.createLocation,
         ),
       isPending: cloudCreateLoading,
@@ -235,6 +334,161 @@ export function useCreateLocation() {
   }
 
   return localMutation
+}
+
+/**
+ * What `useMoveLocation` takes (sub-locations design 2.4). `parentId: null`
+ * moves the location to the top level. `expectedGain` and `expectedLoss` are
+ * the user ids the move confirm showed (cloud; the server refuses with
+ * `LOCATION_MOVE_CHANGED` when they changed), and `members` the roles a
+ * promotion keeps. PR W1b fills them; left out, they are empty lists.
+ * Local mode reads only `id` and `parentId`: it has no people.
+ */
+export interface MoveLocationInput {
+  id: string
+  parentId: string | null
+  expectedGain?: string[]
+  expectedLoss?: string[]
+  members?: { userId: string; role: LocationRole }[]
+}
+
+/**
+ * Move a location, with everything inside it (sub-locations plan task
+ * W1a.4). Local: `moveLocation` (`db/operations.ts`), which refuses with
+ * `LocationTreeError`. Cloud: `moveLocation`, which refuses with
+ * `BAD_USER_INPUT` and a `reason`. The cloud move changes the tree and maybe
+ * access, so both location lists are refetched.
+ */
+export function useMoveLocation() {
+  const queryClient = useQueryClient()
+  const { mode } = useDataMode()
+
+  const localMutation = useMutation({
+    mutationFn: ({ id, parentId }: MoveLocationInput) =>
+      moveLocation(id, parentId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['locations'] })
+    },
+  })
+
+  const [cloudMove, { loading: cloudMoveLoading }] = useMoveLocationMutationGql(
+    {
+      refetchQueries: [
+        { query: GetLocationsDocument },
+        HOUSEHOLD_LOCATIONS_REFETCH,
+      ],
+    },
+  )
+
+  const variables = (input: MoveLocationInput) => ({
+    id: input.id,
+    parentId: input.parentId,
+    expectedGain: input.expectedGain ?? [],
+    expectedLoss: input.expectedLoss ?? [],
+    ...(input.members ? { members: input.members } : {}),
+  })
+
+  if (mode === 'cloud') {
+    return {
+      mutate: (
+        input: MoveLocationInput,
+        options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
+      ) =>
+        cloudMove({ variables: variables(input) }).then(
+          () => options?.onSuccess?.(),
+          (err) => {
+            options?.onError?.(err)
+          },
+        ),
+      mutateAsync: (input: MoveLocationInput) =>
+        cloudMove({ variables: variables(input) }).then(
+          (r) => r.data?.moveLocation,
+        ),
+      isPending: cloudMoveLoading,
+    }
+  }
+
+  return localMutation
+}
+
+/**
+ * The household depth setting (sub-locations design 2.3, Q43): how many
+ * levels may sit under a top location, 1 to 8. Cloud:
+ * `Household.maxLocationDepth`, `undefined` while it loads. Local: the
+ * `localStorage` value (`lib/locationDepth.ts`), default 4.
+ */
+export function useMaxLocationDepth(): number | undefined {
+  const { mode } = useDataMode()
+  const { data: household } = useHousehold()
+  const local = useQuery({
+    queryKey: ['locationDepth'],
+    queryFn: () => readLocalLocationDepth(),
+    enabled: mode !== 'cloud',
+  })
+  return mode === 'cloud' ? household?.maxLocationDepth : local.data
+}
+
+/**
+ * Change the depth setting (sub-locations design 2.3). Cloud:
+ * `setMaxLocationDepth`, owner or manager; below the deepest tree it is
+ * refused with `LOCATION_TREE_TOO_DEEP` and `extensions.locationName`,
+ * `depth`. Local: the same rule, with `LocalLocationDepthError`. The answer
+ * carries the household id, so Apollo updates the cached `Household`.
+ */
+export function useSetMaxLocationDepth() {
+  const queryClient = useQueryClient()
+  const { mode } = useDataMode()
+
+  const localMutation = useMutation({
+    mutationFn: async (depth: number) => {
+      const deepest = deepestTree(await getLocations())
+      if (deepest && deepest.depth > depth) {
+        throw new LocalLocationDepthError(deepest.top.name, deepest.depth)
+      }
+      writeLocalLocationDepth(depth)
+      return depth
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['locationDepth'] })
+    },
+  })
+
+  const [cloudSet, { loading: cloudSetLoading }] =
+    useSetMaxLocationDepthMutationGql()
+
+  if (mode === 'cloud') {
+    return {
+      mutate: (
+        depth: number,
+        options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
+      ) =>
+        cloudSet({ variables: { depth } }).then(
+          () => options?.onSuccess?.(),
+          (err) => {
+            options?.onError?.(err)
+          },
+        ),
+      mutateAsync: (depth: number) =>
+        cloudSet({ variables: { depth } }).then(
+          (r) => r.data?.setMaxLocationDepth.maxLocationDepth,
+        ),
+      isPending: cloudSetLoading,
+    }
+  }
+
+  return localMutation
+}
+
+/** A local depth below the deepest tree: names that tree, like the server. */
+export class LocalLocationDepthError extends Error {
+  readonly locationName: string
+  readonly depth: number
+  constructor(locationName: string, depth: number) {
+    super(`${locationName} is ${depth} levels deep.`)
+    this.name = 'LocalLocationDepthError'
+    this.locationName = locationName
+    this.depth = depth
+  }
 }
 
 export const CLOUD_LOCATION_ORDER_NOT_UPDATABLE =

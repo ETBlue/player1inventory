@@ -156,6 +156,7 @@ function mocksFor(ids: string[]) {
         name: 'the Lin home',
         role: 'manager',
         hasOwner: true,
+        maxLocationDepth: 4,
         pendingTransfer: null,
       },
     })),
@@ -172,6 +173,7 @@ function mocksFor(ids: string[]) {
           name: offers.find((o) => o.id === id)?.householdName ?? 'x',
           role: 'owner',
           hasOwner: true,
+          maxLocationDepth: 4,
           pendingTransfer: null,
         },
         () => {

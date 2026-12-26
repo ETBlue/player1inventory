@@ -27,6 +27,7 @@ function withName(name: string): QueryResult {
         name,
         role: 'member',
         hasOwner: true,
+        maxLocationDepth: 4,
         pendingTransfer: null,
       },
     },

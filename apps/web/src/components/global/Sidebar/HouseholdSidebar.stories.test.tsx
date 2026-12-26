@@ -21,6 +21,7 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
               name: 'The Lin family household on Roosevelt Road',
               role: 'owner',
               hasOwner: true,
+              maxLocationDepth: 4,
               pendingTransfer: null,
             },
           },

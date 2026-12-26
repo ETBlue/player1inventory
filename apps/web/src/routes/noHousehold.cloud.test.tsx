@@ -205,6 +205,7 @@ describe('no-household screen, cloud mode', () => {
                     name: 'Other tab',
                     role: 'owner',
                     hasOwner: true,
+                    maxLocationDepth: 4,
                     pendingTransfer: null,
                   },
                 },

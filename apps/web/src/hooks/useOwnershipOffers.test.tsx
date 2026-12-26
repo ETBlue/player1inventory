@@ -82,6 +82,7 @@ const HOUSEHOLD_DATA: GetHouseholdQuery = {
     name: 'The Lin home',
     role: 'owner',
     hasOwner: true,
+    maxLocationDepth: 4,
     pendingTransfer: null,
   },
 }
@@ -112,6 +113,12 @@ const locationsData: GetLocationsQuery = {
       myRole: 'organizer',
       dataUpdatedAt: null,
       lastVisitedAt: null,
+      parentId: null,
+      topLocationId: 'loc-kitchen',
+      warnExpiring: false,
+      warnNotChecked: false,
+      notCheckedDays: 180,
+      warnLowStock: false,
     },
   ],
 }
@@ -169,6 +176,7 @@ const ACCEPTED = {
   name: 'The Lin home',
   role: 'owner',
   hasOwner: true,
+  maxLocationDepth: 4,
   pendingTransfer: null,
 }
 
@@ -278,6 +286,7 @@ describe('useHousehold with the offer fields (households H6b, task K.5)', () => 
         ...HOUSEHOLD_DATA.household,
         role: 'manager',
         hasOwner: false,
+        maxLocationDepth: 4,
       },
     }
     const { result } = renderHook(() => useHousehold(), { wrapper })

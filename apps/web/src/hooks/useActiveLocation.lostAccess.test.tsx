@@ -21,6 +21,7 @@ import {
   type LocationRole,
 } from '@/generated/graphql'
 import { expectLocationLoss, forgetSeenLocations } from '@/lib/seenLocations'
+import { cloudLocationTreeFields } from '@/test/cloudFixtures'
 import { DEFAULT_LOCATION_ID } from '@/types'
 import {
   ACTIVE_LOCATION_STORAGE_KEY,
@@ -96,6 +97,7 @@ const loc = (
   // lacks them is incomplete, and Apollo reads it as missing.
   dataUpdatedAt: null,
   lastVisitedAt: null,
+  ...cloudLocationTreeFields(id),
 })
 
 const HOME = loc(HOME_ID, 'Home', 0, 'viewer')
@@ -139,6 +141,7 @@ const householdMock = {
         name: 'Lin',
         role: 'member' as const,
         hasOwner: true,
+        maxLocationDepth: 4,
         pendingTransfer: null,
       },
     },
