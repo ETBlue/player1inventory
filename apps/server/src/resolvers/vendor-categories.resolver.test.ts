@@ -28,27 +28,37 @@ vi.mock('../lib/prisma.js', async () => {
   const vendor = createOwnedRowFake<Row>({ model: 'Vendor', scope: 'householdId' })
   const { createLinkSuggestionFake } = await import('../test/linkSuggestionFake.js')
   const suggestions = createLinkSuggestionFake()
+  const { createVendorCategorySuggestionFake } = await import('../test/vendorCategorySuggestionFake.js')
+  const categorySuggestions = createVendorCategorySuggestionFake()
 
-  const client: Record<string, unknown> = { ...world.client, vendor: vendor.client, linkSuggestion: suggestions.client }
-  const stores = [world.users.state, world.households.state, world.stock.state, vendor.state, suggestions.state] as unknown as Record<
+  const client: Record<string, unknown> = {
+    ...world.client,
+    vendor: vendor.client,
+    linkSuggestion: suggestions.client,
+    vendorCategorySuggestion: categorySuggestions.client,
+  }
+  const stores = [world.users.state, world.households.state, world.stock.state, vendor.state, suggestions.state, categorySuggestions.state] as unknown as Record<
     string,
     unknown
   >[]
   client.$transaction = (arg: unknown) => runInTransaction(stores, client, arg)
 
-  return { prisma: { ...client, $world: world, $vendor: vendor } }
+  return { prisma: { ...client, $world: world, $vendor: vendor, $categorySuggestions: categorySuggestions } }
 })
 
 import { prisma } from '../lib/prisma.js'
 import type { HouseholdWorld } from '../test/householdWorld.js'
+import type { VendorCategorySuggestionFake } from '../test/vendorCategorySuggestionFake.js'
 
 type Row = Record<string, unknown> & { id: string }
 const handles = prisma as unknown as {
   $world: HouseholdWorld
   $vendor: { state: { rows: Row[] }; reset: (rows?: Row[]) => void }
+  $categorySuggestions: VendorCategorySuggestionFake
 }
 const world = handles.$world
 const store = handles.$vendor
+const categorySuggestions = handles.$categorySuggestions
 
 const T = new Date('2026-11-01T00:00:00.000Z')
 
@@ -65,6 +75,7 @@ function seed() {
     ],
     locationMembers: [],
   })
+  categorySuggestions.reset()
   store.reset([
     {
       id: 'ven-1',
@@ -140,6 +151,21 @@ describe('vendor categories: updateVendor', () => {
 
     expect(result.errors).toBeUndefined()
     expect(rowOf('ven-1').categories).toEqual(['drugstore', 'pharmacy'])
+  })
+
+  it('a save that stores a suggested category finishes its waiting AI suggestion; a rejected row and other keys stay', async () => {
+    // Given waiting AI suggestions for pharmacy and beauty, and a rejected one for drugstore
+    const base = { householdId: 'hh-1', vendorId: 'ven-1', source: 'agent', suggestedById: 'plain-member' }
+    await categorySuggestions.client.create({ data: { ...base, id: 'p-pharmacy', category: 'pharmacy' } })
+    await categorySuggestions.client.create({ data: { ...base, id: 'p-beauty', category: 'beauty' } })
+    await categorySuggestions.client.create({ data: { ...base, id: 'r-drugstore', category: 'drugstore', state: 'rejected' } })
+
+    // When the person saves pharmacy and drugstore by hand
+    const result = await exec(UPDATE, { categories: ['pharmacy', 'drugstore'] })
+
+    // Then the waiting pharmacy row is gone; beauty waits; the rejected row stays
+    expect(result.errors).toBeUndefined()
+    expect(categorySuggestions.state.rows.map((r) => r.id).sort()).toEqual(['p-beauty', 'r-drugstore'])
   })
 
   it('an update without categories keeps the stored list', async () => {

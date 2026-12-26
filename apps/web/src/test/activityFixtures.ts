@@ -34,9 +34,10 @@ export function activityEntry(
 const mia = { targetName: 'mia', targetIsMe: false, targetDeleted: false }
 
 /**
- * One row of each of the 25 actions (decision T51, plus the three of
- * catalog templates plan PR N1c, the one of PR M1, LINKS_ADDED and
- * LOCATION_ITEMS_UNSTOCKED), newest first, an hour
+ * One row of each of 26 actions (decision T51, plus the three of
+ * catalog templates plan PR N1c, the one of PR M1, LINKS_ADDED,
+ * LOCATION_ITEMS_UNSTOCKED and VENDOR_CATEGORIES_ADDED; not LOCATION_MOVED),
+ * newest first, an hour
  * apart. Names and location names are as a person typed them.
  */
 export function everyActivityAction(): ActivityEntry[] {
@@ -45,6 +46,7 @@ export function everyActivityAction(): ActivityEntry[] {
       'LOCATION_ITEMS_UNSTOCKED',
       { actorName: 'Mona', count: 2, locationName: 'old Garage' },
     ],
+    ['VENDOR_CATEGORIES_ADDED', { actorName: 'Mona', count: 4 }],
     ['LINKS_ADDED', { actorName: 'Mona', count: 3 }],
     ['NAMES_FILLED', { actorName: 'Mona', count: 2 }],
     ['NUTRIENTS_CONVERTED', { actorName: 'Mona' }],

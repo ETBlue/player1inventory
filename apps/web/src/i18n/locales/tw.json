@@ -849,6 +849,9 @@
         "linksAdded_one": "{{actor}} 加入了 1 個建議的商店連結",
         "linksAdded_other": "{{actor}} 加入了 {{count}} 個建議的商店連結",
         "linksAddedNoCount": "{{actor}} 加入了建議的商店連結",
+        "vendorCategoriesAdded_one": "{{actor}} 加入了 1 個商店分類",
+        "vendorCategoriesAdded_other": "{{actor}} 加入了 {{count}} 個商店分類",
+        "vendorCategoriesAddedNoCount": "{{actor}} 加入了商店分類",
         "locationItemsUnstocked_one": "{{actor}} 從 {{location}} 移除了 1 個物品",
         "locationItemsUnstocked_other": "{{actor}} 從 {{location}} 移除了 {{count}} 個物品",
         "locationItemsUnstockedNoCount": "{{actor}} 從 {{location}} 移除了物品"

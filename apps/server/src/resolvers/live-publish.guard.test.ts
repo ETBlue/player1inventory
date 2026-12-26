@@ -275,6 +275,13 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   rejectLinkSuggestions: { kinds: ['CATALOG'] },
   restoreLinkSuggestions: { kinds: ['CATALOG'] },
   deleteLinkSuggestions: { kinds: ['CATALOG'] },
+  // Vendor categories plan PR VC1b (task VC1b.4).
+  // `suggest_vendor_categories` is not a Mutation field;
+  // vendorCategorySuggestions.test.ts checks it.
+  addVendorCategories: { kinds: ['CATALOG'] },
+  rejectVendorCategories: { kinds: ['CATALOG'] },
+  restoreVendorCategorySuggestions: { kinds: ['CATALOG'] },
+  deleteVendorCategorySuggestions: { kinds: ['CATALOG'] },
 }
 
 /**
