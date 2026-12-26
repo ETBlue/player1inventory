@@ -146,6 +146,15 @@ const EVERY_ACTION: [ActivityEntry, string][] = [
     entry('a27', 'LOCATION_MOVED', { locationName: 'my Go bag' }),
     'Olive moved my Go bag',
   ],
+  // Vendor categories plan PR VC1b.
+  [
+    entry('a28', 'VENDOR_CATEGORIES_ADDED', { count: 2 }),
+    'Olive added 2 store categories',
+  ],
+  [
+    entry('a29', 'VENDOR_CATEGORIES_ADDED', { count: 1 }),
+    'Olive added 1 store category',
+  ],
 ]
 
 function rows() {

@@ -48,6 +48,10 @@ enum ActivityAction {
   # locationName, fromName and toName are set; toName is null when the
   # location became a top location. An old web shows "made a change".
   LOCATION_MOVED
+  # Vendor categories plan PR VC1b (design 7): one addVendorCategories call
+  # added categories to vendors. `count` holds how many. An older web bundle
+  # shows it as "{actor} made a change".
+  VENDOR_CATEGORIES_ADDED
 }
 
 # How many rows of each kind one import sent. Only on an IMPORT entry. The

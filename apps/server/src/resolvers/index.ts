@@ -24,6 +24,7 @@ import { referenceMergeResolvers } from './referenceMerge.resolver.js'
 import { nutrientImportResolvers } from './nutrientImport.resolver.js'
 import { nameSuggestionResolvers } from './nameSuggestion.resolver.js'
 import { linkSuggestionResolvers } from './linkSuggestion.resolver.js'
+import { vendorCategorySuggestionResolvers } from './vendorCategorySuggestion.resolver.js'
 import { forgetRolesAroundEach } from '../lib/mutationRoleCache.js'
 
 const resolversObject: Resolvers = {
@@ -51,6 +52,7 @@ const resolversObject: Resolvers = {
     ...nameSuggestionResolvers.Query,
     // Link suggestions (vendor links plan PR V1b).
     ...linkSuggestionResolvers.Query,
+    ...vendorCategorySuggestionResolvers.Query,
   },
   // Every root mutation field forgets the role caches before and after it
   // runs (lib/mutationRoleCache.ts), so no resolver has to remember to.
@@ -80,6 +82,7 @@ const resolversObject: Resolvers = {
     ...nameSuggestionResolvers.Mutation,
     // Link suggestions (vendor links plan PR V1b).
     ...linkSuggestionResolvers.Mutation,
+    ...vendorCategorySuggestionResolvers.Mutation,
   }),
   // `names` as a list of pairs (catalog names in two languages). These are
   // type resolvers, not root fields, so `forgetRolesAroundEach` (which wraps
@@ -95,6 +98,7 @@ const resolversObject: Resolvers = {
   NameSuggestion: nameSuggestionResolvers.NameSuggestion,
   NameProposalRejection: nameSuggestionResolvers.NameProposalRejection,
   LinkSuggestion: linkSuggestionResolvers.LinkSuggestion,
+  VendorCategorySuggestion: vendorCategorySuggestionResolvers.VendorCategorySuggestion,
   InventoryLog: inventoryLogResolvers.InventoryLog,
   Cart: cartResolvers.Cart,
   // `addedBy`, `addedAt`, `updatedAt` (2026-12-07, for the MCP `get_carts`).

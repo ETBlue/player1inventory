@@ -1,0 +1,98 @@
+# Vendor category suggestions and rejections (vendor categories design
+# 2026-12-19, 5.2 to 5.4 and 7; plan PR VC1b). ONE row per vendor and
+# category, from two sources:
+#
+# - `agent`: an AI agent sent it through the MCP tool
+#   `suggest_vendor_categories` (lib/vendorCategorySuggestions.ts). It waits
+#   (`pending`) until a household owner or manager adds or rejects it.
+# - `template`: a template proposal that a person rejected. The web computes
+#   proposals from the template and never stores them, so a template row is
+#   always `rejected`.
+#
+# A rejected row, from either source, blocks the category for that vendor
+# from both sources until a person deletes it forever or restores it.
+
+enum VendorCategorySuggestionSource {
+  template
+  agent
+}
+
+enum VendorCategorySuggestionState {
+  pending
+  rejected
+}
+
+type VendorCategorySuggestion {
+  id: ID!
+  vendorId: ID!
+  # A key of VENDOR_CATEGORIES (packages/types/src/vendorCategories.ts).
+  # Plain text, like Vendor.categories, so an old bundle does not fail on a
+  # new key.
+  category: String!
+  source: VendorCategorySuggestionSource!
+  state: VendorCategorySuggestionState!
+  # The person whose token sent it. Null for a template row, and when the
+  # account row is gone.
+  suggestedBy: PersonRef
+  # ISO 8601.
+  createdAt: String!
+  # When it was rejected, ISO 8601. Null while pending.
+  rejectedAt: String
+}
+
+# One vendor and one category key.
+input VendorCategoryEntry {
+  vendorId: ID!
+  category: String!
+}
+
+# One entry addVendorCategories did not add, and why (`index` is its place in
+# the input list): NOT_FOUND (no such vendor in this household),
+# CATEGORY_INVALID (not a built-in key), ALREADY_SET (the vendor has the
+# category already, or the same entry came earlier in the call).
+type VendorCategorySkip {
+  index: Int!
+  reason: String!
+}
+
+type AddVendorCategoriesResult {
+  # How many categories were added to vendors.
+  added: Int!
+  skipped: [VendorCategorySkip!]!
+}
+
+extend type Query {
+  # Household role `member`. This household's rows in that state, from both
+  # sources, oldest first.
+  vendorCategorySuggestions(state: VendorCategorySuggestionState!): [VendorCategorySuggestion!]!
+}
+
+extend type Mutation {
+  # Household role `manager`. The ONE accept path, for a template proposal
+  # and an AI suggestion. Appends each category to its vendor's categories
+  # (kept in the built-in order), in one transaction with the vendor rows
+  # locked, and deletes the pending rows of the keys the vendors now have. At
+  # most 500 entries (BAD_USER_INPUT, reason TOO_MANY_IDS); another
+  # household's vendor id refuses the call (FORBIDDEN). Records
+  # VENDOR_CATEGORIES_ADDED with the count. Publishes CATALOG when something
+  # changed.
+  addVendorCategories(entries: [VendorCategoryEntry!]!): AddVendorCategoriesResult!
+  # Household role `manager`. The ONE reject path: a pending agent row
+  # becomes rejected; with no row, a new template row is stored as rejected;
+  # a rejected row stays as it is. A missing vendor or an unknown key is
+  # skipped. Answers how many rows changed or were added. At most 500 entries
+  # (TOO_MANY_IDS); another household's vendor id refuses the call
+  # (FORBIDDEN). Publishes CATALOG when something changed.
+  rejectVendorCategories(entries: [VendorCategoryEntry!]!): Int!
+  # Household role `manager`. For REJECTED rows: an agent row becomes pending
+  # again (it is deleted instead when its vendor has the category now); a
+  # template row is deleted, so the template may propose it again. Answers
+  # how many rows changed. At most 500 ids (TOO_MANY_IDS). Publishes CATALOG
+  # when something changed.
+  restoreVendorCategorySuggestions(ids: [ID!]!): Int!
+  # Household role `manager`. Deletes REJECTED rows forever ("Delete
+  # forever"); answers how many. A pending one (or an id that is gone, or of
+  # another household) is skipped, not refused. At most 500 ids
+  # (TOO_MANY_IDS). Publishes CATALOG when something was deleted.
+  deleteVendorCategorySuggestions(ids: [ID!]!): Int!
+}

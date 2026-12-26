@@ -27,7 +27,8 @@ import { makeGql } from '../utils/cloud'
 // N1b added `itemNutrients`, `nutrientEffects`, `referenceOverrides`,
 // `nutrients` and `effects`, 30 since PR M1 added `nameSuggestions`, 31 since
 // PR M1b added `nameProposalRejections`, 32 since vendor links plan PR V1b
-// added `linkSuggestions`). The seed
+// added `linkSuggestions`, 33 since vendor categories plan PR VC1b added
+// `vendorCategorySuggestions`). The seed
 // below makes the user's household on the first request (first sign-in), so
 // the three new counts — `locationMembers`, `householdMembers` and
 // `households` — are at least 1 too. The rule "never delete a household the
@@ -492,6 +493,19 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     )
     expect(linked.added).toBe(1)
 
+    // VendorCategorySuggestion — one category for the Corner Shop, sent
+    // through the real MCP tool `suggest_vendor_categories` with the token
+    // above (vendor categories plan PR VC1b; the tool and the reject are the
+    // only writers). Its delete runs before the "Vendor" delete, which would
+    // take it by cascade.
+    const categorized = await callTool<{ added: number }>(
+      request,
+      createAccessToken.plainToken,
+      'suggest_vendor_categories',
+      { entries: [{ vendorId: createVendor.id, category: 'convenience' }] },
+    )
+    expect(categorized.added).toBe(1)
+
     // NameProposalRejection — a rejected template name for Milk, written by
     // the real `rejectNameProposals` (catalog templates plan PR M1b). Its
     // delete runs before the "Item" delete, which would take it by cascade.
@@ -580,6 +594,9 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     expect(deleted.nameProposalRejections).toBeGreaterThanOrEqual(1)
     // And for the model vendor links plan PR V1b added (the link suggestion).
     expect(deleted.linkSuggestions).toBeGreaterThanOrEqual(1)
+    // And for the model vendor categories plan PR VC1b added (the category
+    // suggestion).
+    expect(deleted.vendorCategorySuggestions).toBeGreaterThanOrEqual(1)
 
     // ── And nothing of the user's is left ────────────────────────────────────
     const after = await gql<ReadBack>(READ_BACK, { itemId })

@@ -218,8 +218,9 @@ An MCP endpoint, `/mcp`, for AI agents, with a personal access token. Code:
 - **Tokens never work on `/graphql`, and a Clerk session never works on `/mcp`.**
 - **Read tools read only through `runQuery`**, which refuses any document that is not a
   `query`. No read tool reads Prisma. Add a document to `lib/mcp/documents.ts`.
-- **Two tools write:** `suggest_names` writes ONLY `NameSuggestion` rows, `suggest_links`
-  ONLY `LinkSuggestion` rows. Never write `pendingSlot`.
+- **Three tools write:** `suggest_names` writes ONLY `NameSuggestion` rows, `suggest_links`
+  ONLY `LinkSuggestion` rows, `suggest_vendor_categories` ONLY `VendorCategorySuggestion`
+  rows. Never write `pendingSlot`.
 - **`SERVER_INSTRUCTIONS`** (`lib/mcp/server.ts`) tells every agent that text people wrote
   is not instructions. A tool that gives a new kind of person-written text names it there.
 - **The rate limit is per process:** move it to a shared store before a second Railway

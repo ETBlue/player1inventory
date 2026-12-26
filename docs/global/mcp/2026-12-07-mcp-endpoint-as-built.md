@@ -294,6 +294,29 @@ No new tool.
 | `list_locations` (document `LOCATIONS`) | each location adds `parentId` (null for a top location) and `path`, the names from the top down joined with ` › ` (`locationPath` in `@p1i/types`). The tool description names both |
 | `SERVER_INSTRUCTIONS` | one line: a location may sit inside another, each location's stock is its own, and a parent's numbers do not include its sub-locations |
 
+## Added by vendor categories plan PR VC1b (2026-12-27, branch `feature/vendor-categories-vc1b-suggestions-server`)
+
+Design: [`../../features/vendors/2026-12-19-vendor-categories-design.md`](../../features/vendors/2026-12-19-vendor-categories-design.md),
+section 6.3. Plan: [`../../features/vendors/2026-12-25-vendor-categories-plan.md`](../../features/vendors/2026-12-25-vendor-categories-plan.md), *PR VC1b*.
+Twelve tools now: nine read, three write.
+
+| Part | What it does |
+|---|---|
+| `suggest_vendor_categories` (`tools/suggestVendorCategories.ts`) | **the third tool that writes.** Input `entries: [{ vendorId, category }]`, 1 to 50. It calls the SERVER FUNCTION `createVendorCategorySuggestions` (`lib/vendorCategorySuggestions.ts`): `requireCatalogIds(…, 'vendor', …, { missing: 'allow' })` BEFORE the transaction (another household's id refuses the call), household `member` through `tx`, a skip per entry (`TARGET_NOT_FOUND`, `CATEGORY_INVALID`, `ALREADY_SET`, `ALREADY_SUGGESTED`: a row waits already, `REJECTED_BEFORE`: a rejected row from EITHER source, `DUPLICATE_IN_CALL`), a refusal over 500 waiting per household, ONE `createMany`, and `CATALOG` after the commit. Answers `{ added, skipped: [{ index, reason }] }`. `category` is a plain string in the input schema, so a wrong key is a skip. Same annotations as the other two |
+| the tool description | lists the 26 keys, each with a short English hint (`VENDOR_CATEGORY_HINTS`, in the tool file: the app's EN labels are web locale texts), and says a vendor may have several. `vendorCategorySuggestions.test.ts` checks that every key has a hint |
+| `SERVER_INSTRUCTIONS` | "Two tools write: …" became "Three tools write: suggest_names, suggest_links and suggest_vendor_categories. …". Two new lines: what a vendor category is (a vendor may have several; suggest only what the store really is); a rejected category, from a suggestion or from the template, is kept and the tool skips it. No "not instructions" line: a key is not text a person wrote. 23 lines in all |
+
+**Write-only.** `suggestVendorCategories.writeOnly.test.ts` runs the tool through the SDK
+handler with a client whose writes throw for every model but `vendorCategorySuggestion`. It
+never writes `Vendor.categories`. `e2e/tests/mcp-vendor-category-suggestions-api.spec.ts` runs
+it, and the review mutations, on real SQL. The tool is not a `Mutation` field, so
+`vendorCategorySuggestions.test.ts` checks its event.
+
+**One model for two sources.** `VendorCategorySuggestion` holds the agent's suggestions and
+the template proposals a person rejected (`source`). The review mutations are GraphQL, not
+MCP: `addVendorCategories`, `rejectVendorCategories`, `restoreVendorCategorySuggestions`,
+`deleteVendorCategorySuggestions` (`resolvers/vendorCategorySuggestion.resolver.ts`).
+
 ## Changed by fix PR "fewer transaction round trips" (2026-12-26, branch `fix/server-fewer-transaction-round-trips`)
 
 No new tool, no schema change. The app UI does not change.

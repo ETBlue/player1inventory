@@ -849,6 +849,9 @@
         "linksAdded_one": "{{actor}} added 1 suggested store link",
         "linksAdded_other": "{{actor}} added {{count}} suggested store links",
         "linksAddedNoCount": "{{actor}} added suggested store links",
+        "vendorCategoriesAdded_one": "{{actor}} added 1 store category",
+        "vendorCategoriesAdded_other": "{{actor}} added {{count}} store categories",
+        "vendorCategoriesAddedNoCount": "{{actor}} added store categories",
         "locationItemsUnstocked_one": "{{actor}} removed 1 item from {{location}}",
         "locationItemsUnstocked_other": "{{actor}} removed {{count}} items from {{location}}",
         "locationItemsUnstockedNoCount": "{{actor}} removed items from {{location}}"

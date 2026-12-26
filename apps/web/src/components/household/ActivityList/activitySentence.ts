@@ -47,6 +47,8 @@ const KEY_BY_ACTION: Record<ActivityAction, string> = {
   // Sub-locations plan PR S1. The generic text: this web does not select the
   // entry's `toName` yet (the sub-locations web PRs add the names).
   LOCATION_MOVED: 'locationMoved',
+  // Vendor categories plan PR VC1b (design 7).
+  VENDOR_CATEGORIES_ADDED: 'vendorCategoriesAdded',
 }
 
 const LOCATION_ROLES = new Set(['organizer', 'participant', 'viewer'])
@@ -128,6 +130,10 @@ export function activitySentence(entry: ActivityEntry, t: TFunction): string {
       return typeof entry.count === 'number'
         ? t(`${K}.linksAdded`, { actor, count: entry.count })
         : t(`${K}.linksAddedNoCount`, { actor })
+    case 'VENDOR_CATEGORIES_ADDED':
+      return typeof entry.count === 'number'
+        ? t(`${K}.vendorCategoriesAdded`, { actor, count: entry.count })
+        : t(`${K}.vendorCategoriesAddedNoCount`, { actor })
     case 'LOCATION_ITEMS_UNSTOCKED':
       return typeof entry.count === 'number'
         ? t(`${K}.locationItemsUnstocked`, {
