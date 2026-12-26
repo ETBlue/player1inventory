@@ -63,6 +63,22 @@ const HELPER_FILES: Record<string, string> = {
 
 /** Reads that are not a catalog row's name for display. */
 const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
+  'components/location/MoveLocationPicker/MoveLocationPicker.tsx': {
+    name: 1,
+    reason: 'location name of a move target',
+  },
+  'hooks/useLocationMove.ts': {
+    name: 1,
+    reason: 'location name of the move target',
+  },
+  'lib/locationMove.ts': {
+    name: 2,
+    reason: 'location names of the move targets',
+  },
+  'lib/locationTreeRows.ts': {
+    name: 1,
+    reason: 'location names (the switcher search)',
+  },
   // Households, locations and people keep one name.
   'apollo/householdGuard.ts': { name: 2, reason: 'household names' },
   'components/global/PostLoginMigrationDialog/PostLoginMigrationDialog.tsx': {
@@ -219,9 +235,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
       'location name (the heading); the switcher rows come from `locationSwitcherEntries`',
   },
   'routes/settings/household/locations/$id/index.tsx': {
-    name: 9,
+    name: 22,
     reason:
-      'location name (the name field, the danger zone, the no-access line, Delete and its confirm)',
+      'location names (the name field, the danger zone, the no-access line, Delete and its confirm, the tree line, Move to… and Add inside, the people of a bag)',
   },
   'routes/settings/household/locations/$id/items.tsx': {
     name: 1,
