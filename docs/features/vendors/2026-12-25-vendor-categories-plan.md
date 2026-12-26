@@ -40,8 +40,8 @@ Models for the server work: the [vendor links plan](../../global/catalog-templat
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| VC-S server | VC1a the key list, `Vendor.categories`, the write helper, imports, `list_vendors` | `feature/vendor-categories-vc1a-field-server` | `origin/develop` | this plan merged. May run beside T4 (web) and the sub-locations design (docs) | ~500 | 🔄 PR open (see *As built (PR VC1a)*) |
-| VC-S server | VC1b the review model, review query and mutations, `suggest_vendor_categories`, `SERVER_INSTRUCTIONS` | `feature/vendor-categories-vc1b-suggestions-server` | after VC1a MERGED | VC1a | ~1000 | 🔲 |
+| VC-S server | VC1a the key list, `Vendor.categories`, the write helper, imports, `list_vendors` | `feature/vendor-categories-vc1a-field-server` | `origin/develop` | this plan merged. May run beside T4 (web) and the sub-locations design (docs) | ~500 | ✅ merged (#716; see *As built (PR VC1a)*) |
+| VC-S server | VC1b the review model, review query and mutations, `suggest_vendor_categories`, `SERVER_INSTRUCTIONS` | `feature/vendor-categories-vc1b-suggestions-server` | after VC1a MERGED | VC1a | ~1000 | 🔄 PR open (see *As built (PR VC1b)*) |
 | VC-W web | VC2 web data: types, hooks, backups, the Info tab picker, the template keys | `feature/vendor-categories-vc2-web-data` | after T4 MERGED and release VC-S ACTIVE on Railway | VC1a, VC1b deployed; T4 merged | ~800 | 🔲 |
 | VC-W web | VC3 grouped vendor lists, the design guide page | `feature/vendor-categories-vc3-grouped-lists` | after VC2 merged | VC2 | ~900 | 🔲 |
 | VC-W web | VC4 review: template proposals, AI suggestions, the review page, the local Dexie table | `feature/vendor-categories-vc4-review` | after VC3 merged (VC3 not needed for the code; one feature PR at a time) | VC2 | ~1000 | 🔲 |
@@ -271,7 +271,7 @@ so one row per vendor and category is enough, and a rejection from either source
 (design 6.3: `REJECTED_BEFORE` "from either source"). The backup rule still works: only rows
 with `source = template` and `state = rejected` go into a backup.
 
-- [ ] **VC1b.1 Model and migration.** `VendorCategorySuggestion`: `id`, `householdId`,
+- [x] **VC1b.1 Model and migration.** `VendorCategorySuggestion`: `id`, `householdId`,
   `vendorId`, `category` (a key of `VENDOR_CATEGORIES`), `source`
   (enum `VendorCategorySuggestionSource`: `template`, `agent`), `state`
   (enum `VendorCategorySuggestionState`: `pending`, `rejected`), `suggestedById String?`
@@ -291,7 +291,7 @@ with `source = template` and `state = rejected` go into a backup.
   Mutations: drop the `DELETE` from the cleanup SQL → `e2eCleanup.test.ts` red; add the model
   to `emptyHouseholdWhere` → the pin is red; leave it out of `deleteHouseholdData` → its test
   is red.
-- [ ] **VC1b.2 GraphQL.** `schema/vendorCategorySuggestion.graphql` (add it to `typeDefs` in
+- [x] **VC1b.2 GraphQL.** `schema/vendorCategorySuggestion.graphql` (add it to `typeDefs` in
   `schema/index.ts`, like `linkSuggestion.graphql`, and check that the server build copies it) and
   `resolvers/vendorCategorySuggestion.resolver.ts`:
 
@@ -314,15 +314,15 @@ with `source = template` and `state = rejected` go into a backup.
   red; reject with no row creates nothing → red; restore of a template row sets `pending`
   instead of deleting → red; delete removes a pending row → red; `recordActivity` before the
   write → the order test is red.
-- [ ] **VC1b.3 `updateVendor`.** Deletes the vendor's PENDING agent rows whose category the
+- [x] **VC1b.3 `updateVendor`.** Deletes the vendor's PENDING agent rows whose category the
   save stores, in the same transaction (design 7, like link suggestions). Mutation: skip the
   delete → red.
-- [ ] **VC1b.4 Live updates.** The four mutations in `publishes` (`CATALOG`), published after
+- [x] **VC1b.4 Live updates.** The four mutations in `publishes` (`CATALOG`), published after
   the commit and only when a row or a vendor changed; a test per mutation in
   `resolvers/vendor-category-suggestions-live-publish.resolver.test.ts`.
   Mutations: no publish → red; publish when nothing changed (reject of an already rejected
   row) → red.
-- [ ] **VC1b.5 `suggest_vendor_categories`.** `lib/vendorCategorySuggestions.ts`
+- [x] **VC1b.5 `suggest_vendor_categories`.** `lib/vendorCategorySuggestions.ts`
   `createVendorCategorySuggestions(prisma, caller, input)` and
   `lib/mcp/tools/suggestVendorCategories.ts`, built like `suggest_links` (design 6.3):
   - input `entries: [{ vendorId, category }]`, 1 to 50 per call; `category` is a plain
@@ -347,7 +347,7 @@ with `source = template` and `state = rejected` go into a backup.
   `REJECTED_BEFORE` for a template rejection → red; no `CATEGORY_INVALID` check → red;
   write `Vendor.categories` → the write-only test is red; no publish → red; a key with no
   hint → red.
-- [ ] **VC1b.6 Instructions.** `lib/mcp/server.ts` `SERVER_INSTRUCTIONS`: "Two tools write:
+- [x] **VC1b.6 Instructions.** `lib/mcp/server.ts` `SERVER_INSTRUCTIONS`: "Two tools write:
   suggest_names and suggest_links." becomes three tools. New lines: what a category is; a
   vendor may have several; suggest only categories the store really is; a person may reject
   a category, the app keeps it, and the tool skips it (`REJECTED_BEFORE`). Category keys are
@@ -364,6 +364,26 @@ with `source = template` and `state = rejected` go into a backup.
   `access-tokens-api.spec.ts`, `account-tokens.spec.ts`, `mcp-suggestions-api.spec.ts`,
   `mcp-link-suggestions-api.spec.ts`.
 - Gate: focused (`pnpm gate`).
+
+### As built (PR VC1b)
+
+Built as planned, with these differences:
+
+| Plan | As built | Why |
+|---|---|---|
+| VC1b.1 migration `<date>_add_vendor_category_suggestions` | `20261228000000_add_vendor_category_suggestions`, from `prisma migrate diff` (no database); applied to the local E2E database only | it must sort after `20261227000000_add_location_tree` (sub-locations PR S1), which merged after this plan was written |
+| VC1b.1 `verify-migration.ts` assertions | `assertVendorCategorySuggestions`: the columns, both enums, the activity action, 23505 for a second row of one vendor and category from another source, the vendor and household cascades. Not run here | it drops and rebuilds the Neon test branch; it runs at the release |
+| VC1b.1 the shared fake | `vendorCategorySuggestionFake` also models `createMany({ skipDuplicates: true })` | `rejectVendorCategories` stores new template rows with `ON CONFLICT DO NOTHING`, so a reject that races another reject or a suggestion does not fail |
+| VC1b.2 `addVendorCategories` deletes "the pending rows of the added keys" | it also deletes the pending row of a key the vendor HAD already (skip `ALREADY_SET`) | nothing is left to propose; the same rule as `ALREADY_LINKED` for links |
+| VC1b.2 `addVendorCategories` skips | a key that comes twice in one call is `ALREADY_SET` the second time | the first one set it |
+| VC1b.2 `rejectVendorCategories` | a missing vendor or an unknown key is skipped silently (the count says how many rows changed); `rejectedById` is set on every reject, and cleared by Restore | the answer is an `Int`, like the other reject mutations |
+| VC1b.2 GraphQL type | `VendorCategorySuggestion` gives `id`, `vendorId`, `category`, `source`, `state`, `suggestedBy`, `createdAt`, `rejectedAt`. `rejectedById` is stored but not served | the review page of VC4 does not show who rejected; it can be added as a new field |
+| VC1b.4 test file `vendor-category-suggestions-live-publish.resolver.test.ts` | the `CATALOG` checks sit in `vendor-category-suggestions.resolver.test.ts`, next to each write (an event when something changed, none when nothing changed) | the same layout as `link-suggestions.resolver.test.ts`; one fixture instead of two |
+| VC1b.2 "the web activity text … goes in the codegen commit" | also `KEY_BY_ACTION` and a `case` in `activitySentence.ts`, the fixture `everyActivityAction` (26 rows) and two story tests | `KEY_BY_ACTION` is a `Record<ActivityAction, string>`, so the web type check fails without the new key once codegen adds the enum value |
+| E2E `household-invites.spec.ts`, `access-tokens-api.spec.ts`, `mcp-suggestions-api.spec.ts`, `mcp-link-suggestions-api.spec.ts` | run, not changed | none of them pins the tool names or the household model list. Only `mcp-shopping-api.spec.ts` and `account-tokens.spec.ts` pin the tool names |
+
+Not run: `pnpm --filter server verify:migration` (see VC1a). `suggest_vendor_categories` can
+store suggestions that nobody sees in the app until VC4 ships (order rule 6).
 
 ---
 
