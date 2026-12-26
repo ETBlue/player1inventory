@@ -158,6 +158,20 @@ export interface ProposalRejectionRow {
 
 const NAMES_ONLY = { id: true, names: true } as const
 
+/** Every target column, for a read that spans every kind. */
+const TARGET_SELECT = Object.fromEntries(CATALOG_KINDS.map((kind) => [TARGET_COLUMN[kind], true])) as Record<
+  TargetColumn,
+  true
+>
+
+/**
+ * The time limits of the suggestion writes' transactions. Prisma's defaults
+ * are 2 s to start and 5 s to run; production pays 150 to 250 ms per round
+ * trip (the server and the database are in different regions), and a call
+ * over the limit fails with P2028 ("Internal error" for the agent).
+ */
+export const TRANSACTION_OPTIONS = { timeout: 20_000, maxWait: 10_000 } as const
+
 /**
  * The stored names of the household's rows of one kind, by id. A missing id
  * (deleted, or never there) is not in the map. Only rows of `householdId`.
@@ -308,9 +322,12 @@ export interface CreateSuggestionsDeps {
  * 2. In one transaction: `requireHouseholdRole(…, 'member', tx)`; the skip
  *    rules per entry (a text equal to ANY rejected row of the slot, an AI
  *    suggestion OR a template proposal, is `REJECTED_BEFORE`; the text of the
- *    pending row is `ALREADY_PENDING`); the pending cap; one upsert per entry
- *    by the slot's PENDING key (a new text replaces the pending row; a
- *    rejected row is never touched).
+ *    pending row is `ALREADY_PENDING`); the pending cap; then the writes: a
+ *    new text for a slot with a pending row updates that row by id while it
+ *    is still pending (a rejected row is never touched), and every new row
+ *    goes in ONE `createMany`. The reads are one per kind plus two, so the
+ *    query count does not grow with the entries (except one per replaced
+ *    row), and the limits are `TRANSACTION_OPTIONS`.
  * 3. After the commit: one household-level `CATALOG` event, if anything was
  *    written.
  */
@@ -343,21 +360,27 @@ export async function createNameSuggestions(
     // TEMPLATE proposals. Both are the same "no" for the agent.
     const rejectedTexts = new Map<string, string[]>()
     const addRejected = (key: string, text: string) => rejectedTexts.set(key, [...(rejectedTexts.get(key) ?? []), text])
-    for (const [kind, ids] of idsByKind) {
-      targets.set(kind, await readTargets(tx, householdId, kind, ids))
-      const where = { householdId, [TARGET_COLUMN[kind]]: { in: ids } }
+    // One read of the target rows per kind (each kind is its own table),
+    // then ONE read of the suggestions and ONE of the rejected proposals for
+    // every kind at once. Production pays one slow round trip per query.
+    for (const [kind, ids] of idsByKind) targets.set(kind, await readTargets(tx, householdId, kind, ids))
+    const anyTarget = [...idsByKind].map(([kind, ids]) => ({ [TARGET_COLUMN[kind]]: { in: ids } }))
+    if (anyTarget.length > 0) {
+      const where = { householdId, OR: anyTarget }
       const rows = (await tx.nameSuggestion.findMany({ where })) as SuggestionRow[]
       for (const row of rows) {
-        const key = keyOf(kind, row[TARGET_COLUMN[kind]] ?? '', row.field, row.lang)
+        const { kind, targetId } = targetOf(row)
+        const key = keyOf(kind, targetId, row.field, row.lang)
         if (row.state === 'pending') pendingOf.set(key, row)
         else addRejected(key, row.text)
       }
       const rejections = await tx.nameProposalRejection.findMany({
         where,
-        select: { [TARGET_COLUMN[kind]]: true, field: true, lang: true, text: true },
+        select: { ...TARGET_SELECT, field: true, lang: true, text: true },
       })
       for (const row of rejections as unknown as ProposalRejectionRow[]) {
-        addRejected(keyOf(kind, row[TARGET_COLUMN[kind]] ?? '', row.field, row.lang), row.text)
+        const { kind, targetId } = targetOf(row)
+        addRejected(keyOf(kind, targetId, row.field, row.lang), row.text)
       }
     }
 
@@ -391,28 +414,37 @@ export async function createNameSuggestions(
     const newPending = writes.filter((w) => !w.existing).length
     if (pending + newPending > MAX_PENDING_SUGGESTIONS) throw new ToolError(TOO_MANY_PENDING)
 
+    // A new text for a slot with a pending row: update THAT row, by id and
+    // only while it is still pending, so a rejected row is never touched.
+    // A row a manager rejected meanwhile (count 0) gets a new pending row.
+    const creates: Prisma.NameSuggestionCreateManyInput[] = []
+    const createOf = (entry: SuggestionEntry, text: string): Prisma.NameSuggestionCreateManyInput => ({
+      householdId,
+      [TARGET_COLUMN[entry.kind]]: entry.targetId,
+      field: entry.field,
+      lang: entry.lang,
+      text,
+      source: 'mcp',
+      suggestedById: userId,
+    })
     for (const { entry, text, existing } of writes) {
-      const column = TARGET_COLUMN[entry.kind]
-      // By the slot's PENDING key: it finds only the pending row, so a
-      // rejected row of the slot is never updated.
-      await tx.nameSuggestion.upsert({
-        where: pendingUniqueWhere(column, entry.targetId, entry.field, entry.lang),
-        create: {
-          householdId,
-          [column]: entry.targetId,
-          field: entry.field,
-          lang: entry.lang,
-          text,
-          source: 'mcp',
-          suggestedById: userId,
-        },
-        update: { text, source: 'mcp', suggestedById: userId },
-        select: { id: true },
+      if (!existing) {
+        creates.push(createOf(entry, text))
+        continue
+      }
+      const { count } = await tx.nameSuggestion.updateMany({
+        where: { id: existing.id, state: 'pending' },
+        data: { text, source: 'mcp', suggestedById: userId },
       })
-      if (existing) answer.replaced += 1
-      else answer.added += 1
+      if (count === 1) answer.replaced += 1
+      else creates.push(createOf(entry, text))
     }
-  })
+    // Every new row in ONE statement. The unique key (target, field, lang,
+    // pendingSlot) still refuses a second pending row of a slot (P2002), as
+    // the upsert did when two calls raced.
+    if (creates.length > 0) await tx.nameSuggestion.createMany({ data: creates })
+    answer.added += creates.length
+  }, TRANSACTION_OPTIONS)
 
   if (answer.added + answer.replaced > 0) {
     await (deps.publish ?? ((c, h) => publishHouseholdChange(c, ['CATALOG'], h)))(ctx, householdId)

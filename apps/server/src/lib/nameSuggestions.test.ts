@@ -5,17 +5,36 @@ import type { NameSuggestionWorld } from '../test/nameSuggestionWorld.js'
 // (catalog templates plan PR M1, task M1.5; design 9.5): the role, the ids of
 // two households, the skip rules, the limits, and the event after the commit.
 
-const hooks = vi.hoisted(() => ({ depth: 0 }))
+const hooks = vi.hoisted(() => ({ depth: 0, options: [] as unknown[], calls: [] as string[] }))
 
 vi.mock('./prisma.js', async () => {
   const { createNameSuggestionWorld } = await import('../test/nameSuggestionWorld.js')
   const n = createNameSuggestionWorld()
   const plain = n.world.client.$transaction
   n.world.extend({
-    $transaction: async (arg: unknown) => {
+    $transaction: async (arg: unknown, options?: unknown) => {
       hooks.depth += 1
+      hooks.options.push(options)
+      // Every query inside the callback is one database round trip: count them.
+      const counted = (tx: Record<string, unknown>) =>
+        new Proxy(tx, {
+          get(obj, model) {
+            const value = Reflect.get(obj, model)
+            if (typeof model !== 'string' || !value || typeof value !== 'object') return value
+            return new Proxy(value as Record<string, unknown>, {
+              get(m, method) {
+                const fn = Reflect.get(m, method)
+                if (typeof method !== 'string' || typeof fn !== 'function') return fn
+                return (...args: unknown[]) => {
+                  hooks.calls.push(`${model}.${method}`)
+                  return fn.apply(m, args)
+                }
+              },
+            })
+          },
+        })
       try {
-        return await plain(arg)
+        return await plain(async (tx: Record<string, unknown>) => (arg as (t: unknown) => Promise<unknown>)(counted(tx)))
       } finally {
         hooks.depth -= 1
       }
@@ -39,6 +58,8 @@ const DAY = 24 * 60 * 60 * 1000
 
 function seed() {
   hooks.depth = 0
+  hooks.options = []
+  hooks.calls = []
   n.resetAll()
   n.world.seedHouseholds({
     households: [householdRow('hh_1', 'user_owner'), householdRow('hh_2', OTTO)],
@@ -256,5 +277,76 @@ describe('createNameSuggestions', () => {
     expect(again).toEqual({ added: 1, replaced: 0, skipped: [] })
     // And the rejections are untouched (suggest_names never writes them)
     expect(rejections.state.rows).toHaveLength(2)
+  })
+  it('uses a fixed, small number of queries in its transaction, however many entries it gets', async () => {
+    // Given 30 items, 2 tags and 2 vendors with no TW name, and Milk with a
+    // pending TW suggestion (production: each query is one slow round trip
+    // to the database, and the transaction must end within its time limit)
+    await createNameSuggestions(prisma, CALLER, [entry({})])
+    const items = Array.from({ length: 30 }, (_, i) => `item${i}`)
+    for (const id of items) n.addRow('item', { id, householdId: 'hh_1', name: id, names: { en: id } })
+    n.addRow('tag', { id: 'fruit', householdId: 'hh_1', name: 'Fruit', names: { en: 'Fruit' } })
+    n.addRow('vendor', { id: 'costco', householdId: 'hh_1', name: 'Costco', names: { en: 'Costco' } })
+    hooks.calls = []
+    hooks.options = []
+
+    // When the agent sends 35 suggestions of three kinds, one of them a new
+    // text for Milk
+    const answer = await createNameSuggestions(prisma, CALLER, [
+      entry({ text: '鮮奶' }),
+      ...items.map((id) => entry({ targetId: id, text: `${id} 中` })),
+      entry({ kind: 'tag', targetId: 'fruit', text: '水果' }),
+      entry({ kind: 'tag', targetId: 'dairy', lang: 'en', text: 'Milk things' }),
+      entry({ kind: 'vendor', targetId: 'ikea', text: '宜家' }),
+      entry({ kind: 'vendor', targetId: 'costco', text: '好市多' }),
+    ])
+
+    // Then every entry is written
+    expect(answer).toEqual({ added: 33, replaced: 1, skipped: [{ index: 32, reason: 'ALREADY_FILLED' }] })
+    expect(suggestions.state.rows.filter((r) => r.state === 'pending')).toHaveLength(34)
+    // And the transaction made one query per kind of target, plus six: no
+    // query per entry
+    expect([...hooks.calls].sort()).toEqual(
+      [
+        'householdMember.findUnique',
+        'item.findMany',
+        'tag.findMany',
+        'vendor.findMany',
+        'nameSuggestion.findMany',
+        'nameProposalRejection.findMany',
+        'nameSuggestion.count',
+        'nameSuggestion.updateMany',
+        'nameSuggestion.createMany',
+      ].sort(),
+    )
+    // And it asks for a longer time limit than Prisma's 5 seconds
+    expect(hooks.options).toEqual([{ timeout: 20_000, maxWait: 10_000 }])
+  })
+
+  it('adds a pending row when the one it would replace was rejected meanwhile', async () => {
+    // Given Milk has a pending TW suggestion that a manager rejects while
+    // the agent's call runs (between its read and its write)
+    await createNameSuggestions(prisma, CALLER, [entry({})])
+    const plainUpdateMany = suggestions.client.updateMany
+    let rejectedOnce = false
+    suggestions.client.updateMany = async (args) => {
+      if (!rejectedOnce) {
+        rejectedOnce = true
+        await plainUpdateMany({ where: { itemId: 'milk' }, data: { state: 'rejected', rejectedAt: new Date() } })
+      }
+      return plainUpdateMany(args)
+    }
+    try {
+      // When the agent sends a new text
+      const answer = await createNameSuggestions(prisma, CALLER, [entry({ text: '鮮奶' })])
+      // Then the rejected row stays, and the new text is a new pending row
+      expect(answer).toEqual({ added: 1, replaced: 0, skipped: [] })
+      expect(suggestions.state.rows.map((r) => [r.text, r.state])).toEqual([
+        ['牛奶', 'rejected'],
+        ['鮮奶', 'pending'],
+      ])
+    } finally {
+      suggestions.client.updateMany = plainUpdateMany
+    }
   })
 })
