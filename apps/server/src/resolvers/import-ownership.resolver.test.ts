@@ -202,10 +202,10 @@ type ShelfRow = {
 }
 
 const mockPrisma = prisma as unknown as {
-  tag: { findUnique: ReturnType<typeof vi.fn> }
-  tagType: { findUnique: ReturnType<typeof vi.fn> }
-  vendor: { findUnique: ReturnType<typeof vi.fn> }
-  shelf: { findUnique: ReturnType<typeof vi.fn> }
+  tag: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }
+  tagType: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }
+  vendor: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }
+  shelf: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }
   $tag: OwnedRowFake<TagRow>
   $tagType: OwnedRowFake<TagTypeRow>
   $vendor: OwnedRowFake<VendorRow>
