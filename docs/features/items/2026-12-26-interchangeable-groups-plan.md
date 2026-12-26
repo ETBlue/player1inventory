@@ -32,7 +32,7 @@ Design: [`2026-12-26-interchangeable-groups-design.md`](2026-12-26-interchangeab
 Written from `develop` at `9befddc99` (2026-12-26, the design merged).
 
 In this plan, "Qn" is an owner answer from the design, "Pn" a decision this plan makes, and
-"GQn" an open question on this plan (the last section).
+"GQn" an owner answer on this plan (the last section).
 
 **Words.** The app already uses "group" for the Pantry group-by views (`?groupBy=`,
 `GroupCard`, `getGroupPackTotals`, `RecipeGroupView`, `ShelfGroupView`). **In code, always
