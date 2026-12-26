@@ -11,17 +11,22 @@ import { LocationsPage } from '../pages/settings/LocationsPage'
 // | 1 | the sidebar switcher | sub-locations start folded; a fold row opens one level and keeps the menu open; a pick inside works |
 // | 2 | Settings › Locations | the same tree; the open rows are remembered on the device, also after a reload |
 // | 3 | the location page's title switcher | a search finds a row inside a folded branch and shows its path |
+// | 4 | the switcher search (PR W1b) | a search shows a match with its parents, and a pick works |
+// | 5 | Add inside (PR W1b) | "Add a location inside House" makes a child of House |
+// | 6 | Move to… (PR W1b) | two taps move Go bag, with Power, into Car |
+// | 7 | "My Home" (PR W1b, N11) | its Move to… is turned off, with the reason |
+// | 8 | delete with sub-locations (PR W1b) | the default moves them up; "Delete them too" removes them |
 //
 // ── THE FIXTURE ──────────────────────────────────────────────────────────────
 //
 // My Home (the seeded default), House › Go bag › Power, and Car › Trunk box.
 // Two branches, and one of them three levels deep, so "opens every level at
 // once" and "opens the wrong branch" each fail a test. The rows are written
-// to IndexedDB after the first load (`seedRows`): no UI can add a
-// sub-location before PR W1b.
+// to IndexedDB after the first load (`seedRows`), so each test starts from
+// the same tree.
 //
-// Local only: the cloud tree needs the server's `moveLocation` to build, and
-// its web flows come with PR W1b (`sub-locations-cloud.spec.ts`).
+// Local only. The cloud flows (a move between trees with the confirm, a
+// bag's People) are in `sub-locations-cloud.spec.ts`.
 
 const now = new Date().toISOString()
 
@@ -189,4 +194,148 @@ test('user can find a folded sub-location by search in the location title switch
       .getByRole('button', { name: 'Power', exact: true }),
   ).toBeVisible()
   await expect.poll(() => new URL(page.url()).pathname).toMatch(/\/power$/)
+})
+
+/** The location page of `id`, once its name field shows. */
+async function openLocationPage(page: Page, id: string) {
+  await page.goto(`/settings/household/locations/${id}`)
+  await expect(
+    page.getByRole('main').getByRole('textbox', { name: 'Name', exact: true }),
+  ).toBeVisible()
+}
+
+test('user can search the location switcher and pick a match inside a folded branch', async ({
+  page,
+}) => {
+  // Given the tree, and the pantry with the sidebar switcher
+  await seedTree(page)
+  const locations = new LocationsPage(page)
+  await locations.openPantry()
+
+  // When the user opens the switcher and types "pow"
+  await locations.switcher().click()
+  const menu = page.getByRole('menu')
+  // The search box is a plain text input (SearchInput)
+  await menu.getByRole('textbox', { name: 'Search locations' }).fill('pow')
+
+  // Then Power shows with its parents, and Car does not
+  await expect(
+    menu.getByRole('menuitem', { name: 'Power', exact: true }),
+  ).toBeVisible()
+  await expect(
+    menu.getByRole('menuitem', { name: 'House', exact: true }),
+  ).toBeVisible()
+  await expect(
+    menu.getByRole('menuitem', { name: 'Car', exact: true }),
+  ).toHaveCount(0)
+
+  // And picking Power makes it the active location
+  await menu.getByRole('menuitem', { name: 'Power', exact: true }).click()
+  await expect(locations.switcher()).toHaveText('Power')
+})
+
+test('user can add a location inside another one', async ({ page }) => {
+  // Given the House page
+  await seedTree(page)
+  await openLocationPage(page, 'house')
+
+  // When the user adds "Kitchen" inside House
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Add a location inside House' })
+    .click()
+  const dialog = page.getByRole('dialog', {
+    name: 'Add a location inside House',
+  })
+  await dialog.getByRole('textbox').fill('Kitchen')
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  // Then Settings › Locations shows Kitchen inside House
+  const locations = new LocationsPage(page)
+  await locations.navigateTo()
+  await locations
+    .main()
+    .getByRole('button', { name: 'Sub-locations of House' })
+    .click()
+  await locations.expectOrder(['My Home', 'House', 'Go bag', 'Kitchen', 'Car'])
+})
+
+test('user can move a location into another tree with two taps', async ({
+  page,
+}) => {
+  // Given the Go bag page: Go bag is inside House and holds Power
+  await seedTree(page)
+  await openLocationPage(page, 'bag')
+  const main = page.getByRole('main')
+  await expect(main).toContainText('Inside House')
+
+  // When the user opens Move to… and picks Car
+  await main.getByRole('button', { name: 'Move to…' }).click()
+  const picker = page.getByRole('dialog', { name: 'Move Go bag to…' })
+  // Power (inside Go bag) is not offered
+  await expect(picker.getByRole('button', { name: /^Power/ })).toHaveCount(0)
+  await picker.getByRole('button', { name: /^Car/ }).click()
+
+  // Then Go bag is inside Car at once, and Power moved with it
+  await expect(picker).toHaveCount(0)
+  await expect(main).toContainText('Inside Car')
+  await openLocationPage(page, 'power')
+  await expect(page.getByRole('main')).toContainText('Inside Car › Go bag')
+})
+
+test('user sees that "My Home" cannot move inside another location', async ({
+  page,
+}) => {
+  await seedTree(page)
+  await openLocationPage(page, 'local')
+  const move = page.getByRole('main').getByRole('button', { name: 'Move to…' })
+  await expect(move).toBeDisabled()
+  await expect(page.getByRole('main')).toContainText(
+    'My Home always stays a top location.',
+  )
+})
+
+test('user can delete a location and choose what happens to its sub-locations', async ({
+  page,
+}) => {
+  await seedTree(page)
+
+  // When the user deletes Go bag with the default choice
+  await openLocationPage(page, 'bag')
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Delete Go bag', exact: true })
+    .click()
+  let confirm = page.getByRole('alertdialog')
+  await expect(
+    confirm.getByRole('button', { name: 'Move them up to House' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page).toHaveURL(/\/settings\/household\/locations$/)
+
+  // Then Power is inside House now
+  await openLocationPage(page, 'power')
+  await expect(page.getByRole('main')).toContainText('Inside House')
+
+  // When the user deletes Car with "Delete them too"
+  await openLocationPage(page, 'car')
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Delete Car', exact: true })
+    .click()
+  confirm = page.getByRole('alertdialog')
+  await confirm.getByRole('button', { name: 'Delete them too' }).click()
+  await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page).toHaveURL(/\/settings\/household\/locations$/)
+
+  // Then Car and Trunk box are both gone
+  const locations = new LocationsPage(page)
+  await locations.expectOrder(['My Home', 'House'])
+  await expect(
+    locations.main().getByText('Trunk box', { exact: true }),
+  ).toHaveCount(0)
+  await expect(locations.main().getByText('Car', { exact: true })).toHaveCount(
+    0,
+  )
 })
