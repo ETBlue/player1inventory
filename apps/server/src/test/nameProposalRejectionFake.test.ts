@@ -77,4 +77,15 @@ describe('nameProposalRejectionFake', () => {
     expect(rows.map((r) => r.itemId ?? r.tagId)).toEqual(['i1', 't1'])
     await expect(fake.client.findMany({ where: { OR: [{ text: '牛奶' }] } })).rejects.toThrow()
   })
+  it('creates many rows in one statement; skipDuplicates leaves out a taken key, without it nothing is added', async () => {
+    const fake = createNameProposalRejectionFake()
+    await fake.client.create({ data: { ...BASE, itemId: 'i1' } })
+    await expect(fake.client.createMany({ data: [{ ...BASE, itemId: 'i2' }, { ...BASE, itemId: 'i1' }] })).rejects.toMatchObject({
+      code: 'P2002',
+    })
+    expect(fake.state.rows.map((r) => r.itemId)).toEqual(['i1'])
+    const done = await fake.client.createMany({ data: [{ ...BASE, itemId: 'i2' }, { ...BASE, itemId: 'i1' }], skipDuplicates: true })
+    expect(done).toEqual({ count: 1 })
+    expect(fake.state.rows.map((r) => r.itemId)).toEqual(['i1', 'i2'])
+  })
 })

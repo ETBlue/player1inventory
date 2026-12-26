@@ -15,7 +15,8 @@
 //     rejected rows (a NULL is distinct); and (<target>, field, lang, text).
 //   - the primary key on `id`, with P2002, and `data.id` honoured.
 //   - `createMany({ data })`, all rows or none, as one SQL statement is
-//     (no `skipDuplicates`). `OR` over the target columns in a `where`.
+//     (no `skipDuplicates`). `OR` over the target columns, `field` and
+//     `lang` in a `where`.
 //   - `upsert` by ONE compound key by its Prisma name
 //     (`itemId_field_lang_pendingSlot` with `pendingSlot: true`, ...) with
 //     every field of it. Any other `where` throws, as Prisma refuses
@@ -93,7 +94,8 @@ const WHERE: WhereSpec = {
   rejectedAt: 'nullableDateLt',
   ...Object.fromEntries(TARGET_COLUMNS.map((c) => [c, 'nullableIn'])),
   // Prisma's `OR` over the target columns: one read for every kind at once.
-  OR: { or: Object.fromEntries(TARGET_COLUMNS.map((c) => [c, 'nullableIn'])) },
+  // With `field` and `lang`, one branch is one slot.
+  OR: { or: { ...Object.fromEntries(TARGET_COLUMNS.map((c) => [c, 'nullableIn'])), field: 'equals', lang: 'equals' } },
 }
 
 /** P2002: a unique key or the primary key is taken. */
