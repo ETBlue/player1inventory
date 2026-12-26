@@ -6,9 +6,9 @@ import {
   type Page,
   test,
 } from '@playwright/test'
-import { injectAxe } from 'axe-playwright'
+import { checkA11y, injectAxe } from 'axe-playwright'
 import { CLOUD_WEB_URL, E2E_SECOND_USER_ID, E2E_USER_ID } from '../constants'
-import { checkDialogA11y } from '../helpers/axe'
+import { AXE_OPTIONS, checkDialogA11y } from '../helpers/axe'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import {
   createCloudUser,
@@ -22,6 +22,7 @@ import {
   warmUpLiveSocket,
 } from '../helpers/liveSocket'
 import { newUserContext } from '../helpers/userContext'
+import { LocationsPage } from '../pages/settings/LocationsPage'
 import { makeGql } from '../utils/cloud'
 
 // ── WHAT THIS FILE COVERS (sub-locations plan PR W1b) ────────────────────────
@@ -30,8 +31,8 @@ import { makeGql } from '../utils/cloud'
 //
 // | # | Test | What must be true |
 // |---|------|-------------------|
-// | 1 | a move between trees | the confirm lists who loses access; Move moves; the person who lost access gets the live LOCATION event, leaves Go bag and sees one toast; axe scan of the confirm |
-// | 2 | a bag's People | read only, from the top location, with a link to it |
+// | 1 | a move between trees (the Info form's Parent location and Save) | the confirm opens from Save and lists who loses access; Move moves; the person who lost access gets the live LOCATION event, leaves Go bag and sees one toast; axe scans of the open field and the confirm |
+// | 2 | a bag's People | read only, from the top location, with a link to it; a viewer's Parent location field is off |
 //
 // ── THE FIXTURE ──────────────────────────────────────────────────────────────
 //
@@ -141,16 +142,19 @@ test('user who moves a bag to another tree confirms who loses access, and that p
       }),
   })
 
-  // When OWNER opens Go bag's page, Move to…, and picks Car
+  // When OWNER opens Go bag's page, picks Car as the parent, and presses
+  // Save
   const page = await openAs(browser, OWNER)
   await page.goto(`/settings/household/locations/${seed.bag}`)
-  const main = page.getByRole('main')
-  await expect(main).toContainText('Inside House')
-  await main.getByRole('button', { name: 'Move to…' }).click()
-  await page
-    .getByRole('dialog', { name: 'Move Go bag to…' })
-    .getByRole('button', { name: /^Car/ })
-    .click()
+  const locations = new LocationsPage(page)
+  await expect(locations.parentField()).toHaveText('House')
+  // The open field passes axe (scanned alone, light mode)
+  await locations.parentField().click()
+  await expect(page.getByRole('option', { name: /^Car/ })).toBeVisible()
+  await injectAxe(page)
+  await checkA11y(page, '[role="listbox"]', AXE_OPTIONS)
+  await page.keyboard.press('Escape')
+  await locations.pickParentAndSave('Car')
 
   // Then the confirm lists CLEO under "Lose access to Go bag"
   const confirm = page.getByRole('dialog', { name: 'Move Go bag into Car?' })
@@ -161,13 +165,12 @@ test('user who moves a bag to another tree confirms who loses access, and that p
       .locator('xpath=..'),
   ).toContainText(NAMES[CLEO])
   // And the confirm passes axe (scanned alone, light mode)
-  await injectAxe(page)
   await checkDialogA11y(page, '[role="dialog"]')
 
   // When OWNER presses Move
   await confirm.getByRole('button', { name: 'Move', exact: true }).click()
   await expect(confirm).toHaveCount(0)
-  await expect(main).toContainText('Inside Car')
+  await expect(locations.parentField()).toHaveText('Car')
 
   // Then the server has Go bag in Car's tree
   await expect
@@ -205,6 +208,7 @@ test("user sees a bag's people read only, from its top location", async ({
   await expect(main.getByRole('link', { name: 'Open House' })).toBeVisible()
   await expect(main.getByRole('button', { name: 'Add person' })).toHaveCount(0)
   await expect(main.getByRole('button', { name: /^Leave/ })).toHaveCount(0)
-  // A viewer gets no Move to… either
-  await expect(main.getByRole('button', { name: 'Move to…' })).toHaveCount(0)
+  // A viewer sees the parent field, turned off
+  await expect(new LocationsPage(page).parentField()).toBeDisabled()
+  await expect(new LocationsPage(page).parentField()).toHaveText('House')
 })

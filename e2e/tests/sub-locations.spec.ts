@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { seedRows } from '../helpers/locationSeed'
+import { expectSaveDone } from '../helpers/saveDone'
 import { LocationsPage } from '../pages/settings/LocationsPage'
 
 // ── WHAT THIS FILE COVERS (sub-locations plan PR W1a) ────────────────────────
@@ -13,8 +14,8 @@ import { LocationsPage } from '../pages/settings/LocationsPage'
 // | 3 | the location page's title switcher | a search finds a row inside a folded branch and shows its path |
 // | 4 | the switcher search (PR W1b) | a search shows a match with its parents, and a pick works |
 // | 5 | Add inside (PR W1b) | "Add a location inside House" makes a child of House |
-// | 6 | Move to… (PR W1b) | two taps move Go bag, with Power, into Car |
-// | 7 | "My Home" (PR W1b, N11) | its Move to… is turned off, with the reason |
+// | 6 | Parent location (PR W1b, owner review of #732) | the field and Save move Go bag, with Power, into Car |
+// | 7 | "My Home" (PR W1b, N11) | its Parent location field is turned off, with the reason |
 // | 8 | delete with sub-locations (PR W1b) | the default moves them up; "Delete them too" removes them |
 //
 // ── THE FIXTURE ──────────────────────────────────────────────────────────────
@@ -265,27 +266,33 @@ test('user can add a location inside another one', async ({ page }) => {
   await locations.expectOrder(['My Home', 'House', 'Go bag', 'Kitchen', 'Car'])
 })
 
-test('user can move a location into another tree with two taps', async ({
+test('user can move a location into another tree with the parent field', async ({
   page,
 }) => {
   // Given the Go bag page: Go bag is inside House and holds Power
   await seedTree(page)
   await openLocationPage(page, 'bag')
-  const main = page.getByRole('main')
-  await expect(main).toContainText('Inside House')
+  const locations = new LocationsPage(page)
+  await expect(locations.parentField()).toHaveText('House')
 
-  // When the user opens Move to… and picks Car
-  await main.getByRole('button', { name: 'Move to…' }).click()
-  const picker = page.getByRole('dialog', { name: 'Move Go bag to…' })
-  // Power (inside Go bag) is not offered
-  await expect(picker.getByRole('button', { name: /^Power/ })).toHaveCount(0)
-  await picker.getByRole('button', { name: /^Car/ }).click()
+  // Power (inside Go bag) is in the list, but off
+  await locations.parentField().click()
+  await expect(page.getByRole('option', { name: /^Power/ })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  )
+  await page.keyboard.press('Escape')
 
-  // Then Go bag is inside Car at once, and Power moved with it
-  await expect(picker).toHaveCount(0)
-  await expect(main).toContainText('Inside Car')
+  // When the user picks Car and presses Save
+  await locations.pickParentAndSave('Car')
+
+  // Then Go bag is inside Car, and Power moved with it
+  await expectSaveDone(page)
+  await expect(locations.parentField()).toHaveText('Car')
   await openLocationPage(page, 'power')
-  await expect(page.getByRole('main')).toContainText('Inside Car › Go bag')
+  await expect(locations.parentField()).toHaveText('Go bag')
+  await openLocationPage(page, 'bag')
+  await expect(locations.parentField()).toHaveText('Car')
 })
 
 test('user sees that "My Home" cannot move inside another location', async ({
@@ -293,8 +300,7 @@ test('user sees that "My Home" cannot move inside another location', async ({
 }) => {
   await seedTree(page)
   await openLocationPage(page, 'local')
-  const move = page.getByRole('main').getByRole('button', { name: 'Move to…' })
-  await expect(move).toBeDisabled()
+  await expect(new LocationsPage(page).parentField()).toBeDisabled()
   await expect(page.getByRole('main')).toContainText(
     'My Home always stays a top location.',
   )
@@ -320,7 +326,7 @@ test('user can delete a location and choose what happens to its sub-locations', 
 
   // Then Power is inside House now
   await openLocationPage(page, 'power')
-  await expect(page.getByRole('main')).toContainText('Inside House')
+  await expect(new LocationsPage(page).parentField()).toHaveText('House')
 
   // When the user deletes Car with "Delete them too"
   await openLocationPage(page, 'car')

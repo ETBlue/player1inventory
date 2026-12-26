@@ -172,6 +172,32 @@ export class LocationsPage {
       .click()
   }
 
+  /**
+   * The "Parent location" field of a location's Info tab (owner review of
+   * #732): a Select, label `settings.locations.parent.label`
+   * (`ParentLocationField.tsx`).
+   */
+  parentField(): Locator {
+    return this.main().getByRole('combobox', { name: 'Parent location' })
+  }
+
+  /**
+   * Picks a parent in the "Parent location" field (options: the location
+   * names, and "None (top location)", `settings.locations.parent.none`),
+   * then presses the top bar "Save" (`TopBarSaveButton`). In cloud, a move
+   * that changes who has access opens the move confirm; the caller handles
+   * it.
+   */
+  async pickParentAndSave(name: string | RegExp) {
+    await this.parentField().click()
+    await this.page
+      .getByRole('option', {
+        name: typeof name === 'string' ? new RegExp(`^${name}`) : name,
+      })
+      .click()
+    await this.page.getByRole('button', { name: 'Save', exact: true }).click()
+  }
+
   /** Makes `name` the active location through the sidebar switcher. */
   async pickInSwitcher(name: string) {
     await this.switcher().click()
