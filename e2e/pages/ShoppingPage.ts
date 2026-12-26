@@ -1,4 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
+import { SEVERAL_ROUND_TRIPS_MS } from '../helpers/timeouts'
 import { withSteps } from './step'
 
 export class ShoppingPage {
@@ -51,8 +52,13 @@ export class ShoppingPage {
 
   async addItemToCart(name: string) {
     // Ticking adds 1 pack at once, with no dialog
-    // (src/routes/shopping/$vendorId.tsx, handleToggleCart; since 2026-11-30)
-    await this.getItemCheckbox(name).click()
+    // (src/routes/shopping/$vendorId.tsx, handleToggleCart; since 2026-11-30).
+    // The box stays disabled until the cart and the location rights have
+    // loaded (`!cart || !canEditHere` in the same file): several queries, so
+    // wait for it with `SEVERAL_ROUND_TRIPS_MS`, not the 5 s default.
+    const checkbox = this.getItemCheckbox(name)
+    await expect(checkbox).toBeEnabled({ timeout: SEVERAL_ROUND_TRIPS_MS })
+    await checkbox.click()
     // Wait for the mutation to complete: checkbox flips to "Remove {name}" once item is in cart
     await this.page.getByLabel(`Remove ${name}`).waitFor({ state: 'visible' })
   }

@@ -190,10 +190,7 @@ test('user can give an existing store the template links and add an item, with n
   await expect(page.getByText(/No item will be stocked/)).toBeVisible()
 
   // When the user presses Add
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(
-    page.getByRole('heading', { name: 'Added from the template' }),
-  ).toBeVisible()
+  await new AddFromTemplatePage(page).addAndWaitUntilDone()
 
   // Then the backend holds it
   await expect
@@ -252,10 +249,7 @@ test('user can stock the new items at the active location with the box on', asyn
   await expect(
     page.getByText('1 item will be stocked at My Home, with nothing on hand.'),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(
-    page.getByRole('heading', { name: 'Added from the template' }),
-  ).toBeVisible()
+  await new AddFromTemplatePage(page).addAndWaitUntilDone()
 
   // Then Eggs has one stock row, at My Home, with nothing on hand
   const eggs = (await readBack(page, request, baseURL)).items.find(
@@ -284,10 +278,7 @@ test('user picks Brown Rice, and it gets its template nutrients with it', async 
   // Given brown rice is picked, and added
   await pickItem(page, 'Brown Rice')
   await page.getByRole('button', { name: 'Preview' }).click()
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(
-    page.getByRole('heading', { name: 'Added from the template' }),
-  ).toBeVisible()
+  await new AddFromTemplatePage(page).addAndWaitUntilDone()
 
   // Then the new brown rice has fibre and protein
   await expect
@@ -349,10 +340,7 @@ test('user can add a go bag into a new location, with the water target', async (
   await expect(
     page.getByText('A new location, Go bag, will be created.'),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(
-    page.getByRole('heading', { name: 'Added from the template' }),
-  ).toBeVisible()
+  await template.addAndWaitUntilDone()
 
   // Then the backend has one more location, "Go bag"
   await expect
