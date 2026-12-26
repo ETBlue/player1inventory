@@ -163,7 +163,7 @@ export function AddNameDialog({
               // `onChange`, Enter to add, the combobox props and the list
               {...nameSuggestions}
             />
-            {children}
+            {children && <div className="mt-4">{children}</div>}
           </DialogMain>
           <DialogFooter>
             <Button variant="neutral-outline" onClick={onClose}>
