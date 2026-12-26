@@ -24,13 +24,18 @@ import type { ReferenceWorld } from '../test/referenceWorld.js'
 // inflammation (raises), `ne_b` n_b -> eff_1. `ne_into` wins over `ne_a`.
 // hh_2: own nutrient `n_s`.
 
+const hooks = vi.hoisted(() => ({ log: { calls: [] as string[], options: [] as unknown[] } }))
+
 vi.mock('../lib/prisma.js', async () => {
   const { createReferenceWorld } = await import('../test/referenceWorld.js')
+  const { countingTransaction } = await import('../test/countQueries.js')
   const r = createReferenceWorld()
+  r.world.extend({ $transaction: countingTransaction(r.world.client.$transaction, hooks.log) })
   return { prisma: { ...r.world.client, $r: r } }
 })
 
 import { prisma } from '../lib/prisma.js'
+import { clearQueryLog } from '../test/countQueries.js'
 import { householdMemberRow, householdRow } from '../test/householdRows.js'
 
 const r = (prisma as unknown as { $r: ReferenceWorld }).$r
@@ -157,6 +162,32 @@ describe('mergeNutrients', () => {
     // The child moved, the merged rows are gone
     expect(child()).toMatchObject({ parentId: 'n_into', parentKey: null })
     expect(nutrientIds()).toEqual(['n_child', 'n_into', 'n_s'])
+  })
+
+  it('moves every item link and own effect link with one write each, whatever their number', async () => {
+    // Given 20 more items with n_a, and 3 more own effect links on n_b
+    // (production: each query is one slow round trip to the database)
+    for (let i = 0; i < 20; i++) {
+      r.items.state.rows.push(item(`x${i}`, 'hh_1') as never)
+      await reference.client.itemNutrient.create({ data: { itemId: `x${i}`, nutrientId: 'n_a' } })
+    }
+    for (const key of ['sleep', 'mood', 'focus']) {
+      await reference.client.nutrientEffect.create({
+        data: { id: `ne_${key}`, householdId: 'hh_1', nutrientId: 'n_b', effectKey: key, direction: 'raises' },
+      })
+    }
+    clearQueryLog(hooks.log)
+    // When the manager merges n_a and n_b into n_into
+    const res = await run(MERGE, { from: ['n_a', 'n_b'], into: 'h:n_into' })
+    // Then every item has one row on n_into, and the effect links moved
+    expect(res.errors).toBeUndefined()
+    expect(rowsOf('x7')).toEqual([{ n: 'n_into', level: 'contains', amount: null }])
+    expect(link('ne_mood')).toMatchObject({ nutrientId: 'n_into' })
+    // And the moves were ONE write per table, not one per row
+    const count = (call: string) => hooks.log.calls.filter((c) => c === call).length
+    expect(count('itemNutrient.updateMany')).toBe(1)
+    expect(count('nutrientEffect.updateMany')).toBe(1)
+    expect(hooks.log.options).toEqual([{ timeout: 20_000 }])
   })
 
   it('user can merge an own nutrient into a built-in one, and the built-in link wins', async () => {

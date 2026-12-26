@@ -174,10 +174,17 @@ export const referenceMergeResolvers: Pick<Resolvers, 'Mutation'> = {
                   })
                 ).map((row) => row.itemId),
           )
+          // The winners are picked in memory, then ONE write moves them all
+          // (one slow round trip per query in production). One row per item
+          // moves, so the unique key (item, nutrient) is never hit.
+          const movedItemRows: string[] = []
           for (const row of fromItemRows) {
             if (hasInto.has(row.itemId)) continue
             hasInto.add(row.itemId)
-            await tx.itemNutrient.updateMany({ where: { id: row.id }, data: ends })
+            movedItemRows.push(row.id)
+          }
+          if (movedItemRows.length > 0) {
+            await tx.itemNutrient.updateMany({ where: { id: { in: movedItemRows } }, data: ends })
           }
 
           // ── Own effect links: a link `into` already has to the effect wins.
@@ -201,6 +208,7 @@ export const referenceMergeResolvers: Pick<Resolvers, 'Mutation'> = {
             }),
           )
           const keptRefs = new Set<string>()
+          const movedLinks: string[] = []
           for (const link of fromLinks) {
             const effect = effectOf(link)
             const winner = taken.get(effect)
@@ -208,8 +216,11 @@ export const referenceMergeResolvers: Pick<Resolvers, 'Mutation'> = {
               keptRefs.add(winner)
               continue
             }
-            await tx.nutrientEffect.updateMany({ where: { id: link.id, householdId }, data: ends })
+            movedLinks.push(link.id)
             taken.set(effect, `h:${link.id}`)
+          }
+          if (movedLinks.length > 0) {
+            await tx.nutrientEffect.updateMany({ where: { id: { in: movedLinks }, householdId }, data: ends })
           }
 
           // ── Own children move under `into`; then the `from` rows go (the
