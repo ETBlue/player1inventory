@@ -442,6 +442,47 @@ describe('ImportCard — a cross-account refusal says so in words', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 
+  it('user sees which location is too deep when the server refuses a cloud import', async () => {
+    // Given cloud mode and an import the server refuses: the backup's
+    // House tree is 3 levels deep, more than the household allows
+    await seedLocations(['local', 'My Home'])
+    localStorage.setItem('data-mode', 'cloud')
+    const payload = v15Payload('local')
+    const session: ImportSession = {
+      payload: payload as unknown as ExportPayload,
+      strategy: 'skip',
+      completedBatchKeys: new Set(),
+    }
+    const refusal = new CombinedGraphQLErrors({
+      errors: [
+        {
+          message: 'House is 3 levels deep. The household allows 2.',
+          extensions: {
+            code: 'BAD_USER_INPUT',
+            reason: 'LOCATION_TREE_TOO_DEEP',
+            locationName: 'House',
+            depth: 3,
+          },
+        },
+      ],
+    })
+    vi.mocked(importCloudData).mockRejectedValueOnce(
+      Object.assign(refusal, { session }),
+    )
+    const { container } = renderCard()
+
+    // When the user imports the backup
+    await uploadPayload(container, payload)
+    await waitFor(() => expect(importCloudData).toHaveBeenCalledTimes(1))
+
+    // Then the message names the location and its levels
+    expect(
+      await screen.findByText(
+        'The import stopped: House is 3 levels deep, more than the household allows. Raise “Levels inside a location” in Settings › Locations, then retry.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('user sees that their cloud data was cleared before the refusal', async () => {
     // Given the same refusal, on the `clear` strategy — `clearAllData` has
     // already run by the time the server refuses

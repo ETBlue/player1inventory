@@ -35,6 +35,15 @@ export interface DeleteButtonProps {
   buttonAriaLabel?: string
   dialogTitle?: string
   dialogDescription?: ReactNode
+  /**
+   * More of the confirm, under the description and before the buttons: a
+   * block that is not a sentence (a list, a choice). The description is a
+   * `<p>`, so a list or a button group cannot go in it. Sub-locations plan
+   * PR W1b: the location delete's choice for its sub-locations.
+   */
+  dialogBody?: ReactNode
+  /** Called when the trigger opens the confirm (to reset a choice in `dialogBody`). */
+  onOpen?: () => void
   confirmLabel?: string
   /**
    * The icon before the confirm button's word (design guide, *Button ›
@@ -70,6 +79,8 @@ export function DeleteButton({
   buttonAriaLabel,
   dialogTitle,
   dialogDescription,
+  dialogBody,
+  onOpen,
   confirmLabel,
   confirmIcon = <Trash2 />,
   confirmName,
@@ -143,7 +154,10 @@ export function DeleteButton({
         className={buttonClassName}
         aria-label={buttonAriaLabel}
         disabled={disabled}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          onOpen?.()
+          setOpen(true)
+        }}
       >
         {trigger}
       </Button>
@@ -159,6 +173,7 @@ export function DeleteButton({
             <AlertDialogDescription>
               {dialogDescription ?? t('common.deleteConfirmDescription')}
             </AlertDialogDescription>
+            {dialogBody}
             {typedMode && (
               <div className="space-y-1">
                 {/* The name as stored: no `capitalize` (Name Display Convention).

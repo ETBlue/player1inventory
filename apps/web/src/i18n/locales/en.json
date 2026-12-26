@@ -1082,7 +1082,9 @@
         "retry": "Retry",
         "unnamed": "Location",
         "choosePerson": "Choose a person",
-        "membersLoadError": "Could not load the household members. Try again."
+        "membersLoadError": "Could not load the household members. Try again.",
+        "fromTop": "People come from {{top}}. Change them on the page of {{top}}.",
+        "openTop": "Open {{top}}"
       },
       "danger": {
         "title": "Danger zone",
@@ -1111,6 +1113,44 @@
           "inCart": "in a cart",
           "confirm": "Remove and save"
         }
+      },
+      "deleteSubLocations": {
+        "heading": "Sub-locations inside {{location}}:",
+        "label": "What happens to the sub-locations of {{location}}",
+        "moveUp": "Move them up to {{parent}}",
+        "moveUpTop": "Move them up to the top level",
+        "deleteToo": "Delete them too",
+        "moveUpNote": "They keep their stock, carts, logs and notes.",
+        "keepPeople": "They keep their stock, carts, logs and notes, and the people of {{location}}.",
+        "deleteTooNote": "They are deleted with everything inside them: stock, carts, logs and notes."
+      },
+      "depth": {
+        "label": "Levels inside a location",
+        "hint": "How many levels of sub-locations a top location may hold. 1 means sub-locations may not hold their own.",
+        "tooDeep": "{{name}} is {{depth}} levels deep. Move some of its sub-locations up first, or keep a higher number."
+      },
+      "move": {
+        "defaultStaysTop": "{{name}} always stays a top location.",
+        "tooDeep": "Too deep. Levels inside a location: {{depth}}",
+        "confirmTitle": "Move {{name}} into {{target}}?",
+        "confirmTitleTop": "Make {{name}} a top location?",
+        "confirmDescription": "{{name}} and its sub-locations will get their people from {{top}}.",
+        "confirmDescriptionTop": "{{name}} will have its own people. Everyone who can see it now keeps their role unless you change it.",
+        "gain": "Gain access to {{name}}",
+        "loss": "Lose access to {{name}}",
+        "peopleTitle": "People of {{name}}",
+        "roleLabel": "Role of {{name}}",
+        "noAccess": "No access",
+        "confirm": "Move",
+        "moving": "Moving…",
+        "changed": "The people who can see {{name}} changed. Look at the lists again before you move it.",
+        "error": "Could not move {{name}}. Please try again."
+      },
+      "parent": {
+        "label": "Parent location",
+        "none": "None (top location)",
+        "inside": "{{name}} cannot go inside itself or its sub-locations",
+        "notOrganizer": "Only an organizer of {{top}} can put a location in it"
       }
     },
     "shelves": {
@@ -1373,7 +1413,9 @@
           "shoppingCarts": "Shopping Carts",
           "cartItems": "Cart Items"
         }
-      }
+      },
+      "locationTreeTooDeepCloud": "The import stopped: {{name}} is {{depth}} levels deep, more than the household allows. Raise “Levels inside a location” in Settings › Locations, then retry.",
+      "locationCycleCloud": "The import stopped: the backup has locations inside each other in a loop."
     },
     "nutrients": {
       "label": "Nutrients",
@@ -1760,7 +1802,9 @@
     "triggerLabel": "Switch location (current: {{name}})",
     "manage": "Manage locations",
     "triggerLabelViewOnly": "Switch location (current: {{name}} View only)",
-    "viewOnly": "View only"
+    "viewOnly": "View only",
+    "search": "Search locations",
+    "noMatch": "No location matches “{{query}}”"
   },
   "roles": {
     "location": {

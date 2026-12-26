@@ -84,6 +84,17 @@ A few writes need a stronger role. For example, only an **organizer** may remove
 | viewer | every row disabled (still shows what is stocked) | no | no | no | "Only a participant or organizer of `{location}` can change its items." |
 | no role (an owner or manager with "No access") | no Items tab | | | | |
 
+**Sub-locations** (a location inside another, cloud) have no roles of their own. A person's role on a sub-location is their role on its top location.
+
+| Place | What a person sees |
+|---|---|
+| a sub-location's page, People | the top location's people, read only: "People come from `{top}`. Change them on the page of `{top}`." and a link to the top's page. No role picker, no Remove, no Add person, no Leave |
+| the **Parent location** field (Info tab) | everyone sees it. An organizer of the top location may change it (local mode: always); anyone else sees it turned off, like the name |
+| the **Parent location** choices | "None (top location)", then every location, also the ones the person cannot pick. Such a choice is turned off, with the reason under its name: "`{name}` cannot go inside itself or its sub-locations", "Only an organizer of `{top}` can put a location in it", or "Too deep. Levels inside a location: `{n}`" |
+| **Parent location** in the Add location dialog (Settings › Locations) | the same choices, for a new location: "None (top location)" (the default) and every location. A location where one more level does not fit, or (cloud) a tree where the person is not an organizer of its top, is turned off with the reason. The tree changes only through a Parent location field, like a tag's parent |
+| "My Home" (local) | **Parent location** turned off, with "My Home always stays a top location." under it |
+| **Levels inside a location** (Settings › Locations) | an owner or manager may change it. Anyone else sees the value turned off, with the read-only note |
+
 **The app only hides. The server checks every write.** Hiding a control keeps a person from pressing a button that would fail. It is not the protection.
 
 ---

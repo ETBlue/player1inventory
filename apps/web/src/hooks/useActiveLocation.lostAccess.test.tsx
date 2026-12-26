@@ -367,6 +367,39 @@ describe('ActiveLocationProvider — losing the role on the active location (hou
     expect(toastInfo).toHaveBeenCalledWith(LOST_TOAST)
   })
 
+  it('user whose active bag is moved to a tree they have no role on is moved, with one toast', async () => {
+    // Given the tab shows Go bag, a sub-location of my Garage (the caller's
+    // role comes from my Garage). Sub-locations plan task W1b.7, Q53.
+    const BAG_ID = 'clw3k1q2b0003s9f8h7g6d5b4'
+    const bag = {
+      ...loc(BAG_ID, 'Go bag', 2, 'participant'),
+      ...cloudLocationTreeFields(BAG_ID, GARAGE_ID, GARAGE_ID),
+    }
+    const toBag = vi.fn(() => ({ data: { bootstrapCarts: [] } }))
+    const { mocks } = standardMocks([
+      bootstrapMock(BAG_ID, toBag),
+      probeMock(BAG_ID, 'Go bag row'),
+    ])
+    serverList = [HOME, GARAGE, bag]
+    localStorage.setItem(activeLocationStorageKey('cloud'), BAG_ID)
+    renderProvider(mocks)
+    await screen.findByText('Go bag row')
+
+    // When an organizer moves Go bag into a tree the caller has no role on,
+    // and the live LOCATION event makes the tab read again
+    serverList = [HOME, GARAGE]
+    await userEvent.click(screen.getByRole('button', { name: 'live LOCATION' }))
+
+    // Then the tab is on its first other location, with one toast that
+    // names Go bag
+    await screen.findByText('Home row')
+    expect(activeId()).toBe(HOME_ID)
+    expect(toastInfo).toHaveBeenCalledTimes(1)
+    expect(toastInfo).toHaveBeenCalledWith(
+      'You no longer have access to Go bag.',
+    )
+  })
+
   it('user who leaves the active location in this tab is moved too, with no live event', async () => {
     // Given the tab shows GARAGE. The server never sends a tab its own
     // change, so only the leave hook's own refetch can move this tab.

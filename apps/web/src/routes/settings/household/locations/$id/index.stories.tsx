@@ -60,15 +60,22 @@ const KITCHEN_PEOPLE: [string, LocationRole][] = [
 // The Kitchen's description (notes plan PR 6). Demo text.
 const KITCHEN_DESCRIPTION = 'Under the stairs. The big freezer is on the left.'
 
+// A sub-location of the Kitchen (sub-locations plan PR W1b): its people
+// are the Kitchen's.
+const BAG = 'loc-go-bag'
+
 function mocks({
   me,
   people,
   description = KITCHEN_DESCRIPTION,
+  withBag = false,
 }: {
   me: string
   people: [string, LocationRole][]
   /** The Kitchen's description; `null` for none */
   description?: string | null
+  /** Add Go bag inside the Kitchen */
+  withBag?: boolean
 }): NonNullable<MockedProviderProps['mocks']> {
   const householdRole = HOUSEHOLD.find(([id]) => id === me)?.[2] ?? 'member'
   const myRole = people.find(([id]) => id === me)?.[1] ?? null
@@ -104,6 +111,28 @@ function mocks({
                   notCheckedDays: 180,
                   warnLowStock: false,
                 },
+                ...(withBag
+                  ? [
+                      {
+                        __typename: 'Location',
+                        description: null,
+                        id: BAG,
+                        name: 'Go bag',
+                        order: 1,
+                        createdAt: '2026-11-01T00:00:00.000Z',
+                        updatedAt: '2026-11-01T00:00:00.000Z',
+                        myRole,
+                        dataUpdatedAt: null,
+                        lastVisitedAt: null,
+                        parentId: KITCHEN,
+                        topLocationId: KITCHEN,
+                        warnExpiring: false,
+                        warnNotChecked: false,
+                        notCheckedDays: 180,
+                        warnLowStock: false,
+                      },
+                    ]
+                  : []),
               ]
             : [],
         },
@@ -132,6 +161,27 @@ function mocks({
               notCheckedDays: 180,
               warnLowStock: false,
             },
+            ...(withBag
+              ? [
+                  {
+                    __typename: 'Location',
+                    description: null,
+                    id: BAG,
+                    name: 'Go bag',
+                    order: 1,
+                    myRole,
+                    hasOrganizer,
+                    dataUpdatedAt: null,
+                    lastVisitedAt: null,
+                    parentId: KITCHEN,
+                    topLocationId: KITCHEN,
+                    warnExpiring: false,
+                    warnNotChecked: false,
+                    notCheckedDays: 180,
+                    warnLowStock: false,
+                  },
+                ]
+              : []),
           ],
         },
       },
@@ -139,7 +189,9 @@ function mocks({
     {
       request: {
         query: LocationPeopleDocument,
-        variables: { locationId: KITCHEN },
+        // A bag answers with its top location's people (the server rule)
+        variables: (v: Record<string, unknown>) =>
+          v.locationId === KITCHEN || (withBag && v.locationId === BAG),
       },
       maxUsageCount: Number.POSITIVE_INFINITY,
       result: {
@@ -177,8 +229,10 @@ function mocks({
 /** The page in its own router, with the mocks above (no `GetHousehold` twice). */
 function PeoplePage({
   mocks: m,
+  locationId = KITCHEN,
 }: {
   mocks: NonNullable<MockedProviderProps['mocks']>
+  locationId?: string
 }) {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -187,7 +241,7 @@ function PeoplePage({
     createRouter({
       routeTree,
       history: createMemoryHistory({
-        initialEntries: [`/settings/household/locations/${KITCHEN}`],
+        initialEntries: [`/settings/household/locations/${locationId}`],
       }),
       context: { queryClient },
     }),
@@ -271,6 +325,21 @@ export const NobodyToAdd: Story = {
           ['u-vic', 'viewer'],
         ],
       })}
+    />
+  ),
+}
+
+/**
+ * A sub-location's page (sub-locations plan task W1b.6): the Kitchen's
+ * people, read only, with a link to the Kitchen; the Parent location field
+ * for its organizer.
+ */
+export const BagView: Story = {
+  beforeEach: cloudRoleStorySetup,
+  render: () => (
+    <PeoplePage
+      locationId={BAG}
+      mocks={mocks({ me: 'u-ola', people: KITCHEN_PEOPLE, withBag: true })}
     />
   ),
 }

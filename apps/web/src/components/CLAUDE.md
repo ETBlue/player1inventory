@@ -378,6 +378,8 @@ Reference: [components-household-location.md](../../../../docs/global/code-refer
 | `ActivityList` | the household activity log. One translated key per action, never joined parts |
 | `LocationPeopleList`, `AddLocationPersonDialog` | people and roles of one location |
 | `LocationList`, `LocationNameField`, `LocationSortSelect` | the Locations page rows, the name field, **Sort by**. No entry here: see `routes/settings/household/locations/CLAUDE.md` |
+| `ParentLocationField`, `MoveLocationConfirm` | the location Info form's **Parent location** Select; the confirm its Save opens when access changes (mount it only while open) |
+| `SubLocationsDeleteChoice`, `LocationDepthSetting` | the sub-locations part of a location's delete confirm; "Levels inside a location" on Settings › Locations |
 
 ### Note Components
 

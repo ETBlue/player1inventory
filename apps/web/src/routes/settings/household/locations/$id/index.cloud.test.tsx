@@ -30,6 +30,7 @@ import {
   LeaveLocationDocument,
   LocationPeopleDocument,
   type LocationRole,
+  MoveLocationDocument,
   RemoveAllLocationItemsDocument,
   RemoveLocationRoleDocument,
   SetLocationRoleDocument,
@@ -113,6 +114,30 @@ interface Server {
   updateCalls: Record<string, unknown>[]
   /** When set, `UpdateLocation` is refused with this code. */
   updateFails?: string | undefined
+  /**
+   * Sub-locations (sub-locations plan PR W1b): id -> name and parent. A
+   * bag's people and roles are its top location's.
+   */
+  bags: Record<string, { name: string; parentId: string }>
+  /** `MoveLocation` calls. */
+  moveCalls: Record<string, unknown>[]
+  /**
+   * When set, the next `MoveLocation` is refused with this reason, and
+   * `onMoveRefused` runs first (another tab changed the people).
+   */
+  moveFails?: string | undefined
+  onMoveRefused?: (() => void) | undefined
+}
+
+/** The top location of `id` (a bag's chain up). */
+function topIdOf(id: string): string {
+  let current = id
+  let bag = server.bags[current]
+  while (bag) {
+    current = bag.parentId
+    bag = server.bags[current]
+  }
+  return current
 }
 
 let server: Server
@@ -149,19 +174,20 @@ function peopleOf(locationId: string) {
 }
 
 function locationRow(id: string, order: number) {
-  const roles = server.roles[id] ?? {}
+  const top = topIdOf(id)
+  const roles = server.roles[top] ?? {}
   return {
     __typename: 'Location' as const,
     id,
-    name: server.names[id] ?? LOCATION_NAMES[id] ?? id,
+    name: server.names[id] ?? LOCATION_NAMES[id] ?? server.bags[id]?.name ?? id,
     description: server.descriptions[id] ?? null,
     order,
     myRole: roles[server.me] ?? null,
     hasOrganizer: Object.values(roles).includes('organizer'),
     dataUpdatedAt: null,
     lastVisitedAt: null,
-    parentId: null,
-    topLocationId: id,
+    parentId: server.bags[id]?.parentId ?? null,
+    topLocationId: top,
     warnExpiring: false,
     warnNotChecked: false,
     notCheckedDays: 180,
@@ -173,8 +199,9 @@ const forbidden = {
   errors: [{ message: 'Forbidden', extensions: { code: 'FORBIDDEN' } }],
 }
 
+const allIds = () => [KITCHEN, GARAGE, ...Object.keys(server.bags)]
+
 function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
-  const ids = [KITCHEN, GARAGE]
   return [
     {
       request: { query: GetHouseholdDocument },
@@ -198,7 +225,7 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
       maxUsageCount: Number.POSITIVE_INFINITY,
       result: () => ({
         data: {
-          locations: ids
+          locations: allIds()
             .map((id, order) => locationRow(id, order))
             .filter((l) => l.myRole !== null)
             .map(({ hasOrganizer: _, ...l }) => ({
@@ -213,7 +240,7 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
       request: { query: GetHouseholdLocationsDocument },
       maxUsageCount: Number.POSITIVE_INFINITY,
       result: () => {
-        const all = ids.map((id, order) => locationRow(id, order))
+        const all = allIds().map((id, order) => locationRow(id, order))
         const manages = myHouseholdRole() !== 'member'
         return {
           data: {
@@ -232,7 +259,8 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
       maxUsageCount: Number.POSITIVE_INFINITY,
       result: (variables: Record<string, unknown>) => {
         server.peopleCalls += 1
-        const locationId = variables.locationId as string
+        // A bag answers with its top location's people (the server rule)
+        const locationId = topIdOf(variables.locationId as string)
         if (server.peopleFail === 'DOWN') {
           return {
             errors: [
@@ -345,6 +373,41 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
       },
     },
     {
+      request: { query: MoveLocationDocument, variables: () => true },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: (variables: Record<string, unknown>) => {
+        server.moveCalls.push(variables)
+        if (server.moveFails) {
+          const reason = server.moveFails
+          server.moveFails = undefined
+          server.onMoveRefused?.()
+          return {
+            errors: [
+              {
+                message: 'changed',
+                extensions: { code: 'BAD_USER_INPUT', reason },
+              },
+            ],
+          }
+        }
+        const { id, parentId } = variables as {
+          id: string
+          parentId: string | null
+        }
+        const bag = server.bags[id]
+        if (bag && parentId) server.bags[id] = { ...bag, parentId }
+        return {
+          data: {
+            moveLocation: {
+              ...locationRow(id, allIds().indexOf(id)),
+              createdAt: '2026-11-01T00:00:00.000Z',
+              updatedAt: '2026-12-26T00:00:00.000Z',
+            },
+          },
+        }
+      },
+    },
+    {
       request: {
         query: RemoveAllLocationItemsDocument,
         variables: () => true,
@@ -374,11 +437,10 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
         server.names[id] = input.name
         if ('description' in input)
           server.descriptions[id] = input.description || null
-        const ids = [KITCHEN, GARAGE]
         return {
           data: {
             updateLocation: {
-              ...locationRow(id, ids.indexOf(id)),
+              ...locationRow(id, allIds().indexOf(id)),
               createdAt: '2026-11-01T00:00:00.000Z',
               updatedAt: '2026-12-07T00:00:00.000Z',
             },
@@ -488,6 +550,8 @@ beforeEach(() => {
     names: {},
     descriptions: {},
     updateCalls: [],
+    bags: {},
+    moveCalls: [],
   }
 })
 
@@ -533,8 +597,12 @@ describe('location people page — who sees what', () => {
     expect(
       await within(page).findByRole('button', { name: 'Leave location' }),
     ).toBeInTheDocument()
-    // And no role picker, no Remove, no Add person and no rename
-    expect(within(page).queryByRole('combobox')).toBeNull()
+    // And no role picker, no Remove, no Add person and no rename. The
+    // parent field is there, but off: only an organizer moves the location
+    expect(
+      within(page).getByRole('combobox', { name: 'Parent location' }),
+    ).toBeDisabled()
+    expect(within(page).getAllByRole('combobox')).toHaveLength(1)
     expect(within(page).queryByRole('button', { name: /^Remove / })).toBeNull()
     expect(
       within(page).queryByRole('button', { name: 'Add person' }),
@@ -1562,5 +1630,218 @@ describe('location page — delete (cloud)', () => {
     expect(
       within(page).queryByRole('button', { name: 'Delete my Kitchen' }),
     ).toBeNull()
+  })
+})
+
+describe('location page — sub-locations (cloud, sub-locations PR W1b)', () => {
+  const BAG = 'loc-bag'
+
+  beforeEach(() => {
+    // Go bag sits in my Kitchen. Ola organizes my Kitchen AND Garage.
+    server.me = 'u-ola'
+    server.bags = { [BAG]: { name: 'Go bag', parentId: KITCHEN } }
+    server.roles[GARAGE] = { 'u-ola': 'organizer', 'u-pia': 'participant' }
+  })
+
+  // Picks a parent in the Info form's "Parent location" field. Nothing is
+  // sent until Save.
+  async function pickParent(
+    user: ReturnType<typeof userEvent.setup>,
+    page: HTMLElement,
+    name: RegExp,
+  ) {
+    await user.click(
+      await within(page).findByRole('combobox', { name: 'Parent location' }),
+    )
+    await user.click(await screen.findByRole('option', { name }))
+  }
+
+  it("user sees a bag's people read only, from its top location", async () => {
+    renderPage(BAG)
+    const page = await main()
+    // The top's people are listed
+    expect(await within(page).findByText('oz Lin')).toBeInTheDocument()
+    expect(page).toHaveTextContent('People come from my Kitchen.')
+    expect(
+      within(page).getByRole('link', { name: 'Open my Kitchen' }),
+    ).toHaveAttribute('href', `/settings/household/locations/${KITCHEN}`)
+    // No role picker, no Remove, no Add person, no Leave (the one combobox
+    // is the Info form's parent field)
+    expect(
+      within(page)
+        .getAllByRole('combobox')
+        .map((c) => c.getAttribute('id')),
+    ).toEqual([`location-parent-${BAG}`])
+    expect(
+      within(page).queryByRole('button', { name: /^Remove .* from Go bag$/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(page).queryByRole('button', { name: /add person/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(page).queryByRole('button', { name: /leave/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('user who moves a bag to another tree confirms who loses access first', async () => {
+    renderPage(BAG)
+    const page = await main()
+    const user = userEvent.setup()
+    // When the user picks Garage as the parent: nothing is sent yet
+    await pickParent(user, page, /^Garage/)
+    expect(server.moveCalls).toHaveLength(0)
+    // And presses Save
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+
+    // Then the confirm lists Oz and Vic under "Lose access", and nothing is
+    // sent yet
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Move Go bag into Garage?',
+    })
+    const loss = within(confirm)
+      .getByRole('heading', { name: 'Lose access to Go bag' })
+      .closest('section') as HTMLElement
+    expect(within(loss).getByText('oz Lin')).toBeInTheDocument()
+    expect(within(loss).getByText('vic')).toBeInTheDocument()
+    expect(server.moveCalls).toHaveLength(0)
+
+    // When the user presses Move
+    await user.click(within(confirm).getByRole('button', { name: 'Move' }))
+
+    // Then the move sends the lists the confirm showed
+    await waitFor(() => expect(server.moveCalls).toHaveLength(1))
+    const sent = server.moveCalls[0] as {
+      expectedGain: string[]
+      expectedLoss: string[]
+      parentId: string
+    }
+    expect(sent.parentId).toBe(GARAGE)
+    expect(sent.expectedGain).toEqual([])
+    expect([...sent.expectedLoss].sort()).toEqual(['u-oz', 'u-vic'])
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Move Go bag into Garage?' }),
+      ).not.toBeInTheDocument(),
+    )
+  })
+
+  it('user who cancels the move confirm keeps the picked parent and sends nothing', async () => {
+    renderPage(BAG)
+    const page = await main()
+    const user = userEvent.setup()
+    await pickParent(user, page, /^Garage/)
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Move Go bag into Garage?',
+    })
+
+    // When the user presses Cancel
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+
+    // Then nothing was sent, and the field still holds Garage, with Save on
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Move Go bag into Garage?' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(server.moveCalls).toHaveLength(0)
+    expect(
+      within(page).getByRole('combobox', { name: 'Parent location' }),
+    ).toHaveTextContent('Garage')
+    expect(within(page).getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
+  it('user who renames and moves in one Save keeps the new name when the move is refused', async () => {
+    // Given every move is refused
+    server.moveFails = 'FORBIDDEN'
+    server.bags.pouch = { name: 'Pouch', parentId: KITCHEN }
+    renderPage(BAG)
+    const page = await main()
+    const user = userEvent.setup()
+    // When the user types a new name and picks Pouch (same tree: no confirm)
+    const name = await within(page).findByRole('textbox', { name: 'Name' })
+    await user.clear(name)
+    await user.type(name, 'Grab bag')
+    await pickParent(user, page, /^Pouch/)
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+
+    // Then the name is saved first, the move is tried and refused
+    await waitFor(() => expect(server.moveCalls).toHaveLength(1))
+    expect(server.updateCalls).toHaveLength(1)
+    expect(server.updateCalls[0]).toMatchObject({
+      id: BAG,
+      input: { name: 'Grab bag' },
+    })
+    // And the picked parent stays, with Save on to try again
+    await waitFor(() =>
+      expect(within(page).getByRole('button', { name: 'Save' })).toBeEnabled(),
+    )
+    expect(
+      within(page).getByRole('combobox', { name: 'Parent location' }),
+    ).toHaveTextContent('Pouch')
+  })
+
+  it('user sees the new lists when the people changed before the move', async () => {
+    // Given the first try is refused: Max got a role on Garage meanwhile
+    server.moveFails = 'LOCATION_MOVE_CHANGED'
+    server.onMoveRefused = () => {
+      server.roles[GARAGE] = { ...server.roles[GARAGE], 'u-max': 'viewer' }
+    }
+    renderPage(BAG)
+    const user = userEvent.setup()
+    const page = await main()
+    await pickParent(user, page, /^Garage/)
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: 'Move Go bag into Garage?' }),
+      ).getByRole('button', { name: 'Move' }),
+    )
+
+    // Then the confirm shows again, says so, and lists Max under Gain
+    const again = await screen.findByRole('alert')
+    expect(again).toHaveTextContent('The people who can see Go bag changed.')
+    const confirm = screen.getByRole('dialog', {
+      name: 'Move Go bag into Garage?',
+    })
+    expect(within(confirm).getByText('Max')).toBeInTheDocument()
+
+    // When the user presses Move again, it sends the new lists
+    await user.click(within(confirm).getByRole('button', { name: 'Move' }))
+    await waitFor(() => expect(server.moveCalls).toHaveLength(2))
+    expect(
+      (server.moveCalls[1] as { expectedGain: string[] }).expectedGain,
+    ).toEqual(['u-max'])
+  })
+
+  it('user who moves inside one tree moves at once, with no confirm', async () => {
+    // Given Pouch, also in my Kitchen
+    server.bags.pouch = { name: 'Pouch', parentId: KITCHEN }
+    renderPage(BAG)
+    const user = userEvent.setup()
+    const page = await main()
+    await pickParent(user, page, /^Pouch/)
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(server.moveCalls).toHaveLength(1))
+    expect(server.moveCalls[0]).toMatchObject({
+      parentId: 'pouch',
+      expectedGain: [],
+      expectedLoss: [],
+    })
+    expect(
+      screen.queryByRole('dialog', { name: /Move Go bag into/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('location participant sees the parent field turned off', async () => {
+    server.me = 'u-pia'
+    renderPage(BAG)
+    const page = await main()
+    expect(await within(page).findByText('oz Lin')).toBeInTheDocument()
+    const field = within(page).getByRole('combobox', {
+      name: 'Parent location',
+    })
+    expect(field).toBeDisabled()
+    expect(field).toHaveTextContent('my Kitchen')
   })
 })

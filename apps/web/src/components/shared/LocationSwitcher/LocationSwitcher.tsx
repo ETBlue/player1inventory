@@ -6,9 +6,11 @@ import {
   Eye,
   MapPin,
   Pencil,
+  Search,
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SearchInput } from '@/components/shared/SearchInput'
 import { badgeVariants } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,7 +25,7 @@ import { useLocationSort } from '@/hooks/useLocationSort'
 import { useLocations } from '@/hooks/useLocations'
 import { useLocationTreeRows } from '@/hooks/useLocationTreeRows'
 import { usePermissions } from '@/hooks/usePermissions'
-import { hasSubLocations } from '@/lib/locationTreeRows'
+import { hasSubLocations, searchLocationTreeRows } from '@/lib/locationTreeRows'
 import { cn } from '@/lib/utils'
 
 /** The indent of one tree level in the switcher, in px. */
@@ -81,6 +83,18 @@ interface LocationSwitcherProps {
  * applies among the children of each parent. A list with no sub-location
  * looks as it did before: no fold column.
  *
+ * **Search (sub-locations plan PR W1b, owner request in the review of
+ * #729).** With two or more locations the menu starts with a search box.
+ * It filters the tree: a row whose name matches shows, with every row above
+ * it, open, so a match is always seen inside its parents
+ * (`searchLocationTreeRows`). A parent shown only for a match is muted.
+ * While searching there are no fold arrows. The box is a plain text field
+ * inside a Radix menu, so it keeps its keys: a letter goes into the box, not
+ * to the menu's type-to-find; ArrowDown moves to the first row; Escape with
+ * text clears it (`SearchInput`), Escape again closes the menu. While the
+ * box has the focus a mouse over a row does not take the focus away. The
+ * search is empty each time the menu opens.
+ *
  * Vendor-name display rule applies: location names render as-stored (no forced
  * casing), in the menu and in the `full` trigger alike. The `compact`
  * single-letter trigger uppercases the first character so it reads naturally as
@@ -109,11 +123,47 @@ export function LocationSwitcher({
   // owner decision O53-A). Custom is the default (O52-A).
   const { sorted } = useLocationSort()
   const ordered = useMemo(() => sorted(locations), [sorted, locations])
-  const { visible, toggle } = useLocationTreeRows(ordered, activeLocationId)
+  const { visible, all, toggle } = useLocationTreeRows(
+    ordered,
+    activeLocationId,
+  )
   const isTree = hasSubLocations(locations)
+  const [query, setQuery] = useState('')
+  const searching = query.trim() !== ''
+  const showSearch = locations.length > 1
+  const rows = searching
+    ? searchLocationTreeRows(all, query)
+    : visible.map((view) => ({ ...view, matched: true }))
+  const searchBoxRef = useRef<HTMLDivElement>(null)
+  // A Radix menu item takes the focus when the mouse moves over it. While
+  // the person types in the search box that would move their typing to the
+  // menu, so the move is cancelled then (Radix skips its focus on
+  // `defaultPrevented`).
+  const keepSearchFocus = (event: { preventDefault: () => void }) => {
+    if (searchBoxRef.current?.contains(document.activeElement)) {
+      event.preventDefault()
+    }
+  }
+  const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      event.currentTarget
+        .closest('[data-radix-menu-content]')
+        ?.querySelector<HTMLElement>('[role="menuitem"]')
+        ?.focus()
+      return
+    }
+    // Escape stays with the box and the menu; every other key is the box's,
+    // not the menu's type-to-find
+    if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation()
+  }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (!open) setQuery('')
+      }}
+    >
       <DropdownMenuTrigger asChild>
         {variant === 'full' ? (
           <Button
@@ -148,78 +198,131 @@ export function LocationSwitcher({
           </Button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        {visible.map(({ row: location, depth, childCount, open }) => (
-          <div key={location.id} className="flex items-center">
-            <DropdownMenuItem
-              className={cn(
-                'min-w-0 flex-1',
-                location.id === activeLocationId && 'bg-background-elevated',
-              )}
-              onClick={() => setActiveLocationId(location.id)}
-            >
-              {/* The check of the active location is on the left, before
-                  the indent; every row keeps its space. */}
-              <Check
-                className={
-                  location.id === activeLocationId ? 'opacity-100' : 'opacity-0'
-                }
+      {/* A menu may own only menu items and groups, never a text box (axe
+          `aria-required-children` looks inside groups too). So with the
+          search box the popup is a dialog that holds the box and a menu of
+          the rows; without it the popup is the menu itself. Radix still
+          moves the focus through the items either way. */}
+      <DropdownMenuContent
+        align="start"
+        {...(showSearch
+          ? {
+              role: 'dialog',
+              'aria-label': triggerLabel,
+              'aria-orientation': undefined,
+            }
+          : {})}
+      >
+        {showSearch && (
+          <div ref={searchBoxRef}>
+            <div className="flex items-center gap-2 border-b border-accessory-default px-2">
+              <Search
+                aria-hidden="true"
+                className="size-4 shrink-0 text-foreground-muted"
               />
-              <span
-                className="truncate"
-                style={
-                  depth > 0
-                    ? { marginLeft: depth * LOCATION_TREE_INDENT }
-                    : undefined
-                }
+              <SearchInput
+                label={t('locationSwitcher.search')}
+                value={query}
+                onValueChange={setQuery}
+                className="h-9 px-0 outline-none"
+                inputProps={{ onKeyDown: onSearchKeyDown }}
+              />
+            </div>
+            {searching && rows.length === 0 && (
+              <p className="px-2 py-3 text-sm text-foreground-muted">
+                {t('locationSwitcher.noMatch', { query: query.trim() })}
+              </p>
+            )}
+          </div>
+        )}
+        <div
+          {...(showSearch
+            ? {
+                role: 'menu',
+                'aria-orientation': 'vertical' as const,
+                'aria-label': triggerLabel,
+                tabIndex: -1,
+              }
+            : {})}
+        >
+          {rows.map(({ row: location, depth, childCount, open, matched }) => (
+            <div key={location.id} className="flex items-center">
+              <DropdownMenuItem
+                className={cn(
+                  'min-w-0 flex-1 hover:bg-background-elevated',
+                  location.id === activeLocationId && 'bg-background-elevated',
+                  !matched && 'text-foreground-muted',
+                )}
+                onPointerMove={keepSearchFocus}
+                onPointerLeave={keepSearchFocus}
+                onClick={() => setActiveLocationId(location.id)}
               >
-                {location.name}
-              </span>
-              {/* The space keeps the row's accessible name "Kitchen View only",
+                {/* The check of the active location is on the left, before
+                  the indent; every row keeps its space. */}
+                <Check
+                  className={
+                    location.id === activeLocationId
+                      ? 'opacity-100'
+                      : 'opacity-0'
+                  }
+                />
+                <span
+                  className="truncate"
+                  style={
+                    depth > 0
+                      ? { marginLeft: depth * LOCATION_TREE_INDENT }
+                      : undefined
+                  }
+                >
+                  {location.name}
+                </span>
+                {/* The space keeps the row's accessible name "Kitchen View only",
                   not "KitchenView only". A flex row does not render it. */}
-              {isViewOnly(location.id) && (
-                <>
-                  {' '}
-                  <ViewOnlyBadge className="ml-auto" />
-                </>
-              )}
-            </DropdownMenuItem>
-            {/* The fold row is at the RIGHT end, like the recipe cards of
+                {isViewOnly(location.id) && (
+                  <>
+                    {' '}
+                    <ViewOnlyBadge className="ml-auto" />
+                  </>
+                )}
+              </DropdownMenuItem>
+              {/* The fold row is at the RIGHT end, like the recipe cards of
                 the Cooking page (owner review of #729): a left arrow when
                 folded, a down arrow when open. A row with nothing inside
                 gets a spacer, so the arrows stay in one column. */}
-            {isTree &&
-              (childCount > 0 ? (
-                <DropdownMenuItem
-                  aria-expanded={open}
-                  aria-label={t('locationTree.toggle', {
-                    name: location.name,
-                  })}
-                  className="shrink-0 px-2"
-                  // Opening or folding a branch keeps the menu open
-                  onSelect={(event) => {
-                    event.preventDefault()
-                    toggle(location.id)
-                  }}
-                >
-                  {open ? (
-                    <ChevronDown aria-hidden="true" />
-                  ) : (
-                    <ChevronLeft aria-hidden="true" />
-                  )}
-                </DropdownMenuItem>
-              ) : (
-                <span aria-hidden="true" className="w-8 shrink-0" />
-              ))}
-          </div>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => navigate({ to: '/settings/household/locations' })}
-        >
-          <Pencil />
-          <span>{t('locationSwitcher.manage')}</span>
-        </DropdownMenuItem>
+              {isTree &&
+                !searching &&
+                (childCount > 0 ? (
+                  <DropdownMenuItem
+                    aria-expanded={open}
+                    aria-label={t('locationTree.toggle', {
+                      name: location.name,
+                    })}
+                    className="shrink-0 px-2"
+                    // Opening or folding a branch keeps the menu open
+                    onSelect={(event) => {
+                      event.preventDefault()
+                      toggle(location.id)
+                    }}
+                  >
+                    {open ? (
+                      <ChevronDown aria-hidden="true" />
+                    ) : (
+                      <ChevronLeft aria-hidden="true" />
+                    )}
+                  </DropdownMenuItem>
+                ) : (
+                  <span aria-hidden="true" className="w-8 shrink-0" />
+                ))}
+            </div>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={() => navigate({ to: '/settings/household/locations' })}
+          >
+            <Pencil />
+            <span>{t('locationSwitcher.manage')}</span>
+          </DropdownMenuItem>
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   )

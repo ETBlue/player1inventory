@@ -53,6 +53,7 @@ import {
   toTagTypeInput,
   toVendorInput,
 } from './importData'
+import { readLocalLocationDepth } from './locationDepth'
 import {
   cloudRejectionBackup,
   localRejectionBackup,
@@ -111,6 +112,11 @@ export interface ExportPayload {
   // lib/nameProposalRejectionBackup.ts. Optional: a file from before has
   // none, and an import keeps the stored rows. `version` stays 1.
   nameProposalRejections?: unknown[]
+  // The household's depth setting, "Levels inside a location", 1 to 8
+  // (sub-locations design 2.3, Q43; plan PR W1b). Local backups only: the
+  // cloud keeps it on the household. Optional: a file from before has none,
+  // and an import keeps the stored setting. `version` stays 1.
+  maxLocationDepth?: number
 }
 
 /** One note as the backup file stores it. */
@@ -322,6 +328,7 @@ export async function fetchLocalPayload(): Promise<ExportPayload> {
     ),
     ...nutrientData,
     nameProposalRejections,
+    maxLocationDepth: readLocalLocationDepth(),
   })
 }
 
