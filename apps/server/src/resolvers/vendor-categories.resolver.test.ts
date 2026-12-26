@@ -154,18 +154,18 @@ describe('vendor categories: updateVendor', () => {
   })
 
   it('a save that stores a suggested category finishes its waiting AI suggestion; a rejected row and other keys stay', async () => {
-    // Given waiting AI suggestions for pharmacy and beauty, and a rejected one for drugstore
+    // Given waiting AI suggestions for pharmacy and organic, and a rejected one for drugstore
     const base = { householdId: 'hh-1', vendorId: 'ven-1', source: 'agent', suggestedById: 'plain-member' }
     await categorySuggestions.client.create({ data: { ...base, id: 'p-pharmacy', category: 'pharmacy' } })
-    await categorySuggestions.client.create({ data: { ...base, id: 'p-beauty', category: 'beauty' } })
+    await categorySuggestions.client.create({ data: { ...base, id: 'p-organic', category: 'organic' } })
     await categorySuggestions.client.create({ data: { ...base, id: 'r-drugstore', category: 'drugstore', state: 'rejected' } })
 
     // When the person saves pharmacy and drugstore by hand
     const result = await exec(UPDATE, { categories: ['pharmacy', 'drugstore'] })
 
-    // Then the waiting pharmacy row is gone; beauty waits; the rejected row stays
+    // Then the waiting pharmacy row is gone; organic waits; the rejected row stays
     expect(result.errors).toBeUndefined()
-    expect(categorySuggestions.state.rows.map((r) => r.id).sort()).toEqual(['p-beauty', 'r-drugstore'])
+    expect(categorySuggestions.state.rows.map((r) => r.id).sort()).toEqual(['p-organic', 'r-drugstore'])
   })
 
   it('an update without categories keeps the stored list', async () => {

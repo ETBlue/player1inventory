@@ -118,7 +118,7 @@ describe('vendorCategorySuggestions', () => {
     // Given two pending agent rows, a rejected template row, and a row of another household
     await row({ id: 'b', vendorId: 'ws', category: 'pharmacy' })
     await row({ id: 'a', vendorId: 'px', category: 'online' })
-    await row({ id: 't', vendorId: 'ws', category: 'beauty', source: 'template', suggestedById: null, state: 'rejected', rejectedAt: new Date() })
+    await row({ id: 't', vendorId: 'ws', category: 'organic', source: 'template', suggestedById: null, state: 'rejected', rejectedAt: new Date() })
     await row({ id: 'o', vendorId: 'costco', householdId: 'hh_2', category: 'warehouse' })
 
     // When a member reads each list
