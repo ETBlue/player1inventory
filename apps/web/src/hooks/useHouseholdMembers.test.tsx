@@ -69,6 +69,7 @@ function wrapper({ children }: { children: ReactNode }) {
                 name: 'Next',
                 role: 'owner',
                 hasOwner: true,
+                maxLocationDepth: 4,
                 pendingTransfer: null,
               },
             },

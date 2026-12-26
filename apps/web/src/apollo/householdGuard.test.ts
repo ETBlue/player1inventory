@@ -183,6 +183,7 @@ function household(id: string, name: string): GetHouseholdQuery['household'] {
     name,
     role: 'member',
     hasOwner: true,
+    maxLocationDepth: 4,
     pendingTransfer: null,
   }
 }

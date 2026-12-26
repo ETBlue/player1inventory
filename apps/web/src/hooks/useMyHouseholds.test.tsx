@@ -170,6 +170,7 @@ describe('useMyHouseholds', () => {
                   description: null,
                   role: 'owner',
                   hasOwner: true,
+                  maxLocationDepth: 4,
                   pendingTransfer: null,
                 },
               },

@@ -323,7 +323,7 @@ function StockTab({ itemId }: { itemId: string }) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const { data: item } = useItem(itemId)
-  const { data: locations } = useLocations()
+  const { data: locations, pathOf } = useLocations()
   const { data: stocks } = useItemStocks(itemId)
   const { activeLocationId } = useActiveLocation()
   const { isDirty, registerDirtyState, saveControl } = useItemLayout()
@@ -422,7 +422,13 @@ function StockTab({ itemId }: { itemId: string }) {
     <div className="p-4 pb-16 bg-background-elevated min-h-[100cqh]">
       {showPager && (
         <LocationPager
-          locations={ordered}
+          // The pager names each page by its path, "House › Go bag ›
+          // Power": the tree is not visible here, and two sub-locations may
+          // share a name (sub-locations design 4.1)
+          locations={ordered.map((location) => ({
+            ...location,
+            name: pathOf(location.id) || location.name,
+          }))}
           currentIndex={currentIndex}
           activeLocationId={activeLocationId}
           onChange={goToPage}

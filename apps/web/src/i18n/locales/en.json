@@ -1339,6 +1339,8 @@
       "importDone": "Import complete.",
       "success": "Data imported successfully",
       "error": "Failed to import data",
+      "locationTreeTooDeep": "{{name}} is {{depth}} levels deep. The household allows {{max}}. Nothing was imported.",
+      "locationCycle": "The backup has locations inside each other in a loop. Nothing was imported.",
       "invalidFile": "Invalid backup file",
       "entities": {
         "items": "Items",
@@ -1748,6 +1750,11 @@
       "packItems_one": "{{count}} item",
       "packItems_other": "{{count}} items"
     }
+  },
+  "locationTree": {
+    "toggle": "Sub-locations of {{name}}",
+    "folded": "sub-locations hidden",
+    "opened": "sub-locations shown"
   },
   "locationSwitcher": {
     "triggerLabel": "Switch location (current: {{name}})",

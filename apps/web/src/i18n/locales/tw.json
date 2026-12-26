@@ -1339,6 +1339,8 @@
       "importDone": "匯入完成。",
       "success": "資料匯入成功",
       "error": "資料匯入失敗",
+      "locationTreeTooDeep": "{{name}} 有 {{depth}} 層，家庭最多允許 {{max}} 層。沒有匯入任何資料。",
+      "locationCycle": "備份裡的據點互相包含，形成迴圈。沒有匯入任何資料。",
       "invalidFile": "無效的備份檔案",
       "entities": {
         "items": "品項",
@@ -1748,6 +1750,11 @@
       "packItems_one": "{{count}} 個品項",
       "packItems_other": "{{count}} 個品項"
     }
+  },
+  "locationTree": {
+    "toggle": "{{name}} 的子據點",
+    "folded": "子據點已收合",
+    "opened": "子據點已展開"
   },
   "locationSwitcher": {
     "triggerLabel": "切換據點（目前：{{name}}）",

@@ -219,6 +219,7 @@ const householdManagerMock = {
         name: 'Home',
         role: 'manager',
         hasOwner: true,
+        maxLocationDepth: 4,
         pendingTransfer: null,
       },
     },

@@ -1,12 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
 import { LocationList } from '@/components/location/LocationList'
 import { LocationSortSelect } from '@/components/location/LocationSortSelect'
-import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -14,19 +13,18 @@ import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
+import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useLocationSort } from '@/hooks/useLocationSort'
 import {
   useCreateLocation,
-  useDeleteLocation,
   useHouseholdLocations,
   useReorderLocations,
 } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
 import { showSaveError } from '@/lib/saveError'
-import type { Location } from '@/types'
 
 export const Route = createFileRoute('/settings/household/locations/')({
   component: LocationSettingsPage,
@@ -51,9 +49,11 @@ export function LocationSettingsPage() {
   // dragged only with Custom: a drag in a list sorted by name would save an
   // order the person cannot see.
   const { sort, options, setSort, sorted } = useLocationSort()
-  const locations = sorted(unsorted)
+  // Sorted once per list, so the tree rows (`LocationList`) build once.
+  const locations = useMemo(() => sorted(unsorted), [sorted, unsorted])
+  // The branch with the active location is open (sub-locations design 4.2).
+  const { activeLocationId } = useActiveLocation()
   const createLocation = useCreateLocation()
-  const deleteLocation = useDeleteLocation()
   const reorderLocations = useReorderLocations()
 
   // Add dialog
@@ -74,28 +74,6 @@ export function LocationSettingsPage() {
     setAddOpen(false)
   }
 
-  // A failed delete must say so: no role, a local Dexie error, or a network
-  // error gets a general message rather than nothing. Until households H5 task
-  // F.7 the server also refused a household's LAST location (`LAST_LOCATION`,
-  // decision H13) and this page had its own text for it. F.7 lifted that rule,
-  // so the last location can go, and a person with no location sees the empty
-  // screen on Pantry, Shopping and Cooking (`NoLocationsGate`). An older
-  // server that still answers `LAST_LOCATION` gets the general message.
-  //
-  // Offline is the exception. `offlineWriteLink` has already shown its own
-  // "You are offline" toast before it rejects with `OfflineWriteError`, so a
-  // second, general toast here would only repeat the same failure.
-  const handleDelete = (location: Location) => {
-    deleteLocation.mutate(location.id, {
-      onError: (err: unknown) => {
-        if (err instanceof OfflineWriteError) return
-        toast.error(
-          t('settings.locations.deleteError', { location: location.name }),
-        )
-      },
-    })
-  }
-
   // A refused reorder must say so, and the row then goes back to its place.
   // The server refuses a list that is not exactly the caller's own settings
   // list: `BAD_USER_INPUT` when a location was created or deleted, and since
@@ -105,7 +83,7 @@ export function LocationSettingsPage() {
   // "not allowed". Both get "the list changed", and `useReorderLocations`
   // reloads the lists. Any other failure (a network error) gets the general
   // message. Offline, `offlineWriteLink` has already shown its own toast
-  // (see `handleDelete`).
+  // (`OfflineWriteError`).
   //
   // No message once the user has left the page: it would talk about a list
   // they no longer see. The reload still runs.
@@ -194,10 +172,7 @@ export function LocationSettingsPage() {
             // 2026-12-07 (owner request), so the rows have no Rename button.
             // `canOpenLocationPage` is `true` for every row in local mode.
             canOpen={(location) => canOpenLocationPage(location.id)}
-            deleteNote={(locationId) => (
-              <NotesDeletedToo target={{ kind: 'location', id: locationId }} />
-            )}
-            onDelete={handleDelete}
+            activeId={activeLocationId}
           />
         )}
       </div>

@@ -4,6 +4,7 @@ import {
   CreateLocationDocument,
   GetHouseholdLocationsDocument,
   GetLocationsDocument,
+  MoveLocationDocument,
   ReorderLocationsDocument,
   UpdateLocationDocument,
 } from '@/generated/graphql'
@@ -72,6 +73,16 @@ const WRITES: Array<{
     ],
   },
   {
+    // Sub-locations plan PR W1a: the moved row is merged into the cached
+    // `Location` entity, like Create and Update.
+    mutation: 'MoveLocation',
+    doc: MoveLocationDocument,
+    into: [
+      ['GetLocations', GetLocationsDocument],
+      ['GetHouseholdLocations', GetHouseholdLocationsDocument],
+    ],
+  },
+  {
     mutation: 'UpdateLocation',
     doc: UpdateLocationDocument,
     into: [
@@ -96,6 +107,7 @@ describe('location mutation results cover the location queries', () => {
 
   it('reads real selections (a guard against an empty list passing)', () => {
     expect(rootFieldSelection(GetLocationsDocument)).toContain('myRole')
+    expect(rootFieldSelection(GetLocationsDocument)).toContain('parentId')
     expect(rootFieldSelection(GetHouseholdLocationsDocument)).toContain(
       'hasOrganizer',
     )

@@ -151,6 +151,27 @@ export class LocationsPage {
     })
   }
 
+  /**
+   * Deletes the location `name` from its Info tab (owner review round 4 of
+   * #729: the list rows have no Delete). From the Locations list: the link
+   * "Open {name}" (`settings.locations.open`, `LocationList.tsx`), then the
+   * button "Delete {name}" (`settings.locations.deleteLabel`,
+   * `routes/settings/household/locations/$id/index.tsx`), then the confirm's
+   * "Delete" (`common.delete`, `DeleteButton`).
+   */
+  async deleteFromPage(name: string) {
+    await this.main()
+      .getByRole('link', { name: `Open ${name}` })
+      .click()
+    await this.main()
+      .getByRole('button', { name: `Delete ${name}`, exact: true })
+      .click()
+    await this.page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: /^delete$/i })
+      .click()
+  }
+
   /** Makes `name` the active location through the sidebar switcher. */
   async pickInSwitcher(name: string) {
     await this.switcher().click()

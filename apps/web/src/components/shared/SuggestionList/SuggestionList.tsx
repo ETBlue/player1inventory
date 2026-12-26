@@ -228,6 +228,12 @@ export interface SuggestionCombobox {
   inputProps: Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'id'>
   /** The list, for `LocalizedNameField`'s `suggestions` slot */
   suggestions: ReactNode
+  /**
+   * The highlighted row, or -1 for none. The entity switcher reads it for
+   * the keys it handles itself (ArrowRight and ArrowLeft open and fold a
+   * location row).
+   */
+  activeIndex: number
 }
 
 /** The combobox state and props for one field with a suggestion list. */
@@ -364,6 +370,7 @@ export function useSuggestionCombobox<T>({
     shown && activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined
 
   return {
+    activeIndex: shown ? activeIndex : -1,
     open: () => setOpen(true),
     inputProps: enabled
       ? {

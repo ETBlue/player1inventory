@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
+import {
+  LOCATION_FOLDS_KEY,
+  useLocationTreeRows,
+} from '@/hooks/useLocationTreeRows'
+import { locationSwitcherEntries } from '@/lib/entitySwitcherGroups'
 import { TagColor } from '@/types'
 import { EntitySwitcher, type EntitySwitcherGroup } from './EntitySwitcher'
 
@@ -142,4 +147,48 @@ export const LongNameTruncates: Story = {
       nameClassName="capitalize"
     />
   ),
+}
+
+// Sub-locations (sub-locations plan PR W1a): the location page's switcher.
+// House › Go bag › Power, House › Kitchen, and Car › Trunk box.
+const LOCATIONS = [
+  { id: 'house', name: 'House' },
+  { id: 'bag', name: 'Go bag', parentId: 'house' },
+  { id: 'power', name: 'Power', parentId: 'bag' },
+  { id: 'kitchen', name: 'Kitchen', parentId: 'house' },
+  { id: 'car', name: 'Car' },
+  { id: 'trunk', name: 'Trunk box', parentId: 'car' },
+]
+
+function LocationTreeHarness({ start }: { start: string }) {
+  // Every story starts with the default fold states
+  useState(() => localStorage.removeItem(LOCATION_FOLDS_KEY))
+  const [current, setCurrent] = useState(start)
+  const tree = useLocationTreeRows(LOCATIONS, current)
+  const label = LOCATIONS.find((l) => l.id === current)?.name ?? ''
+  return (
+    <h1 className="min-w-0 text-base font-regular">
+      <EntitySwitcher
+        kind="location"
+        currentId={current}
+        currentLabel={label}
+        groups={[
+          { id: 'all', entries: locationSwitcherEntries(tree, current, label) },
+        ]}
+        onSelect={setCurrent}
+        onToggle={tree.toggle}
+        nameClassName="normal-case"
+      />
+    </h1>
+  )
+}
+
+/** A top location is current: every branch is folded. */
+export const LocationTree: Story = {
+  render: () => <LocationTreeHarness start="car" />,
+}
+
+/** A location 2 levels deep is current: its branch is open. */
+export const LocationTreeDeepCurrent: Story = {
+  render: () => <LocationTreeHarness start="power" />,
 }

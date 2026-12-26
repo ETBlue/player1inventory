@@ -126,6 +126,7 @@ const OLD_HOUSEHOLD: CloudHousehold = {
   name: 'Old home',
   role: 'member',
   hasOwner: true,
+  maxLocationDepth: 4,
   pendingTransfer: null,
 }
 

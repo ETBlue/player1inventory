@@ -204,6 +204,8 @@ The location list hooks are in `useLocations.ts`. The item hooks are in `useItem
 | `useReorderLocations` | reorder; the server refuses a list that is not the full set |
 | `useHouseholdLocations` | the list of Settings › Locations only; `myRole: null` means "No access" |
 | `useLocationSort` | the person's location sort, for the settings list and the switcher |
+| `useMoveLocation`, `useMaxLocationDepth`, `useSetMaxLocationDepth` | move a location into another one; the household's depth setting (local: on the device) |
+| `useLocationTreeRows` | the shown tree rows and `toggle`; the open rows are kept on the device. Pass rows already sorted |
 | `useActiveLocation` (`.tsx`) | `{ activeLocationId, setActiveLocationId, activeLocation }` |
 | `useLocationSwitchBlocker` (`useActiveLocation.tsx`) | hold a switch of the active location while a draft is unsaved |
 | `usePermissions` | every `can…` flag and `roleAt(id)` |

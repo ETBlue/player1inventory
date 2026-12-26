@@ -108,8 +108,8 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'the element id `ids.packageUnit`, not a unit value',
   },
   'components/location/LocationList/LocationList.tsx': {
-    name: 8,
-    reason: 'location names',
+    name: 6,
+    reason: 'location names (the fold button too)',
   },
   // Notes plan PR 7: the author of a note is a person
   'components/notes/NoteCard/NoteCard.tsx': {
@@ -166,8 +166,8 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'location name',
   },
   'components/shared/LocationSwitcher/LocationSwitcher.tsx': {
-    name: 2,
-    reason: 'location names',
+    name: 3,
+    reason: 'location names (the fold row too)',
   },
   'components/shelf/ShelfFilterPicksDialog/ShelfFilterPicksDialog.tsx': {
     name: 2,
@@ -184,7 +184,11 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason:
       'the active location name, as stored: the location card about block, and the unsaved note dialog (gap G4)',
   },
-  'hooks/useLocations.ts': { name: 2, reason: 'location name write' },
+  'hooks/useLocations.ts': {
+    name: 6,
+    reason:
+      'location name write; a create input of a name or `{ name, parentId }`',
+  },
   'lib/addFromTemplate.ts': {
     name: 5,
     unit: 5,
@@ -200,28 +204,28 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'the location name of a stock conversion row',
   },
   'lib/locationSort.ts': { name: 2, reason: 'location names' },
-  'routes/items/$id/stock.tsx': { name: 10, reason: 'location names' },
+  'routes/items/$id/stock.tsx': {
+    name: 11,
+    reason: 'location names (the pager shows the path)',
+  },
   'routes/settings/household/template.tsx': {
     name: 10,
     reason:
       'location names: the pack location (also on the done screen) and the made location',
   },
   'routes/settings/household/locations/$id.tsx': {
-    name: 2,
-    reason: 'location name (the heading, the title switcher rows)',
+    name: 1,
+    reason:
+      'location name (the heading); the switcher rows come from `locationSwitcherEntries`',
   },
   'routes/settings/household/locations/$id/index.tsx': {
-    name: 5,
+    name: 9,
     reason:
-      'location name (the name field, the danger zone, the no-access line)',
+      'location name (the name field, the danger zone, the no-access line, Delete and its confirm)',
   },
   'routes/settings/household/locations/$id/items.tsx': {
     name: 1,
     reason: 'location name (the notes, the confirm, the Add Item line)',
-  },
-  'routes/settings/household/locations/index.tsx': {
-    name: 1,
-    reason: 'location name (the failed delete toast)',
   },
   'routes/settings/household/members.tsx': {
     name: 2,
@@ -234,8 +238,20 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   'lib/bulkUpdateErrors.ts': { name: 3, reason: 'error names' },
   'lib/referenceWrites.ts': { name: 1, reason: 'error name' },
   // Writers: they pass on the mirror the caller gave, or fill the maps.
+  'lib/locationImportTree.ts': {
+    name: 2,
+    reason: 'a refused backup names the location (sub-locations, N12)',
+  },
+  'lib/entitySwitcherGroups.ts': {
+    name: 1,
+    reason: 'location name of a tree row',
+  },
   'db/index.ts': { name: 2, reason: 'the v23 upgrade fills `names`' },
-  'db/operations.ts': { name: 6, reason: 'local writers write the mirror' },
+  'db/operations.ts': {
+    name: 7,
+    reason:
+      'local writers write the mirror; a location tree refusal names the location',
+  },
   'hooks/useItems.ts': {
     name: 1,
     unit: 4,

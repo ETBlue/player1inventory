@@ -35,7 +35,29 @@ export const cloudLocation = (id: string, name: string, order: number) => ({
   // reads it as missing.
   dataUpdatedAt: null as string | null,
   lastVisitedAt: null as string | null,
+  ...cloudLocationTreeFields(id),
 })
+
+/**
+ * The sub-location fields every location document selects since
+ * sub-locations PR W1a: a top location (`parentId` null, its own
+ * `topLocationId`) with the warning switches off. Spread it into a hand-made
+ * `Location` mock, or Apollo reads the answer as incomplete.
+ */
+export function cloudLocationTreeFields(
+  id: string,
+  parentId: string | null = null,
+  topLocationId: string = id,
+) {
+  return {
+    parentId,
+    topLocationId,
+    warnExpiring: false,
+    warnNotChecked: false,
+    notCheckedDays: 180,
+    warnLowStock: false,
+  }
+}
 
 export const CLOUD_LOCATIONS = [
   cloudLocation(LOC_A, 'Cloud Kitchen', 0),

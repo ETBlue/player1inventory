@@ -45,6 +45,7 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
               name: 'Home',
               role: 'member',
               hasOwner: true,
+              maxLocationDepth: 4,
               pendingTransfer: null,
             },
           },
@@ -75,6 +76,8 @@ const {
   FullVariant,
   FullVariantNonDefaultActive,
   FullVariantLongName,
+  SubLocations,
+  SubLocationsActiveDeep,
   CloudViewOnly,
   CloudViewOnlyCompact,
 } = composeStories(stories)
@@ -144,6 +147,80 @@ describe('LocationSwitcher stories smoke tests', () => {
     expect(
       screen.getByRole('menuitem', { name: /manage locations/i }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('LocationSwitcher sub-locations (sub-locations PR W1a)', () => {
+  async function openMenu() {
+    const user = userEvent.setup()
+    const trigger = await screen.findByRole('button', {
+      name: /switch location/i,
+    })
+    await user.click(trigger)
+    return user
+  }
+
+  it('user sees sub-locations folded under their parent by default', async () => {
+    render(<SubLocations />)
+    const user = await openMenu()
+
+    // The top locations show; what is inside them is folded
+    expect(
+      await screen.findByRole('menuitem', { name: 'House' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Car' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Go bag' })).toBeNull()
+    const fold = screen.getByRole('menuitem', {
+      name: 'Sub-locations of House',
+    })
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+
+    // When the user opens House, Go bag shows and the menu stays open
+    await user.click(fold)
+    expect(
+      await screen.findByRole('menuitem', { name: 'Go bag' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('menuitem', { name: 'Sub-locations of House' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByRole('menuitem', { name: 'Power' })).toBeNull()
+  })
+
+  it('user sees the branch of the active location open', async () => {
+    render(<SubLocationsActiveDeep />)
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /switch location/i }),
+      ).toHaveTextContent('Power'),
+    )
+    await openMenu()
+
+    // Power, 2 levels deep, shows; the other branch (Car) stays folded
+    expect(
+      await screen.findByRole('menuitem', { name: 'Power' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Go bag' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Trunk box' })).toBeNull()
+  })
+
+  it('user sees the check on the left and the fold arrow at the right end of the row', async () => {
+    render(<SubLocationsActiveDeep />)
+    await openMenu()
+
+    // The check of the active location comes first, then the name
+    const power = await screen.findByRole('menuitem', { name: 'Power' })
+    const check = power.firstElementChild
+    expect(check?.tagName.toLowerCase()).toBe('svg')
+    expect(check).toHaveClass('opacity-100')
+
+    // The fold row of Go bag comes AFTER Go bag in the menu, at the right end
+    const items = screen.getAllByRole('menuitem')
+    const goBag = items.findIndex((item) => item.textContent === 'Go bag')
+    const fold = items.findIndex(
+      (item) => item.getAttribute('aria-label') === 'Sub-locations of Go bag',
+    )
+    expect(goBag).toBeGreaterThanOrEqual(0)
+    expect(fold).toBe(goBag + 1)
   })
 })
 

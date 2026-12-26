@@ -65,6 +65,7 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
             household: {
               __typename: 'Household',
               hasOwner: true,
+              maxLocationDepth: 4,
               pendingTransfer: null,
               ...household,
             },

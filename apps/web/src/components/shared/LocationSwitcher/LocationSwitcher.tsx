@@ -1,5 +1,13 @@
 import { useNavigate } from '@tanstack/react-router'
-import { Check, ChevronDown, Eye, MapPin, Pencil } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  Eye,
+  MapPin,
+  Pencil,
+} from 'lucide-react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { badgeVariants } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,8 +21,13 @@ import {
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useLocationSort } from '@/hooks/useLocationSort'
 import { useLocations } from '@/hooks/useLocations'
+import { useLocationTreeRows } from '@/hooks/useLocationTreeRows'
 import { usePermissions } from '@/hooks/usePermissions'
+import { hasSubLocations } from '@/lib/locationTreeRows'
 import { cn } from '@/lib/utils'
+
+/** The indent of one tree level in the switcher, in px. */
+const LOCATION_TREE_INDENT = 16
 
 interface LocationSwitcherProps {
   /**
@@ -59,6 +72,15 @@ interface LocationSwitcherProps {
  * O53-A): Custom, Name, Last updated or Last visited in cloud; Custom or
  * Name in local mode (O54-B).
  *
+ * **Sub-locations (sub-locations plan PR W1a; design 4.2).** The rows are a
+ * tree: a sub-location sits indented under its parent, folded by default.
+ * A row with sub-locations has a fold button before it (a `menuitem` with
+ * `aria-expanded`; picking it keeps the menu open). The branch that holds
+ * the active location is open until the person folds it, and every fold
+ * state is remembered on the device (`useLocationTreeRows`). The sort
+ * applies among the children of each parent. A list with no sub-location
+ * looks as it did before: no fold column.
+ *
  * Vendor-name display rule applies: location names render as-stored (no forced
  * casing), in the menu and in the `full` trigger alike. The `compact`
  * single-letter trigger uppercases the first character so it reads naturally as
@@ -86,7 +108,9 @@ export function LocationSwitcher({
   // The person's own sort, the same as Settings › Locations (households H7b,
   // owner decision O53-A). Custom is the default (O52-A).
   const { sorted } = useLocationSort()
-  const ordered = sorted(locations)
+  const ordered = useMemo(() => sorted(locations), [sorted, locations])
+  const { visible, toggle } = useLocationTreeRows(ordered, activeLocationId)
+  const isTree = hasSubLocations(locations)
 
   return (
     <DropdownMenu>
@@ -125,29 +149,69 @@ export function LocationSwitcher({
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        {ordered.map((location) => (
-          <DropdownMenuItem
-            key={location.id}
-            className={
-              location.id === activeLocationId ? 'bg-background-elevated' : ''
-            }
-            onClick={() => setActiveLocationId(location.id)}
-          >
-            <Check
-              className={
-                location.id === activeLocationId ? 'opacity-100' : 'opacity-0'
-              }
-            />
-            <span>{location.name}</span>
-            {/* The space keeps the row's accessible name "Kitchen View only",
-                not "KitchenView only". A flex row does not render it. */}
-            {isViewOnly(location.id) && (
-              <>
-                {' '}
-                <ViewOnlyBadge className="ml-auto" />
-              </>
-            )}
-          </DropdownMenuItem>
+        {visible.map(({ row: location, depth, childCount, open }) => (
+          <div key={location.id} className="flex items-center">
+            <DropdownMenuItem
+              className={cn(
+                'min-w-0 flex-1',
+                location.id === activeLocationId && 'bg-background-elevated',
+              )}
+              onClick={() => setActiveLocationId(location.id)}
+            >
+              {/* The check of the active location is on the left, before
+                  the indent; every row keeps its space. */}
+              <Check
+                className={
+                  location.id === activeLocationId ? 'opacity-100' : 'opacity-0'
+                }
+              />
+              <span
+                className="truncate"
+                style={
+                  depth > 0
+                    ? { marginLeft: depth * LOCATION_TREE_INDENT }
+                    : undefined
+                }
+              >
+                {location.name}
+              </span>
+              {/* The space keeps the row's accessible name "Kitchen View only",
+                  not "KitchenView only". A flex row does not render it. */}
+              {isViewOnly(location.id) && (
+                <>
+                  {' '}
+                  <ViewOnlyBadge className="ml-auto" />
+                </>
+              )}
+            </DropdownMenuItem>
+            {/* The fold row is at the RIGHT end, like the recipe cards of
+                the Cooking page (owner review of #729): a left arrow when
+                folded, a down arrow when open. A row with nothing inside
+                gets a spacer, so the arrows stay in one column. */}
+            {isTree &&
+              (childCount > 0 ? (
+                <DropdownMenuItem
+                  aria-expanded={open}
+                  aria-label={t('locationTree.toggle', {
+                    name: location.name,
+                  })}
+                  className="shrink-0 px-2"
+                  // Opening or folding a branch keeps the menu open
+                  onSelect={(event) => {
+                    event.preventDefault()
+                    toggle(location.id)
+                  }}
+                >
+                  {open ? (
+                    <ChevronDown aria-hidden="true" />
+                  ) : (
+                    <ChevronLeft aria-hidden="true" />
+                  )}
+                </DropdownMenuItem>
+              ) : (
+                <span aria-hidden="true" className="w-8 shrink-0" />
+              ))}
+          </div>
         ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem

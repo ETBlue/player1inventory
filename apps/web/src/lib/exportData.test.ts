@@ -475,6 +475,12 @@ const CLOUD_LOCATIONS = [
     myRole: 'organizer',
     dataUpdatedAt: null,
     lastVisitedAt: null,
+    parentId: null,
+    topLocationId: 'loc-home',
+    warnExpiring: false,
+    warnNotChecked: false,
+    notCheckedDays: 180,
+    warnLowStock: false,
   },
   {
     __typename: 'Location',
@@ -488,6 +494,12 @@ const CLOUD_LOCATIONS = [
     myRole: 'organizer',
     dataUpdatedAt: null,
     lastVisitedAt: null,
+    parentId: null,
+    topLocationId: 'loc-office',
+    warnExpiring: false,
+    warnNotChecked: false,
+    notCheckedDays: 180,
+    warnLowStock: false,
   },
 ]
 
@@ -759,6 +771,12 @@ describe('fetchCloudPayload — location notes (notes plan PR 5)', () => {
     myRole: 'viewer',
     dataUpdatedAt: null,
     lastVisitedAt: null,
+    parentId: null,
+    topLocationId: id,
+    warnExpiring: false,
+    warnNotChecked: false,
+    notCheckedDays: 180,
+    warnLowStock: false,
   })
   const note = (
     locationId: string,

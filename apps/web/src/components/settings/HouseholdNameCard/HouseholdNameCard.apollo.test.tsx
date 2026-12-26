@@ -38,6 +38,7 @@ const HOUSEHOLD = {
   id: 'household-1',
   role: 'owner' as const,
   hasOwner: true,
+  maxLocationDepth: 4,
   pendingTransfer: null,
 }
 

@@ -1,7 +1,9 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Info, LogOut, UserPlus } from 'lucide-react'
+import { Info, LogOut, Trash2, UserPlus } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { OfflineWriteError } from '@/apollo/offlineWriteLink'
 import { AddLocationPersonDialog } from '@/components/location/AddLocationPersonDialog'
 import { LocationDangerZone } from '@/components/location/LocationDangerZone'
 import { LocationNameField } from '@/components/location/LocationNameField'
@@ -9,6 +11,7 @@ import {
   LocationPeopleList,
   type LocationPersonRow,
 } from '@/components/location/LocationPeopleList'
+import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import {
   DescriptionField,
@@ -29,6 +32,7 @@ import {
   useSetLocationRole,
 } from '@/hooks/useLocationPeople'
 import {
+  useDeleteLocation,
   useHouseholdLocations,
   useLocations,
   useUpdateLocation,
@@ -100,7 +104,85 @@ function LocalLocationPage({ locationId }: { locationId: string }) {
       storedName={location.name}
       storedDescription={location.description}
       canRename
-    />
+    >
+      <LocationDeleteAction location={location} />
+    </LocationInfoFields>
+  )
+}
+
+/**
+ * Delete, at the end of the Info tab (owner review round 4 of #729: it
+ * moved here from the Settings › Locations rows). The same rules as the old
+ * row button: a household owner or manager (`canManageLocations`; always in
+ * local mode), never the local default location ("My Home"), the same
+ * confirm words and the notes line. It looks like the vendor and tag Info
+ * tabs' Delete: a full-width button under the form.
+ *
+ * After the delete the person goes back to the Locations list (`replace`,
+ * so Back does not open the deleted page). `ActiveLocationProvider` moves
+ * the active location off a deleted one, as it did for the row delete. The
+ * cloud hook marks the loss first, so no "no longer have access" toast.
+ *
+ * A failure keeps the page and names the location
+ * (`settings.locations.deleteError`), as the row did; offline,
+ * `offlineWriteLink` has already said so. The error is not passed on, so
+ * `DeleteButton` adds no second message.
+ *
+ * Sub-locations: until PR W1b adds the choice, both modes move them up one
+ * level (local `deleteLocation`; the server's default).
+ */
+function LocationDeleteAction({
+  location,
+}: {
+  location: { id: string; name: string; isDefault?: boolean }
+}) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { canManageLocations } = usePermissions()
+  const deleteLocation = useDeleteLocation()
+  if (!canManageLocations || location.isDefault === true) return null
+
+  const handleDelete = async () => {
+    try {
+      await deleteLocation.mutateAsync(location.id)
+    } catch (err) {
+      if (!(err instanceof OfflineWriteError)) {
+        toast.error(
+          t('settings.locations.deleteError', { location: location.name }),
+        )
+      }
+      return
+    }
+    void navigate({ to: '/settings/household/locations', replace: true })
+  }
+
+  return (
+    <div className="px-4 py-2">
+      <DeleteButton
+        trigger={
+          <>
+            <Trash2 />
+            {t('common.delete')}
+          </>
+        }
+        buttonAriaLabel={t('settings.locations.deleteLabel', {
+          name: location.name,
+        })}
+        buttonClassName="mt-4 w-full"
+        dialogTitle={t('settings.locations.deleteTitle', {
+          name: location.name,
+        })}
+        dialogDescription={
+          <>
+            {t('settings.locations.deleteDescription', {
+              location: location.name,
+            })}
+            <NotesDeletedToo target={{ kind: 'location', id: location.id }} />
+          </>
+        }
+        onDelete={handleDelete}
+      />
+    </div>
   )
 }
 
@@ -517,6 +599,8 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
             locationName={location.name}
           />
         )}
+
+        {location && <LocationDeleteAction location={location} />}
       </>
     )
   }

@@ -494,17 +494,17 @@ Rules as built: the households as-built doc, *Sub-locations: views, targets and 
 Design 2.2, 4.1, 4.2, 4.6 (list, entity switcher), 5.2 (local backups). Starts only after
 T4 is merged and R1 is ACTIVE (order rules 6, 7).
 
-- [ ] **W1a.1 Types and documents.** `packages/types` `Location` gains `parentId?: string`
+- [x] **W1a.1 Types and documents.** `packages/types` `Location` gains `parentId?: string`
   and the four switch fields (optional). The web location documents select `parentId`,
   `topLocationId` (cloud), the switches and `Household.maxLocationDepth`. Grep the test
   files for untyped location mocks (root rule: an extra or missing key is not caught).
-- [ ] **W1a.2 Dexie.** The next free version (order rule 5) adds the `parentId` index to
+- [x] **W1a.2 Dexie.** The next free version (order rule 5) adds the `parentId` index to
   `locations`. The upgrade writes nothing; `on('populate')` needs no change (say why in the
   version comment and in `apps/web/src/db/CLAUDE.md`, one line; also the root `CLAUDE.md`
   Dexie pointer line). Test `db/upgradeV<n>.test.ts`: an old row reads as a top location;
   a fresh database opens with the index.
   Mutation: drop the index from the new version → the `where('parentId')` test is red.
-- [ ] **W1a.3 Local tree operations.** `db/operations.ts`: `createLocation(name, { parentId
+- [x] **W1a.3 Local tree operations.** `db/operations.ts`: `createLocation(name, { parentId
   })`, `moveLocation(id, parentId)`, `deleteLocation(id, { withSubLocations })`, all inside
   one Dexie transaction, all using `canMoveTo` from `packages/types`. The local default
   "My Home" (`isDefault`) may hold sub-locations but cannot move inside another (N11), and
@@ -513,11 +513,11 @@ T4 is merged and R1 is ACTIVE (order rules 6, 7).
   depth setting: `localStorage` (P3). Test `db/operations.test.ts` with the *Fixtures*
   tree. Mutations: allow "My Home" inside another → red; delete with "move up" deletes the
   children → red; the cascade runs only for the top id → the bag's notes stay → red.
-- [ ] **W1a.4 Hooks.** `useLocations` (both modes) answers the rows plus `tree` and
+- [x] **W1a.4 Hooks.** `useLocations` (both modes) answers the rows plus `tree` and
   `pathOf(id)`; new hooks `useMoveLocation`, `useSetMaxLocationDepth`, and `useCreateLocation`
   takes `parentId`. Cloud writes send `expectedGain` / `expectedLoss` (W1b fills them).
   Tests in `hooks/*.test.ts` for both modes.
-- [ ] **W1a.5 The tree in the switchers.** `components/shared/LocationSwitcher` (sidebar and
+- [x] **W1a.5 The tree in the switchers.** `components/shared/LocationSwitcher` (sidebar and
   mobile) and the location `EntitySwitcher`: a foldable, indented tree, folded by default,
   the branch with the active location open, fold states in `localStorage` per device; a
   search shows matches with indent and path. A new shared `components/shared/LocationTree`
@@ -525,16 +525,16 @@ T4 is merged and R1 is ACTIVE (order rules 6, 7).
   share it. Stories (flat, 3 levels, active row deep, search) and `.stories.test.tsx`.
   Mutations: fold the branch with the active row → red; a search result without its path
   → red.
-- [ ] **W1a.6 Settings › Locations list.** The same tree; drag reorders among the rows of
+- [x] **W1a.6 Settings › Locations list.** The same tree; drag reorders among the rows of
   one parent only (a drop on another parent's row is ignored). Route test.
   Mutation: allow a drop across parents → red.
-- [ ] **W1a.7 Backups.** Local and cloud export carry `parentId` and (W3 fills the UI, but
+- [x] **W1a.7 Backups.** Local and cloud export carry `parentId` and (W3 fills the UI, but
   the fields travel now) the switch fields; local import writes parents first and refuses
   a cycle or a too-deep tree with a message naming the tree (N12); an old file has no
   `parentId`, so every location is a top location. Cloud import sends `parentId`.
   Tests `lib/importData.test.ts`, `lib/exportData.test.ts`.
   Mutations: import children first → red; accept a too-deep tree → red.
-- [ ] **W1a.8 Words and design guide.** `en.json`, `tw.json` (TW: 據點 for location, 子據點
+- [x] **W1a.8 Words and design guide.** `en.json`, `tw.json` (TW: 據點 for location, 子據點
   for sub-location, N8; `locales.test.ts` stays green). *Patterns › Entity Switcher*: location rows
   as a tree. *Voice & Tone › Copy Guidelines*: the path form and when to use it.
   Code reference entries; `routes/settings/household/locations/CLAUDE.md` (one line and a

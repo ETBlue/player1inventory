@@ -91,9 +91,9 @@ describe('Settings locations page', () => {
       expect(inMain().getByText('Office')).toBeInTheDocument(),
     )
 
-    // Then each row still has its other controls (Delete on Office)
+    // Then each row still has its other controls (the drag handle on Office)
     expect(
-      await inMain().findByRole('button', { name: 'Delete Office' }),
+      await inMain().findByRole('button', { name: 'Drag to reorder Office' }),
     ).toBeInTheDocument()
     // And no row has a rename button
     expect(
@@ -148,26 +148,19 @@ describe('Settings locations page', () => {
     ).toHaveAttribute('data-toolbar-row', 'row1')
   })
 
-  it('user can delete a non-default location', async () => {
-    // Given a non-default location exists
+  it('user sees no Delete on the list rows; it is on the location page', async () => {
+    // Given a non-default location
     await createLocation('Office')
     renderPage()
-    const user = userEvent.setup()
-    await waitFor(() => expect(screen.getByText('Office')).toBeInTheDocument())
+    await waitFor(() =>
+      expect(inMain().getByText('Office')).toBeInTheDocument(),
+    )
 
-    // When the user clicks delete and confirms
-    await user.click(screen.getByRole('button', { name: /delete office/i }))
-    const dialog = await screen.findByRole('alertdialog')
-    // Confirm: AlertDialogAction renders common.delete = "Delete"
-    await user.click(within(dialog).getByRole('button', { name: /^delete$/i }))
-
-    // Then the location is removed
-    await waitFor(() => {
-      expect(screen.queryByText('Office')).not.toBeInTheDocument()
-    })
+    // Then no row has Delete (owner review round 4 of #729)
+    expect(inMain().queryByRole('button', { name: /^delete /i })).toBeNull()
   })
 
-  it('user cannot delete or drag the default location in local mode', async () => {
+  it('user cannot drag the default location in local mode', async () => {
     // Given the default location ("My Home", `isDefault: true`) and one other
     await createLocation('Office')
     renderPage()
@@ -185,9 +178,6 @@ describe('Settings locations page', () => {
     expect(
       screen.queryByRole('button', { name: /drag to reorder my home/i }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: /delete office/i }),
-    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: /drag to reorder office/i }),
     ).toBeInTheDocument()
