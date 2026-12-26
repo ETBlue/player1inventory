@@ -86,11 +86,12 @@ target" and nothing would warn. So people get G3 to G6 at the same time.
    stops, bumps the level by hand (`packages/types/src/clientApiLevel.ts`), and this plan
    gets a new row.
 3. **When the server PRs run (owner, Q14, "the safer version of B").** G1a starts **right
-   after sub-locations W1b is merged and before W2 starts.** G1a, G1b and G2 run one by one
+   after sub-locations W1b is merged and before W2 starts.** G1a and G1b run one by one
    while no web PR is open, so the new migration never sits unmerged in the shared local E2E
    database while another worktree runs cloud E2E. (Lesson of 2026-12-25: the S1 migration in
-   the shared E2E database broke T4's cloud E2E in another worktree.) **W2 starts only after
-   G2 is merged** (see GQ2 for a shorter wait).
+   the shared E2E database broke T4's cloud E2E in another worktree.) **W2 may start once G1b
+   is merged, beside G2** (owner answer GQ2 A, 2026-12-26): G2 adds no migration, and the G1a
+   migration is on `develop` by then.
 4. **The combined server queue.** Server PRs run one at a time, in one queue (sub-locations
    plan, order rule 3). Every server PR touches `schema.prisma` or the generated GraphQL
    types, `live-publish.guard.test.ts`, the locales, and often `import.resolver.ts`,
@@ -104,8 +105,8 @@ target" and nothing would warn. So people get G3 to G6 at the same time.
    | 2 | VC1b: vendor category suggestions and rejections | server, **one migration** (`VendorCategorySuggestion`) | BE-S MERGED | W1a, W1b (web). Plan the web PR's cloud E2E for before the migration lands in the E2E database, or after VC1b merges and the web branch rebases (memory note on the shared E2E database) |
    | 3 | G1a | server, **one migration** (the four group tables) | W1b MERGED **and** VC1b MERGED | no web PR (order rule 3). A docs-only PR is fine |
    | 4 | G1b | server, no migration | G1a MERGED | no web PR |
-   | 5 | G2 | server, no migration | G1b MERGED | no web PR (GQ2) |
-   | 6 | W2, W3, W4 (sub-locations, release R3) | web | G2 MERGED | — |
+   | 5 | G2 | server, no migration | G1b MERGED | W2 (web; owner answer GQ2 A) |
+   | 6 | W2, W3, W4 (sub-locations, release R3) | web | W2: G1b MERGED (beside G2). W3, W4: one by one after W2 | G2 (server, no migration) |
    | 7 | VC2, VC3, VC4 (release VC-W) | web | W4 MERGED and VC-S ACTIVE | — |
    | 8 | BE-W: the #715 bulk edit web part | web | its own plan decides (issue #715: after T4 and after the sub-locations web PRs it overlaps with) | — |
    | 9 | G3, G4, G5, G6 (release G-W) | web | VC4 MERGED (and VC-W in `main`), G-S ACTIVE | — |
@@ -720,10 +721,10 @@ Design 4.5, Q8 B, Q15 B.
 
 ## Open questions
 
-Two questions change the plan. Each has a recommendation; the plan follows it until the owner
-answers.
+One question is open. The plan follows its recommendation until the owner answers. GQ2 is
+answered (owner, 2026-12-26).
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
 | GQ1 | "Move the targets to the group" when the manager has no `participant` role at some locations | A: move only where the person may write stock; the dialog lists the locations left as they are / B: refuse the whole add / C: a catalog manager may move targets at every location for this one action | **A**: no new role rule, and nothing is lost: the person sees which locations to fix |
-| GQ2 | May sub-locations W2 start beside G2? G2 adds no migration | A: yes, once G1b is merged / B: no, W2 waits for G2 (order rule 3 as written) | **A**: the owner's reason was the migration in the shared E2E database, and only G1a has one. Saves about a day |
+| GQ2 | May sub-locations W2 start beside G2? G2 adds no migration | A: yes, once G1b is merged / B: no, W2 waits for G2 | **Owner answer: A** (2026-12-26). Order rules 3 and 4 say so |
