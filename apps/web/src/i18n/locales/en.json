@@ -1760,7 +1760,9 @@
     "triggerLabel": "Switch location (current: {{name}})",
     "manage": "Manage locations",
     "triggerLabelViewOnly": "Switch location (current: {{name}} View only)",
-    "viewOnly": "View only"
+    "viewOnly": "View only",
+    "search": "Search locations",
+    "noMatch": "No location matches “{{query}}”"
   },
   "roles": {
     "location": {

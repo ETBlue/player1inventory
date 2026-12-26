@@ -16,6 +16,7 @@ import {
   type LocationTreeNode,
   type LocationTreeRow,
   locationPath,
+  searchText,
 } from '@/types'
 
 /** One row of the tree as a list shows it. */
@@ -146,4 +147,44 @@ export function reorderAmongSiblings<Row extends LocationTreeRow>(
   }
   flatten(move(tree))
   return out
+}
+
+/**
+ * The rows a search in the location switcher shows (owner request, review of
+ * PR #729): every row whose name matches, and every row above a match, so a
+ * match is always seen inside its parents. The rows keep the tree order and
+ * their depth. A parent that is shown for a match is open (`open: true`),
+ * whatever the person's fold state; `matched` tells a match from a parent
+ * that is only shown for one. Folds do not hide a match.
+ */
+export function searchLocationTreeRows<Row extends LocationTreeRow>(
+  all: readonly LocationTreeRowView<Row>[],
+  query: string,
+): (LocationTreeRowView<Row> & { matched: boolean })[] {
+  const q = searchText(query.trim())
+  const parentOf = new Map(all.map((view) => [view.row.id, view.parentId]))
+  const matched = new Set(
+    all
+      .filter((view) => searchText(view.row.name ?? '').includes(q))
+      .map((view) => view.row.id),
+  )
+  const keep = new Set<string>()
+  // Rows with a match below them: shown open
+  const openForMatch = new Set<string>()
+  for (const id of matched) {
+    keep.add(id)
+    let parent = parentOf.get(id) ?? null
+    while (parent !== null && !openForMatch.has(parent)) {
+      openForMatch.add(parent)
+      keep.add(parent)
+      parent = parentOf.get(parent) ?? null
+    }
+  }
+  return all
+    .filter((view) => keep.has(view.row.id))
+    .map((view) => ({
+      ...view,
+      open: openForMatch.has(view.row.id),
+      matched: matched.has(view.row.id),
+    }))
 }

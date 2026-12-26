@@ -3,6 +3,7 @@ import {
   hasSubLocations,
   locationTreeRows,
   reorderAmongSiblings,
+  searchLocationTreeRows,
 } from './locationTreeRows'
 
 // The tree rows of the switchers and Settings › Locations (sub-locations
@@ -104,5 +105,35 @@ describe('reorderAmongSiblings', () => {
   it('ignores a drop on a row of another parent', () => {
     expect(reorderAmongSiblings(ROWS, 'kitchen', 'trunk')).toBeNull()
     expect(reorderAmongSiblings(ROWS, 'bag', 'car')).toBeNull()
+  })
+})
+
+describe('searchLocationTreeRows', () => {
+  const all = locationTreeRows(ROWS, {}, null).all
+
+  it('keeps every parent of a match, open, in tree order', () => {
+    // Given every branch folded, a search for "pow"
+    const shown = searchLocationTreeRows(all, 'pow')
+    // Then Power shows inside House › Go bag, both open; nothing else shows
+    expect(ids(shown)).toEqual(['house', 'bag', 'power'])
+    expect(shown.map((v) => v.open)).toEqual([true, true, false])
+    expect(shown.map((v) => v.matched)).toEqual([false, false, true])
+    expect(shown.map((v) => v.depth)).toEqual([0, 1, 2])
+  })
+
+  it('a parent that matches itself is a match, and its other children stay out', () => {
+    const shown = searchLocationTreeRows(all, 'HOUSE')
+    expect(ids(shown)).toEqual(['house'])
+    expect(shown[0]?.matched).toBe(true)
+  })
+
+  it('finds matches in two trees', () => {
+    const shown = searchLocationTreeRows(all, 'k')
+    // Kitchen (House) and Trunk (Car)
+    expect(ids(shown)).toEqual(['house', 'kitchen', 'car', 'trunk'])
+  })
+
+  it('finds nothing for a name nobody has', () => {
+    expect(searchLocationTreeRows(all, 'zzz')).toEqual([])
   })
 })

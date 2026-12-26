@@ -1760,7 +1760,9 @@
     "triggerLabel": "切換據點（目前：{{name}}）",
     "manage": "管理據點",
     "triggerLabelViewOnly": "切換據點（目前：{{name}} 僅檢視）",
-    "viewOnly": "僅檢視"
+    "viewOnly": "僅檢視",
+    "search": "搜尋據點",
+    "noMatch": "沒有符合「{{query}}」的據點"
   },
   "roles": {
     "location": {

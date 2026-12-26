@@ -6,9 +6,11 @@ import {
   Eye,
   MapPin,
   Pencil,
+  Search,
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SearchInput } from '@/components/shared/SearchInput'
 import { badgeVariants } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,7 +25,7 @@ import { useLocationSort } from '@/hooks/useLocationSort'
 import { useLocations } from '@/hooks/useLocations'
 import { useLocationTreeRows } from '@/hooks/useLocationTreeRows'
 import { usePermissions } from '@/hooks/usePermissions'
-import { hasSubLocations } from '@/lib/locationTreeRows'
+import { hasSubLocations, searchLocationTreeRows } from '@/lib/locationTreeRows'
 import { cn } from '@/lib/utils'
 
 /** The indent of one tree level in the switcher, in px. */
@@ -81,6 +83,18 @@ interface LocationSwitcherProps {
  * applies among the children of each parent. A list with no sub-location
  * looks as it did before: no fold column.
  *
+ * **Search (sub-locations plan PR W1b, owner request in the review of
+ * #729).** With two or more locations the menu starts with a search box.
+ * It filters the tree: a row whose name matches shows, with every row above
+ * it, open, so a match is always seen inside its parents
+ * (`searchLocationTreeRows`). A parent shown only for a match is muted.
+ * While searching there are no fold arrows. The box is a plain text field
+ * inside a Radix menu, so it keeps its keys: a letter goes into the box, not
+ * to the menu's type-to-find; ArrowDown moves to the first row; Escape with
+ * text clears it (`SearchInput`), Escape again closes the menu. While the
+ * box has the focus a mouse over a row does not take the focus away. The
+ * search is empty each time the menu opens.
+ *
  * Vendor-name display rule applies: location names render as-stored (no forced
  * casing), in the menu and in the `full` trigger alike. The `compact`
  * single-letter trigger uppercases the first character so it reads naturally as
@@ -109,11 +123,47 @@ export function LocationSwitcher({
   // owner decision O53-A). Custom is the default (O52-A).
   const { sorted } = useLocationSort()
   const ordered = useMemo(() => sorted(locations), [sorted, locations])
-  const { visible, toggle } = useLocationTreeRows(ordered, activeLocationId)
+  const { visible, all, toggle } = useLocationTreeRows(
+    ordered,
+    activeLocationId,
+  )
   const isTree = hasSubLocations(locations)
+  const [query, setQuery] = useState('')
+  const searching = query.trim() !== ''
+  const showSearch = locations.length > 1
+  const rows = searching
+    ? searchLocationTreeRows(all, query)
+    : visible.map((view) => ({ ...view, matched: true }))
+  const searchBoxRef = useRef<HTMLDivElement>(null)
+  // A Radix menu item takes the focus when the mouse moves over it. While
+  // the person types in the search box that would move their typing to the
+  // menu, so the move is cancelled then (Radix skips its focus on
+  // `defaultPrevented`).
+  const keepSearchFocus = (event: { preventDefault: () => void }) => {
+    if (searchBoxRef.current?.contains(document.activeElement)) {
+      event.preventDefault()
+    }
+  }
+  const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      event.currentTarget
+        .closest('[role="menu"]')
+        ?.querySelector<HTMLElement>('[role="menuitem"]')
+        ?.focus()
+      return
+    }
+    // Escape stays with the box and the menu; every other key is the box's,
+    // not the menu's type-to-find
+    if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation()
+  }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (!open) setQuery('')
+      }}
+    >
       <DropdownMenuTrigger asChild>
         {variant === 'full' ? (
           <Button
@@ -149,13 +199,39 @@ export function LocationSwitcher({
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        {visible.map(({ row: location, depth, childCount, open }) => (
+        {showSearch && (
+          <div
+            ref={searchBoxRef}
+            className="flex items-center gap-2 border-b border-accessory-default px-2"
+          >
+            <Search
+              aria-hidden="true"
+              className="size-4 shrink-0 text-foreground-muted"
+            />
+            <SearchInput
+              label={t('locationSwitcher.search')}
+              value={query}
+              onValueChange={setQuery}
+              className="h-9 px-0 outline-none"
+              inputProps={{ onKeyDown: onSearchKeyDown }}
+            />
+          </div>
+        )}
+        {searching && rows.length === 0 && (
+          <p className="px-2 py-3 text-sm text-foreground-muted">
+            {t('locationSwitcher.noMatch', { query: query.trim() })}
+          </p>
+        )}
+        {rows.map(({ row: location, depth, childCount, open, matched }) => (
           <div key={location.id} className="flex items-center">
             <DropdownMenuItem
               className={cn(
-                'min-w-0 flex-1',
+                'min-w-0 flex-1 hover:bg-background-elevated',
                 location.id === activeLocationId && 'bg-background-elevated',
+                !matched && 'text-foreground-muted',
               )}
+              onPointerMove={keepSearchFocus}
+              onPointerLeave={keepSearchFocus}
               onClick={() => setActiveLocationId(location.id)}
             >
               {/* The check of the active location is on the left, before
@@ -189,6 +265,7 @@ export function LocationSwitcher({
                 folded, a down arrow when open. A row with nothing inside
                 gets a spacer, so the arrows stay in one column. */}
             {isTree &&
+              !searching &&
               (childCount > 0 ? (
                 <DropdownMenuItem
                   aria-expanded={open}
