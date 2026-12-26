@@ -27,6 +27,25 @@ of raw locator calls.
 `use` of `playwright.config.ts`, so every test in the published report has a screenshot.
 Normal runs keep `'off'`.
 
+## Waits for a step with several round trips: `SEVERAL_ROUND_TRIPS_MS`
+
+`e2e/helpers/timeouts.ts` holds `SEVERAL_ROUND_TRIPS_MS` (20 s). Use it for a step whose
+result shows only after several network round trips: a write that reads, writes and reads
+again, a list that loads after another list, a dialog that closes after the server answers.
+Playwright's own `expect` waits 5 s. That is enough on the local E2E database, but not on
+the Neon test branch, far from this computer (release R1 checkpoint run, 2026-12-26).
+
+- **Put the wait in the page object**, not as a number in each spec.
+- Never use `page.waitForTimeout` instead.
+- Before you choose between two states, wait for one of them
+  (`expect(a.or(b).first()).toBeVisible()`). `isVisible()` answers at once, so on a slow
+  network it reads the page before it has loaded.
+- Users (2026-12-26): `NotesPanel.write` (Add a note or Edit note),
+  `AddFromTemplatePage.addAndWaitUntilDone`, `PantryPage.applySettingsChange`,
+  `ShoppingPage.addItemToCart` (the box stays disabled until the cart and the rights load),
+  and the household page list in `entity-switcher.spec.ts` (Activity shows after
+  `canReadActivity` loads).
+
 ## How `e2e/` is linted and type-checked
 
 Wired up 2026-10-11 (issue #322). Before that date nothing checked this directory at all.
