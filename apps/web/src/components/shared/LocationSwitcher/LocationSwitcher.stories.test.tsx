@@ -224,6 +224,80 @@ describe('LocationSwitcher sub-locations (sub-locations PR W1a)', () => {
   })
 })
 
+describe('LocationSwitcher search (sub-locations PR W1b)', () => {
+  it('user can search the tree and sees a match inside its parents', async () => {
+    render(<SubLocations />)
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /switch location/i }),
+    )
+    // Given every branch folded: Power is not shown
+    expect(
+      await screen.findByRole('menuitem', { name: 'House' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Power' })).toBeNull()
+
+    // When the user types "pow" in the search box
+    await user.type(
+      screen.getByRole('textbox', { name: 'Search locations' }),
+      'pow',
+    )
+
+    // Then Power shows with its parents House and Go bag, and nothing else
+    expect(
+      await screen.findByRole('menuitem', { name: 'Power' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Go bag' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'House' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Car' })).toBeNull()
+    // The typed letters stayed in the box (not the menu's type-to-find)
+    expect(
+      screen.getByRole('textbox', { name: 'Search locations' }),
+    ).toHaveValue('pow')
+    // No fold arrows while searching
+    expect(
+      screen.queryByRole('menuitem', { name: 'Sub-locations of House' }),
+    ).toBeNull()
+
+    // When the user picks Power, it becomes the active location
+    await user.click(screen.getByRole('menuitem', { name: 'Power' }))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /switch location/i }),
+      ).toHaveTextContent('Power'),
+    )
+  })
+
+  it('user sees a message when no location matches', async () => {
+    render(<SubLocations />)
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /switch location/i }),
+    )
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Search locations' }),
+      'zzz',
+    )
+    expect(
+      await screen.findByText('No location matches “zzz”'),
+    ).toBeInTheDocument()
+  })
+
+  it('user with one location sees no search box', async () => {
+    render(<DefaultOnly />)
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: /switch location/i }),
+    )
+    expect(
+      await screen.findByRole('menuitem', { name: /manage locations/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('textbox', { name: 'Search locations' }),
+    ).toBeNull()
+  })
+})
+
 describe('LocationSwitcher cloud stories smoke tests', () => {
   it('CloudViewOnly shows View only on the trigger and on the Kitchen row only', async () => {
     asCloudViewerOfKitchen()

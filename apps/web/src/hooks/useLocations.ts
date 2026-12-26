@@ -578,12 +578,44 @@ export function useUpdateLocation() {
   return localMutation
 }
 
+/**
+ * What `useDeleteLocation` takes: an id, or an id with the choice for its
+ * sub-locations (sub-locations design 2.4, Q59; plan PR W1b). Without
+ * `withSubLocations` they move up one level. With it they are deleted too;
+ * then `subLocationIds` are their ids (cloud: the person loses them too, so
+ * no "no longer have access" toast for them).
+ */
+export type DeleteLocationInput =
+  | string
+  | { id: string; withSubLocations?: boolean; subLocationIds?: string[] }
+
+function deleteInput(input: DeleteLocationInput): {
+  id: string
+  withSubLocations: boolean
+  lostIds: string[]
+} {
+  if (typeof input === 'string') {
+    return { id: input, withSubLocations: false, lostIds: [input] }
+  }
+  const withSubLocations = input.withSubLocations === true
+  return {
+    id: input.id,
+    withSubLocations,
+    lostIds: withSubLocations
+      ? [input.id, ...(input.subLocationIds ?? [])]
+      : [input.id],
+  }
+}
+
 export function useDeleteLocation() {
   const queryClient = useQueryClient()
   const { mode } = useDataMode()
 
   const localMutation = useMutation({
-    mutationFn: (id: string) => deleteLocation(id),
+    mutationFn: (input: DeleteLocationInput) => {
+      const { id, withSubLocations } = deleteInput(input)
+      return deleteLocation(id, { withSubLocations })
+    },
     onSuccess: () => {
       // Deleting a location cascades its ItemStock rows, carts/cart-items, and
       // logs — invalidate anything that might have read them.
@@ -669,9 +701,12 @@ export function useDeleteLocation() {
   // can land before or after the mutation's promise resolves; marking first
   // covers both. A refused delete takes the mark back, so a later removal by
   // someone else still shows the toast.
-  const deleteExpectingLoss = (id: string) => {
-    const takeBack = expectLocationLoss([id])
-    return cloudDelete({ variables: { id } }).catch((err: unknown) => {
+  const deleteExpectingLoss = (input: DeleteLocationInput) => {
+    const { id, withSubLocations, lostIds } = deleteInput(input)
+    const takeBack = expectLocationLoss(lostIds)
+    return cloudDelete({
+      variables: withSubLocations ? { id, withSubLocations } : { id },
+    }).catch((err: unknown) => {
       takeBack()
       throw err
     })
@@ -680,17 +715,17 @@ export function useDeleteLocation() {
   if (mode === 'cloud') {
     return {
       mutate: (
-        id: string,
+        input: DeleteLocationInput,
         options?: { onSuccess?: () => void; onError?: (err: unknown) => void },
       ) =>
-        deleteExpectingLoss(id).then(
+        deleteExpectingLoss(input).then(
           () => options?.onSuccess?.(),
           (err) => {
             options?.onError?.(err)
           },
         ),
-      mutateAsync: (id: string) =>
-        deleteExpectingLoss(id).then((r) => r.data?.deleteLocation),
+      mutateAsync: (input: DeleteLocationInput) =>
+        deleteExpectingLoss(input).then((r) => r.data?.deleteLocation),
       isPending: cloudDeleteLoading,
     }
   }

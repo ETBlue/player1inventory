@@ -498,6 +498,16 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // Sub-locations plan PR W1b: the depth setting (Settings › Locations)
+    // and Move to… (the location page)
+    useSetMaxLocationDepthMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      {},
+    ],
+    useMoveLocationMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      {},
+    ],
     useReorderLocationsMutation: () => [
       vi.fn().mockResolvedValue({ data: undefined }),
       {},

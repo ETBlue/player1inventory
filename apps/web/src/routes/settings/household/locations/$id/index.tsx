@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { Info, LogOut, Trash2, UserPlus } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +11,15 @@ import {
   LocationPeopleList,
   type LocationPersonRow,
 } from '@/components/location/LocationPeopleList'
+import {
+  type MoveConfirmAnswer,
+  MoveLocationConfirm,
+} from '@/components/location/MoveLocationConfirm'
+import { ParentLocationField } from '@/components/location/ParentLocationField'
+import {
+  SubLocationsDeleteChoice,
+  type SubLocationsOnDelete,
+} from '@/components/location/SubLocationsDeleteChoice'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import {
@@ -25,22 +34,27 @@ import type { LocationRole } from '@/generated/graphql'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useHouseholdMembers } from '@/hooks/useHouseholdMembers'
 import { useLocationLayout } from '@/hooks/useLocationLayout'
+import { type MovePlan, useLocationMove } from '@/hooks/useLocationMove'
 import {
   useLeaveLocation,
   useLocationPeople,
   useRemoveLocationRole,
   useSetLocationRole,
 } from '@/hooks/useLocationPeople'
+import { useLocationSort } from '@/hooks/useLocationSort'
 import {
   useDeleteLocation,
   useHouseholdLocations,
   useLocations,
+  useMaxLocationDepth,
   useUpdateLocation,
 } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
+import { hasGraphQLErrorReason } from '@/lib/graphqlErrorCode'
+import { moveTargets } from '@/lib/locationMove'
 import { showSaveError } from '@/lib/saveError'
-import { normalizeText } from '@/types'
+import { normalizeText, subtreeIds, topOf } from '@/types'
 
 // The Info tab of the location page: its name (both modes, since 2026-12-07)
 // and, in cloud, its people (households H5c, task H.5). The top bar (Back,
@@ -104,19 +118,27 @@ function LocalLocationPage({ locationId }: { locationId: string }) {
       storedName={location.name}
       storedDescription={location.description}
       canRename
+      tree={{ location, rows: locations ?? [] }}
     >
-      <LocationDeleteAction location={location} />
+      <LocationDeleteAction location={location} rows={locations ?? []} />
     </LocationInfoFields>
   )
 }
 
 /**
  * Delete, at the end of the Info tab (owner review round 4 of #729: it
- * moved here from the Settings › Locations rows). The same rules as the old
- * row button: a household owner or manager (`canManageLocations`; always in
- * local mode), never the local default location ("My Home"), the same
- * confirm words and the notes line. It looks like the vendor and tag Info
- * tabs' Delete: a full-width button under the form.
+ * moved here from the Settings › Locations rows). A household owner or
+ * manager (`canManageLocations`; always in local mode) may delete any
+ * location; an organizer of the top location may also delete a
+ * sub-location (owner answer N2). Never the local default location ("My
+ * Home"). The same confirm words and the notes line. It looks like the
+ * vendor and tag Info tabs' Delete: a full-width button under the form.
+ *
+ * With sub-locations (sub-locations plan task W1b.3, design 2.4, Q59) the
+ * confirm lists the locations right inside and asks what happens to them:
+ * "Move them up to {parent}" (the default, each time it opens) or "Delete
+ * them too" (`SubLocationsDeleteChoice`). In cloud, a top location's
+ * sub-locations keep its people (N3), and the confirm says so.
  *
  * After the delete the person goes back to the Locations list (`replace`,
  * so Back does not open the deleted page). `ActiveLocationProvider` moves
@@ -127,24 +149,46 @@ function LocalLocationPage({ locationId }: { locationId: string }) {
  * (`settings.locations.deleteError`), as the row did; offline,
  * `offlineWriteLink` has already said so. The error is not passed on, so
  * `DeleteButton` adds no second message.
- *
- * Sub-locations: until PR W1b adds the choice, both modes move them up one
- * level (local `deleteLocation`; the server's default).
  */
 function LocationDeleteAction({
   location,
+  rows,
 }: {
-  location: { id: string; name: string; isDefault?: boolean }
+  location: {
+    id: string
+    name: string
+    isDefault?: boolean
+    parentId?: string | null
+  }
+  /** Every location the page knows, for the parent and the sub-locations. */
+  rows: readonly { id: string; name: string; parentId?: string | null }[]
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { canManageLocations } = usePermissions()
+  const { mode } = useDataMode()
+  const { canManageLocations, isOrganizerAt } = usePermissions()
   const deleteLocation = useDeleteLocation()
-  if (!canManageLocations || location.isDefault === true) return null
+  const [onDelete, setOnDelete] = useState<SubLocationsOnDelete>('moveUp')
+  const parent = location.parentId
+    ? rows.find((row) => row.id === location.parentId)
+    : undefined
+  const children = rows.filter((row) => row.parentId === location.id)
+  const canDelete =
+    canManageLocations || (parent !== undefined && isOrganizerAt(location.id))
+  if (!canDelete || location.isDefault === true) return null
 
   const handleDelete = async () => {
+    const withSubLocations = children.length > 0 && onDelete === 'delete'
     try {
-      await deleteLocation.mutateAsync(location.id)
+      await deleteLocation.mutateAsync(
+        withSubLocations
+          ? {
+              id: location.id,
+              withSubLocations,
+              subLocationIds: subtreeIds(rows, location.id).slice(1),
+            }
+          : location.id,
+      )
     } catch (err) {
       if (!(err instanceof OfflineWriteError)) {
         toast.error(
@@ -180,10 +224,31 @@ function LocationDeleteAction({
             <NotesDeletedToo target={{ kind: 'location', id: location.id }} />
           </>
         }
+        onOpen={() => setOnDelete('moveUp')}
+        dialogBody={
+          children.length > 0 ? (
+            <SubLocationsDeleteChoice
+              locationName={location.name}
+              parentName={parent?.name ?? null}
+              childNames={children.map((child) => child.name)}
+              keepPeople={mode === 'cloud' && parent === undefined}
+              value={onDelete}
+              onChange={setOnDelete}
+            />
+          ) : undefined
+        }
         onDelete={handleDelete}
       />
     </div>
   )
+}
+
+interface TreeRow {
+  id: string
+  name: string
+  parentId?: string | null
+  order: number
+  isDefault?: boolean
 }
 
 /**
@@ -205,6 +270,18 @@ function LocationDeleteAction({
  *   description read only, the empty description too, with the line that
  *   says who can change them (design guide, *Read only, never hidden*,
  *   2026-12-09). Not on the no-access screen (`showFields` false).
+ * - "Parent location" (owner review of #732: the same field as a tag's
+ *   parent) is part of the same draft and the same Save. Save first plans
+ *   the move (a read, `useLocationMove().plan`). When the move changes who
+ *   has access (cloud), Save opens the move confirm and writes NOTHING yet;
+ *   Cancel keeps every draft. Then, in this order: the name and the
+ *   description (`updateLocation`), then the move (`moveLocation`). A
+ *   failed name write stops before the move. A refused move keeps the
+ *   parent draft and the name already saved; on `LOCATION_MOVE_CHANGED` the
+ *   page plans again and shows the confirm with the new lists. Who: the
+ *   same people who may rename (`canRename`: an organizer of the top in
+ *   cloud). The local default "My Home" shows the field turned off, with
+ *   the reason (N11).
  * - Save goes into the layout's top bar (`saveSlot`). The dirty state and
  *   the save go to the layout too, so Back, a pick in the title and the
  *   unsaved changes dialog work as on the tag, vendor, recipe and shelf
@@ -216,6 +293,7 @@ function LocationInfoFields({
   storedDescription,
   canRename,
   showFields = true,
+  tree,
   children,
 }: {
   locationId: string
@@ -226,10 +304,17 @@ function LocationInfoFields({
   canRename: boolean
   /** `false` on the no-access screen: no field at all, not even read only. */
   showFields?: boolean
+  /** The location and every location, for the "Parent location" field. */
+  tree?: { location: TreeRow; rows: readonly TreeRow[] }
   children?: ReactNode
 }) {
   const { t } = useTranslation()
   const updateLocation = useUpdateLocation()
+  const { mode } = useDataMode()
+  const { isOrganizerAt } = usePermissions()
+  const { sorted } = useLocationSort()
+  const maxDepth = useMaxLocationDepth()
+  const { plan, move } = useLocationMove()
   const {
     saveSlot,
     registerDirtyState,
@@ -269,7 +354,34 @@ function LocationInfoFields({
     editable &&
     descriptionDraft !== null &&
     descriptionDraft !== baseDescription
-  const isDirty = nameChanged || descriptionChanged
+  // The parent: `undefined` while the person has not picked one; `null` is
+  // "None (top location)". `savedParent` holds the parent just saved until
+  // the stored row shows it.
+  const [parentDraft, setParentDraft] = useState<string | null | undefined>(
+    undefined,
+  )
+  const [savedParent, setSavedParent] = useState<string | null | undefined>(
+    undefined,
+  )
+  const storedParent = tree ? (tree.location.parentId ?? null) : undefined
+  if (savedParent !== undefined && storedParent === savedParent)
+    setSavedParent(undefined)
+  const baseParent = savedParent !== undefined ? savedParent : storedParent
+  const parentValue = parentDraft !== undefined ? parentDraft : baseParent
+  const isDefault = tree?.location.isDefault === true
+  const canMove = editable && tree !== undefined && !isDefault
+  const parentChanged =
+    canMove && parentDraft !== undefined && parentDraft !== baseParent
+  const [confirm, setConfirm] = useState<
+    | (Extract<MovePlan, { kind: 'confirm' }> & {
+        parentId: string | null
+        changed: boolean
+        key: number
+      })
+    | null
+  >(null)
+
+  const isDirty = nameChanged || descriptionChanged || parentChanged
   const canSave =
     isDirty &&
     !nameError &&
@@ -282,7 +394,57 @@ function LocationInfoFields({
     return (await lock.run(write)) ?? false
   }
 
+  const moveError = t('settings.locations.move.error', {
+    name: tree?.location.name ?? '',
+  })
+
+  const showConfirm = (
+    next: Extract<MovePlan, { kind: 'confirm' }>,
+    parentId: string | null,
+    changed: boolean,
+  ) =>
+    setConfirm((prev) => ({
+      ...next,
+      parentId,
+      changed,
+      key: (prev?.key ?? 0) + 1,
+    }))
+
+  // Save: plan the move first (a read). A move that changes who has access
+  // opens the confirm and writes nothing; the confirm's Move runs
+  // `writeAll` with the person's answer.
   const write = async (): Promise<boolean> => {
+    if (parentChanged && tree && parentDraft !== undefined) {
+      let next: MovePlan
+      try {
+        next = await plan(tree.rows, locationId, parentDraft)
+      } catch (err) {
+        showSaveError(err, moveError)
+        return false
+      }
+      if (next.kind === 'confirm') {
+        showConfirm(next, parentDraft, false)
+        return false
+      }
+    }
+    return (await writeAll({ expectedGain: [], expectedLoss: [] })) === 'saved'
+  }
+
+  // The writes, in order: the name and the description, then the move. A
+  // failed name write stops before the move, so nothing moves.
+  const writeAll = async (
+    answer: MoveConfirmAnswer,
+  ): Promise<'saved' | 'failed' | 'changed'> => {
+    if (nameChanged || descriptionChanged) {
+      if (!(await writeFields())) return 'failed'
+    }
+    if (parentChanged && parentDraft !== undefined) {
+      return writeMove(parentDraft, answer)
+    }
+    return 'saved'
+  }
+
+  const writeFields = async (): Promise<boolean> => {
     try {
       await updateLocation.mutateAsync({
         id: locationId,
@@ -305,6 +467,50 @@ function LocationInfoFields({
       showSaveError(err)
       return false
     }
+  }
+
+  // The move. On LOCATION_MOVE_CHANGED (the people changed after the plan)
+  // it plans again: the confirm shows the new lists, or, when nobody gains
+  // or loses access now, a toast asks the person to look again. The parent
+  // draft stays in every failure.
+  const writeMove = async (
+    parentId: string | null,
+    answer: MoveConfirmAnswer,
+  ): Promise<'saved' | 'failed' | 'changed'> => {
+    if (!tree) return 'failed'
+    try {
+      await move({ id: locationId, parentId, ...answer })
+      setSavedParent(parentId)
+      setParentDraft(undefined)
+      return 'saved'
+    } catch (err) {
+      if (!hasGraphQLErrorReason(err, 'LOCATION_MOVE_CHANGED')) {
+        showSaveError(err, moveError)
+        return 'failed'
+      }
+      try {
+        const again = await plan(tree.rows, locationId, parentId)
+        if (again.kind === 'confirm') {
+          showConfirm(again, parentId, true)
+        } else {
+          setConfirm(null)
+          toast.error(
+            t('settings.locations.move.changed', { name: tree.location.name }),
+          )
+        }
+      } catch (planErr) {
+        showSaveError(planErr, moveError)
+      }
+      return 'changed'
+    }
+  }
+
+  // The confirm's Move. It closes after the save; a failure keeps it open
+  // (the throw), and LOCATION_MOVE_CHANGED has already replaced it.
+  const handleConfirm = async (answer: MoveConfirmAnswer) => {
+    const result = await writeAll(answer)
+    if (result === 'saved') setConfirm(null)
+    if (result === 'failed') throw new Error('save failed')
   }
 
   // The layout's leave guard and its unsaved changes dialog (Cancel ·
@@ -353,6 +559,34 @@ function LocationInfoFields({
             />
           )
         )}
+        {showFields &&
+          tree !== undefined &&
+          baseName !== undefined &&
+          maxDepth !== undefined && (
+            <div className="-mt-4 px-4 pb-4">
+              <ParentLocationField
+                id={`location-parent-${locationId}`}
+                locationName={tree.location.name}
+                targets={moveTargets(
+                  sorted(tree.rows),
+                  locationId,
+                  maxDepth,
+                  mode === 'cloud' ? isOrganizerAt : undefined,
+                )}
+                maxDepth={maxDepth}
+                value={parentValue ?? null}
+                onChange={setParentDraft}
+                disabled={!canMove || lock.locked}
+                {...(editable && isDefault
+                  ? {
+                      note: t('settings.locations.move.defaultStaysTop', {
+                        name: tree.location.name,
+                      }),
+                    }
+                  : {})}
+              />
+            </div>
+          )}
         {editable ? (
           <DescriptionField
             id={`location-description-${locationId}`}
@@ -378,6 +612,23 @@ function LocationInfoFields({
           )
         )}
       </FormLockProvider>
+      {confirm && tree && (
+        <MoveLocationConfirm
+          key={confirm.key}
+          locationName={tree.location.name}
+          targetName={confirm.targetName}
+          topName={confirm.topName}
+          gain={confirm.gain}
+          loss={confirm.loss}
+          {...(confirm.promotionPeople
+            ? { promotionPeople: confirm.promotionPeople }
+            : {})}
+          changed={confirm.changed}
+          onConfirm={handleConfirm}
+          // Cancel keeps every draft: nothing was written
+          onClose={() => setConfirm(null)}
+        />
+      )}
       {children}
     </>
   )
@@ -386,8 +637,13 @@ function LocationInfoFields({
 function LocationPeoplePage({ locationId }: { locationId: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { canManageLocations, isOrganizerAt, roleAt, canChangeRole } =
-    usePermissions()
+  const {
+    canManageLocations,
+    isOrganizerAt,
+    roleAt,
+    canChangeRole,
+    canOpenLocationPage,
+  } = usePermissions()
   const locations = useHouseholdLocations()
   const location = locations.data?.find((l) => l.id === locationId)
   const people = useLocationPeople(locationId)
@@ -475,6 +731,17 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
   }
 
   const rows = people.data ?? []
+  // A sub-location has no people of its own: they come from its top
+  // location (sub-locations design 3.1, 4.6; plan task W1b.6). Its page
+  // shows them read only, with a link to the top's page, and no Add person
+  // or Leave. The server answers `locationPeople` of a bag with its top's
+  // people.
+  const treeRows = locations.data ?? []
+  const topRow =
+    location?.parentId != null
+      ? treeRows.find((row) => row.id === topOf(treeRows, locationId))
+      : undefined
+  const isBag = topRow !== undefined
   const me = rows.find((p) => p.isMe)
   const onlyOrganizer =
     me?.role === 'organizer' &&
@@ -505,7 +772,7 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
   } else {
     body = (
       <>
-        {location?.hasOrganizer === false && (
+        {!isBag && location?.hasOrganizer === false && (
           <div className="flex items-start gap-2 px-4 py-2 text-sm text-foreground-muted">
             <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="space-y-1">
@@ -533,14 +800,34 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
             >
               {t('settings.locations.people.title')}
             </h2>
-            <p className="text-xs text-foreground-muted">
-              {t('settings.locations.people.description', { location: name })}
-            </p>
+            {topRow ? (
+              <p className="text-xs text-foreground-muted">
+                {t('settings.locations.people.fromTop', { top: topRow.name })}{' '}
+                {canOpenLocationPage(topRow.id) && (
+                  <Link
+                    to="/settings/household/locations/$id"
+                    params={{ id: topRow.id }}
+                    className="text-foreground underline underline-offset-2"
+                  >
+                    {t('settings.locations.people.openTop', {
+                      top: topRow.name,
+                    })}
+                  </Link>
+                )}
+              </p>
+            ) : (
+              <p className="text-xs text-foreground-muted">
+                {t('settings.locations.people.description', {
+                  location: name,
+                })}
+              </p>
+            )}
           </div>
           <LocationPeopleList
             people={rows}
             locationName={name}
-            canChange={canChange}
+            // A bag's people are read only: no role picker, no Remove
+            canChange={isBag ? () => false : canChange}
             onSetRole={handleSetRole}
             onRemove={handleRemove}
             removingUserIds={removingIds}
@@ -548,7 +835,7 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
           />
         </section>
 
-        {givableRoles.length > 0 && (
+        {!isBag && givableRoles.length > 0 && (
           <AddPersonSection
             locationId={locationId}
             locationName={name}
@@ -559,7 +846,7 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
           />
         )}
 
-        {roleAt(locationId) !== null && (
+        {!isBag && roleAt(locationId) !== null && (
           <div className="px-4 py-2">
             {leaving ? (
               <output className="text-sm text-foreground-muted">
@@ -600,7 +887,12 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
           />
         )}
 
-        {location && <LocationDeleteAction location={location} />}
+        {location && (
+          <LocationDeleteAction
+            location={location}
+            rows={locations.data ?? []}
+          />
+        )}
       </>
     )
   }
@@ -614,6 +906,7 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
       // organizer always has access, so this is only a safe default.
       canRename={isOrganizerAt(locationId) && people.errorCode !== 'FORBIDDEN'}
       showFields={people.errorCode !== 'FORBIDDEN'}
+      {...(location ? { tree: { location, rows: treeRows } } : {})}
     >
       {body}
     </LocationInfoFields>

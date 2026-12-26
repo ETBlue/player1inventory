@@ -19,6 +19,7 @@ const {
   ParticipantNoDescription,
   NoOrganizer,
   NobodyToAdd,
+  BagView,
 } = composeStories(stories)
 
 // composeStories does not run a story's `beforeEach`, so each test runs it.
@@ -69,7 +70,11 @@ describe('Location people page stories smoke tests', () => {
     expect(
       await within(page).findByRole('button', { name: 'Leave location' }),
     ).toBeInTheDocument()
-    expect(within(page).queryByRole('combobox')).toBeNull()
+    // No role picker; the parent field is there, turned off
+    expect(
+      within(page).getByRole('combobox', { name: 'Parent location' }),
+    ).toBeDisabled()
+    expect(within(page).getAllByRole('combobox')).toHaveLength(1)
     // The name read only, and no Save: only an organizer renames
     expect(within(page).getByRole('textbox', { name: 'Name' })).toHaveAttribute(
       'readonly',
@@ -108,5 +113,21 @@ describe('Location people page stories smoke tests', () => {
         'Everyone in this household already has a role at my Kitchen.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('BagView shows the Kitchen people read only, and its parent in the form', async () => {
+    onTestFinished(cloudRoleStorySetup())
+    render(<BagView />)
+    const page = await main()
+    expect(await within(page).findByText('oz')).toBeInTheDocument()
+    expect(page).toHaveTextContent('People come from my Kitchen.')
+    expect(
+      within(page).queryByRole('button', { name: 'Add person' }),
+    ).not.toBeInTheDocument()
+    const parent = within(page).getByRole('combobox', {
+      name: 'Parent location',
+    })
+    expect(parent).toBeEnabled()
+    expect(parent).toHaveTextContent('my Kitchen')
   })
 })

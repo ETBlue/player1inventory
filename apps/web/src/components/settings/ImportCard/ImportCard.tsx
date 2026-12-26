@@ -33,6 +33,7 @@ import {
   importCloudData,
   importErrorKind,
   importLocalData,
+  importTreeRefusal,
   needsImportLocation,
 } from '@/lib/importData'
 import { countDroppedBackupLinks } from '@/lib/linkBackup'
@@ -81,6 +82,8 @@ const IMPORT_ERROR_KEYS: Record<ImportErrorKind, string> = {
   role: 'settings.import.importErrorRole',
   forbidden: 'settings.import.importErrorForbidden',
   forbiddenAfterClear: 'settings.import.importErrorForbiddenAfterClear',
+  treeTooDeep: 'settings.import.locationTreeTooDeepCloud',
+  treeCycle: 'settings.import.locationCycleCloud',
   other: 'settings.import.importError',
 }
 
@@ -102,6 +105,9 @@ type ImportStatus =
       phase: 'error'
       errorEntity: string
       errorKind: ImportErrorKind
+      // The deep tree's top location and its levels, for `treeTooDeep`
+      // (sub-locations plan PR W1b: the text names the location)
+      tree?: { locationName: string; depth: number }
       session: ImportSession
     }
   | { phase: 'done' }
@@ -310,10 +316,14 @@ export function ImportCard() {
     } catch (err) {
       const importSession =
         (err as Error & { session?: ImportSession }).session ?? session
+      const tree = importTreeRefusal(err)
       setImportStatus({
         phase: 'error',
         errorEntity: (err as Error).message,
         errorKind: importErrorKind(err, importSession.strategy),
+        ...(tree?.reason === 'LOCATION_TREE_TOO_DEEP'
+          ? { tree: { locationName: tree.locationName, depth: tree.depth } }
+          : {}),
         session: importSession,
       })
     }
@@ -415,6 +425,8 @@ export function ImportCard() {
               <p className="text-xs text-importance-destructive-foreground">
                 {t(IMPORT_ERROR_KEYS[importStatus.errorKind], {
                   entity: importStatus.errorEntity,
+                  name: importStatus.tree?.locationName,
+                  depth: importStatus.tree?.depth,
                 })}
               </p>
               <Button

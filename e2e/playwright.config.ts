@@ -203,6 +203,10 @@ const CLOUD_SPECS = [
   // The location tree on real SQL, sub-locations plan PR S1 task S1.10
   // (2026-12-25). Cloud only, no browser.
   '**/location-tree-api.spec.ts',
+  // The location tree in two browsers: a move between trees with its
+  // confirm, the live event, a bag's People. Sub-locations plan PR W1b
+  // (2026-12-26). Cloud only.
+  '**/sub-locations-cloud.spec.ts',
   // Nutrient and effect reads, catalog templates plan PR N1b task N1b.6
   // (2026-12-10). Cloud only, no browser.
   '**/nutrients-api.spec.ts',
@@ -378,7 +382,8 @@ export default defineConfig({
       // vendor-categories-api.spec.ts does the same for vendor categories
       // (vendor categories plan PR VC1a).
       // location-tree-api.spec.ts does the same for the location tree
-      // (sub-locations plan PR S1).
+      // (sub-locations plan PR S1), and sub-locations-cloud.spec.ts for its
+      // cloud web flows (PR W1b).
       // nutrients-api.spec.ts does the same for the nutrient and effect
       // reads (catalog templates plan PR N1b task N1b.6).
       testIgnore: [
@@ -407,6 +412,7 @@ export default defineConfig({
         '**/links-api.spec.ts',
         '**/vendor-categories-api.spec.ts',
         '**/location-tree-api.spec.ts',
+        '**/sub-locations-cloud.spec.ts',
         '**/nutrients-api.spec.ts',
         '**/shelf-filter-consumable-api.spec.ts',
         '**/bulk-update-items-api.spec.ts',
