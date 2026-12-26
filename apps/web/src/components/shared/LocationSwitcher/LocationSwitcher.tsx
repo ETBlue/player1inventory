@@ -134,7 +134,7 @@ export function LocationSwitcher({
   const rows = searching
     ? searchLocationTreeRows(all, query)
     : visible.map((view) => ({ ...view, matched: true }))
-  const searchBoxRef = useRef<HTMLFieldSetElement>(null)
+  const searchBoxRef = useRef<HTMLDivElement>(null)
   // A Radix menu item takes the focus when the mouse moves over it. While
   // the person types in the search box that would move their typing to the
   // menu, so the move is cancelled then (Radix skips its focus on
@@ -148,7 +148,7 @@ export function LocationSwitcher({
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       event.currentTarget
-        .closest('[role="menu"]')
+        .closest('[data-radix-menu-content]')
         ?.querySelector<HTMLElement>('[role="menuitem"]')
         ?.focus()
       return
@@ -198,16 +198,23 @@ export function LocationSwitcher({
           </Button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      {/* A menu may own only menu items and groups, never a text box (axe
+          `aria-required-children` looks inside groups too). So with the
+          search box the popup is a dialog that holds the box and a menu of
+          the rows; without it the popup is the menu itself. Radix still
+          moves the focus through the items either way. */}
+      <DropdownMenuContent
+        align="start"
+        {...(showSearch
+          ? {
+              role: 'dialog',
+              'aria-label': triggerLabel,
+              'aria-orientation': undefined,
+            }
+          : {})}
+      >
         {showSearch && (
-          // A fieldset (role `group`): a menu may hold only menu items and
-          // groups (axe `aria-required-children`), so the text box and the
-          // "no match" line sit in one group
-          <fieldset
-            ref={searchBoxRef}
-            aria-label={t('locationSwitcher.search')}
-            className="mx-0 min-w-0 border-0 p-0"
-          >
+          <div ref={searchBoxRef}>
             <div className="flex items-center gap-2 border-b border-accessory-default px-2">
               <Search
                 aria-hidden="true"
@@ -226,83 +233,96 @@ export function LocationSwitcher({
                 {t('locationSwitcher.noMatch', { query: query.trim() })}
               </p>
             )}
-          </fieldset>
+          </div>
         )}
-        {rows.map(({ row: location, depth, childCount, open, matched }) => (
-          <div key={location.id} className="flex items-center">
-            <DropdownMenuItem
-              className={cn(
-                'min-w-0 flex-1 hover:bg-background-elevated',
-                location.id === activeLocationId && 'bg-background-elevated',
-                !matched && 'text-foreground-muted',
-              )}
-              onPointerMove={keepSearchFocus}
-              onPointerLeave={keepSearchFocus}
-              onClick={() => setActiveLocationId(location.id)}
-            >
-              {/* The check of the active location is on the left, before
-                  the indent; every row keeps its space. */}
-              <Check
-                className={
-                  location.id === activeLocationId ? 'opacity-100' : 'opacity-0'
-                }
-              />
-              <span
-                className="truncate"
-                style={
-                  depth > 0
-                    ? { marginLeft: depth * LOCATION_TREE_INDENT }
-                    : undefined
-                }
+        <div
+          {...(showSearch
+            ? {
+                role: 'menu',
+                'aria-orientation': 'vertical' as const,
+                'aria-label': triggerLabel,
+                tabIndex: -1,
+              }
+            : {})}
+        >
+          {rows.map(({ row: location, depth, childCount, open, matched }) => (
+            <div key={location.id} className="flex items-center">
+              <DropdownMenuItem
+                className={cn(
+                  'min-w-0 flex-1 hover:bg-background-elevated',
+                  location.id === activeLocationId && 'bg-background-elevated',
+                  !matched && 'text-foreground-muted',
+                )}
+                onPointerMove={keepSearchFocus}
+                onPointerLeave={keepSearchFocus}
+                onClick={() => setActiveLocationId(location.id)}
               >
-                {location.name}
-              </span>
-              {/* The space keeps the row's accessible name "Kitchen View only",
+                {/* The check of the active location is on the left, before
+                  the indent; every row keeps its space. */}
+                <Check
+                  className={
+                    location.id === activeLocationId
+                      ? 'opacity-100'
+                      : 'opacity-0'
+                  }
+                />
+                <span
+                  className="truncate"
+                  style={
+                    depth > 0
+                      ? { marginLeft: depth * LOCATION_TREE_INDENT }
+                      : undefined
+                  }
+                >
+                  {location.name}
+                </span>
+                {/* The space keeps the row's accessible name "Kitchen View only",
                   not "KitchenView only". A flex row does not render it. */}
-              {isViewOnly(location.id) && (
-                <>
-                  {' '}
-                  <ViewOnlyBadge className="ml-auto" />
-                </>
-              )}
-            </DropdownMenuItem>
-            {/* The fold row is at the RIGHT end, like the recipe cards of
+                {isViewOnly(location.id) && (
+                  <>
+                    {' '}
+                    <ViewOnlyBadge className="ml-auto" />
+                  </>
+                )}
+              </DropdownMenuItem>
+              {/* The fold row is at the RIGHT end, like the recipe cards of
                 the Cooking page (owner review of #729): a left arrow when
                 folded, a down arrow when open. A row with nothing inside
                 gets a spacer, so the arrows stay in one column. */}
-            {isTree &&
-              !searching &&
-              (childCount > 0 ? (
-                <DropdownMenuItem
-                  aria-expanded={open}
-                  aria-label={t('locationTree.toggle', {
-                    name: location.name,
-                  })}
-                  className="shrink-0 px-2"
-                  // Opening or folding a branch keeps the menu open
-                  onSelect={(event) => {
-                    event.preventDefault()
-                    toggle(location.id)
-                  }}
-                >
-                  {open ? (
-                    <ChevronDown aria-hidden="true" />
-                  ) : (
-                    <ChevronLeft aria-hidden="true" />
-                  )}
-                </DropdownMenuItem>
-              ) : (
-                <span aria-hidden="true" className="w-8 shrink-0" />
-              ))}
-          </div>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => navigate({ to: '/settings/household/locations' })}
-        >
-          <Pencil />
-          <span>{t('locationSwitcher.manage')}</span>
-        </DropdownMenuItem>
+              {isTree &&
+                !searching &&
+                (childCount > 0 ? (
+                  <DropdownMenuItem
+                    aria-expanded={open}
+                    aria-label={t('locationTree.toggle', {
+                      name: location.name,
+                    })}
+                    className="shrink-0 px-2"
+                    // Opening or folding a branch keeps the menu open
+                    onSelect={(event) => {
+                      event.preventDefault()
+                      toggle(location.id)
+                    }}
+                  >
+                    {open ? (
+                      <ChevronDown aria-hidden="true" />
+                    ) : (
+                      <ChevronLeft aria-hidden="true" />
+                    )}
+                  </DropdownMenuItem>
+                ) : (
+                  <span aria-hidden="true" className="w-8 shrink-0" />
+                ))}
+            </div>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={() => navigate({ to: '/settings/household/locations' })}
+          >
+            <Pencil />
+            <span>{t('locationSwitcher.manage')}</span>
+          </DropdownMenuItem>
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   )

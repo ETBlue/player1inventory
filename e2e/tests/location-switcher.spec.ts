@@ -515,7 +515,9 @@ test.describe('cloud: View only on the switcher (households H5 task F.4)', () =>
     await expect(
       page.getByRole('menuitem', { name: 'Home View only', exact: true }),
     ).toBeVisible()
-    await checkA11y(page, '[role="menu"]', AXE_OPTIONS)
+    // The whole popup: with two or more locations it is a dialog that holds
+    // the search box and the menu (LocationSwitcher.tsx)
+    await checkA11y(page, '[data-radix-menu-content]', AXE_OPTIONS)
   }
 
   test('user can view the View only switcher without accessibility violations', async ({
