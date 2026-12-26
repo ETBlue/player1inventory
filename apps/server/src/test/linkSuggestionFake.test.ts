@@ -65,4 +65,20 @@ describe('linkSuggestionFake', () => {
     fake.forgetHouseholds(['hh_2'])
     expect(fake.state.rows).toEqual([])
   })
+  it('creates many rows in one statement: all of them, or none when one clashes (P2002)', async () => {
+    const fake = createLinkSuggestionFake()
+    await fake.client.create({ data: { ...BASE, state: 'rejected' } })
+    await expect(fake.client.createMany({ data: [{ ...BASE, vendorId: 'v2' }, { ...BASE }] })).rejects.toMatchObject({
+      code: 'P2002',
+    })
+    expect(fake.state.rows.map((r) => r.vendorId)).toEqual(['v1'])
+    expect(await fake.client.createMany({ data: [{ ...BASE, vendorId: 'v2' }, { ...BASE, vendorId: 'v3' }] })).toEqual({
+      count: 2,
+    })
+    expect(fake.state.rows.map((r) => [r.vendorId, r.state])).toEqual([
+      ['v1', 'rejected'],
+      ['v2', 'pending'],
+      ['v3', 'pending'],
+    ])
+  })
 })
