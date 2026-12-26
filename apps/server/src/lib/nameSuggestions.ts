@@ -8,6 +8,7 @@ import { type McpCaller, mcpContext } from './mcp/context.js'
 import { ToolError } from './mcp/shared.js'
 import { prisma as globalPrisma } from './prisma.js'
 import { publishHouseholdChange } from './publishChange.js'
+import { LONG_TRANSACTION } from './transactionLimits.js'
 
 // Name suggestions (catalog templates design 2026-12-10, section 9; plan PRs
 // M1 and M1b). The rules both writers share:
@@ -165,14 +166,6 @@ const TARGET_SELECT = Object.fromEntries(CATALOG_KINDS.map((kind) => [TARGET_COL
 >
 
 /**
- * The time limits of the suggestion writes' transactions. Prisma's defaults
- * are 2 s to start and 5 s to run; production pays 150 to 250 ms per round
- * trip (the server and the database are in different regions), and a call
- * over the limit fails with P2028 ("Internal error" for the agent).
- */
-export const TRANSACTION_OPTIONS = { timeout: 20_000, maxWait: 10_000 } as const
-
-/**
  * The stored names of the household's rows of one kind, by id. A missing id
  * (deleted, or never there) is not in the map. Only rows of `householdId`.
  */
@@ -327,7 +320,7 @@ export interface CreateSuggestionsDeps {
  *    is still pending (a rejected row is never touched), and every new row
  *    goes in ONE `createMany`. The reads are one per kind plus two, so the
  *    query count does not grow with the entries (except one per replaced
- *    row), and the limits are `TRANSACTION_OPTIONS`.
+ *    row), and the limits are `LONG_TRANSACTION`.
  * 3. After the commit: one household-level `CATALOG` event, if anything was
  *    written.
  */
@@ -444,7 +437,7 @@ export async function createNameSuggestions(
     // the upsert did when two calls raced.
     if (creates.length > 0) await tx.nameSuggestion.createMany({ data: creates })
     answer.added += creates.length
-  }, TRANSACTION_OPTIONS)
+  }, LONG_TRANSACTION)
 
   if (answer.added + answer.replaced > 0) {
     await (deps.publish ?? ((c, h) => publishHouseholdChange(c, ['CATALOG'], h)))(ctx, householdId)
