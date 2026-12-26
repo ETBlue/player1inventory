@@ -3,7 +3,13 @@
 // "Parent location" field and the "who gains, who loses access" compare of
 // the move confirm.
 
-import { canMoveTo, type LocationTreeRow, subtreeIds, topOf } from '@/types'
+import {
+  canAddInside,
+  canMoveTo,
+  type LocationTreeRow,
+  subtreeIds,
+  topOf,
+} from '@/types'
 import { locationTreeRows } from './locationTreeRows'
 
 /** Why a choice can or cannot be picked. */
@@ -78,6 +84,42 @@ export function moveTargets<R extends Row>(
       depth: view.depth,
       status: inside.has(view.row.id) ? 'inside' : statusOf(view.row.id),
       topName: nameOf(topOf(sortedRows, view.row.id)),
+    })
+  }
+  return targets
+}
+
+/**
+ * The choices of the "Parent location" field of a NEW location (the Add
+ * location dialog of Settings › Locations; owner review round 2 of #732:
+ * the tree changes only through this field, like a tag's parent). "None
+ * (top location)" first, then every location in tree order. A row that
+ * cannot take one more level is `tooDeep`; in cloud a tree where the person
+ * is not an organizer of its top is `notOrganizer` (the server's rule for
+ * `createLocation` with a parent, owner answer N1). Never hidden.
+ */
+export function newLocationParents<R extends Row>(
+  sortedRows: readonly R[],
+  maxDepth: number,
+  isOrganizerAt?: (topId: string) => boolean,
+): MoveTarget[] {
+  const nameOf = (rowId: string) =>
+    sortedRows.find((r) => r.id === rowId)?.name ?? ''
+  const targets: MoveTarget[] = [
+    { id: null, name: '', depth: 0, status: 'ok', topName: '' },
+  ]
+  for (const view of locationTreeRows(sortedRows, {}, null).all) {
+    const top = topOf(sortedRows, view.row.id)
+    let status: MoveTargetStatus = 'ok'
+    if (isOrganizerAt && !isOrganizerAt(top)) status = 'notOrganizer'
+    else if (canAddInside(sortedRows, view.row.id, maxDepth) !== 'ok')
+      status = 'tooDeep'
+    targets.push({
+      id: view.row.id,
+      name: view.row.name,
+      depth: view.depth,
+      status,
+      topName: nameOf(top),
     })
   }
   return targets

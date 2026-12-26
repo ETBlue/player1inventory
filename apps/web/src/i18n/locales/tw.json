@@ -1129,13 +1129,9 @@
         "hint": "最上層的據點裡最多可以有幾層子據點。1 表示子據點裡不能再有子據點。",
         "tooDeep": "{{name}} 有 {{depth}} 層。請先把它的一些子據點往上移，或保留較大的數字。"
       },
-      "addInside": "在 {{name}} 裡新增據點",
-      "addInsideTitle": "在 {{name}} 裡新增據點",
-      "addInsideTooDeep": "{{name}} 已達上限。據點內的層數：{{depth}}（設定 › 據點）。",
       "move": {
         "defaultStaysTop": "{{name}} 一定是最上層的據點。",
         "tooDeep": "太深了。據點內的層數：{{depth}}",
-        "notOrganizer": "只有 {{top}} 的據點王可以把據點移進去",
         "confirmTitle": "要把 {{name}} 移進 {{target}} 嗎？",
         "confirmTitleTop": "要讓 {{name}} 成為最上層的據點嗎？",
         "confirmDescription": "{{name}} 和它的子據點會改用 {{top}} 的人員。",
@@ -1153,7 +1149,8 @@
       "parent": {
         "label": "上層據點",
         "none": "無（最上層的據點）",
-        "inside": "{{name}} 不能放進自己或它的子據點裡"
+        "inside": "{{name}} 不能放進自己或它的子據點裡",
+        "notOrganizer": "只有 {{top}} 的據點王可以把據點放進去"
       }
     },
     "shelves": {

@@ -72,8 +72,8 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'location name of the move target',
   },
   'lib/locationMove.ts': {
-    name: 2,
-    reason: 'location names of the move targets',
+    name: 4,
+    reason: 'location names of the parent choices (a move, a new location)',
   },
   'lib/locationTreeRows.ts': {
     name: 1,
@@ -235,9 +235,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
       'location name (the heading); the switcher rows come from `locationSwitcherEntries`',
   },
   'routes/settings/household/locations/$id/index.tsx': {
-    name: 22,
+    name: 19,
     reason:
-      'location names (the name field, the danger zone, the no-access line, Delete and its confirm, the parent field and its move confirm, Add inside, the people of a bag)',
+      'location names (the name field, the danger zone, the no-access line, Delete and its confirm, the parent field and its move confirm, the people of a bag)',
   },
   'routes/settings/household/locations/$id/items.tsx': {
     name: 1,

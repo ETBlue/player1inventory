@@ -59,7 +59,7 @@ describe('ParentLocationField stories', () => {
     await userEvent.click(field())
     expect(option(/^Trunk box/)).toHaveAttribute('aria-disabled', 'true')
     expect(option(/^Trunk box/)).toHaveTextContent(
-      'Only an organizer of Car can move a location into it',
+      'Only an organizer of Car can put a location in it',
     )
     expect(option(/^Office/)).not.toHaveAttribute('aria-disabled')
   })

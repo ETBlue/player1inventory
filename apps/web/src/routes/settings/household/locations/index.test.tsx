@@ -126,6 +126,57 @@ describe('Settings locations page', () => {
     })
   })
 
+  it('user can create a location inside another one with Parent location', async () => {
+    // Given House
+    const house = await createLocation('House')
+    renderPage()
+    const user = userEvent.setup()
+    await waitFor(() => expect(inMain().getByText('House')).toBeInTheDocument())
+
+    // When the user opens the add dialog, types "Go bag", and picks House
+    await user.click(screen.getByRole('button', { name: /add location/i }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Name'), 'Go bag')
+    const parent = within(dialog).getByRole('combobox', {
+      name: 'Parent location',
+    })
+    // The field starts at None: a new location is a top location by default
+    expect(parent).toHaveTextContent('None (top location)')
+    await user.click(parent)
+    await user.click(await screen.findByRole('option', { name: /^House/ }))
+    await user.click(within(dialog).getByRole('button', { name: /^add$/i }))
+
+    // Then Go bag is created inside House
+    await waitFor(async () => {
+      const bag = (await db.locations.toArray()).find(
+        (l) => l.name === 'Go bag',
+      )
+      expect(bag?.parentId).toBe(house.id)
+    })
+  })
+
+  it('user sees a location at the depth limit turned off in Parent location, with why', async () => {
+    // Given one level allowed, and House › Go bag
+    localStorage.setItem('location-depth', '1')
+    const house = await createLocation('House')
+    await createLocation('Go bag', { parentId: house.id })
+    renderPage()
+    const user = userEvent.setup()
+    await waitFor(() => expect(inMain().getByText('House')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /add location/i }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('combobox', { name: 'Parent location' }),
+    )
+    const bag = await screen.findByRole('option', { name: /^Go bag/ })
+    expect(bag).toHaveAttribute('aria-disabled', 'true')
+    expect(bag).toHaveTextContent('Too deep. Levels inside a location: 1')
+    expect(screen.getByRole('option', { name: /^House/ })).not.toHaveAttribute(
+      'aria-disabled',
+    )
+    localStorage.removeItem('location-depth')
+  })
+
   // Since 2026-12-07 (owner request) the name is edited on the location
   // page, not in a dialog from the list. The rename tests are in `$id.test.tsx`.
   it('user sees no rename button on the list rows', async () => {

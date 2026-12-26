@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accessChange, moveTargets } from './locationMove'
+import { accessChange, moveTargets, newLocationParents } from './locationMove'
 
 // House › Go bag › Power, House › Kitchen, and Car (another tree).
 const ROWS = [
@@ -49,6 +49,33 @@ describe('moveTargets', () => {
     })
     // The same tree needs no second check
     expect(targets.find((t) => t.id === 'kitchen')?.status).toBe('ok')
+  })
+})
+
+describe('newLocationParents', () => {
+  it('offers None first, then every location in tree order', () => {
+    const ids = newLocationParents(ROWS, 4).map((t) => t.id)
+    expect(ids).toEqual([null, 'house', 'bag', 'power', 'kitchen', 'car'])
+    expect(newLocationParents(ROWS, 4).every((t) => t.status === 'ok')).toBe(
+      true,
+    )
+  })
+
+  it('shows a location at the depth limit as tooDeep, not hidden', () => {
+    // Two levels: Power is at level 2, so nothing more fits inside it
+    const targets = newLocationParents(ROWS, 2)
+    expect(targets.find((t) => t.id === 'power')?.status).toBe('tooDeep')
+    expect(targets.find((t) => t.id === 'bag')?.status).toBe('ok')
+  })
+
+  it('shows a tree where the person is not an organizer as notOrganizer', () => {
+    const targets = newLocationParents(ROWS, 4, (top) => top === 'house')
+    expect(targets.find((t) => t.id === 'car')).toMatchObject({
+      status: 'notOrganizer',
+      topName: 'Car',
+    })
+    expect(targets.find((t) => t.id === 'power')?.status).toBe('ok')
+    expect(targets[0]?.status).toBe('ok')
   })
 })
 

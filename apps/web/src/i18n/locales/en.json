@@ -1129,13 +1129,9 @@
         "hint": "How many levels of sub-locations a top location may hold. 1 means sub-locations may not hold their own.",
         "tooDeep": "{{name}} is {{depth}} levels deep. Move some of its sub-locations up first, or keep a higher number."
       },
-      "addInside": "Add a location inside {{name}}",
-      "addInsideTitle": "Add a location inside {{name}}",
-      "addInsideTooDeep": "{{name}} is at the limit. Levels inside a location: {{depth}} (Settings › Locations).",
       "move": {
         "defaultStaysTop": "{{name}} always stays a top location.",
         "tooDeep": "Too deep. Levels inside a location: {{depth}}",
-        "notOrganizer": "Only an organizer of {{top}} can move a location into it",
         "confirmTitle": "Move {{name}} into {{target}}?",
         "confirmTitleTop": "Make {{name}} a top location?",
         "confirmDescription": "{{name}} and its sub-locations will get their people from {{top}}.",
@@ -1153,7 +1149,8 @@
       "parent": {
         "label": "Parent location",
         "none": "None (top location)",
-        "inside": "{{name}} cannot go inside itself or its sub-locations"
+        "inside": "{{name}} cannot go inside itself or its sub-locations",
+        "notOrganizer": "Only an organizer of {{top}} can put a location in it"
       }
     },
     "shelves": {

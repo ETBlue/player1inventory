@@ -7,6 +7,7 @@ import { OfflineWriteError } from '@/apollo/offlineWriteLink'
 import { LocationDepthSetting } from '@/components/location/LocationDepthSetting'
 import { LocationList } from '@/components/location/LocationList'
 import { LocationSortSelect } from '@/components/location/LocationSortSelect'
+import { ParentLocationField } from '@/components/location/ParentLocationField'
 import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -28,6 +29,7 @@ import {
 } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
+import { newLocationParents } from '@/lib/locationMove'
 import { locationTreeRefusal } from '@/lib/locationTreeRefusal'
 import { showSaveError } from '@/lib/saveError'
 
@@ -51,6 +53,7 @@ export function LocationSettingsPage() {
     canManageLocations,
     canReorderLocations,
     canOpenLocationPage,
+    isOrganizerAt,
     roleKnown,
   } = usePermissions()
   const maxDepth = useMaxLocationDepth()
@@ -72,18 +75,27 @@ export function LocationSettingsPage() {
   // Add dialog
   const [addOpen, setAddOpen] = useState(false)
   const [addName, setAddName] = useState('')
+  // The new location's parent; `null` is "None (top location)". The tree
+  // changes only through a "Parent location" field, like a tag's parent
+  // (owner review round 2 of #732), so a sub-location is created here.
+  const [addParent, setAddParent] = useState<string | null>(null)
 
   // Awaited, so `AddNameDialog` stays locked until the create settles. A
   // refusal shows the toast and keeps the dialog open with the name.
   const handleAdd = async () => {
     if (!addName.trim()) return
     try {
-      await createLocation.mutateAsync(addName.trim())
+      await createLocation.mutateAsync(
+        addParent === null
+          ? addName.trim()
+          : { name: addName.trim(), parentId: addParent },
+      )
     } catch (err) {
       showSaveError(err)
       return
     }
     setAddName('')
+    setAddParent(null)
     setAddOpen(false)
   }
 
@@ -242,8 +254,23 @@ export function LocationSettingsPage() {
         onClose={() => {
           setAddOpen(false)
           setAddName('')
+          setAddParent(null)
         }}
-      />
+      >
+        {maxDepth !== undefined && locations.length > 0 && (
+          <ParentLocationField
+            id="new-location-parent"
+            targets={newLocationParents(
+              locations,
+              maxDepth,
+              mode === 'cloud' ? isOrganizerAt : undefined,
+            )}
+            maxDepth={maxDepth}
+            value={addParent}
+            onChange={setAddParent}
+          />
+        )}
+      </AddNameDialog>
     </div>
   )
 }

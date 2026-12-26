@@ -17,8 +17,11 @@ const TOP = '(top)'
 export interface ParentLocationFieldProps {
   /** The trigger's id; the label points to it. */
   id: string
-  /** The location this field moves (named in the reasons). */
-  locationName: string
+  /**
+   * The location this field moves (named in the `inside` reason). Left out
+   * for a new location: it has nothing inside it yet.
+   */
+  locationName?: string
   /** Every choice, from `moveTargets` (`lib/locationMove.ts`). */
   targets: readonly MoveTarget[]
   /** The household's "Levels inside a location" (named in `tooDeep`). */
@@ -41,8 +44,12 @@ export interface ParentLocationFieldProps {
  * tree where the person is not an organizer. The stored parent may always
  * be picked again.
  *
- * The field only changes the page's draft. The top bar's Save does the move
- * (`LocationInfoFields`, `routes/settings/household/locations/$id/index.tsx`).
+ * The field only changes a draft. On the location page the top bar's Save
+ * does the move (`LocationInfoFields`,
+ * `routes/settings/household/locations/$id/index.tsx`). In the Add location
+ * dialog of Settings › Locations the new location is created inside the
+ * picked parent (owner review round 2 of #732: the tree changes only
+ * through this field, like a tag's parent).
  */
 export function ParentLocationField({
   id,
@@ -60,9 +67,11 @@ export function ParentLocationField({
   const reasonOf = (target: MoveTarget): string | undefined => {
     switch (target.status) {
       case 'inside':
-        return t('settings.locations.parent.inside', { name: locationName })
+        return t('settings.locations.parent.inside', {
+          name: locationName ?? '',
+        })
       case 'notOrganizer':
-        return t('settings.locations.move.notOrganizer', {
+        return t('settings.locations.parent.notOrganizer', {
           top: target.topName,
         })
       case 'tooDeep':

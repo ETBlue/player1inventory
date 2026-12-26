@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
@@ -69,6 +70,11 @@ interface AddNameDialogProps {
    * type or vendor. Left out (locations, recipes): no list.
    */
   templateSuggestions?: AddNameTemplateSuggestions | undefined
+  /**
+   * More fields under the name, inside the same form lock (the Add location
+   * dialog's "Parent location").
+   */
+  children?: ReactNode
 }
 
 export function AddNameDialog({
@@ -83,6 +89,7 @@ export function AddNameDialog({
   onAdd,
   onClose,
   templateSuggestions,
+  children,
 }: AddNameDialogProps) {
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -156,6 +163,7 @@ export function AddNameDialog({
               // `onChange`, Enter to add, the combobox props and the list
               {...nameSuggestions}
             />
+            {children}
           </DialogMain>
           <DialogFooter>
             <Button variant="neutral-outline" onClick={onClose}>

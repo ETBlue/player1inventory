@@ -1833,7 +1833,7 @@ describe('location page — sub-locations (cloud, sub-locations PR W1b)', () => 
     ).not.toBeInTheDocument()
   })
 
-  it('location participant sees the parent field turned off, and no Add inside', async () => {
+  it('location participant sees the parent field turned off', async () => {
     server.me = 'u-pia'
     renderPage(BAG)
     const page = await main()
@@ -1843,8 +1843,5 @@ describe('location page — sub-locations (cloud, sub-locations PR W1b)', () => 
     })
     expect(field).toBeDisabled()
     expect(field).toHaveTextContent('my Kitchen')
-    expect(
-      within(page).queryByRole('button', { name: /Add a location inside/ }),
-    ).not.toBeInTheDocument()
   })
 })

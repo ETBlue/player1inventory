@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { Info, LogOut, Plus, Trash2, UserPlus } from 'lucide-react'
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { Info, LogOut, Trash2, UserPlus } from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
@@ -21,7 +21,6 @@ import {
   type SubLocationsOnDelete,
 } from '@/components/location/SubLocationsDeleteChoice'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
-import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import {
   DescriptionField,
@@ -44,7 +43,6 @@ import {
 } from '@/hooks/useLocationPeople'
 import { useLocationSort } from '@/hooks/useLocationSort'
 import {
-  useCreateLocation,
   useDeleteLocation,
   useHouseholdLocations,
   useLocations,
@@ -56,7 +54,7 @@ import { useRegisterSaveControl } from '@/hooks/useSaveControl'
 import { hasGraphQLErrorReason } from '@/lib/graphqlErrorCode'
 import { moveTargets } from '@/lib/locationMove'
 import { showSaveError } from '@/lib/saveError'
-import { canAddInside, normalizeText, subtreeIds, topOf } from '@/types'
+import { normalizeText, subtreeIds, topOf } from '@/types'
 
 // The Info tab of the location page: its name (both modes, since 2026-12-07)
 // and, in cloud, its people (households H5c, task H.5). The top bar (Back,
@@ -122,7 +120,6 @@ function LocalLocationPage({ locationId }: { locationId: string }) {
       canRename
       tree={{ location, rows: locations ?? [] }}
     >
-      <LocationAddInside location={location} rows={locations ?? []} />
       <LocationDeleteAction location={location} rows={locations ?? []} />
     </LocationInfoFields>
   )
@@ -252,90 +249,6 @@ interface TreeRow {
   parentId?: string | null
   order: number
   isDefault?: boolean
-}
-
-/**
- * **Add a location inside {name}** (sub-locations plan task W1b.4; design
- * 4.6, N1): the create dialog with the parent set. Turned off, with the
- * reason, when the tree is at the depth limit. A move is the Info form's
- * "Parent location" field, not a button here (owner review of #732).
- *
- * Who: an `organizer` of the top location (`isOrganizerAt`, which reads the
- * top's role for a sub-location). Hidden for anyone else: a control that
- * only starts a change is hidden (design guide *Patterns › Permissions*).
- * Local mode: everyone.
- */
-function LocationAddInside({
-  location,
-  rows,
-}: {
-  location: TreeRow
-  rows: readonly TreeRow[]
-}) {
-  const { t } = useTranslation()
-  const { isOrganizerAt } = usePermissions()
-  const { mode } = useDataMode()
-  const maxDepth = useMaxLocationDepth()
-  const createLocation = useCreateLocation()
-  const addNoteId = useId()
-  const [addOpen, setAddOpen] = useState(false)
-  const [addName, setAddName] = useState('')
-
-  const canAct = mode !== 'cloud' || isOrganizerAt(location.id)
-  if (!canAct) return null
-
-  const addTooDeep =
-    maxDepth !== undefined && canAddInside(rows, location.id, maxDepth) !== 'ok'
-
-  const handleAdd = async () => {
-    const name = addName.trim()
-    if (!name) return
-    try {
-      await createLocation.mutateAsync({ name, parentId: location.id })
-    } catch (err) {
-      showSaveError(err)
-      return
-    }
-    setAddName('')
-    setAddOpen(false)
-  }
-
-  return (
-    <section className="space-y-2 px-4 py-2">
-      <Button
-        type="button"
-        variant="neutral-outline"
-        disabled={addTooDeep || maxDepth === undefined}
-        aria-describedby={addTooDeep ? addNoteId : undefined}
-        onClick={() => setAddOpen(true)}
-      >
-        <Plus />
-        {t('settings.locations.addInside', { name: location.name })}
-      </Button>
-      {addTooDeep && (
-        <p id={addNoteId} className="text-sm text-foreground-muted">
-          {t('settings.locations.addInsideTooDeep', {
-            name: location.name,
-            depth: maxDepth,
-          })}
-        </p>
-      )}
-      <AddNameDialog
-        open={addOpen}
-        title={t('settings.locations.addInsideTitle', { name: location.name })}
-        submitLabel={t('common.add')}
-        name={addName}
-        placeholder={t('settings.locations.namePlaceholder')}
-        isPending={createLocation.isPending}
-        onNameChange={setAddName}
-        onAdd={handleAdd}
-        onClose={() => {
-          setAddOpen(false)
-          setAddName('')
-        }}
-      />
-    </section>
-  )
 }
 
 /**
@@ -859,8 +772,6 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
   } else {
     body = (
       <>
-        {location && <LocationAddInside location={location} rows={treeRows} />}
-
         {!isBag && location?.hasOrganizer === false && (
           <div className="flex items-start gap-2 px-4 py-2 text-sm text-foreground-muted">
             <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
