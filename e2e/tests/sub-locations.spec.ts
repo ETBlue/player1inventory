@@ -91,11 +91,18 @@ test('user can open a branch of the location switcher and pick a sub-location', 
   const menu = page.getByRole('menu')
 
   // Then the top locations show, and their sub-locations are folded
-  await expect(menu.getByRole('menuitem', { name: 'House' })).toBeVisible()
-  await expect(menu.getByRole('menuitem', { name: 'Car' })).toBeVisible()
-  await expect(menu.getByRole('menuitem', { name: 'Go bag' })).toHaveCount(0)
+  await expect(
+    menu.getByRole('menuitem', { name: 'House', exact: true }),
+  ).toBeVisible()
+  await expect(
+    menu.getByRole('menuitem', { name: 'Car', exact: true }),
+  ).toBeVisible()
+  await expect(
+    menu.getByRole('menuitem', { name: 'Go bag', exact: true }),
+  ).toHaveCount(0)
   const houseFold = menu.getByRole('menuitem', {
     name: 'Sub-locations of House',
+    exact: true,
   })
   await expect(houseFold).toHaveAttribute('aria-expanded', 'false')
 
@@ -103,10 +110,16 @@ test('user can open a branch of the location switcher and pick a sub-location', 
   await houseFold.click()
 
   // Then the menu stays open with Go bag, one level only, and Car stays folded
-  await expect(menu.getByRole('menuitem', { name: 'Go bag' })).toBeVisible()
+  await expect(
+    menu.getByRole('menuitem', { name: 'Go bag', exact: true }),
+  ).toBeVisible()
   await expect(houseFold).toHaveAttribute('aria-expanded', 'true')
-  await expect(menu.getByRole('menuitem', { name: 'Power' })).toHaveCount(0)
-  await expect(menu.getByRole('menuitem', { name: 'Trunk box' })).toHaveCount(0)
+  await expect(
+    menu.getByRole('menuitem', { name: 'Power', exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    menu.getByRole('menuitem', { name: 'Trunk box', exact: true }),
+  ).toHaveCount(0)
 
   // When the user picks Go bag
   await menu.getByRole('menuitem', { name: 'Go bag', exact: true }).click()
