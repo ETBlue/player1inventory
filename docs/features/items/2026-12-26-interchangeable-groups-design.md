@@ -447,7 +447,7 @@ only when the role is known.
 ### 4.8 Design guide updates (made by the web PRs)
 
 - A new page *Patterns › Interchangeable groups*: the group line, the fold, the badge, the
-  shopping group line and the recipe group line and the cooking picker, with the TW words.
+  shopping group line, the recipe group line and the cooking picker, with the TW words.
 - *Voice & Tone › Copy Guidelines*: the group texts name the location ("葉菜 at House is
   low"), never "here".
 - Colours come from the existing stock status tokens only (root rule).
