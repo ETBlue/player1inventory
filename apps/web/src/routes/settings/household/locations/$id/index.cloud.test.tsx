@@ -597,8 +597,12 @@ describe('location people page — who sees what', () => {
     expect(
       await within(page).findByRole('button', { name: 'Leave location' }),
     ).toBeInTheDocument()
-    // And no role picker, no Remove, no Add person and no rename
-    expect(within(page).queryByRole('combobox')).toBeNull()
+    // And no role picker, no Remove, no Add person and no rename. The
+    // parent field is there, but off: only an organizer moves the location
+    expect(
+      within(page).getByRole('combobox', { name: 'Parent location' }),
+    ).toBeDisabled()
+    expect(within(page).getAllByRole('combobox')).toHaveLength(1)
     expect(within(page).queryByRole('button', { name: /^Remove / })).toBeNull()
     expect(
       within(page).queryByRole('button', { name: 'Add person' }),
@@ -1639,6 +1643,19 @@ describe('location page — sub-locations (cloud, sub-locations PR W1b)', () => 
     server.roles[GARAGE] = { 'u-ola': 'organizer', 'u-pia': 'participant' }
   })
 
+  // Picks a parent in the Info form's "Parent location" field. Nothing is
+  // sent until Save.
+  async function pickParent(
+    user: ReturnType<typeof userEvent.setup>,
+    page: HTMLElement,
+    name: RegExp,
+  ) {
+    await user.click(
+      await within(page).findByRole('combobox', { name: 'Parent location' }),
+    )
+    await user.click(await screen.findByRole('option', { name }))
+  }
+
   it("user sees a bag's people read only, from its top location", async () => {
     renderPage(BAG)
     const page = await main()
@@ -1648,8 +1665,13 @@ describe('location page — sub-locations (cloud, sub-locations PR W1b)', () => 
     expect(
       within(page).getByRole('link', { name: 'Open my Kitchen' }),
     ).toHaveAttribute('href', `/settings/household/locations/${KITCHEN}`)
-    // No role picker, no Remove, no Add person, no Leave
-    expect(within(page).queryByRole('combobox')).not.toBeInTheDocument()
+    // No role picker, no Remove, no Add person, no Leave (the one combobox
+    // is the Info form's parent field)
+    expect(
+      within(page)
+        .getAllByRole('combobox')
+        .map((c) => c.getAttribute('id')),
+    ).toEqual([`location-parent-${BAG}`])
     expect(
       within(page).queryByRole('button', { name: /^Remove .* from Go bag$/ }),
     ).not.toBeInTheDocument()
@@ -1665,13 +1687,11 @@ describe('location page — sub-locations (cloud, sub-locations PR W1b)', () => 
     renderPage(BAG)
     const page = await main()
     const user = userEvent.setup()
-    await user.click(
-      await within(page).findByRole('button', { name: 'Move to…' }),
-    )
-    const picker = await screen.findByRole('dialog', {
-      name: 'Move Go bag to…',
-    })
-    await user.click(within(picker).getByRole('button', { name: /^Garage/ }))
+    // When the user picks Garage as the parent: nothing is sent yet
+    await pickParent(user, page, /^Garage/)
+    expect(server.moveCalls).toHaveLength(0)
+    // And presses Save
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
 
     // Then the confirm lists Oz and Vic under "Lose access", and nothing is
     // sent yet
@@ -1705,6 +1725,62 @@ describe('location page — sub-locations (cloud, sub-locations PR W1b)', () => 
     )
   })
 
+  it('user who cancels the move confirm keeps the picked parent and sends nothing', async () => {
+    renderPage(BAG)
+    const page = await main()
+    const user = userEvent.setup()
+    await pickParent(user, page, /^Garage/)
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Move Go bag into Garage?',
+    })
+
+    // When the user presses Cancel
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+
+    // Then nothing was sent, and the field still holds Garage, with Save on
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Move Go bag into Garage?' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(server.moveCalls).toHaveLength(0)
+    expect(
+      within(page).getByRole('combobox', { name: 'Parent location' }),
+    ).toHaveTextContent('Garage')
+    expect(within(page).getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
+  it('user who renames and moves in one Save keeps the new name when the move is refused', async () => {
+    // Given every move is refused
+    server.moveFails = 'FORBIDDEN'
+    server.bags.pouch = { name: 'Pouch', parentId: KITCHEN }
+    renderPage(BAG)
+    const page = await main()
+    const user = userEvent.setup()
+    // When the user types a new name and picks Pouch (same tree: no confirm)
+    const name = await within(page).findByRole('textbox', { name: 'Name' })
+    await user.clear(name)
+    await user.type(name, 'Grab bag')
+    await pickParent(user, page, /^Pouch/)
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+
+    // Then the name is saved first, the move is tried and refused
+    await waitFor(() => expect(server.moveCalls).toHaveLength(1))
+    expect(server.updateCalls).toHaveLength(1)
+    expect(server.updateCalls[0]).toMatchObject({
+      id: BAG,
+      input: { name: 'Grab bag' },
+    })
+    // And the picked parent stays, with Save on to try again
+    await waitFor(() =>
+      expect(within(page).getByRole('button', { name: 'Save' })).toBeEnabled(),
+    )
+    expect(
+      within(page).getByRole('combobox', { name: 'Parent location' }),
+    ).toHaveTextContent('Pouch')
+  })
+
   it('user sees the new lists when the people changed before the move', async () => {
     // Given the first try is refused: Max got a role on Garage meanwhile
     server.moveFails = 'LOCATION_MOVE_CHANGED'
@@ -1713,14 +1789,9 @@ describe('location page — sub-locations (cloud, sub-locations PR W1b)', () => 
     }
     renderPage(BAG)
     const user = userEvent.setup()
-    await user.click(
-      await within(await main()).findByRole('button', { name: 'Move to…' }),
-    )
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', {
-        name: /^Garage/,
-      }),
-    )
+    const page = await main()
+    await pickParent(user, page, /^Garage/)
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
     await user.click(
       within(
         await screen.findByRole('dialog', { name: 'Move Go bag into Garage?' }),
@@ -1748,14 +1819,9 @@ describe('location page — sub-locations (cloud, sub-locations PR W1b)', () => 
     server.bags.pouch = { name: 'Pouch', parentId: KITCHEN }
     renderPage(BAG)
     const user = userEvent.setup()
-    await user.click(
-      await within(await main()).findByRole('button', { name: 'Move to…' }),
-    )
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', {
-        name: /^Pouch/,
-      }),
-    )
+    const page = await main()
+    await pickParent(user, page, /^Pouch/)
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(server.moveCalls).toHaveLength(1))
     expect(server.moveCalls[0]).toMatchObject({
       parentId: 'pouch',
@@ -1767,14 +1833,16 @@ describe('location page — sub-locations (cloud, sub-locations PR W1b)', () => 
     ).not.toBeInTheDocument()
   })
 
-  it('location participant sees no Move to… and no Add inside', async () => {
+  it('location participant sees the parent field turned off, and no Add inside', async () => {
     server.me = 'u-pia'
     renderPage(BAG)
     const page = await main()
     expect(await within(page).findByText('oz Lin')).toBeInTheDocument()
-    expect(
-      within(page).queryByRole('button', { name: 'Move to…' }),
-    ).not.toBeInTheDocument()
+    const field = within(page).getByRole('combobox', {
+      name: 'Parent location',
+    })
+    expect(field).toBeDisabled()
+    expect(field).toHaveTextContent('my Kitchen')
     expect(
       within(page).queryByRole('button', { name: /Add a location inside/ }),
     ).not.toBeInTheDocument()

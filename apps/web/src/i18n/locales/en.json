@@ -1129,21 +1129,11 @@
         "hint": "How many levels of sub-locations a top location may hold. 1 means sub-locations may not hold their own.",
         "tooDeep": "{{name}} is {{depth}} levels deep. Move some of its sub-locations up first, or keep a higher number."
       },
-      "place": {
-        "inside": "Inside {{path}}",
-        "top": "A top location"
-      },
       "addInside": "Add a location inside {{name}}",
       "addInsideTitle": "Add a location inside {{name}}",
       "addInsideTooDeep": "{{name}} is at the limit. Levels inside a location: {{depth}} (Settings › Locations).",
       "move": {
-        "button": "Move to…",
         "defaultStaysTop": "{{name}} always stays a top location.",
-        "pickerTitle": "Move {{name}} to…",
-        "pickerDescription": "Pick the location to put {{name}} in. Its sub-locations move with it.",
-        "topLevel": "No parent (top level)",
-        "current": "{{name}} is in it now",
-        "currentTop": "{{name}} is already a top location",
         "tooDeep": "Too deep. Levels inside a location: {{depth}}",
         "notOrganizer": "Only an organizer of {{top}} can move a location into it",
         "confirmTitle": "Move {{name}} into {{target}}?",
@@ -1159,6 +1149,11 @@
         "moving": "Moving…",
         "changed": "The people who can see {{name}} changed. Look at the lists again before you move it.",
         "error": "Could not move {{name}}. Please try again."
+      },
+      "parent": {
+        "label": "Parent location",
+        "none": "None (top location)",
+        "inside": "{{name}} cannot go inside itself or its sub-locations"
       }
     },
     "shelves": {

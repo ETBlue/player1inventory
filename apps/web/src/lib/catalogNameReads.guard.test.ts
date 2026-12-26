@@ -63,9 +63,9 @@ const HELPER_FILES: Record<string, string> = {
 
 /** Reads that are not a catalog row's name for display. */
 const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
-  'components/location/MoveLocationPicker/MoveLocationPicker.tsx': {
+  'components/location/ParentLocationField/ParentLocationField.tsx': {
     name: 1,
-    reason: 'location name of a move target',
+    reason: 'location name of a parent choice',
   },
   'hooks/useLocationMove.ts': {
     name: 1,
@@ -237,7 +237,7 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   'routes/settings/household/locations/$id/index.tsx': {
     name: 22,
     reason:
-      'location names (the name field, the danger zone, the no-access line, Delete and its confirm, the tree line, Move to… and Add inside, the people of a bag)',
+      'location names (the name field, the danger zone, the no-access line, Delete and its confirm, the parent field and its move confirm, Add inside, the people of a bag)',
   },
   'routes/settings/household/locations/$id/items.tsx': {
     name: 1,

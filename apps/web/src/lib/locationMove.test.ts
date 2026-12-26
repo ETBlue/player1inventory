@@ -11,9 +11,15 @@ const ROWS = [
 ]
 
 describe('moveTargets', () => {
-  it('offers the top level first, and never the location or its sub-locations', () => {
+  it('offers the top level first, then every location in tree order', () => {
     const ids = moveTargets(ROWS, 'bag', 4).map((t) => t.id)
-    expect(ids).toEqual([null, 'house', 'kitchen', 'car'])
+    expect(ids).toEqual([null, 'house', 'bag', 'power', 'kitchen', 'car'])
+  })
+
+  it('shows the location and its sub-locations as inside, never as a choice', () => {
+    const targets = moveTargets(ROWS, 'bag', 4)
+    expect(targets.find((t) => t.id === 'bag')?.status).toBe('inside')
+    expect(targets.find((t) => t.id === 'power')?.status).toBe('inside')
   })
 
   it('marks the current parent, and indents by depth', () => {

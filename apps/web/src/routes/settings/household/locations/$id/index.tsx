@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { FolderInput, Info, LogOut, Plus, Trash2, UserPlus } from 'lucide-react'
+import { Info, LogOut, Plus, Trash2, UserPlus } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -15,7 +15,7 @@ import {
   type MoveConfirmAnswer,
   MoveLocationConfirm,
 } from '@/components/location/MoveLocationConfirm'
-import { MoveLocationPicker } from '@/components/location/MoveLocationPicker'
+import { ParentLocationField } from '@/components/location/ParentLocationField'
 import {
   SubLocationsDeleteChoice,
   type SubLocationsOnDelete,
@@ -55,15 +55,8 @@ import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
 import { hasGraphQLErrorReason } from '@/lib/graphqlErrorCode'
 import { moveTargets } from '@/lib/locationMove'
-import { hasSubLocations } from '@/lib/locationTreeRows'
 import { showSaveError } from '@/lib/saveError'
-import {
-  canAddInside,
-  locationPath,
-  normalizeText,
-  subtreeIds,
-  topOf,
-} from '@/types'
+import { canAddInside, normalizeText, subtreeIds, topOf } from '@/types'
 
 // The Info tab of the location page: its name (both modes, since 2026-12-07)
 // and, in cloud, its people (households H5c, task H.5). The top bar (Back,
@@ -127,8 +120,9 @@ function LocalLocationPage({ locationId }: { locationId: string }) {
       storedName={location.name}
       storedDescription={location.description}
       canRename
+      tree={{ location, rows: locations ?? [] }}
     >
-      <LocationTreeActions location={location} rows={locations ?? []} />
+      <LocationAddInside location={location} rows={locations ?? []} />
       <LocationDeleteAction location={location} rows={locations ?? []} />
     </LocationInfoFields>
   )
@@ -261,28 +255,17 @@ interface TreeRow {
 }
 
 /**
- * Where the location sits in the tree, and its two quick actions
- * (sub-locations plan tasks W1b.1, W1b.2 and W1b.4; design 4.6, N1, Q46):
- *
- * - "Inside House › Go bag" or "A top location", once the household has a
- *   sub-location anywhere (or this location has a parent).
- * - **Move to…**: the picker (`MoveLocationPicker`), then the confirm
- *   (`MoveLocationConfirm`) only when access changes; otherwise the pick
- *   moves at once (two taps). The local default "My Home" shows the button
- *   turned off with the reason (N11).
- * - **Add a location inside {name}**: the create dialog with the parent set.
- *   Turned off, with the reason, when the tree is at the depth limit.
+ * **Add a location inside {name}** (sub-locations plan task W1b.4; design
+ * 4.6, N1): the create dialog with the parent set. Turned off, with the
+ * reason, when the tree is at the depth limit. A move is the Info form's
+ * "Parent location" field, not a button here (owner review of #732).
  *
  * Who: an `organizer` of the top location (`isOrganizerAt`, which reads the
  * top's role for a sub-location). Hidden for anyone else: a control that
  * only starts a change is hidden (design guide *Patterns › Permissions*).
  * Local mode: everyone.
- *
- * On `LOCATION_MOVE_CHANGED` (the people changed after the confirm was
- * built) the page plans again and shows the confirm with the new lists and
- * a line that says so. Nothing was written.
  */
-function LocationTreeActions({
+function LocationAddInside({
   location,
   rows,
 }: {
@@ -292,101 +275,17 @@ function LocationTreeActions({
   const { t } = useTranslation()
   const { isOrganizerAt } = usePermissions()
   const { mode } = useDataMode()
-  const { sorted } = useLocationSort()
   const maxDepth = useMaxLocationDepth()
   const createLocation = useCreateLocation()
-  const { plan, move } = useLocationMove()
-  const moveNoteId = useId()
   const addNoteId = useId()
-
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const [planning, setPlanning] = useState(false)
-  const [confirm, setConfirm] = useState<
-    | (Extract<MovePlan, { kind: 'confirm' }> & {
-        parentId: string | null
-        changed: boolean
-        key: number
-      })
-    | null
-  >(null)
   const [addOpen, setAddOpen] = useState(false)
   const [addName, setAddName] = useState('')
 
   const canAct = mode !== 'cloud' || isOrganizerAt(location.id)
-  const showPlace = location.parentId != null || hasSubLocations(rows)
-  if (!canAct && !showPlace) return null
+  if (!canAct) return null
 
-  const moveError = t('settings.locations.move.error', {
-    name: location.name,
-  })
-  const isDefault = location.isDefault === true
   const addTooDeep =
     maxDepth !== undefined && canAddInside(rows, location.id, maxDepth) !== 'ok'
-
-  const showConfirm = (
-    next: Extract<MovePlan, { kind: 'confirm' }>,
-    parentId: string | null,
-    changed: boolean,
-  ) =>
-    setConfirm((prev) => ({
-      ...next,
-      parentId,
-      changed,
-      key: (prev?.key ?? 0) + 1,
-    }))
-
-  // The write. `true` when it moved; on LOCATION_MOVE_CHANGED it plans again
-  // and shows the confirm with `changed`; any other failure is thrown.
-  const runMove = async (
-    parentId: string | null,
-    answer: MoveConfirmAnswer,
-  ): Promise<boolean> => {
-    try {
-      await move({ id: location.id, parentId, ...answer })
-      return true
-    } catch (err) {
-      if (!hasGraphQLErrorReason(err, 'LOCATION_MOVE_CHANGED')) throw err
-      const again = await plan(rows, location.id, parentId)
-      if (again.kind === 'confirm') {
-        showConfirm(again, parentId, true)
-      } else {
-        setConfirm(null)
-        toast.error(
-          t('settings.locations.move.changed', { name: location.name }),
-        )
-      }
-      return false
-    }
-  }
-
-  const handlePick = async (parentId: string | null) => {
-    setPlanning(true)
-    try {
-      const next = await plan(rows, location.id, parentId)
-      if (next.kind === 'confirm') {
-        setPickerOpen(false)
-        showConfirm(next, parentId, false)
-        return
-      }
-      // Nobody gains or loses access: the pick moves at once (Q46)
-      await runMove(parentId, { expectedGain: [], expectedLoss: [] })
-      setPickerOpen(false)
-    } catch (err) {
-      showSaveError(err, moveError)
-    } finally {
-      setPlanning(false)
-    }
-  }
-
-  const handleConfirm = async (answer: MoveConfirmAnswer) => {
-    if (!confirm) return
-    try {
-      if (await runMove(confirm.parentId, answer)) setConfirm(null)
-    } catch (err) {
-      showSaveError(err, moveError)
-      throw err
-    }
-  }
 
   const handleAdd = async () => {
     const name = addName.trim()
@@ -403,85 +302,23 @@ function LocationTreeActions({
 
   return (
     <section className="space-y-2 px-4 py-2">
-      {showPlace && (
-        <p className="text-sm text-foreground-muted">
-          {location.parentId
-            ? t('settings.locations.place.inside', {
-                path: locationPath(rows, location.parentId),
-              })
-            : t('settings.locations.place.top')}
-        </p>
-      )}
-      {canAct && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="neutral-outline"
-            disabled={isDefault || maxDepth === undefined}
-            aria-describedby={isDefault ? moveNoteId : undefined}
-            onClick={() => setPickerOpen(true)}
-          >
-            <FolderInput />
-            {t('settings.locations.move.button')}
-          </Button>
-          <Button
-            type="button"
-            variant="neutral-outline"
-            disabled={addTooDeep || maxDepth === undefined}
-            aria-describedby={addTooDeep ? addNoteId : undefined}
-            onClick={() => setAddOpen(true)}
-          >
-            <Plus />
-            {t('settings.locations.addInside', { name: location.name })}
-          </Button>
-        </div>
-      )}
-      {canAct && isDefault && (
-        <p id={moveNoteId} className="text-sm text-foreground-muted">
-          {t('settings.locations.move.defaultStaysTop', {
-            name: location.name,
-          })}
-        </p>
-      )}
-      {canAct && addTooDeep && (
+      <Button
+        type="button"
+        variant="neutral-outline"
+        disabled={addTooDeep || maxDepth === undefined}
+        aria-describedby={addTooDeep ? addNoteId : undefined}
+        onClick={() => setAddOpen(true)}
+      >
+        <Plus />
+        {t('settings.locations.addInside', { name: location.name })}
+      </Button>
+      {addTooDeep && (
         <p id={addNoteId} className="text-sm text-foreground-muted">
           {t('settings.locations.addInsideTooDeep', {
             name: location.name,
             depth: maxDepth,
           })}
         </p>
-      )}
-
-      {pickerOpen && maxDepth !== undefined && (
-        <MoveLocationPicker
-          locationName={location.name}
-          targets={moveTargets(
-            sorted(rows),
-            location.id,
-            maxDepth,
-            mode === 'cloud' ? isOrganizerAt : undefined,
-          )}
-          maxDepth={maxDepth}
-          pending={planning}
-          onPick={(parentId) => void handlePick(parentId)}
-          onClose={() => setPickerOpen(false)}
-        />
-      )}
-      {confirm && (
-        <MoveLocationConfirm
-          key={confirm.key}
-          locationName={location.name}
-          targetName={confirm.targetName}
-          topName={confirm.topName}
-          gain={confirm.gain}
-          loss={confirm.loss}
-          {...(confirm.promotionPeople
-            ? { promotionPeople: confirm.promotionPeople }
-            : {})}
-          changed={confirm.changed}
-          onConfirm={handleConfirm}
-          onClose={() => setConfirm(null)}
-        />
       )}
       <AddNameDialog
         open={addOpen}
@@ -520,6 +357,18 @@ function LocationTreeActions({
  *   description read only, the empty description too, with the line that
  *   says who can change them (design guide, *Read only, never hidden*,
  *   2026-12-09). Not on the no-access screen (`showFields` false).
+ * - "Parent location" (owner review of #732: the same field as a tag's
+ *   parent) is part of the same draft and the same Save. Save first plans
+ *   the move (a read, `useLocationMove().plan`). When the move changes who
+ *   has access (cloud), Save opens the move confirm and writes NOTHING yet;
+ *   Cancel keeps every draft. Then, in this order: the name and the
+ *   description (`updateLocation`), then the move (`moveLocation`). A
+ *   failed name write stops before the move. A refused move keeps the
+ *   parent draft and the name already saved; on `LOCATION_MOVE_CHANGED` the
+ *   page plans again and shows the confirm with the new lists. Who: the
+ *   same people who may rename (`canRename`: an organizer of the top in
+ *   cloud). The local default "My Home" shows the field turned off, with
+ *   the reason (N11).
  * - Save goes into the layout's top bar (`saveSlot`). The dirty state and
  *   the save go to the layout too, so Back, a pick in the title and the
  *   unsaved changes dialog work as on the tag, vendor, recipe and shelf
@@ -531,6 +380,7 @@ function LocationInfoFields({
   storedDescription,
   canRename,
   showFields = true,
+  tree,
   children,
 }: {
   locationId: string
@@ -541,10 +391,17 @@ function LocationInfoFields({
   canRename: boolean
   /** `false` on the no-access screen: no field at all, not even read only. */
   showFields?: boolean
+  /** The location and every location, for the "Parent location" field. */
+  tree?: { location: TreeRow; rows: readonly TreeRow[] }
   children?: ReactNode
 }) {
   const { t } = useTranslation()
   const updateLocation = useUpdateLocation()
+  const { mode } = useDataMode()
+  const { isOrganizerAt } = usePermissions()
+  const { sorted } = useLocationSort()
+  const maxDepth = useMaxLocationDepth()
+  const { plan, move } = useLocationMove()
   const {
     saveSlot,
     registerDirtyState,
@@ -584,7 +441,34 @@ function LocationInfoFields({
     editable &&
     descriptionDraft !== null &&
     descriptionDraft !== baseDescription
-  const isDirty = nameChanged || descriptionChanged
+  // The parent: `undefined` while the person has not picked one; `null` is
+  // "None (top location)". `savedParent` holds the parent just saved until
+  // the stored row shows it.
+  const [parentDraft, setParentDraft] = useState<string | null | undefined>(
+    undefined,
+  )
+  const [savedParent, setSavedParent] = useState<string | null | undefined>(
+    undefined,
+  )
+  const storedParent = tree ? (tree.location.parentId ?? null) : undefined
+  if (savedParent !== undefined && storedParent === savedParent)
+    setSavedParent(undefined)
+  const baseParent = savedParent !== undefined ? savedParent : storedParent
+  const parentValue = parentDraft !== undefined ? parentDraft : baseParent
+  const isDefault = tree?.location.isDefault === true
+  const canMove = editable && tree !== undefined && !isDefault
+  const parentChanged =
+    canMove && parentDraft !== undefined && parentDraft !== baseParent
+  const [confirm, setConfirm] = useState<
+    | (Extract<MovePlan, { kind: 'confirm' }> & {
+        parentId: string | null
+        changed: boolean
+        key: number
+      })
+    | null
+  >(null)
+
+  const isDirty = nameChanged || descriptionChanged || parentChanged
   const canSave =
     isDirty &&
     !nameError &&
@@ -597,7 +481,57 @@ function LocationInfoFields({
     return (await lock.run(write)) ?? false
   }
 
+  const moveError = t('settings.locations.move.error', {
+    name: tree?.location.name ?? '',
+  })
+
+  const showConfirm = (
+    next: Extract<MovePlan, { kind: 'confirm' }>,
+    parentId: string | null,
+    changed: boolean,
+  ) =>
+    setConfirm((prev) => ({
+      ...next,
+      parentId,
+      changed,
+      key: (prev?.key ?? 0) + 1,
+    }))
+
+  // Save: plan the move first (a read). A move that changes who has access
+  // opens the confirm and writes nothing; the confirm's Move runs
+  // `writeAll` with the person's answer.
   const write = async (): Promise<boolean> => {
+    if (parentChanged && tree && parentDraft !== undefined) {
+      let next: MovePlan
+      try {
+        next = await plan(tree.rows, locationId, parentDraft)
+      } catch (err) {
+        showSaveError(err, moveError)
+        return false
+      }
+      if (next.kind === 'confirm') {
+        showConfirm(next, parentDraft, false)
+        return false
+      }
+    }
+    return (await writeAll({ expectedGain: [], expectedLoss: [] })) === 'saved'
+  }
+
+  // The writes, in order: the name and the description, then the move. A
+  // failed name write stops before the move, so nothing moves.
+  const writeAll = async (
+    answer: MoveConfirmAnswer,
+  ): Promise<'saved' | 'failed' | 'changed'> => {
+    if (nameChanged || descriptionChanged) {
+      if (!(await writeFields())) return 'failed'
+    }
+    if (parentChanged && parentDraft !== undefined) {
+      return writeMove(parentDraft, answer)
+    }
+    return 'saved'
+  }
+
+  const writeFields = async (): Promise<boolean> => {
     try {
       await updateLocation.mutateAsync({
         id: locationId,
@@ -620,6 +554,50 @@ function LocationInfoFields({
       showSaveError(err)
       return false
     }
+  }
+
+  // The move. On LOCATION_MOVE_CHANGED (the people changed after the plan)
+  // it plans again: the confirm shows the new lists, or, when nobody gains
+  // or loses access now, a toast asks the person to look again. The parent
+  // draft stays in every failure.
+  const writeMove = async (
+    parentId: string | null,
+    answer: MoveConfirmAnswer,
+  ): Promise<'saved' | 'failed' | 'changed'> => {
+    if (!tree) return 'failed'
+    try {
+      await move({ id: locationId, parentId, ...answer })
+      setSavedParent(parentId)
+      setParentDraft(undefined)
+      return 'saved'
+    } catch (err) {
+      if (!hasGraphQLErrorReason(err, 'LOCATION_MOVE_CHANGED')) {
+        showSaveError(err, moveError)
+        return 'failed'
+      }
+      try {
+        const again = await plan(tree.rows, locationId, parentId)
+        if (again.kind === 'confirm') {
+          showConfirm(again, parentId, true)
+        } else {
+          setConfirm(null)
+          toast.error(
+            t('settings.locations.move.changed', { name: tree.location.name }),
+          )
+        }
+      } catch (planErr) {
+        showSaveError(planErr, moveError)
+      }
+      return 'changed'
+    }
+  }
+
+  // The confirm's Move. It closes after the save; a failure keeps it open
+  // (the throw), and LOCATION_MOVE_CHANGED has already replaced it.
+  const handleConfirm = async (answer: MoveConfirmAnswer) => {
+    const result = await writeAll(answer)
+    if (result === 'saved') setConfirm(null)
+    if (result === 'failed') throw new Error('save failed')
   }
 
   // The layout's leave guard and its unsaved changes dialog (Cancel ·
@@ -668,6 +646,34 @@ function LocationInfoFields({
             />
           )
         )}
+        {showFields &&
+          tree !== undefined &&
+          baseName !== undefined &&
+          maxDepth !== undefined && (
+            <div className="-mt-4 px-4 pb-4">
+              <ParentLocationField
+                id={`location-parent-${locationId}`}
+                locationName={tree.location.name}
+                targets={moveTargets(
+                  sorted(tree.rows),
+                  locationId,
+                  maxDepth,
+                  mode === 'cloud' ? isOrganizerAt : undefined,
+                )}
+                maxDepth={maxDepth}
+                value={parentValue ?? null}
+                onChange={setParentDraft}
+                disabled={!canMove || lock.locked}
+                {...(editable && isDefault
+                  ? {
+                      note: t('settings.locations.move.defaultStaysTop', {
+                        name: tree.location.name,
+                      }),
+                    }
+                  : {})}
+              />
+            </div>
+          )}
         {editable ? (
           <DescriptionField
             id={`location-description-${locationId}`}
@@ -693,6 +699,23 @@ function LocationInfoFields({
           )
         )}
       </FormLockProvider>
+      {confirm && tree && (
+        <MoveLocationConfirm
+          key={confirm.key}
+          locationName={tree.location.name}
+          targetName={confirm.targetName}
+          topName={confirm.topName}
+          gain={confirm.gain}
+          loss={confirm.loss}
+          {...(confirm.promotionPeople
+            ? { promotionPeople: confirm.promotionPeople }
+            : {})}
+          changed={confirm.changed}
+          onConfirm={handleConfirm}
+          // Cancel keeps every draft: nothing was written
+          onClose={() => setConfirm(null)}
+        />
+      )}
       {children}
     </>
   )
@@ -836,9 +859,7 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
   } else {
     body = (
       <>
-        {location && (
-          <LocationTreeActions location={location} rows={treeRows} />
-        )}
+        {location && <LocationAddInside location={location} rows={treeRows} />}
 
         {!isBag && location?.hasOrganizer === false && (
           <div className="flex items-start gap-2 px-4 py-2 text-sm text-foreground-muted">
@@ -974,6 +995,7 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
       // organizer always has access, so this is only a safe default.
       canRename={isOrganizerAt(locationId) && people.errorCode !== 'FORBIDDEN'}
       showFields={people.errorCode !== 'FORBIDDEN'}
+      {...(location ? { tree: { location, rows: treeRows } } : {})}
     >
       {body}
     </LocationInfoFields>

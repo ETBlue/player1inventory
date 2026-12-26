@@ -1,18 +1,24 @@
-// The rules of the location page's Move to… (sub-locations plan tasks
-// W1b.1 and W1b.2; design 2.4, 3.3, 4.6). Pure functions: the picker's rows
-// and the "who gains, who loses access" compare of the move confirm.
+// The rules of a location move (sub-locations plan tasks W1b.1 and W1b.2;
+// design 2.4, 3.3, 4.6). Pure functions: the choices of the Info tab's
+// "Parent location" field and the "who gains, who loses access" compare of
+// the move confirm.
 
 import { canMoveTo, type LocationTreeRow, subtreeIds, topOf } from '@/types'
 import { locationTreeRows } from './locationTreeRows'
 
-/** Why a picker row can or cannot be picked. */
-export type MoveTargetStatus = 'ok' | 'current' | 'tooDeep' | 'notOrganizer'
+/** Why a choice can or cannot be picked. */
+export type MoveTargetStatus =
+  | 'ok'
+  | 'current'
+  | 'inside'
+  | 'tooDeep'
+  | 'notOrganizer'
 
 export interface MoveTarget {
-  /** The new parent; `null` is "No parent (top level)". */
+  /** The new parent; `null` is "None (top location)". */
   id: string | null
   name: string
-  /** 0 for a top location; the picker indents by it. */
+  /** 0 for a top location; the field indents by it. */
   depth: number
   status: MoveTargetStatus
   /** The name of the target's top location (for the `notOrganizer` reason). */
@@ -24,16 +30,15 @@ interface Row extends LocationTreeRow {
 }
 
 /**
- * The rows of the Move to… picker, in tree order: "No parent (top level)"
- * first, then every location, parents before children.
+ * The choices of the "Parent location" field, in tree order: "None (top
+ * location)" first, then every location, parents before children.
  *
- * - The location itself and everything inside it are left out (a move there
- *   would be a loop).
- * - Every other row is shown. A row that cannot be picked says why, and is
- *   never hidden (design guide *Patterns › Permissions*): `current` (the
- *   location is already there), `notOrganizer` (cloud: a move to another
- *   tree needs `organizer` at its top, Q45), `tooDeep` (the depth setting,
- *   Q43).
+ * Every row is shown. A row that cannot be picked says why, and is never
+ * hidden (design guide *Patterns › Permissions*): `inside` (the location
+ * itself or one of its sub-locations: a move there would be a loop),
+ * `notOrganizer` (cloud: a move to another tree needs `organizer` at its
+ * top, Q45), `tooDeep` (the depth setting, Q43). `current` is the stored
+ * parent: the field may always pick it again.
  *
  * `isOrganizerAt` is the caller's rule for a top location; local mode
  * passes nothing (one person, every right).
@@ -67,12 +72,11 @@ export function moveTargets<R extends Row>(
     { id: null, name: '', depth: 0, status: statusOf(null), topName: '' },
   ]
   for (const view of locationTreeRows(sortedRows, {}, null).all) {
-    if (inside.has(view.row.id)) continue
     targets.push({
       id: view.row.id,
       name: view.row.name,
       depth: view.depth,
-      status: statusOf(view.row.id),
+      status: inside.has(view.row.id) ? 'inside' : statusOf(view.row.id),
       topName: nameOf(topOf(sortedRows, view.row.id)),
     })
   }

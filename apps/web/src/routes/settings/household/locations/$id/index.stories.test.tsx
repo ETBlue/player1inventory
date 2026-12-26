@@ -70,7 +70,11 @@ describe('Location people page stories smoke tests', () => {
     expect(
       await within(page).findByRole('button', { name: 'Leave location' }),
     ).toBeInTheDocument()
-    expect(within(page).queryByRole('combobox')).toBeNull()
+    // No role picker; the parent field is there, turned off
+    expect(
+      within(page).getByRole('combobox', { name: 'Parent location' }),
+    ).toBeDisabled()
+    expect(within(page).getAllByRole('combobox')).toHaveLength(1)
     // The name read only, and no Save: only an organizer renames
     expect(within(page).getByRole('textbox', { name: 'Name' })).toHaveAttribute(
       'readonly',
@@ -111,7 +115,7 @@ describe('Location people page stories smoke tests', () => {
     ).toBeInTheDocument()
   })
 
-  it('BagView shows the Kitchen people read only, with Move to…', async () => {
+  it('BagView shows the Kitchen people read only, and its parent in the form', async () => {
     onTestFinished(cloudRoleStorySetup())
     render(<BagView />)
     const page = await main()
@@ -120,8 +124,10 @@ describe('Location people page stories smoke tests', () => {
     expect(
       within(page).queryByRole('button', { name: 'Add person' }),
     ).not.toBeInTheDocument()
-    expect(
-      within(page).getByRole('button', { name: 'Move to…' }),
-    ).toBeInTheDocument()
+    const parent = within(page).getByRole('combobox', {
+      name: 'Parent location',
+    })
+    expect(parent).toBeEnabled()
+    expect(parent).toHaveTextContent('my Kitchen')
   })
 })
