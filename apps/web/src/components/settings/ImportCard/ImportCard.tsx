@@ -36,6 +36,8 @@ import {
   needsImportLocation,
 } from '@/lib/importData'
 import { countDroppedBackupLinks } from '@/lib/linkBackup'
+import { readLocalLocationDepth } from '@/lib/locationDepth'
+import { LocationImportTreeError } from '@/lib/locationImportTree'
 import { countUnknownReferenceKeys } from '@/lib/nutrientBackup'
 import { ConflictDialog } from '../ConflictDialog'
 import { ImportLocationDialog } from '../ImportLocationDialog'
@@ -221,8 +223,21 @@ export function ImportCard() {
         await queryClient.invalidateQueries()
         toast.success(t('settings.import.success'))
         setImportStatus({ phase: 'idle' })
-      } catch {
-        toast.error(t('settings.import.error'))
+      } catch (err) {
+        // A location tree the depth setting does not allow, or a loop, is
+        // refused before anything is written, with a text that names the
+        // tree (sub-locations design 5.2, owner answer N12).
+        toast.error(
+          err instanceof LocationImportTreeError
+            ? err.reason === 'LOCATION_CYCLE'
+              ? t('settings.import.locationCycle')
+              : t('settings.import.locationTreeTooDeep', {
+                  name: err.locationName,
+                  depth: err.depth,
+                  max: readLocalLocationDepth(),
+                })
+            : t('settings.import.error'),
+        )
         setImportStatus({ phase: 'idle' })
       }
     }

@@ -124,6 +124,8 @@ import {
 import type { ExportPayload } from './exportData'
 import type { Language } from './language'
 import { linkImportField, withBackupLinks } from './linkBackup'
+import { readLocalLocationDepth } from './locationDepth'
+import { planLocalLocationImport } from './locationImportTree'
 import {
   clearLocalRejections,
   cloudRejectionInputs,
@@ -738,8 +740,17 @@ export function applyLocationRemap(
     ...payload,
     ...(payload.locations !== undefined
       ? {
+          // A sub-location's `parentId` names a location too (sub-locations
+          // plan PR W1a): a child of the local `'local'` row must land inside
+          // the location `'local'` becomes.
           locations: (payload.locations as Array<Record<string, unknown>>).map(
-            (row) => ({ ...row, id: remapId(row.id as string) }),
+            (row) => ({
+              ...row,
+              id: remapId(row.id as string),
+              ...(typeof row.parentId === 'string'
+                ? { parentId: remapId(row.parentId) }
+                : {}),
+            }),
           ),
         }
       : {}),
@@ -1709,7 +1720,34 @@ export function toLocationInput(location: Record<string, unknown>) {
     order: location.order as number,
     createdAt,
     updatedAt,
+    // Sub-locations (server PR S1, web PR W1a; design 5.2). Sent only when
+    // the row has them: an old file has no `parentId` (a top location) and
+    // no switches (off, 180 days).
+    ...(typeof location.parentId === 'string'
+      ? { parentId: location.parentId }
+      : {}),
+    ...pickBooleans(location, [
+      'warnExpiring',
+      'warnNotChecked',
+      'warnLowStock',
+    ]),
+    ...(typeof location.notCheckedDays === 'number'
+      ? { notCheckedDays: location.notCheckedDays }
+      : {}),
   }
+}
+
+/** The keys of `row` that hold a boolean, and only those. */
+function pickBooleans<K extends string>(
+  row: Record<string, unknown>,
+  keys: readonly K[],
+): Partial<Record<K, boolean>> {
+  const out: Partial<Record<K, boolean>> = {}
+  for (const key of keys) {
+    const value = row[key]
+    if (typeof value === 'boolean') out[key] = value
+  }
+  return out
 }
 
 // `LocationNoteInput` (schema/import.graphql, notes plan PR 3). The file's
@@ -2355,24 +2393,58 @@ async function importLocations(
   const locations = (
     (payload.locations ?? []) as Array<Record<string, unknown>>
   ).map(deserializeLocation)
+  const stored = await db.locations.toArray()
 
   if (strategy === 'skip') {
-    const existingIds = new Set((await db.locations.toArray()).map((l) => l.id))
-    const toAdd = locations.filter((l) => !existingIds.has(l.id))
+    const existingIds = new Set(stored.map((l) => l.id))
+    const toAdd = planLocalLocationImport(
+      stored,
+      locations.filter((l) => !existingIds.has(l.id)),
+      readLocalLocationDepth(),
+    )
     if (toAdd.length > 0) await db.locations.bulkAdd(toAdd)
   } else if (locations.length > 0) {
     // `replace` (and `clear`, where nothing is stored any more): a row of a
     // file from before descriptions keeps the stored description (T7).
     await db.locations.bulkPut(
-      await withStoredDescriptions(
-        db.locations,
-        payload.locations ?? [],
-        locations,
+      planLocalLocationImport(
+        stored,
+        await withStoredDescriptions(
+          db.locations,
+          payload.locations ?? [],
+          locations,
+        ),
+        readLocalLocationDepth(),
       ),
     )
   }
 
   await ensureDefaultLocationRow()
+}
+
+/**
+ * Refuses a file whose location tree loops or is deeper than the depth
+ * setting, BEFORE anything is written (`clear` deletes the database first).
+ * Throws `LocationImportTreeError` (sub-locations design 5.2, N12).
+ * `importLocations` runs the same plan again when it writes.
+ */
+async function checkLocalLocationTree(
+  payload: ExportPayload,
+  strategy: ImportStrategy,
+): Promise<void> {
+  const locations = (
+    (payload.locations ?? []) as Array<Record<string, unknown>>
+  ).map(deserializeLocation)
+  if (locations.length === 0) return
+  const stored = strategy === 'clear' ? [] : await db.locations.toArray()
+  const storedIds = new Set(stored.map((l) => l.id))
+  planLocalLocationImport(
+    stored,
+    strategy === 'skip'
+      ? locations.filter((l) => !storedIds.has(l.id))
+      : locations,
+    readLocalLocationDepth(),
+  )
 }
 
 // Restore the payload's ItemStock rows. Stock follows its item: only stocks
@@ -2718,6 +2790,7 @@ export async function importLocalData(
     upgraded,
     buildLocationRemap(upgraded, DEFAULT_LOCATION_ID, new Set(), payloadHome),
   )
+  await checkLocalLocationTree(payload, strategy)
 
   if (strategy === 'clear') {
     // Delete all tables in dependency order (children before parents)
