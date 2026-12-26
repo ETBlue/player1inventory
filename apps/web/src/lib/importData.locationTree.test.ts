@@ -134,6 +134,41 @@ describe('local backups of the location tree', () => {
   })
 })
 
+describe('local backups of the depth setting (sub-locations PR W1b)', () => {
+  it('user can export the depth setting in a local backup', async () => {
+    localStorage.setItem(LOCAL_LOCATION_DEPTH_KEY, '6')
+    const file = await fetchLocalPayload()
+    expect(file.maxLocationDepth).toBe(6)
+  })
+
+  it('user restoring with "clear" gets the depth setting of the file', async () => {
+    // Given the setting is 1 and the file says 3: the file's House (2
+    // levels deep) fits only the file's setting
+    localStorage.setItem(LOCAL_LOCATION_DEPTH_KEY, '1')
+    await importLocalData(
+      payload({ locations: TREE, maxLocationDepth: 3 }),
+      'clear',
+    )
+    expect(localStorage.getItem(LOCAL_LOCATION_DEPTH_KEY)).toBe('3')
+    expect(await parentOf('power')).toBe('bag')
+  })
+
+  it('user adding a backup keeps the higher setting', async () => {
+    localStorage.setItem(LOCAL_LOCATION_DEPTH_KEY, '5')
+    await importLocalData(
+      payload({ locations: TREE, maxLocationDepth: 3 }),
+      'skip',
+    )
+    expect(localStorage.getItem(LOCAL_LOCATION_DEPTH_KEY)).toBe('5')
+  })
+
+  it('a backup with no setting keeps the stored one', async () => {
+    localStorage.setItem(LOCAL_LOCATION_DEPTH_KEY, '2')
+    await importLocalData(payload({ locations: TREE }), 'replace')
+    expect(localStorage.getItem(LOCAL_LOCATION_DEPTH_KEY)).toBe('2')
+  })
+})
+
 describe('cloud backups of the location tree', () => {
   it('toLocationInput sends parentId and the switches, and nothing for a top location', () => {
     expect(

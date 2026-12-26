@@ -59,6 +59,51 @@ describe('Settings locations page', () => {
   // name. Scope name lookups to <main> so they hit the list, not the sidebar.
   const inMain = () => within(screen.getByRole('main'))
 
+  it('user can change "Levels inside a location"', async () => {
+    // Given the default setting, 4
+    localStorage.removeItem('location-depth')
+    renderPage()
+    const select = await within(await screen.findByRole('main')).findByRole(
+      'combobox',
+      { name: 'Levels inside a location' },
+    )
+    expect(select).toHaveTextContent('4')
+
+    // When the user picks 2
+    const user = userEvent.setup()
+    await user.click(select)
+    await user.click(await screen.findByRole('option', { name: '2' }))
+
+    // Then the setting is 2
+    await waitFor(() =>
+      expect(localStorage.getItem('location-depth')).toBe('2'),
+    )
+  })
+
+  it('user who picks a depth below a deeper tree is told which tree', async () => {
+    // Given House › Go bag › Power: House is 2 levels deep
+    localStorage.removeItem('location-depth')
+    const house = await createLocation('House')
+    const bag = await createLocation('Go bag', { parentId: house.id })
+    await createLocation('Power', { parentId: bag.id })
+    renderPage()
+    const select = await within(await screen.findByRole('main')).findByRole(
+      'combobox',
+      { name: 'Levels inside a location' },
+    )
+
+    // When the user picks 1
+    const user = userEvent.setup()
+    await user.click(select)
+    await user.click(await screen.findByRole('option', { name: '1' }))
+
+    // Then the page names House and its levels, and the setting stays 4
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'House is 2 levels deep.',
+    )
+    expect(localStorage.getItem('location-depth')).toBeNull()
+  })
+
   it('user can create a location', async () => {
     // Given the locations page is open
     renderPage()

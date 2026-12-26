@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
+import { LocationDepthSetting } from '@/components/location/LocationDepthSetting'
 import { LocationList } from '@/components/location/LocationList'
 import { LocationSortSelect } from '@/components/location/LocationSortSelect'
 import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
@@ -18,12 +19,16 @@ import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useLocationSort } from '@/hooks/useLocationSort'
 import {
+  LocalLocationDepthError,
   useCreateLocation,
   useHouseholdLocations,
+  useMaxLocationDepth,
   useReorderLocations,
+  useSetMaxLocationDepth,
 } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
+import { locationTreeRefusal } from '@/lib/locationTreeRefusal'
 import { showSaveError } from '@/lib/saveError'
 
 export const Route = createFileRoute('/settings/household/locations/')({
@@ -42,8 +47,16 @@ export function LocationSettingsPage() {
   // While the first load runs there is no list yet. The page shows a spinner,
   // not "No locations yet", so the empty state does not flash.
   const { data: unsorted = [], isLoading } = useHouseholdLocations()
-  const { canManageLocations, canReorderLocations, canOpenLocationPage } =
-    usePermissions()
+  const {
+    canManageLocations,
+    canReorderLocations,
+    canOpenLocationPage,
+    roleKnown,
+  } = usePermissions()
+  const maxDepth = useMaxLocationDepth()
+  const setMaxDepth = useSetMaxLocationDepth()
+  // Why the last depth pick was refused, naming the deeper tree
+  const [depthError, setDepthError] = useState<string | undefined>()
   // The person's own sort (households H7b, decision T81). The same hook and
   // the same function sort the switcher (owner decision O53-A). Rows can be
   // dragged only with Custom: a drag in a list sorted by name would save an
@@ -87,6 +100,35 @@ export function LocationSettingsPage() {
   //
   // No message once the user has left the page: it would talk about a list
   // they no longer see. The reload still runs.
+  // "Levels inside a location" (sub-locations plan task W1b.5). A value
+  // below the deepest tree is refused, in both modes, with that tree's name
+  // and levels (local `LocalLocationDepthError`; cloud
+  // `LOCATION_TREE_TOO_DEEP` with `extensions.locationName` and `depth`).
+  const handleDepth = async (depth: number) => {
+    setDepthError(undefined)
+    try {
+      await setMaxDepth.mutateAsync(depth)
+    } catch (err) {
+      const cloud = locationTreeRefusal(err)
+      const tooDeep =
+        err instanceof LocalLocationDepthError
+          ? { locationName: err.locationName, depth: err.depth }
+          : cloud?.reason === 'LOCATION_TREE_TOO_DEEP'
+            ? cloud
+            : null
+      if (tooDeep) {
+        setDepthError(
+          t('settings.locations.depth.tooDeep', {
+            name: tooDeep.locationName,
+            depth: tooDeep.depth,
+          }),
+        )
+      } else {
+        showSaveError(err)
+      }
+    }
+  }
+
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -173,6 +215,16 @@ export function LocationSettingsPage() {
             // `canOpenLocationPage` is `true` for every row in local mode.
             canOpen={(location) => canOpenLocationPage(location.id)}
             activeId={activeLocationId}
+          />
+        )}
+        {!isLoading && locations.length > 0 && (
+          <LocationDepthSetting
+            value={maxDepth}
+            canChange={canManageLocations}
+            roleKnown={mode !== 'cloud' || roleKnown}
+            onChange={handleDepth}
+            pending={setMaxDepth.isPending}
+            error={depthError}
           />
         )}
       </div>

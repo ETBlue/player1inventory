@@ -1121,6 +1121,11 @@
         "moveUpNote": "They keep their stock, carts, logs and notes.",
         "keepPeople": "They keep their stock, carts, logs and notes, and the people of {{location}}.",
         "deleteTooNote": "They are deleted with everything inside them: stock, carts, logs and notes."
+      },
+      "depth": {
+        "label": "Levels inside a location",
+        "hint": "How many levels of sub-locations a top location may hold. 1 means sub-locations may not hold their own.",
+        "tooDeep": "{{name}} is {{depth}} levels deep. Move some of its sub-locations up first, or keep a higher number."
       }
     },
     "shelves": {

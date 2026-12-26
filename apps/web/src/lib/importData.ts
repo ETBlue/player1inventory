@@ -124,8 +124,13 @@ import {
 import type { ExportPayload } from './exportData'
 import type { Language } from './language'
 import { linkImportField, withBackupLinks } from './linkBackup'
-import { readLocalLocationDepth } from './locationDepth'
+import {
+  isLocationDepth,
+  readLocalLocationDepth,
+  writeLocalLocationDepth,
+} from './locationDepth'
 import { planLocalLocationImport } from './locationImportTree'
+import { locationTreeRefusal } from './locationTreeRefusal'
 import {
   clearLocalRejections,
   cloudRejectionInputs,
@@ -1180,37 +1185,7 @@ export type ImportErrorKind =
   | 'treeCycle'
   | 'other'
 
-/**
- * The server's refusal of a backup's location tree (sub-locations design
- * 5.2, owner answer N12), or `null` for any other error. `LOCATION_TREE_TOO_DEEP`
- * carries the name of the deep tree's top location and its levels in
- * `extensions.locationName` and `extensions.depth` (`planImportedTree` in
- * `apps/server/src/lib/locationTree.ts`). Reads `extensions.reason`, never
- * the message text. Sub-locations plan PR W1b: before it, a cloud import
- * with a bad tree showed the general import error.
- */
-export function importTreeRefusal(
-  err: unknown,
-):
-  | { reason: 'LOCATION_CYCLE' }
-  | { reason: 'LOCATION_TREE_TOO_DEEP'; locationName: string; depth: number }
-  | null {
-  if (!CombinedGraphQLErrors.is(err)) return null
-  for (const e of err.errors) {
-    const reason = e.extensions?.reason
-    if (reason === 'LOCATION_CYCLE') return { reason }
-    if (reason === 'LOCATION_TREE_TOO_DEEP') {
-      const name = e.extensions?.locationName
-      const depth = e.extensions?.depth
-      return {
-        reason,
-        locationName: typeof name === 'string' ? name : '',
-        depth: typeof depth === 'number' ? depth : 0,
-      }
-    }
-  }
-  return null
-}
+export { locationTreeRefusal as importTreeRefusal } from './locationTreeRefusal'
 
 export function importErrorKind(
   err: unknown,
@@ -1222,7 +1197,7 @@ export function importErrorKind(
   if (isForbiddenImportError(err)) {
     return strategy === 'clear' ? 'forbiddenAfterClear' : 'forbidden'
   }
-  const tree = importTreeRefusal(err)
+  const tree = locationTreeRefusal(err)
   if (tree) {
     return tree.reason === 'LOCATION_CYCLE' ? 'treeCycle' : 'treeTooDeep'
   }
@@ -2419,6 +2394,23 @@ async function fetchLocalExistingData(): Promise<ExistingData> {
   }
 }
 
+/**
+ * The depth setting a local import checks the file's tree with, and saves
+ * (sub-locations plan PR W1b; the backup carries `maxLocationDepth`). A file
+ * with no valid value keeps the stored setting. `clear` restores the file's
+ * value; `skip` and `replace` keep the higher of the two, so a restore never
+ * makes a stored tree too deep.
+ */
+function importLocationDepth(
+  payload: ExportPayload,
+  strategy: ImportStrategy,
+): number {
+  const stored = readLocalLocationDepth()
+  const fromFile = payload.maxLocationDepth
+  if (!isLocationDepth(fromFile)) return stored
+  return strategy === 'clear' ? fromFile : Math.max(stored, fromFile)
+}
+
 // Restore the payload's locations. Locations carry no destructible user
 // content, so (like carts) they are never reported as conflicts: `skip` adds
 // the ones that are missing, the other strategies overwrite. The default
@@ -2432,13 +2424,17 @@ async function importLocations(
     (payload.locations ?? []) as Array<Record<string, unknown>>
   ).map(deserializeLocation)
   const stored = await db.locations.toArray()
+  // `checkLocalLocationTree` has passed with this depth, so it is saved
+  // before the rows (the setting belongs to the file's household)
+  const depth = importLocationDepth(payload, strategy)
+  if (depth !== readLocalLocationDepth()) writeLocalLocationDepth(depth)
 
   if (strategy === 'skip') {
     const existingIds = new Set(stored.map((l) => l.id))
     const toAdd = planLocalLocationImport(
       stored,
       locations.filter((l) => !existingIds.has(l.id)),
-      readLocalLocationDepth(),
+      depth,
     )
     if (toAdd.length > 0) await db.locations.bulkAdd(toAdd)
   } else if (locations.length > 0) {
@@ -2452,7 +2448,7 @@ async function importLocations(
           payload.locations ?? [],
           locations,
         ),
-        readLocalLocationDepth(),
+        depth,
       ),
     )
   }
@@ -2481,7 +2477,7 @@ async function checkLocalLocationTree(
     strategy === 'skip'
       ? locations.filter((l) => !storedIds.has(l.id))
       : locations,
-    readLocalLocationDepth(),
+    importLocationDepth(payload, strategy),
   )
 }
 
