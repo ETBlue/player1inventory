@@ -23,11 +23,9 @@ import {
   GripVertical,
   Lock,
   MapPin,
-  Trash2,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
@@ -50,10 +48,10 @@ export type LocationListItem = Location & {
 interface LocationListProps {
   locations: LocationListItem[]
   onReorder: (orderedIds: string[]) => void
-  onDelete: (location: LocationListItem) => void
   /**
-   * Delete. Off for a household `member`: the server asks `manager` to
-   * delete a location. Default `true` (local mode).
+   * The household role to manage locations (owner or manager). Since owner
+   * review round 4 of #729 the rows have no Delete: it is on the location's
+   * Info tab. Here it is only the default of `canReorder`. Default `true`.
    */
   canManage?: boolean
   /**
@@ -75,13 +73,6 @@ interface LocationListProps {
    */
   canOpen?: (location: LocationListItem) => boolean
   /**
-   * Added at the end of a location's delete confirm text. The page passes
-   * `<NotesDeletedToo target={{ kind: 'location', id }} />`, which says the
-   * notes go too when the location has any (notes design 10.6, gap G7). It
-   * mounts only while the confirm is open. Default: nothing.
-   */
-  deleteNote?: (locationId: string) => ReactNode
-  /**
    * The location whose branch is open by default (the active location).
    * Sub-locations (sub-locations plan PR W1a; design 4.6): the rows are a
    * tree, folded by default, with the fold states shared with the
@@ -98,13 +89,9 @@ const LOCATION_LIST_INDENT = 24
 interface LocationRowProps {
   location: LocationListItem
   isDefault: boolean
-  canManage: boolean
   canReorder: boolean
   showRoles: boolean
   canOpen: boolean
-  onDelete: () => void
-  /** The end of the delete confirm text (`LocationListProps.deleteNote`) */
-  deleteNote: ReactNode
   /** The row's level in the tree (0 = a top location) */
   depth: number
   /**
@@ -117,12 +104,9 @@ interface LocationRowProps {
 function LocationRow({
   location,
   isDefault,
-  canManage,
   canReorder,
   showRoles,
   canOpen,
-  onDelete,
-  deleteNote,
   depth,
   fold,
 }: LocationRowProps) {
@@ -154,10 +138,12 @@ function LocationRow({
     >
       <Card
         className={cn(
-          'grid items-center gap-4 py-1',
+          // 40 px tall like before, when the Delete button set the height
+          // (issue #541)
+          'grid min-h-10 items-center gap-4 py-1',
           fold === undefined
-            ? 'grid-cols-[auto_1fr_auto]'
-            : 'grid-cols-[auto_1fr_auto_auto]',
+            ? 'grid-cols-[auto_1fr]'
+            : 'grid-cols-[auto_1fr_auto]',
         )}
       >
         {/* Drag handle — locked for the default location, absent when the
@@ -188,7 +174,7 @@ function LocationRow({
             <MapPin className="h-4 w-4 shrink-0 text-foreground-muted" />
             {/* The name only is the link, never the whole row: the drag
               handle keeps its own listeners, so a click on the link never
-              starts a drag, and Delete stays a separate button.
+              starts a drag. Delete is on the location's Info tab.
               The link is named "Open Kitchen", which holds the visible
               name (WCAG 2.5.3). It is underlined at rest, like the links
               in `MemberList`, so it reads as a link without a hover. */}
@@ -234,11 +220,11 @@ function LocationRow({
           <DescriptionLine text={location.description} className="pl-6" />
         </div>
 
-        {/* The fold button, at the right end before Delete, like the
+        {/* The fold button, at the right end, like the
             recipe cards of the Cooking page (owner review of #729): a
             left arrow when folded, a down arrow when open. A row with
-            nothing inside gets a spacer of the same size, so the Delete
-            column stays in line. */}
+            nothing inside gets a spacer of the same size, so the arrows
+            stay in one column. */}
         {fold === null && (
           <span
             aria-hidden="true"
@@ -261,40 +247,6 @@ function LocationRow({
             )}
           </Button>
         )}
-
-        {/* Delete — hidden for the default location, and without the
-            household role to delete. The spacer has the size of the icon
-            button (`size="icon"`, h-8 w-8), so a row without Delete is as
-            tall and as wide as a row with it (issue #541). Until 2026-12-07
-            it was `w-9` with no height: the card was 25.5 px tall, not 40. */}
-        {isDefault || !canManage ? (
-          <span
-            aria-hidden="true"
-            data-testid="location-delete-spacer"
-            className="h-8 w-8"
-          />
-        ) : (
-          <DeleteButton
-            trigger={<Trash2 className="h-4 w-4" />}
-            buttonVariant="destructive-ghost"
-            buttonSize="icon"
-            buttonAriaLabel={t('settings.locations.deleteLabel', {
-              name: location.name,
-            })}
-            dialogTitle={t('settings.locations.deleteTitle', {
-              name: location.name,
-            })}
-            dialogDescription={
-              <>
-                {t('settings.locations.deleteDescription', {
-                  location: location.name,
-                })}
-                {deleteNote}
-              </>
-            }
-            onDelete={onDelete}
-          />
-        )}
       </Card>
     </li>
   )
@@ -305,12 +257,10 @@ function LocationRow({
 export function LocationList({
   locations,
   onReorder,
-  onDelete,
   canManage = true,
   canReorder = canManage,
   showRoles = false,
   canOpen = () => false,
-  deleteNote = () => null,
   activeId: activeLocationId = null,
 }: LocationListProps) {
   const { t } = useTranslation()
@@ -391,12 +341,9 @@ export function LocationList({
               // `isDefault` (task 3.12): every cloud row can be dragged and
               // deleted, the last one too (since households H5 task F.7).
               isDefault={location.isDefault === true}
-              canManage={canManage}
               canReorder={canReorder}
               showRoles={showRoles}
               canOpen={canOpen(location)}
-              onDelete={() => onDelete(location)}
-              deleteNote={deleteNote(location.id)}
             />
           ))}
         </ul>

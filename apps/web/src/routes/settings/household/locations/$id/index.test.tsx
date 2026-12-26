@@ -455,3 +455,44 @@ describe('location page — description (local mode)', () => {
     )
   })
 })
+
+// Owner review round 4 of #729: Delete moved from the Settings › Locations
+// rows to the location's Info tab.
+describe('location page — delete (local mode)', () => {
+  it('user can delete a location from its Info tab and returns to the Locations list', async () => {
+    // Given a second location, Office, on its own page
+    const office = await createLocation('Office')
+    const router = renderAt(`/settings/household/locations/${office.id}`)
+    await nameField()
+
+    // When the user presses Delete and confirms
+    const user = userEvent.setup()
+    await user.click(
+      within(await main()).getByRole('button', { name: 'Delete Office' }),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Office will be removed.')
+    await user.click(within(dialog).getByRole('button', { name: /delete/i }))
+
+    // Then the location is gone and the Locations list shows
+    await waitFor(async () =>
+      expect(await db.locations.get(office.id)).toBeUndefined(),
+    )
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        '/settings/household/locations',
+      ),
+    )
+  })
+
+  it('user sees no Delete on the default location', async () => {
+    // Given the My Home page
+    renderAt(`/settings/household/locations/${DEFAULT_LOCATION_ID}`)
+    await nameField()
+
+    // Then it has no Delete: the default location cannot be deleted
+    expect(
+      within(await main()).queryByRole('button', { name: 'Delete My Home' }),
+    ).toBeNull()
+  })
+})

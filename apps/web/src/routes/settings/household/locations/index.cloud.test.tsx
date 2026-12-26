@@ -209,7 +209,7 @@ function serverRefusal(code: string, message: string) {
   })
 }
 
-const generalMessage = (name: string) =>
+const _generalMessage = (name: string) =>
   `Could not delete ${name}. Please try again.`
 const OFFLINE_MESSAGE = 'You are offline. Changes cannot be saved right now.'
 const REORDER_MESSAGE =
@@ -255,92 +255,17 @@ describe('Settings locations page — cloud mode', () => {
     )
   }
 
-  async function deleteLocationNamed(name: string) {
-    const user = userEvent.setup()
-    // The desktop sidebar's LocationSwitcher also renders the active
-    // location's name, so the lookup is scoped to <main>.
+  it('user sees no Delete on the location rows; it is on the location page', async () => {
+    // Given a household owner and two locations
+    mockLocations.mockReturnValue(CLOUD_LOCATIONS)
+    renderPage()
     const main = await screen.findByRole('main')
-    await user.click(
-      await within(main).findByRole('button', { name: `Delete ${name}` }),
-    )
-    const dialog = await screen.findByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: /^delete$/i }))
-  }
-
-  it('user can delete the last location in cloud mode', async () => {
-    // Given a household with ONE location (H5 task F.7: the server allows it)
-    mockLocations.mockReturnValue([cloudLocation(LOC_A, 'Cloud Kitchen', 0)])
-    mockDeleteLocation.mockResolvedValue({ data: { deleteLocation: true } })
-    renderPage()
-
-    // When the user deletes it (cloud shows Delete on every row, this one too)
-    await deleteLocationNamed('Cloud Kitchen')
-
-    // Then the delete is sent for that location
-    await waitFor(() =>
-      expect(mockDeleteLocation).toHaveBeenCalledWith({
-        variables: { id: LOC_A },
-      }),
-    )
-  })
-
-  it('user sees the general message when an older server still refuses the last location', async () => {
-    // Given a server from before H5 task F.7, which still answers
-    // LAST_LOCATION. The web no longer has its own text for that code, so
-    // this deploy window shows the general message.
-    mockLocations.mockReturnValue([cloudLocation(LOC_A, 'Cloud Kitchen', 0)])
-    mockDeleteLocation.mockRejectedValue(
-      serverRefusal(
-        'LAST_LOCATION',
-        "The household's last location cannot be deleted.",
-      ),
-    )
-    renderPage()
-
-    await deleteLocationNamed('Cloud Kitchen')
-
     expect(
-      await screen.findByText(generalMessage('Cloud Kitchen')),
+      await within(main).findByRole('link', { name: 'Open Cloud Garage' }),
     ).toBeInTheDocument()
-  })
 
-  it('user sees a general message when a cloud delete fails for another reason', async () => {
-    // Given two locations, and a server that refuses with FORBIDDEN (for
-    // example, the user is not an organizer of that location)
-    mockLocations.mockReturnValue(CLOUD_LOCATIONS)
-    mockDeleteLocation.mockRejectedValue(
-      serverRefusal('FORBIDDEN', 'Forbidden'),
-    )
-    renderPage()
-
-    // When the user deletes the second location
-    await deleteLocationNamed('Cloud Garage')
-
-    // Then a general failure message is shown
-    expect(
-      await screen.findByText(generalMessage('Cloud Garage')),
-    ).toBeInTheDocument()
-  })
-
-  it('user deleting a location while offline sees only the offline message', async () => {
-    // Given two locations, and no network. The mock does what
-    // `offlineWriteLink` does: it shows its own toast, then rejects with
-    // `OfflineWriteError`.
-    mockLocations.mockReturnValue(CLOUD_LOCATIONS)
-    mockDeleteLocation.mockImplementation(async () => {
-      toast.error(OFFLINE_MESSAGE)
-      throw new OfflineWriteError()
-    })
-    renderPage()
-
-    // When the user deletes the second location
-    await deleteLocationNamed('Cloud Garage')
-
-    // Then the offline message is shown
-    expect(await screen.findByText(OFFLINE_MESSAGE)).toBeInTheDocument()
-    expect(mockDeleteLocation).toHaveBeenCalledTimes(1)
-    // And the page adds no second, general toast for the same failure
-    expect(screen.queryByText(/^Could not delete /)).not.toBeInTheDocument()
+    // Then no row has a Delete button (owner review round 4 of #729)
+    expect(within(main).queryByRole('button', { name: /^Delete / })).toBeNull()
   })
 })
 
@@ -478,11 +403,9 @@ describe('Settings locations page — cloud roles (households H5 task F.3)', () 
     expect(
       within(shed).getByRole('link', { name: 'Open Cloud Shed' }),
     ).toHaveAttribute('href', `/settings/household/locations/${LOC_C}`)
-    // And the manager may delete and move it (no row has Rename since
-    // 2026-12-07: the name is edited on the location page)
-    expect(
-      within(shed).getByRole('button', { name: 'Delete Cloud Shed' }),
-    ).toBeInTheDocument()
+    // And the manager may move it (no row has Rename since 2026-12-07, and
+    // no row has Delete since owner review round 4 of #729: both are on the
+    // location page)
     expect(
       within(shed).getByRole('button', { name: 'Drag to reorder Cloud Shed' }),
     ).toBeInTheDocument()

@@ -39,7 +39,6 @@ const meta = {
   component: LocationList,
   args: {
     onReorder: () => {},
-    onDelete: () => {},
   },
 } satisfies Meta<typeof LocationList>
 
@@ -61,8 +60,8 @@ export const MultipleLocations: Story = {
 /**
  * Cloud mode. A household has no default location (households task 3.12), so
  * cloud rows carry no `isDefault`. Every row, the first one too, has a drag
- * handle and a delete button, and no row says "Default". The last location
- * can be deleted too (since households H5 task F.7); Pantry, Shopping and
+ * handle, and no row says "Default". The last location can be deleted
+ * too, from its Info tab (since households H5 task F.7); Pantry, Shopping and
  * Cooking then show the empty locations screen.
  */
 export const CloudLocations: Story = {
@@ -137,7 +136,7 @@ const cloudRow = (
 
 /**
  * A household manager. They are a viewer of the Kitchen and have no role on
- * the Shed, so the Shed says "No access": they may move or delete it, and
+ * the Shed, so the Shed says "No access": they may move it (and delete it from its page), and
  * its data stays closed to them.
  */
 export const ManagerWithNoAccessRow: Story = {

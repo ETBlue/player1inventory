@@ -108,7 +108,7 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'the element id `ids.packageUnit`, not a unit value',
   },
   'components/location/LocationList/LocationList.tsx': {
-    name: 9,
+    name: 6,
     reason: 'location names (the fold button too)',
   },
   // Notes plan PR 7: the author of a note is a person
@@ -219,17 +219,13 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
       'location name (the heading); the switcher rows come from `locationSwitcherEntries`',
   },
   'routes/settings/household/locations/$id/index.tsx': {
-    name: 5,
+    name: 9,
     reason:
-      'location name (the name field, the danger zone, the no-access line)',
+      'location name (the name field, the danger zone, the no-access line, Delete and its confirm)',
   },
   'routes/settings/household/locations/$id/items.tsx': {
     name: 1,
     reason: 'location name (the notes, the confirm, the Add Item line)',
-  },
-  'routes/settings/household/locations/index.tsx': {
-    name: 1,
-    reason: 'location name (the failed delete toast)',
   },
   'routes/settings/household/members.tsx': {
     name: 2,

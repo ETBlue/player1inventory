@@ -822,17 +822,27 @@ test('user is told the notes go too when the only note is at a location they nev
   await expect(vendorConfirm).toContainText(DELETED_TOO)
   await vendorConfirm.getByRole('button', { name: 'Cancel' }).click()
 
-  // And the same for the Cabin location, but not for My Home (no note there)
-  await page.goto('/settings/household/locations')
+  // And the same for the Cabin location, but not for My Home (no note there).
+  // Delete is on the location's Info tab (owner review round 4 of #729).
+  // The settings location page reads no notes, so opening Cabin's page does
+  // not load its notes on this device.
+  await page.goto(`/settings/household/locations/${ids.HOME}`)
   const homeCount = operationResponse(page, 'NotesDeletedWith', 15_000)
-  await page.getByRole('button', { name: 'Delete My Home' }).click()
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Delete My Home' })
+    .click()
   const homeConfirm = page.getByRole('alertdialog')
   await expect(homeConfirm).toContainText('My Home will be removed.')
   await homeCount
   await expect(homeConfirm).not.toContainText(DELETED_TOO)
   await homeConfirm.getByRole('button', { name: 'Cancel' }).click()
 
-  await page.getByRole('button', { name: 'Delete Cabin' }).click()
+  await page.goto(`/settings/household/locations/${ids.CABIN}`)
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Delete Cabin' })
+    .click()
   await expect(page.getByRole('alertdialog')).toContainText(DELETED_TOO)
 })
 

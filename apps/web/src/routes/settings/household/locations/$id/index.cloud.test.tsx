@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createCache } from '@/apollo/cloudCache'
 import {
   BootstrapCartsDocument,
+  DeleteLocationDocument,
   GetHouseholdDocument,
   GetHouseholdLocationsDocument,
   GetLocationsDocument,
@@ -115,6 +116,10 @@ interface Server {
 }
 
 let server: Server
+/** `DeleteLocation` calls (owner review round 4 of #729). */
+let deleteCalls: Record<string, unknown>[] = []
+/** When set, `DeleteLocation` is refused with this code. */
+let deleteFails: string | undefined
 let ops: { name: string; variables: Record<string, unknown> }[]
 
 const myHouseholdRole = () =>
@@ -325,6 +330,18 @@ function dynamicMocks(): NonNullable<MockedProviderProps['mocks']> {
         delete next[userId]
         server.roles[locationId] = next
         return { data: { removeLocationRole: had } }
+      },
+    },
+    {
+      request: { query: DeleteLocationDocument, variables: () => true },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: (variables: Record<string, unknown>) => {
+        deleteCalls.push(variables)
+        if (deleteFails)
+          return {
+            errors: [{ message: 'no', extensions: { code: deleteFails } }],
+          }
+        return { data: { deleteLocation: true } }
       },
     },
     {
@@ -1471,5 +1488,79 @@ describe('location page — title switcher', () => {
     const heading = within(page).getByRole('heading', { level: 1 })
     expect(heading).toHaveTextContent('Location')
     expect(within(heading).queryByRole('button')).toBeNull()
+  })
+})
+
+// Owner review round 4 of #729: Delete moved from the Settings › Locations
+// rows to the location's Info tab. Who may delete is the same: a household
+// owner or manager.
+describe('location page — delete (cloud)', () => {
+  beforeEach(() => {
+    deleteCalls = []
+    deleteFails = undefined
+  })
+
+  it('user sees a message naming the location when a delete fails, and stays on the page', async () => {
+    // Given a server that refuses the delete
+    server.me = 'u-olive'
+    deleteFails = 'FORBIDDEN'
+    const router = renderPage(KITCHEN)
+    const page = await main()
+    await rowOf('vic')
+
+    // When the owner confirms Delete
+    const user = userEvent.setup()
+    await user.click(
+      await within(page).findByRole('button', { name: 'Delete my Kitchen' }),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: /delete/i }))
+
+    // Then the page says so, once, and stays on the location
+    expect(
+      await screen.findByText('Could not delete my Kitchen. Please try again.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Could not delete. Please try again.')).toBeNull()
+    expect(router.state.location.pathname).toBe(
+      `/settings/household/locations/${KITCHEN}`,
+    )
+  })
+
+  it('household owner can delete a location from its Info tab and returns to the Locations list', async () => {
+    // Given Olive, the household owner, on the Kitchen page
+    server.me = 'u-olive'
+    const router = renderPage(KITCHEN)
+    const page = await main()
+    await rowOf('vic')
+
+    // When she presses Delete and confirms
+    const user = userEvent.setup()
+    await user.click(
+      await within(page).findByRole('button', { name: 'Delete my Kitchen' }),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('my Kitchen will be removed.')
+    await user.click(within(dialog).getByRole('button', { name: /delete/i }))
+
+    // Then the delete is sent once and the Locations list shows
+    await waitFor(() => expect(deleteCalls).toEqual([{ id: KITCHEN }]))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(
+        /^\/settings\/household\/locations\/?$/,
+      ),
+    )
+  })
+
+  it('household member sees no Delete on a location page', async () => {
+    // Given Ola, a household member and the organizer of the Kitchen
+    server.me = 'u-ola'
+    renderPage(KITCHEN)
+    const page = await main()
+    await rowOf('vic')
+
+    // Then the page has no Delete: only an owner or manager deletes
+    expect(
+      within(page).queryByRole('button', { name: 'Delete my Kitchen' }),
+    ).toBeNull()
   })
 })
