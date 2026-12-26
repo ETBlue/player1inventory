@@ -889,6 +889,55 @@ export async function requireOwnRowOrUnclaimed(
 }
 
 /**
+ * `requireOwnRowOrUnclaimed` for MANY ids at once. Returns the ids the caller
+ * may write ('own'); every other id is free. Throws `FORBIDDEN` when any id is
+ * held by a row the caller may not write, before anything is written.
+ *
+ * Same three cases and the same order as the one-id form: first the UNSCOPED
+ * "is this id taken" read, then the SCOPED read of the taken ids. For a
+ * catalog model that is a FIXED number of queries (one when every id is free,
+ * two otherwise), not one or two per id. Production pays 150 to 250 ms for
+ * each query (`lib/transactionLimits.ts`), so a 50-row import that read each
+ * id alone spent 10 s on this check.
+ *
+ * `Cart`, `CartItem` and `InventoryLog` are scoped by location and keep the
+ * one-id form, in a loop.
+ */
+export async function requireOwnRowsOrUnclaimed(
+  ctx: Context,
+  model: OwnedModel,
+  ids: readonly string[],
+  targetHouseholdId: string,
+): Promise<Set<string>> {
+  requireAuth(ctx)
+  const distinct = [...new Set(ids)]
+  const own = new Set<string>()
+  if (distinct.length === 0) return own
+
+  if (!isHouseholdScoped(model)) {
+    for (const id of distinct) {
+      if ((await requireOwnRowOrUnclaimed(ctx, model, id, targetHouseholdId)) === 'own') own.add(id)
+    }
+    return own
+  }
+
+  const delegate = catalogDelegate(model)
+  // UNSCOPED on purpose, and only `id` is selected, as in the one-id form.
+  const taken = await delegate.findMany({ where: { id: { in: distinct } }, select: { id: true } })
+  if (taken.length === 0) return own
+
+  // The AUTHORIZATION decision, SCOPED IN SQL.
+  const takenIds = taken.map((row) => row.id)
+  const scoped = await delegate.findMany({
+    where: { id: { in: takenIds }, householdId: targetHouseholdId },
+    select: { id: true },
+  })
+  for (const row of scoped) own.add(row.id)
+  if (takenIds.some((id) => !own.has(id))) throw forbidden()
+  return own
+}
+
+/**
  * The locations of `householdId` where the caller is `participant` or
  * higher: the lowest role that may write.
  */

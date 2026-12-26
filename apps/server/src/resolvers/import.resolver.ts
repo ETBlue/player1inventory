@@ -8,7 +8,7 @@ import {
   requireHouseholdRole,
   requireLocationInHousehold,
   requireLocationRole,
-  requireOwnRowOrUnclaimed,
+  requireOwnRowsOrUnclaimed,
 } from '../lib/authz.js'
 import { isStockActive, type NoteTarget, noteTargetKey, parseCartId, parseNoteTarget } from '@p1i/types'
 import {
@@ -510,8 +510,8 @@ function inCreationOrder<T extends { id: string }>(locations: readonly T[], orde
  *    `prisma.$transaction`, so a throw from inside the loop would leave the
  *    rows written before it ON DISK. Running the check first is what makes
  *    "one forbidden row writes nothing at all" true.
- *  - It reads nothing it does not need: one query for a free id, two for a
- *    taken one.
+ *  - It reads nothing it does not need: for a catalog model one query when
+ *    every id is free, two otherwise, however many rows there are.
  *
  * The returned set is also what replaces the old existence checks. After the
  * guard an id is one of exactly two things — the caller's own row, or free —
@@ -525,14 +525,14 @@ async function requireOwnRowIdsOrUnclaimed(
   rows: readonly { id: string }[],
   targetHouseholdId: string,
 ): Promise<Set<string>> {
-  const own = new Set<string>()
-  const checked = new Set<string>()
-  for (const { id } of rows) {
-    if (checked.has(id)) continue
-    checked.add(id)
-    if ((await requireOwnRowOrUnclaimed(ctx, model, id, targetHouseholdId)) === 'own') own.add(id)
-  }
-  return own
+  // One batch for every distinct id (`requireOwnRowsOrUnclaimed`): a fixed
+  // number of queries for a catalog model, not one or two per id.
+  return requireOwnRowsOrUnclaimed(
+    ctx,
+    model,
+    rows.map((row) => row.id),
+    targetHouseholdId,
+  )
 }
 
 /**
@@ -607,38 +607,32 @@ async function requireOwnItemStockRefs(
   }
   for (const { locationId } of stocks) await requireWritableLocation(locationId)
 
-  const checkedItems = new Set<string>()
-  for (const { itemId } of stocks) {
-    if (checkedItems.has(itemId)) continue
-    checkedItems.add(itemId)
-    const own = await prisma.item.findFirst({
-      where: { id: itemId, householdId },
-      select: { id: true },
-    })
-    // Same wording and code as `requireLocationRole`'s refusal, and for the
-    // same reason: "not yours" must be indistinguishable from "does not
-    // exist", or the mutation becomes a probe for other accounts' item ids.
-    if (!own) {
-      throw new GraphQLError('Forbidden', { extensions: { code: 'FORBIDDEN' } })
-    }
+  // Every distinct item in ONE scoped read, not one read per item
+  // (production pays 150 to 250 ms a query, `lib/transactionLimits.ts`).
+  const itemIds = [...new Set(stocks.map((s) => s.itemId))]
+  const ownItems = await prisma.item.findMany({
+    where: { id: { in: itemIds }, householdId },
+    select: { id: true },
+  })
+  // Same wording and code as `requireLocationRole`'s refusal, and for the
+  // same reason: "not yours" must be indistinguishable from "does not
+  // exist", or the mutation becomes a probe for other accounts' item ids.
+  if (ownItems.length < itemIds.length) {
+    throw new GraphQLError('Forbidden', { extensions: { code: 'FORBIDDEN' } })
   }
 
-  const checkedIds = new Set<string>()
-  for (const { id } of stocks) {
-    if (checkedIds.has(id)) continue
-    checkedIds.add(id)
-    // UNSCOPED on purpose, and only `locationId` is selected. The question is
-    // "is this primary key taken, and if so by a row in whose location" — the
-    // AUTHORIZATION decision is made entirely by `requireLocationRole` and
-    // `requireLocationInHousehold`, the seams this series routes location
-    // checks through. The stored row's location must be in the target too:
-    // `bulkUpsertItemStocks` updates a row in place and keeps its location.
-    const taken = await prisma.itemStock.findUnique({
-      where: { id },
-      select: { locationId: true },
-    })
-    if (taken) await requireWritableLocation(taken.locationId)
-  }
+  // UNSCOPED on purpose, and only `id` and `locationId` are selected. The
+  // question is "is this primary key taken, and if so by a row in whose
+  // location": the AUTHORIZATION decision is made entirely by
+  // `requireLocationRole` and `requireLocationInHousehold`, the seams this
+  // series routes location checks through. The stored row's location must be
+  // in the target too: `bulkUpsertItemStocks` updates a row in place and
+  // keeps its location. One read for every distinct id.
+  const taken = await prisma.itemStock.findMany({
+    where: { id: { in: [...new Set(stocks.map((s) => s.id))] } },
+    select: { id: true, locationId: true },
+  })
+  for (const row of taken) await requireWritableLocation(row.locationId)
 }
 
 /**
@@ -1423,142 +1417,161 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
         nameData: itemNamesForImport(item),
         linkData: itemLinksForWrite({ links: item.links }, { forImport: true }),
       }))
-      return withCatalogEvent(ctx, householdId, async (changed) => {
-        const results: Item[] = []
-        for (const { item, nameData, linkData } of prepared) {
-          // The names and units are taken OUT of `rest`: they are written from
-          // `nameData`, never spread (see *Catalog names in two languages*).
-          const {
-            id, tagIds, vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
-            name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
-            measurementUnit: _mu, measurementUnitNames: _mun, description,
-            links: _links,
-            ...rest
-          } = item
-          // Skip the caller's OWN existing row. The per-row
-          // `findUnique({ where: { id } })` this replaces was UNSCOPED, so a
-          // stranger's row read as "already exists" and the caller's own item
-          // was dropped with no error and no count. After the guard above an id
-          // is one of exactly two things: the caller's own row (here) or free.
-          if (ownIds.has(id)) continue
-          const expirationMode = (rest as { expirationMode?: string }).expirationMode
-          // `...rest` is CONFIGURATION only — cloud locations PR 5 dropped the
-          // five per-location state fields from `ItemInput`, so no spread can
-          // reach a stock column from here.
-          //
-          // `links` is taken OUT of `rest` and written from `linkData`
-          // (lib/links.ts): the list and its mirror column `wikidataUrl`
-          // together. A row with no `links` gets an empty list. An old
-          // backup's `wikidataUrl` is turned into `links` by the web
-          // (lib/linkBackup.ts); `ItemInput` has no `wikidataUrl` since
-          // catalog templates plan PR L3.
-          //
-          // `description` is taken OUT of `rest` and written by
-          // `descriptionForWrite`. `checkLength: false`: a backup may hold an
-          // old item text over 1000 characters (D5), and a refusal would
-          // refuse the whole batch. See *Descriptions in the imports* above.
-          const created = await prisma.item.create({
-            data: {
-              id,
-              ...rest,
-              ...nameData,
-              ...descriptionForWrite({ description, checkLength: false }),
-              links: linkData.links ?? [],
-              ...(linkData.wikidataUrl !== undefined ? { wikidataUrl: linkData.wikidataUrl } : {}),
-              targetUnit: targetUnit as TargetUnit,
-              expirationThreshold: expirationThreshold ?? undefined,
-              // A backup written before this field existed has no
-              // `consumable`. It imports as consumable, and an explicit null
-              // too: the column is NOT NULL.
-              consumable: consumable ?? true,
-              expirationMode: expirationMode
-                ? (expirationMode === 'days from purchase' ? 'days_from_purchase' : expirationMode as ExpirationMode)
-                : 'disabled',
-              createdAt: new Date(createdAt),
-              updatedAt: new Date(updatedAt),
-              householdId,
-            },
-          })
-          changed()
-          // NO STOCK IS WRITTEN HERE, AND THAT IS THE POINT (cloud locations
-          // PR 4b). Until 4b this resolver mirrored the payload's inline stock
-          // into an `ItemStock` in the CALLER'S DEFAULT location, because the
-          // import surface was flat and the cloud pantry reads `ItemStock`. The
-          // client now uploads real `ItemStock` rows through
-          // `bulkCreateItemStocks` / `bulkUpsertItemStocks` (PR 4a), each row
-          // naming its own location, so mirroring here would collapse a
-          // multi-location pantry onto one location and fight the real rows.
-          //
-          // `ItemInput` still carries the five stock columns and they are still
-          // written to `Item` above, for a browser on a stale bundle that reads
-          // them. PR 5 drops those columns.
-          //
-          // DO NOT PUT A MIRROR BACK. If an imported item is invisible in the
-          // cloud pantry, the break is in the client's `itemStocks` upload
-          // (`apps/web/src/lib/importData.ts`, `ENTITY_SPECS`) or in
-          // `bulkCreateItemStocks` — not here.
-          // SCOPED, and a tag the caller does not own is SKIPPED — not refused.
-          // Plan task 8. ("Own" means "in the caller's household" since
-          // households H3a task 3.7: the filter is `householdId`, not `userId`.)
-          //
-          // Why skip rather than throw FORBIDDEN. A reference that does not
-          // resolve is a normal thing in a partial backup: a user exports, then
-          // deletes the tag, then re-imports. This filter already dropped an
-          // unknown `tagId` silently, and a tag the caller may not use has to be
-          // treated the same way — "you may not use this id" and "no row holds
-          // this id" must be indistinguishable, or the mutation becomes a probe
-          // for another account's tag ids. `requireOwnItemStockRefs` throws for
-          // its `itemId` only because `ItemStock` has no other scope to fall
-          // back on; here the row itself is already guarded, so only the EDGE is
-          // dropped and the item still lands.
-          //
-          // Before the `userId`, this read was UNSCOPED, so the caller's own
-          // item could be linked to a STRANGER's tag — a cross-account
-          // `ItemTag` row.
-          if (tagIds?.length) {
-            const existingTags = await prisma.tag.findMany({
-              where: { id: { in: tagIds }, householdId },
-              select: { id: true },
-            })
-            const validTagIds = existingTags.map((t) => t.id)
-            if (validTagIds.length > 0) {
-              await prisma.itemTag.createMany({
-                data: validTagIds.map((tagId) => ({ itemId: id, tagId })),
-                skipDuplicates: true,
+      // ── A FIXED NUMBER OF QUERIES, NOT SIX PER ITEM ──
+      //
+      // Production pays 150 to 250 ms for each query
+      // (`lib/transactionLimits.ts`). This mutation used to make about six
+      // queries PER ITEM (create, two reads and two link writes, the closing
+      // read), so the 50-item batch of an emergency pack took over a minute
+      // and the page gave up. Now, whatever the batch size: the guard above
+      // (one or two reads), one read of the tags, one of the vendors, one
+      // `createMany` each for items, tag links and vendor links, and one
+      // closing read. `import.resolver.test.ts` counts them.
+      //
+      // Not in one transaction, as before (`withCatalogEvent`). Each
+      // `createMany` is one SQL statement, so it writes all of its rows or
+      // none.
+      //
+      // Skip the caller's OWN existing row. The per-row
+      // `findUnique({ where: { id } })` this replaced was UNSCOPED, so a
+      // stranger's row read as "already exists" and the caller's own item
+      // was dropped with no error and no count. After the guard above an id
+      // is one of exactly two things: the caller's own row (here) or free.
+      const fresh = prepared.filter(({ item }) => !ownIds.has(item.id))
+      if (fresh.length === 0) return []
+      // SCOPED, and a tag the caller does not own is SKIPPED, not refused.
+      // Plan task 8. ("Own" means "in the caller's household" since
+      // households H3a task 3.7: the filter is `householdId`, not `userId`.)
+      //
+      // Why skip rather than throw FORBIDDEN (so not `requireCatalogIds`). A
+      // reference that does not resolve is a normal thing in a partial
+      // backup: a user exports, then deletes the tag, then re-imports. This
+      // filter already dropped an unknown `tagId` silently, and a tag the
+      // caller may not use has to be treated the same way: "you may not use
+      // this id" and "no row holds this id" must be indistinguishable, or the
+      // mutation becomes a probe for another account's tag ids.
+      // `requireOwnItemStockRefs` throws for its `itemId` only because
+      // `ItemStock` has no other scope to fall back on; here the row itself is
+      // already guarded, so only the EDGE is dropped and the item still lands.
+      //
+      // Before the `userId`, this read was UNSCOPED, so the caller's own
+      // item could be linked to a STRANGER's tag: a cross-account `ItemTag`
+      // row.
+      const askedTagIds = [...new Set(fresh.flatMap(({ item }) => item.tagIds ?? []))]
+      const validTagIds = new Set(
+        askedTagIds.length === 0
+          ? []
+          : (
+              await prisma.tag.findMany({
+                where: { id: { in: askedTagIds }, householdId },
+                select: { id: true },
               })
-            }
-          }
-          // The same filter for vendors, where there was NO check at all before
-          // plan task 8 — any `vendorId` the payload named was written straight
-          // into `ItemVendor`, a stranger's included. Skip, not refuse, for the
-          // reason spelled out above the tag filter.
-          if (vendorIds?.length) {
-            const existingVendors = await prisma.vendor.findMany({
-              where: { id: { in: vendorIds }, householdId },
-              select: { id: true },
-            })
-            const validVendorIds = existingVendors.map((v) => v.id)
-            if (validVendorIds.length > 0) {
-              await prisma.itemVendor.createMany({
-                data: validVendorIds.map((vendorId) => ({ itemId: id, vendorId })),
-                skipDuplicates: true,
+            ).map((t) => t.id),
+      )
+      // The same filter for vendors, where there was NO check at all before
+      // plan task 8: any `vendorId` the payload named was written straight
+      // into `ItemVendor`, a stranger's included. Skip, not refuse, for the
+      // reason spelled out above the tag filter.
+      const askedVendorIds = [...new Set(fresh.flatMap(({ item }) => item.vendorIds ?? []))]
+      const validVendorIds = new Set(
+        askedVendorIds.length === 0
+          ? []
+          : (
+              await prisma.vendor.findMany({
+                where: { id: { in: askedVendorIds }, householdId },
+                select: { id: true },
               })
-            }
-          }
-          // SCOPED. Defence in depth, not the guard — after the pre-pass no
-          // stranger's row can be in range. It is added for the reason
-          // `bulkCreateLocations` records: an unscoped read makes a miss mean
-          // two different things, and a future edit that drops the guard then
-          // has nothing catching it. `findUniqueOrThrow` takes the same
-          // `WhereUniqueInput` as `findUnique`, which since Prisma 5 may carry
-          // extra non-unique filters, so the `householdId` here is type-legal.
-          const full = await prisma.item.findUniqueOrThrow({
-            where: { id: created.id, householdId },
-            include: { tags: true, vendors: true },
-          })
-          results.push(itemToGraphQL(full))
+            ).map((v) => v.id),
+      )
+      const rows = fresh.map(({ item, nameData, linkData }) => {
+        // The names and units are taken OUT of `rest`: they are written from
+        // `nameData`, never spread (see *Catalog names in two languages*).
+        const {
+          id, tagIds: _tagIds, vendorIds: _vendorIds, createdAt, updatedAt, targetUnit, expirationThreshold, consumable,
+          name: _name, names: _names, packageUnit: _pu, packageUnitNames: _pun,
+          measurementUnit: _mu, measurementUnitNames: _mun, description,
+          links: _links,
+          ...rest
+        } = item
+        const expirationMode = (rest as { expirationMode?: string }).expirationMode
+        // `...rest` is CONFIGURATION only: cloud locations PR 5 dropped the
+        // five per-location state fields from `ItemInput`, so no spread can
+        // reach a stock column from here.
+        //
+        // `links` is taken OUT of `rest` and written from `linkData`
+        // (lib/links.ts): the list and its mirror column `wikidataUrl`
+        // together. A row with no `links` gets an empty list. An old
+        // backup's `wikidataUrl` is turned into `links` by the web
+        // (lib/linkBackup.ts); `ItemInput` has no `wikidataUrl` since
+        // catalog templates plan PR L3.
+        //
+        // `description` is taken OUT of `rest` and written by
+        // `descriptionForWrite`. `checkLength: false`: a backup may hold an
+        // old item text over 1000 characters (D5), and a refusal would
+        // refuse the whole batch. See *Descriptions in the imports* above.
+        return {
+          id,
+          ...rest,
+          ...nameData,
+          ...descriptionForWrite({ description, checkLength: false }),
+          links: linkData.links ?? [],
+          ...(linkData.wikidataUrl !== undefined ? { wikidataUrl: linkData.wikidataUrl } : {}),
+          targetUnit: targetUnit as TargetUnit,
+          expirationThreshold: expirationThreshold ?? undefined,
+          // A backup written before this field existed has no
+          // `consumable`. It imports as consumable, and an explicit null
+          // too: the column is NOT NULL.
+          consumable: consumable ?? true,
+          expirationMode: expirationMode
+            ? (expirationMode === 'days from purchase' ? 'days_from_purchase' : expirationMode as ExpirationMode)
+            : 'disabled',
+          createdAt: new Date(createdAt),
+          updatedAt: new Date(updatedAt),
+          householdId,
         }
-        return results
+      })
+      return withCatalogEvent(ctx, householdId, async (changed) => {
+        // No `skipDuplicates`: after the guard an id here is free, so a
+        // conflict (the same id twice in the payload, or a row made since the
+        // guard) fails the statement and writes no item of it.
+        await prisma.item.createMany({ data: rows as Prisma.ItemCreateManyInput[] })
+        changed()
+        // NO STOCK IS WRITTEN HERE, AND THAT IS THE POINT (cloud locations
+        // PR 4b). Until 4b this resolver mirrored the payload's inline stock
+        // into an `ItemStock` in the CALLER'S DEFAULT location, because the
+        // import surface was flat and the cloud pantry reads `ItemStock`. The
+        // client now uploads real `ItemStock` rows through
+        // `bulkCreateItemStocks` / `bulkUpsertItemStocks` (PR 4a), each row
+        // naming its own location, so mirroring here would collapse a
+        // multi-location pantry onto one location and fight the real rows.
+        //
+        // DO NOT PUT A MIRROR BACK. If an imported item is invisible in the
+        // cloud pantry, the break is in the client's `itemStocks` upload
+        // (`apps/web/src/lib/importData.ts`, `ENTITY_SPECS`) or in
+        // `bulkCreateItemStocks`, not here.
+        const tagLinks = fresh.flatMap(({ item }) =>
+          [...new Set(item.tagIds ?? [])].filter((tagId) => validTagIds.has(tagId)).map((tagId) => ({ itemId: item.id, tagId })),
+        )
+        if (tagLinks.length > 0) await prisma.itemTag.createMany({ data: tagLinks, skipDuplicates: true })
+        const vendorLinks = fresh.flatMap(({ item }) =>
+          [...new Set(item.vendorIds ?? [])].filter((vendorId) => validVendorIds.has(vendorId)).map((vendorId) => ({ itemId: item.id, vendorId })),
+        )
+        if (vendorLinks.length > 0) await prisma.itemVendor.createMany({ data: vendorLinks, skipDuplicates: true })
+        // SCOPED. Defence in depth, not the guard: after the pre-pass no
+        // stranger's row can be in range. It is added for the reason
+        // `bulkCreateLocations` records: an unscoped read makes a miss mean
+        // two different things, and a future edit that drops the guard then
+        // has nothing catching it. One read for the whole batch, put back in
+        // the payload's order.
+        const written = await prisma.item.findMany({
+          where: { id: { in: rows.map((row) => row.id) }, householdId },
+          include: { tags: true, vendors: true },
+        })
+        const byId = new Map(written.map((row) => [row.id, row]))
+        return rows.flatMap((row) => {
+          const full = byId.get(row.id)
+          return full ? [itemToGraphQL(full)] : []
+        })
       })
     },
 
@@ -2751,16 +2764,46 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
       if (itemStocks.length === 0) return []
       await requireOwnItemStockRefs(ctx, itemStocks, householdId)
       const results: ItemStock[] = []
-      const seen = new Set<string>()
       // ── THE LIVE EVENT (households H3c-2 task D.2) ──
       //
       // `STOCK` for the location of every row written, published in
-      // `finally`, the same way as the cart imports: the rows are saved one by
-      // one, not in one transaction, so a batch that throws part-way has
-      // already saved some rows and other tabs must hear about them.
+      // `finally`, the same way as the cart imports. The new rows go in one
+      // `createMany`; a location is added only after it resolved.
       // A row skipped as already there is not written, so it adds no location.
       const touched: ChangedLocation[] = []
       try {
+        // A FIXED number of queries, not three per row (production pays 150
+        // to 250 ms a query, `lib/transactionLimits.ts`): one read of the
+        // payload's ids, one read of its (item, location) pairs, one
+        // `createMany`, one read of the new rows.
+        //
+        // NUL as the separator, not ':'. Neither id generator makes one
+        // (`crypto.randomUUID()` locally, `@default(cuid())` in cloud) but
+        // `ItemInput.id` is stored verbatim, so a hand-edited backup can
+        // supply any text, and a ':' separator would make ("a:b", "c") and
+        // ("a", "b:c") the same key. Task 4 hit the same hazard in cart ids.
+        const pairOf = (row: { itemId: string; locationId: string }) => `${row.itemId}\u0000${row.locationId}`
+        const byId = new Map(
+          (await prisma.itemStock.findMany({ where: { id: { in: itemStocks.map((s) => s.id) } } })).map((row) => [row.id, row]),
+        )
+        // Every stored row of the payload's items at the payload's
+        // locations; the exact pairs are picked below.
+        const byPair = new Map(
+          (
+            await prisma.itemStock.findMany({
+              where: {
+                itemId: { in: [...new Set(itemStocks.map((s) => s.itemId))] },
+                locationId: { in: [...new Set(itemStocks.map((s) => s.locationId))] },
+              },
+            })
+          ).map((row) => [pairOf(row), row]),
+        )
+        // In payload order: a stored row (by id, then by pair) or a new one.
+        // A pair seen before in the payload is skipped, as before.
+        const seen = new Set<string>()
+        type StockRow = NonNullable<ReturnType<typeof byId.get>>
+        const plan: ({ stored: StockRow } | { id: string })[] = []
+        const creates: Prisma.ItemStockCreateManyInput[] = []
         for (const stock of itemStocks) {
           // `lastCheckedAt` is taken OUT of the spread: left in
           // `quantities`, the raw ISO string would reach Prisma.
@@ -2775,46 +2818,45 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             lastCheckedAt,
             ...quantities
           } = stock
-          // NUL as the separator, not ':'. Neither id generator makes one
-          // (`crypto.randomUUID()` locally, `@default(cuid())` in cloud) but
-          // `ItemInput.id` is stored verbatim, so a hand-edited backup can
-          // supply any text — and a ':' separator would make ("a:b", "c") and
-          // ("a", "b:c") the same key. Task 4 hit the same hazard in cart ids.
-          const pair = `${itemId}\u0000${locationId}`
+          const pair = pairOf({ itemId, locationId })
           if (seen.has(pair)) continue
           seen.add(pair)
-          const existingById = await prisma.itemStock.findUnique({ where: { id } })
-          if (existingById) {
-            results.push(itemStockToGraphQL(existingById))
+          const stored = byId.get(id) ?? byPair.get(pair)
+          if (stored) {
+            plan.push({ stored })
             continue
           }
-          const existingByPair = await prisma.itemStock.findFirst({
-            where: { itemId, locationId },
+          plan.push({ id })
+          // The same id twice with two pairs: the first row wins, and the
+          // second answers with it, as when the rows were written one by one.
+          if (creates.some((c) => c.id === id)) continue
+          creates.push({
+            id,
+            itemId,
+            locationId,
+            ...quantities,
+            // Taken out of the spread: an old backup sends no value, and
+            // GraphQL gives `null`, which Prisma refuses on this NOT NULL
+            // column. `isStockActive` gives the old meaning then.
+            isActive: isStockActive({ isActive, targetQuantity: quantities.targetQuantity }),
+            dueDate: dueDate ? new Date(dueDate) : null,
+            // The file's value; an older backup has none, so `null`
+            // ("never checked"). MCP design 2026-12-06, 5.5.
+            lastCheckedAt: lastCheckedAt ? new Date(lastCheckedAt) : null,
+            createdAt: new Date(createdAt),
+            updatedAt: new Date(updatedAt),
           })
-          if (existingByPair) {
-            results.push(itemStockToGraphQL(existingByPair))
-            continue
-          }
-          const row = await prisma.itemStock.create({
-            data: {
-              id,
-              itemId,
-              locationId,
-              ...quantities,
-              // Taken out of the spread: an old backup sends no value, and
-              // GraphQL gives `null`, which Prisma refuses on this NOT NULL
-              // column. `isStockActive` gives the old meaning then.
-              isActive: isStockActive({ isActive, targetQuantity: quantities.targetQuantity }),
-              dueDate: dueDate ? new Date(dueDate) : null,
-              // The file's value; an older backup has none, so `null`
-              // ("never checked"). MCP design 2026-12-06, 5.5.
-              lastCheckedAt: lastCheckedAt ? new Date(lastCheckedAt) : null,
-              createdAt: new Date(createdAt),
-              updatedAt: new Date(updatedAt),
-            },
-          })
-          results.push(itemStockToGraphQL(row))
-          touched.push({ locationId: row.locationId })
+        }
+        const created = new Map<string, StockRow>()
+        if (creates.length > 0) {
+          await prisma.itemStock.createMany({ data: creates })
+          const rows = await prisma.itemStock.findMany({ where: { id: { in: creates.map((c) => c.id as string) } } })
+          for (const row of rows) created.set(row.id, row)
+          for (const row of rows) touched.push({ locationId: row.locationId })
+        }
+        for (const entry of plan) {
+          const row = 'stored' in entry ? entry.stored : created.get(entry.id)
+          if (row) results.push(itemStockToGraphQL(row))
         }
       } finally {
         await publishChange(ctx, ['STOCK'], touched)

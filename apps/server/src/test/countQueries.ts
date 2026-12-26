@@ -61,3 +61,17 @@ export function countingTransaction(
     )
   }
 }
+
+/**
+ * A client whose model methods log `model.method`, for code that runs
+ * OUTSIDE a transaction (the bulk imports). Every call is one round trip.
+ * Wrap the whole mocked `prisma` in the `vi.mock` factory:
+ *
+ * ```ts
+ * const log = queryLog()
+ * return { prisma: countingClient(client, log) }
+ * ```
+ */
+export function countingClient<T extends Record<string, unknown>>(client: T, log: QueryLog): T {
+  return counted(client, log) as T
+}

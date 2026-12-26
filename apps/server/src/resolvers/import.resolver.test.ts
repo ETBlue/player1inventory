@@ -25,8 +25,10 @@ vi.mock('../lib/prisma.js', () => ({
     item: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
+      findMany: vi.fn(),
       findUniqueOrThrow: vi.fn(),
       create: vi.fn(),
+      createMany: vi.fn(),
       upsert: vi.fn(),
       deleteMany: vi.fn(),
     },
@@ -65,6 +67,7 @@ vi.mock('../lib/prisma.js', () => ({
     recipe: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
+      findMany: vi.fn(),
       findUniqueOrThrow: vi.fn(),
       create: vi.fn(),
       upsert: vi.fn(),
@@ -131,8 +134,10 @@ const p = prisma as unknown as {
   item: {
     findUnique: ReturnType<typeof vi.fn>
     findFirst: ReturnType<typeof vi.fn>
+    findMany: ReturnType<typeof vi.fn>
     findUniqueOrThrow: ReturnType<typeof vi.fn>
     create: ReturnType<typeof vi.fn>
+    createMany: ReturnType<typeof vi.fn>
     upsert: ReturnType<typeof vi.fn>
     deleteMany: ReturnType<typeof vi.fn>
   }
@@ -293,7 +298,26 @@ beforeEach(() => {
     delegate.findUnique.mockResolvedValue(null)
     delegate.findFirst.mockResolvedValue(null)
   }
+  // The batch guard (`requireOwnRowsOrUnclaimed`) reads items and recipes
+  // with one `findMany`: no id is taken.
+  p.item.findMany.mockResolvedValue([])
+  ;(p as unknown as { recipe: { findMany: ReturnType<typeof vi.fn> } }).recipe.findMany.mockResolvedValue([])
 })
+
+/**
+ * Arm `bulkCreateItems`' item reads and writes. `item.findMany` answers the
+ * guard (which of the asked ids are taken: `existingIds`, all the caller's
+ * own) and the closing read (the one with `include`: `written`).
+ * `item.createMany` counts its rows.
+ */
+function armItemWrites(written: unknown[], existingIds: string[] = []) {
+  p.item.findMany.mockImplementation(async (args: { where: { id: { in: string[] } }; include?: unknown }) =>
+    args.include
+      ? written
+      : args.where.id.in.filter((id) => existingIds.includes(id)).map((id) => ({ id })),
+  )
+  p.item.createMany.mockImplementation(async (args: { data: unknown[] }) => ({ count: args.data.length }))
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -368,12 +392,10 @@ const BACKUP_WIKIDATA_URL = 'https://www.wikidata.org/wiki/Q8495'
 describe('bulkCreateItems', () => {
   it('user can bulk-create items with original IDs', async () => {
     // Given no existing item
-    p.item.findUnique.mockResolvedValue(null)
     const prismaItem = makePrismaItem('item_abc123', 'Milk')
-    p.item.create.mockResolvedValue(prismaItem)
+    armItemWrites([prismaItem])
     p.itemTag.createMany.mockResolvedValue({ count: 0 })
     p.itemVendor.createMany.mockResolvedValue({ count: 0 })
-    p.item.findUniqueOrThrow.mockResolvedValue(prismaItem)
 
     // When calling bulkCreateItems
     const response = await server.executeOperation(
@@ -399,28 +421,19 @@ describe('bulkCreateItems', () => {
     // Given item_existing already exists AND IS THE CALLER'S OWN, and
     // item_new exists nowhere.
     //
-    // Keyed on the id, not a `mockResolvedValueOnce` queue. The queue this
-    // replaces broke when the ownership guard landed (issue #327 task 5):
-    // `requireOwnRowOrUnclaimed` calls `item.findUnique` FIRST, so the guard
-    // ate the queued `{ id: 'item_existing' }`, read `findFirst` as `null`,
-    // and failed the whole mutation with `Forbidden`. The resolver's own skip
-    // then received the queued `null`.
-    //
-    // `findFirst` answers the same way because the guard reads it second to
-    // decide ownership. Returning the row there is what says "this existing
-    // row is the caller's", which is the case this test has always been
-    // about. A guard that read `findFirst` as `null` would mean "somebody
-    // else holds that id", and the correct answer to that is `FORBIDDEN`, not
-    // a skip — `import-ownership-item.resolver.test.ts` covers it.
-    const existingOnly = async (args: { where: { id: string } }) =>
-      args.where.id === 'item_existing' ? { id: 'item_existing' } : null
-    p.item.findUnique.mockImplementation(existingOnly)
-    p.item.findFirst.mockImplementation(existingOnly)
+    // Keyed on the id, not a queue: the batch guard
+    // (`requireOwnRowsOrUnclaimed`) reads `item.findMany` twice, unscoped
+    // ("which ids are taken") and then scoped ("which of those are the
+    // caller's"). `armItemWrites` answers `item_existing` to both, which is
+    // what says "this existing row is the caller's", the case this test has
+    // always been about. A guard whose scoped read missed it would mean
+    // "somebody else holds that id", and the correct answer to that is
+    // `FORBIDDEN`, not a skip: `import-ownership-item.resolver.test.ts`
+    // covers it.
     const prismaItem = makePrismaItem('item_new', 'New Item')
-    p.item.create.mockResolvedValue(prismaItem)
+    armItemWrites([prismaItem], ['item_existing'])
     p.itemTag.createMany.mockResolvedValue({ count: 0 })
     p.itemVendor.createMany.mockResolvedValue({ count: 0 })
-    p.item.findUniqueOrThrow.mockResolvedValue(prismaItem)
 
     // When bulk-creating with one conflicting and one new ID
     const response = await server.executeOperation(
@@ -444,16 +457,16 @@ describe('bulkCreateItems', () => {
       expect(items).toHaveLength(1)
       expect(items[0].id).toBe('item_new')
     }
+    // And only the new row is written
+    expect(p.item.createMany.mock.calls[0][0].data.map((row: { id: string }) => row.id)).toEqual(['item_new'])
   })
 
   it("writes imported items into the caller's household, with no userId", async () => {
     // Given a new item
-    p.item.findUnique.mockResolvedValue(null)
     const prismaItem = makePrismaItem('item_xyz', 'Eggs')
-    p.item.create.mockResolvedValue(prismaItem)
+    armItemWrites([prismaItem])
     p.itemTag.createMany.mockResolvedValue({ count: 0 })
     p.itemVendor.createMany.mockResolvedValue({ count: 0 })
-    p.item.findUniqueOrThrow.mockResolvedValue(prismaItem)
 
     // When a different user imports
     const response = await server.executeOperation(
@@ -471,10 +484,10 @@ describe('bulkCreateItems', () => {
     }
     // And the row is written into the caller's household. `Item` has no
     // `userId` column since households H3a task 3.14, so the write names none.
-    expect(p.item.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ householdId: 'hh_test' }),
+    expect(p.item.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ householdId: 'hh_test' })],
     })
-    expect(Object.keys(p.item.create.mock.calls[0][0].data)).not.toContain('userId')
+    expect(Object.keys(p.item.createMany.mock.calls[0][0].data[0])).not.toContain('userId')
   })
 
   // ── NO STOCK COMES FROM THE ITEM IMPORT (cloud locations PR 4b) ───────────
@@ -504,11 +517,9 @@ describe('bulkCreateItems', () => {
     // fields — so there is nothing left for a mirror to read. Until PR 5 this
     // test handed the resolver real quantities to prove it ignored them.
     const prismaItem = makePrismaItem('item_abc123', 'Milk')
-    p.item.findUnique.mockResolvedValue(null)
-    p.item.create.mockResolvedValue(prismaItem)
+    armItemWrites([prismaItem])
     p.itemTag.createMany.mockResolvedValue({ count: 0 })
     p.itemVendor.createMany.mockResolvedValue({ count: 0 })
-    p.item.findUniqueOrThrow.mockResolvedValue(prismaItem)
 
     // When it is imported
     const response = await server.executeOperation(
@@ -528,7 +539,7 @@ describe('bulkCreateItems', () => {
     if (response.body.kind === 'single') {
       expect(response.body.singleResult.errors).toBeUndefined()
     }
-    expect(p.item.create).toHaveBeenCalledTimes(1)
+    expect(p.item.createMany).toHaveBeenCalledTimes(1)
     expect(p.itemStock.upsert).not.toHaveBeenCalled()
     // And the caller's default location is not even looked up. A second,
     // independent guard: `mirrorStockToDefaultLocation` resolved it through
@@ -649,7 +660,7 @@ describe('bulkUpsertItems', () => {
 // `descriptionForWrite` and the links with their `wikidataUrl` mirror column
 // through `itemLinksForWrite`, so these tests assert on the PAYLOAD Prisma
 // was handed — a read-back assertion alone would pass against a resolver that
-// dropped them, because `p.item.create` is a recorder whose resolved row the
+// dropped them, because `p.item.createMany` is a recorder and the read-back row the
 // test supplies.
 //
 // Each resolver needs its own test. They are separate function bodies with
@@ -658,18 +669,17 @@ describe('bulkUpsertItems', () => {
 
 describe('bulkCreateItems — description and the Wikidata link', () => {
   it('user can restore a backup whose item carries a description and a Wikidata URL', async () => {
-    // Given no existing item, and a `create` that echoes what it is handed
-    // instead of inventing a row
-    p.item.findUnique.mockResolvedValue(null)
-    p.item.create.mockImplementation(async (args: { data: Record<string, unknown> }) => args.data)
+    // Given no existing item
     p.itemTag.createMany.mockResolvedValue({ count: 0 })
     p.itemVendor.createMany.mockResolvedValue({ count: 0 })
-    p.item.findUniqueOrThrow.mockImplementation(async () => ({
-      ...makePrismaItem('item_note_1', 'Milk'),
-      description: BACKUP_DESCRIPTION,
-      links: [{ url: BACKUP_WIKIDATA_URL }],
-      wikidataUrl: BACKUP_WIKIDATA_URL,
-    }))
+    armItemWrites([
+      {
+        ...makePrismaItem('item_note_1', 'Milk'),
+        description: BACKUP_DESCRIPTION,
+        links: [{ url: BACKUP_WIKIDATA_URL }],
+        wikidataUrl: BACKUP_WIKIDATA_URL,
+      },
+    ])
 
     // When the backup is restored
     const response = await server.executeOperation(
@@ -700,7 +710,7 @@ describe('bulkCreateItems — description and the Wikidata link', () => {
       expect(items[0].description).toBe(BACKUP_DESCRIPTION)
       expect(items[0].links).toEqual([{ url: BACKUP_WIKIDATA_URL }])
     }
-    const data = p.item.create.mock.calls[0][0].data
+    const data = p.item.createMany.mock.calls[0][0].data[0]
     expect(data.description).toBe(BACKUP_DESCRIPTION)
     // Notes PR 8: the old `note` column is gone, so nothing writes it.
     expect(Object.keys(data)).not.toContain('note')
@@ -710,12 +720,10 @@ describe('bulkCreateItems — description and the Wikidata link', () => {
 
   it('bulkCreateItems writes no empty string when the backup has no description', async () => {
     // Given a backup item with neither field
-    p.item.findUnique.mockResolvedValue(null)
     const prismaItem = makePrismaItem('item_note_2', 'Flour')
-    p.item.create.mockResolvedValue(prismaItem)
+    armItemWrites([prismaItem])
     p.itemTag.createMany.mockResolvedValue({ count: 0 })
     p.itemVendor.createMany.mockResolvedValue({ count: 0 })
-    p.item.findUniqueOrThrow.mockResolvedValue(prismaItem)
 
     // When it is restored
     const response = await server.executeOperation(
@@ -728,7 +736,7 @@ describe('bulkCreateItems — description and the Wikidata link', () => {
     if (response.body.kind === 'single') {
       expect(response.body.singleResult.errors).toBeUndefined()
     }
-    const data = p.item.create.mock.calls[0][0].data
+    const data = p.item.createMany.mock.calls[0][0].data[0]
     expect(data.description).toBeUndefined()
     expect(data.wikidataUrl).toBeUndefined()
   })
