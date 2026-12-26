@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createCache } from '@/apollo/cloudCache'
 import {
   CreateHouseholdDocument,
+  GetHouseholdDocument,
   MyHouseholdsDocument,
   type MyHouseholdsQuery,
   SetActiveHouseholdDocument,
+  useGetHouseholdQuery,
 } from '@/generated/graphql'
 import {
   useCreateAnotherHousehold,
@@ -142,6 +144,62 @@ describe('useMyHouseholds', () => {
       ['Chen flat', 'member', false],
     ])
     expect(result.current.isError).toBe(false)
+  })
+
+  it('user with a brand-new account sees their first household without a reload', async () => {
+    // Given a brand-new account: the first `myHouseholds` answer comes before
+    // the server has made the household (`[]`), and `GetHousehold`, the
+    // request that makes it (`ensureHousehold`), answers after it
+    const newAccount = ({ children }: { children: ReactNode }) => (
+      <MockedProvider
+        cache={createCache()}
+        mocks={[
+          {
+            request: { query: MyHouseholdsDocument },
+            result: { data: { myHouseholds: [] } },
+          },
+          {
+            request: { query: GetHouseholdDocument },
+            delay: 30,
+            result: {
+              data: {
+                household: {
+                  __typename: 'Household',
+                  id: 'hh-lin',
+                  name: 'The Lin home',
+                  description: null,
+                  role: 'owner',
+                  hasOwner: true,
+                  pendingTransfer: null,
+                },
+              },
+            },
+          },
+          {
+            request: { query: MyHouseholdsDocument },
+            result: { data: { myHouseholds: LIST.myHouseholds.slice(0, 1) } },
+          },
+        ]}
+      >
+        {children}
+      </MockedProvider>
+    )
+
+    // When the page reads the list, while the root reads `GetHousehold`
+    // (`HouseholdChangeGuard`, the same query and policy)
+    const { result } = renderHook(
+      () => {
+        useGetHouseholdQuery({ fetchPolicy: 'cache-and-network' })
+        return useMyHouseholds()
+      },
+      { wrapper: newAccount },
+    )
+
+    // Then the empty first answer is replaced by the new household
+    await waitFor(() => expect(result.current.data).toEqual([]))
+    await waitFor(() =>
+      expect(result.current.data?.map((h) => h.name)).toEqual(['The Lin home']),
+    )
   })
 
   it('sends no request in local mode', () => {
