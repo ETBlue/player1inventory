@@ -1,8 +1,9 @@
 # Interchangeable groups: design
 
-Status: **draft, waiting for owner answers** (written 2026-12-26). The open questions are in
-section 11 (Q1 to Q14). Every place that depends on an answer names the question and uses
-the recommended option, so the doc reads as one design. A later revision records the answers.
+Status: **in review** (written 2026-12-26). The owner answered Q1 to Q14 on 2026-12-26
+(section 11). One new question, Q15, came from the answer to Q8.
+
+Brainstorming log: [`2026-12-26-brainstorming-interchangeable-groups.md`](2026-12-26-brainstorming-interchangeable-groups.md).
 
 Owner request (2026-12-26): "some items are interchangable, like 大白菜 / 高麗菜 / 各種葉菜.
 is it possible to track stock status of the interchangable groups?"
@@ -36,12 +37,13 @@ A group answers one question: **"Do we have enough leafy vegetables at this loca
 
 | Word | Meaning |
 |---|---|
-| group | an interchangeable group (TW name: Q1). Example: 葉菜 (Leafy greens) |
+| group | an interchangeable group. UI name: **可互替群組** (TW), **Interchangeable group** (EN) (Q1). Example: 葉菜 (Leafy greens) |
 | member | an item in a group. Example: 大白菜, 高麗菜, 菠菜 |
 | group unit | the unit the group counts in. Example: 份 (portion) (Q3) |
 | counts as | how many group units ONE unit of a member is worth. Example: 1 顆 大白菜 counts as 4 份 |
 | group amount | the sum, over the members at one location, of (member amount × counts as) |
 | group target, group refill level | the group's own target and refill level at one location, like an item's |
+| recipe group line | a recipe line that names a group, not an item: "葉菜, 1 份" (Q8) |
 
 ### 1.1 User stories
 
@@ -51,7 +53,8 @@ A group answers one question: **"Do we have enough leafy vegetables at this loca
 | household member | the shopping list to say "葉菜 is low" and let me pick what to buy at the shop | buy the vegetable that is cheap or fresh today |
 | household manager | to put 大白菜, 高麗菜 and 菠菜 in the group 葉菜 and say how much each one counts | count a head of cabbage and a bunch of spinach fairly |
 | household manager | to set the group target per location, like an item target | want 8 portions at House and none in the go bag |
-| location participant | to cook a recipe that says 高麗菜 with 大白菜 instead | follow the recipe with what is in the fridge |
+| household manager | a recipe line that asks for "葉菜, 1 份" | write a recipe once and cook it with any leafy vegetable |
+| location participant | the cooking page to pick the member to use, and let me change it | cook with what is in the fridge, and use the oldest first |
 | AI agent (MCP) | to read group needs in `get_shopping_needs` | suggest "buy any leafy vegetable", not "buy 菠菜" |
 | app coder (also an AI agent) | the group status to come from one shared function | show the same status on every page and on the server |
 
@@ -115,6 +118,7 @@ model ItemGroupMember {
   // > 0. A package-tracked 大白菜: 4 (1 顆 = 4 份). A gram-tracked 菠菜: 0.004 (250 g = 1 份).
   countsAs  Float
   order     Int     @default(0)   // the person's order in the group page
+  updatedAt DateTime @updatedAt     // the race guard of section 3.6
 
   group ItemGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   item  Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
@@ -140,6 +144,22 @@ model ItemGroupStock {
 }
 ```
 
+```prisma
+// A recipe line that names a group (Q8). A separate table, so `RecipeItem`, its primary key
+// and every old recipe writer stay as they are.
+model RecipeGroupLine {
+  recipeId      String
+  groupId       String
+  defaultAmount Float    // in group units, per serving, like RecipeItem.defaultAmount
+  order         Int      @default(0)
+
+  recipe Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  group  ItemGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([recipeId, groupId])
+}
+```
+
 - **The group has no quantity of its own.** The group amount is always computed from the
   members' `ItemStock` rows. So checkout, cooking, the quick edit dialog and imports keep
   writing only `ItemStock`, and nothing can drift.
@@ -149,7 +169,9 @@ model ItemGroupStock {
 - Why a member table, not `Item.groupId`: every item writer (create, update, bulk, import,
   templates) stays as it is. With `@@unique([itemId])` the "one group" rule (Q4) is in the
   schema. If the owner picks "many groups", the plan drops that one line.
-- The three models are new household data, so they go into the three places in the root rule:
+- `Recipe` gains a GraphQL field `groupLines`. An old web bundle's `updateRecipe` sends only
+  `items`, so it never touches the group lines.
+- The three group models are new household data, so they go into the three places in the root rule:
   `emptyHouseholdWhere` (`lib/invite.ts`), `deleteHouseholdData`, and the `/e2e/cleanup` SQL.
   `ItemGroup` goes into `requireOwnRowOrUnclaimed` (it is importable).
 - Names: the writers build `names` and `name` with `namesForWrite`, the unit with
@@ -167,10 +189,13 @@ Check `apps/web/src/db/` before you write it.
 | `itemGroupMembers` | `[groupId+itemId]`, `groupId`, `&itemId` | `&itemId` is the "one group" rule (Q4) |
 | `itemGroupStocks` | `id`, `&[groupId+locationId]`, `locationId` | same fields as the cloud model |
 
+- A local `Recipe` row gains an optional `groupLines: { groupId, defaultAmount }[]` beside
+  `items` (local recipes keep their lines inside the row). A missing value means none.
 - A fresh database never runs upgrade functions; there is nothing to seed, so `on('populate')`
   needs no change.
 - Cascades in `db/operations.ts`: deleting an item deletes its member row; deleting a group
-  deletes its members and stock rows; deleting a location deletes its group stock rows.
+  deletes its members, its stock rows and its recipe group lines; deleting a location deletes
+  its group stock rows.
   `apps/web/src/db/CLAUDE.md` gets one line for these cascades.
 - Local mode has no role checks (root rule).
 
@@ -224,7 +249,7 @@ groupStatus(L)  = getStockStatus(groupAmount(L), groupRefill(L))   // only when 
 
 ### 3.2 Members and their own targets (Q2)
 
-Recommended: **members keep their own target and refill fields, and both statuses are real.**
+Owner answer (Q2 A): **members keep their own target and refill fields, and both statuses are real.**
 There is no hidden switch that turns a member's target off.
 
 - When a person adds an item to a group, the dialog offers: "Move the targets to the group".
@@ -239,7 +264,7 @@ There is no hidden switch that turns a member's target off.
 
 ### 3.3 An item in two groups (Q4)
 
-Recommended: **at most one group per item.** 高麗菜 in 葉菜 and in 十字花科 would count twice
+Owner answer (Q4 A): **at most one group per item.** 高麗菜 in 葉菜 and in 十字花科 would count twice
 in the shopping list and need two "counts as" numbers. Allowing many later only drops the
 unique index; nothing else in the model changes.
 
@@ -247,7 +272,7 @@ unique index; nothing else in the model changes.
 
 | Action | Result |
 |---|---|
-| delete a group | members stay as items with their own targets. The group's targets at every location are lost; the confirm says so and names the locations with a target |
+| delete a group | members stay as items with their own targets. The group's targets at every location are lost, and its recipe group lines go too. The confirm says so and names the locations with a target and the recipes |
 | remove a member from the group | the item stays. If its own target is 0, the dialog offers to give it back its share of the group target |
 | delete a member item | its member row goes by cascade; the group amount drops |
 | delete a location | its group stock rows go by cascade |
@@ -259,13 +284,44 @@ unique index; nothing else in the model changes.
 - The Inventory log stays per item. The group has no log.
 - Search, sort and filters still work on items. The group line follows its members (4.2).
 
+### 3.6 Two people editing (Q12)
+
+The owner asked for "the same race guard as other entities". Today the app has two real
+guards (issue #676 lists 13 places: 2 guarded, 1 partly, 10 "last save wins"):
+
+| Place | Guard | Reason code |
+|---|---|---|
+| notes (`setLocationNote`) | the save sends `baseUpdatedAt`, the `updatedAt` the screen showed. The server writes only when the stored row still has it | `NOTE_CHANGED` |
+| checkout | the server compares the cart rows with what the screen showed | `CART_CHANGED` |
+
+**Groups copy the notes guard** (design guide *Patterns › Editing together*, rule 3, and its
+step 3 "send the revision the form started from"):
+
+- Every save of a group row (`updateItemGroup`), a member row (`updateItemGroupMember`,
+  "counts as") and a group stock row (`setItemGroupStock`) sends `baseUpdatedAt`.
+- The server writes with a conditional update (`updateMany` where `id` and `updatedAt` match,
+  inside the transaction, through `tx`). When no row matches, it refuses with
+  `BAD_USER_INPUT`, reason **`ITEM_GROUP_CHANGED`**, and writes nothing. Never an `upsert`.
+- The page keeps the person's draft, shows the new value and the line "Someone changed this
+  group. Check it and save again." at the fields that changed, as the notes panel does.
+- A save sends only the fields the person changed (rule 4).
+- **The member list merges per entry** (rule 5): adding and removing a member are their own
+  writes, so two people adding different members both keep theirs. Adding an item that is
+  already in this group writes nothing; an item that is in another group is refused with
+  `ITEM_IN_OTHER_GROUP`.
+- **Recipe group lines** follow today's Recipe › Items tab: the save sends the latest saved
+  list plus the person's own changes (rule 5). The recipe itself has no `baseUpdatedAt` guard
+  yet (issue #676); this design does not add one to recipes.
+- Local mode runs the same `updatedAt` check in its Dexie transaction, so the hooks behave the
+  same in both modes (two open tabs can race locally too).
+
 ---
 
 ## 4. What people see
 
-TW words below are proposals. The owner picks the name in Q1.
+The name is 可互替群組 (TW) and Interchangeable group (EN) (Q1). Other TW words are proposals.
 
-### 4.1 Settings › Household › Groups (可互換群組)
+### 4.1 Settings › Household › Interchangeable groups (可互替群組)
 
 - A new settings list page beside Tags, Vendors and Recipes, with the same layout (list, Add,
   entity switcher in the title).
@@ -283,7 +339,7 @@ TW words below are proposals. The owner picks the name in Q1.
 
 ### 4.2 Pantry
 
-Recommended (Q5): **in the Pantry list, a group line folds its members.**
+Owner answer (Q5 A): **in the Pantry list, a group line folds its members.**
 
 ```
 葉菜 (Leafy greens)          3 / 8 份   [bar, refill marker at 4]
@@ -317,35 +373,58 @@ Recommended (Q5): **in the Pantry list, a group line folds its members.**
 
 ### 4.4 Shopping list and carts
 
-Recommended (Q6): **a group line in the Shopping list; the person picks members at the shop.**
+Owner answer (Q6 A): **a group line in the Shopping list; the person picks members at the shop.**
 
 - The Shopping cart page of a vendor shows a group line when the group needs a refill and at
   least one member carries that vendor (or, on the "No vendor" cart, a member has no vendor).
 - The group line lists the members this vendor sells, each with a checkbox, as items are
-  today. Ticking 大白菜 adds 大白菜 to the cart. The suggested amount fills the group to its
-  target with that one member, rounded UP to a whole package: missing 5 份 ÷ 4 份 per 顆 =
-  1.25, so 2 顆 (Q7).
+  today. Ticking 大白菜 adds **1 package** of 大白菜 to the cart: 1 顆 (Q7 C). The person
+  changes the amount in the cart as today. Ticking 高麗菜 too adds 1 顆 of 高麗菜.
 - When a cart already holds a member, the group line counts it: "葉菜 3 / 8 份, 4 份 in the
-  cart". The group line stays until the cart covers the gap.
+  cart" (3 + 4 = 7, still below the target 8). The group line stays on the list; its colour
+  follows the group status after the cart is counted.
 - Checkout is unchanged: it adds stock to the item bought. The group amount follows.
 - The Shopping root list counts a group line as one line in the vendor's count.
 - Sort "Stock, ascending" places the group line by the group status.
 
-### 4.5 Cooking
+### 4.5 Recipes and cooking (Q8 B)
 
-Recommended (Q8): **first version: swap at cooking time; a recipe still names items.**
+Owner answer: **a recipe line may name a group.** A recipe for 炒青菜 can ask for "葉菜, 1 份
+per serving" instead of one vegetable. Item lines stay as they are, and a recipe may have both.
 
-- A recipe line for 高麗菜 shows "Use another 葉菜" (a small menu) when 高麗菜 is in a group.
-  The menu lists the other members stocked at the location, with their amounts.
-- Picking 大白菜 converts the amount through the group: 0.25 顆 高麗菜 = 1 份 = 0.25 顆
-  大白菜, rounded UP to 大白菜's consume step (0.5). The line then reads "大白菜 0.5 顆
-  (for 高麗菜)".
-- The swap lasts for this cooking session only. The recipe does not change.
-- Probably no server change: `ConsumeRecipesInput.items` already lists item ids. The plan
-  checks that the server accepts an item that is not a line of the recipe, and that the log
-  `logParams` still names the recipe.
-- A later version may let a recipe line name a group ("any 葉菜, 1 份"); that needs a change
-  to `RecipeItem` (Q8, option B).
+**Editing a recipe** (Settings › Recipes › Items tab, and the Pantry recipe view search):
+
+- The search lists groups as well as items. A group row shows its name and unit ("葉菜 · 份").
+- A group line has an amount in group units, with the same ± step as items. The step is 1
+  group unit (a group has no consume step of its own).
+- A group line and an item line of one of its members may both be in a recipe ("高麗菜 1 顆"
+  AND "葉菜 1 份"): it means "a cabbage, plus any leafy vegetable".
+- Only a manager edits recipes (catalog write), as today.
+
+**Cooking** (the Cooking page, at the active location):
+
+- A group line shows the group amount at the location ("葉菜 · 6 份 at House") and the member
+  it will use: "use 大白菜 0.5 顆". A small menu changes the member; it lists the members
+  stocked at the location, with their amounts.
+- **The member the app picks first:** (1) a member whose stock expires first (`dueDate`);
+  (2) then the member with the largest group amount at the location; (3) then the name. A
+  member with 0 at the location is never picked first.
+- **Units:** the group amount needed (servings × amount) is divided by the member's "counts
+  as" and rounded UP to the member's consume step (`consumeAmount`; 1 when it is not set).
+  Example: 1 份 ÷ 4 份 per 顆 = 0.25 顆; 大白菜's step is 0.5, so 0.5 顆.
+- **Not enough of the chosen member:** see Q15 (recommended: take the rest from the next
+  member in the same order, and show both: "大白菜 0.5 顆 + 高麗菜 0.25 顆").
+- The line is "available" when any member is stocked at the location; otherwise it is dimmed
+  like an unavailable item (design guide *tokens/colors.mdx*, *Dimmed cards*).
+- The recipe card counts ("A / T at {location}", empty, low stock) count a group line by the
+  group status.
+- The choice lasts for this cooking session. The recipe does not change.
+- **No server change for consuming:** `ConsumeRecipesInput.items` already takes item ids with
+  a `delta`, and the server does not check that an item is a line of the recipe
+  (`recipe.resolver.ts`). The web sends the chosen members. The log keeps
+  `logKey: 'cooking'` and `logParams.recipes`.
+- **Local mode:** the same picker; `useConsumeRecipes` gets the chosen members.
+- The Pantry recipe group view and the recipe page show a group line as a group line (4.2).
 
 ### 4.6 Item card badges and filters
 
@@ -368,7 +447,7 @@ only when the role is known.
 ### 4.8 Design guide updates (made by the web PRs)
 
 - A new page *Patterns › Interchangeable groups*: the group line, the fold, the badge, the
-  shopping group line and the cooking swap, with the TW words.
+  shopping group line and the recipe group line and the cooking picker, with the TW words.
 - *Voice & Tone › Copy Guidelines*: the group texts name the location ("葉菜 at House is
   low"), never "here".
 - Colours come from the existing stock status tokens only (root rule).
@@ -382,11 +461,13 @@ only when the role is known.
 | read groups, members, group stock | `requireCatalogRole(ctx, 'member')`; group stock reads use `locationIdsWithRole` |
 | create, update, delete a group; add, remove and change members | `requireCatalogRole(ctx, 'manager')`; every item id attached goes through `requireCatalogIds` (a new id kind `itemGroup` too) |
 | set a group target, refill level, "Active at" | `requireLocationRole(ctx, locationId, 'participant')`, the same as an item target (`itemStock.resolver.ts`) |
+| add, change, remove a recipe group line | `requireCatalogRole(ctx, 'manager')`, as recipe edits today; every group id through `requireCatalogIds` |
 | a sub-location | its role is the role on its top location (already in `requireLocationRole`) |
 | import | starts with `requireCatalogRole(ctx, 'manager')`; `ItemGroup` in `requireOwnRowOrUnclaimed` |
 
 - Input refusals are `BAD_USER_INPUT` with `extensions.reason`: `ITEM_IN_OTHER_GROUP` (Q4),
-  `NOT_CONSUMABLE` (Q9, the reason that already exists), `COUNTS_AS_NOT_POSITIVE`.
+  `NOT_CONSUMABLE` (Q9, the reason that already exists), `COUNTS_AS_NOT_POSITIVE`,
+  `ITEM_GROUP_CHANGED` (the race guard, 3.6).
 - No role or owner write, so no `lockHouseholdOrForbid`. Adding members runs in one
   transaction that reads the member rows through `tx`.
 - No activity log rows: catalog writes are not in the activity log today (only imports, with
@@ -408,10 +489,8 @@ only when the role is known.
 - `QUERIES_BY_KIND` (kept by hand): the new `ItemGroups` query under `CATALOG`; the
   `ItemGroupStocks` query under `STOCK`, `CATALOG` and `LOCATION`; a row each in the comment
   table.
-- Editing together: the group page follows *Patterns › Editing together*. Each member change
-  is its own write (add, remove, change "counts as"), so two people adding different members
-  do not overwrite each other (Q12). Names and the description stay "last save wins" like
-  every other catalog row (issue #676).
+- Recipe group line changes ride on `updateRecipe`, which already publishes `CATALOG`.
+- Editing together: the `baseUpdatedAt` guard and per-entry member writes of section 3.6.
 
 ### 6.2 MCP
 
@@ -442,6 +521,8 @@ only when the role is known.
 
 - Export adds three arrays: `itemGroups`, `itemGroupMembers`, `itemGroupStocks`. The file
   `version` stays 1, as for every earlier addition.
+- Each recipe carries `groupLines` (`groupId`, `defaultAmount`). A line whose group is not in
+  the file and not in the household is skipped with a count.
 - Import of an old file: no groups, as today.
 - Import of a new file: groups first, then members (the item must be in the file or already
   in the household), then group stocks (the location must exist). A member row whose item is
@@ -454,7 +535,7 @@ only when the role is known.
 
 ### 6.4 Catalog templates (Q10)
 
-Recommended: **no template groups in the first version; a template batch later.**
+Owner answer (Q10 A): **no template groups in the first version; a template batch later.**
 
 - A later template batch ships a small set of groups with "counts as" numbers for the
   template items: 葉菜 (大白菜 4, 高麗菜 4, 菠菜 1, 青江菜 1, …), 菇類, 根莖類, 蛋.
@@ -473,32 +554,33 @@ after Railway shows the server as active).
 
 | Release | Contents | Why this order |
 |---|---|---|
-| G-S, server only | migration (three models); resolvers and `authz.ts` checks; live publish; import and export arrays; `groupNeeds` in MCP; `locationWarnings` counts groups | the web cannot save a group before the server knows it |
-| G-W, web | Dexie version and local operations; Settings › Groups; item Info "Group" field; Pantry group lines and the quick edit dialog; Shopping group lines; backups in local mode | needs G-S live |
-| later, web | the cooking swap (Q8); a "Group" filter; template groups (Q10) | each can ship alone |
+| G-S, server only | migration (three group models and `RecipeGroupLine`); resolvers and `authz.ts` checks; the `ITEM_GROUP_CHANGED` guard; `Recipe.groupLines`; live publish; import and export arrays; `groupNeeds` in MCP; `locationWarnings` counts groups | the web cannot save a group before the server knows it |
+| G-W, web | Dexie version and local operations; Settings › Interchangeable groups; item Info "Group" field; Pantry group lines and the quick edit dialog; Shopping group lines; recipe group lines and the cooking picker; backups in local mode | needs G-S live |
+| later | template groups (Q10); a "Group" filter | each can ship alone |
 
 - **`CLIENT_API_LEVEL`: no bump.** Nothing is removed or changed; every field and argument
-  is new.
-- **Order with other work (Q14):** the web PRs start after the sub-locations web PRs (W1a to
-  W4) and the vendor categories web PRs, under the "one feature PR at a time" rule. The server
-  PRs may run beside those web-only PRs, because their files do not overlap.
-- **Sub-locations total view:** if groups ship before sub-locations W2, the total view PR adds
-  the group line to its per-place logic. If after, the group PR does it. The plan names the
-  order.
+  is new. `Recipe.groupLines` is a new field; old bundles never send it.
+- **When (Q14, owner: the safer version of B):**
+  1. The group server PRs (G1, G2) are written **right after sub-locations W1b is merged and
+     before W2 starts.** Then the new migration is never unmerged in the shared local E2E
+     database while a web PR is being tested (memory note: *an unmerged migration in the
+     shared E2E DB breaks other worktrees' cloud E2E*).
+  2. Sub-locations W2, W3, W4 and the vendor categories web PRs go next, as queued.
+  3. The group web PRs (G3 to G6) start after those, one at a time.
+- **Sub-locations total view:** sub-locations W2 ships before the group web PRs, so G4 adds
+  the group line to the total view (2.4).
 
 ### 7.1 Rough PR split
 
 | PR | Contents | Release |
 |---|---|---|
-| G1 server | migration; models in the three household-delete places; `ItemGroup` queries and mutations; `setItemGroupStock`; permissions; live publish; import and export; shared `groupAmountOf` in `packages/types` with tests | G-S |
+| G1 server | migration; models in the three household-delete places; `ItemGroup` queries and mutations with the `baseUpdatedAt` guard; `setItemGroupStock`; `RecipeGroupLine` and `Recipe.groupLines` in `updateRecipe`; permissions; live publish; import and export; shared `groupAmountOf` in `packages/types` with tests | G-S |
 | G2 server | MCP `groupNeeds` and `groupId`; `SERVER_INSTRUCTIONS`; `locationWarnings` groups | G-S (may join G1) |
-| G3 web: data and settings | Dexie version, local operations and cascades; GraphQL documents; hooks; Settings › Groups (Info, Items, Stock tabs); item Info "Group" field; the unit-switch dialog keeps `countsAs` right; backups | G-W |
-| G4 web: Pantry | the group line, the fold, the badge, the quick edit dialog with member rows; sub-location total view if W2 is merged | G-W |
-| G5 web: Shopping | the group line on a vendor cart, member picks, the suggested amount, the cart count | G-W |
-| G6 web: Cooking swap | "Use another 葉菜" | later |
+| G3 web: data and settings | Dexie version, local operations and cascades; GraphQL documents; hooks; Settings › Interchangeable groups (Info, Items, Stock tabs) with the "Someone changed this group" line; item Info "Group" field; the unit-switch dialog keeps `countsAs` right; backups | G-W |
+| G4 web: Pantry | the group line, the fold, the badge, the quick edit dialog with member rows; the sub-location total view | G-W |
+| G5 web: Shopping | the group line on a vendor cart, member picks (1 package each), the cart count | G-W |
+| G6 web: recipes and cooking | recipe group lines in the Items tab and the Pantry recipe views; the cooking picker, the unit maths, the "not enough" rule (Q15) | G-W (moved from "later": owner answer Q8 B) |
 | G7 template groups | data and "Add from template" | later |
-
----
 
 ## 8. Risks
 
@@ -509,9 +591,10 @@ after Railway shows the server as active).
 | R3 | a unit switch on a member changes the group amount by 1000 times (packages to grams) | the unit switch converts `countsAs` in the same write, and its change table shows the group line (2.3) |
 | R4 | the group line and the member lines disagree between pages | one shared function in `packages/types` for the amount and the status; the web and the server call it |
 | R5 | an old bundle (a PWA open for days) shows members with target 0 and no group warning | acceptable: nothing breaks, the next reload shows the group; its export has no groups (6.3) |
-| R6 | the suggested buy amount over-buys a big package (1 head when 1 份 is missing) | round UP to one package is the honest answer; the person changes the amount in the cart (Q7) |
+| R6 | 1 package of a picked member may be too little (1 把 菠菜 when 5 份 are missing) | Q7 C: the group line stays and shows the gap after the cart is counted; the person adds more |
 | R7 | the Pantry list gets slower with group folding | the group amount is a sum over data the page already has; no new query per line |
-| R8 | two people edit the member list at once and one change is lost | Q12: one write per member change, so only two edits of the SAME member collide |
+| R8 | two people edit one group at once and one change is lost | 3.6: the `baseUpdatedAt` guard (`ITEM_GROUP_CHANGED`) and per-entry member writes |
+| R9 | the cooking picker takes the wrong member, or rounds up too much | 4.5: a fixed order (expiry, amount, name), shown on the line and changeable before Done; rounding to the member's own step |
 
 ---
 
@@ -523,6 +606,9 @@ after Railway shows the server as active).
 - Server: RBAC tests for each mutation (member refused on a catalog write, viewer refused on
   `setItemGroupStock`, a group of another household refused by `requireCatalogIds`);
   `ITEM_IN_OTHER_GROUP`; cascades on item, group and location delete; import order.
+- `ITEM_GROUP_CHANGED`: a save with an old `baseUpdatedAt` writes nothing (server and local).
+- Cooking: the first pick order, the unit maths and rounding, the "not enough" rule, a group
+  line with no member at the location (a fixture stocked only at ANOTHER location).
 - Cloud E2E: create a group, set a target, consume a member, see the group line in Pantry and
   Shopping; another tab gets the `CATALOG` and `STOCK` events.
 - Local E2E: the same flow; a backup round trip keeps the group.
@@ -535,98 +621,41 @@ after Railway shows the server as active).
 - A "Group" filter in the item filters and a shelf filter rule for groups.
 - A group-by "Groups" view in the Pantry.
 - Bulk edit: "Add to group".
-- A recipe line that names a group (Q8, option B).
 - Notes on a group.
 - MCP name suggestions for groups (Q13).
 - An item in several groups (Q4).
 
 ---
 
-## 11. Open questions for the owner
 
-Each question changes the design. The recommended option is used in the text above.
+## 11. Owner answers (2026-12-26) and the new question
 
-**Q1. The name.** What do people see?
-- A: 可互換群組 / "Interchangeable group"
-- B: 替代組 / "Substitutes"
-- C: 同類 / "Item group"
-- **Recommend A.** It says what the group is for. "Item group" sounds like a tag.
+The questions, the options and the reasons are in the
+[brainstorming log](2026-12-26-brainstorming-interchangeable-groups.md).
 
-**Q2. Members' own targets.** What happens to a member's own target?
-- A: both stay real; adding to a group offers "Move the targets to the group" by default (3.2)
-- B: a member in a group with an active group target never warns on its own (its target is
-  ignored, but kept)
-- C: a member in a group cannot have its own target
-- **Recommend A.** No hidden rule; a person who wants both warnings can have them.
+| # | Question | Owner answer |
+|---|---|---|
+| Q1 | the name | 可互替群組 (TW); EN: Interchangeable group |
+| Q2 | members' own targets | A: both stay real; "Move the targets to the group" offered by default (3.2) |
+| Q3 | the group unit | A: its own unit (份), "1 顆 = 4 份" per member (2.3) |
+| Q4 | an item in two groups | A: one group at most (3.3) |
+| Q5 | the Pantry list | A: a group line that folds its members (4.2) |
+| Q6 | the Shopping list | A: a group line; the person ticks members (4.4) |
+| Q7 | the amount for a picked member | **C: always 1 package** (4.4) |
+| Q8 | recipes and cooking | **B: a recipe line may name a group** (4.5); built in G6, in the first web release |
+| Q9 | non-consumable items | A: consumable only |
+| Q10 | templates | A: none at first, a template batch later (6.4) |
+| Q11 | group target | A: per location (2.4) |
+| Q12 | two editors | the same race guard as other entities: the notes `baseUpdatedAt` guard, reason `ITEM_GROUP_CHANGED`, plus per-entry member writes (3.6) |
+| Q13 | MCP | A: `groupNeeds` only (6.2) |
+| Q14 | when | the safer B: the server PRs right after sub-locations W1b and before W2; the web PRs after the sub-locations and vendor categories web PRs (7) |
 
-**Q3. The group unit.** How does a group count?
-- A: its own unit (份 by default), and each member has "1 顆 = 4 份"
-- B: no unit; every member counts 1 for 1 in its own unit (1 顆 = 1 把)
-- C: the unit of one chosen member ("count in 高麗菜 heads")
-- **Recommend A.** B is A with all numbers set to 1, so A covers it. C breaks when that member
-  leaves the group.
-
-**Q4. An item in two groups.**
-- A: at most one group per item
-- B: many groups per item
-- **Recommend A.** No double counting in the shopping list. Allowing B later is a small change.
-
-**Q5. The Pantry list.** How does a group show?
-- A: a group line that folds its members under it
-- B: a group line above its members, members also as normal lines
-- C: no group line in the list; only a badge on members and a new group-by "Groups" view
-- **Recommend A.** The group status is the point of the feature, and the list stays short.
-
-**Q6. The Shopping list.** What does it suggest?
-- A: a group line on every vendor cart that sells a member; the person ticks members
-- B: one "preferred member" per group, added to its cart like a normal item
-- C: only the group status; the person adds items by search
-- **Recommend A.** It matches "buy what is cheap or fresh today".
-
-**Q7. The suggested amount for a picked member.**
-- A: fill the group to its target with that member, rounded UP to a whole package
-- B: the smallest amount that brings the group above its refill level
-- C: always 1 package
-- **Recommend A.** It is the same rule as an item today (fill to target).
-
-**Q8. Recipes and cooking.**
-- A: recipes name items; cooking offers "Use another 葉菜" for one session
-- B: a recipe line may name a group ("any 葉菜, 1 份"); cooking picks a member
-- C: no cooking change in the first version
-- **Recommend A first, B later if needed.** A needs no recipe schema change. B changes
-  `RecipeItem`, every recipe screen and the server.
-
-**Q9. Non-consumable items.**
-- A: consumable items only
-- B: any item; a non-consumable member counts whole pieces
-- **Recommend A.** The request is about food. Cooking is already consumable only.
-
-**Q10. Templates.**
-- A: no template groups in the first version; a template batch later
-- B: ship 葉菜, 菇類, 根莖類, 蛋 with the first web release
-- C: never
-- **Recommend A.** The shape should be tried on real data before the template sets numbers.
-
-**Q11. Group target per location or one for the household.**
-- A: per location, like item targets
-- B: one target for the whole household
-- **Recommend A.** Every other target is per location, and the go bag needs none.
-
-**Q12. Two people editing one group.**
-- A: "last save wins" for the member list, like recipes today (issue #676)
-- B: one write per member change (add, remove, change "counts as"), so changes do not
-  overwrite each other
-- **Recommend B.** It costs little more, and the root rule asks not to add a new "last save
-  wins".
-
-**Q13. MCP.**
-- A: `groupNeeds` in `get_shopping_needs` only
-- B: A, plus `suggest_names` for group names
-- C: A, plus a tool that suggests groups from the catalog
-- **Recommend A.** B and C can come with the template groups.
-
-**Q14. When to build it.**
-- A: after the sub-locations and vendor categories web PRs (queue order)
-- B: the server PR now, beside the web-only PRs; the web after them
-- C: before vendor categories
-- **Recommend B.** The server PR touches no web files, so it may run beside a web PR.
+**Q15 (new, from Q8 B). A recipe group line needs more than the chosen member has.**
+Example: the recipe needs 4 份 of 葉菜; the app picks 大白菜 (expires first), but House has
+only 0.5 顆 = 2 份.
+- A: take the rest from the next member in the pick order, and show both on the line
+  ("大白菜 0.5 顆 + 高麗菜 0.5 顆"); the person may change it before Done
+- B: take only the chosen member, down to 0; the rest is not consumed
+- C: ask the person to pick a second member before Done
+- **Recommend A.** The stock stays right with no extra step, and the person still sees and can
+  change what is used.
