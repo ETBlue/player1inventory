@@ -173,6 +173,27 @@ export class LocationsPage {
   }
 
   /**
+   * Adds a location from Settings › Locations: the button "Add location"
+   * (`settings.locations.addLabel`, `routes/settings/household/locations/
+   * index.tsx`), the name in the dialog's text box (`AddNameDialog`), the
+   * dialog's "Parent location" (`ParentLocationField`) when `parent` is
+   * given, then "Add" (`common.add`). Call it on Settings › Locations.
+   */
+  async addLocation(name: string, parent?: string) {
+    await this.main().getByRole('button', { name: 'Add location' }).click()
+    const dialog = this.page.getByRole('dialog')
+    await dialog.getByRole('textbox').fill(name)
+    if (parent) {
+      await dialog.getByRole('combobox', { name: 'Parent location' }).click()
+      await this.page
+        .getByRole('option', { name: new RegExp(`^${parent}`) })
+        .click()
+    }
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+
+  /**
    * The "Parent location" field of a location's Info tab (owner review of
    * #732): a Select, label `settings.locations.parent.label`
    * (`ParentLocationField.tsx`).

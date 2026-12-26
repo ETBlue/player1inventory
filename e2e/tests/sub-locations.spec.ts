@@ -13,7 +13,7 @@ import { LocationsPage } from '../pages/settings/LocationsPage'
 // | 2 | Settings › Locations | the same tree; the open rows are remembered on the device, also after a reload |
 // | 3 | the location page's title switcher | a search finds a row inside a folded branch and shows its path |
 // | 4 | the switcher search (PR W1b) | a search shows a match with its parents, and a pick works |
-// | 5 | Add inside (PR W1b) | "Add a location inside House" makes a child of House |
+// | 5 | Add location with a parent (PR W1b, owner review round 2 of #732) | the Add dialog's Parent location makes a child of House |
 // | 6 | Parent location (PR W1b, owner review of #732) | the field and Save move Go bag, with Power, into Car |
 // | 7 | "My Home" (PR W1b, N11) | its Parent location field is turned off, with the reason |
 // | 8 | delete with sub-locations (PR W1b) | the default moves them up; "Delete them too" removes them |
@@ -239,26 +239,18 @@ test('user can search the location switcher and pick a match inside a folded bra
   await expect(locations.switcher()).toHaveText('Power')
 })
 
-test('user can add a location inside another one', async ({ page }) => {
-  // Given the House page
+test('user can add a location inside another one with Parent location', async ({
+  page,
+}) => {
+  // Given Settings › Locations
   await seedTree(page)
-  await openLocationPage(page, 'house')
-
-  // When the user adds "Kitchen" inside House
-  await page
-    .getByRole('main')
-    .getByRole('button', { name: 'Add a location inside House' })
-    .click()
-  const dialog = page.getByRole('dialog', {
-    name: 'Add a location inside House',
-  })
-  await dialog.getByRole('textbox').fill('Kitchen')
-  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(dialog).toHaveCount(0)
-
-  // Then Settings › Locations shows Kitchen inside House
   const locations = new LocationsPage(page)
   await locations.navigateTo()
+
+  // When the user adds "Kitchen" with House as its parent
+  await locations.addLocation('Kitchen', 'House')
+
+  // Then the list shows Kitchen inside House
   await locations
     .main()
     .getByRole('button', { name: 'Sub-locations of House' })
