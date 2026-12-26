@@ -1111,6 +1111,16 @@
           "inCart": "在購物清單中",
           "confirm": "移除並儲存"
         }
+      },
+      "deleteSubLocations": {
+        "heading": "{{location}} 裡的子據點：",
+        "label": "{{location}} 的子據點要怎麼處理",
+        "moveUp": "往上移到 {{parent}}",
+        "moveUpTop": "往上移到最上層",
+        "deleteToo": "一起刪除",
+        "moveUpNote": "它們保留自己的庫存、購物車、紀錄和便條。",
+        "keepPeople": "它們保留自己的庫存、購物車、紀錄和便條，也保留 {{location}} 的人員。",
+        "deleteTooNote": "它們和裡面的一切都會刪除：庫存、購物車、紀錄和便條。"
       }
     },
     "shelves": {

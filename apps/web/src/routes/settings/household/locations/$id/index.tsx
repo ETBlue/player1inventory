@@ -11,6 +11,10 @@ import {
   LocationPeopleList,
   type LocationPersonRow,
 } from '@/components/location/LocationPeopleList'
+import {
+  SubLocationsDeleteChoice,
+  type SubLocationsOnDelete,
+} from '@/components/location/SubLocationsDeleteChoice'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import {
@@ -40,7 +44,7 @@ import {
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
 import { showSaveError } from '@/lib/saveError'
-import { normalizeText } from '@/types'
+import { normalizeText, subtreeIds } from '@/types'
 
 // The Info tab of the location page: its name (both modes, since 2026-12-07)
 // and, in cloud, its people (households H5c, task H.5). The top bar (Back,
@@ -105,18 +109,25 @@ function LocalLocationPage({ locationId }: { locationId: string }) {
       storedDescription={location.description}
       canRename
     >
-      <LocationDeleteAction location={location} />
+      <LocationDeleteAction location={location} rows={locations ?? []} />
     </LocationInfoFields>
   )
 }
 
 /**
  * Delete, at the end of the Info tab (owner review round 4 of #729: it
- * moved here from the Settings › Locations rows). The same rules as the old
- * row button: a household owner or manager (`canManageLocations`; always in
- * local mode), never the local default location ("My Home"), the same
- * confirm words and the notes line. It looks like the vendor and tag Info
- * tabs' Delete: a full-width button under the form.
+ * moved here from the Settings › Locations rows). A household owner or
+ * manager (`canManageLocations`; always in local mode) may delete any
+ * location; an organizer of the top location may also delete a
+ * sub-location (owner answer N2). Never the local default location ("My
+ * Home"). The same confirm words and the notes line. It looks like the
+ * vendor and tag Info tabs' Delete: a full-width button under the form.
+ *
+ * With sub-locations (sub-locations plan task W1b.3, design 2.4, Q59) the
+ * confirm lists the locations right inside and asks what happens to them:
+ * "Move them up to {parent}" (the default, each time it opens) or "Delete
+ * them too" (`SubLocationsDeleteChoice`). In cloud, a top location's
+ * sub-locations keep its people (N3), and the confirm says so.
  *
  * After the delete the person goes back to the Locations list (`replace`,
  * so Back does not open the deleted page). `ActiveLocationProvider` moves
@@ -127,24 +138,46 @@ function LocalLocationPage({ locationId }: { locationId: string }) {
  * (`settings.locations.deleteError`), as the row did; offline,
  * `offlineWriteLink` has already said so. The error is not passed on, so
  * `DeleteButton` adds no second message.
- *
- * Sub-locations: until PR W1b adds the choice, both modes move them up one
- * level (local `deleteLocation`; the server's default).
  */
 function LocationDeleteAction({
   location,
+  rows,
 }: {
-  location: { id: string; name: string; isDefault?: boolean }
+  location: {
+    id: string
+    name: string
+    isDefault?: boolean
+    parentId?: string | null
+  }
+  /** Every location the page knows, for the parent and the sub-locations. */
+  rows: readonly { id: string; name: string; parentId?: string | null }[]
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { canManageLocations } = usePermissions()
+  const { mode } = useDataMode()
+  const { canManageLocations, isOrganizerAt } = usePermissions()
   const deleteLocation = useDeleteLocation()
-  if (!canManageLocations || location.isDefault === true) return null
+  const [onDelete, setOnDelete] = useState<SubLocationsOnDelete>('moveUp')
+  const parent = location.parentId
+    ? rows.find((row) => row.id === location.parentId)
+    : undefined
+  const children = rows.filter((row) => row.parentId === location.id)
+  const canDelete =
+    canManageLocations || (parent !== undefined && isOrganizerAt(location.id))
+  if (!canDelete || location.isDefault === true) return null
 
   const handleDelete = async () => {
+    const withSubLocations = children.length > 0 && onDelete === 'delete'
     try {
-      await deleteLocation.mutateAsync(location.id)
+      await deleteLocation.mutateAsync(
+        withSubLocations
+          ? {
+              id: location.id,
+              withSubLocations,
+              subLocationIds: subtreeIds(rows, location.id).slice(1),
+            }
+          : location.id,
+      )
     } catch (err) {
       if (!(err instanceof OfflineWriteError)) {
         toast.error(
@@ -179,6 +212,19 @@ function LocationDeleteAction({
             })}
             <NotesDeletedToo target={{ kind: 'location', id: location.id }} />
           </>
+        }
+        onOpen={() => setOnDelete('moveUp')}
+        dialogBody={
+          children.length > 0 ? (
+            <SubLocationsDeleteChoice
+              locationName={location.name}
+              parentName={parent?.name ?? null}
+              childNames={children.map((child) => child.name)}
+              keepPeople={mode === 'cloud' && parent === undefined}
+              value={onDelete}
+              onChange={setOnDelete}
+            />
+          ) : undefined
         }
         onDelete={handleDelete}
       />
@@ -600,7 +646,12 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
           />
         )}
 
-        {location && <LocationDeleteAction location={location} />}
+        {location && (
+          <LocationDeleteAction
+            location={location}
+            rows={locations.data ?? []}
+          />
+        )}
       </>
     )
   }

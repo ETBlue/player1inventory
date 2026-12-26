@@ -1111,6 +1111,16 @@
           "inCart": "in a cart",
           "confirm": "Remove and save"
         }
+      },
+      "deleteSubLocations": {
+        "heading": "Sub-locations inside {{location}}:",
+        "label": "What happens to the sub-locations of {{location}}",
+        "moveUp": "Move them up to {{parent}}",
+        "moveUpTop": "Move them up to the top level",
+        "deleteToo": "Delete them too",
+        "moveUpNote": "They keep their stock, carts, logs and notes.",
+        "keepPeople": "They keep their stock, carts, logs and notes, and the people of {{location}}.",
+        "deleteTooNote": "They are deleted with everything inside them: stock, carts, logs and notes."
       }
     },
     "shelves": {

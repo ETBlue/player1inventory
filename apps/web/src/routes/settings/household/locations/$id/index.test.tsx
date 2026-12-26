@@ -485,6 +485,97 @@ describe('location page — delete (local mode)', () => {
     )
   })
 
+  it('user deleting a location with sub-locations moves them up by default', async () => {
+    // Given House › Go bag › Power and Go bag › First aid
+    const house = await createLocation('House')
+    const bag = await createLocation('Go bag', { parentId: house.id })
+    const power = await createLocation('Power', { parentId: bag.id })
+    const aid = await createLocation('First aid', { parentId: bag.id })
+    renderAt(`/settings/household/locations/${bag.id}`)
+    await nameField()
+
+    // When the user presses Delete
+    const user = userEvent.setup()
+    await user.click(
+      within(await main()).getByRole('button', { name: 'Delete Go bag' }),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+
+    // Then the confirm lists the sub-locations, with "Move them up to
+    // House" chosen
+    expect(dialog).toHaveTextContent('Sub-locations inside Go bag:')
+    expect(within(dialog).getByText('Power')).toBeInTheDocument()
+    expect(within(dialog).getByText('First aid')).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Move them up to House' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    // When the user confirms
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
+
+    // Then Go bag is gone and Power and First aid are inside House
+    await waitFor(async () =>
+      expect(await db.locations.get(bag.id)).toBeUndefined(),
+    )
+    expect((await db.locations.get(power.id))?.parentId).toBe(house.id)
+    expect((await db.locations.get(aid.id))?.parentId).toBe(house.id)
+  })
+
+  it('user can delete a location together with its sub-locations', async () => {
+    // Given House › Go bag › Power
+    const house = await createLocation('House')
+    const bag = await createLocation('Go bag', { parentId: house.id })
+    const power = await createLocation('Power', { parentId: bag.id })
+    renderAt(`/settings/household/locations/${bag.id}`)
+    await nameField()
+
+    // When the user picks "Delete them too" and confirms
+    const user = userEvent.setup()
+    await user.click(
+      within(await main()).getByRole('button', { name: 'Delete Go bag' }),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Delete them too' }),
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
+
+    // Then Go bag and Power are gone, and House stays
+    await waitFor(async () =>
+      expect(await db.locations.get(bag.id)).toBeUndefined(),
+    )
+    expect(await db.locations.get(power.id)).toBeUndefined()
+    expect(await db.locations.get(house.id)).toBeDefined()
+  })
+
+  it('user who cancels "Delete them too" sees "Move them up" again next time', async () => {
+    const house = await createLocation('House')
+    await createLocation('Go bag', { parentId: house.id })
+    renderAt(`/settings/household/locations/${house.id}`)
+    await nameField()
+    const user = userEvent.setup()
+    const open = async () => {
+      await user.click(
+        within(await main()).getByRole('button', { name: 'Delete House' }),
+      )
+      return screen.findByRole('alertdialog')
+    }
+    // A top location: its sub-locations move to the top level
+    let dialog = await open()
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Delete them too' }),
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+
+    dialog = await open()
+    expect(
+      within(dialog).getByRole('button', {
+        name: 'Move them up to the top level',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('user sees no Delete on the default location', async () => {
     // Given the My Home page
     renderAt(`/settings/household/locations/${DEFAULT_LOCATION_ID}`)
