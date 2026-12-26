@@ -443,7 +443,7 @@ only when the role is known.
 | Role | Sees | May change |
 |---|---|---|
 | household member | groups, group lines, group pages read only | nothing in the catalog; member stock per location role |
-| household manager or owner | the same | create, rename, delete groups; add, remove, reorder members; "counts as" |
+| household manager or owner | the same | create, rename, delete groups; add, remove, reorder members; "counts as"; "Move the targets to the group" and "give back" at every location, with no location role needed (plan GQ1 C) |
 | location viewer | group lines and amounts at the location | nothing |
 | location participant or organizer | the same | the group target, refill level and "Active at" at that location; member amounts |
 
@@ -463,7 +463,8 @@ only when the role is known.
 |---|---|
 | read groups, members, group stock | `requireCatalogRole(ctx, 'member')`; group stock reads use `locationIdsWithRole` |
 | create, update, delete a group; add, remove and change members | `requireCatalogRole(ctx, 'manager')`; every item id attached goes through `requireCatalogIds` (a new id kind `itemGroup` too) |
-| set a group target, refill level, "Active at" | `requireLocationRole(ctx, locationId, 'participant')`, the same as an item target (`itemStock.resolver.ts`) |
+| "Move the targets to the group" and "give back" (3.2, 3.4) | the same catalog check only. It applies at every location, with no per-location role check (owner answer GQ1 C on the plan, 2026-12-26: a group is household-wide catalog data) |
+| set a group target, refill level, "Active at" | `requireLocationRole(ctx, locationId, 'participant')`, the same as an item target (`itemStock.resolver.ts`); owner answer GQ3 A on the plan, 2026-12-26 |
 | add, change, remove a recipe group line | `requireCatalogRole(ctx, 'manager')`, as recipe edits today; every group id through `requireCatalogIds` |
 | a sub-location | its role is the role on its top location (already in `requireLocationRole`) |
 | import | starts with `requireCatalogRole(ctx, 'manager')`; `ItemGroup` in `requireOwnRowOrUnclaimed` |
