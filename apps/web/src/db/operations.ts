@@ -2518,6 +2518,15 @@ export class LocationTreeError extends Error {
 }
 
 /**
+ * The `parentId` part of a Dexie `update`. A top location has no key: Dexie
+ * deletes a key whose value is `undefined`, and `exactOptionalPropertyTypes`
+ * needs the cast to say so.
+ */
+function parentIdPatch(parentId: string | null): Pick<Location, 'parentId'> {
+  return { parentId: (parentId ?? undefined) as string }
+}
+
+/**
  * Creates a location, at the top level or inside `parentId` (sub-locations
  * plan task W1a.3). One `rw` transaction reads the tree and writes the row,
  * so the depth check sees the tree the write lands in. A top location has no
@@ -2583,7 +2592,7 @@ export async function moveLocation(
     const maxOrder = all.reduce((max, l) => Math.max(max, l.order), -1)
     // Dexie deletes a key set to `undefined`: a top location has no key.
     await db.locations.update(id, {
-      parentId: parentId ?? undefined,
+      ...parentIdPatch(parentId),
       order: maxOrder + 1,
       updatedAt: new Date(),
     })
@@ -2661,7 +2670,7 @@ export async function deleteLocation(
           .toArray()
         for (const child of children) {
           await db.locations.update(child.id, {
-            parentId: location?.parentId ?? undefined,
+            ...parentIdPatch(location?.parentId ?? null),
             updatedAt: new Date(),
           })
         }
