@@ -46,9 +46,9 @@ async function createInUi(page: Page, name: string) {
   // text check, not `not.toBeEmpty()`: the select's chevron icon alone makes
   // it "not empty" while no household is shown (bug doc
   // docs/global/bugs/2026-12-26-bug-new-account-household-list.md).
-  await expect(
-    dialog.getByRole('combobox', { name: 'Household' }),
-  ).toHaveText(/\S/)
+  await expect(dialog.getByRole('combobox', { name: 'Household' })).toHaveText(
+    /\S/,
+  )
   return dialog
 }
 
