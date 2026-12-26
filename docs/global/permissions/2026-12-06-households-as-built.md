@@ -474,6 +474,11 @@ Plan: [`../../features/locations/2026-12-25-sub-locations-plan.md`](../../featur
 - `moveLocation` refuses with `LOCATION_MOVE_CHANGED` when the people who gain or lose access
   are not the ones the dialog showed. A demotion deletes the moved top's member rows (N4). A
   promotion writes `members`, or the old top's people when `members` is left out.
+- The people it compares are the people `locationPeople` lists: one filter,
+  `countedPersonWhere` (`location.resolver.ts`): still a household member, and the account
+  is not deleted. Before 2026-12-26 the move counted a deleted account with a role row, so
+  every move of that tree answered `LOCATION_MOVE_CHANGED`
+  ([bug doc](../../features/locations/2026-12-26-bug-move-counts-deleted-accounts.md)).
 - Delete "move up": children of a deleted sub-location go to its parent. Children of a
   deleted top location become top locations, each with the deleted top's people (N3).
 - Refusals: `LOCATION_CYCLE`, `LOCATION_TREE_TOO_DEEP` (with `locationName` and `depth` from
