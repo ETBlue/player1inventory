@@ -75,6 +75,7 @@ vi.mock('../lib/prisma.js', async () => {
         // Wrapped so a test can count HOW MANY item checks ran, on top of the
         // fake's real row matching.
         findFirst: vi.fn(item.client.findFirst),
+        findMany: vi.fn(item.client.findMany),
       },
       itemStock: {
         ...world.client.itemStock,
@@ -563,16 +564,19 @@ describe('bulkCreateItemStocks', () => {
     // When the import runs
     await exec(BULK_CREATE, payload)
 
-    // Then 2 location checks and 2 item checks ran, not 6 of each. A 500-row
-    // backup spanning 3 locations costs 3 authorization lookups.
+    // Then 2 location checks ran, not 6, and ONE item check for both items
+    // (one scoped `findMany`). A 500-row backup spanning 3 locations costs 3
+    // location lookups and 1 item lookup.
     const locationFindFirst = (
       prisma as unknown as { locationMember: { findFirst: ReturnType<typeof vi.fn> } }
     ).locationMember.findFirst
-    const itemFindFirst = (
-      prisma as unknown as { item: { findFirst: ReturnType<typeof vi.fn> } }
-    ).item.findFirst
+    const items = (
+      prisma as unknown as { item: { findFirst: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> } }
+    ).item
     expect(locationFindFirst.mock.calls).toHaveLength(2)
-    expect(itemFindFirst.mock.calls).toHaveLength(2)
+    expect(items.findFirst).not.toHaveBeenCalled()
+    expect(items.findMany.mock.calls).toHaveLength(1)
+    expect(items.findMany.mock.calls[0][0].where).toEqual({ id: { in: [ITEM_A, ITEM_B] }, householdId: expect.any(String) })
   })
 
   it('returns [] for an empty payload without touching the database', async () => {

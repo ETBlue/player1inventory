@@ -53,9 +53,10 @@ import type { InventoryLogFake } from '../test/inventoryLogFake.js'
 const hooks = vi.hoisted(() => ({
   /** How many `$transaction` callbacks are running right now. */
   transactionDepth: 0,
-  /** The `item.create` call number (1-based) that throws. */
-  failItemCreateNumber: undefined as number | undefined,
-  itemCreates: 0,
+  /** Makes `item.createMany` (`bulkCreateItems`) throw. */
+  failItemCreateMany: false,
+  /** Makes `itemTag.createMany` throw: after `bulkCreateItems` saved its items. */
+  failItemTagCreateMany: false,
 }))
 
 vi.mock('../lib/prisma.js', async () => {
@@ -179,15 +180,17 @@ vi.mock('../lib/prisma.js', async () => {
     item: {
       ...items.client,
       // Prisma fills `createdAt` and `updatedAt`; `ownedRowFake` does not,
-      // and `toGraphQL` reads both. The hook makes the Nth create fail.
+      // and `toGraphQL` reads both.
       create: async (args: { data: Record<string, unknown> }) => {
-        hooks.itemCreates += 1
-        if (hooks.itemCreates === hooks.failItemCreateNumber) throw new Error('item.create failed on purpose')
         const now = new Date('2026-11-16T00:00:00.000Z')
         return items.client.create({
           ...args,
           data: { createdAt: now, updatedAt: now, consumeAmount: 1, ...args.data },
         })
+      },
+      createMany: async (args: { data: Record<string, unknown>[]; skipDuplicates?: boolean }) => {
+        if (hooks.failItemCreateMany) throw new Error('item.createMany failed on purpose')
+        return items.client.createMany(args)
       },
     },
     // `LocationNote.recipeId`, `.vendorId` and `.shelfId` are ON DELETE
@@ -233,7 +236,13 @@ vi.mock('../lib/prisma.js', async () => {
       count: async (args: { where?: Record<string, unknown> } = {}) =>
         (await shelves.client.findMany({ where: args.where })).length,
     },
-    itemTag: itemTag.client,
+    itemTag: {
+      ...itemTag.client,
+      createMany: async (args: { data: Record<string, unknown>[]; skipDuplicates?: boolean }) => {
+        if (hooks.failItemTagCreateMany) throw new Error('itemTag.createMany failed on purpose')
+        return itemTag.client.createMany(args)
+      },
+    },
     itemVendor: itemVendor.client,
     recipeItem: {
       ...recipeItem.client,
@@ -347,8 +356,8 @@ const ISO = T0.toISOString()
 
 function seed() {
   hooks.transactionDepth = 0
-  hooks.failItemCreateNumber = undefined
-  hooks.itemCreates = 0
+  hooks.failItemCreateMany = false
+  hooks.failItemTagCreateMany = false
   world.reset()
   world.stock.reset(
     [
@@ -1161,26 +1170,28 @@ describe('renameHousehold', () => {
 
 describe('a catalog import that fails part-way', () => {
   it('publishes CATALOG for the rows it saved before the failure', async () => {
-    hooks.failItemCreateNumber = 2
+    // Given the tag links fail, AFTER the items were saved in one statement
+    hooks.failItemTagCreateMany = true
+
+    const res = await run('mutation ($r: [ItemInput!]!) { bulkCreateItems(items: $r) { id } }', ALICE, {
+      r: [{ ...itemImport('item_a'), tagIds: ['tag_1'] }, itemImport('item_b')],
+    })
+
+    expect(res.errors).toBeDefined()
+    // The items are saved; the import is not one transaction.
+    expect(S.items.state.rows.map((r) => r.id)).toEqual(expect.arrayContaining(['item_a', 'item_b']))
+    expect(events()).toEqual([CATALOG_HOME])
+  })
+
+  it('a batch whose item statement fails publishes nothing', async () => {
+    hooks.failItemCreateMany = true
 
     const res = await run('mutation ($r: [ItemInput!]!) { bulkCreateItems(items: $r) { id } }', ALICE, {
       r: [itemImport('item_a'), itemImport('item_b')],
     })
 
     expect(res.errors).toBeDefined()
-    // item_a is saved; the rows are not one transaction.
-    expect(S.items.state.rows.map((r) => r.id)).toContain('item_a')
-    expect(events()).toEqual([CATALOG_HOME])
-  })
-
-  it('a batch that fails on its first row publishes nothing', async () => {
-    hooks.failItemCreateNumber = 1
-
-    const res = await run('mutation ($r: [ItemInput!]!) { bulkCreateItems(items: $r) { id } }', ALICE, {
-      r: [itemImport('item_a')],
-    })
-
-    expect(res.errors).toBeDefined()
+    expect(S.items.state.rows.map((r) => r.id)).not.toContain('item_a')
     expect(events()).toEqual([])
   })
 })
