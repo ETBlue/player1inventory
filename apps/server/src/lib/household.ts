@@ -415,6 +415,9 @@ export async function deleteHouseholdData(
   // also go by ON DELETE CASCADE with their vendor, but the explicit line
   // lets `purge-coverage.test.ts` see the model. Before the vendor delete.
   await tx.linkSuggestion.deleteMany({ where: { householdId } })
+  // The vendor category suggestions and rejections (vendor categories plan
+  // PR VC1b, design 5.4). The same reasons as the link suggestions above.
+  await tx.vendorCategorySuggestion.deleteMany({ where: { householdId } })
   await tx.recipeItem.deleteMany({ where: { recipe: { householdId } } })
   await tx.recipe.deleteMany({ where: { householdId } })
   await tx.itemTag.deleteMany({ where: { item: { householdId } } })

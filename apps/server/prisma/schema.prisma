@@ -130,6 +130,9 @@ model Vendor {
   // Its link suggestions (vendor links design 2026-12-17, 4.2). Deleted with
   // the vendor (Cascade on LinkSuggestion.vendorId).
   linkSuggestions        LinkSuggestion[]
+  // Its category suggestions and rejected category proposals (vendor
+  // categories design 2026-12-19, 5.2 and 5.3). Deleted with the vendor.
+  categorySuggestions    VendorCategorySuggestion[]
 
   @@index([householdId, name])
 }
@@ -612,46 +615,50 @@ model Household {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  members                HouseholdMember[]
-  locations              Location[]
-  items                  Item[]
-  tags                   Tag[]
-  tagTypes               TagType[]
-  vendors                Vendor[]
-  recipes                Recipe[]
-  shelves                Shelf[]
+  members                   HouseholdMember[]
+  locations                 Location[]
+  items                     Item[]
+  tags                      Tag[]
+  tagTypes                  TagType[]
+  vendors                   Vendor[]
+  recipes                   Recipe[]
+  shelves                   Shelf[]
   // People whose active household this is (decision T14). Named, because
   // "HouseholdOwner" already joins Household and User.
-  activeFor              User[]                  @relation("ActiveHousehold")
+  activeFor                 User[]                     @relation("ActiveHousehold")
   // Open, used and revoked invites. Deleted with the household (Cascade).
-  invites                HouseholdInvite[]
+  invites                   HouseholdInvite[]
   // Who changed what in the household (H6). Deleted with the household
   // (Cascade).
-  activities             HouseholdActivity[]
+  activities                HouseholdActivity[]
   // Open offers to take over this household (H6b). Deleted with the
   // household (Cascade).
-  ownershipOffers        OwnershipOffer[]
+  ownershipOffers           OwnershipOffer[]
   // The access tokens that read this household (MCP design 2026-12-06,
   // section 9.1). Deleted with the household (Cascade).
-  accessTokens           AccessToken[]
+  accessTokens              AccessToken[]
   // The household's versions of built-in reference rows, and its own
   // nutrients, effects and links (catalog templates design 2026-12-10, 10.5).
   // Household data: all four are in emptyHouseholdWhere (lib/invite.ts).
   // Deleted with the household (Cascade).
-  referenceOverrides     ReferenceOverride[]
-  nutrients              Nutrient[]
-  effects                Effect[]
-  nutrientEffects        NutrientEffect[]
+  referenceOverrides        ReferenceOverride[]
+  nutrients                 Nutrient[]
+  effects                   Effect[]
+  nutrientEffects           NutrientEffect[]
   // Name suggestions from an AI agent, waiting for review (catalog templates
   // design 2026-12-10, 9.1). Left OUT of emptyHouseholdWhere on purpose: each
   // one belongs to a catalog row, and that row already keeps the household
   // (design 9.2). Deleted with the household (Cascade).
-  nameSuggestions        NameSuggestion[]
-  nameProposalRejections NameProposalRejection[]
+  nameSuggestions           NameSuggestion[]
+  nameProposalRejections    NameProposalRejection[]
   // Link suggestions from an AI agent (vendor links design 2026-12-17, 4.2).
   // Left OUT of emptyHouseholdWhere for the same reason: each one belongs to
   // a vendor (design 4.3). Deleted with the household (Cascade).
-  linkSuggestions        LinkSuggestion[]
+  linkSuggestions           LinkSuggestion[]
+  // Vendor category suggestions and rejections (vendor categories design
+  // 2026-12-19, 5.4). Left OUT of emptyHouseholdWhere for the same reason:
+  // each one belongs to a vendor. Deleted with the household (Cascade).
+  vendorCategorySuggestions VendorCategorySuggestion[]
 
   // Finds "the households this person owns", and serves the ON DELETE SET
   // NULL above, which Postgres runs as a lookup by ownerId.
@@ -776,6 +783,9 @@ enum ActivityAction {
   // details: { locationName, fromName, toName, gained, lost }; toName is
   // null when the location became a top location.
   LOCATION_MOVED
+  // Vendor categories plan PR VC1b (design 7): addVendorCategories added
+  // categories to vendors. details: { count }.
+  VENDOR_CATEGORIES_ADDED
 }
 
 // One row of the household activity log (households H6, decision T46). Owners
@@ -1392,6 +1402,56 @@ model LinkSuggestion {
   vendor    Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
   @@unique([vendorId, urlKey])
+  // The review list reads one household by state; the pending cap counts it.
+  // Also serves the household ON DELETE CASCADE.
+  @@index([householdId, state])
+}
+
+enum VendorCategorySuggestionSource {
+  // A computed template proposal that a person rejected. Proposals are never
+  // stored, so a template row is always `rejected`.
+  template
+  // An AI agent sent it through the MCP tool `suggest_vendor_categories`.
+  agent
+}
+
+enum VendorCategorySuggestionState {
+  pending
+  rejected
+}
+
+// A vendor category proposed by an AI agent (`suggest_vendor_categories`), or
+// a template proposal that a person rejected (vendor categories design
+// 2026-12-19, 5.2 and 5.3; plan PR VC1b, decision P3: ONE model for both).
+//
+// ONE ROW PER VENDOR AND CATEGORY, in every state and from both sources. So a
+// rejection from either source blocks both: the tool skips the key
+// (`REJECTED_BEFORE`) and the web proposes it no more, until a person deletes
+// or restores the row. Backups hold only the rows with `source = template`
+// and `state = rejected` (a person made that "no"); an agent's proposal is
+// not data the household made.
+model VendorCategorySuggestion {
+  id            String                         @id @default(cuid())
+  householdId   String
+  vendorId      String
+  // A key of VENDOR_CATEGORIES (packages/types/src/vendorCategories.ts).
+  category      String
+  source        VendorCategorySuggestionSource
+  state         VendorCategorySuggestionState  @default(pending)
+  // The person whose token sent it; null for a template row. A plain string,
+  // not a foreign key, like LinkSuggestion: the row must not block a User
+  // delete.
+  suggestedById String?
+  // The person who rejected it, and when. Cleared by Restore.
+  rejectedById  String?
+  rejectedAt    DateTime?
+  createdAt     DateTime                       @default(now())
+  updatedAt     DateTime                       @updatedAt
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  vendor    Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([vendorId, category])
   // The review list reads one household by state; the pending cap counts it.
   // Also serves the household ON DELETE CASCADE.
   @@index([householdId, state])

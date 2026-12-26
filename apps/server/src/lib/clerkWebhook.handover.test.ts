@@ -125,6 +125,8 @@ vi.mock('./prisma.js', async () => {
     nameProposalRejection: model('nameProposalRejection', [], () => 0),
     // Link suggestions (vendor links plan PR V1b): no world rows.
     linkSuggestion: model('linkSuggestion', [], () => 0),
+    // Vendor category suggestions (vendor categories plan PR VC1b): no world rows.
+    vendorCategorySuggestion: model('vendorCategorySuggestion', [], () => 0),
     nutrientEffect: model('nutrientEffect', [], dropBy('nutrientEffects')),
     referenceOverride: model('referenceOverride', [], dropBy('referenceOverrides')),
     nutrient: model('nutrient', [], dropBy('nutrients')),

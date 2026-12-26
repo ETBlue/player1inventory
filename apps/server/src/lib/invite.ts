@@ -188,6 +188,9 @@ export function alreadyMember(): GraphQLError {
  * is left out for the same reason: it always belongs to a vendor, and the
  * vendor already makes the household non-empty. Pinned there too ("a link
  * suggestion is left out").
+ * A vendor category suggestion or rejection (`VendorCategorySuggestion`,
+ * vendor categories plan PR VC1b, design 5.4) is left out for the same
+ * reason. Pinned there too ("a vendor category suggestion is left out").
  */
 export function emptyHouseholdWhere(
   userId: string,

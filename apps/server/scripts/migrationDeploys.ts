@@ -111,6 +111,8 @@ export const MIGRATION_DEPLOYS = [
     // add_vendor_categories (vendor categories plan PR VC1a) needs no seed
     // step: one NOT NULL column with DEFAULT '{}' on "Vendor", no backfill.
     // Its check reads vendor rows the earlier steps wrote.
+    // add_vendor_category_suggestions (vendor categories plan PR VC1b) needs
+    // no seed step: two enums, one activity action and one new, empty table.
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -143,6 +145,7 @@ export const MIGRATION_DEPLOYS = [
       '20261225000000_add_effect_good_direction',
       '20261226000000_add_vendor_categories',
       '20261227000000_add_location_tree',
+      '20261228000000_add_vendor_category_suggestions',
     ],
   },
 ] as const
