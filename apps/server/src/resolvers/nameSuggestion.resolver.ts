@@ -255,9 +255,11 @@ export const nameSuggestionResolvers: Resolvers = {
           const { kind, targetId } = targetOf(row)
           byKind.set(kind, [...(byKind.get(kind) ?? []), targetId])
         }
-        for (const [kind, targetIds] of byKind) {
+        // ONE read for every kind (one slow round trip per query in production).
+        const anyTarget = [...byKind].map(([kind, targetIds]) => ({ [TARGET_COLUMN[kind]]: { in: [...new Set(targetIds)] } }))
+        if (anyTarget.length > 0) {
           const pending = (await tx.nameSuggestion.findMany({
-            where: { householdId, [TARGET_COLUMN[kind]]: { in: [...new Set(targetIds)] }, state: 'pending' },
+            where: { householdId, state: 'pending', OR: anyTarget },
           })) as SuggestionRow[]
           for (const row of pending) busy.add(slotOf(row))
         }
@@ -282,7 +284,7 @@ export const nameSuggestionResolvers: Resolvers = {
           })
         }
         return back.length
-      })
+      }, LONG_TRANSACTION)
       if (restored > 0) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return restored
     },

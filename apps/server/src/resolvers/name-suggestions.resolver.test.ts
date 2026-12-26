@@ -316,6 +316,21 @@ describe('rejectNameSuggestions and restoreNameSuggestions', () => {
     expect(suggestions.state.rows[0]).toMatchObject({ state: 'pending', rejectedAt: null })
   })
 
+  it('restore reads the waiting rows of every kind at once', async () => {
+    // Given rejected rows on two items, a tag and a vendor
+    const ids = []
+    for (const row of [{ itemId: 'milk' }, { itemId: 'soy', lang: 'en' }, { tagId: 'dairy' }, { vendorId: 'costco' }]) {
+      ids.push((await suggest({ ...row, text: 'x', state: 'rejected', rejectedAt: new Date() })).id)
+    }
+    clearQueryLog(hooks.log)
+    // When the manager restores them all
+    const res = await run(RESTORE, { ids })
+    // Then all four wait again, after one read per kind and two other reads
+    expect(res.data?.restoreNameSuggestions).toBe(4)
+    expect(hooks.log.calls.filter((c) => c === 'nameSuggestion.findMany')).toHaveLength(2)
+    expect(hooks.log.options).toEqual([LONG_TRANSACTION])
+  })
+
   it('restore skips a row whose language was filled in the meantime, and keeps it rejected', async () => {
     const s = await suggest({ itemId: 'milk', text: '牛奶', state: 'rejected', rejectedAt: new Date() })
     const milk = n.rowOf('item', 'milk')
