@@ -5503,9 +5503,9 @@ async function assertVendorCategorySuggestions(): Promise<void> {
     INSERT INTO "Household" ("id","name","createdAt","updatedAt") VALUES ('vcs-house','Categories',NOW(),NOW())
   `
   await prisma.$executeRaw`
-    INSERT INTO "Vendor" ("id","name","householdId","createdAt","updatedAt") VALUES
-      ('vcs-v1','PX Mart','vcs-house',NOW(),NOW()),
-      ('vcs-v2','Costco','vcs-house',NOW(),NOW())
+    INSERT INTO "Vendor" ("id","name","householdId") VALUES
+      ('vcs-v1','PX Mart','vcs-house'),
+      ('vcs-v2','Costco','vcs-house')
   `
   const first = await postgresCodeOf(() => prisma.$executeRaw`
     INSERT INTO "VendorCategorySuggestion" ("id","householdId","vendorId","category","source","suggestedById","updatedAt")
