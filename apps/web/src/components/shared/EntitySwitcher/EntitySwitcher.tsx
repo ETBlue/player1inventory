@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, Search } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, Search } from 'lucide-react'
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SearchInput } from '@/components/shared/SearchInput'
@@ -296,33 +296,6 @@ function SwitcherPanel({
           {query === '' && !hasFolds && (
             <TagTreeLines depth={depth} inset={8} stubWidth={8} rowGap={8} />
           )}
-          {hasFolds &&
-            (row.entry.fold ? (
-              // A mouse target only: the keyboard uses ArrowRight and
-              // ArrowLeft on the input, and the state is in the row's
-              // text below (an option may hold no button)
-              // biome-ignore lint/a11y/noStaticElementInteractions: see above
-              // biome-ignore lint/a11y/useKeyWithClickEvents: see above
-              <span
-                aria-hidden="true"
-                data-testid="entity-switcher-fold"
-                className="-my-1 flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-background-base"
-                onClick={(event) => {
-                  // Not a pick of the row
-                  event.stopPropagation()
-                  toggle(row.entry.id)
-                }}
-              >
-                <ChevronRight
-                  className={cn(
-                    'size-4 transition-transform',
-                    row.entry.fold.open && 'rotate-90',
-                  )}
-                />
-              </span>
-            ) : (
-              <span aria-hidden="true" className="size-6 shrink-0" />
-            ))}
           {color ? (
             <Badge
               data-testid="entity-switcher-pill"
@@ -367,6 +340,42 @@ function SwitcherPanel({
               />
             </>
           )}
+          {/* The fold arrow is at the RIGHT end, after the check, like the
+              recipe cards of the Cooking page (owner review of #729): a
+              left arrow when folded, a down arrow when open. */}
+          {hasFolds &&
+            !searching &&
+            (row.entry.fold ? (
+              // A mouse target only: the keyboard uses ArrowRight and
+              // ArrowLeft on the input, and the state is in the row's
+              // text below (an option may hold no button)
+              // biome-ignore lint/a11y/noStaticElementInteractions: see above
+              // biome-ignore lint/a11y/useKeyWithClickEvents: see above
+              <span
+                aria-hidden="true"
+                data-testid="entity-switcher-fold"
+                className={cn(
+                  '-my-1 flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-background-base',
+                  !isCurrent && 'ml-auto',
+                )}
+                onClick={(event) => {
+                  // Not a pick of the row
+                  event.stopPropagation()
+                  toggle(row.entry.id)
+                }}
+              >
+                {row.entry.fold.open ? (
+                  <ChevronDown className="size-4" />
+                ) : (
+                  <ChevronLeft className="size-4" />
+                )}
+              </span>
+            ) : (
+              <span
+                aria-hidden="true"
+                className={cn('size-6 shrink-0', !isCurrent && 'ml-auto')}
+              />
+            ))}
         </span>
       )
     },

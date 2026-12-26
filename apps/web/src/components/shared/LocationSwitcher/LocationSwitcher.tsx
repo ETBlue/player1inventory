@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import {
   Check,
   ChevronDown,
-  ChevronRight,
+  ChevronLeft,
   Eye,
   MapPin,
   Pencil,
@@ -150,37 +150,7 @@ export function LocationSwitcher({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         {visible.map(({ row: location, depth, childCount, open }) => (
-          <div
-            key={location.id}
-            className="flex items-center"
-            style={
-              depth > 0
-                ? { paddingLeft: depth * LOCATION_TREE_INDENT }
-                : undefined
-            }
-          >
-            {isTree &&
-              (childCount > 0 ? (
-                <DropdownMenuItem
-                  aria-expanded={open}
-                  aria-label={t('locationTree.toggle', {
-                    name: location.name,
-                  })}
-                  className="shrink-0 px-1"
-                  // Opening or folding a branch keeps the menu open
-                  onSelect={(event) => {
-                    event.preventDefault()
-                    toggle(location.id)
-                  }}
-                >
-                  <ChevronRight
-                    aria-hidden="true"
-                    className={cn('transition-transform', open && 'rotate-90')}
-                  />
-                </DropdownMenuItem>
-              ) : (
-                <span aria-hidden="true" className="w-6 shrink-0" />
-              ))}
+          <div key={location.id} className="flex items-center">
             <DropdownMenuItem
               className={cn(
                 'min-w-0 flex-1',
@@ -188,7 +158,23 @@ export function LocationSwitcher({
               )}
               onClick={() => setActiveLocationId(location.id)}
             >
-              <span className="truncate">{location.name}</span>
+              {/* The check of the active location is on the left, before
+                  the indent; every row keeps its space. */}
+              <Check
+                className={
+                  location.id === activeLocationId ? 'opacity-100' : 'opacity-0'
+                }
+              />
+              <span
+                className="truncate"
+                style={
+                  depth > 0
+                    ? { marginLeft: depth * LOCATION_TREE_INDENT }
+                    : undefined
+                }
+              >
+                {location.name}
+              </span>
               {/* The space keeps the row's accessible name "Kitchen View only",
                   not "KitchenView only". A flex row does not render it. */}
               {isViewOnly(location.id) && (
@@ -197,21 +183,34 @@ export function LocationSwitcher({
                   <ViewOnlyBadge className="ml-auto" />
                 </>
               )}
-              {/* The check of the active location is at the RIGHT end, as in
-                  every entity switcher (design guide, Patterns › Entity
-                  Switcher). On the left it pushed every name right, so the
-                  tree indent did not start at one edge. Every row keeps the
-                  space, so a long name is cut at the same place. */}
-              <Check
-                aria-hidden="true"
-                className={cn(
-                  !isViewOnly(location.id) && 'ml-auto',
-                  location.id === activeLocationId
-                    ? 'opacity-100'
-                    : 'opacity-0',
-                )}
-              />
             </DropdownMenuItem>
+            {/* The fold row is at the RIGHT end, like the recipe cards of
+                the Cooking page (owner review of #729): a left arrow when
+                folded, a down arrow when open. A row with nothing inside
+                gets a spacer, so the arrows stay in one column. */}
+            {isTree &&
+              (childCount > 0 ? (
+                <DropdownMenuItem
+                  aria-expanded={open}
+                  aria-label={t('locationTree.toggle', {
+                    name: location.name,
+                  })}
+                  className="shrink-0 px-2"
+                  // Opening or folding a branch keeps the menu open
+                  onSelect={(event) => {
+                    event.preventDefault()
+                    toggle(location.id)
+                  }}
+                >
+                  {open ? (
+                    <ChevronDown aria-hidden="true" />
+                  ) : (
+                    <ChevronLeft aria-hidden="true" />
+                  )}
+                </DropdownMenuItem>
+              ) : (
+                <span aria-hidden="true" className="w-8 shrink-0" />
+              ))}
           </div>
         ))}
         <DropdownMenuSeparator />

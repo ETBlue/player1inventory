@@ -203,16 +203,24 @@ describe('LocationSwitcher sub-locations (sub-locations PR W1a)', () => {
     expect(screen.queryByRole('menuitem', { name: 'Trunk box' })).toBeNull()
   })
 
-  it('user sees the check of the active location at the right end of its row', async () => {
+  it('user sees the check on the left and the fold arrow at the right end of the row', async () => {
     render(<SubLocationsActiveDeep />)
     await openMenu()
 
-    // The check comes after the name, so every name starts at its tree indent
+    // The check of the active location comes first, then the name
     const power = await screen.findByRole('menuitem', { name: 'Power' })
-    const last = power.lastElementChild
-    expect(last?.tagName.toLowerCase()).toBe('svg')
-    expect(last).toHaveClass('opacity-100')
-    expect(power.firstElementChild).toHaveTextContent('Power')
+    const check = power.firstElementChild
+    expect(check?.tagName.toLowerCase()).toBe('svg')
+    expect(check).toHaveClass('opacity-100')
+
+    // The fold row of Go bag comes AFTER Go bag in the menu, at the right end
+    const items = screen.getAllByRole('menuitem')
+    const goBag = items.findIndex((item) => item.textContent === 'Go bag')
+    const fold = items.findIndex(
+      (item) => item.getAttribute('aria-label') === 'Sub-locations of Go bag',
+    )
+    expect(goBag).toBeGreaterThanOrEqual(0)
+    expect(fold).toBe(goBag + 1)
   })
 })
 

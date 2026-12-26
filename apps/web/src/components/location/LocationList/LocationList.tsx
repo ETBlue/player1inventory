@@ -17,11 +17,19 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, GripVertical, Lock, MapPin, Trash2 } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronLeft,
+  GripVertical,
+  Lock,
+  MapPin,
+  Trash2,
+} from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
+import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import type { LocationRole } from '@/generated/graphql'
 import { useLocationTreeRows } from '@/hooks/useLocationTreeRows'
@@ -144,7 +152,14 @@ function LocationRow({
         ...(depth > 0 ? { paddingLeft: depth * LOCATION_LIST_INDENT } : {}),
       }}
     >
-      <Card className="grid grid-cols-[auto_1fr_auto] items-center gap-4 py-1">
+      <Card
+        className={cn(
+          'grid items-center gap-4 py-1',
+          fold === undefined
+            ? 'grid-cols-[auto_1fr_auto]'
+            : 'grid-cols-[auto_1fr_auto_auto]',
+        )}
+      >
         {/* Drag handle — locked for the default location, absent when the
             list may not be dragged (a sort other than Custom) */}
         {isDefault ? (
@@ -170,26 +185,6 @@ function LocationRow({
             after the map pin. */}
         <div className="min-w-0">
           <CardTitle className="flex items-center gap-2 truncate">
-            {fold === null && (
-              <span aria-hidden="true" className="size-6 shrink-0" />
-            )}
-            {fold && (
-              <button
-                type="button"
-                aria-expanded={fold.open}
-                aria-label={t('locationTree.toggle', { name: location.name })}
-                className="-mx-1 flex size-6 shrink-0 items-center justify-center rounded-sm text-foreground-muted hover:bg-background-base hover:text-foreground"
-                onClick={fold.onToggle}
-              >
-                <ChevronRight
-                  aria-hidden="true"
-                  className={cn(
-                    'h-4 w-4 transition-transform',
-                    fold.open && 'rotate-90',
-                  )}
-                />
-              </button>
-            )}
             <MapPin className="h-4 w-4 shrink-0 text-foreground-muted" />
             {/* The name only is the link, never the whole row: the drag
               handle keeps its own listeners, so a click on the link never
@@ -238,6 +233,34 @@ function LocationRow({
           </CardTitle>
           <DescriptionLine text={location.description} className="pl-6" />
         </div>
+
+        {/* The fold button, at the right end before Delete, like the
+            recipe cards of the Cooking page (owner review of #729): a
+            left arrow when folded, a down arrow when open. A row with
+            nothing inside gets a spacer of the same size, so the Delete
+            column stays in line. */}
+        {fold === null && (
+          <span
+            aria-hidden="true"
+            data-testid="location-fold-spacer"
+            className="h-8 w-8"
+          />
+        )}
+        {fold && (
+          <Button
+            size="icon"
+            variant="neutral-ghost"
+            aria-expanded={fold.open}
+            aria-label={t('locationTree.toggle', { name: location.name })}
+            onClick={fold.onToggle}
+          >
+            {fold.open ? (
+              <ChevronDown aria-hidden="true" className="h-4 w-4" />
+            ) : (
+              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+            )}
+          </Button>
+        )}
 
         {/* Delete — hidden for the default location, and without the
             household role to delete. The spacer has the size of the icon
