@@ -149,9 +149,11 @@ describe('delete confirms and notes', APP_TEST_TIMEOUT, () => {
     const shed = await createLocation('Shed')
     // Notes at Cabin only; Shed and the default location have none
     await setLocationNote(cabinId, { kind: 'location' }, 'Cabin note', null)
-    renderAt('/settings/household/locations')
-
+    // Delete is on the location's Info tab (owner review round 4 of #729)
+    renderAt(`/settings/household/locations/${cabinId}`)
     expect(await confirmText('Delete Cabin')).toContain(DELETED_TOO)
+    cleanup()
+    renderAt(`/settings/household/locations/${shed.id}`)
     expect(await confirmText(`Delete ${shed.name}`)).not.toContain(DELETED_TOO)
     // The default location of local mode has no delete; a note there is
     // the active location's, not tested here

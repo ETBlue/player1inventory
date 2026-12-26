@@ -952,7 +952,7 @@ describe('cloud locations have no default location', () => {
     mockMode('cloud')
   })
 
-  it('user in cloud mode sees delete and drag controls on every location, the first one too', async () => {
+  it('user in cloud mode sees drag controls on every location, the first one too', async () => {
     // Given two cloud locations, the first at `order` 0
     const Wrapper = makeWrapper([getLocationsMock])
 
@@ -964,12 +964,9 @@ describe('cloud locations have no default location', () => {
     )
     expect(await screen.findByText('Cloud Warehouse')).toBeInTheDocument()
 
-    // Then every row, the first one included, can be deleted and dragged,
-    // and no row is labelled as the default
+    // Then every row, the first one included, can be dragged, and no row is
+    // labelled as the default (Delete is on the location's Info tab)
     for (const name of ['Cloud Warehouse', 'Cloud Office']) {
-      expect(
-        screen.getByRole('button', { name: `Delete ${name}` }),
-      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: `Drag to reorder ${name}` }),
       ).toBeInTheDocument()
