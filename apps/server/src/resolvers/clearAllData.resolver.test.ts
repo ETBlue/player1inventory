@@ -3,6 +3,8 @@ import { ApolloServer } from '@apollo/server'
 import { typeDefs } from '../schema/index.js'
 import { resolvers } from '../resolvers/index.js'
 import type { AppLanguage, Context } from '../context.js'
+import { LONG_TRANSACTION } from '../lib/transactionLimits.js'
+import { clearQueryLog } from '../test/countQueries.js'
 import type { HouseholdWorld } from '../test/householdWorld.js'
 import {
   householdMemberRow,
@@ -54,9 +56,13 @@ const shared = vi.hoisted(() => ({
 }))
 const { events } = shared
 
+const txLog = vi.hoisted(() => ({ calls: [] as string[], options: [] as unknown[] }))
+
 vi.mock('../lib/prisma.js', async () => {
   const { createHouseholdWorld } = await import('../test/householdWorld.js')
+  const { countingTransaction } = await import('../test/countQueries.js')
   const world = createHouseholdWorld()
+  world.extend({ $transaction: countingTransaction(world.client.$transaction, txLog) })
   // The world's own model objects, held BEFORE `extend` replaces them on the
   // client, so each wrapper below calls the real one and not itself.
   const base = {
@@ -281,6 +287,12 @@ describe('clearAllData clears the household', () => {
     for (const model of shared.RECORDED) {
       expect(recorded[model]?.deleteMany.mock.calls, model).toStrictEqual([[expected[model]]])
     }
+  })
+
+  it('asks for a longer time limit than Prisma\'s 5 seconds: about 32 queries, each a slow round trip in production', async () => {
+    clearQueryLog(txLog)
+    expect((await run(CLEAR)).errors).toBeUndefined()
+    expect(txLog.options).toEqual([LONG_TRANSACTION])
   })
 
   it('household owner who clears keeps the other household untouched, and their own household is emptied', async () => {
