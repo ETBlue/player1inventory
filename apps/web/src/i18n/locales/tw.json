@@ -1082,7 +1082,9 @@
         "retry": "再試一次",
         "unnamed": "據點",
         "choosePerson": "選擇一個人",
-        "membersLoadError": "家庭成員讀取失敗，請再試一次。"
+        "membersLoadError": "家庭成員讀取失敗，請再試一次。",
+        "fromTop": "人員來自 {{top}}。請到 {{top}} 的頁面更改。",
+        "openTop": "開啟 {{top}}"
       },
       "danger": {
         "title": "危險區域",
@@ -1126,6 +1128,37 @@
         "label": "據點內的層數",
         "hint": "最上層的據點裡最多可以有幾層子據點。1 表示子據點裡不能再有子據點。",
         "tooDeep": "{{name}} 有 {{depth}} 層。請先把它的一些子據點往上移，或保留較大的數字。"
+      },
+      "place": {
+        "inside": "位於 {{path}} 裡",
+        "top": "最上層的據點"
+      },
+      "addInside": "在 {{name}} 裡新增據點",
+      "addInsideTitle": "在 {{name}} 裡新增據點",
+      "addInsideTooDeep": "{{name}} 已達上限。據點內的層數：{{depth}}（設定 › 據點）。",
+      "move": {
+        "button": "移到…",
+        "defaultStaysTop": "{{name}} 一定是最上層的據點。",
+        "pickerTitle": "把 {{name}} 移到…",
+        "pickerDescription": "選擇要把 {{name}} 放進哪個據點。它的子據點會一起移動。",
+        "topLevel": "不放進其他據點（最上層）",
+        "current": "{{name}} 現在就在裡面",
+        "currentTop": "{{name}} 已經是最上層的據點",
+        "tooDeep": "太深了。據點內的層數：{{depth}}",
+        "notOrganizer": "只有 {{top}} 的據點王可以把據點移進去",
+        "confirmTitle": "要把 {{name}} 移進 {{target}} 嗎？",
+        "confirmTitleTop": "要讓 {{name}} 成為最上層的據點嗎？",
+        "confirmDescription": "{{name}} 和它的子據點會改用 {{top}} 的人員。",
+        "confirmDescriptionTop": "{{name}} 會有自己的人員。現在看得到它的人都保留原本的角色，除非你更改。",
+        "gain": "會看得到 {{name}} 的人",
+        "loss": "會看不到 {{name}} 的人",
+        "peopleTitle": "{{name}} 的人員",
+        "roleLabel": "{{name}} 的角色",
+        "noAccess": "無權限",
+        "confirm": "移動",
+        "moving": "移動中…",
+        "changed": "看得到 {{name}} 的人變了。請再看一次名單，再移動它。",
+        "error": "移動 {{name}} 失敗，請再試一次。"
       }
     },
     "shelves": {
