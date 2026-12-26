@@ -59,6 +59,8 @@ const WHERE: WhereSpec = {
   lang: 'equals',
   text: 'equals',
   ...Object.fromEntries(TARGET_COLUMNS.map((c) => [c, 'nullableIn'])),
+  // Prisma's `OR` over the target columns: one read for every kind at once.
+  OR: { or: Object.fromEntries(TARGET_COLUMNS.map((c) => [c, 'nullableIn'])) },
 }
 
 /** P2002: a unique key or the primary key is taken. */
@@ -111,11 +113,15 @@ export function createNameProposalRejectionFake(seed: NameProposalRejectionRow[]
 
   function select(where: Where | undefined): NameProposalRejectionRow[] {
     checkWhere('nameProposalRejectionFake', where, WHERE)
-    return state.rows.filter((row) =>
-      Object.entries(where ?? {}).every(
-        ([key, filter]) => filter === undefined || matchesValue(row[key as keyof NameProposalRejectionRow], filter),
-      ),
-    )
+    return state.rows.filter((row) => matchesWhere(row, where))
+  }
+
+  function matchesWhere(row: NameProposalRejectionRow, where: Where | undefined): boolean {
+    return Object.entries(where ?? {}).every(([key, filter]) => {
+      if (filter === undefined) return true
+      if (key === 'OR') return (filter as Where[]).some((branch) => matchesWhere(row, branch))
+      return matchesValue(row[key as keyof NameProposalRejectionRow], filter)
+    })
   }
 
   function shape(row: NameProposalRejectionRow, sel: Select): NameProposalRejectionRow {

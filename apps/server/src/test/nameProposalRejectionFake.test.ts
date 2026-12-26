@@ -66,4 +66,15 @@ describe('nameProposalRejectionFake', () => {
     fake.forgetHouseholds(['hh_2'])
     expect(fake.state.rows).toEqual([])
   })
+  it('matches OR over the target columns, and refuses another key inside OR', async () => {
+    const fake = createNameProposalRejectionFake()
+    await fake.client.create({ data: { ...BASE, itemId: 'i1' } })
+    await fake.client.create({ data: { ...BASE, tagId: 't1' } })
+    await fake.client.create({ data: { ...BASE, itemId: 'i9' } })
+    const rows = await fake.client.findMany({
+      where: { householdId: 'hh_1', OR: [{ itemId: { in: ['i1'] } }, { tagId: { in: ['t1'] } }] },
+    })
+    expect(rows.map((r) => r.itemId ?? r.tagId)).toEqual(['i1', 't1'])
+    await expect(fake.client.findMany({ where: { OR: [{ text: '牛奶' }] } })).rejects.toThrow()
+  })
 })
