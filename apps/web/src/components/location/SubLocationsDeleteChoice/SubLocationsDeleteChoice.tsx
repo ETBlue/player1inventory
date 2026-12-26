@@ -81,7 +81,7 @@ export function SubLocationsDeleteChoice({
         aria-label={t('settings.locations.deleteSubLocations.label', {
           location: locationName,
         })}
-        className="m-0 flex border-0 p-0"
+        className="mx-0 flex min-w-0 border-0 p-0"
       >
         {option(
           'moveUp',

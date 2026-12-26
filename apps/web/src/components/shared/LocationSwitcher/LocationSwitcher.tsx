@@ -134,7 +134,7 @@ export function LocationSwitcher({
   const rows = searching
     ? searchLocationTreeRows(all, query)
     : visible.map((view) => ({ ...view, matched: true }))
-  const searchBoxRef = useRef<HTMLDivElement>(null)
+  const searchBoxRef = useRef<HTMLFieldSetElement>(null)
   // A Radix menu item takes the focus when the mouse moves over it. While
   // the person types in the search box that would move their typing to the
   // menu, so the move is cancelled then (Radix skips its focus on
@@ -200,27 +200,33 @@ export function LocationSwitcher({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         {showSearch && (
-          <div
+          // A fieldset (role `group`): a menu may hold only menu items and
+          // groups (axe `aria-required-children`), so the text box and the
+          // "no match" line sit in one group
+          <fieldset
             ref={searchBoxRef}
-            className="flex items-center gap-2 border-b border-accessory-default px-2"
+            aria-label={t('locationSwitcher.search')}
+            className="mx-0 min-w-0 border-0 p-0"
           >
-            <Search
-              aria-hidden="true"
-              className="size-4 shrink-0 text-foreground-muted"
-            />
-            <SearchInput
-              label={t('locationSwitcher.search')}
-              value={query}
-              onValueChange={setQuery}
-              className="h-9 px-0 outline-none"
-              inputProps={{ onKeyDown: onSearchKeyDown }}
-            />
-          </div>
-        )}
-        {searching && rows.length === 0 && (
-          <p className="px-2 py-3 text-sm text-foreground-muted">
-            {t('locationSwitcher.noMatch', { query: query.trim() })}
-          </p>
+            <div className="flex items-center gap-2 border-b border-accessory-default px-2">
+              <Search
+                aria-hidden="true"
+                className="size-4 shrink-0 text-foreground-muted"
+              />
+              <SearchInput
+                label={t('locationSwitcher.search')}
+                value={query}
+                onValueChange={setQuery}
+                className="h-9 px-0 outline-none"
+                inputProps={{ onKeyDown: onSearchKeyDown }}
+              />
+            </div>
+            {searching && rows.length === 0 && (
+              <p className="px-2 py-3 text-sm text-foreground-muted">
+                {t('locationSwitcher.noMatch', { query: query.trim() })}
+              </p>
+            )}
+          </fieldset>
         )}
         {rows.map(({ row: location, depth, childCount, open, matched }) => (
           <div key={location.id} className="flex items-center">
