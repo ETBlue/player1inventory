@@ -6,36 +6,18 @@ import type { LinkSuggestionWorld } from '../test/linkSuggestionWorld.js'
 // of two households, the skip rules, the limits, and the event after the
 // commit.
 
-const hooks = vi.hoisted(() => ({ depth: 0, options: [] as unknown[], calls: [] as string[] }))
+const hooks = vi.hoisted(() => ({ depth: 0, log: { calls: [] as string[], options: [] as unknown[] } }))
 
 vi.mock('./prisma.js', async () => {
   const { createLinkSuggestionWorld } = await import('../test/linkSuggestionWorld.js')
   const l = createLinkSuggestionWorld()
-  const plain = l.world.client.$transaction
+  const { countingTransaction } = await import('../test/countQueries.js')
+  const counting = countingTransaction(l.world.client.$transaction, hooks.log)
   l.world.extend({
     $transaction: async (arg: unknown, options?: unknown) => {
       hooks.depth += 1
-      hooks.options.push(options)
-      // Every query inside the callback is one database round trip: count them.
-      const counted = (tx: Record<string, unknown>) =>
-        new Proxy(tx, {
-          get(obj, model) {
-            const value = Reflect.get(obj, model)
-            if (typeof model !== 'string' || !value || typeof value !== 'object') return value
-            return new Proxy(value as Record<string, unknown>, {
-              get(m, method) {
-                const fn = Reflect.get(m, method)
-                if (typeof method !== 'string' || typeof fn !== 'function') return fn
-                return (...args: unknown[]) => {
-                  hooks.calls.push(`${model}.${method}`)
-                  return fn.apply(m, args)
-                }
-              },
-            })
-          },
-        })
       try {
-        return await plain(async (tx: Record<string, unknown>) => (arg as (t: unknown) => Promise<unknown>)(counted(tx)))
+        return await counting(arg, options)
       } finally {
         hooks.depth -= 1
       }
@@ -44,6 +26,7 @@ vi.mock('./prisma.js', async () => {
   return { prisma: { ...l.world.client, $l: l } }
 })
 
+import { clearQueryLog } from '../test/countQueries.js'
 import { householdMemberRow, householdRow } from '../test/householdRows.js'
 import { type ChangeEvent, liveEvents } from './liveEvents.js'
 import {
@@ -53,6 +36,7 @@ import {
   TOO_MANY_PENDING_LINKS,
 } from './linkSuggestions.js'
 import { prisma } from './prisma.js'
+import { LONG_TRANSACTION } from './transactionLimits.js'
 
 const l = (prisma as unknown as { $l: LinkSuggestionWorld }).$l
 const { suggestions } = l
@@ -67,8 +51,7 @@ const linksOf = (count: number, prefix: string) =>
 
 function seed() {
   hooks.depth = 0
-  hooks.options = []
-  hooks.calls = []
+  clearQueryLog(hooks.log)
   l.resetAll()
   l.world.seedHouseholds({
     households: [householdRow('hh_1', 'user_owner'), householdRow('hh_2', OTTO)],
@@ -253,8 +236,7 @@ describe('createLinkSuggestions', () => {
     // query is one slow round trip to the database)
     await seedRow({ url: MAP, kind: 'map' })
     l.addVendor({ id: 'empty', householdId: 'hh_1', links: [] })
-    hooks.calls = []
-    hooks.options = []
+    clearQueryLog(hooks.log)
     // When the agent sends 9 suggestions for two vendors, one of them the
     // same map with a new title
     const answer = await createLinkSuggestions(prisma, CALLER, [
@@ -264,7 +246,7 @@ describe('createLinkSuggestions', () => {
     // Then every entry is written
     expect(answer).toEqual({ added: 8, replaced: 1, skipped: [] })
     // And the transaction made a fixed number of queries: none per new entry
-    expect([...hooks.calls].sort()).toEqual(
+    expect([...hooks.log.calls].sort()).toEqual(
       [
         'householdMember.findUnique',
         'vendor.findMany',
@@ -275,7 +257,7 @@ describe('createLinkSuggestions', () => {
       ].sort(),
     )
     // And it asks for a longer time limit than Prisma's 5 seconds
-    expect(hooks.options).toEqual([{ timeout: 20_000, maxWait: 10_000 }])
+    expect(hooks.log.options).toEqual([LONG_TRANSACTION])
   })
 
   it('skips a waiting suggestion that a manager rejected while the call ran, and never changes it', async () => {

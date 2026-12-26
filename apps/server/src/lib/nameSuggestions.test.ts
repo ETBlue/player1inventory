@@ -5,36 +5,18 @@ import type { NameSuggestionWorld } from '../test/nameSuggestionWorld.js'
 // (catalog templates plan PR M1, task M1.5; design 9.5): the role, the ids of
 // two households, the skip rules, the limits, and the event after the commit.
 
-const hooks = vi.hoisted(() => ({ depth: 0, options: [] as unknown[], calls: [] as string[] }))
+const hooks = vi.hoisted(() => ({ depth: 0, log: { calls: [] as string[], options: [] as unknown[] } }))
 
 vi.mock('./prisma.js', async () => {
   const { createNameSuggestionWorld } = await import('../test/nameSuggestionWorld.js')
   const n = createNameSuggestionWorld()
-  const plain = n.world.client.$transaction
+  const { countingTransaction } = await import('../test/countQueries.js')
+  const counting = countingTransaction(n.world.client.$transaction, hooks.log)
   n.world.extend({
     $transaction: async (arg: unknown, options?: unknown) => {
       hooks.depth += 1
-      hooks.options.push(options)
-      // Every query inside the callback is one database round trip: count them.
-      const counted = (tx: Record<string, unknown>) =>
-        new Proxy(tx, {
-          get(obj, model) {
-            const value = Reflect.get(obj, model)
-            if (typeof model !== 'string' || !value || typeof value !== 'object') return value
-            return new Proxy(value as Record<string, unknown>, {
-              get(m, method) {
-                const fn = Reflect.get(m, method)
-                if (typeof method !== 'string' || typeof fn !== 'function') return fn
-                return (...args: unknown[]) => {
-                  hooks.calls.push(`${model}.${method}`)
-                  return fn.apply(m, args)
-                }
-              },
-            })
-          },
-        })
       try {
-        return await plain(async (tx: Record<string, unknown>) => (arg as (t: unknown) => Promise<unknown>)(counted(tx)))
+        return await counting(arg, options)
       } finally {
         hooks.depth -= 1
       }
@@ -43,10 +25,12 @@ vi.mock('./prisma.js', async () => {
   return { prisma: { ...n.world.client, $n: n } }
 })
 
+import { clearQueryLog } from '../test/countQueries.js'
 import { householdMemberRow, householdRow } from '../test/householdRows.js'
 import { type ChangeEvent, liveEvents } from './liveEvents.js'
 import { createNameSuggestions, MAX_PENDING_SUGGESTIONS, type SuggestionEntry, TOO_MANY_PENDING } from './nameSuggestions.js'
 import { prisma } from './prisma.js'
+import { LONG_TRANSACTION } from './transactionLimits.js'
 
 const n = (prisma as unknown as { $n: NameSuggestionWorld }).$n
 const { suggestions, rejections } = n
@@ -58,8 +42,7 @@ const DAY = 24 * 60 * 60 * 1000
 
 function seed() {
   hooks.depth = 0
-  hooks.options = []
-  hooks.calls = []
+  clearQueryLog(hooks.log)
   n.resetAll()
   n.world.seedHouseholds({
     households: [householdRow('hh_1', 'user_owner'), householdRow('hh_2', OTTO)],
@@ -287,8 +270,7 @@ describe('createNameSuggestions', () => {
     for (const id of items) n.addRow('item', { id, householdId: 'hh_1', name: id, names: { en: id } })
     n.addRow('tag', { id: 'fruit', householdId: 'hh_1', name: 'Fruit', names: { en: 'Fruit' } })
     n.addRow('vendor', { id: 'costco', householdId: 'hh_1', name: 'Costco', names: { en: 'Costco' } })
-    hooks.calls = []
-    hooks.options = []
+    clearQueryLog(hooks.log)
 
     // When the agent sends 35 suggestions of three kinds, one of them a new
     // text for Milk
@@ -306,7 +288,7 @@ describe('createNameSuggestions', () => {
     expect(suggestions.state.rows.filter((r) => r.state === 'pending')).toHaveLength(34)
     // And the transaction made one query per kind of target, plus six: no
     // query per entry
-    expect([...hooks.calls].sort()).toEqual(
+    expect([...hooks.log.calls].sort()).toEqual(
       [
         'householdMember.findUnique',
         'item.findMany',
@@ -320,7 +302,7 @@ describe('createNameSuggestions', () => {
       ].sort(),
     )
     // And it asks for a longer time limit than Prisma's 5 seconds
-    expect(hooks.options).toEqual([{ timeout: 20_000, maxWait: 10_000 }])
+    expect(hooks.log.options).toEqual([LONG_TRANSACTION])
   })
 
   it('adds a pending row when the one it would replace was rejected meanwhile', async () => {
