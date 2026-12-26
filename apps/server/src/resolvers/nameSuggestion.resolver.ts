@@ -21,6 +21,7 @@
 // DELETE CASCADE of the catalog row remove a rejected row. Every write that changed something
 // publishes one household-level `CATALOG` event AFTER the commit.
 import { isNameLanguage, type LocalizedNames } from '@p1i/types'
+import type { Prisma } from '@prisma/client'
 import { requireAuth } from '../context.js'
 import type { NameProposalRejection, NameSuggestion, Resolvers } from '../generated/graphql.js'
 import { recordActivity } from '../lib/activity.js'
@@ -34,7 +35,6 @@ import {
   filledText,
   type NameField,
   type ProposalRejectionRow,
-  proposalUniqueWhere,
   readTargets,
   type SuggestionRow,
   TARGET_COLUMN,
@@ -44,6 +44,7 @@ import {
 } from '../lib/nameSuggestions.js'
 import { prisma } from '../lib/prisma.js'
 import { publishHouseholdChange } from '../lib/publishChange.js'
+import { LONG_TRANSACTION } from '../lib/transactionLimits.js'
 
 /** At most this many fills per `applyNames` (design 9.4). */
 export const MAX_FILLS = 500
@@ -170,10 +171,14 @@ export const nameSuggestionResolvers: Resolvers = {
 
       const result = await prisma.$transaction(async (tx) => {
         const targets = await targetsOf(tx, householdId, clean)
-        // The maps this call writes, so two fills of one row build on each other.
-        const written = new Map<string, LocalizedNames>()
+        // The maps this call writes, so two fills of one row build on each
+        // other. Each map is written ONCE, after the loop: production pays
+        // one slow round trip per query (`lib/transactionLimits.ts`).
+        const written = new Map<string, { fill: (typeof clean)[number]; map: LocalizedNames }>()
+        // The slots whose PENDING row goes, and the rows the fills came from.
+        const slots: Record<string, string>[] = []
+        const usedIds: string[] = []
         let filled = 0
-        let deleted = 0
         const skipped: string[] = []
         for (const fill of clean) {
           const target = targets.get(fill.kind)?.get(fill.targetId)
@@ -182,40 +187,38 @@ export const nameSuggestionResolvers: Resolvers = {
             continue
           }
           const key = `${fill.kind}:${fill.targetId}:${fill.field}`
-          const map = written.get(key) ?? target[fill.field]
+          const map = written.get(key)?.map ?? target[fill.field]
           if ((map as Record<string, string | undefined>)[fill.lang]) {
             skipped.push(fill.skipId)
           } else {
-            const next = { ...map, [fill.lang]: fill.text }
-            await writeTargetField(tx, householdId, fill.kind, fill.targetId, fill.field, next)
-            written.set(key, next)
+            written.set(key, { fill, map: { ...map, [fill.lang]: fill.text } })
             filled += 1
           }
           // The PENDING row of this slot goes either way: the language is
           // filled now, so it has nothing left to propose. The REJECTED rows
           // stay until a person deletes them (owner decision 2026-12-13).
-          const gone = await tx.nameSuggestion.deleteMany({
-            where: {
-              householdId,
-              [TARGET_COLUMN[fill.kind]]: fill.targetId,
-              field: fill.field,
-              lang: fill.lang,
-              state: 'pending',
-            },
-          })
-          deleted += gone.count
+          slots.push({ [TARGET_COLUMN[fill.kind]]: fill.targetId, field: fill.field, lang: fill.lang })
           // The row the fill came from goes too, also when it is a rejected
           // row a manager approved from the Rejected list.
-          if (fill.suggestionId) {
-            const used = await tx.nameSuggestion.deleteMany({ where: { householdId, id: { in: [fill.suggestionId] } } })
-            deleted += used.count
-          }
+          if (fill.suggestionId) usedIds.push(fill.suggestionId)
+        }
+        for (const { fill, map } of written.values()) {
+          await writeTargetField(tx, householdId, fill.kind, fill.targetId, fill.field, map)
+        }
+        let deleted = 0
+        if (slots.length > 0) {
+          const gone = await tx.nameSuggestion.deleteMany({ where: { householdId, state: 'pending', OR: slots } })
+          deleted += gone.count
+        }
+        if (usedIds.length > 0) {
+          const used = await tx.nameSuggestion.deleteMany({ where: { householdId, id: { in: usedIds } } })
+          deleted += used.count
         }
         if (filled > 0) {
           await recordActivity(tx, { householdId, actorId: userId, action: 'NAMES_FILLED', details: { count: filled } })
         }
         return { filled, skipped, changed: filled + deleted > 0 }
-      })
+      }, LONG_TRANSACTION)
       if (result.changed) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return { filled: result.filled, skipped: result.skipped }
     },
@@ -317,33 +320,33 @@ export const nameSuggestionResolvers: Resolvers = {
 
       const added = await prisma.$transaction(async (tx) => {
         const targets = await targetsOf(tx, householdId, clean)
+        // ONE read of the stored rows for every kind, and ONE write.
         const stored = new Set<string>()
-        for (const [kind, ids] of idsByKind) {
-          const column = TARGET_COLUMN[kind]
+        const anyTarget = [...idsByKind].map(([kind, ids]) => ({ [TARGET_COLUMN[kind]]: { in: [...new Set(ids)] } }))
+        if (anyTarget.length > 0) {
           const rows = (await tx.nameProposalRejection.findMany({
-            where: { householdId, [column]: { in: [...new Set(ids)] } },
+            where: { householdId, OR: anyTarget },
           })) as ProposalRejectionRow[]
-          for (const row of rows) stored.add(`${kind}:${row[column]}:${row.field}:${row.lang}:${row.text}`)
+          for (const row of rows) {
+            const { kind, targetId } = targetOf(row)
+            stored.add(`${kind}:${targetId}:${row.field}:${row.lang}:${row.text}`)
+          }
         }
-        let count = 0
+        const creates: Prisma.NameProposalRejectionCreateManyInput[] = []
         for (const p of clean) {
           if (!targets.get(p.kind)?.get(p.targetId)) continue
           const key = `${p.kind}:${p.targetId}:${p.field}:${p.lang}:${p.text}`
           if (stored.has(key)) continue
           stored.add(key)
           const column = TARGET_COLUMN[p.kind]
-          // An upsert, not a create: a second manager who rejects the same
-          // text at the same time finds the row and changes nothing.
-          await tx.nameProposalRejection.upsert({
-            where: proposalUniqueWhere(column, p.targetId, p.field, p.lang, p.text),
-            create: { householdId, [column]: p.targetId, field: p.field, lang: p.lang, text: p.text, rejectedById: userId },
-            update: {},
-            select: { id: true },
-          })
-          count += 1
+          creates.push({ householdId, [column]: p.targetId, field: p.field, lang: p.lang, text: p.text, rejectedById: userId })
         }
-        return count
-      })
+        if (creates.length === 0) return 0
+        // `skipDuplicates`: a second manager who rejects the same text at the
+        // same time already stored the row; this call adds nothing for it.
+        const done = await tx.nameProposalRejection.createMany({ data: creates, skipDuplicates: true })
+        return done.count
+      }, LONG_TRANSACTION)
       if (added > 0) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return added
     },

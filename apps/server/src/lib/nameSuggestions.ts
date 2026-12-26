@@ -448,30 +448,3 @@ export async function createNameSuggestions(
 function keyOf(kind: CatalogKind, id: string, field: string, lang: string): string {
   return `${kind}:${id}:${field}:${lang}`
 }
-
-/** The upsert `where` of one rejected template proposal's compound unique key. */
-export function proposalUniqueWhere(
-  column: TargetColumn,
-  targetId: string,
-  field: NameField,
-  lang: string,
-  text: string,
-): Prisma.NameProposalRejectionWhereUniqueInput {
-  const key = { [`${column}_field_lang_text`]: { [column]: targetId, field, lang, text } }
-  return key as unknown as Prisma.NameProposalRejectionWhereUniqueInput
-}
-
-/**
- * The upsert `where` of a slot's PENDING row: the compound key
- * `<target>_field_lang_pendingSlot` with `pendingSlot: true` (the generated
- * column is TRUE only while the row is pending).
- */
-export function pendingUniqueWhere(
-  column: TargetColumn,
-  targetId: string,
-  field: NameField,
-  lang: string,
-): Prisma.NameSuggestionWhereUniqueInput {
-  const key = { [`${column}_field_lang_pendingSlot`]: { [column]: targetId, field, lang, pendingSlot: true } }
-  return key as unknown as Prisma.NameSuggestionWhereUniqueInput
-}

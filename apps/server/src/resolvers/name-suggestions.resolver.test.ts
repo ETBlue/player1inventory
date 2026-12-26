@@ -22,13 +22,19 @@ import type { NameSuggestionWorld } from '../test/nameSuggestionWorld.js'
 // hh_1: Milk (EN only), 豆漿 (TW only), the tag Dairy (EN only), the vendor
 // Costco (EN only), an own nutrient (EN only). hh_2: Bread (EN only).
 
+const hooks = vi.hoisted(() => ({ log: { calls: [] as string[], options: [] as unknown[] } }))
+
 vi.mock('../lib/prisma.js', async () => {
   const { createNameSuggestionWorld } = await import('../test/nameSuggestionWorld.js')
+  const { countingTransaction } = await import('../test/countQueries.js')
   const n = createNameSuggestionWorld()
+  n.world.extend({ $transaction: countingTransaction(n.world.client.$transaction, hooks.log) })
   return { prisma: { ...n.world.client, $n: n } }
 })
 
 import { prisma } from '../lib/prisma.js'
+import { LONG_TRANSACTION } from '../lib/transactionLimits.js'
+import { clearQueryLog } from '../test/countQueries.js'
 import { householdMemberRow, householdRow } from '../test/householdRows.js'
 
 const n = (prisma as unknown as { $n: NameSuggestionWorld }).$n
@@ -40,6 +46,7 @@ const OTTO = 'user_otto'
 const DAY = 24 * 60 * 60 * 1000
 
 function seed() {
+  clearQueryLog(hooks.log)
   n.resetAll()
   world.seedHouseholds({
     households: [householdRow('hh_1', MGR), householdRow('hh_2', OTTO)],
@@ -231,6 +238,41 @@ describe('applyNames', () => {
     expect(res.data?.applyNames).toEqual({ filled: 1, skipped: ['dairy'] })
     expect(n.rowOf('tag', 'dairy')).toMatchObject({ names: { en: 'Dairy', tw: '乳製品' } })
   })
+
+  it('uses a fixed number of queries in its transaction, however many fills it gets', async () => {
+    // Given 20 items with a pending TW suggestion each, and a tag
+    // (production: each query is one slow round trip to the database)
+    const items = Array.from({ length: 20 }, (_, i) => `item${i}`)
+    const fills = []
+    for (const id of items) {
+      n.addRow('item', { id, householdId: 'hh_1', name: id, names: { en: id } })
+      const s = await suggest({ itemId: id, text: `${id} 中` })
+      fills.push({ kind: 'item', targetId: id, field: 'names', lang: 'tw', text: `${id} 中`, suggestionId: s.id })
+    }
+    clearQueryLog(hooks.log)
+    // When the manager approves them all, and fills the tag and Milk's unit
+    const res = await run(APPLY, {
+      fills: [
+        ...fills,
+        { kind: 'tag', targetId: 'dairy', field: 'names', lang: 'tw', text: '乳製品' },
+        { kind: 'item', targetId: 'milk', field: 'packageUnitNames', lang: 'tw', text: '瓶' },
+      ],
+    })
+    // Then every fill is written and every suggestion is gone
+    expect(res.errors).toBeUndefined()
+    expect(res.data?.applyNames).toEqual({ filled: 22, skipped: [] })
+    expect(suggestions.state.rows).toEqual([])
+    expect(n.rowOf('item', 'item7')).toMatchObject({ names: { en: 'item7', tw: 'item7 中' } })
+    // And the transaction made one write per row and field, and a fixed
+    // number of other queries: no delete per fill
+    const count = (call: string) => hooks.log.calls.filter((c) => c === call).length
+    expect(count('item.updateMany')).toBe(21)
+    expect(count('tag.updateMany')).toBe(1)
+    expect(count('nameSuggestion.deleteMany')).toBe(2)
+    expect(hooks.log.calls).toHaveLength(2 + 22 + 2 + 1)
+    // And it asks for a longer time limit than Prisma's 5 seconds
+    expect(hooks.log.options).toEqual([LONG_TRANSACTION])
+  })
 })
 
 describe('nameSuggestions', () => {
@@ -393,6 +435,32 @@ describe('rejected template proposals', () => {
     const restored = await run(RESTORE_PROPOSALS, { ids: [id] })
     expect(restored.data?.restoreNameProposals).toBe(1)
     expect(rejections.state.rows).toEqual([])
+  })
+
+  it('stores many rejected proposals with a fixed number of queries', async () => {
+    // Given 20 items and a tag, and one TW text of Milk rejected before
+    const items = Array.from({ length: 20 }, (_, i) => `item${i}`)
+    for (const id of items) n.addRow('item', { id, householdId: 'hh_1', name: id, names: { en: id } })
+    await rejectProposal({ itemId: 'milk', text: '牛奶' })
+    clearQueryLog(hooks.log)
+    // When the manager rejects a template text for each, Milk's again
+    const res = await run(REJECT_PROPOSALS, {
+      proposals: [
+        ...items.map((id) => ({ kind: 'item', targetId: id, field: 'names', lang: 'tw', text: `${id} 中` })),
+        { kind: 'tag', targetId: 'dairy', field: 'names', lang: 'tw', text: '乳製品' },
+        { kind: 'item', targetId: 'milk', field: 'names', lang: 'tw', text: '牛奶' },
+      ],
+    })
+    // Then 21 new rows are stored, and Milk keeps its one row
+    expect(res.errors).toBeUndefined()
+    expect(res.data?.rejectNameProposals).toBe(21)
+    expect(rejections.state.rows).toHaveLength(22)
+    // And the transaction read each kind once, read the stored rows once
+    // and wrote once
+    expect([...hooks.log.calls].sort()).toEqual(
+      ['item.findMany', 'tag.findMany', 'nameProposalRejection.findMany', 'nameProposalRejection.createMany'].sort(),
+    )
+    expect(hooks.log.options).toEqual([LONG_TRANSACTION])
   })
 
   it('a second reject of the same text stores nothing new; another text is its own row', async () => {
