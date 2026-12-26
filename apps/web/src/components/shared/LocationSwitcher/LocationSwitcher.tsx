@@ -188,11 +188,6 @@ export function LocationSwitcher({
               )}
               onClick={() => setActiveLocationId(location.id)}
             >
-              <Check
-                className={
-                  location.id === activeLocationId ? 'opacity-100' : 'opacity-0'
-                }
-              />
               <span className="truncate">{location.name}</span>
               {/* The space keeps the row's accessible name "Kitchen View only",
                   not "KitchenView only". A flex row does not render it. */}
@@ -202,6 +197,20 @@ export function LocationSwitcher({
                   <ViewOnlyBadge className="ml-auto" />
                 </>
               )}
+              {/* The check of the active location is at the RIGHT end, as in
+                  every entity switcher (design guide, Patterns › Entity
+                  Switcher). On the left it pushed every name right, so the
+                  tree indent did not start at one edge. Every row keeps the
+                  space, so a long name is cut at the same place. */}
+              <Check
+                aria-hidden="true"
+                className={cn(
+                  !isViewOnly(location.id) && 'ml-auto',
+                  location.id === activeLocationId
+                    ? 'opacity-100'
+                    : 'opacity-0',
+                )}
+              />
             </DropdownMenuItem>
           </div>
         ))}

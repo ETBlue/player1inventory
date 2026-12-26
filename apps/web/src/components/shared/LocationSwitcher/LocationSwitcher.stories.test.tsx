@@ -202,6 +202,18 @@ describe('LocationSwitcher sub-locations (sub-locations PR W1a)', () => {
     expect(screen.getByRole('menuitem', { name: 'Go bag' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Trunk box' })).toBeNull()
   })
+
+  it('user sees the check of the active location at the right end of its row', async () => {
+    render(<SubLocationsActiveDeep />)
+    await openMenu()
+
+    // The check comes after the name, so every name starts at its tree indent
+    const power = await screen.findByRole('menuitem', { name: 'Power' })
+    const last = power.lastElementChild
+    expect(last?.tagName.toLowerCase()).toBe('svg')
+    expect(last).toHaveClass('opacity-100')
+    expect(power.firstElementChild).toHaveTextContent('Power')
+  })
 })
 
 describe('LocationSwitcher cloud stories smoke tests', () => {
