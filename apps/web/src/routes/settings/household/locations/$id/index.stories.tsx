@@ -331,7 +331,7 @@ export const NobodyToAdd: Story = {
 
 /**
  * A sub-location's page (sub-locations plan task W1b.6): the Kitchen's
- * people, read only, with a link to the Kitchen; Move to… and Add inside
+ * people, read only, with a link to the Kitchen; the Parent location field and Add inside
  * for its organizer.
  */
 export const BagView: Story = {

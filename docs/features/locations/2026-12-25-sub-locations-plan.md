@@ -557,7 +557,8 @@ Design 2.4, 3.3, 4.6, 4.8.
   offered; a too-deep target, or one where the person is not an organizer, is disabled
   with its reason (*Patterns › Permissions*). Stories and story test.
   Mutations: offer the location's own child → red; hide a disabled row instead of showing
-  it → red.
+  it → red. *As built after the owner review of #732: the picker became the Info form's
+  **Parent location** field (`ParentLocationField`); see "As built" below.*
 - [x] **W1b.2 Move confirm.** New `components/location/MoveLocationConfirm`: shown only when
   access changes; "Gain access" and "Lose access" lists; promotion lists the people with
   role pickers, all kept by default. Sends the shown lists as `expectedGain` /
@@ -603,10 +604,20 @@ Branch `feature/sub-locations-w1b-moves-web`. No server change, no Dexie version
   their parents, `searchLocationTreeRows`); the delete confirm on the Info tab names the
   location and asks about the sub-locations; a refused cloud import names the too-deep
   location (`importTreeRefusal`, `settings.import.locationTreeTooDeepCloud`).
-- **The location page** gets a tree line ("Inside House › Go bag", or "A top location"
-  once the household has a sub-location), **Move to…** and **Add a location inside {name}**
-  (`LocationTreeActions` in `$id/index.tsx`). Local "My Home" shows Move to… turned off
-  with the reason (N11).
+- **The location page** gets **Add a location inside {name}** (`LocationAddInside` in
+  `$id/index.tsx`) and, in its Info form, **Parent location** (owner review of #732: "an
+  input field … like how tags work"). The first version had a tree line ("Inside …") and a
+  **Move to…** button with a picker dialog; both are gone.
+- **Parent location** is a Select (`ParentLocationField`): "None (top location)", then the
+  tree. A choice that cannot be picked stays, turned off, with its reason (the location
+  itself or inside it, too deep, not an organizer of that tree). It is part of the form
+  draft (dirty state, the unsaved-changes guard) and the top bar Save moves. Save first
+  plans the move (a read). When access changes (cloud), Save opens the move confirm and
+  writes nothing; Cancel keeps every draft. Then it writes in this order: the name and the
+  description, then the move. A failed name write stops before the move. A refused move
+  keeps the parent draft (the new name is already saved), so Save can try again. Who: the
+  same people who may rename (organizer of the top in cloud; local: everyone). Local "My
+  Home" shows the field turned off with the reason (N11).
 - **A promotion with people always shows the confirm** (the role pickers, all kept by
   default). The plan read "shown only when access changes"; a promotion with all kept
   changes nothing, but the pickers are the only place to change the roles (Q47). With
@@ -712,8 +723,8 @@ Design 6. Starts after T4 is merged (order rule 7).
 
 - [ ] **W4.1 "Inside {location}".** The pack's "where" step gets the third choice; it shows
   only when the person may create a sub-location somewhere (cloud: organizer of a top
-  location; local: always). The picker is `MoveLocationPicker` (W1b) with the same
-  disabled rows. The run: `createLocation(name, description, parentId)`, then
+  location; local: always). The choice of the parent reuses `moveTargets`
+  (`lib/locationMove.ts`) and `ParentLocationField` (W1b) with the same disabled rows. The run: `createLocation(name, description, parentId)`, then
   `addFromTemplate({ stockAt })` at the new location. A location made by a pack turns its
   three switches on and keeps 180 days (N9). Tests in the T4 files
   (`routes/settings/household/template.pack.test.tsx`, `lib/emergencyPack.test.ts`).
