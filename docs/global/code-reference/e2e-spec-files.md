@@ -670,3 +670,20 @@ Both open the same empty Add Item dialog, so the same name is right. A raw
 raw locator and failed the release 2 gate (bug doc
 `docs/global/bugs/2026-12-10-bug-release2-e2e.md`). `bulk-edit-items.spec.ts` keeps it,
 because its tests always seed items first.
+
+## `sub-locations.spec.ts` and `sub-locations-cloud.spec.ts`
+
+The location tree (sub-locations plans PR W1a and W1b). The table of tests is at the top
+of each file.
+
+- `sub-locations.spec.ts` (local): the tree is written with `seedRows` after the first
+  load. Tests: the switcher's folds and search, Settings › Locations folds, the title
+  switcher search, Add inside, Move to… (two taps, Power moves with Go bag), "My Home"
+  stays a top location, delete with "Move them up" and with "Delete them too".
+- `sub-locations-cloud.spec.ts` (cloud only, in `CLOUD_SPECS` and the `local`
+  `testIgnore`): OWNER organizes House and Car; CLEO is a viewer of House. A move of Go
+  bag into Car shows the confirm with CLEO under "Lose access" (axe scan of the dialog),
+  then CLEO's tab gets the live `LOCATION` event and leaves Go bag with one toast. The
+  socket is warmed up first with a household-level change (`createTagType`). A second
+  test checks a bag's People read only.
+- The switcher search box is a `textbox` (`SearchInput`), not a `searchbox`.
