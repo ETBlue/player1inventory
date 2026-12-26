@@ -534,6 +534,33 @@ after 5 s by default, and the person sees "Internal error".
   `reorderLocations` (one upsert per location), `applyUnitSwitch`, `applyShelfFilterPicks`.
   They keep Prisma's default limit. `joinHousehold` already passed 15 s.
 
+## Bulk import round trips (2026-12-26)
+
+Branch `fix/server-bulk-create-items-round-trips`. "Add from template" sends up to 50 rows
+a call through the bulk imports. On Neon the go bag pack stalled: `bulkCreateItems` made
+about six queries per item, and its guard one more per id. The imports are not
+transactions, so no time limit applies; the page gave up instead.
+
+- **The import guard reads a whole batch at once.** `requireOwnRowsOrUnclaimed`
+  (`lib/authz.ts`) is `requireOwnRowOrUnclaimed` for many ids: one unscoped `findMany`
+  ("which ids are taken"), then one scoped `findMany` of the taken ids. Same three answers
+  as the one-id form. `Cart`, `CartItem` and `InventoryLog` keep the one-id form in a loop.
+  `requireOwnRowIdsOrUnclaimed` in `import.resolver.ts` calls it, so every catalog import
+  gains.
+- `bulkCreateItems`: 9 queries for any batch size (2 role reads, the guard, one read of
+  the tags, one of the vendors, `createMany` for items, tag links and vendor links, one
+  closing read). It was about 2 + 7 per item. A tag or vendor of another household is
+  still SKIPPED, not refused. The items are one statement now: all of them are written or
+  none.
+- `bulkCreateItemStocks` and `requireOwnItemStockRefs`: one read of the items, one of the
+  stock ids, one of the pairs, one `createMany`, one read of the new rows. The location
+  checks stay one per distinct location.
+- Test: `import-round-trips.resolver.test.ts` runs 1 row and 20 rows and compares the
+  logged queries (`countingClient`, `test/countQueries.ts`).
+- Known gaps: `bulkUpsertItems`, `bulkUpsertItemStocks`, `bulkCreateRecipes` and the other
+  upserts still write one row at a time (restoring a backup, not "Add from template").
+  "Add from template" still sends one `updateVendor` per store that gets template links.
+
 ## Authorization: root `CLAUDE.md` text of 2026-12-14
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made
