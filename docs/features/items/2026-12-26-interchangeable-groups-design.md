@@ -464,7 +464,7 @@ only when the role is known.
 | read groups, members, group stock | `requireCatalogRole(ctx, 'member')`; group stock reads use `locationIdsWithRole` |
 | create, update, delete a group; add, remove and change members | `requireCatalogRole(ctx, 'manager')`; every item id attached goes through `requireCatalogIds` (a new id kind `itemGroup` too) |
 | "Move the targets to the group" and "give back" (3.2, 3.4) | the same catalog check only. It applies at every location, with no per-location role check (owner answer GQ1 C on the plan, 2026-12-26: a group is household-wide catalog data) |
-| set a group target, refill level, "Active at" | `requireLocationRole(ctx, locationId, 'participant')`, the same as an item target (`itemStock.resolver.ts`) |
+| set a group target, refill level, "Active at" | `requireLocationRole(ctx, locationId, 'participant')`, the same as an item target (`itemStock.resolver.ts`); owner answer GQ3 A on the plan, 2026-12-26 |
 | add, change, remove a recipe group line | `requireCatalogRole(ctx, 'manager')`, as recipe edits today; every group id through `requireCatalogIds` |
 | a sub-location | its role is the role on its top location (already in `requireLocationRole`) |
 | import | starts with `requireCatalogRole(ctx, 'manager')`; `ItemGroup` in `requireOwnRowOrUnclaimed` |

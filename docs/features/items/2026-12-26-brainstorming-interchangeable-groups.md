@@ -64,6 +64,8 @@ status of the interchangable groups?"
 |---|---|---|---|---|---|
 | GQ1 | "Move the targets to the group" when the manager has no stock role at some locations | A move only where allowed, list the rest / B refuse the whole add / C a catalog manager moves targets at every location | A | **C** | owner: "the substitute group is household wide, editing it should have the same effect as other catalog entries (item info, vendor, recipe, tags...). so the solution should be C. it's not breaking rules, it's managing the household wide settings." Every group write is a catalog write (`manager`) and applies at every location |
 | GQ2 | may sub-locations W2 start beside G2 (no migration) | A yes, once G1b is merged / B no, wait for G2 | A | **A** | only G1a has a migration |
+| GQ3 | who sets the group's own target, refill level and "Active at" at one location | A the location rule (`participant` there), like an item target today / B the catalog rule (`manager`) / C either | A | **A** | same as item targets today |
 
-Still open: GQ3 in the plan (who sets the group's own target at one location: the location
-rule, like an item target today, or the catalog rule).
+No question is open.
+
+

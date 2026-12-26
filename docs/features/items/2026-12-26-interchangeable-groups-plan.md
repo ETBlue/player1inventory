@@ -349,7 +349,7 @@ generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
 - [ ] **G1a.6 `setItemGroupStock`.** `setItemGroupStock(groupId, locationId, baseUpdatedAt,
   isActive, targetQuantity, refillThreshold, memberStocks: [{ itemId, stock: ItemStockInput }])`:
   `requireLocationRole(ctx, locationId, 'participant')`, the same rule as an item's target at
-  one location today (`updateItemStock`; open question GQ3), the group id through
+  one location today (`updateItemStock`; owner answer GQ3 A), the group id through
   `requireCatalogIds`, member item ids through `requireLocationItems`. Create or update the
   row with the guard: `baseUpdatedAt: null` means "there was no row" (as notes); a create
   that hits the unique index → `ITEM_GROUP_CHANGED`. The optional `memberStocks` writes the
@@ -731,13 +731,12 @@ Design 4.5, Q8 B, Q15 B.
 | 7 "G-W" | G3 alone would hide warnings (members lose targets, no group line yet) | P4: G3 to G6 in one release |
 | 2.2 "probably v30" | W1a (#729) takes v28; VC4 and maybe W1b take more | order rule 7: the next free number at build time |
 
-## Open questions
+## Plan questions (answered)
 
-GQ1 and GQ2 are answered (owner, 2026-12-26). GQ3 is open; the plan follows its
-recommendation until the owner answers.
+All three plan questions are answered (owner, 2026-12-26). No question is open.
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
 | GQ1 | "Move the targets to the group" when the manager has no `participant` role at some locations | A: move only where the person may write stock / B: refuse the whole add / C: a catalog manager moves targets at every location | **Owner answer: C** (2026-12-26): "the substitute group is household wide, editing it should have the same effect as other catalog entries (item info, vendor, recipe, tags...)… it's not breaking rules, it's managing the household wide settings." Every group write is a catalog write (`manager`) and applies at every location (G1a.5, G3.6) |
-| GQ3 | The group's own target, refill level and "Active at {location}" at ONE location (the Stock tab, the quick update dialog; `setItemGroupStock`). Today an item's target at one location follows the LOCATION rule: `participant` at that location (`updateItemStock`, `itemStock.resolver.ts`), not the catalog rule | A: the location rule, like an item target today (a participant at House sets 葉菜's target at House; a manager with no role at House cannot) / B: the catalog rule (`manager`, any location; a participant cannot) / C: either one (a `manager` anywhere, or a `participant` at that location) | **A** for now, as the design (4.7, 5) and G1a.6 say: it matches item targets, and the person who keeps the stock at a location sets its target. GQ1 C does not change it: "Move the targets" is part of a membership change, a catalog write. If the owner picks B or C, G1a.6 changes its role check and its tests, and G3/G4 change who sees the fields as editable |
+| GQ3 | The group's own target, refill level and "Active at {location}" at ONE location (the Stock tab, the quick update dialog; `setItemGroupStock`). Today an item's target at one location follows the LOCATION rule: `participant` at that location (`updateItemStock`, `itemStock.resolver.ts`), not the catalog rule | A: the location rule, like an item target today (a participant at House sets 葉菜's target at House; a manager with no role at House cannot) / B: the catalog rule (`manager`, any location; a participant cannot) / C: either one (a `manager` anywhere, or a `participant` at that location) | **Owner answer: A** (2026-12-26): the location rule, the same as an item target today. The person who keeps the stock at a location sets its target there. "Move the targets" stays a catalog write (GQ1 C) |
 | GQ2 | May sub-locations W2 start beside G2? G2 adds no migration | A: yes, once G1b is merged / B: no, W2 waits for G2 | **Owner answer: A** (2026-12-26). Order rules 3 and 4 say so |
