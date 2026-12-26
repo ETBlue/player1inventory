@@ -23,13 +23,19 @@ import type { ReferenceWorld } from '../test/referenceWorld.js'
 //   `ne_s`. Every write of hh_1 that names one of these must be FORBIDDEN, and
 //   a write that is not scoped to hh_1 would change them.
 
+const hooks = vi.hoisted(() => ({ log: { calls: [] as string[], options: [] as unknown[] } }))
+
 vi.mock('../lib/prisma.js', async () => {
   const { createReferenceWorld } = await import('../test/referenceWorld.js')
+  const { countingTransaction } = await import('../test/countQueries.js')
   const r = createReferenceWorld()
+  r.world.extend({ $transaction: countingTransaction(r.world.client.$transaction, hooks.log) })
   return { prisma: { ...r.world.client, $r: r } }
 })
 
 import { prisma } from '../lib/prisma.js'
+import { LONG_TRANSACTION } from '../lib/transactionLimits.js'
+import { clearQueryLog } from '../test/countQueries.js'
 import { householdMemberRow, householdRow } from '../test/householdRows.js'
 
 const r = (prisma as unknown as { $r: ReferenceWorld }).$r
@@ -328,6 +334,21 @@ describe('setItemNutrients', () => {
     })
     // The other household's item is untouched
     expect(itemRows('item_s')).toHaveLength(1)
+  })
+
+  it('writes the new list in one statement, whatever its length', async () => {
+    // Given a list of three nutrients (production: one slow round trip per query)
+    clearQueryLog(hooks.log)
+    const res = await run(SET_ITEM, {
+      itemId: 'item_1',
+      nutrients: [{ nutrientRef: 'b:iron' }, { nutrientRef: 'b:vitamin-c' }, { nutrientRef: 'h:nut_parent' }],
+    })
+    // Then the transaction deleted the old rows and created the new ones in
+    // one write each, with a longer time limit
+    expect(res.errors).toBeUndefined()
+    expect(itemRows('item_1')).toHaveLength(3)
+    expect(hooks.log.calls).toEqual(['itemNutrient.deleteMany', 'itemNutrient.createMany'])
+    expect(hooks.log.options).toEqual([LONG_TRANSACTION])
   })
 
   it('an empty list removes every nutrient of the item', async () => {
