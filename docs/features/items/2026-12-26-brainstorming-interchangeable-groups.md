@@ -58,4 +58,12 @@ status of the interchangable groups?"
 |---|---|---|---|---|---|
 | Q15 | a recipe group line needs more than the chosen member has | A take the rest from the next member / B only the chosen member, down to 0 / C ask for a second member | A | **B** | owner choice: the cook uses only the member the line names; the line shows the gap, and the person may pick another member before Done |
 
-No question is open.
+## Fourth round: plan questions (plan PR #731, owner answers 2026-12-26)
+
+| # | Question | Options | Recommended | Owner answer | Reason |
+|---|---|---|---|---|---|
+| GQ1 | "Move the targets to the group" when the manager has no stock role at some locations | A move only where allowed, list the rest / B refuse the whole add / C a catalog manager moves targets at every location | A | **C** | owner: "the substitute group is household wide, editing it should have the same effect as other catalog entries (item info, vendor, recipe, tags...). so the solution should be C. it's not breaking rules, it's managing the household wide settings." Every group write is a catalog write (`manager`) and applies at every location |
+| GQ2 | may sub-locations W2 start beside G2 (no migration) | A yes, once G1b is merged / B no, wait for G2 | A | **A** | only G1a has a migration |
+
+Still open: GQ3 in the plan (who sets the group's own target at one location: the location
+rule, like an item target today, or the catalog rule).

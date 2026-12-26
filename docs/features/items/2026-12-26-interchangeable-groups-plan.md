@@ -196,8 +196,9 @@ as a minimum:
 - a member tracked in grams (菠菜 at 250 g = 1 份, `countsAs` 0.004), so a sum that ignores
   `countsAs` goes red;
 - for role tests: a group of ANOTHER household, a household `member` (refused on catalog
-  writes), a location `viewer` at House (refused on `setItemGroupStock`), and a participant
-  at Car only (refused at House);
+  writes), a household `manager` with NO location role anywhere (allowed on every catalog
+  write, `moveTargets` at every location included: GQ1 C), a location `viewer` at House
+  (refused on `setItemGroupStock`), and a participant at Car only (refused at House);
 - for the race guard: two saves from the same `baseUpdatedAt`; the second must be refused;
 - for total-view tests (G2, G4): a bag inside House with its own stock and its own group
   target, so "worst of its places" differs from "status of the sum".
@@ -228,7 +229,7 @@ against real SQL goes into `CLOUD_SPECS` (`e2e/playwright.config.ts`).
 
 | Rule | Where it applies |
 |---|---|
-| Every authorization check goes through a helper in `authz.ts`; a read across locations uses `locationIdsWithRole`; inside a transaction pass `tx` | G1a (catalog writes `manager`, reads `member`, `setItemGroupStock` `participant`, `itemGroupStocks` reads), G1b (recipe group lines, imports, unit switch) |
+| Every authorization check goes through a helper in `authz.ts`; a read across locations uses `locationIdsWithRole`; inside a transaction pass `tx` | G1a (every group, member and "counts as" write is a catalog write: `manager`, at every location, no per-location check (GQ1 C); reads `member`; `setItemGroupStock` `participant` at its location (GQ3); `itemGroupStocks` reads), G1b (recipe group lines, imports, unit switch) |
 | Every id a catalog write attaches goes through `requireCatalogIds` (call it BEFORE the transaction: it reads with the global client) | G1a (item ids of members, group ids), G1b (group ids of recipe lines, import rows) |
 | A new model goes into `emptyHouseholdWhere`, `deleteHouseholdData`, the `/e2e/cleanup` SQL and `CLEANUP_MODEL_KEYS` | G1a (all four models) |
 | A new importable model goes into `requireOwnRowOrUnclaimed`; every bulk import starts with `requireCatalogRole(ctx, 'manager')`; `clearAllData` asks `owner` and clears the new rows | G1b |
@@ -329,18 +330,26 @@ generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
   transaction (stale base → `ITEM_GROUP_CHANGED`). A `P2002` on `itemId` (a race the read did
   not see) → `ITEM_IN_OTHER_GROUP`. `moveTargets` / `giveBackTargets` (design 3.2, 3.4): move
   (member target × counts as) into the group stock rows and set the member's target and
-  refill to 0, **only at the locations where the caller has `participant`**
-  (`writableLocationIds`); the answer lists the locations it skipped (P8, GQ1). A reorder
+  refill to 0, **at every location, under the catalog rule only** (owner answer GQ1 C): the
+  `manager` check at the top of the mutation is the only role check. No per-location role
+  check, no skipped locations, no partial result. A group is household-wide catalog data,
+  like item info, vendors, recipes and tags; a catalog write already changes every location
+  today (deleting an item deletes its stock rows everywhere). The member's `ItemStock`
+  target writes and the group stock rows go in the same transaction; they do not set
+  `lastCheckedAt` (a target is not a count). A reorder
   with any stale base → `ITEM_GROUP_CHANGED`, nothing written (P9: no new "last save wins").
   Tests `resolvers/itemGroup-members.resolver.test.ts`: every rule above; two people adding
-  DIFFERENT members both keep theirs; `moveTargets` with the *Fixtures* (House target moved,
-  Car skipped for a participant at House only, and the skip is in the answer).
+  DIFFERENT members both keep theirs; `moveTargets` with the *Fixtures* moves the targets at
+  House AND Car; **a `manager` with no location role at Car (or anywhere) can still add
+  members with `moveTargets` and `giveBackTargets`, and every location changes** (GQ1 C).
   Mutations: drop the `fromGroupId` check (move without asking) → red; allow `countsAs` 0 →
-  red; `moveTargets` writes at a location without `participant` → red; reorder ignores the
-  bases → red.
+  red; `moveTargets` skips a location where the manager has no role → red; add a
+  `requireLocationRole` call to `moveTargets` → the "manager with no location role" test is
+  red; reorder ignores the bases → red.
 - [ ] **G1a.6 `setItemGroupStock`.** `setItemGroupStock(groupId, locationId, baseUpdatedAt,
   isActive, targetQuantity, refillThreshold, memberStocks: [{ itemId, stock: ItemStockInput }])`:
-  `requireLocationRole(ctx, locationId, 'participant')`, the group id through
+  `requireLocationRole(ctx, locationId, 'participant')`, the same rule as an item's target at
+  one location today (`updateItemStock`; open question GQ3), the group id through
   `requireCatalogIds`, member item ids through `requireLocationItems`. Create or update the
   row with the guard: `baseUpdatedAt: null` means "there was no row" (as notes); a create
   that hits the unique index → `ITEM_GROUP_CHANGED`. The optional `memberStocks` writes the
@@ -402,8 +411,10 @@ Design 2.1 (`RecipeGroupLine`), 2.3, 3.4 (Q9), 6.3. No migration (P3).
   { countsAs, baseUpdatedAt }` (optional). In the same transaction as the stock conversions
   and `recipeUpdates`, update the member row with the guard (stale →
   `ITEM_GROUP_CHANGED`, nothing written, not even the conversions). The web computes the new
-  value with `convertCountsAs` (design 2.3). Use the role `applyUnitSwitch` already asks
-  for the item's own fields; check which one it is in the task and write it in the PR.
+  value with `convertCountsAs` (design 2.3). The `countsAs` change is a catalog write, so it
+  needs no check beyond the `requireCatalogRole(ctx, 'manager')` that `applyUnitSwitch`
+  already makes for the item's own fields (GQ1 C); the stock conversions keep their own
+  location checks, as today.
   Tests in the `applyUnitSwitch` resolver tests: the member row changes with the switch; a
   stale base rolls the whole switch back.
   Mutation: write the member row after the transaction → the rollback test is red.
@@ -518,8 +529,9 @@ Design 2.2, 2.3, 3.2, 3.6, 4.1, 4.7, 6.3. Starts after VC4 is merged and G-S is 
   search with `groupAction` "Add to this group", "Move here" for an item in another group,
   drag to reorder, each member's share of the amount); **Stock** (target, refill and "Active
   at {location}" per location, with the item Stock tab's location pager). The add dialog
-  offers "Move the targets to the group" (default on) and lists skipped locations (P8); the
-  remove dialog offers to give the share back. **"Someone changed this group. Check it and
+  offers "Move the targets to the group" (default on); it applies at every location (GQ1 C),
+  and the dialog names the locations it will change (design 3.4 style). The remove dialog
+  offers to give the share back, also at every location. **"Someone changed this group. Check it and
   save again."** at the changed fields on `ITEM_GROUP_CHANGED`, the draft kept (design 3.6;
   follow *Patterns › Editing together*). A save sends only the changed fields.
   New components (each with stories and a story test): `components/itemGroup/ItemGroupMemberRow`
@@ -709,7 +721,7 @@ Design 4.5, Q8 B, Q15 B.
 | 7.1 "G2 may join G1" | G2 adds no migration | P3: only G1a has a migration, with all four tables (`RecipeGroupLine` too) |
 | 2.3 "the unit switch converts `countsAs` in the same write" | the cloud unit switch is a server mutation (`applyUnitSwitch`) | G1b.2: a new optional input field on it, guarded |
 | 3.4 / Q9 "refused while it is in a group" | five server writers turn Consumable off, one of them an import; an import never fails on one row | P7: refused for a person's write, the member row dropped and counted for an import |
-| 3.2 "Move the targets to the group … at every location" | it writes `ItemStock` targets at every location, but the person may have no `participant` role at some of them | P8: only where the caller may write stock; the dialog lists the rest (GQ1) |
+| 3.2 "Move the targets to the group … at every location" | it writes `ItemStock` targets at every location, but the person may have no location role at some of them | owner answer GQ1 C: it is a catalog write (`manager`) and applies at every location, with no per-location check |
 | 4.1 "reorder members" | a reorder of the whole list would be a new "last save wins" (root rule: do not add one) | P9: the reorder sends each row's `baseUpdatedAt` |
 | 4.3 "one mutation (cloud)" | no mutation writes a group row and member stock rows together | G1a.6: optional `memberStocks` on `setItemGroupStock` |
 | 2.4 total view | `itemGroupStocks` needs the tree argument | P6: `includeSubLocations` on `itemGroupStocks`, as on `itemStocks` |
@@ -721,10 +733,11 @@ Design 4.5, Q8 B, Q15 B.
 
 ## Open questions
 
-One question is open. The plan follows its recommendation until the owner answers. GQ2 is
-answered (owner, 2026-12-26).
+GQ1 and GQ2 are answered (owner, 2026-12-26). GQ3 is open; the plan follows its
+recommendation until the owner answers.
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
-| GQ1 | "Move the targets to the group" when the manager has no `participant` role at some locations | A: move only where the person may write stock; the dialog lists the locations left as they are / B: refuse the whole add / C: a catalog manager may move targets at every location for this one action | **A**: no new role rule, and nothing is lost: the person sees which locations to fix |
+| GQ1 | "Move the targets to the group" when the manager has no `participant` role at some locations | A: move only where the person may write stock / B: refuse the whole add / C: a catalog manager moves targets at every location | **Owner answer: C** (2026-12-26): "the substitute group is household wide, editing it should have the same effect as other catalog entries (item info, vendor, recipe, tags...)… it's not breaking rules, it's managing the household wide settings." Every group write is a catalog write (`manager`) and applies at every location (G1a.5, G3.6) |
+| GQ3 | The group's own target, refill level and "Active at {location}" at ONE location (the Stock tab, the quick update dialog; `setItemGroupStock`). Today an item's target at one location follows the LOCATION rule: `participant` at that location (`updateItemStock`, `itemStock.resolver.ts`), not the catalog rule | A: the location rule, like an item target today (a participant at House sets 葉菜's target at House; a manager with no role at House cannot) / B: the catalog rule (`manager`, any location; a participant cannot) / C: either one (a `manager` anywhere, or a `participant` at that location) | **A** for now, as the design (4.7, 5) and G1a.6 say: it matches item targets, and the person who keeps the stock at a location sets its target. GQ1 C does not change it: "Move the targets" is part of a membership change, a catalog write. If the owner picks B or C, G1a.6 changes its role check and its tests, and G3/G4 change who sees the fields as editable |
 | GQ2 | May sub-locations W2 start beside G2? G2 adds no migration | A: yes, once G1b is merged / B: no, W2 waits for G2 | **Owner answer: A** (2026-12-26). Order rules 3 and 4 say so |
