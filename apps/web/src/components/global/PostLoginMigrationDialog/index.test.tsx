@@ -192,6 +192,13 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // `useMyHouseholds` watches `GetHousehold` in the cache. This file mocks
+    // `useHousehold` itself, so the cache read answers nothing.
+    useGetHouseholdQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     // The household choice (task L.5). `householdServer` in this file
     // answers them; see there.
     useMyHouseholdsQuery: () => ({
@@ -200,6 +207,9 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
         : undefined,
       loading: false,
       error: undefined,
+      // `useMyHouseholds` reads the list again when `GetHousehold` names a
+      // household the list lacks (a brand-new account).
+      refetch: async () => ({ data: undefined }),
     }),
     useSetActiveHouseholdMutation: () => [householdServer.setActive, {}],
     useCreateHouseholdMutation: () => [householdServer.create, {}],

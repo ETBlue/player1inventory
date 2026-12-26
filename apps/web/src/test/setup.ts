@@ -536,6 +536,7 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       data: undefined,
       loading: false,
       error: undefined,
+      refetch: async () => ({ data: undefined }),
     }),
     useSetActiveHouseholdMutation: () => [
       vi.fn().mockResolvedValue({ data: undefined }),

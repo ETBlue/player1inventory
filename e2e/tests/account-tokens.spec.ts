@@ -42,10 +42,13 @@ async function createInUi(page: Page, name: string) {
   await page.getByRole('button', { name: 'New token' }).click()
   const dialog = page.getByRole('dialog', { name: 'New access token' })
   await dialog.getByLabel('Name', { exact: true }).fill(name)
-  // The household select starts on the household the person acts in
-  await expect(
-    dialog.getByRole('combobox', { name: 'Household' }),
-  ).not.toBeEmpty()
+  // The household select starts on the household the person acts in. A
+  // text check, not `not.toBeEmpty()`: the select's chevron icon alone makes
+  // it "not empty" while no household is shown (bug doc
+  // docs/global/bugs/2026-12-26-bug-new-account-household-list.md).
+  await expect(dialog.getByRole('combobox', { name: 'Household' })).toHaveText(
+    /\S/,
+  )
   return dialog
 }
 
