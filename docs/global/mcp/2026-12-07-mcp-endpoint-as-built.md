@@ -294,6 +294,34 @@ No new tool.
 | `list_locations` (document `LOCATIONS`) | each location adds `parentId` (null for a top location) and `path`, the names from the top down joined with ` › ` (`locationPath` in `@p1i/types`). The tool description names both |
 | `SERVER_INSTRUCTIONS` | one line: a location may sit inside another, each location's stock is its own, and a parent's numbers do not include its sub-locations |
 
+## Changed by fix PR "fewer transaction round trips" (2026-12-26, branch `fix/server-fewer-transaction-round-trips`)
+
+No new tool, no schema change. The app UI does not change.
+
+**Why.** Production runs the server on Railway (region not chosen) and the database on Neon
+(Singapore). Each query costs 150 to 250 ms. A Prisma interactive transaction has a 5 s limit
+by default, and 2 s to get a connection. In E2E on Neon, `suggest_names` failed with
+`P2028` after 6174 ms: the transaction made 2 to 3 round trips per entry (an `upsert` each).
+
+| Part | Before | After |
+|---|---|---|
+| `createNameSuggestions` (`suggest_names`) | per kind 3 reads, then one `upsert` per entry | per kind 1 read of the targets, then ONE read of the suggestions and ONE of the rejected proposals for every kind (`OR` over the target columns), the count, ONE `createMany` for new rows, and one `updateMany` per REPLACED row (by id, only while still pending) |
+| `createLinkSuggestions` (`suggest_links`) | one `upsert` per entry | ONE `createMany` for new rows; one `updateMany` per replaced row (by id, only while still pending) |
+| Both | Prisma's 5 s / 2 s limits | `LONG_TRANSACTION` (`lib/transactionLimits.ts`: 20 s to run, 10 s to get a connection) |
+| `applyNames` (review) | per fill: a map write, a `deleteMany` of the pending row, a `deleteMany` of the used row | one write per row and field (two fills of one row build on each other in memory), ONE `deleteMany` of the pending rows (`OR` of the slots), ONE of the used rows, `LONG_TRANSACTION` |
+| `rejectNameProposals` (review) | one read per kind, one `upsert` per proposal | ONE read, ONE `createMany({ skipDuplicates: true })` (a second manager who rejects the same text at once adds nothing, as before), `LONG_TRANSACTION` |
+| `restoreNameSuggestions` (review) | one read of the waiting rows per kind | ONE read, `LONG_TRANSACTION` |
+
+- A replaced row keeps its id and `createdAt`, as with the upsert. Only a replacement costs a
+  query per entry: a call that replaces many waiting rows is still slower.
+- A waiting row that a manager rejects between the read and the write: `suggest_names` adds a
+  new pending row (the upsert did the same); `suggest_links` skips it as `REJECTED_BEFORE`
+  and never changes the rejected row (the upsert changed its kind and title).
+- Two calls that race on one new slot: `createMany` fails with `P2002`, as the upsert did.
+- The write-only tests now see `createMany` on the allowed model. The upsert key helpers
+  `pendingUniqueWhere` and `proposalUniqueWhere` had no caller left and are gone.
+- Tests count the queries in the transaction with the shared helper `test/countQueries.ts`.
+
 ## Traps
 
 - **graphql's two builds.** Under Vitest, `import { execute } from 'graphql'` gives the ESM
