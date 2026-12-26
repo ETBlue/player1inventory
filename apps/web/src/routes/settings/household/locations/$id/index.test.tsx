@@ -587,3 +587,110 @@ describe('location page — delete (local mode)', () => {
     ).toBeNull()
   })
 })
+
+describe('location page — Move to… and Add inside (local mode, sub-locations PR W1b)', () => {
+  it('user sees where the location sits in the tree', async () => {
+    const house = await createLocation('House')
+    const bag = await createLocation('Go bag', { parentId: house.id })
+    renderAt(`/settings/household/locations/${bag.id}`)
+    await nameField()
+    expect(await main()).toHaveTextContent('Inside House')
+  })
+
+  it('user can move a location into another one with two taps', async () => {
+    // Given House › Go bag, and Car
+    const house = await createLocation('House')
+    const bag = await createLocation('Go bag', { parentId: house.id })
+    const car = await createLocation('Car')
+    renderAt(`/settings/household/locations/${bag.id}`)
+    await nameField()
+
+    // When the user opens Move to… and picks Car
+    const user = userEvent.setup()
+    await user.click(
+      within(await main()).getByRole('button', { name: 'Move to…' }),
+    )
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Move Go bag to…',
+    })
+    await user.click(within(dialog).getByRole('button', { name: /^Car/ }))
+
+    // Then Go bag is inside Car at once, with no confirm
+    await waitFor(async () =>
+      expect((await db.locations.get(bag.id))?.parentId).toBe(car.id),
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Move Go bag to…' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(await main()).toHaveTextContent('Inside Car')
+  })
+
+  it('user can move a sub-location to the top level', async () => {
+    const house = await createLocation('House')
+    const bag = await createLocation('Go bag', { parentId: house.id })
+    renderAt(`/settings/household/locations/${bag.id}`)
+    await nameField()
+    const user = userEvent.setup()
+    await user.click(
+      within(await main()).getByRole('button', { name: 'Move to…' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: /^No parent/ }))
+    await waitFor(async () =>
+      expect((await db.locations.get(bag.id))?.parentId ?? null).toBeNull(),
+    )
+  })
+
+  it('user sees Move to… turned off on "My Home", with why', async () => {
+    renderAt(`/settings/household/locations/${DEFAULT_LOCATION_ID}`)
+    await nameField()
+    const move = within(await main()).getByRole('button', {
+      name: 'Move to…',
+    })
+    expect(move).toBeDisabled()
+    expect(move).toHaveAccessibleDescription(
+      'My Home always stays a top location.',
+    )
+  })
+
+  it('user can add a location inside the location', async () => {
+    const house = await createLocation('House')
+    renderAt(`/settings/household/locations/${house.id}`)
+    await nameField()
+    const user = userEvent.setup()
+    await user.click(
+      within(await main()).getByRole('button', {
+        name: 'Add a location inside House',
+      }),
+    )
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Add a location inside House',
+    })
+    await user.type(within(dialog).getByRole('textbox'), 'Go bag')
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+    await waitFor(async () => {
+      const bag = (await db.locations.toArray()).find(
+        (l) => l.name === 'Go bag',
+      )
+      expect(bag?.parentId).toBe(house.id)
+    })
+  })
+
+  it('user sees Add inside turned off at the depth limit, with why', async () => {
+    // Given one level allowed, and House › Go bag
+    localStorage.setItem('location-depth', '1')
+    const house = await createLocation('House')
+    const bag = await createLocation('Go bag', { parentId: house.id })
+    renderAt(`/settings/household/locations/${bag.id}`)
+    await nameField()
+    const add = within(await main()).getByRole('button', {
+      name: 'Add a location inside Go bag',
+    })
+    expect(add).toBeDisabled()
+    expect(add).toHaveAccessibleDescription(
+      'Go bag is at the limit. Levels inside a location: 1 (Settings › Locations).',
+    )
+  })
+})

@@ -19,6 +19,7 @@ const {
   ParticipantNoDescription,
   NoOrganizer,
   NobodyToAdd,
+  BagView,
 } = composeStories(stories)
 
 // composeStories does not run a story's `beforeEach`, so each test runs it.
@@ -107,6 +108,20 @@ describe('Location people page stories smoke tests', () => {
       await within(await main()).findByText(
         'Everyone in this household already has a role at my Kitchen.',
       ),
+    ).toBeInTheDocument()
+  })
+
+  it('BagView shows the Kitchen people read only, with Move to…', async () => {
+    onTestFinished(cloudRoleStorySetup())
+    render(<BagView />)
+    const page = await main()
+    expect(await within(page).findByText('oz')).toBeInTheDocument()
+    expect(page).toHaveTextContent('People come from my Kitchen.')
+    expect(
+      within(page).queryByRole('button', { name: 'Add person' }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(page).getByRole('button', { name: 'Move to…' }),
     ).toBeInTheDocument()
   })
 })

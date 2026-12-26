@@ -1,6 +1,6 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Info, LogOut, Trash2, UserPlus } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { FolderInput, Info, LogOut, Plus, Trash2, UserPlus } from 'lucide-react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
@@ -12,10 +12,16 @@ import {
   type LocationPersonRow,
 } from '@/components/location/LocationPeopleList'
 import {
+  type MoveConfirmAnswer,
+  MoveLocationConfirm,
+} from '@/components/location/MoveLocationConfirm'
+import { MoveLocationPicker } from '@/components/location/MoveLocationPicker'
+import {
   SubLocationsDeleteChoice,
   type SubLocationsOnDelete,
 } from '@/components/location/SubLocationsDeleteChoice'
 import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
+import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import {
   DescriptionField,
@@ -29,22 +35,35 @@ import type { LocationRole } from '@/generated/graphql'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useHouseholdMembers } from '@/hooks/useHouseholdMembers'
 import { useLocationLayout } from '@/hooks/useLocationLayout'
+import { type MovePlan, useLocationMove } from '@/hooks/useLocationMove'
 import {
   useLeaveLocation,
   useLocationPeople,
   useRemoveLocationRole,
   useSetLocationRole,
 } from '@/hooks/useLocationPeople'
+import { useLocationSort } from '@/hooks/useLocationSort'
 import {
+  useCreateLocation,
   useDeleteLocation,
   useHouseholdLocations,
   useLocations,
+  useMaxLocationDepth,
   useUpdateLocation,
 } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
+import { hasGraphQLErrorReason } from '@/lib/graphqlErrorCode'
+import { moveTargets } from '@/lib/locationMove'
+import { hasSubLocations } from '@/lib/locationTreeRows'
 import { showSaveError } from '@/lib/saveError'
-import { normalizeText, subtreeIds } from '@/types'
+import {
+  canAddInside,
+  locationPath,
+  normalizeText,
+  subtreeIds,
+  topOf,
+} from '@/types'
 
 // The Info tab of the location page: its name (both modes, since 2026-12-07)
 // and, in cloud, its people (households H5c, task H.5). The top bar (Back,
@@ -109,6 +128,7 @@ function LocalLocationPage({ locationId }: { locationId: string }) {
       storedDescription={location.description}
       canRename
     >
+      <LocationTreeActions location={location} rows={locations ?? []} />
       <LocationDeleteAction location={location} rows={locations ?? []} />
     </LocationInfoFields>
   )
@@ -229,6 +249,255 @@ function LocationDeleteAction({
         onDelete={handleDelete}
       />
     </div>
+  )
+}
+
+interface TreeRow {
+  id: string
+  name: string
+  parentId?: string | null
+  order: number
+  isDefault?: boolean
+}
+
+/**
+ * Where the location sits in the tree, and its two quick actions
+ * (sub-locations plan tasks W1b.1, W1b.2 and W1b.4; design 4.6, N1, Q46):
+ *
+ * - "Inside House › Go bag" or "A top location", once the household has a
+ *   sub-location anywhere (or this location has a parent).
+ * - **Move to…**: the picker (`MoveLocationPicker`), then the confirm
+ *   (`MoveLocationConfirm`) only when access changes; otherwise the pick
+ *   moves at once (two taps). The local default "My Home" shows the button
+ *   turned off with the reason (N11).
+ * - **Add a location inside {name}**: the create dialog with the parent set.
+ *   Turned off, with the reason, when the tree is at the depth limit.
+ *
+ * Who: an `organizer` of the top location (`isOrganizerAt`, which reads the
+ * top's role for a sub-location). Hidden for anyone else: a control that
+ * only starts a change is hidden (design guide *Patterns › Permissions*).
+ * Local mode: everyone.
+ *
+ * On `LOCATION_MOVE_CHANGED` (the people changed after the confirm was
+ * built) the page plans again and shows the confirm with the new lists and
+ * a line that says so. Nothing was written.
+ */
+function LocationTreeActions({
+  location,
+  rows,
+}: {
+  location: TreeRow
+  rows: readonly TreeRow[]
+}) {
+  const { t } = useTranslation()
+  const { isOrganizerAt } = usePermissions()
+  const { mode } = useDataMode()
+  const { sorted } = useLocationSort()
+  const maxDepth = useMaxLocationDepth()
+  const createLocation = useCreateLocation()
+  const { plan, move } = useLocationMove()
+  const moveNoteId = useId()
+  const addNoteId = useId()
+
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [planning, setPlanning] = useState(false)
+  const [confirm, setConfirm] = useState<
+    | (Extract<MovePlan, { kind: 'confirm' }> & {
+        parentId: string | null
+        changed: boolean
+        key: number
+      })
+    | null
+  >(null)
+  const [addOpen, setAddOpen] = useState(false)
+  const [addName, setAddName] = useState('')
+
+  const canAct = mode !== 'cloud' || isOrganizerAt(location.id)
+  const showPlace = location.parentId != null || hasSubLocations(rows)
+  if (!canAct && !showPlace) return null
+
+  const moveError = t('settings.locations.move.error', {
+    name: location.name,
+  })
+  const isDefault = location.isDefault === true
+  const addTooDeep =
+    maxDepth !== undefined && canAddInside(rows, location.id, maxDepth) !== 'ok'
+
+  const showConfirm = (
+    next: Extract<MovePlan, { kind: 'confirm' }>,
+    parentId: string | null,
+    changed: boolean,
+  ) =>
+    setConfirm((prev) => ({
+      ...next,
+      parentId,
+      changed,
+      key: (prev?.key ?? 0) + 1,
+    }))
+
+  // The write. `true` when it moved; on LOCATION_MOVE_CHANGED it plans again
+  // and shows the confirm with `changed`; any other failure is thrown.
+  const runMove = async (
+    parentId: string | null,
+    answer: MoveConfirmAnswer,
+  ): Promise<boolean> => {
+    try {
+      await move({ id: location.id, parentId, ...answer })
+      return true
+    } catch (err) {
+      if (!hasGraphQLErrorReason(err, 'LOCATION_MOVE_CHANGED')) throw err
+      const again = await plan(rows, location.id, parentId)
+      if (again.kind === 'confirm') {
+        showConfirm(again, parentId, true)
+      } else {
+        setConfirm(null)
+        toast.error(
+          t('settings.locations.move.changed', { name: location.name }),
+        )
+      }
+      return false
+    }
+  }
+
+  const handlePick = async (parentId: string | null) => {
+    setPlanning(true)
+    try {
+      const next = await plan(rows, location.id, parentId)
+      if (next.kind === 'confirm') {
+        setPickerOpen(false)
+        showConfirm(next, parentId, false)
+        return
+      }
+      // Nobody gains or loses access: the pick moves at once (Q46)
+      await runMove(parentId, { expectedGain: [], expectedLoss: [] })
+      setPickerOpen(false)
+    } catch (err) {
+      showSaveError(err, moveError)
+    } finally {
+      setPlanning(false)
+    }
+  }
+
+  const handleConfirm = async (answer: MoveConfirmAnswer) => {
+    if (!confirm) return
+    try {
+      if (await runMove(confirm.parentId, answer)) setConfirm(null)
+    } catch (err) {
+      showSaveError(err, moveError)
+      throw err
+    }
+  }
+
+  const handleAdd = async () => {
+    const name = addName.trim()
+    if (!name) return
+    try {
+      await createLocation.mutateAsync({ name, parentId: location.id })
+    } catch (err) {
+      showSaveError(err)
+      return
+    }
+    setAddName('')
+    setAddOpen(false)
+  }
+
+  return (
+    <section className="space-y-2 px-4 py-2">
+      {showPlace && (
+        <p className="text-sm text-foreground-muted">
+          {location.parentId
+            ? t('settings.locations.place.inside', {
+                path: locationPath(rows, location.parentId),
+              })
+            : t('settings.locations.place.top')}
+        </p>
+      )}
+      {canAct && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="neutral-outline"
+            disabled={isDefault || maxDepth === undefined}
+            aria-describedby={isDefault ? moveNoteId : undefined}
+            onClick={() => setPickerOpen(true)}
+          >
+            <FolderInput />
+            {t('settings.locations.move.button')}
+          </Button>
+          <Button
+            type="button"
+            variant="neutral-outline"
+            disabled={addTooDeep || maxDepth === undefined}
+            aria-describedby={addTooDeep ? addNoteId : undefined}
+            onClick={() => setAddOpen(true)}
+          >
+            <Plus />
+            {t('settings.locations.addInside', { name: location.name })}
+          </Button>
+        </div>
+      )}
+      {canAct && isDefault && (
+        <p id={moveNoteId} className="text-sm text-foreground-muted">
+          {t('settings.locations.move.defaultStaysTop', {
+            name: location.name,
+          })}
+        </p>
+      )}
+      {canAct && addTooDeep && (
+        <p id={addNoteId} className="text-sm text-foreground-muted">
+          {t('settings.locations.addInsideTooDeep', {
+            name: location.name,
+            depth: maxDepth,
+          })}
+        </p>
+      )}
+
+      {pickerOpen && maxDepth !== undefined && (
+        <MoveLocationPicker
+          locationName={location.name}
+          targets={moveTargets(
+            sorted(rows),
+            location.id,
+            maxDepth,
+            mode === 'cloud' ? isOrganizerAt : undefined,
+          )}
+          maxDepth={maxDepth}
+          pending={planning}
+          onPick={(parentId) => void handlePick(parentId)}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
+      {confirm && (
+        <MoveLocationConfirm
+          key={confirm.key}
+          locationName={location.name}
+          targetName={confirm.targetName}
+          topName={confirm.topName}
+          gain={confirm.gain}
+          loss={confirm.loss}
+          {...(confirm.promotionPeople
+            ? { promotionPeople: confirm.promotionPeople }
+            : {})}
+          changed={confirm.changed}
+          onConfirm={handleConfirm}
+          onClose={() => setConfirm(null)}
+        />
+      )}
+      <AddNameDialog
+        open={addOpen}
+        title={t('settings.locations.addInsideTitle', { name: location.name })}
+        submitLabel={t('common.add')}
+        name={addName}
+        placeholder={t('settings.locations.namePlaceholder')}
+        isPending={createLocation.isPending}
+        onNameChange={setAddName}
+        onAdd={handleAdd}
+        onClose={() => {
+          setAddOpen(false)
+          setAddName('')
+        }}
+      />
+    </section>
   )
 }
 
@@ -432,8 +701,13 @@ function LocationInfoFields({
 function LocationPeoplePage({ locationId }: { locationId: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { canManageLocations, isOrganizerAt, roleAt, canChangeRole } =
-    usePermissions()
+  const {
+    canManageLocations,
+    isOrganizerAt,
+    roleAt,
+    canChangeRole,
+    canOpenLocationPage,
+  } = usePermissions()
   const locations = useHouseholdLocations()
   const location = locations.data?.find((l) => l.id === locationId)
   const people = useLocationPeople(locationId)
@@ -521,6 +795,17 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
   }
 
   const rows = people.data ?? []
+  // A sub-location has no people of its own: they come from its top
+  // location (sub-locations design 3.1, 4.6; plan task W1b.6). Its page
+  // shows them read only, with a link to the top's page, and no Add person
+  // or Leave. The server answers `locationPeople` of a bag with its top's
+  // people.
+  const treeRows = locations.data ?? []
+  const topRow =
+    location?.parentId != null
+      ? treeRows.find((row) => row.id === topOf(treeRows, locationId))
+      : undefined
+  const isBag = topRow !== undefined
   const me = rows.find((p) => p.isMe)
   const onlyOrganizer =
     me?.role === 'organizer' &&
@@ -551,7 +836,11 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
   } else {
     body = (
       <>
-        {location?.hasOrganizer === false && (
+        {location && (
+          <LocationTreeActions location={location} rows={treeRows} />
+        )}
+
+        {!isBag && location?.hasOrganizer === false && (
           <div className="flex items-start gap-2 px-4 py-2 text-sm text-foreground-muted">
             <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="space-y-1">
@@ -579,14 +868,34 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
             >
               {t('settings.locations.people.title')}
             </h2>
-            <p className="text-xs text-foreground-muted">
-              {t('settings.locations.people.description', { location: name })}
-            </p>
+            {topRow ? (
+              <p className="text-xs text-foreground-muted">
+                {t('settings.locations.people.fromTop', { top: topRow.name })}{' '}
+                {canOpenLocationPage(topRow.id) && (
+                  <Link
+                    to="/settings/household/locations/$id"
+                    params={{ id: topRow.id }}
+                    className="text-foreground underline underline-offset-2"
+                  >
+                    {t('settings.locations.people.openTop', {
+                      top: topRow.name,
+                    })}
+                  </Link>
+                )}
+              </p>
+            ) : (
+              <p className="text-xs text-foreground-muted">
+                {t('settings.locations.people.description', {
+                  location: name,
+                })}
+              </p>
+            )}
           </div>
           <LocationPeopleList
             people={rows}
             locationName={name}
-            canChange={canChange}
+            // A bag's people are read only: no role picker, no Remove
+            canChange={isBag ? () => false : canChange}
             onSetRole={handleSetRole}
             onRemove={handleRemove}
             removingUserIds={removingIds}
@@ -594,7 +903,7 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
           />
         </section>
 
-        {givableRoles.length > 0 && (
+        {!isBag && givableRoles.length > 0 && (
           <AddPersonSection
             locationId={locationId}
             locationName={name}
@@ -605,7 +914,7 @@ function LocationPeoplePage({ locationId }: { locationId: string }) {
           />
         )}
 
-        {roleAt(locationId) !== null && (
+        {!isBag && roleAt(locationId) !== null && (
           <div className="px-4 py-2">
             {leaving ? (
               <output className="text-sm text-foreground-muted">
