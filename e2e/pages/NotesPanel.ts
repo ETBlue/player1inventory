@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { SEVERAL_ROUND_TRIPS_MS } from '../helpers/timeouts'
 import { withSteps } from './step'
 
 // The notes button and panel of a location page (notes plan PR 7).
@@ -78,9 +79,17 @@ export class NotesPanel {
   /** Write (add or replace) the note under `heading`, and wait for it. */
   async write(region: Locator, heading: string, text: string) {
     const card = this.card(region, heading)
+    // NoteCard.tsx: "Add a note" when the card has no note, "Edit note" when
+    // it has one. Wait for one of the two first: `isVisible()` alone answers
+    // at once, so on a slow network it read "no Add" while the card was still
+    // loading, then waited for an "Edit note" that never came.
     const add = card.getByRole('button', { name: 'Add a note' })
+    const edit = card.getByRole('button', { name: 'Edit note' })
+    await expect(add.or(edit).first()).toBeVisible({
+      timeout: SEVERAL_ROUND_TRIPS_MS,
+    })
     if (await add.isVisible()) await add.click()
-    else await card.getByRole('button', { name: 'Edit note' }).click()
+    else await edit.click()
     const field = card.getByRole('textbox')
     await field.fill(text)
     await card.getByRole('button', { name: 'Save' }).click()

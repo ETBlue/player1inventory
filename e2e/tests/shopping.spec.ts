@@ -921,6 +921,9 @@ test.describe('cart amount dialog', () => {
       request,
       baseURL,
     }) => {
+      // A seed, a tick and two axe scans: on the Neon test branch this can
+      // pass the 30 s default (release R1 checkpoint run, 2026-12-26)
+      test.setTimeout(60_000)
       if (dark) {
         await page.addInitScript(() => {
           localStorage.setItem('theme-preference', 'dark')
