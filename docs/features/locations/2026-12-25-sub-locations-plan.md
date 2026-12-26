@@ -573,7 +573,9 @@ Design 2.4, 3.3, 4.6, 4.8.
   Mutation: default to "Delete them too" → red.
 - [x] **W1b.4 Add a location inside {name}.** A quick action on the location page; opens the
   existing create dialog with the parent set. Hidden for a non-organizer; disabled with the
-  reason when the tree is at the depth limit.
+  reason when the tree is at the depth limit. *As built after the owner review round 2 of
+  #732: no quick action. The Add location dialog of Settings › Locations has a **Parent
+  location** field instead, like a tag's parent.*
 - [x] **W1b.5 The depth setting.** Settings › Locations: "Levels inside a location", 1 to 8,
   for an owner or manager; read only for others; a refused value names the deeper tree
   ("Go bag is 3 levels deep").
@@ -604,10 +606,16 @@ Branch `feature/sub-locations-w1b-moves-web`. No server change, no Dexie version
   their parents, `searchLocationTreeRows`); the delete confirm on the Info tab names the
   location and asks about the sub-locations; a refused cloud import names the too-deep
   location (`importTreeRefusal`, `settings.import.locationTreeTooDeepCloud`).
-- **The location page** gets **Add a location inside {name}** (`LocationAddInside` in
-  `$id/index.tsx`) and, in its Info form, **Parent location** (owner review of #732: "an
-  input field … like how tags work"). The first version had a tree line ("Inside …") and a
-  **Move to…** button with a picker dialog; both are gone.
+- **The location page** gets, in its Info form, **Parent location** (owner review of #732:
+  "an input field … like how tags work"). The first version had a tree line ("Inside …"),
+  a **Move to…** button with a picker dialog, and an **Add a location inside {name}**
+  button; all three are gone. Owner review round 2: "allow user to change the location tree
+  via parent location field only, like how tags work".
+- **The Add location dialog** (Settings › Locations) gets the same **Parent location**
+  field (`newLocationParents`), as the Add Tag dialog has a parent. "None (top location)" is
+  the default. A location where one more level does not fit, or (cloud) a tree where the
+  person is not an organizer of its top, is turned off with the reason. No other place
+  creates a sub-location (the first-location gate has no other location).
 - **Parent location** is a Select (`ParentLocationField`): "None (top location)", then the
   tree. A choice that cannot be picked stays, turned off, with its reason (the location
   itself or inside it, too deep, not an organizer of that tree). It is part of the form

@@ -678,7 +678,7 @@ of each file.
 
 - `sub-locations.spec.ts` (local): the tree is written with `seedRows` after the first
   load. Tests: the switcher's folds and search, Settings › Locations folds, the title
-  switcher search, Add inside, Parent location and Save (Power moves with Go bag), "My Home"
+  switcher search, Add location with a Parent location, Parent location and Save (Power moves with Go bag), "My Home"
   stays a top location, delete with "Move them up" and with "Delete them too".
 - `sub-locations-cloud.spec.ts` (cloud only, in `CLOUD_SPECS` and the `local`
   `testIgnore`): OWNER organizes House and Car; CLEO is a viewer of House. A move of Go

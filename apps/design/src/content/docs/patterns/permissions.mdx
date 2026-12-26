@@ -90,9 +90,8 @@ A few writes need a stronger role. For example, only an **organizer** may remove
 |---|---|
 | a sub-location's page, People | the top location's people, read only: "People come from `{top}`. Change them on the page of `{top}`." and a link to the top's page. No role picker, no Remove, no Add person, no Leave |
 | the **Parent location** field (Info tab) | everyone sees it. An organizer of the top location may change it (local mode: always); anyone else sees it turned off, like the name |
-| the **Parent location** choices | "None (top location)", then every location, also the ones the person cannot pick. Such a choice is turned off, with the reason under its name: "`{name}` cannot go inside itself or its sub-locations", "Only an organizer of `{top}` can move a location into it", or "Too deep. Levels inside a location: `{n}`" |
-| **Add a location inside `{name}`** | an organizer of the top location only (local mode: always). Hidden for anyone else, because it only starts a change |
-| **Add a location inside `{name}`** at the depth limit | shown turned off, with the reason under it |
+| the **Parent location** choices | "None (top location)", then every location, also the ones the person cannot pick. Such a choice is turned off, with the reason under its name: "`{name}` cannot go inside itself or its sub-locations", "Only an organizer of `{top}` can put a location in it", or "Too deep. Levels inside a location: `{n}`" |
+| **Parent location** in the Add location dialog (Settings › Locations) | the same choices, for a new location: "None (top location)" (the default) and every location. A location where one more level does not fit, or (cloud) a tree where the person is not an organizer of its top, is turned off with the reason. The tree changes only through a Parent location field, like a tag's parent |
 | "My Home" (local) | **Parent location** turned off, with "My Home always stays a top location." under it |
 | **Levels inside a location** (Settings › Locations) | an owner or manager may change it. Anyone else sees the value turned off, with the read-only note |
 
