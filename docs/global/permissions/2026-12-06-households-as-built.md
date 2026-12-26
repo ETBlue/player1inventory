@@ -516,6 +516,24 @@ No migration: S1 added every column. GraphQL changes are additions only;
   and `location-warnings` resolver tests, `lib/locationWarnings.test.ts`, and on real SQL
   tests 6 to 8 of `e2e/tests/location-tree-api.spec.ts`.
 
+## Transaction time limits (2026-12-26)
+
+Branch `fix/server-fewer-transaction-round-trips`. Production pays 150 to 250 ms per query
+(Railway and Neon in different regions). An interactive transaction fails with `P2028`
+after 5 s by default, and the person sees "Internal error".
+
+- `lib/transactionLimits.ts` holds `LONG_TRANSACTION` (20 s to run, 10 s to get a
+  connection). First make a transaction do fewer queries; the limit is the safety net.
+- `clearAllData` makes about 32 queries whatever the household size (the lock, the role,
+  `deleteHouseholdData`, the new "Home", the activity row). It now passes
+  `LONG_TRANSACTION`. `deleteHousehold` and `leaveHousehold` already passed 15 s.
+- Known gaps (they already have 20 to 30 s limits; each row's write carries its own data and
+  the rows are locked in order, so batching needs raw SQL): `checkout` (about 4 queries per
+  cart line), `consumeRecipes` (about 4 per item), `bulkUpdateItems` (one update per item).
+- Not changed (medium, fixed or small): `deleteLocation`, `moveLocation`,
+  `reorderLocations` (one upsert per location), `applyUnitSwitch`, `applyShelfFilterPicks`.
+  They keep Prisma's default limit. `joinHousehold` already passed 15 s.
+
 ## Authorization: root `CLAUDE.md` text of 2026-12-14
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made

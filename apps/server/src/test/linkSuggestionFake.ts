@@ -4,6 +4,8 @@
 //
 //   - the unique key (vendorId, urlKey), for EVERY state, with P2002;
 //   - the primary key on `id`, with P2002, and `data.id` honoured;
+//   - `createMany({ data })`, all rows or none, as one SQL statement is
+//     (no `skipDuplicates`);
 //   - `upsert` by the whole compound key `vendorId_urlKey` only. Any other
 //     `where` throws, as Prisma refuses a `where` that is not unique.
 //     `create` and `update` are kept apart;
@@ -176,6 +178,18 @@ export function createLinkSuggestionFake(seed: LinkSuggestionRow[] = []) {
     create: async (args: { data: Data; select?: Select }) => {
       onlyOptions('create', args, ['data', 'select'])
       return shape(insert(args.data), args.select)
+    },
+    // ONE statement: all rows or none (a clash with P2002 adds nothing).
+    createMany: async (args: { data: Data[] }) => {
+      onlyOptions('createMany', args, ['data'])
+      const before = state.rows.slice()
+      try {
+        for (const data of args.data) insert(data)
+      } catch (err) {
+        state.rows = before
+        throw err
+      }
+      return { count: args.data.length }
     },
     upsert: async (args: { where: Where; create: Data; update: Data; select?: Select }) => {
       onlyOptions('upsert', args, ['where', 'create', 'update', 'select'])

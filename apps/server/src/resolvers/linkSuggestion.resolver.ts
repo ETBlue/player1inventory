@@ -36,6 +36,7 @@ import {
 import { badInput } from '../lib/nameSuggestions.js'
 import { prisma } from '../lib/prisma.js'
 import { publishHouseholdChange } from '../lib/publishChange.js'
+import { LONG_TRANSACTION } from '../lib/transactionLimits.js'
 
 function toGraphQL(row: LinkSuggestionRow): LinkSuggestion {
   return {
@@ -131,7 +132,9 @@ export const linkSuggestionResolvers: Resolvers = {
           await recordActivity(tx, { householdId, actorId: userId, action: 'LINKS_ADDED', details: { count: added } })
         }
         return { added, skipped, changed: done.length > 0 }
-      })
+        // One write per vendor (each gets its own list), so the time grows
+        // with the vendors: the longer limit (`lib/transactionLimits.ts`).
+      }, LONG_TRANSACTION)
       if (result.changed) await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       return { added: result.added, skipped: result.skipped }
     },

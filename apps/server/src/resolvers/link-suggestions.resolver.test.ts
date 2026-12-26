@@ -22,13 +22,19 @@ import type { LinkSuggestionWorld } from '../test/linkSuggestionWorld.js'
 // hh_1: the vendor PX Mart (one website link), the vendor Full (10 links),
 // the vendor Nine (9 links). hh_2: the vendor Costco.
 
+const txLog = vi.hoisted(() => ({ calls: [] as string[], options: [] as unknown[] }))
+
 vi.mock('../lib/prisma.js', async () => {
   const { createLinkSuggestionWorld } = await import('../test/linkSuggestionWorld.js')
+  const { countingTransaction } = await import('../test/countQueries.js')
   const l = createLinkSuggestionWorld()
+  l.world.extend({ $transaction: countingTransaction(l.world.client.$transaction, txLog) })
   return { prisma: { ...l.world.client, $l: l } }
 })
 
 import { prisma } from '../lib/prisma.js'
+import { LONG_TRANSACTION } from '../lib/transactionLimits.js'
+import { clearQueryLog } from '../test/countQueries.js'
 import { householdMemberRow, householdRow } from '../test/householdRows.js'
 
 const l = (prisma as unknown as { $l: LinkSuggestionWorld }).$l
@@ -159,6 +165,13 @@ describe('acceptLinkSuggestions', () => {
     // And one LINKS_ADDED row with the count, and one CATALOG event
     expect(activity()).toEqual([expect.objectContaining({ householdId: 'hh_1', actorId: MGR, action: 'LINKS_ADDED', details: { count: 2 } })])
     expect(events).toEqual(CATALOG)
+  })
+
+  it('asks for a longer time limit than Prisma\'s 5 seconds: one write per vendor', async () => {
+    await suggest({ id: 's1', vendorId: 'px', url: MAP, kind: 'map' })
+    clearQueryLog(txLog)
+    expect((await run(ACCEPT, { ids: ['s1'] })).data?.acceptLinkSuggestions).toEqual({ added: 1, skipped: [] })
+    expect(txLog.options).toEqual([LONG_TRANSACTION])
   })
 
   it('skips an address the vendor already has (ALREADY_LINKED) and deletes that suggestion', async () => {

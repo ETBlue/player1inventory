@@ -25,6 +25,7 @@ import { householdTree, maxDepthOf, newLocationData, planImportedTree } from '..
 import { vendorCategoriesForWrite } from '../lib/vendorCategories.js'
 import { prisma } from '../lib/prisma.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
+import { LONG_TRANSACTION } from '../lib/transactionLimits.js'
 import { type Context, requireAuth } from '../context.js'
 import { toGraphQL as locationToGraphQL } from './location.resolver.js'
 import { toGraphQL as itemStockToGraphQL } from './itemStock.resolver.js'
@@ -3127,7 +3128,9 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
         // clear keeps older rows. The organizer row on the new "Home" is part
         // of this one row and gets none of its own.
         await recordActivity(tx, { householdId, actorId: userId, action: 'HOUSEHOLD_CLEARED' })
-      })
+        // About 32 queries whatever the size of the household: past the 5 s
+        // default in production (`lib/transactionLimits.ts`).
+      }, LONG_TRANSACTION)
       // ── THE LIVE EVENT (households H3c-2 task D.3) ──
       //
       // After the commit. Both kinds are household-level (decision Q2):

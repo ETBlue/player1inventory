@@ -17,6 +17,9 @@
 //     (`whereKeys.ts`). `select` IS applied. Every read returns a COPY.
 //   - the cascades, as `forget(column, ids)` and `forgetHouseholds(ids)`.
 //
+// It models `createMany({ data, skipDuplicates })` as one statement, and
+// `OR` over the target columns in a `where`.
+//
 // It does NOT model `orderBy`, `include`, `update` or `findFirst` (no code
 // calls them; each throws), nor the foreign keys on a write.
 
@@ -59,6 +62,8 @@ const WHERE: WhereSpec = {
   lang: 'equals',
   text: 'equals',
   ...Object.fromEntries(TARGET_COLUMNS.map((c) => [c, 'nullableIn'])),
+  // Prisma's `OR` over the target columns: one read for every kind at once.
+  OR: { or: Object.fromEntries(TARGET_COLUMNS.map((c) => [c, 'nullableIn'])) },
 }
 
 /** P2002: a unique key or the primary key is taken. */
@@ -111,11 +116,15 @@ export function createNameProposalRejectionFake(seed: NameProposalRejectionRow[]
 
   function select(where: Where | undefined): NameProposalRejectionRow[] {
     checkWhere('nameProposalRejectionFake', where, WHERE)
-    return state.rows.filter((row) =>
-      Object.entries(where ?? {}).every(
-        ([key, filter]) => filter === undefined || matchesValue(row[key as keyof NameProposalRejectionRow], filter),
-      ),
-    )
+    return state.rows.filter((row) => matchesWhere(row, where))
+  }
+
+  function matchesWhere(row: NameProposalRejectionRow, where: Where | undefined): boolean {
+    return Object.entries(where ?? {}).every(([key, filter]) => {
+      if (filter === undefined) return true
+      if (key === 'OR') return (filter as Where[]).some((branch) => matchesWhere(row, branch))
+      return matchesValue(row[key as keyof NameProposalRejectionRow], filter)
+    })
   }
 
   function shape(row: NameProposalRejectionRow, sel: Select): NameProposalRejectionRow {
@@ -198,6 +207,28 @@ export function createNameProposalRejectionFake(seed: NameProposalRejectionRow[]
     create: async (args: { data: Data; select?: Select }) => {
       onlyOptions('create', args, ['data', 'select'])
       return shape(insert(args.data), args.select)
+    },
+    // ONE statement. With `skipDuplicates` a row whose unique key is taken
+    // is left out (ON CONFLICT DO NOTHING) and not counted; without it, a
+    // clash adds nothing and throws P2002.
+    createMany: async (args: { data: Data[]; skipDuplicates?: boolean }) => {
+      onlyOptions('createMany', args, ['data', 'skipDuplicates'])
+      const before = state.rows.slice()
+      let count = 0
+      try {
+        for (const data of args.data) {
+          try {
+            insert(data)
+            count += 1
+          } catch (err) {
+            if (!(args.skipDuplicates && err instanceof NameProposalRejectionUniqueError)) throw err
+          }
+        }
+      } catch (err) {
+        state.rows = before
+        throw err
+      }
+      return { count }
     },
     upsert: async (args: { where: Where; create: Data; update: Data; select?: Select }) => {
       onlyOptions('upsert', args, ['where', 'create', 'update', 'select'])
