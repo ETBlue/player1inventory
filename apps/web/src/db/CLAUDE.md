@@ -2,11 +2,11 @@
 
 The local-mode data source. `index.ts` declares the Dexie schema, `operations.ts` holds every read/write. Components never touch Dexie directly — they go through the Query hooks in `src/hooks/` (see `src/hooks/CLAUDE.md`).
 
-**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`, `operations.links.test.ts`), `referenceRows.ts` and `referenceOperations.ts` (+ `operations.reference.test.ts`, v26), `nameProposalRejections.ts` (+ `nameProposalRejections.test.ts`, v27), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`, `upgradeV25.test.ts`, `upgradeV26.test.ts`.
+**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`, `operations.links.test.ts`), `referenceRows.ts` and `referenceOperations.ts` (+ `operations.reference.test.ts`, v26), `nameProposalRejections.ts` (+ `nameProposalRejections.test.ts`, v27), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`, `upgradeV25.test.ts`, `upgradeV26.test.ts`, `upgradeV28.test.ts`, `operations.locationTree.test.ts`.
 
 ## Schema versioning
 
-One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **27**.
+One `db.version(n).stores({...})` per migration in `index.ts`. Migrations are **forward-only** and **idempotent within a bump**. Current version: **28**.
 
 Rules:
 - **Add a new version; never edit a shipped one.** An upgrade function must be valid on a database built only from committed history.
@@ -391,6 +391,33 @@ then its own), `deleteVendor`, `deleteRecipe`, `deleteShelf` and the tag delete 
 `deleteRecipe`, `deleteShelf` and the conversion list `nameProposalRejections`. Pinned in
 `nameProposalRejections.test.ts` (each with a rejection of ANOTHER row that must stay).
 
+### v28 — sub-locations: the `parentId` index
+
+Sub-locations plan PR W1a (`docs/features/locations/2026-12-25-sub-locations-design.md`, 2.2).
+The stores of 27, with `locations: 'id, order, name, parentId'`. A location may have
+`parentId` (its parent) and the warning switches `warnExpiring`, `warnNotChecked`,
+`notCheckedDays`, `warnLowStock` (W3 builds their UI). None but `parentId` is indexed. Local
+mode stores no `topLocationId`: it has no role checks.
+
+**No upgrade function, and `on('populate')` needed no change:** a row with no `parentId` is a
+top location and a missing switch is off, so there is nothing to write; the seeded "My Home" is
+a top location. `upgradeV28.test.ts`: three v27 rows read back unchanged, and a fresh database
+finds a child with `where('parentId')` (it goes red when the index is dropped).
+
+**The tree writers** (`operations.ts`), each ONE `rw` transaction, with the rules of
+`canMoveTo` / `canAddInside` (`@p1i/types`, the server's functions) and the depth setting
+`readLocalLocationDepth()` (`lib/locationDepth.ts`, `localStorage['location-depth']`, 1 to 8,
+default 4). A refusal is `LocationTreeError` with `reason` `LOCATION_CYCLE`,
+`LOCATION_TREE_TOO_DEEP`, `DEFAULT_LOCATION_STAYS_TOP` or `LOCATION_NOT_FOUND`:
+
+| Writer | Rule |
+|---|---|
+| `createLocation(name, { parentId })` | a parent that exists and is not too deep. A top location has no `parentId` key |
+| `moveLocation(id, parentId \| null)` | the location and everything inside it; the moved row goes last (highest `order`). "My Home" may hold sub-locations but never moves inside another (N11) |
+| `deleteLocation(id, { withSubLocations })` | default: the children move up one level (into the deleted row's parent, or to the top). With `withSubLocations` the whole subtree goes. The cascade (stock, logs, carts, cart items, notes) runs for EACH deleted id. "My Home" still cannot be deleted |
+| `updateLocation` | drops `parentId` and `topLocationId`: only the writers above write the tree |
+| the backup import (`lib/importData.ts`) | `planLocalLocationImport` (`lib/locationImportTree.ts`), checked BEFORE the first write (`clear` deletes first): parents first, a stored row keeps its parent, a missing parent makes a top row, a loop or a tree deeper than the setting refuses the file (N12) |
+
 ### Catalog names: reads and writes (catalog names PR 3, tasks W.1 and W.3)
 
 **Every read of the 6 catalog models goes through `withNames`** (or `withItemNames` for
@@ -465,7 +492,7 @@ An item is **"stocked at" a location iff an `ItemStock` row exists for the pair.
 ## Cascades
 
 - `deleteItem(id)` — removes the item everywhere: its stock rows, logs, cart entries, recipe references, (since v26) its `itemNutrients`, and (since v27) its rejected template name proposals. The tag, tag type, vendor, recipe and shelf deletes remove their rejections too (see *v27*).
-- `deleteLocation(id)` — refuses the default location, then removes that location's `itemStocks`, `inventoryLogs`, carts and cart items. Global `Item`s survive.
+- `deleteLocation(id, { withSubLocations })` — refuses the default location, moves the sub-locations up one level (or, with `withSubLocations`, deletes them too, since v28), then removes the `itemStocks`, `inventoryLogs`, carts and cart items of every deleted location. Global `Item`s survive.
 - `removeItemFromLocation(itemId, locationId)` — the narrow one: that pair's `ItemStock`, that location's logs for the item, and its entries in that location's carts. The cart rows themselves, the other locations, and the global `Item` all survive.
 - **The note cascades (notes plan task 5.2, trap T9: Dexie has no foreign keys).** `deleteLocation` also deletes that location's `locationNotes`. `deleteVendor`, `deleteShelf` and `deleteRecipe` delete the notes that name the row (`vendor:<id>`, `shelf:<id>`, `recipe:<id>`) at every location, and nothing else (`deleteNotesOfTarget`). `removeItemFromLocation` and `abandonCart` keep notes (design 5.3).
 

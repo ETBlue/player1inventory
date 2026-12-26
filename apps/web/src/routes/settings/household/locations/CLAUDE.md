@@ -4,6 +4,8 @@ Location CRUD at `/settings/household/locations`. A **Location** is a place the 
 
 **`Location` type** (`packages/types/src/index.ts`): `id`, `name`, `order`, `isDefault?`, `createdAt`, `updatedAt`. `isDefault` is optional and **local only** since households task 3.12: cloud rows never carry it. **Both modes** — local is the Dexie `locations` store (`isDefault` added in v18, see `src/db/CLAUDE.md`); cloud is the Prisma `Location` model behind `apps/server/src/schema/location.graphql`, added in cloud-locations PR 1.
 
+**Sub-locations (sub-locations plan PR W1a).** The list, the switcher and the location page's switcher show the locations as a foldable tree (`useLocationTreeRows`); a drag reorders among the rows of one parent only (`reorderAmongSiblings`, `lib/locationTreeRows.ts`). Rules: design guide *Patterns › Entity Switcher* (location rows) and `docs/features/locations/2026-12-25-sub-locations-design.md`, 4.2 and 4.6.
+
 **Local mode has a default location; cloud mode does not** (households task 3.12).
 
 | | Local | Cloud |
