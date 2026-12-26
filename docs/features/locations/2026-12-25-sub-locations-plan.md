@@ -42,7 +42,7 @@ section).
 | R1 server | S1 tree and access: migration, `lib/locationTree.ts`, tree-aware `authz.ts`, create inside, move, delete with children, depth setting, `LOCATION_MOVED`, import, MCP | `feature/sub-locations-s1-tree-server` | `origin/develop` after VC1a MERGED | this plan merged; VC1a merged (shared server files, order rule 3) | ~1200 | ✅ merged (#718) |
 | R1 server | S2 views, targets and warnings: `includeSubLocations` reads, checkout and cooking target locations, view preferences, the warning switches, `locationWarnings` | `feature/sub-locations-s2-views-server` | after S1 MERGED | S1 | ~800 | ✅ PR open |
 | R2 web | W1a the tree: Dexie version, local tree operations, documents, the tree in the switchers and Settings › Locations, paths | `feature/sub-locations-w1a-tree-web` | after T4 MERGED and R1 ACTIVE on Railway | S1, S2 deployed; T4 merged | ~900 | 🔲 |
-| R2 web | W1b moves: Move to…, promotion and demotion, delete with sub-locations, Add a location inside, the depth setting, a bag's People | `feature/sub-locations-w1b-move-web` | after W1a merged | W1a | ~1100 | 🔲 |
+| R2 web | W1b moves: Move to…, promotion and demotion, delete with sub-locations, Add a location inside, the depth setting, a bag's People | `feature/sub-locations-w1b-moves-web` | after W1a merged | W1a | ~1100 | ✅ PR open |
 | R3 web | W2 the total view: the Q44 / Q56 choices, Pantry, Shopping, Cooking, checkout, the `QuickUpdateDialog` rows (N6) | `feature/sub-locations-w2-total-view-web` | after W1b merged | W1b | ~1100 | 🔲 |
 | R3 web | W3 warnings: the switches, the `!` mark, local `lastCheckedAt`, Mark as checked | `feature/sub-locations-w3-warnings-web` | after W2 merged | W1a (W2 for the Q56 switch) | ~800 | 🔲 |
 | R3 web | W4 the T4 third choice: "Inside {location}" in the pack's "where" step | `feature/sub-locations-w4-pack-inside-web` | after W3 merged | W1b, T4 | ~300 | 🔲 |
@@ -552,13 +552,13 @@ T4 is merged and R1 is ACTIVE (order rules 6, 7).
 
 Design 2.4, 3.3, 4.6, 4.8.
 
-- [ ] **W1b.1 Move to… picker.** New component `components/location/MoveLocationPicker`: the
+- [x] **W1b.1 Move to… picker.** New component `components/location/MoveLocationPicker`: the
   tree with "No parent (top level)" first; the location itself and its subtree are not
   offered; a too-deep target, or one where the person is not an organizer, is disabled
   with its reason (*Patterns › Permissions*). Stories and story test.
   Mutations: offer the location's own child → red; hide a disabled row instead of showing
   it → red.
-- [ ] **W1b.2 Move confirm.** New `components/location/MoveLocationConfirm`: shown only when
+- [x] **W1b.2 Move confirm.** New `components/location/MoveLocationConfirm`: shown only when
   access changes; "Gain access" and "Lose access" lists; promotion lists the people with
   role pickers, all kept by default. Sends the shown lists as `expectedGain` /
   `expectedLoss`; on `LOCATION_MOVE_CHANGED` it reloads the lists and says so. A pick with
@@ -566,23 +566,23 @@ Design 2.4, 3.3, 4.6, 4.8.
   `LOCATION_MOVE_CHANGED` phase (a module mock; a story cannot `vi.mock`).
   Mutations: move at once even when access changes → red; send empty expected lists → the
   hook test is red.
-- [ ] **W1b.3 Delete confirm.** The location delete dialog lists the sub-locations with
+- [x] **W1b.3 Delete confirm.** The location delete dialog lists the sub-locations with
   "Move them up to {parent}" (default) and "Delete them too". A top location's children:
   "They keep the people of {name}" (N3). Test per option.
   Mutation: default to "Delete them too" → red.
-- [ ] **W1b.4 Add a location inside {name}.** A quick action on the location page; opens the
+- [x] **W1b.4 Add a location inside {name}.** A quick action on the location page; opens the
   existing create dialog with the parent set. Hidden for a non-organizer; disabled with the
   reason when the tree is at the depth limit.
-- [ ] **W1b.5 The depth setting.** Settings › Locations: "Levels inside a location", 1 to 8,
+- [x] **W1b.5 The depth setting.** Settings › Locations: "Levels inside a location", 1 to 8,
   for an owner or manager; read only for others; a refused value names the deeper tree
   ("Go bag is 3 levels deep").
-- [ ] **W1b.6 A bag's People.** The location page People section on a sub-location: read only,
+- [x] **W1b.6 A bag's People.** The location page People section on a sub-location: read only,
   "People come from {top location}", the top's people, a link to the top's page; no Add
   person, no Leave. Mutation: show Add person on a bag → red.
-- [ ] **W1b.7 Active location.** After a move that removes the person's access, the existing
+- [x] **W1b.7 Active location.** After a move that removes the person's access, the existing
   fallback picks another location and says so once (Q53, risk R9). Test: move the active
   bag to a top where the person has no role.
-- [ ] **W1b.8 Design guide and docs.** *Patterns › Permissions* (a bag's people read only;
+- [x] **W1b.8 Design guide and docs.** *Patterns › Permissions* (a bag's people read only;
   disabled Move targets); *Components › Dialog* (the move confirm). Code reference entries;
   locations `CLAUDE.md`.
 - E2E: extend `e2e/tests/sub-locations.spec.ts` (local: add inside, move, delete with both
@@ -594,6 +594,34 @@ Design 2.4, 3.3, 4.6, 4.8.
 - Before and after screenshots at 390 px: the location page, the picker, the confirm, the
   delete dialog, a bag's People.
 - Gate: focused (`pnpm gate`).
+
+### As built (PR W1b)
+
+Branch `feature/sub-locations-w1b-moves-web`. No server change, no Dexie version.
+
+- **Owner additions in the same PR:** a search box in the location switcher (matches with
+  their parents, `searchLocationTreeRows`); the delete confirm on the Info tab names the
+  location and asks about the sub-locations; a refused cloud import names the too-deep
+  location (`importTreeRefusal`, `settings.import.locationTreeTooDeepCloud`).
+- **The location page** gets a tree line ("Inside House › Go bag", or "A top location"
+  once the household has a sub-location), **Move to…** and **Add a location inside {name}**
+  (`LocationTreeActions` in `$id/index.tsx`). Local "My Home" shows Move to… turned off
+  with the reason (N11).
+- **A promotion with people always shows the confirm** (the role pickers, all kept by
+  default). The plan read "shown only when access changes"; a promotion with all kept
+  changes nothing, but the pickers are the only place to change the roles (Q47). With
+  nobody at the old top it moves at once.
+- **`LOCATION_MOVE_CHANGED`** plans again and shows the confirm with the new lists and a
+  line that says so. If the new plan needs no confirm, a toast says so and nothing moves.
+- **Local backups carry the depth setting** (`maxLocationDepth`): `clear` takes the file's
+  value; `skip` and `replace` keep the higher one.
+- **W1b.7 needed no code.** The existing fallback already handles a lost bag; a test pins
+  it (`useActiveLocation.lostAccess.test.tsx`).
+- **The `LOCATION_MOVE_CHANGED` phase is tested on the real route** with real Apollo
+  (`$id/index.cloud.test.tsx`), not with a module mock as the plan said.
+- **Known gap:** the server compares people with `peopleOfTop`, which does not leave out
+  deleted accounts; `locationPeople` does. A deleted account with a role row could make
+  every move between those trees answer `LOCATION_MOVE_CHANGED`. Needs a server fix.
 
 ## PR W2 — the total view, web (release R3)
 

@@ -84,6 +84,17 @@ A few writes need a stronger role. For example, only an **organizer** may remove
 | viewer | every row disabled (still shows what is stocked) | no | no | no | "Only a participant or organizer of `{location}` can change its items." |
 | no role (an owner or manager with "No access") | no Items tab | | | | |
 
+**Sub-locations** (a location inside another, cloud) have no roles of their own. A person's role on a sub-location is their role on its top location.
+
+| Place | What a person sees |
+|---|---|
+| a sub-location's page, People | the top location's people, read only: "People come from `{top}`. Change them on the page of `{top}`." and a link to the top's page. No role picker, no Remove, no Add person, no Leave |
+| **Move to…** and **Add a location inside `{name}`** | an organizer of the top location only (local mode: always). Hidden for anyone else, because they only start a change |
+| the **Move to…** picker | every location, also the ones the person cannot pick. Such a row is turned off, with the reason under its name: the place the location is now, "Only an organizer of `{top}` can move a location into it", or "Too deep. Levels inside a location: `{n}`". The location itself and its sub-locations are not in the list |
+| **Add a location inside `{name}`** at the depth limit | shown turned off, with the reason under it |
+| "My Home" (local) | **Move to…** turned off, with "My Home always stays a top location." |
+| **Levels inside a location** (Settings › Locations) | an owner or manager may change it. Anyone else sees the value turned off, with the read-only note |
+
 **The app only hides. The server checks every write.** Hiding a control keeps a person from pressing a button that would fail. It is not the protection.
 
 ---

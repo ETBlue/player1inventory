@@ -81,7 +81,7 @@ Before the review of H5 task F.3 it showed "No locations yet" until the list ans
 
 **Delete is on the location's Info tab** (`LocationDeleteAction` in `$id/index.tsx`, owner review round 4 of #729; until then each list row had it). It looks like the vendor and tag Info tabs' Delete: a full-width button under the form, in local mode and in cloud. Hidden for the local default and for a household `member`. The confirm keeps the old words and `NotesDeletedToo`. After the delete the page goes back to the Locations list with `replace`. `ActiveLocationProvider` moves the active location off a deleted one.
 
-Sub-locations: until PR W1b adds the choice, a delete moves the sub-locations up one level (local `deleteLocation` and the server's default).
+**Sub-locations (PR W1b).** A location with sub-locations: the confirm adds `SubLocationsDeleteChoice` ("Move them up", the default each time, or "Delete them too"). A sub-location may also be deleted by an organizer of its top (N2). The location page also has the tree line ("Inside …"), **Move to…** and **Add a location inside {name}** (`LocationTreeActions`, `useLocationMove`), and a sub-location's People are read only. Settings › Locations has **Levels inside a location** (`LocationDepthSetting`); local backups carry it as `maxLocationDepth`. Rules: design guide *Patterns › Permissions* and *Components › Dialog*; code: `docs/global/code-reference/components-household-location.md`, `hooks-location-stock.md`.
 
 **A failed delete shows a toast** (`handleDelete` in `LocationDeleteAction`). The action catches the error itself, so `DeleteButton` adds no second message:
 
