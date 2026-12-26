@@ -215,8 +215,12 @@ test('user can search the location switcher and pick a match inside a folded bra
   // When the user opens the switcher and types "pow"
   await locations.switcher().click()
   const menu = page.getByRole('menu')
-  // The search box is a plain text input (SearchInput)
-  await menu.getByRole('textbox', { name: 'Search locations' }).fill('pow')
+  // The search box is a plain text input (SearchInput). It sits in the
+  // popup dialog, beside the menu, not inside it (LocationSwitcher.tsx)
+  await page
+    .locator('[data-radix-menu-content]')
+    .getByRole('textbox', { name: 'Search locations' })
+    .fill('pow')
 
   // Then Power shows with its parents, and Car does not
   await expect(
