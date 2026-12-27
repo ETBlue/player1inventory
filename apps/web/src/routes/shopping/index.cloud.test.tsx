@@ -143,6 +143,13 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // The total view's choice (sub-locations PR W2), read by `useItems`.
+    useLocationViewPreferencesQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useSetLocationViewPreferenceMutation: () => [vi.fn(), {}],
     usePantryDataQuery: () => mockUsePantryDataQuery(),
     useGetVendorsQuery: () => mockUseGetVendorsQuery(),
     useAllCartsQuery: () => mockUseAllCartsQuery(),
