@@ -1,6 +1,4 @@
 import { useCallback, useMemo } from 'react'
-import { useRefetchAfterWrite } from '@/apollo/refetchAfterWrite'
-import { PantryDataDocument } from '@/generated/graphql'
 import {
   type ItemSettingsPlan,
   locationRolesStatus,
@@ -18,7 +16,7 @@ import { useActiveLocation } from './useActiveLocation'
 import { useDataMode } from './useDataMode'
 import { useAppLanguage } from './useDisplayName'
 import { useItemStocks } from './useItemStocks'
-import { useApplyUnitSwitch, useUpdateItem } from './useItems'
+import { pantryVariables, useApplyUnitSwitch, useUpdateItem } from './useItems'
 import { useLocations } from './useLocations'
 import { usePermissions } from './usePermissions'
 import { useRecipes } from './useRecipes'
@@ -61,7 +59,6 @@ export function useQuickUpdateSave(item: PantryItem | null): {
   const applyUnitSwitch = useApplyUnitSwitch()
   const { activeLocationId } = useActiveLocation()
   const { totalView } = useSubLocationView()
-  const { refetchAfterWrite } = useRefetchAfterWrite()
 
   const itemId = item?.id ?? ''
   const { data: recipes, isError: recipesFailed } = useRecipes()
@@ -142,24 +139,20 @@ export function useQuickUpdateSave(item: PantryItem | null): {
         item.locationId && item.locationId !== activeLocationId
           ? { locationId: item.locationId }
           : {}
-      // Cloud: `useUpdateItem` reads the place's own list again, not the
-      // total view's (`includeSubLocations`). The tab that wrote must read
-      // it itself; the live event goes to other tabs only.
-      const refetchTotal = async () => {
-        if (mode !== 'cloud' || !totalView) return
-        await refetchAfterWrite([
-          {
-            query: PantryDataDocument,
-            variables: {
-              locationId: activeLocationId,
-              includeSubLocations: true,
-            },
-          },
-        ])
-      }
+      // Cloud: on the total view, `useUpdateItem` reads the total list again
+      // (`includeSubLocations`), the one on screen, and not the place's own
+      // list, which no screen shows. One read, not two.
+      const pantry =
+        mode === 'cloud' && totalView
+          ? { pantry: pantryVariables(activeLocationId, true) }
+          : {}
       const stockWrite = async () => {
-        await updateItemAsync({ id: item.id, updates: stockUpdates, ...place })
-        await refetchTotal()
+        await updateItemAsync({
+          id: item.id,
+          updates: stockUpdates,
+          ...place,
+          ...pantry,
+        })
       }
       // `dueDate?: Date | undefined` (the dialog's conditional presence) vs
       // `StockFields`' `dueDate?: Date`: the key's presence is the message,
@@ -192,8 +185,8 @@ export function useQuickUpdateSave(item: PantryItem | null): {
           updates: { ...(changed as Partial<Item>), ...stockUpdates },
           ...newNames,
           ...place,
+          ...pantry,
         })
-        await refetchTotal()
         return
       }
 
@@ -227,7 +220,6 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       activeLocationId,
       mode,
       totalView,
-      refetchAfterWrite,
     ],
   )
 

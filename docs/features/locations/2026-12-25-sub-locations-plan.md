@@ -707,8 +707,16 @@ W2.3, W2.6, W2.7). W2.4 (Shopping and checkout) and W2.5 (Cooking) move to a new
 | W2.6 a mutation | no code: the notes panel already reads the active location only. The test pins it; there is no branch to mutate |
 
 Known gaps: Select mode's "At {location}" fields write the active location's own rows, also
-for a line whose stock is in a sub-location. On the total view the Pantry costs two cloud
-requests (`useItems` keeps the own view for the search tail).
+for a line whose stock is in a sub-location.
+
+Fixed in the same PR after the owner's review: the total view first cost two cloud
+`PantryData` requests (`useItems` kept the own view for the search tail), and a quick edit
+save read the pantry twice (the place's own list and the total list). Now `useItems` asks
+with the total view's variables and joins only the location's own rows: one request. A
+save reads only the total list: one read. On the server, `itemStocks` with
+`includeSubLocations` runs four SQL queries one after another (the role check, the
+location's top, the tree's rows, the stock rows); the own view runs two. The middle two
+could become one; no server change was made in W2.
 
 ## PR W3 — warnings, web (release R3)
 
