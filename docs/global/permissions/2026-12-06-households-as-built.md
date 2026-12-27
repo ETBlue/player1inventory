@@ -649,7 +649,9 @@ switch (`ITEM_GROUP_CHANGED`). The `manager` check the switch already makes cove
 `bulkUpdateItems` and `applyShelfFilterPicks` refuse to turn Consumable off for a group member
 (`requireNotInItemGroup`): `NOT_CONSUMABLE` with `extensions.itemIds` and
 `extensions.groupIds`, before any write. `bulkUpsertItems` drops the member row instead (an
-import never fails on one row). The table is in `lib/consumable.ts`.
+import never fails on one row). Since PR G2 (owner decision 2026-12-28) its answer names the
+group of each removed row in `Item.removedFromItemGroupId` (an optional field, null in every
+other answer), so the web can report it. The table is in `lib/consumable.ts`.
 
 **Imports.** Six mutations: `bulkCreate…` / `bulkUpsert…` for `ItemGroups`,
 `ItemGroupMembers` and `ItemGroupStocks`. All start with `requireCatalogRole(ctx, 'manager')`.
