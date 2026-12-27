@@ -467,6 +467,10 @@ Two hazards:
   sends many bad tokens can make the next spec's valid calls fail. Keep refusal tests to a
   few calls.
 
+Test 7 (interchangeable groups plan PR G2) reads `groupNeeds`. Its fixture stocks a member
+at ANOTHER location (Office, 20 份) so a sum over locations would make Home not low, and
+gives the two members different vendors so the `vendorId` filter can fail.
+
 ### `bulk-update-items-api.spec.ts` — `bulkUpdateItems` on real SQL (2026-12-05)
 
 Added by bulk edit items PR A, task A.7 (plan

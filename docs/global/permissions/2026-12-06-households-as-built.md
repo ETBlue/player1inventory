@@ -503,7 +503,7 @@ No migration: S1 added every column. GraphQL changes are additions only;
 | `setLocationViewPreference(locationId, includeSubLocations, includeSubLocationWarnings)` | any role (`viewer`), location in the caller's household | writes only the caller's own `LocationPreference` row. An argument left out keeps the value; null resets it |
 | `Location.includeSubLocations`, `Location.includeSubLocationWarnings` | — | the caller's own choice, `true` when no choice is saved (owner answer N5). Read with the one per-request read of the caller's rows (`locationPreferencesOf`) |
 | `UpdateLocationInput.warnExpiring`, `warnNotChecked`, `notCheckedDays`, `warnLowStock` | `organizer` of the location's top (Q64) | absent or null keeps a switch. Days 1 to 365, else `NOT_CHECKED_DAYS_RANGE` (the same reason as the import) |
-| `locationWarnings` | any role | one row per location of the caller's household where the caller has a role (`locationIdsWithRole`), with that location's OWN counts. A sub-location's counts are not added to its parent: the web adds them by the person's choice (Q56) |
+| `locationWarnings` | any role | one row per location of the caller's household where the caller has a role (`locationIdsWithRole`), with that location's OWN counts. A sub-location's counts are not added to its parent: the web adds them by the person's choice (Q56). Since interchangeable groups PR G2, `low` also counts each group below its refill level at that location (its group row and that location's member stock; one read of the group rows and one of the members) |
 
 - The counting rule is shared code: `locationWarningCounts` and `isExpiringSoon` in
   `packages/types/src/quantity.ts`, and the expiry date rule (`computeExpiryDate`) moved to
