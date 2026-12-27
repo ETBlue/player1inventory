@@ -100,6 +100,11 @@ input RecipeInput {
   # Optional (notes plan PR 3, design 7.3). Absent keeps a stored text on
   # upsert (an old backup has no such key); `null` or blank clears it.
   description: String
+  # Optional (interchangeable groups plan PR G1b). Absent: no group lines on
+  # create, and the stored lines stay on upsert (an old backup has no such
+  # key). A line whose group is not a group of the target household, a group
+  # named twice, or an amount of 0 or below is SKIPPED; the recipe lands.
+  groupLines: [RecipeGroupLineInput!]
 }
 
 input InventoryLogInput {
@@ -251,6 +256,38 @@ input LocationNoteInput {
   updatedAt: String
 }
 
+# Interchangeable groups in a backup file (plan PR G1b, design 6.3). The web
+# imports them in this order: groups, then members, then group stock rows.
+# Each list is optional in the file: an old file has none.
+input ItemGroupInput {
+  id: ID!
+  # `name` is the mirror of `names`, for a reader that wants one string.
+  name: String!
+  names: [LocalizedNameInput!]
+  description: String
+  unit: String
+  unitNames: [LocalizedNameInput!]
+}
+
+input ItemGroupMemberImportInput {
+  groupId: ID!
+  itemId: ID!
+  # Above 0, or the whole batch is refused (COUNTS_AS_NOT_POSITIVE).
+  countsAs: Float!
+  order: Int
+}
+
+input ItemGroupStockImportInput {
+  id: ID!
+  groupId: ID!
+  locationId: ID!
+  # Absent: active.
+  isActive: Boolean
+  # 0 or more, or the whole batch is refused (ITEM_GROUP_AMOUNT_NEGATIVE).
+  targetQuantity: Float!
+  refillThreshold: Float!
+}
+
 extend type Mutation {
   # Bulk create mutations — used for "skip conflicts" strategy
   bulkCreateItems(items: [ItemInput!]!): [Item!]!
@@ -291,6 +328,32 @@ extend type Mutation {
   bulkCreateLocationNotes(notes: [LocationNoteInput!]!): [LocationNote!]!
   bulkUpsertLocationNotes(notes: [LocationNoteInput!]!): [LocationNote!]!
 
+  # Interchangeable groups (plan PR G1b, design 6.3). Household role
+  # `manager` first, like every import. Every answer lists only the rows
+  # written: the web counts the skipped rows as "sent minus written".
+  #
+  # Groups: an id held by another household's row is FORBIDDEN (nothing is
+  # written). Create skips a group the household already has; upsert replaces
+  # its names, description and unit.
+  bulkCreateItemGroups(itemGroups: [ItemGroupInput!]!): [ItemGroup!]!
+  bulkUpsertItemGroups(itemGroups: [ItemGroupInput!]!): [ItemGroup!]!
+  # Members: a group id of another household is FORBIDDEN. SKIPPED: a group
+  # that is not the household's; an item that is not the household's, or not
+  # consumable; an item already in ANOTHER group (Q4); an item named twice
+  # (the first row wins). Create also skips an item already in this group;
+  # upsert replaces its "counts as" and order.
+  bulkCreateItemGroupMembers(members: [ItemGroupMemberImportInput!]!): [ItemGroupMember!]!
+  bulkUpsertItemGroupMembers(members: [ItemGroupMemberImportInput!]!): [ItemGroupMember!]!
+  # Group stock rows: location role `participant` at the row's location. A
+  # group or a location of another household, a location where the caller
+  # is below `participant`, or a row id held by a row the caller may not
+  # write, is FORBIDDEN (nothing is written). SKIPPED: a group or a location
+  # that does not exist. One row per group and location: create skips a pair
+  # that has a row; upsert replaces its target, refill level and "Active at".
+  # Publishes `STOCK` at each location written.
+  bulkCreateItemGroupStocks(itemGroupStocks: [ItemGroupStockImportInput!]!): [ItemGroupStock!]!
+  bulkUpsertItemGroupStocks(itemGroupStocks: [ItemGroupStockImportInput!]!): [ItemGroupStock!]!
+
   # Clear the caller's household — used for the "clear & import" strategy.
   # Household role `owner` only. Deletes the catalog and every location, with
   # everything in them, and keeps the household and its members. Then makes
@@ -329,6 +392,8 @@ input ImportCountsInput {
   # Optional (notes plan PR 3), so a web bundle from before notes still
   # records its imports. Null or omitted: no such key is stored.
   locationNotes: Int
+  # Optional (interchangeable groups plan PR G1b), the same way.
+  itemGroups: Int
 }
 
 # The ids of an import file, per model, for `importCheck` (households H4 task
@@ -359,6 +424,8 @@ input ImportCheckInput {
   carts: [ID!]
   cartItems: [ID!]
   itemStocks: [ID!]
+  # Interchangeable groups (plan PR G1b): a catalog list, like `recipes`.
+  itemGroups: [ID!]
 }
 
 # Ids of rows the file holds that already exist in the cloud, at a location of

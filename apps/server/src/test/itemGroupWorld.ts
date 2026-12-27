@@ -61,6 +61,15 @@ export function createItemGroupWorld() {
           return row
         },
       },
+      // No `RecipeItem` store: a recipe here holds no item lines. A write of
+      // an empty list (an import with `items: []`) only has to answer.
+      recipeItem: {
+        deleteMany: async () => ({ count: 0 }),
+        createMany: async ({ data }: { data: unknown[] }) => {
+          if (data.length > 0) throw new Error('itemGroupWorld has no RecipeItem store')
+          return { count: 0 }
+        },
+      },
       inventoryLog: logs.client,
       ...groups.client,
       $queryRaw: async (strings: TemplateStringsArray) => {

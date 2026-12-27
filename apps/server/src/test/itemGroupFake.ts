@@ -322,6 +322,23 @@ export function createItemGroupFake(options: ItemGroupFakeOptions = {}) {
         if (orderBy !== undefined) rows.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
         return rows.map(copy)
       },
+      createMany: async ({ data, skipDuplicates }: { data: Data[]; skipDuplicates?: boolean }) => {
+        // All rows or none, as one SQL statement is. `skipDuplicates` skips
+        // a row whose id is taken.
+        const before = structuredClone(state.groups)
+        let count = 0
+        try {
+          for (const row of data) {
+            if (skipDuplicates && state.groups.some((g) => g.id === row.id)) continue
+            await client.itemGroup.create({ data: row })
+            count++
+          }
+        } catch (err) {
+          state.groups = before
+          throw err
+        }
+        return { count }
+      },
       create: async ({ data }: { data: Data }) => {
         if (typeof data.householdId !== 'string') refuse('a group with no householdId')
         if (typeof data.name !== 'string') refuse('a group with no name')
@@ -373,16 +390,22 @@ export function createItemGroupFake(options: ItemGroupFakeOptions = {}) {
         checkWhere('itemGroupFake(ItemGroupMember)', where, MEMBER_WHERE)
         return sortMembers(state.members.filter((m) => memberMatches(m, where)), orderBy).map(copy)
       },
-      createMany: async ({ data }: { data: Data[] }) => {
-        // All rows or none, as one SQL statement is.
+      createMany: async ({ data, skipDuplicates }: { data: Data[]; skipDuplicates?: boolean }) => {
+        // All rows or none, as one SQL statement is. `skipDuplicates` skips a
+        // row that hits the primary key or the unique `itemId`.
         const before = structuredClone(state.members)
+        let count = 0
         try {
-          for (const row of data) insertMember(row)
+          for (const row of data) {
+            if (skipDuplicates && state.members.some((m) => m.itemId === row.itemId)) continue
+            insertMember(row)
+            count++
+          }
         } catch (err) {
           state.members = before
           throw err
         }
-        return { count: data.length }
+        return { count }
       },
       create: async ({ data }: { data: Data }) => copy(insertMember(data)),
       updateMany: async ({ where = {}, data }: { where?: Where; data: Data }) => {
@@ -419,15 +442,27 @@ export function createItemGroupFake(options: ItemGroupFakeOptions = {}) {
         return state.stocks.filter((s) => stockMatches(s, where)).map(copy)
       },
       create: async ({ data }: { data: Data }) => copy(insertStock(data)),
-      createMany: async ({ data }: { data: Data[] }) => {
+      createMany: async ({ data, skipDuplicates }: { data: Data[]; skipDuplicates?: boolean }) => {
+        // `skipDuplicates` skips a row that hits the id or the unique
+        // (groupId, locationId).
         const before = structuredClone(state.stocks)
+        let count = 0
         try {
-          for (const row of data) insertStock(row)
+          for (const row of data) {
+            if (
+              skipDuplicates &&
+              state.stocks.some((s) => s.id === row.id || (s.groupId === row.groupId && s.locationId === row.locationId))
+            ) {
+              continue
+            }
+            insertStock(row)
+            count++
+          }
         } catch (err) {
           state.stocks = before
           throw err
         }
-        return { count: data.length }
+        return { count }
       },
       // A plain update by id, for the "move the targets" increments. The
       // guarded save uses `updateMany` with `updatedAt`.

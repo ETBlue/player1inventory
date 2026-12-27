@@ -936,6 +936,36 @@ async function householdShelfRefs(
  * `upsert` reaches an existing row only after `requireOwnRowIdsOrUnclaimed`
  * found it in that household.
  */
+/**
+ * The group lines an import may write (interchangeable groups plan PR G1b,
+ * design 6.3), for every recipe of a batch, with ONE read of the named
+ * groups. SKIPPED, by the import rule for a reference that does not resolve:
+ * a group that is not a group of `householdId` (missing, or another
+ * household's), a second line for the same group in one recipe, and an amount
+ * of 0 or below. `order` is the line's place among the lines kept.
+ */
+async function importedGroupLines(
+  householdId: string,
+  recipes: readonly { recipeId: string; groupLines?: readonly { groupId: string; defaultAmount: number }[] | null }[],
+): Promise<{ recipeId: string; groupId: string; defaultAmount: number; order: number }[]> {
+  const named = [...new Set(recipes.flatMap((r) => (r.groupLines ?? []).map((l) => l.groupId)))]
+  if (named.length === 0) return []
+  const own = new Set(
+    (
+      await prisma.itemGroup.findMany({ where: { id: { in: named }, householdId }, select: { id: true } })
+    ).map((g) => g.id),
+  )
+  return recipes.flatMap(({ recipeId, groupLines }) => {
+    const seen = new Set<string>()
+    const kept = (groupLines ?? []).filter((l) => {
+      if (!own.has(l.groupId) || seen.has(l.groupId) || !(l.defaultAmount > 0)) return false
+      seen.add(l.groupId)
+      return true
+    })
+    return kept.map((l, order) => ({ recipeId, groupId: l.groupId, defaultAmount: l.defaultAmount, order }))
+  })
+}
+
 async function withCatalogEvent<T>(
   ctx: Context,
   householdId: string,
@@ -1790,6 +1820,17 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           await prisma.recipeItem.createMany({ data: lines, skipDuplicates: true })
         }
 
+        // The group lines (interchangeable groups plan PR G1b): one read of
+        // the named groups, one write, for the whole batch. A line whose group
+        // is not the household's is skipped (`importedGroupLines`).
+        const groupLineRows = await importedGroupLines(
+          householdId,
+          toCreate.map(({ recipe }) => ({ recipeId: recipe.id, groupLines: recipe.groupLines })),
+        )
+        if (groupLineRows.length > 0) {
+          await prisma.recipeGroupLine.createMany({ data: groupLineRows, skipDuplicates: true })
+        }
+
         // SCOPED — same reason as `bulkCreateItems`' closing read above.
         // Answered in the order of the payload, as the loop did.
         const ids = toCreate.map(({ recipe }) => recipe.id)
@@ -2368,10 +2409,16 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
         nameData: upsertNames(recipe, stored),
         descriptionData: descriptionForWrite({ description: recipe.description }),
       }))
+      // The group lines of every recipe that sends them, checked with one
+      // read before the loop (interchangeable groups plan PR G1b).
+      const groupLineRows = await importedGroupLines(
+        householdId,
+        recipes.map((r) => ({ recipeId: r.id, groupLines: r.groupLines })),
+      )
       return withCatalogEvent(ctx, householdId, async (changed) => {
         const results: Recipe[] = []
         for (const { recipe, nameData, descriptionData } of prepared) {
-          const { id, items, lastCookedAt } = recipe
+          const { id, items, lastCookedAt, groupLines } = recipe
           const data = {
             lastCookedAt: lastCookedAt ? new Date(lastCookedAt) : undefined,
             ...descriptionData,
@@ -2410,6 +2457,13 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
                 })
               }
             }
+          }
+          // The group lines: absent keeps the stored ones (an old backup); a
+          // list replaces them.
+          if (groupLines != null) {
+            await prisma.recipeGroupLine.deleteMany({ where: { recipeId: id } })
+            const mine = groupLineRows.filter((l) => l.recipeId === id)
+            if (mine.length > 0) await prisma.recipeGroupLine.createMany({ data: mine })
           }
           // SCOPED — same reason as `bulkCreateItems`' closing read above.
           const full = await prisma.recipe.findUniqueOrThrow({ where: { id, householdId }, include: { items: true } })

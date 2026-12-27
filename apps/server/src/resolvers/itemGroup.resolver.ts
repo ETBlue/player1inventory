@@ -68,7 +68,7 @@ export const ITEM_IN_OTHER_GROUP = 'ITEM_IN_OTHER_GROUP'
 /** `extensions.reason` when a group target or refill level is below 0 or not a number. */
 export const ITEM_GROUP_AMOUNT_NEGATIVE = 'ITEM_GROUP_AMOUNT_NEGATIVE'
 
-type GroupRow = {
+export type GroupRow = {
   id: string
   name: string
   names: unknown
@@ -78,8 +78,8 @@ type GroupRow = {
   householdId: string
   updatedAt: Date
 }
-type MemberRow = { groupId: string; itemId: string; countsAs: number; order: number; updatedAt: Date }
-type GroupStockRow = {
+export type MemberRow = { groupId: string; itemId: string; countsAs: number; order: number; updatedAt: Date }
+export type GroupStockRow = {
   id: string
   groupId: string
   locationId: string
@@ -131,7 +131,7 @@ function requireNoRepeats(ids: readonly string[]): void {
   if (new Set(ids).size !== ids.length) throw badInput('An item is listed twice.')
 }
 
-function memberToGraphQL(row: MemberRow) {
+export function memberToGraphQL(row: MemberRow) {
   return {
     groupId: row.groupId,
     itemId: row.itemId,
@@ -141,7 +141,7 @@ function memberToGraphQL(row: MemberRow) {
   }
 }
 
-function groupToGraphQL(row: GroupRow, members: readonly MemberRow[]): ItemGroup {
+export function groupToGraphQL(row: GroupRow, members: readonly MemberRow[]): ItemGroup {
   return {
     id: row.id,
     name: row.name,
@@ -154,7 +154,7 @@ function groupToGraphQL(row: GroupRow, members: readonly MemberRow[]): ItemGroup
   } as ItemGroup
 }
 
-function groupStockToGraphQL(row: GroupStockRow): ItemGroupStock {
+export function groupStockToGraphQL(row: GroupStockRow): ItemGroupStock {
   return {
     id: row.id,
     groupId: row.groupId,
@@ -166,7 +166,7 @@ function groupStockToGraphQL(row: GroupStockRow): ItemGroupStock {
   }
 }
 
-const MEMBER_ORDER = [{ groupId: 'asc' }, { order: 'asc' }, { itemId: 'asc' }] as const
+export const MEMBER_ORDER = [{ groupId: 'asc' }, { order: 'asc' }, { itemId: 'asc' }] as const
 
 /** One group with its members, after a write. Two reads. */
 async function readGroup(householdId: string, groupId: string): Promise<ItemGroup> {
