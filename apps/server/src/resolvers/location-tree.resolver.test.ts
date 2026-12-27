@@ -91,7 +91,10 @@ function seed() {
       locationMemberRow('other', 'zed', 'organizer'),
     ],
   })
-  world.setActiveHousehold('ann', 'hh-1')
+  // A `User` row for every person: the deleted-account filter of
+  // `peopleOfTop` reads it, and the fake refuses a role row with none.
+  for (const person of ['ann', 'ben', 'cat', 'dan', 'eve', 'oli']) world.setActiveHousehold(person, 'hh-1')
+  world.setActiveHousehold('zed', 'hh-2')
 }
 
 function ctxOf(userId: string): Context {
@@ -335,6 +338,36 @@ describe('moveLocation (S1.7, S1.8)', () => {
     expect(row('power')?.topLocationId).toBe('house')
     expect(activities()).toEqual([])
     expect(PUBLISHED.events).toEqual([])
+  })
+
+  it('a deleted account with a role row does not count as gaining or losing access', async () => {
+    // Given ben, a House participant, deleted their account; his role row is still there
+    const ben = world.users.state.rows.find((r) => r.id === 'ben')
+    if (!ben) throw new Error('no User row for ben')
+    ben.deletedAt = T
+    // When ann moves Go bag to Car with the loss the dialog showed (dan only:
+    // `locationPeople` does not list ben)
+    const res = await run(MOVE, { id: 'bag', parentId: 'car', gain: ['cat', 'eve'], loss: ['dan'] }, 'ann')
+    // Then the move is done, not refused with LOCATION_MOVE_CHANGED
+    expect(res.errors).toBeUndefined()
+    expect(row('power')?.topLocationId).toBe('car')
+    expect(activities().find((a) => a.action === 'LOCATION_MOVED')?.details).toMatchObject({ gained: 2, lost: 1 })
+    assertTreeConsistent(rows())
+  })
+
+  it('a promotion does not give a deleted account a role row at the new top', async () => {
+    // Given ben, a House participant, deleted their account
+    const ben = world.users.state.rows.find((r) => r.id === 'ben')
+    if (!ben) throw new Error('no User row for ben')
+    ben.deletedAt = T
+    // When dan makes Go bag a top location and keeps the old top's people
+    const res = await run(MOVE, { id: 'bag', parentId: null, gain: [], loss: [] }, 'dan')
+    // Then the live people get their roles, and ben gets none
+    expect(res.errors).toBeUndefined()
+    expect(membersAt('bag')).toEqual([
+      ['ann', 'organizer'],
+      ['dan', 'organizer'],
+    ])
   })
 
   it('a demotion deletes the moved top location’s own member rows', async () => {

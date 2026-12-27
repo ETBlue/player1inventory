@@ -355,6 +355,7 @@ describe('useQuickUpdateSave — cloud mode', () => {
         name: 'Home',
         role: 'member',
         hasOwner: true,
+        maxLocationDepth: 4,
         pendingTransfer: null,
       },
     }
@@ -380,6 +381,7 @@ describe('useQuickUpdateSave — cloud mode', () => {
         name: 'Home',
         role: 'member',
         hasOwner: true,
+        maxLocationDepth: 4,
         pendingTransfer: null,
       },
     }

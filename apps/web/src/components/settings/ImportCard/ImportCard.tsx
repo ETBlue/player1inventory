@@ -33,9 +33,12 @@ import {
   importCloudData,
   importErrorKind,
   importLocalData,
+  importTreeRefusal,
   needsImportLocation,
 } from '@/lib/importData'
 import { countDroppedBackupLinks } from '@/lib/linkBackup'
+import { readLocalLocationDepth } from '@/lib/locationDepth'
+import { LocationImportTreeError } from '@/lib/locationImportTree'
 import { countUnknownReferenceKeys } from '@/lib/nutrientBackup'
 import { ConflictDialog } from '../ConflictDialog'
 import { ImportLocationDialog } from '../ImportLocationDialog'
@@ -79,6 +82,8 @@ const IMPORT_ERROR_KEYS: Record<ImportErrorKind, string> = {
   role: 'settings.import.importErrorRole',
   forbidden: 'settings.import.importErrorForbidden',
   forbiddenAfterClear: 'settings.import.importErrorForbiddenAfterClear',
+  treeTooDeep: 'settings.import.locationTreeTooDeepCloud',
+  treeCycle: 'settings.import.locationCycleCloud',
   other: 'settings.import.importError',
 }
 
@@ -100,6 +105,9 @@ type ImportStatus =
       phase: 'error'
       errorEntity: string
       errorKind: ImportErrorKind
+      // The deep tree's top location and its levels, for `treeTooDeep`
+      // (sub-locations plan PR W1b: the text names the location)
+      tree?: { locationName: string; depth: number }
       session: ImportSession
     }
   | { phase: 'done' }
@@ -221,8 +229,21 @@ export function ImportCard() {
         await queryClient.invalidateQueries()
         toast.success(t('settings.import.success'))
         setImportStatus({ phase: 'idle' })
-      } catch {
-        toast.error(t('settings.import.error'))
+      } catch (err) {
+        // A location tree the depth setting does not allow, or a loop, is
+        // refused before anything is written, with a text that names the
+        // tree (sub-locations design 5.2, owner answer N12).
+        toast.error(
+          err instanceof LocationImportTreeError
+            ? err.reason === 'LOCATION_CYCLE'
+              ? t('settings.import.locationCycle')
+              : t('settings.import.locationTreeTooDeep', {
+                  name: err.locationName,
+                  depth: err.depth,
+                  max: readLocalLocationDepth(),
+                })
+            : t('settings.import.error'),
+        )
         setImportStatus({ phase: 'idle' })
       }
     }
@@ -295,10 +316,14 @@ export function ImportCard() {
     } catch (err) {
       const importSession =
         (err as Error & { session?: ImportSession }).session ?? session
+      const tree = importTreeRefusal(err)
       setImportStatus({
         phase: 'error',
         errorEntity: (err as Error).message,
         errorKind: importErrorKind(err, importSession.strategy),
+        ...(tree?.reason === 'LOCATION_TREE_TOO_DEEP'
+          ? { tree: { locationName: tree.locationName, depth: tree.depth } }
+          : {}),
         session: importSession,
       })
     }
@@ -400,6 +425,8 @@ export function ImportCard() {
               <p className="text-xs text-importance-destructive-foreground">
                 {t(IMPORT_ERROR_KEYS[importStatus.errorKind], {
                   entity: importStatus.errorEntity,
+                  name: importStatus.tree?.locationName,
+                  depth: importStatus.tree?.depth,
                 })}
               </p>
               <Button

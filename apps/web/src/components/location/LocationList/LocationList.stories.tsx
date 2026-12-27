@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import { type ReactNode, useState } from 'react'
+import { LOCATION_FOLDS_KEY } from '@/hooks/useLocationTreeRows'
 import { WithRouterContext } from '@/test/routerContext'
 import { DEFAULT_LOCATION_ID, type Location } from '@/types'
 import { LocationList } from './LocationList'
@@ -37,7 +39,6 @@ const meta = {
   component: LocationList,
   args: {
     onReorder: () => {},
-    onDelete: () => {},
   },
 } satisfies Meta<typeof LocationList>
 
@@ -59,8 +60,8 @@ export const MultipleLocations: Story = {
 /**
  * Cloud mode. A household has no default location (households task 3.12), so
  * cloud rows carry no `isDefault`. Every row, the first one too, has a drag
- * handle and a delete button, and no row says "Default". The last location
- * can be deleted too (since households H5 task F.7); Pantry, Shopping and
+ * handle, and no row says "Default". The last location can be deleted
+ * too, from its Info tab (since households H5 task F.7); Pantry, Shopping and
  * Cooking then show the empty locations screen.
  */
 export const CloudLocations: Story = {
@@ -135,7 +136,7 @@ const cloudRow = (
 
 /**
  * A household manager. They are a viewer of the Kitchen and have no role on
- * the Shed, so the Shed says "No access": they may move or delete it, and
+ * the Shed, so the Shed says "No access": they may move it (and delete it from its page), and
  * its data stays closed to them.
  */
 export const ManagerWithNoAccessRow: Story = {
@@ -241,4 +242,59 @@ export const WithDescriptions: Story = {
       beachHouse,
     ],
   },
+}
+
+// Sub-locations (sub-locations plan PR W1a; design 4.6): House › Go bag ›
+// Power, and Car › Trunk box. Each story starts with the default folds.
+const treeRow = (
+  id: string,
+  name: string,
+  order: number,
+  parentId?: string,
+): Location => ({
+  id,
+  name,
+  order,
+  isDefault: false,
+  ...(parentId ? { parentId } : {}),
+  createdAt: now,
+  updatedAt: now,
+})
+
+const TREE: Location[] = [
+  defaultLocation,
+  treeRow('house', 'House', 1),
+  treeRow('bag', 'Go bag', 2, 'house'),
+  treeRow('power', 'Power', 3, 'bag'),
+  treeRow('car', 'Car', 4),
+  treeRow('trunk', 'Trunk box', 5, 'car'),
+]
+
+function FreshFolds({ children }: { children: ReactNode }) {
+  useState(() => localStorage.removeItem(LOCATION_FOLDS_KEY))
+  return <>{children}</>
+}
+
+/** Sub-locations, folded by default: only the top locations show. */
+export const SubLocations: Story = {
+  decorators: [
+    (Story) => (
+      <FreshFolds>
+        <Story />
+      </FreshFolds>
+    ),
+  ],
+  args: { locations: TREE },
+}
+
+/** The active location is 2 levels deep: its branch is open. */
+export const SubLocationsActiveDeep: Story = {
+  decorators: [
+    (Story) => (
+      <FreshFolds>
+        <Story />
+      </FreshFolds>
+    ),
+  ],
+  args: { locations: TREE, activeId: 'power' },
 }

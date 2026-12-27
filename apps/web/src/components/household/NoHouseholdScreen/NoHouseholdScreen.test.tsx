@@ -164,6 +164,7 @@ describe('NoHouseholdScreen', () => {
             household: {
               ...household('household-other', 'x'),
               hasOwner: true,
+              maxLocationDepth: 4,
               pendingTransfer: null,
             },
           },

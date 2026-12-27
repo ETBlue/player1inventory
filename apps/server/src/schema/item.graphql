@@ -89,6 +89,17 @@ input BulkUpdateItemsInput {
   # Full item lists of the recipes whose amounts change, the same shape
   # `applyUnitSwitch` takes. At most 200. Absent or null: none.
   recipeUpdates: [UnitSwitchRecipeUpdateInput!]
+  # Tags and vendors (issue #715): a change to the LINKS of every picked
+  # item, not a full list. `add…` gives each tag or vendor to every picked
+  # item (an item that has it already keeps it); `remove…` takes it away from
+  # every picked item. A tag or vendor in neither list stays as it is on each
+  # item. One id in both `add` and `remove`: BAD_USER_INPUT, reason
+  # ADD_AND_REMOVE. At most 100 ids in each list. Catalog fields: household
+  # `manager`. Absent, null or []: no change.
+  addTagIds: [ID!]
+  removeTagIds: [ID!]
+  addVendorIds: [ID!]
+  removeVendorIds: [ID!]
 }
 
 # The same item settings for every picked item. An absent key means "not

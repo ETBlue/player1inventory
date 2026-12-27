@@ -21,6 +21,7 @@ import { makeGql } from '../utils/cloud'
 //   | 4    | 200 items, one settings key, in one call (the time of the transaction is in `e2e-results/`) |
 //   | 5    | `updateItem` and `bulkUpdateItems` with `estimatedDueDays: null` clear the stored value (the bug fix of 2026-12-05, docs/features/items/2026-12-05-bug-update-item-null-does-not-clear.md) |
 //   | 6    | one call sets `packedQuantity` for 3 items at Home: each changed item gets ONE `stockCount` log with its own delta, the unchanged item none, Office none. The first real-SQL run of the row lock with an id list (`IN (…) ORDER BY "itemId" COLLATE "C" FOR UPDATE`, bulk edit polish plan task A.5). Then `unpackedQuantity` for a "g" and an "ml" item is refused and writes nothing |
+//   | 7    | one call adds a tag and a vendor and removes a tag on 2 of 3 items (issue #715): `createMany … ON CONFLICT DO NOTHING` keeps a link an item had already, the unpicked item keeps its links; a household member is FORBIDDEN and one id in add and remove is ADD_AND_REMOVE, and nothing changed |
 //
 // | Person  | Household role | Home        | Office      |
 // |---------|----------------|-------------|-------------|
@@ -95,6 +96,15 @@ const BULK_UPDATE = `mutation ($input: BulkUpdateItemsInput!) {
 /** `makeGql` throws the GraphQL errors as JSON text. This matches a refusal. */
 const FORBIDDEN = /"code":"FORBIDDEN"/
 const UNITS_DIFFER = /"reason":"UNITS_DIFFER"/
+const ADD_AND_REMOVE = /"reason":"ADD_AND_REMOVE"/
+const CREATE_TAG_TYPE = `mutation ($name: String!, $color: String!) {
+  createTagType(name: $name, color: $color) { id }
+}`
+const CREATE_TAG = `mutation ($name: String!, $typeId: String!) {
+  createTag(name: $name, typeId: $typeId) { id }
+}`
+const CREATE_VENDOR = `mutation ($name: String!) { createVendor(name: $name) { id } }`
+const ITEM_LINKS = `query { items { id tagIds vendorIds } }`
 
 type Seed = { home: string; office: string; itemIds: string[] }
 
@@ -449,4 +459,80 @@ test('an unpacked amount for items in "g" and "ml" is refused, and nothing chang
     stocksBefore,
   )
   expect(await logCount()).toBe(logsBefore)
+})
+
+test('user can add and remove a tag and a vendor on the picked items in one call', async ({
+  request,
+}) => {
+  const gqlOwner = makeGql(request, OWNER)
+  await seed(request, gqlOwner, 0)
+  // Given two tags and two vendors
+  const { createTagType } = await gqlOwner<{ createTagType: Row }>(
+    CREATE_TAG_TYPE,
+    { name: 'Kind', color: 'orange' },
+  )
+  const tag = async (name: string) =>
+    (
+      await gqlOwner<{ createTag: Row }>(CREATE_TAG, {
+        name,
+        typeId: createTagType.id,
+      })
+    ).createTag.id
+  const vendor = async (name: string) =>
+    (await gqlOwner<{ createVendor: Row }>(CREATE_VENDOR, { name }))
+      .createVendor.id
+  const fruit = await tag('Fruit')
+  const dry = await tag('Dry')
+  const shop = await vendor('Shop')
+  const market = await vendor('Market')
+  // And A has Fruit and Shop, B has Dry already, C (not picked) has Fruit
+  const item = async (name: string, tagIds: string[], vendorIds: string[]) =>
+    (
+      await gqlOwner<{ createItem: Row }>(CREATE_ITEM, {
+        input: { name, tagIds, vendorIds },
+      })
+    ).createItem.id
+  const a = await item('Link A', [fruit], [shop])
+  const b = await item('Link B', [dry], [])
+  const c = await item('Link C', [fruit], [])
+  type Links = { id: string; tagIds: string[]; vendorIds: string[] }
+  const linksOf = async () => {
+    const { items } = await gqlOwner<{ items: Links[] }>(ITEM_LINKS)
+    return new Map(
+      items.map((row) => [
+        row.id,
+        { tags: [...row.tagIds].sort(), vendors: [...row.vendorIds].sort() },
+      ]),
+    )
+  }
+
+  // When the owner adds Dry and Market and removes Fruit, for A and B
+  await gqlOwner(BULK_UPDATE, {
+    input: {
+      itemIds: [a, b],
+      addTagIds: [dry],
+      removeTagIds: [fruit],
+      addVendorIds: [market],
+    },
+  })
+
+  // Then A has Dry, Shop and Market; B has Dry once and Market; C keeps Fruit
+  const links = await linksOf()
+  expect(links.get(a)).toEqual({ tags: [dry], vendors: [market, shop].sort() })
+  expect(links.get(b)).toEqual({ tags: [dry], vendors: [market] })
+  expect(links.get(c)).toEqual({ tags: [fruit], vendors: [] })
+
+  // When a household member tries the same, and the owner sends one tag in both lists
+  const gqlMember = makeGql(request, MEMBER)
+  await expect(
+    gqlMember(BULK_UPDATE, { input: { itemIds: [a], removeTagIds: [dry] } }),
+  ).rejects.toThrow(FORBIDDEN)
+  await expect(
+    gqlOwner(BULK_UPDATE, {
+      input: { itemIds: [a], addTagIds: [fruit], removeTagIds: [fruit] },
+    }),
+  ).rejects.toThrow(ADD_AND_REMOVE)
+
+  // Then nothing changed
+  expect(await linksOf()).toEqual(links)
 })

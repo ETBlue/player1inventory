@@ -222,10 +222,15 @@ vi.mock('../lib/prisma.js', async () => {
   // the fake's real row matching. Two reasons: a test can make one lookup
   // answer "nobody holds this id" (see `simulateGuardMiss`), and a test can
   // read the `where` a closing read was called with.
+  //
+  // `findMany` is wrapped too: the import guard reads every id of a batch in
+  // one unscoped `findMany` (`requireOwnRowsOrUnclaimed`, lib/authz.ts), and
+  // `bulkCreateItems` closes with one `findMany`.
   const wrap = <
     T extends {
       findUnique: (...args: never[]) => unknown
       findUniqueOrThrow: (...args: never[]) => unknown
+      findMany: (...args: never[]) => unknown
     },
   >(
     client: T,
@@ -233,6 +238,7 @@ vi.mock('../lib/prisma.js', async () => {
     ...client,
     findUnique: vi.fn(client.findUnique),
     findUniqueOrThrow: vi.fn(client.findUniqueOrThrow),
+    findMany: vi.fn(client.findMany),
   })
 
   return {
@@ -297,10 +303,12 @@ const mockPrisma = prisma as unknown as {
   item: {
     findUnique: ReturnType<typeof vi.fn>
     findUniqueOrThrow: ReturnType<typeof vi.fn>
+    findMany: ReturnType<typeof vi.fn>
   }
   recipe: {
     findUnique: ReturnType<typeof vi.fn>
     findUniqueOrThrow: ReturnType<typeof vi.fn>
+    findMany: ReturnType<typeof vi.fn>
   }
   $item: OwnedRowFake<ItemRow>
   $recipe: OwnedRowFake<RecipeRow>
@@ -465,8 +473,11 @@ function errorCode(result: Awaited<ReturnType<typeof exec>>) {
  * simulated miss lets a real write reach the stranger's row — which is the
  * point. A scoped read is not a substitute for the guard.
  */
-function simulateGuardMiss(delegate: { findUnique: ReturnType<typeof vi.fn> }) {
-  delegate.findUnique.mockImplementationOnce(async () => null)
+function simulateGuardMiss(delegate: { findMany: ReturnType<typeof vi.fn> }) {
+  // The guard's FIRST read of this model is its unscoped "which of these ids
+  // are taken" `findMany` (`requireOwnRowsOrUnclaimed`). Later reads still
+  // read the real rows.
+  delegate.findMany.mockImplementationOnce(async () => [])
 }
 
 /** Every junction row, in a stable order, so a test can assert the whole store. */
@@ -645,26 +656,30 @@ describe('Item ownership', () => {
     // Drop `householdId` from that `where` and the read succeeds: `errors` becomes
     // undefined and the stranger's row comes back in `data`.
     expect(result.errors).toBeDefined()
+    // The guard was really missed: the error is the closing read's, not the
+    // guard's FORBIDDEN.
+    expect(result.errors?.[0]?.extensions?.code).not.toBe('FORBIDDEN')
     expect(result.data?.bulkUpsertItems).toBeFalsy()
   })
 
   it("bulkCreateItems' closing read is scoped to the caller", async () => {
     // A CALL-SHAPE assertion, and the only honest one available here. On the
-    // create path a guard miss cannot reach the closing read: `item.create`
+    // create path a guard miss cannot reach the closing read: `item.createMany`
     // hits the stranger's row as a duplicate primary key and raises P2002
     // first. And a row this resolver did create is the caller's own by
-    // construction, because `create` sets `userId` from the context. So there
-    // is no payload that makes this read return a stranger's row.
+    // construction, because it sets `householdId` itself. So there is no
+    // payload that makes this read return a stranger's row.
     //
     // It is still worth pinning: dropping `householdId` from the `where` is exactly
     // the edit `bulkCreateLocations` records as the hazard, and this assertion
-    // goes red when it happens.
+    // goes red when it happens. The closing read is the LAST `item.findMany`
+    // (the first is the guard's unscoped one).
     const result = await exec(CREATE_ITEMS, { items: [itemIn(ITEM_FREE, 'Fine')] })
 
     expect(result.errors).toBeUndefined()
-    expect(mockPrisma.item.findUniqueOrThrow).toHaveBeenCalledTimes(1)
-    expect(mockPrisma.item.findUniqueOrThrow.mock.calls[0][0].where).toEqual({
-      id: ITEM_FREE,
+    const reads = mockPrisma.item.findMany.mock.calls
+    expect(reads[reads.length - 1][0].where).toEqual({
+      id: { in: [ITEM_FREE] },
       householdId: HH_MINE,
     })
   })
@@ -786,6 +801,7 @@ describe('Recipe ownership', () => {
     // Drop `householdId` from that `where` and `errors` becomes undefined and the
     // stranger's row comes back in `data`.
     expect(result.errors).toBeDefined()
+    expect(result.errors?.[0]?.extensions?.code).not.toBe('FORBIDDEN')
     expect(result.data?.bulkUpsertRecipes).toBeFalsy()
   })
 

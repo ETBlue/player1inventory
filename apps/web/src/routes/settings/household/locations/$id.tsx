@@ -5,6 +5,7 @@ import {
   useRouter,
 } from '@tanstack/react-router'
 import { ArrowLeft, Info, ListTodo } from 'lucide-react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DetailTab, DetailTabs } from '@/components/shared/DetailTabs'
 import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
@@ -21,7 +22,9 @@ import {
 } from '@/hooks/useLocationLayout'
 import { useLocationSort } from '@/hooks/useLocationSort'
 import { useHouseholdLocations } from '@/hooks/useLocations'
+import { useLocationTreeRows } from '@/hooks/useLocationTreeRows'
 import { usePermissions } from '@/hooks/usePermissions'
+import { locationSwitcherEntries } from '@/lib/entitySwitcherGroups'
 
 // The layout of the location page (location items tab plan, PR W1; design
 // docs/features/locations/2026-12-18-location-items-tab-design.md, section
@@ -66,9 +69,17 @@ function LocationDetailLayoutInner() {
   // (owner decision O24-A), so they get no Items tab (design section 4, Q4).
   // Local mode: `roleAt` is always `organizer`, so every location has it.
   const hasItemsTab = roleAt(id) !== null
-  const switchable = sorted(householdLocations ?? []).filter((location) =>
-    canOpenLocationPage(location.id),
+  const switchable = useMemo(
+    () =>
+      sorted(householdLocations ?? []).filter((location) =>
+        canOpenLocationPage(location.id),
+      ),
+    [sorted, householdLocations, canOpenLocationPage],
   )
+  // The rows as a tree (sub-locations plan PR W1a; design 4.6): indented,
+  // folded by default, the branch of this page's location open. A search
+  // shows every match with its path.
+  const switcherTree = useLocationTreeRows(switchable, id)
   // A pick keeps the tab and replaces the history entry.
   const tabSuffix = router.state.location.pathname
     .slice(`/settings/household/locations/${id}`.length)
@@ -114,12 +125,14 @@ function LocationDetailLayoutInner() {
                 groups={[
                   {
                     id: 'all',
-                    entries: switchable.map((location) => ({
-                      id: location.id,
-                      label: location.id === id ? baseName : location.name,
-                    })),
+                    entries: locationSwitcherEntries(
+                      switcherTree,
+                      id,
+                      baseName,
+                    ),
                   },
                 ]}
+                onToggle={switcherTree.toggle}
                 onSelect={(nextId) =>
                   guard.switchTo(
                     `/settings/household/locations/${nextId}${tabSuffix}`,

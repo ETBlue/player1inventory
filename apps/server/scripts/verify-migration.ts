@@ -2204,6 +2204,7 @@ const NAME_SUGGESTION_KEEP_REJECTED_MIGRATION = '20261219000000_name_suggestion_
 const CART_DESCRIPTION_MIGRATION = '20261220000000_add_cart_description'
 const VENDOR_CATEGORIES_MIGRATION = '20261226000000_add_vendor_categories'
 const LOCATION_TREE_MIGRATION = '20261227000000_add_location_tree'
+const VENDOR_CATEGORY_SUGGESTIONS_MIGRATION = '20261228000000_add_vendor_category_suggestions'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -2778,6 +2779,8 @@ const ACTIVITY_ACTIONS = [
   'LOCATION_ITEMS_UNSTOCKED',
   // add_location_tree (sub-locations plan PR S1)
   'LOCATION_MOVED',
+  // add_vendor_category_suggestions (vendor categories plan PR VC1b)
+  'VENDOR_CATEGORIES_ADDED',
 ] as const
 
 /** The values migration 20261216000000_add_reference_activity adds. */
@@ -5465,6 +5468,87 @@ async function assertNameSuggestions(): Promise<void> {
   assert((left[0]?.n ?? -1) === 0, `deleting the household deletes every suggestion of it (left: ${left[0]?.n ?? 'unknown'})`)
 }
 
+/**
+ * add_vendor_category_suggestions (vendor categories plan PR VC1b, task
+ * VC1b.1): the table, its two enums and the activity action; ONE row per
+ * vendor and category in every state and from both sources (23505 for a
+ * second one); a deleted vendor takes its rows, a deleted household the rest.
+ * Writes only its own fixture rows (ids `vcs-…`) and deletes them again.
+ */
+async function assertVendorCategorySuggestions(): Promise<void> {
+  console.log('add_vendor_category_suggestions:')
+  const columns = await columnNamesOf('VendorCategorySuggestion')
+  for (const column of ['id', 'householdId', 'vendorId', 'category', 'source', 'state', 'suggestedById', 'rejectedById', 'rejectedAt', 'createdAt', 'updatedAt']) {
+    assert(columns.has(column), `"VendorCategorySuggestion"."${column}" exists (read: ${[...columns].sort().join(', ') || 'no table'})`)
+  }
+  const enums = await prisma.$queryRaw<{ name: string; value: string }[]>`
+    SELECT t.typname::text AS name, e.enumlabel::text AS value
+    FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+    WHERE t.typname IN ('VendorCategorySuggestionSource', 'VendorCategorySuggestionState')
+    ORDER BY t.typname, e.enumsortorder
+  `
+  const valuesOf = (name: string) => enums.filter((e) => e.name === name).map((e) => e.value).join(',')
+  assert(valuesOf('VendorCategorySuggestionSource') === 'template,agent', `"VendorCategorySuggestionSource" is template, agent (read: ${valuesOf('VendorCategorySuggestionSource') || 'no type'})`)
+  assert(valuesOf('VendorCategorySuggestionState') === 'pending,rejected', `"VendorCategorySuggestionState" is pending, rejected (read: ${valuesOf('VendorCategorySuggestionState') || 'no type'})`)
+  let castError: string | null = null
+  try {
+    await prisma.$queryRaw`SELECT 'VENDOR_CATEGORIES_ADDED'::"ActivityAction"`
+  } catch (err) {
+    castError = err instanceof Error ? err.message : String(err)
+  }
+  assert(castError === null, `'VENDOR_CATEGORIES_ADDED' casts to "ActivityAction" (read: ${castError ?? 'ok'})`)
+
+  // ── Fixture: one household, two vendors ──
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","createdAt","updatedAt") VALUES ('vcs-house','Categories',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Vendor" ("id","name","householdId") VALUES
+      ('vcs-v1','PX Mart','vcs-house'),
+      ('vcs-v2','Costco','vcs-house')
+  `
+  const first = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "VendorCategorySuggestion" ("id","householdId","vendorId","category","source","suggestedById","updatedAt")
+    VALUES ('vcs-1','vcs-house','vcs-v1','supermarket','agent','vcs-user',NOW())
+  `)
+  assert(first === undefined, `an agent suggestion is accepted, with "state" defaulting (read: ${first ?? 'no error'})`)
+  const state = await prisma.$queryRaw<{ state: string }[]>`SELECT "state"::text AS state FROM "VendorCategorySuggestion" WHERE "id" = 'vcs-1'`
+  assert(state[0]?.state === 'pending', `"state" defaults to pending (read: ${state[0]?.state ?? 'no row'})`)
+  const template = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "VendorCategorySuggestion" ("id","householdId","vendorId","category","source","state","rejectedAt","updatedAt")
+    VALUES ('vcs-2','vcs-house','vcs-v1','online','template','rejected',NOW(),NOW())
+  `)
+  assert(template === undefined, `a template rejection with no "suggestedById" is accepted (read: ${template ?? 'no error'})`)
+  const sameKey = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "VendorCategorySuggestion" ("id","householdId","vendorId","category","source","state","updatedAt")
+    VALUES ('vcs-3','vcs-house','vcs-v1','supermarket','template','rejected',NOW())
+  `)
+  assert(sameKey === '23505', `a second row for the same vendor and category is refused with 23505, from another source and state (read: ${sameKey ?? 'no error'})`)
+  const otherVendor = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "VendorCategorySuggestion" ("id","householdId","vendorId","category","source","suggestedById","updatedAt")
+    VALUES ('vcs-4','vcs-house','vcs-v2','supermarket','agent','vcs-user',NOW())
+  `)
+  assert(otherVendor === undefined, `the same category on another vendor is accepted (read: ${otherVendor ?? 'no error'})`)
+
+  // ── The cascades ──
+  await prisma.$executeRaw`DELETE FROM "Vendor" WHERE "id" = 'vcs-v1'`
+  const afterVendor = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "VendorCategorySuggestion" WHERE "id" LIKE 'vcs-%' ORDER BY 1
+  `
+  assert(
+    afterVendor.map((r) => r.id).join(',') === 'vcs-4',
+    `deleting a vendor deletes its rows only (read: ${afterVendor.map((r) => r.id).join(',') || 'none'})`,
+  )
+  await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'vcs-house'`
+  const left = await prisma.$queryRaw<{ n: number }[]>`
+    SELECT (
+      (SELECT count(*) FROM "VendorCategorySuggestion" WHERE "id" LIKE 'vcs-%') +
+      (SELECT count(*) FROM "Vendor" WHERE "id" LIKE 'vcs-%')
+    )::int AS n
+  `
+  assert((left[0]?.n ?? -1) === 0, `deleting the household deletes every row of it (left: ${left[0]?.n ?? 'unknown'})`)
+}
+
 async function main(): Promise<void> {
   // Self-heal: if a previous run was killed between parking and restoring,
   // recover instead of throwing on the renameSync below.
@@ -5691,6 +5775,10 @@ async function main(): Promise<void> {
   // changed it: both are in the "last" group, so only the final rule exists.
   console.log(`Asserting, after ${NAME_SUGGESTIONS_MIGRATION} and ${NAME_SUGGESTION_KEEP_REJECTED_MIGRATION}...`)
   await assertNameSuggestions()
+
+  // After assertNameSuggestions; its own fixture rows only.
+  console.log(`Asserting, after ${VENDOR_CATEGORY_SUGGESTIONS_MIGRATION}...`)
+  await assertVendorCategorySuggestions()
 
   // ══════════════════════════════════════════════════════════════════════
   // PR 5 — Item's five stock state columns are gone, ItemStock's are not

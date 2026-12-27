@@ -40,6 +40,8 @@ vi.mock('../lib/prisma.js', async () => {
   const { createHouseholdWorld } = await import('../test/householdWorld.js')
   const { createOwnedRowFake } = await import('../test/ownedRowFake.js')
   const { createInventoryLogFake } = await import('../test/inventoryLogFake.js')
+  const { createItemLinkTable } = await import('../test/referenceFake.js')
+  const { countingTransaction, queryLog } = await import('../test/countQueries.js')
   const world = createHouseholdWorld()
   const logs = createInventoryLogFake()
   const catalog = { scope: 'householdId' as const }
@@ -51,11 +53,20 @@ vi.mock('../lib/prisma.js', async () => {
   }
 
   type Row = { id: string; householdId: string } & Record<string, unknown>
+  // The tag and vendor links (issue #715): the shared link tables, read back
+  // by the item answer's `tags` and `vendors`.
+  const itemTags = createItemLinkTable('ItemTag', 'tagId')
+  const itemVendors = createItemLinkTable('ItemVendor', 'vendorId')
   const items = createOwnedRowFake<Row>({
     model: 'Item',
     ...catalog,
-    relations: () => ({ tags: [], vendors: [] }),
+    relations: (row) => ({
+      tags: itemTags.state.rows.filter((l) => l.itemId === row.id).map((l) => ({ ...l })),
+      vendors: itemVendors.state.rows.filter((l) => l.itemId === row.id).map((l) => ({ ...l })),
+    }),
   })
+  const tags = createOwnedRowFake<Row>({ model: 'Tag', ...catalog })
+  const vendors = createOwnedRowFake<Row>({ model: 'Vendor', ...catalog })
   const recipes = createOwnedRowFake<Row>({
     model: 'Recipe',
     ...catalog,
@@ -78,6 +89,10 @@ vi.mock('../lib/prisma.js', async () => {
     {
       item: items.client,
       recipe: recipes.client,
+      tag: tags.client,
+      vendor: vendors.client,
+      itemTag: itemTags.client,
+      itemVendor: itemVendors.client,
       recipeItem: {
         findMany: async ({ where }: { where: Record<string, unknown> }) =>
           extra.links.filter((l) => linkMatches(l, where)).map((l) => ({ ...l })),
@@ -96,6 +111,10 @@ vi.mock('../lib/prisma.js', async () => {
     [
       items.state as unknown as Record<string, unknown>,
       recipes.state as unknown as Record<string, unknown>,
+      tags.state as unknown as Record<string, unknown>,
+      vendors.state as unknown as Record<string, unknown>,
+      itemTags.state as unknown as Record<string, unknown>,
+      itemVendors.state as unknown as Record<string, unknown>,
       extra,
     ],
   )
@@ -105,7 +124,10 @@ vi.mock('../lib/prisma.js', async () => {
   // whether a `$transaction` callback was running. `probe` is NOT a rollback
   // store, so a rollback keeps the record.
   const probe: { calls: string[]; depth: number; lockSql: string[] } = { calls: [], depth: 0, lockSql: [] }
-  const transaction = world.client.$transaction.bind(world.client)
+  // Every model call inside a `$transaction` callback is noted in `txLog`
+  // (`countQueries.ts`), for the round-trip test of the link writes.
+  const txLog = queryLog()
+  const transaction = countingTransaction(world.client.$transaction.bind(world.client), txLog)
   world.extend(
     {
       inventoryLog: logs.client,
@@ -126,7 +148,20 @@ vi.mock('../lib/prisma.js', async () => {
     [logs.state as unknown as Record<string, unknown>],
   )
   return {
-    prisma: { ...world.client, $world: world, $items: items, $recipes: recipes, $extra: extra, $logs: logs, $probe: probe },
+    prisma: {
+      ...world.client,
+      $world: world,
+      $items: items,
+      $recipes: recipes,
+      $tags: tags,
+      $vendors: vendors,
+      $itemTags: itemTags,
+      $itemVendors: itemVendors,
+      $extra: extra,
+      $logs: logs,
+      $probe: probe,
+      $txLog: txLog,
+    },
   }
 })
 
@@ -134,6 +169,7 @@ import { prisma } from '../lib/prisma.js'
 import { householdMemberRow, householdRow, locationMemberRow } from '../test/householdRows.js'
 import type { HouseholdWorld } from '../test/householdWorld.js'
 import type { InventoryLogFake } from '../test/inventoryLogFake.js'
+import { clearQueryLog, type QueryLog } from '../test/countQueries.js'
 import { makeStock } from '../test/stockFake.js'
 
 type Row = Record<string, unknown> & { id: string }
@@ -142,9 +178,14 @@ const handles = prisma as unknown as {
   $world: HouseholdWorld
   $items: { state: { rows: Row[] }; reset: (rows: Row[]) => void; client: { updateMany: (...args: never[]) => unknown } }
   $recipes: { state: { rows: Row[] }; reset: (rows: Row[]) => void }
+  $tags: { state: { rows: Row[] }; reset: (rows: Row[]) => void }
+  $vendors: { state: { rows: Row[] }; reset: (rows: Row[]) => void }
+  $itemTags: { state: { rows: { itemId: string; tagId: string }[] } }
+  $itemVendors: { state: { rows: { itemId: string; vendorId: string }[] } }
   $extra: { links: Link[]; failCreateMany: boolean }
   $logs: InventoryLogFake
   $probe: { calls: string[]; depth: number; lockSql: string[] }
+  $txLog: QueryLog
 }
 const world = handles.$world
 const extra = handles.$extra
@@ -164,6 +205,12 @@ const CUP = 'item_cup'
 const LOOSE = 'item_loose'
 const FAR = 'item_far'
 const BREAKFAST = 'rec_breakfast'
+const FRUIT = 'tag_fruit'
+const DRY = 'tag_dry'
+const FAR_TAG = 'tag_far'
+const SHOP = 'ven_shop'
+const MARKET = 'ven_market'
+const FAR_SHOP = 'ven_far'
 const T0 = new Date('2026-01-01T00:00:00.000Z')
 
 function item(id: string, over: Record<string, unknown> = {}, householdId = 'hh_1'): Row {
@@ -257,6 +304,27 @@ function seed() {
     { recipeId: BREAKFAST, itemId: LOOSE, defaultAmount: 1 },
   ]
   extra.failCreateMany = false
+  // Tags and vendors (issue #715): FRUIT and DRY are hh_1's, FAR_TAG and
+  // FAR_SHOP hh_2's. BAG has FRUIT and DRY and SHOP; LOOSE has FRUIT and SHOP.
+  handles.$tags.reset([
+    { id: FRUIT, householdId: 'hh_1', name: 'fruit' },
+    { id: DRY, householdId: 'hh_1', name: 'dry' },
+    { id: FAR_TAG, householdId: 'hh_2', name: 'far' },
+  ])
+  handles.$vendors.reset([
+    { id: SHOP, householdId: 'hh_1', name: 'Shop' },
+    { id: MARKET, householdId: 'hh_1', name: 'Market' },
+    { id: FAR_SHOP, householdId: 'hh_2', name: 'Far shop' },
+  ])
+  handles.$itemTags.state.rows = [
+    { itemId: BAG, tagId: FRUIT },
+    { itemId: BAG, tagId: DRY },
+    { itemId: LOOSE, tagId: FRUIT },
+  ]
+  handles.$itemVendors.state.rows = [
+    { itemId: BAG, vendorId: SHOP },
+    { itemId: LOOSE, vendorId: SHOP },
+  ]
   handles.$logs.reset()
   handles.$probe.calls = []
   handles.$probe.lockSql = []
@@ -270,6 +338,8 @@ function snapshot() {
     items: handles.$items.state.rows,
     recipes: handles.$recipes.state.rows,
     links: extra.links,
+    itemTags: handles.$itemTags.state.rows,
+    itemVendors: handles.$itemVendors.state.rows,
     stocks: world.stock.state.itemStocks,
     locations: world.stock.state.locations,
     logs: handles.$logs.state.logs,
@@ -1346,5 +1416,179 @@ describe('bulkUpdateItems: live events (task A.6)', () => {
       'UNITS_DIFFER',
     )
     expect(seen).toEqual([])
+  })
+})
+
+// ─── Tags and vendors (issue #715) ───────────────────────────────────────────
+//
+// `addTagIds`, `removeTagIds`, `addVendorIds`, `removeVendorIds`: a change to
+// the links of every picked item. A tag or vendor in no list stays as it is.
+
+const tagsOf = (itemId: string) =>
+  handles.$itemTags.state.rows
+    .filter((l) => l.itemId === itemId)
+    .map((l) => l.tagId)
+    .sort()
+const vendorsOf = (itemId: string) =>
+  handles.$itemVendors.state.rows
+    .filter((l) => l.itemId === itemId)
+    .map((l) => l.vendorId)
+    .sort()
+
+describe('bulkUpdateItems: tags and vendors (issue #715)', () => {
+  it('user can give a tag and a vendor to every picked item; other links stay', async () => {
+    // Given BAG has FRUIT, DRY and SHOP; BOTTLE has none; LOOSE (not picked) has FRUIT and SHOP
+    // When the owner adds FRUIT and MARKET to BAG and BOTTLE
+    const result = await run({ itemIds: [BAG, BOTTLE], addTagIds: [FRUIT], addVendorIds: [MARKET] })
+
+    // Then both items have FRUIT and MARKET, BAG keeps DRY and SHOP, and FRUIT is on BAG once
+    expectPassedChecks(result)
+    expect(tagsOf(BAG)).toEqual([DRY, FRUIT])
+    expect(tagsOf(BOTTLE)).toEqual([FRUIT])
+    expect(vendorsOf(BAG)).toEqual([MARKET, SHOP])
+    expect(vendorsOf(BOTTLE)).toEqual([MARKET])
+    // And LOOSE, not picked, is unchanged
+    expect(tagsOf(LOOSE)).toEqual([FRUIT])
+    expect(vendorsOf(LOOSE)).toEqual([SHOP])
+  })
+
+  it('user can remove a tag and a vendor from every picked item; unpicked items keep them', async () => {
+    // When the owner removes FRUIT and SHOP from BAG and BOTTLE (BOTTLE has neither)
+    const result = await run({ itemIds: [BAG, BOTTLE], removeTagIds: [FRUIT], removeVendorIds: [SHOP] })
+
+    // Then BAG keeps only DRY, and LOOSE keeps FRUIT and SHOP
+    expectPassedChecks(result)
+    expect(tagsOf(BAG)).toEqual([DRY])
+    expect(vendorsOf(BAG)).toEqual([])
+    expect(tagsOf(LOOSE)).toEqual([FRUIT])
+    expect(vendorsOf(LOOSE)).toEqual([SHOP])
+  })
+
+  it('the answer carries the new tag and vendor ids', async () => {
+    const res = await server.executeOperation(
+      {
+        query: `mutation ($input: BulkUpdateItemsInput!) { bulkUpdateItems(input: $input) { id tagIds vendorIds } }`,
+        variables: { input: { itemIds: [BOTTLE], addTagIds: [DRY], addVendorIds: [MARKET] } },
+      },
+      { contextValue: { userId: OWNER } as Context },
+    )
+    if (res.body.kind !== 'single') throw new Error('expected a single result')
+    expect(res.body.singleResult.errors).toBeUndefined()
+    expect(res.body.singleResult.data?.bulkUpdateItems).toEqual([{ id: BOTTLE, tagIds: [DRY], vendorIds: [MARKET] }])
+  })
+
+  it('a household member may not change tags or vendors', async () => {
+    await expectRefused({ itemIds: [BAG], addTagIds: [FRUIT] }, 'FORBIDDEN', undefined, MAY)
+    await expectRefused({ itemIds: [BAG], removeVendorIds: [SHOP] }, 'FORBIDDEN', undefined, MAY)
+  })
+
+  it('a household member may send empty tag lists with a stock change', async () => {
+    const result = await run(
+      { itemIds: [BAG], locationId: HOME, stock: { targetQuantity: 3 }, addTagIds: [], removeVendorIds: [] },
+      MAY,
+    )
+    expectPassedChecks(result)
+  })
+
+  it('a manager may change tags and vendors', async () => {
+    const result = await run({ itemIds: [BOTTLE], addTagIds: [DRY], removeVendorIds: [SHOP] }, VIC)
+    expectPassedChecks(result)
+    expect(tagsOf(BOTTLE)).toEqual([DRY])
+  })
+
+  it("another household's tag or vendor is refused, in add and in remove", async () => {
+    await expectRefused({ itemIds: [BAG], addTagIds: [FAR_TAG] }, 'FORBIDDEN')
+    await expectRefused({ itemIds: [BAG], removeTagIds: [FAR_TAG] }, 'FORBIDDEN')
+    await expectRefused({ itemIds: [BAG], addVendorIds: [FAR_SHOP] }, 'FORBIDDEN')
+    await expectRefused({ itemIds: [BAG], removeVendorIds: [FAR_SHOP] }, 'FORBIDDEN')
+  })
+
+  it('a tag or vendor id no row holds is refused in add, and does nothing in remove', async () => {
+    await expectRefused({ itemIds: [BAG], addTagIds: ['tag_gone'] }, 'BAD_USER_INPUT')
+    await expectRefused({ itemIds: [BAG], addVendorIds: ['ven_gone'] }, 'BAD_USER_INPUT')
+    const before = snapshot()
+    const result = await run({ itemIds: [BAG], removeTagIds: ['tag_gone'], removeVendorIds: ['ven_gone'] })
+    expectPassedChecks(result)
+    expect(snapshot()).toBe(before)
+  })
+
+  it('one id in both add and remove is refused with ADD_AND_REMOVE', async () => {
+    await expectRefused({ itemIds: [BAG], addTagIds: [FRUIT], removeTagIds: [FRUIT] }, 'BAD_USER_INPUT', 'ADD_AND_REMOVE')
+    await expectRefused(
+      { itemIds: [BAG], addVendorIds: [SHOP, MARKET], removeVendorIds: [MARKET] },
+      'BAD_USER_INPUT',
+      'ADD_AND_REMOVE',
+    )
+  })
+
+  it('more than 100 ids in one list are refused', async () => {
+    const ids = Array.from({ length: 101 }, (_, i) => `tag_${i}`)
+    await expectRefused({ itemIds: [BAG], removeTagIds: ids }, 'BAD_USER_INPUT', 'BULK_LIMIT')
+  })
+
+  it('only empty lists is nothing to change', async () => {
+    await expectRefused(
+      { itemIds: [BAG], addTagIds: [], removeTagIds: [], addVendorIds: [], removeVendorIds: [] },
+      'BAD_USER_INPUT',
+      'NOTHING_TO_CHANGE',
+    )
+  })
+
+  it('a failed write later in the transaction keeps the links as they were', async () => {
+    // Given the recipe write fails
+    extra.failCreateMany = true
+    await expectRefused(
+      {
+        itemIds: [BAG],
+        addTagIds: [DRY],
+        removeTagIds: [FRUIT],
+        recipeUpdates: [{ recipeId: BREAKFAST, items: [{ itemId: BAG, defaultAmount: 2 }] }],
+      },
+      'INTERNAL_SERVER_ERROR',
+    )
+  })
+
+  it('the link writes are four queries, however many items are picked', async () => {
+    const log = handles.$txLog
+    clearQueryLog(log)
+    const input = (itemIds: string[]) => ({
+      itemIds,
+      addTagIds: [DRY],
+      removeTagIds: [FRUIT],
+      addVendorIds: [MARKET],
+      removeVendorIds: [SHOP],
+    })
+    const expected = ['itemTag.deleteMany', 'itemTag.createMany', 'itemVendor.deleteMany', 'itemVendor.createMany']
+
+    // When 2 items are picked, then 5
+    expectPassedChecks(await run(input([BAG, BOTTLE])))
+    expect(log.calls).toEqual(expected)
+    clearQueryLog(log)
+    expectPassedChecks(await run(input([BAG, BOTTLE, GRAMS, ML, CUP])))
+
+    // Then both calls make the same four queries
+    expect(log.calls).toEqual(expected)
+  })
+
+  describe('live events', () => {
+    let seen: ChangeEvent[] = []
+    let unsubscribe: () => void = () => {}
+    beforeEach(() => {
+      seen = []
+      unsubscribe = liveEvents.subscribe((event) => {
+        seen.push(event)
+      })
+    })
+    afterEach(() => unsubscribe())
+
+    it('a link change publishes CATALOG once', async () => {
+      expectPassedChecks(await run({ itemIds: [BOTTLE], addTagIds: [FRUIT], addVendorIds: [MARKET] }))
+      expect(seen.map((e) => [e.kind, e.householdId])).toEqual([['CATALOG', 'hh_1']])
+    })
+
+    it('a tag every picked item already has publishes nothing', async () => {
+      expectPassedChecks(await run({ itemIds: [BAG, LOOSE], addTagIds: [FRUIT] }))
+      expect(seen).toEqual([])
+    })
   })
 })

@@ -38,13 +38,18 @@ import type { ReferenceWorld } from '../test/referenceWorld.js'
 // | i_s (hh_2) -> b:iron | skipped | the same |
 // | i1 -> b:future | skipped, unknown key | the same |
 
+const txLog = vi.hoisted(() => ({ calls: [] as string[], options: [] as unknown[] }))
+
 vi.mock('../lib/prisma.js', async () => {
   const { createReferenceWorld } = await import('../test/referenceWorld.js')
+  const { countingTransaction } = await import('../test/countQueries.js')
   const r = createReferenceWorld()
+  r.world.extend({ $transaction: countingTransaction(r.world.client.$transaction, txLog) })
   return { prisma: { ...r.world.client, $r: r } }
 })
 
 import { prisma } from '../lib/prisma.js'
+import { clearQueryLog } from '../test/countQueries.js'
 import { householdMemberRow, householdRow } from '../test/householdRows.js'
 
 const r = (prisma as unknown as { $r: ReferenceWorld }).$r
@@ -236,6 +241,60 @@ describe('bulkUpsertNutrientData (strategy replace)', () => {
     const after = snapshot().replace(/"updatedAt":"[^"]*"/g, '')
     await run(UPSERT, { input: FILE })
     expect(snapshot().replace(/"updatedAt":"[^"]*"/g, '')).toBe(after)
+  })
+})
+
+describe('the number of queries (the template path sends many item nutrients)', () => {
+  it('reads each table once and writes the new item nutrients in one statement, whatever their number', async () => {
+    // Given 10 more items, and a file with 3 built-in nutrients on each of
+    // the 11 items (i1 already has iron), an own link and a household version
+    const ids = Array.from({ length: 10 }, (_, i) => `x${i}`)
+    r.items.state.rows.push(...(ids.map((id) => item(id, 'hh_1')) as never[]))
+    const itemNutrients = ['i1', ...ids].flatMap((itemId) =>
+      ['iron', 'protein', 'vitamin-c'].map((key) => ({ itemId, nutrientRef: `b:${key}`, level: 'high' })),
+    )
+    clearQueryLog(txLog)
+    // When the template path upserts them
+    const res = await run(UPSERT, {
+      input: {
+        referenceOverrides: [{ id: 'ov_new', kind: 'nutrient', key: 'protein', names: en('My protein') }],
+        nutrientEffects: [{ id: 'ne_new', nutrientRef: 'h:n_old', effectRef: 'b:sleep', direction: 'lowers' }],
+        itemNutrients,
+      },
+    })
+    // Then all 33 rows are written: i1's iron is updated, 32 rows are new
+    expect(res.errors).toBeUndefined()
+    expect(res.data).toMatchObject({ bulkUpsertNutrientData: { itemNutrients: 33, nutrientEffects: 1, referenceOverrides: 1 } })
+    expect(reference.state.itemNutrients.rows).toHaveLength(33)
+    expect(itemRows()).toContainEqual({ n: 'iron', level: 'high', amount: null, unit: null })
+    // And no query ran once per row: one read per table, one createMany
+    const count = (call: string) => txLog.calls.filter((c) => c === call).length
+    expect(count('itemNutrient.findFirst')).toBe(0)
+    expect(count('nutrientEffect.findFirst')).toBe(0)
+    expect(count('referenceOverride.findFirst')).toBe(0)
+    expect(count('itemNutrient.create')).toBe(0)
+    expect(count('itemNutrient.createMany')).toBe(1)
+    expect(count('itemNutrient.updateMany')).toBe(1)
+    expect(txLog.calls.length).toBeLessThanOrEqual(12)
+  })
+
+  it.each([
+    ['bulkUpsertNutrientData', UPSERT, { itemNutrients: 2, skipped: 0 }, 'high'],
+    ['bulkCreateNutrientData', CREATE, { itemNutrients: 1, skipped: 1 }, 'contains'],
+  ])('a file with the same new item nutrient twice: %s keeps the right one', async (name, mutation, counts, level) => {
+    // Given a file that names protein on i1 twice (i1 has no protein yet)
+    const res = await run(mutation, {
+      input: {
+        itemNutrients: [
+          { itemId: 'i1', nutrientRef: 'b:protein' },
+          { itemId: 'i1', nutrientRef: 'b:protein', level: 'high' },
+        ],
+      },
+    })
+    // Then one protein row is stored: the upsert keeps the second, the create the first
+    expect(res.errors).toBeUndefined()
+    expect(res.data).toMatchObject({ [name]: counts })
+    expect(itemRows().filter((row) => row.n === 'protein')).toEqual([{ n: 'protein', level, amount: null, unit: null }])
   })
 })
 

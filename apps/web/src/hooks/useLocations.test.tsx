@@ -26,6 +26,7 @@ import {
   ReorderLocationsDocument,
   UpdateLocationDocument,
 } from '@/generated/graphql'
+import { cloudLocationTreeFields } from '@/test/cloudFixtures'
 import { DEFAULT_LOCATION_ID } from '@/types'
 import { useCloudLocationKnown } from './useCloudLocationKnown'
 import * as dataModeHooks from './useDataMode'
@@ -75,6 +76,7 @@ const cloudLocation = (id: string, name: string, order: number) => ({
   // And the two dates the sorts read (households H7b task M.4).
   dataUpdatedAt: null,
   lastVisitedAt: null,
+  ...cloudLocationTreeFields(id),
 })
 
 // Named rather than read back out of the array. `noUncheckedIndexedAccess` is
@@ -400,6 +402,7 @@ const settingsRow = (
   hasOrganizer,
   dataUpdatedAt: null,
   lastVisitedAt: null,
+  ...cloudLocationTreeFields(id),
 })
 const SETTINGS_ROWS = [
   settingsRow(CLOUD_FIRST_ID, 'Cloud Warehouse', 0, 'organizer'),
@@ -765,6 +768,7 @@ describe('the settings list is fetched again after a write', () => {
             name: 'Home',
             role: 'owner' as const,
             hasOwner: true,
+            maxLocationDepth: 4,
             pendingTransfer: null,
           },
         },
@@ -782,6 +786,7 @@ describe('the settings list is fetched again after a write', () => {
             name: 'Home',
             role: 'member' as const,
             hasOwner: true,
+            maxLocationDepth: 4,
             pendingTransfer: null,
           },
         },
@@ -939,9 +944,7 @@ describe('cloud locations have no default location', () => {
   // `routes/settings/household/locations/index.cloud.test.tsx`.
   function CloudLocationSettings() {
     const { data = [] } = useLocations()
-    return (
-      <LocationList locations={data} onReorder={() => {}} onDelete={() => {}} />
-    )
+    return <LocationList locations={data} onReorder={() => {}} />
   }
 
   beforeEach(async () => {
@@ -949,7 +952,7 @@ describe('cloud locations have no default location', () => {
     mockMode('cloud')
   })
 
-  it('user in cloud mode sees delete and drag controls on every location, the first one too', async () => {
+  it('user in cloud mode sees drag controls on every location, the first one too', async () => {
     // Given two cloud locations, the first at `order` 0
     const Wrapper = makeWrapper([getLocationsMock])
 
@@ -961,12 +964,9 @@ describe('cloud locations have no default location', () => {
     )
     expect(await screen.findByText('Cloud Warehouse')).toBeInTheDocument()
 
-    // Then every row, the first one included, can be deleted and dragged,
-    // and no row is labelled as the default
+    // Then every row, the first one included, can be dragged, and no row is
+    // labelled as the default (Delete is on the location's Info tab)
     for (const name of ['Cloud Warehouse', 'Cloud Office']) {
-      expect(
-        screen.getByRole('button', { name: `Delete ${name}` }),
-      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: `Drag to reorder ${name}` }),
       ).toBeInTheDocument()

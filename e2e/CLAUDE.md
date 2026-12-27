@@ -341,6 +341,9 @@ Full text: `e2e-page-objects-lint.md`.
 - The method name and its simple arguments become the step name. Name methods as actions that a
   reader understands.
 - **Keep `get…` methods synchronous.** Only `async` methods are wrapped.
+- A step that needs several network round trips waits `SEVERAL_ROUND_TRIPS_MS`
+  (`e2e/helpers/timeouts.ts`), in the page object. Not a number in a spec, never
+  `page.waitForTimeout`.
 - Create page objects only inside a test or a hook. `test.step` throws elsewhere.
 
 ### Locators that go wrong
@@ -453,9 +456,9 @@ Paths are under `e2e/tests/`. "In the file" means: read the comment at the top o
 
 | Kind | Files |
 |---|---|
-| API only, cloud | `access-tokens-api`, `item-counts-api`, `links-api`, `location-items-api`, `mcp-suggestions-api`, `nutrients-api`, `stock-checked-api`, `vendor-categories-api` |
+| API only, cloud | `access-tokens-api`, `item-counts-api`, `links-api`, `location-items-api`, `mcp-suggestions-api`, `mcp-vendor-category-suggestions-api`, `nutrients-api`, `stock-checked-api`, `vendor-categories-api` |
 | live updates, cloud | `live-cart`, `live-pantry` (more in `docs/global/permissions/2026-12-06-live-updates-as-built.md`) |
 | cloud | `client-too-old` |
 | `pwa` only | `pwa-offline` |
 | both modes | `back-scroll-position`, `cooking`, `descriptions`, `effect-filter`, `item-logs`, `item-management`, `missing-names`, `notes`, `settings/notes-tabs`, `shopping`, `unsaved-dialog-save` |
-| helpers | `domOrder.ts` (`expectInDocumentOrder`), `headerRows.ts` (`readHeaderRows`), `saveDone.ts`, `liveSocket.ts`, `e2eDatabase.ts`, `selectedProjects.ts` |
+| helpers | `domOrder.ts` (`expectInDocumentOrder`), `headerRows.ts` (`readHeaderRows`), `saveDone.ts`, `timeouts.ts`, `liveSocket.ts`, `e2eDatabase.ts`, `selectedProjects.ts` |

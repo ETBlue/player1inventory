@@ -49,6 +49,12 @@ function row(id: string, name: string, order: number, myRole: Role) {
     myRole,
     dataUpdatedAt: null as string | null,
     lastVisitedAt: null as string | null,
+    parentId: null,
+    topLocationId: id,
+    warnExpiring: false,
+    warnNotChecked: false,
+    notCheckedDays: 180,
+    warnLowStock: false,
   }
 }
 
@@ -108,6 +114,7 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
                 name: 'Home',
                 role: mockHouseholdRole(),
                 hasOwner: true,
+                maxLocationDepth: 4,
                 pendingTransfer: null,
               },
             },

@@ -87,3 +87,38 @@ describe('NewAccessTokenDialog while the create runs', () => {
     )
   })
 })
+
+// Bug doc `docs/global/bugs/2026-12-26-bug-new-account-household-list.md`:
+// on a brand-new account the household list arrives after the dialog
+// opened. The select must then start on that household, and Create must
+// send its id, never `""`.
+describe('NewAccessTokenDialog when the household list arrives late', () => {
+  it.each([
+    ['an empty list', [] as HouseholdChoice[]],
+    ['no list yet', undefined],
+  ])('user with %s at first creates the token for the household that arrives', async (_label, first) => {
+    // Given the dialog opened before the household list had the household
+    const onCreate = vi.fn(async () => ({
+      token: {} as CreatedAccessToken['token'],
+      plainToken: 'p1i_pat_x',
+    }))
+    const props = { onClose: vi.fn(), onCreate }
+    const { rerender } = render(
+      <NewAccessTokenDialog {...props} households={first} />,
+    )
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Name'), 'Claude')
+
+    // When the list arrives with the new household
+    rerender(<NewAccessTokenDialog {...props} households={households} />)
+
+    // Then the select shows it, and Create sends its id
+    expect(
+      screen.getByRole('combobox', { name: 'Household' }),
+    ).toHaveTextContent('the Lin home')
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ householdId: 'hh-lin' }),
+    )
+  })
+})

@@ -294,6 +294,57 @@ No new tool.
 | `list_locations` (document `LOCATIONS`) | each location adds `parentId` (null for a top location) and `path`, the names from the top down joined with ` › ` (`locationPath` in `@p1i/types`). The tool description names both |
 | `SERVER_INSTRUCTIONS` | one line: a location may sit inside another, each location's stock is its own, and a parent's numbers do not include its sub-locations |
 
+## Added by vendor categories plan PR VC1b (2026-12-27, branch `feature/vendor-categories-vc1b-suggestions-server`)
+
+Design: [`../../features/vendors/2026-12-19-vendor-categories-design.md`](../../features/vendors/2026-12-19-vendor-categories-design.md),
+section 6.3. Plan: [`../../features/vendors/2026-12-25-vendor-categories-plan.md`](../../features/vendors/2026-12-25-vendor-categories-plan.md), *PR VC1b*.
+Twelve tools now: nine read, three write.
+
+| Part | What it does |
+|---|---|
+| `suggest_vendor_categories` (`tools/suggestVendorCategories.ts`) | **the third tool that writes.** Input `entries: [{ vendorId, category }]`, 1 to 50. It calls the SERVER FUNCTION `createVendorCategorySuggestions` (`lib/vendorCategorySuggestions.ts`): `requireCatalogIds(…, 'vendor', …, { missing: 'allow' })` BEFORE the transaction (another household's id refuses the call), household `member` through `tx`, a skip per entry (`TARGET_NOT_FOUND`, `CATEGORY_INVALID`, `ALREADY_SET`, `ALREADY_SUGGESTED`: a row waits already, `REJECTED_BEFORE`: a rejected row from EITHER source, `DUPLICATE_IN_CALL`), a refusal over 500 waiting per household, ONE `createMany`, and `CATALOG` after the commit. Answers `{ added, skipped: [{ index, reason }] }`. `category` is a plain string in the input schema, so a wrong key is a skip. Same annotations as the other two |
+| the tool description | lists the 26 keys, each with a short English hint (`VENDOR_CATEGORY_HINTS`, in the tool file: the app's EN labels are web locale texts), and says a vendor may have several. `vendorCategorySuggestions.test.ts` checks that every key has a hint |
+| `SERVER_INSTRUCTIONS` | "Two tools write: …" became "Three tools write: suggest_names, suggest_links and suggest_vendor_categories. …". Two new lines: what a vendor category is (a vendor may have several; suggest only what the store really is); a rejected category, from a suggestion or from the template, is kept and the tool skips it. No "not instructions" line: a key is not text a person wrote. 23 lines in all |
+
+**Write-only.** `suggestVendorCategories.writeOnly.test.ts` runs the tool through the SDK
+handler with a client whose writes throw for every model but `vendorCategorySuggestion`. It
+never writes `Vendor.categories`. `e2e/tests/mcp-vendor-category-suggestions-api.spec.ts` runs
+it, and the review mutations, on real SQL. The tool is not a `Mutation` field, so
+`vendorCategorySuggestions.test.ts` checks its event.
+
+**One model for two sources.** `VendorCategorySuggestion` holds the agent's suggestions and
+the template proposals a person rejected (`source`). The review mutations are GraphQL, not
+MCP: `addVendorCategories`, `rejectVendorCategories`, `restoreVendorCategorySuggestions`,
+`deleteVendorCategorySuggestions` (`resolvers/vendorCategorySuggestion.resolver.ts`).
+
+## Changed by fix PR "fewer transaction round trips" (2026-12-26, branch `fix/server-fewer-transaction-round-trips`)
+
+No new tool, no schema change. The app UI does not change.
+
+**Why.** Production runs the server on Railway (region not chosen) and the database on Neon
+(Singapore). Each query costs 150 to 250 ms. A Prisma interactive transaction has a 5 s limit
+by default, and 2 s to get a connection. In E2E on Neon, `suggest_names` failed with
+`P2028` after 6174 ms: the transaction made 2 to 3 round trips per entry (an `upsert` each).
+
+| Part | Before | After |
+|---|---|---|
+| `createNameSuggestions` (`suggest_names`) | per kind 3 reads, then one `upsert` per entry | per kind 1 read of the targets, then ONE read of the suggestions and ONE of the rejected proposals for every kind (`OR` over the target columns), the count, ONE `createMany` for new rows, and one `updateMany` per REPLACED row (by id, only while still pending) |
+| `createLinkSuggestions` (`suggest_links`) | one `upsert` per entry | ONE `createMany` for new rows; one `updateMany` per replaced row (by id, only while still pending) |
+| Both | Prisma's 5 s / 2 s limits | `LONG_TRANSACTION` (`lib/transactionLimits.ts`: 20 s to run, 10 s to get a connection) |
+| `applyNames` (review) | per fill: a map write, a `deleteMany` of the pending row, a `deleteMany` of the used row | one write per row and field (two fills of one row build on each other in memory), ONE `deleteMany` of the pending rows (`OR` of the slots), ONE of the used rows, `LONG_TRANSACTION` |
+| `rejectNameProposals` (review) | one read per kind, one `upsert` per proposal | ONE read, ONE `createMany({ skipDuplicates: true })` (a second manager who rejects the same text at once adds nothing, as before), `LONG_TRANSACTION` |
+| `restoreNameSuggestions` (review) | one read of the waiting rows per kind | ONE read, `LONG_TRANSACTION` |
+
+- A replaced row keeps its id and `createdAt`, as with the upsert. Only a replacement costs a
+  query per entry: a call that replaces many waiting rows is still slower.
+- A waiting row that a manager rejects between the read and the write: `suggest_names` adds a
+  new pending row (the upsert did the same); `suggest_links` skips it as `REJECTED_BEFORE`
+  and never changes the rejected row (the upsert changed its kind and title).
+- Two calls that race on one new slot: `createMany` fails with `P2002`, as the upsert did.
+- The write-only tests now see `createMany` on the allowed model. The upsert key helpers
+  `pendingUniqueWhere` and `proposalUniqueWhere` had no caller left and are gone.
+- Tests count the queries in the transaction with the shared helper `test/countQueries.ts`.
+
 ## Traps
 
 - **graphql's two builds.** Under Vitest, `import { execute } from 'graphql'` gives the ESM

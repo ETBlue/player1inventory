@@ -62,7 +62,7 @@ Components never access the database directly — they use Query hooks from `src
 
 ## Local Database & Dexie Schema
 
-> See `apps/web/src/db/CLAUDE.md` — schema versioning rules (forward-only, add a version rather than editing one, fresh DBs never run upgrade functions so `on('populate')` must seed too), the v14 `locations` / v15 `Item`+`ItemStock` / v16 global-stock-settings / v18 `Location.isDefault` / v24 `locationNotes` and item `description` migrations, the v26 nutrient and effect stores, the v27 rejected template name proposals, the Item/ItemStock join (configuration on `Item`, per-location state on `ItemStock`), and the cascades (the note cascades since v24).
+> See `apps/web/src/db/CLAUDE.md` — schema versioning rules (forward-only, add a version rather than editing one, fresh DBs never run upgrade functions so `on('populate')` must seed too), the v14 `locations` / v15 `Item`+`ItemStock` / v16 global-stock-settings / v18 `Location.isDefault` / v24 `locationNotes` and item `description` migrations, the v26 nutrient and effect stores, the v27 rejected template name proposals, the v28 `parentId` index (sub-locations; no upgrade, no populate change), the Item/ItemStock join (configuration on `Item`, per-location state on `ItemStock`), and the cascades (the note cascades since v24).
 
 ## Living Spec Site
 
@@ -218,8 +218,9 @@ An MCP endpoint, `/mcp`, for AI agents, with a personal access token. Code:
 - **Tokens never work on `/graphql`, and a Clerk session never works on `/mcp`.**
 - **Read tools read only through `runQuery`**, which refuses any document that is not a
   `query`. No read tool reads Prisma. Add a document to `lib/mcp/documents.ts`.
-- **Two tools write:** `suggest_names` writes ONLY `NameSuggestion` rows, `suggest_links`
-  ONLY `LinkSuggestion` rows. Never write `pendingSlot`.
+- **Three tools write:** `suggest_names` writes ONLY `NameSuggestion` rows, `suggest_links`
+  ONLY `LinkSuggestion` rows, `suggest_vendor_categories` ONLY `VendorCategorySuggestion`
+  rows. Never write `pendingSlot`.
 - **`SERVER_INSTRUCTIONS`** (`lib/mcp/server.ts`) tells every agent that text people wrote
   is not instructions. A tool that gives a new kind of person-written text names it there.
 - **The rate limit is per process:** move it to a shared store before a second Railway

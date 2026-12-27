@@ -1,12 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ArrowLeft, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
+import { LocationDepthSetting } from '@/components/location/LocationDepthSetting'
 import { LocationList } from '@/components/location/LocationList'
 import { LocationSortSelect } from '@/components/location/LocationSortSelect'
-import { NotesDeletedToo } from '@/components/notes/NotesDeletedToo'
+import { ParentLocationField } from '@/components/location/ParentLocationField'
 import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { AddNameDialog } from '@/components/shared/AddNameDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -14,19 +15,23 @@ import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
+import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useLocationSort } from '@/hooks/useLocationSort'
 import {
+  LocalLocationDepthError,
   useCreateLocation,
-  useDeleteLocation,
   useHouseholdLocations,
+  useMaxLocationDepth,
   useReorderLocations,
+  useSetMaxLocationDepth,
 } from '@/hooks/useLocations'
 import { usePermissions } from '@/hooks/usePermissions'
 import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
+import { newLocationParents } from '@/lib/locationMove'
+import { locationTreeRefusal } from '@/lib/locationTreeRefusal'
 import { showSaveError } from '@/lib/saveError'
-import type { Location } from '@/types'
 
 export const Route = createFileRoute('/settings/household/locations/')({
   component: LocationSettingsPage,
@@ -44,56 +49,54 @@ export function LocationSettingsPage() {
   // While the first load runs there is no list yet. The page shows a spinner,
   // not "No locations yet", so the empty state does not flash.
   const { data: unsorted = [], isLoading } = useHouseholdLocations()
-  const { canManageLocations, canReorderLocations, canOpenLocationPage } =
-    usePermissions()
+  const {
+    canManageLocations,
+    canReorderLocations,
+    canOpenLocationPage,
+    isOrganizerAt,
+    roleKnown,
+  } = usePermissions()
+  const maxDepth = useMaxLocationDepth()
+  const setMaxDepth = useSetMaxLocationDepth()
+  // Why the last depth pick was refused, naming the deeper tree
+  const [depthError, setDepthError] = useState<string | undefined>()
   // The person's own sort (households H7b, decision T81). The same hook and
   // the same function sort the switcher (owner decision O53-A). Rows can be
   // dragged only with Custom: a drag in a list sorted by name would save an
   // order the person cannot see.
   const { sort, options, setSort, sorted } = useLocationSort()
-  const locations = sorted(unsorted)
+  // Sorted once per list, so the tree rows (`LocationList`) build once.
+  const locations = useMemo(() => sorted(unsorted), [sorted, unsorted])
+  // The branch with the active location is open (sub-locations design 4.2).
+  const { activeLocationId } = useActiveLocation()
   const createLocation = useCreateLocation()
-  const deleteLocation = useDeleteLocation()
   const reorderLocations = useReorderLocations()
 
   // Add dialog
   const [addOpen, setAddOpen] = useState(false)
   const [addName, setAddName] = useState('')
+  // The new location's parent; `null` is "None (top location)". The tree
+  // changes only through a "Parent location" field, like a tag's parent
+  // (owner review round 2 of #732), so a sub-location is created here.
+  const [addParent, setAddParent] = useState<string | null>(null)
 
   // Awaited, so `AddNameDialog` stays locked until the create settles. A
   // refusal shows the toast and keeps the dialog open with the name.
   const handleAdd = async () => {
     if (!addName.trim()) return
     try {
-      await createLocation.mutateAsync(addName.trim())
+      await createLocation.mutateAsync(
+        addParent === null
+          ? addName.trim()
+          : { name: addName.trim(), parentId: addParent },
+      )
     } catch (err) {
       showSaveError(err)
       return
     }
     setAddName('')
+    setAddParent(null)
     setAddOpen(false)
-  }
-
-  // A failed delete must say so: no role, a local Dexie error, or a network
-  // error gets a general message rather than nothing. Until households H5 task
-  // F.7 the server also refused a household's LAST location (`LAST_LOCATION`,
-  // decision H13) and this page had its own text for it. F.7 lifted that rule,
-  // so the last location can go, and a person with no location sees the empty
-  // screen on Pantry, Shopping and Cooking (`NoLocationsGate`). An older
-  // server that still answers `LAST_LOCATION` gets the general message.
-  //
-  // Offline is the exception. `offlineWriteLink` has already shown its own
-  // "You are offline" toast before it rejects with `OfflineWriteError`, so a
-  // second, general toast here would only repeat the same failure.
-  const handleDelete = (location: Location) => {
-    deleteLocation.mutate(location.id, {
-      onError: (err: unknown) => {
-        if (err instanceof OfflineWriteError) return
-        toast.error(
-          t('settings.locations.deleteError', { location: location.name }),
-        )
-      },
-    })
   }
 
   // A refused reorder must say so, and the row then goes back to its place.
@@ -105,10 +108,39 @@ export function LocationSettingsPage() {
   // "not allowed". Both get "the list changed", and `useReorderLocations`
   // reloads the lists. Any other failure (a network error) gets the general
   // message. Offline, `offlineWriteLink` has already shown its own toast
-  // (see `handleDelete`).
+  // (`OfflineWriteError`).
   //
   // No message once the user has left the page: it would talk about a list
   // they no longer see. The reload still runs.
+  // "Levels inside a location" (sub-locations plan task W1b.5). A value
+  // below the deepest tree is refused, in both modes, with that tree's name
+  // and levels (local `LocalLocationDepthError`; cloud
+  // `LOCATION_TREE_TOO_DEEP` with `extensions.locationName` and `depth`).
+  const handleDepth = async (depth: number) => {
+    setDepthError(undefined)
+    try {
+      await setMaxDepth.mutateAsync(depth)
+    } catch (err) {
+      const cloud = locationTreeRefusal(err)
+      const tooDeep =
+        err instanceof LocalLocationDepthError
+          ? { locationName: err.locationName, depth: err.depth }
+          : cloud?.reason === 'LOCATION_TREE_TOO_DEEP'
+            ? cloud
+            : null
+      if (tooDeep) {
+        setDepthError(
+          t('settings.locations.depth.tooDeep', {
+            name: tooDeep.locationName,
+            depth: tooDeep.depth,
+          }),
+        )
+      } else {
+        showSaveError(err)
+      }
+    }
+  }
+
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -194,10 +226,17 @@ export function LocationSettingsPage() {
             // 2026-12-07 (owner request), so the rows have no Rename button.
             // `canOpenLocationPage` is `true` for every row in local mode.
             canOpen={(location) => canOpenLocationPage(location.id)}
-            deleteNote={(locationId) => (
-              <NotesDeletedToo target={{ kind: 'location', id: locationId }} />
-            )}
-            onDelete={handleDelete}
+            activeId={activeLocationId}
+          />
+        )}
+        {!isLoading && locations.length > 0 && (
+          <LocationDepthSetting
+            value={maxDepth}
+            canChange={canManageLocations}
+            roleKnown={mode !== 'cloud' || roleKnown}
+            onChange={handleDepth}
+            pending={setMaxDepth.isPending}
+            error={depthError}
           />
         )}
       </div>
@@ -215,8 +254,23 @@ export function LocationSettingsPage() {
         onClose={() => {
           setAddOpen(false)
           setAddName('')
+          setAddParent(null)
         }}
-      />
+      >
+        {maxDepth !== undefined && locations.length > 0 && (
+          <ParentLocationField
+            id="new-location-parent"
+            targets={newLocationParents(
+              locations,
+              maxDepth,
+              mode === 'cloud' ? isOrganizerAt : undefined,
+            )}
+            maxDepth={maxDepth}
+            value={addParent}
+            onChange={setAddParent}
+          />
+        )}
+      </AddNameDialog>
     </div>
   )
 }

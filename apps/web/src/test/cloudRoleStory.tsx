@@ -65,6 +65,9 @@ export function cloudRoleBaseMocks(
             name: 'The Lin home',
             role: householdRole,
             hasOwner: ownership.hasOwner ?? true,
+            // Selected by `GetHousehold` since sub-locations PR W1a. Without
+            // it the depth setting reads as "still loading"
+            maxLocationDepth: 4,
             pendingTransfer: ownership.pendingTransfer ?? null,
           },
         },

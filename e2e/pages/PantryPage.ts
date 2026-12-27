@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { SEVERAL_ROUND_TRIPS_MS } from '../helpers/timeouts'
 import { withSteps } from './step'
 
 export class PantryPage {
@@ -221,11 +222,16 @@ export class PantryPage {
     // The confirm's "Apply" (`pantry.quickUpdate.settings.apply`): a plain
     // Button, not AlertDialogAction, so it stays open with a spinner while
     // the save runs (QuickUpdateDialog.tsx). On success the view closes both
-    // dialogs; wait for that, so the caller can rely on the write.
+    // dialogs; wait for that, so the caller can rely on the write. The save
+    // writes the settings and the stock conversions of every location
+    // (`handleApply`), several round trips, so it waits
+    // `SEVERAL_ROUND_TRIPS_MS`, not the 5 s default.
     await this.getSettingsConfirmDialog()
       .getByRole('button', { name: 'Apply', exact: true })
       .click()
-    await expect(this.getSettingsConfirmDialog()).toHaveCount(0)
+    await expect(this.getSettingsConfirmDialog()).toHaveCount(0, {
+      timeout: SEVERAL_ROUND_TRIPS_MS,
+    })
     await expect(this.page.getByRole('dialog')).toHaveCount(0)
   }
 

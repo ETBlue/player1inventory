@@ -134,9 +134,15 @@ vi.mock('../lib/prisma.js', async () => {
   // a test can use `mockImplementationOnce` to make one lookup answer "nobody
   // holds this id" — which is how the closing reads below are exercised. See
   // the comment on `simulateGuardMiss`.
-  const wrap = <T extends { findUnique: (...args: never[]) => unknown }>(client: T) => ({
+  //
+  // `findMany` is wrapped too: the import guard reads every id of a batch in
+  // one unscoped `findMany` (`requireOwnRowsOrUnclaimed`, lib/authz.ts).
+  const wrap = <T extends { findUnique: (...args: never[]) => unknown; findMany: (...args: never[]) => unknown }>(
+    client: T,
+  ) => ({
     ...client,
     findUnique: vi.fn(client.findUnique),
+    findMany: vi.fn(client.findMany),
   })
 
   return {
@@ -196,10 +202,10 @@ type ShelfRow = {
 }
 
 const mockPrisma = prisma as unknown as {
-  tag: { findUnique: ReturnType<typeof vi.fn> }
-  tagType: { findUnique: ReturnType<typeof vi.fn> }
-  vendor: { findUnique: ReturnType<typeof vi.fn> }
-  shelf: { findUnique: ReturnType<typeof vi.fn> }
+  tag: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }
+  tagType: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }
+  vendor: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }
+  shelf: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }
   $tag: OwnedRowFake<TagRow>
   $tagType: OwnedRowFake<TagTypeRow>
   $vendor: OwnedRowFake<VendorRow>
@@ -347,7 +353,7 @@ function errorCode(result: Awaited<ReturnType<typeof exec>>) {
  *
  * So the only honest way to exercise those eight reads is to simulate the case
  * they are defence against: a future edit drops the guard, or the guard's
- * lookup misses the row. Stubbing `findUnique` for one call does exactly that
+ * lookup misses the row. Stubbing the guard's `findMany` for one call does exactly that
  * and leaves the stored rows legal — one row per id, one owner each. The eight
  * tests that call this are labelled, and each one goes red when `householdId` is
  * dropped from its mutation's closing `findMany`.
@@ -357,8 +363,11 @@ function errorCode(result: Awaited<ReturnType<typeof exec>>) {
  * eight the simulated miss lets a real write reach the stranger's row — which
  * is the point. A scoped read is not a substitute for the guard.
  */
-function simulateGuardMiss(delegate: { findUnique: ReturnType<typeof vi.fn> }) {
-  delegate.findUnique.mockImplementationOnce(async () => null)
+function simulateGuardMiss(delegate: { findMany: ReturnType<typeof vi.fn> }) {
+  // The guard's FIRST read of this model is its unscoped "which of these ids
+  // are taken" `findMany` (`requireOwnRowsOrUnclaimed`). The closing read is
+  // a later call, so it still reads the real rows.
+  delegate.findMany.mockImplementationOnce(async () => [])
 }
 
 // ─── Queries ─────────────────────────────────────────────────────────────────

@@ -23,6 +23,7 @@ import {
   ActiveLocationProvider,
   activeLocationStorageKey,
 } from '@/hooks/useActiveLocation'
+import { LOCATION_FOLDS_KEY } from '@/hooks/useLocationTreeRows'
 import { noopApolloClient } from '@/test/apolloStub'
 import { DEFAULT_LOCATION_ID } from '@/types'
 import { LocationSwitcher } from './LocationSwitcher'
@@ -39,11 +40,14 @@ function SwitcherHarness({
   initialActiveId,
   variant,
   longName,
+  seedTree,
 }: {
   seedExtras: boolean
   initialActiveId?: string
   variant?: 'compact' | 'full'
   longName?: boolean
+  /** Sub-locations: House › Go bag › Power, and Car (sub-locations PR W1a). */
+  seedTree?: boolean
 }) {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -87,6 +91,25 @@ function SwitcherHarness({
       // Stories always run in local mode, so the active id lives in the
       // 'local' slot. Clear the legacy bare key too: it is migrated into that
       // slot on mount, and a leftover would outlive this story's own choice.
+      if (seedTree) {
+        const tree = [
+          { id: 'loc-house', name: 'House', order: 1 },
+          { id: 'loc-bag', name: 'Go bag', order: 2, parentId: 'loc-house' },
+          { id: 'loc-power', name: 'Power', order: 3, parentId: 'loc-bag' },
+          { id: 'loc-car', name: 'Car', order: 4 },
+          { id: 'loc-trunk', name: 'Trunk box', order: 5, parentId: 'loc-car' },
+        ]
+        for (const row of tree) {
+          await db.locations.put({
+            ...row,
+            isDefault: false,
+            createdAt: now,
+            updatedAt: now,
+          })
+        }
+      }
+      // Every story starts with the default fold states
+      localStorage.removeItem(LOCATION_FOLDS_KEY)
       localStorage.removeItem(ACTIVE_LOCATION_STORAGE_KEY)
       if (initialActiveId) {
         localStorage.setItem(activeLocationStorageKey('local'), initialActiveId)
@@ -96,7 +119,7 @@ function SwitcherHarness({
       setReady(true)
     }
     setup()
-  }, [seedExtras, initialActiveId, longName])
+  }, [seedExtras, initialActiveId, longName, seedTree])
 
   if (!ready) return <div>Loading...</div>
 
@@ -156,6 +179,23 @@ export const FullVariantNonDefaultActive: Story = {
 
 // A name longer than the sidebar column, to check it truncates rather than
 // pushing the chevron out of the button.
+/** Sub-locations, folded by default: only the top locations show. */
+export const SubLocations: Story = {
+  render: () => <SwitcherHarness seedExtras={false} seedTree variant="full" />,
+}
+
+/** The active location is 2 levels deep: its branch is open. */
+export const SubLocationsActiveDeep: Story = {
+  render: () => (
+    <SwitcherHarness
+      seedExtras={false}
+      seedTree
+      variant="full"
+      initialActiveId="loc-power"
+    />
+  ),
+}
+
 export const FullVariantLongName: Story = {
   render: () => <SwitcherHarness seedExtras variant="full" longName />,
 }
@@ -182,6 +222,12 @@ const cloudRow = (
   myRole,
   dataUpdatedAt: null,
   lastVisitedAt: null,
+  parentId: null,
+  topLocationId: id,
+  warnExpiring: false,
+  warnNotChecked: false,
+  notCheckedDays: 180,
+  warnLowStock: false,
 })
 const viewOnlyMocks: NonNullable<MockedProviderProps['mocks']> = [
   {
@@ -208,6 +254,7 @@ const viewOnlyMocks: NonNullable<MockedProviderProps['mocks']> = [
           name: 'Home',
           role: 'member',
           hasOwner: true,
+          maxLocationDepth: 4,
           pendingTransfer: null,
         },
       },

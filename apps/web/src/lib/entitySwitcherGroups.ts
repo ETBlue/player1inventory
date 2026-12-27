@@ -9,6 +9,8 @@ import type {
 } from '@/components/shared/EntitySwitcher'
 import { type NamedRow, rowNames } from '@/lib/catalogNameRows'
 import type { TagListGroup } from '@/lib/entityListOrder'
+import type { LocationTreeRowView } from '@/lib/locationTreeRows'
+import type { LocationTreeRow } from '@/types'
 
 /** A row with an id and catalog names. */
 export type SwitcherRow = NamedRow & { id: string }
@@ -80,4 +82,33 @@ export function tagSwitcherGroups(
         color: group.tagType.color,
       })),
     }))
+}
+
+/**
+ * The switcher rows of the location page (sub-locations plan PR W1a; design
+ * 4.6): every location of the tree (`useLocationTreeRows`), in tree order,
+ * indented by its depth. A row with sub-locations can fold; a row under a
+ * folded row is `hidden` until a search finds it, and then shows its path.
+ * Location names are shown as stored. `currentLabel` replaces the current
+ * row's name (the name the Info tab just saved).
+ */
+export function locationSwitcherEntries<
+  Row extends LocationTreeRow & { name: string },
+>(
+  tree: {
+    all: readonly LocationTreeRowView<Row>[]
+    visible: readonly LocationTreeRowView<Row>[]
+  },
+  currentId: string,
+  currentLabel: string,
+): EntitySwitcherEntry[] {
+  const shown = new Set(tree.visible.map((view) => view.row.id))
+  return tree.all.map((view) => ({
+    id: view.row.id,
+    label: view.row.id === currentId ? currentLabel : view.row.name,
+    ...(view.depth > 0 ? { depth: view.depth } : {}),
+    ...(view.childCount > 0 ? { fold: { open: view.open } } : {}),
+    ...(shown.has(view.row.id) ? {} : { hidden: true }),
+    ...(view.parentPath ? { path: view.parentPath } : {}),
+  }))
 }

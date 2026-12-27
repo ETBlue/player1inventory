@@ -66,6 +66,7 @@ vi.mock('../lib/prisma.js', async () => {
     'nameSuggestion',
     'nameProposalRejection',
     'linkSuggestion',
+    'vendorCategorySuggestion',
     'nutrientEffect',
     'referenceOverride',
     'nutrient',

@@ -36,6 +36,7 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
               name: 'Our Home',
               role: state.role,
               hasOwner: true,
+              maxLocationDepth: 4,
               pendingTransfer: null,
             },
           },
@@ -54,6 +55,9 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
           },
       loading: false,
       error: undefined,
+      // `useMyHouseholds` reads the list again when `GetHousehold` names a
+      // household the list lacks (a brand-new account).
+      refetch: async () => ({ data: undefined }),
     }),
     useGetLocationsQuery: (options?: { skip?: boolean }) => ({
       data: options?.skip

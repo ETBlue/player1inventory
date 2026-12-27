@@ -76,6 +76,7 @@ const RECORDED = vi.hoisted(
       'nameSuggestion',
       'nameProposalRejection',
       'linkSuggestion',
+      'vendorCategorySuggestion',
       'nutrientEffect',
       'referenceOverride',
       'nutrient',

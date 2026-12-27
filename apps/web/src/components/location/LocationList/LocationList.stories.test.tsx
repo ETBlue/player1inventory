@@ -16,6 +16,8 @@ const {
   MultipleLocations,
   NoOrganizer,
   SortedByName,
+  SubLocations,
+  SubLocationsActiveDeep,
   WithDescriptions,
 } = composeStories(stories)
 
@@ -30,29 +32,23 @@ describe('LocationList stories smoke tests', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('MultipleLocations renders all locations and delete controls for non-default ones', () => {
+  it('MultipleLocations renders all locations, with no Delete on any row', () => {
     render(<MultipleLocations />)
     expect(screen.getByText('My Home')).toBeInTheDocument()
     expect(screen.getByText('Office')).toBeInTheDocument()
     expect(screen.getByText('Beach House')).toBeInTheDocument()
-    // Non-default locations expose a delete control
-    expect(
-      screen.getByRole('button', { name: /delete office/i }),
-    ).toBeInTheDocument()
+    // Delete is on the location's Info tab (owner review round 4 of #729)
+    expect(screen.queryByRole('button', { name: /^delete /i })).toBeNull()
   })
 })
 
 describe('LocationList in cloud mode (no default location)', () => {
-  it('user in cloud mode can delete and drag every location, the first one too', () => {
+  it('user in cloud mode can drag every location, the first one too', () => {
     // Given cloud rows, which carry no `isDefault`
     render(<CloudLocations />)
 
-    // Then every row has a delete button and a drag handle, and none is
-    // labelled as the default
+    // Then every row has a drag handle, and none is labelled as the default
     for (const name of ['Home', 'Office']) {
-      expect(
-        screen.getByRole('button', { name: `Delete ${name}` }),
-      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', { name: `Drag to reorder ${name}` }),
       ).toBeInTheDocument()
@@ -60,12 +56,9 @@ describe('LocationList in cloud mode (no default location)', () => {
     expect(screen.queryByText('Default')).not.toBeInTheDocument()
   })
 
-  it('CloudLastLocation still shows Delete on its only row', () => {
-    // The list does not know which row is the last one; the server decides
+  it('CloudLastLocation shows its only row', () => {
     render(<CloudLastLocation />)
-    expect(
-      screen.getByRole('button', { name: 'Delete Home' }),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Home')).toBeInTheDocument()
   })
 })
 
@@ -108,18 +101,12 @@ describe('LocationList name casing', () => {
 })
 
 describe('LocationList roles (households H5 task F.3)', () => {
-  it('ManagerWithNoAccessRow shows No access and lets the manager delete that row', () => {
+  it('ManagerWithNoAccessRow shows No access and the roles', () => {
     render(<ManagerWithNoAccessRow />)
     expect(screen.getByText('No access')).toBeInTheDocument()
     expect(screen.getByText('Viewer')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Delete Shed' }),
-    ).toBeInTheDocument()
     // No row has a Rename button, the organized Garage included (since
     // 2026-12-07 the name is edited on the location page)
-    expect(
-      screen.getByRole('button', { name: 'Delete Garage' }),
-    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Rename / })).toBeNull()
   })
 
@@ -146,14 +133,12 @@ describe('LocationList roles (households H5 task F.3)', () => {
     expect(screen.queryByRole('button', { name: /^Rename / })).toBeNull()
   })
 
-  it('SortedByName has Delete but no drag handle', () => {
+  it('SortedByName has no drag handle', () => {
     render(<SortedByName />)
+    expect(screen.getByText('Attic')).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /^Drag to reorder / }),
     ).toBeNull()
-    expect(
-      screen.getByRole('button', { name: 'Delete Attic' }),
-    ).toBeInTheDocument()
   })
 
   it('NoOrganizer warns on the row with no organizer only', () => {
@@ -205,22 +190,15 @@ describe('LocationList links to the people page (households H5c task H.6)', () =
 // has no layout, so the test compares the size classes. The E2E test
 // `settings/locations.spec.ts` measures the real heights.
 describe('LocationList card height', () => {
-  it('user sees the default location card as tall as the others: its spacer has the Delete button size', () => {
-    // Given a list with the default location and one other
+  it('user sees every location card at least 40 px tall (issue #541)', () => {
+    // The Delete button set the height until owner review round 4 of #729;
+    // the card keeps it with `min-h-10`
     render(<MultipleLocations />)
-
-    // When the rows render
-    const spacer = screen.getByTestId('location-delete-spacer')
-    const deleteButton = screen.getByRole('button', { name: /delete office/i })
-
-    // Then the spacer has the same height and width classes as Delete
-    const sizeClasses = (el: Element) =>
-      el.className
-        .split(/\s+/)
-        .filter((c) => /^[hw]-\d+$/.test(c))
-        .sort()
-    expect(sizeClasses(deleteButton)).toEqual(['h-8', 'w-8'])
-    expect(sizeClasses(spacer)).toEqual(sizeClasses(deleteButton))
+    for (const name of ['My Home', 'Office']) {
+      expect(
+        screen.getByText(name).closest('[class*="min-h-10"]'),
+      ).not.toBeNull()
+    }
   })
   it('WithDescriptions shows one description line, under Office', () => {
     render(<WithDescriptions />)
@@ -228,5 +206,30 @@ describe('LocationList card height', () => {
       screen.getByText('Second floor, room 204. The fridge is shared.'),
     ).toHaveClass('truncate')
     expect(document.querySelectorAll('[data-description-line]')).toHaveLength(1)
+  })
+})
+
+describe('LocationList sub-locations (sub-locations PR W1a)', () => {
+  it('user sees sub-locations folded and can open a branch', async () => {
+    const user = userEvent.setup()
+    render(<SubLocations />)
+    expect(screen.getByText('House')).toBeInTheDocument()
+    expect(screen.queryByText('Go bag')).toBeNull()
+
+    const fold = screen.getByRole('button', { name: 'Sub-locations of House' })
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    await user.click(fold)
+
+    expect(screen.getByText('Go bag')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Sub-locations of House' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByText('Power')).toBeNull()
+  })
+
+  it('user sees the branch of the active location open', () => {
+    render(<SubLocationsActiveDeep />)
+    expect(screen.getByText('Power')).toBeInTheDocument()
+    expect(screen.queryByText('Trunk box')).toBeNull()
   })
 })

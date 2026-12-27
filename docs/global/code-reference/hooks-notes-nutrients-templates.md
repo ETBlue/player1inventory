@@ -92,7 +92,10 @@ builders in `src/test/cloudFixtures.ts` carry `links: []`).
   The dot from `lib/noteSeen.ts`; opening marks the shown notes seen, a save marks the saved
   note seen, and a toast says `notes.saved` / `notes.cleared`. The panel keeps the location
   it was opened at (`openAt`): a change of the active location closes it and drops the
-  drafts, and every save goes to `openAt`, never to a later active location. The panel holds a `NoteDraftGuard`, which
+  drafts, and every save goes to `openAt`, never to a later active location. One exception
+  since bug #724 (`docs/global/bugs/2026-12-27-bug-notes-panel-closes-slow-network.md`): a panel
+  opened while the active location is still UNKNOWN (`activeLocation` undefined, a cold cloud
+  load) follows the provider's move to the real id and stays open, when no draft is open. The panel holds a `NoteDraftGuard`, which
   asks before an unsaved draft is lost. `options.placement` (`overlay`, the default, for a
   top bar; `inline` for a list item) is passed to `NotesPanel` (since 2026-12-09, follow-ups
   after #570). **A place may carry `about`** (notes descriptions PR B, design

@@ -109,6 +109,31 @@ presses Enter by mistake does not delete anything.
 Use a plain `Button`, not `AlertDialogAction`, for a main action that can fail
 and must keep the confirm open: `AlertDialogAction` closes the confirm on click.
 
+### The move confirm (sub-locations, cloud)
+
+A location moves with the **Parent location** field of its Info tab, and the
+top bar **Save** (the same field as a tag's parent). Save moves at once when
+nobody gains or loses access. When access changes, Save opens a confirm first
+and writes nothing yet. **Cancel** keeps everything typed and picked, so the
+person can change it or press Save again:
+
+| Move | The confirm shows |
+|---|---|
+| into another tree | "Gain access to `{name}`" and "Lose access to `{name}`": each a list of names with their role. A list with nobody is left out |
+| to the top level (the location gets its own people) | every person who can see it now, each with a role picker set to their role, and "No access". All are kept unless the person changes one. A person set to "No access" shows under "Lose access" |
+
+Cancel on the left, **Move** on the right. Move sends back the lists the
+confirm showed. When the people changed after the confirm opened, nothing is
+moved: the confirm shows again with the new lists and a line that says so.
+
+### Delete with sub-locations
+
+The delete confirm of a location with sub-locations lists them, and asks what
+happens to them with two buttons (a choice of two, *Patterns › Forms*):
+"Move them up to `{parent}`" (or "to the top level"), chosen each time the
+confirm opens, and "Delete them too". A line under the buttons says what each
+choice keeps or deletes.
+
 ## A form in a dialog
 
 When a dialog shows a form that is also used elsewhere (a page, with its Save in the top

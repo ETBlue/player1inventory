@@ -59,6 +59,51 @@ describe('Settings locations page', () => {
   // name. Scope name lookups to <main> so they hit the list, not the sidebar.
   const inMain = () => within(screen.getByRole('main'))
 
+  it('user can change "Levels inside a location"', async () => {
+    // Given the default setting, 4
+    localStorage.removeItem('location-depth')
+    renderPage()
+    const select = await within(await screen.findByRole('main')).findByRole(
+      'combobox',
+      { name: 'Levels inside a location' },
+    )
+    expect(select).toHaveTextContent('4')
+
+    // When the user picks 2
+    const user = userEvent.setup()
+    await user.click(select)
+    await user.click(await screen.findByRole('option', { name: '2' }))
+
+    // Then the setting is 2
+    await waitFor(() =>
+      expect(localStorage.getItem('location-depth')).toBe('2'),
+    )
+  })
+
+  it('user who picks a depth below a deeper tree is told which tree', async () => {
+    // Given House › Go bag › Power: House is 2 levels deep
+    localStorage.removeItem('location-depth')
+    const house = await createLocation('House')
+    const bag = await createLocation('Go bag', { parentId: house.id })
+    await createLocation('Power', { parentId: bag.id })
+    renderPage()
+    const select = await within(await screen.findByRole('main')).findByRole(
+      'combobox',
+      { name: 'Levels inside a location' },
+    )
+
+    // When the user picks 1
+    const user = userEvent.setup()
+    await user.click(select)
+    await user.click(await screen.findByRole('option', { name: '1' }))
+
+    // Then the page names House and its levels, and the setting stays 4
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'House is 2 levels deep.',
+    )
+    expect(localStorage.getItem('location-depth')).toBeNull()
+  })
+
   it('user can create a location', async () => {
     // Given the locations page is open
     renderPage()
@@ -81,6 +126,57 @@ describe('Settings locations page', () => {
     })
   })
 
+  it('user can create a location inside another one with Parent location', async () => {
+    // Given House
+    const house = await createLocation('House')
+    renderPage()
+    const user = userEvent.setup()
+    await waitFor(() => expect(inMain().getByText('House')).toBeInTheDocument())
+
+    // When the user opens the add dialog, types "Go bag", and picks House
+    await user.click(screen.getByRole('button', { name: /add location/i }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Name'), 'Go bag')
+    const parent = within(dialog).getByRole('combobox', {
+      name: 'Parent location',
+    })
+    // The field starts at None: a new location is a top location by default
+    expect(parent).toHaveTextContent('None (top location)')
+    await user.click(parent)
+    await user.click(await screen.findByRole('option', { name: /^House/ }))
+    await user.click(within(dialog).getByRole('button', { name: /^add$/i }))
+
+    // Then Go bag is created inside House
+    await waitFor(async () => {
+      const bag = (await db.locations.toArray()).find(
+        (l) => l.name === 'Go bag',
+      )
+      expect(bag?.parentId).toBe(house.id)
+    })
+  })
+
+  it('user sees a location at the depth limit turned off in Parent location, with why', async () => {
+    // Given one level allowed, and House › Go bag
+    localStorage.setItem('location-depth', '1')
+    const house = await createLocation('House')
+    await createLocation('Go bag', { parentId: house.id })
+    renderPage()
+    const user = userEvent.setup()
+    await waitFor(() => expect(inMain().getByText('House')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /add location/i }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('combobox', { name: 'Parent location' }),
+    )
+    const bag = await screen.findByRole('option', { name: /^Go bag/ })
+    expect(bag).toHaveAttribute('aria-disabled', 'true')
+    expect(bag).toHaveTextContent('Too deep. Levels inside a location: 1')
+    expect(screen.getByRole('option', { name: /^House/ })).not.toHaveAttribute(
+      'aria-disabled',
+    )
+    localStorage.removeItem('location-depth')
+  })
+
   // Since 2026-12-07 (owner request) the name is edited on the location
   // page, not in a dialog from the list. The rename tests are in `$id.test.tsx`.
   it('user sees no rename button on the list rows', async () => {
@@ -91,9 +187,9 @@ describe('Settings locations page', () => {
       expect(inMain().getByText('Office')).toBeInTheDocument(),
     )
 
-    // Then each row still has its other controls (Delete on Office)
+    // Then each row still has its other controls (the drag handle on Office)
     expect(
-      await inMain().findByRole('button', { name: 'Delete Office' }),
+      await inMain().findByRole('button', { name: 'Drag to reorder Office' }),
     ).toBeInTheDocument()
     // And no row has a rename button
     expect(
@@ -148,26 +244,19 @@ describe('Settings locations page', () => {
     ).toHaveAttribute('data-toolbar-row', 'row1')
   })
 
-  it('user can delete a non-default location', async () => {
-    // Given a non-default location exists
+  it('user sees no Delete on the list rows; it is on the location page', async () => {
+    // Given a non-default location
     await createLocation('Office')
     renderPage()
-    const user = userEvent.setup()
-    await waitFor(() => expect(screen.getByText('Office')).toBeInTheDocument())
+    await waitFor(() =>
+      expect(inMain().getByText('Office')).toBeInTheDocument(),
+    )
 
-    // When the user clicks delete and confirms
-    await user.click(screen.getByRole('button', { name: /delete office/i }))
-    const dialog = await screen.findByRole('alertdialog')
-    // Confirm: AlertDialogAction renders common.delete = "Delete"
-    await user.click(within(dialog).getByRole('button', { name: /^delete$/i }))
-
-    // Then the location is removed
-    await waitFor(() => {
-      expect(screen.queryByText('Office')).not.toBeInTheDocument()
-    })
+    // Then no row has Delete (owner review round 4 of #729)
+    expect(inMain().queryByRole('button', { name: /^delete /i })).toBeNull()
   })
 
-  it('user cannot delete or drag the default location in local mode', async () => {
+  it('user cannot drag the default location in local mode', async () => {
     // Given the default location ("My Home", `isDefault: true`) and one other
     await createLocation('Office')
     renderPage()
@@ -185,9 +274,6 @@ describe('Settings locations page', () => {
     expect(
       screen.queryByRole('button', { name: /drag to reorder my home/i }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: /delete office/i }),
-    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: /drag to reorder office/i }),
     ).toBeInTheDocument()

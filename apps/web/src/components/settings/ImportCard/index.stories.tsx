@@ -101,6 +101,7 @@ function householdMocks(role: 'owner' | 'manager' | 'member') {
             name: 'The Lins',
             role,
             hasOwner: true,
+            maxLocationDepth: 4,
             pendingTransfer: null,
           },
         },

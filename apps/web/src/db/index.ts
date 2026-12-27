@@ -1093,6 +1093,36 @@ db.version(27).stores({
   nameProposalRejections: 'id, targetId, &[kind+targetId+field+lang+text]',
 })
 
+// Version 28: sub-locations (sub-locations plan PR W1a, task W1a.2; design
+// docs/features/locations/2026-12-25-sub-locations-design.md, 2.2). The
+// `parentId` index on `locations`, so the tree operations find a location's
+// children with `where('parentId')`.
+//
+// No upgrade function: a row with no `parentId` is a top location, and a
+// missing warning switch is off, so there is nothing to write.
+// `on('populate')` needs no change: the seeded default "My Home" is a top
+// location, which is what a row with no `parentId` means.
+db.version(28).stores({
+  items: 'id, name, createdAt, updatedAt',
+  itemStocks: 'id, itemId, locationId, [itemId+locationId], updatedAt',
+  tags: 'id, typeId, parentId, createdAt',
+  tagTypes: 'id, name',
+  inventoryLogs: 'id, itemId, locationId, occurredAt, createdAt',
+  shoppingCarts: 'id',
+  cartItems: 'id, cartId, itemId, &[cartId+itemId]',
+  vendors: 'id, name',
+  recipes: 'id, name, lastCookedAt',
+  shelves: 'id, name, type, order',
+  locations: 'id, order, name, parentId',
+  locationNotes: 'id, locationId, &[locationId+targetKey]',
+  referenceOverrides: 'id, &[kind+key]',
+  nutrients: 'id, parentId, parentKey',
+  effects: 'id',
+  nutrientEffects: 'id, nutrientRef, effectRef, &[nutrientRef+effectRef]',
+  itemNutrients: 'id, itemId, nutrientRef, &[itemId+nutrientRef]',
+  nameProposalRejections: 'id, targetId, &[kind+targetId+field+lang+text]',
+})
+
 // Fresh-DB seed: `on('populate')` fires exactly once, when the database is
 // first created at the latest version (brand-new users). The version upgrade
 // fns above do NOT run in that case, so the default location is seeded here.

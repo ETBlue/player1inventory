@@ -108,8 +108,18 @@ export function NewAccessTokenDialog({
 
   // The person's pick, else the household they act in. The list may arrive
   // after the dialog opens, so this is read at render, not stored once.
+  //
+  // A pick counts only while the list holds it. Radix `Select` calls
+  // `onValueChange('')` when its value is `''` (no list yet, or an empty
+  // one) and the options then change. Kept as a pick, that `''` hid the
+  // household that arrived and let Create send `householdId: ""`, which the
+  // server refuses with FORBIDDEN (bug doc
+  // `docs/global/bugs/2026-12-26-bug-new-account-household-list.md`).
+  const pickIsListed =
+    pickedHouseholdId !== null &&
+    (households ?? []).some((h) => h.id === pickedHouseholdId)
   const chosenHouseholdId =
-    pickedHouseholdId ??
+    (pickIsListed ? pickedHouseholdId : null) ??
     households?.find((h) => h.isActive)?.id ??
     households?.[0]?.id ??
     null

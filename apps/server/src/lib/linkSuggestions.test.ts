@@ -6,17 +6,18 @@ import type { LinkSuggestionWorld } from '../test/linkSuggestionWorld.js'
 // of two households, the skip rules, the limits, and the event after the
 // commit.
 
-const hooks = vi.hoisted(() => ({ depth: 0 }))
+const hooks = vi.hoisted(() => ({ depth: 0, log: { calls: [] as string[], options: [] as unknown[] } }))
 
 vi.mock('./prisma.js', async () => {
   const { createLinkSuggestionWorld } = await import('../test/linkSuggestionWorld.js')
   const l = createLinkSuggestionWorld()
-  const plain = l.world.client.$transaction
+  const { countingTransaction } = await import('../test/countQueries.js')
+  const counting = countingTransaction(l.world.client.$transaction, hooks.log)
   l.world.extend({
-    $transaction: async (arg: unknown) => {
+    $transaction: async (arg: unknown, options?: unknown) => {
       hooks.depth += 1
       try {
-        return await plain(arg)
+        return await counting(arg, options)
       } finally {
         hooks.depth -= 1
       }
@@ -25,6 +26,7 @@ vi.mock('./prisma.js', async () => {
   return { prisma: { ...l.world.client, $l: l } }
 })
 
+import { clearQueryLog } from '../test/countQueries.js'
 import { householdMemberRow, householdRow } from '../test/householdRows.js'
 import { type ChangeEvent, liveEvents } from './liveEvents.js'
 import {
@@ -34,6 +36,7 @@ import {
   TOO_MANY_PENDING_LINKS,
 } from './linkSuggestions.js'
 import { prisma } from './prisma.js'
+import { LONG_TRANSACTION } from './transactionLimits.js'
 
 const l = (prisma as unknown as { $l: LinkSuggestionWorld }).$l
 const { suggestions } = l
@@ -48,6 +51,7 @@ const linksOf = (count: number, prefix: string) =>
 
 function seed() {
   hooks.depth = 0
+  clearQueryLog(hooks.log)
   l.resetAll()
   l.world.seedHouseholds({
     households: [householdRow('hh_1', 'user_owner'), householdRow('hh_2', OTTO)],
@@ -226,5 +230,56 @@ describe('createLinkSuggestions', () => {
     const answer = await createLinkSuggestions(prisma, CALLER, [entry({ kind: 'nope' })])
     expect(answer.added + answer.replaced).toBe(0)
     expect(events).toEqual([])
+  })
+  it('uses a fixed, small number of queries in its transaction, however many entries it gets', async () => {
+    // Given PX Mart has a waiting suggestion for its map (production: each
+    // query is one slow round trip to the database)
+    await seedRow({ url: MAP, kind: 'map' })
+    l.addVendor({ id: 'empty', householdId: 'hh_1', links: [] })
+    clearQueryLog(hooks.log)
+    // When the agent sends 9 suggestions for two vendors, one of them the
+    // same map with a new title
+    const answer = await createLinkSuggestions(prisma, CALLER, [
+      entry({ title: 'Main St.' }),
+      ...linksOf(8, 'empty').map((link) => ({ ...link, vendorId: 'empty' })),
+    ])
+    // Then every entry is written
+    expect(answer).toEqual({ added: 8, replaced: 1, skipped: [] })
+    // And the transaction made a fixed number of queries: none per new entry
+    expect([...hooks.log.calls].sort()).toEqual(
+      [
+        'householdMember.findUnique',
+        'vendor.findMany',
+        'linkSuggestion.findMany',
+        'linkSuggestion.count',
+        'linkSuggestion.updateMany',
+        'linkSuggestion.createMany',
+      ].sort(),
+    )
+    // And it asks for a longer time limit than Prisma's 5 seconds
+    expect(hooks.log.options).toEqual([LONG_TRANSACTION])
+  })
+
+  it('skips a waiting suggestion that a manager rejected while the call ran, and never changes it', async () => {
+    // Given a waiting suggestion that is rejected between the read and the write
+    await seedRow({ url: MAP, kind: 'map' })
+    const plainUpdateMany = suggestions.client.updateMany
+    let rejectedOnce = false
+    suggestions.client.updateMany = async (args) => {
+      if (!rejectedOnce) {
+        rejectedOnce = true
+        await plainUpdateMany({ where: { vendorId: 'px' }, data: { state: 'rejected', rejectedAt: new Date() } })
+      }
+      return plainUpdateMany(args)
+    }
+    try {
+      // When the agent sends it again with a title
+      const answer = await createLinkSuggestions(prisma, CALLER, [entry({ title: 'Main St.' })])
+      // Then it is skipped as rejected, and the row keeps its old title
+      expect(answer).toEqual({ added: 0, replaced: 0, skipped: [{ index: 0, reason: 'REJECTED_BEFORE' }] })
+      expect(suggestions.state.rows.map((r) => [r.state, r.title])).toEqual([['rejected', null]])
+    } finally {
+      suggestions.client.updateMany = plainUpdateMany
+    }
   })
 })

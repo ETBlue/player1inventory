@@ -61,6 +61,12 @@ const cloudLocation = (id: string, name: string, order: number) => ({
   myRole: 'organizer' as const,
   dataUpdatedAt: null,
   lastVisitedAt: null,
+  parentId: null,
+  topLocationId: id,
+  warnExpiring: false,
+  warnNotChecked: false,
+  notCheckedDays: 180,
+  warnLowStock: false,
 })
 
 const CLOUD_LOCATIONS = [

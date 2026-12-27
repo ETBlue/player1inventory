@@ -474,6 +474,11 @@ Plan: [`../../features/locations/2026-12-25-sub-locations-plan.md`](../../featur
 - `moveLocation` refuses with `LOCATION_MOVE_CHANGED` when the people who gain or lose access
   are not the ones the dialog showed. A demotion deletes the moved top's member rows (N4). A
   promotion writes `members`, or the old top's people when `members` is left out.
+- The people it compares are the people `locationPeople` lists: one filter,
+  `countedPersonWhere` (`location.resolver.ts`): still a household member, and the account
+  is not deleted. Before 2026-12-26 the move counted a deleted account with a role row, so
+  every move of that tree answered `LOCATION_MOVE_CHANGED`
+  ([bug doc](../../features/locations/2026-12-26-bug-move-counts-deleted-accounts.md)).
 - Delete "move up": children of a deleted sub-location go to its parent. Children of a
   deleted top location become top locations, each with the deleted top's people (N3).
 - Refusals: `LOCATION_CYCLE`, `LOCATION_TREE_TOO_DEEP` (with `locationName` and `depth` from
@@ -515,6 +520,51 @@ No migration: S1 added every column. GraphQL changes are additions only;
 - Tests: `itemStock-tree`, `cart-checkout-tree`, `recipe-consume-tree`, `location-views`
   and `location-warnings` resolver tests, `lib/locationWarnings.test.ts`, and on real SQL
   tests 6 to 8 of `e2e/tests/location-tree-api.spec.ts`.
+
+## Transaction time limits (2026-12-26)
+
+Branch `fix/server-fewer-transaction-round-trips`. Production pays 150 to 250 ms per query
+(Railway and Neon in different regions). An interactive transaction fails with `P2028`
+after 5 s by default, and the person sees "Internal error".
+
+- `lib/transactionLimits.ts` holds `LONG_TRANSACTION` (20 s to run, 10 s to get a
+  connection). First make a transaction do fewer queries; the limit is the safety net.
+- `clearAllData` makes about 32 queries whatever the household size (the lock, the role,
+  `deleteHouseholdData`, the new "Home", the activity row). It now passes
+  `LONG_TRANSACTION`. `deleteHousehold` and `leaveHousehold` already passed 15 s.
+- Known gaps (they already have 20 to 30 s limits; each row's write carries its own data and
+  the rows are locked in order, so batching needs raw SQL): `checkout` (about 4 queries per
+  cart line), `consumeRecipes` (about 4 per item), `bulkUpdateItems` (one update per item).
+- Not changed (medium, fixed or small): `deleteLocation`, `moveLocation`,
+  `reorderLocations` (one upsert per location), `applyUnitSwitch`, `applyShelfFilterPicks`.
+  They keep Prisma's default limit. `joinHousehold` already passed 15 s.
+
+## Bulk import round trips (2026-12-26)
+
+Branch `fix/server-bulk-create-items-round-trips`. "Add from template" sends up to 50 rows
+a call through the bulk imports. On Neon the go bag pack stalled: `bulkCreateItems` made
+about six queries per item, and its guard one more per id. The imports are not
+transactions, so no time limit applies; the page gave up instead.
+
+- **The import guard reads a whole batch at once.** `requireOwnRowsOrUnclaimed`
+  (`lib/authz.ts`) is `requireOwnRowOrUnclaimed` for many ids: one unscoped `findMany`
+  ("which ids are taken"), then one scoped `findMany` of the taken ids. Same three answers
+  as the one-id form. `Cart`, `CartItem` and `InventoryLog` keep the one-id form in a loop.
+  `requireOwnRowIdsOrUnclaimed` in `import.resolver.ts` calls it, so every catalog import
+  gains.
+- `bulkCreateItems`: 9 queries for any batch size (2 role reads, the guard, one read of
+  the tags, one of the vendors, `createMany` for items, tag links and vendor links, one
+  closing read). It was about 2 + 7 per item. A tag or vendor of another household is
+  still SKIPPED, not refused. The items are one statement now: all of them are written or
+  none.
+- `bulkCreateItemStocks` and `requireOwnItemStockRefs`: one read of the items, one of the
+  stock ids, one of the pairs, one `createMany`, one read of the new rows. The location
+  checks stay one per distinct location.
+- Test: `import-round-trips.resolver.test.ts` runs 1 row and 20 rows and compares the
+  logged queries (`countingClient`, `test/countQueries.ts`).
+- Known gaps: `bulkUpsertItems`, `bulkUpsertItemStocks`, `bulkCreateRecipes` and the other
+  upserts still write one row at a time (restoring a backup, not "Add from template").
+  "Add from template" still sends one `updateVendor` per store that gets template links.
 
 ## Authorization: root `CLAUDE.md` text of 2026-12-14
 

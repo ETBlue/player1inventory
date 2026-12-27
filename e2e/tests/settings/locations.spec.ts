@@ -265,16 +265,17 @@ test('user can delete a non-default location', async ({ page, baseURL }) => {
   await page.getByRole('dialog').getByRole('button', { name: /^add$/i }).click()
   await expect(page.getByText('Office')).toBeVisible()
 
-  // When the user deletes it and confirms
-  // Delete button aria-label: settings.locations.deleteLabel = "Delete {{name}}"
-  await page.getByRole('button', { name: 'Delete Office' }).click()
-  // Confirm: DeleteButton AlertDialogAction = common.delete = "Delete"
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: /^delete$/i })
-    .click()
+  // When the user opens Office and deletes it from its Info tab (owner review
+  // round 4 of #729: the list rows have no Delete)
+  await new LocationsPage(page).deleteFromPage('Office')
 
-  // Then "Office" is gone
+  // Then the Locations list shows, and "Office" is gone
+  await expect(page).toHaveURL(/\/settings\/household\/locations\/?$/)
+  await expect(
+    page.getByRole('main').getByText(homeLocationName(baseURL), {
+      exact: true,
+    }),
+  ).toBeVisible()
   await expect(page.getByText('Office')).not.toBeVisible()
 })
 
@@ -288,6 +289,12 @@ test('the default location cannot be deleted', async ({ page, baseURL }) => {
   // Given the locations page with only the default location
   await page.goto('/settings/household/locations')
   await expect(page.getByRole('main').getByText('My Home')).toBeVisible()
+
+  // When the user opens its page
+  await page.getByRole('link', { name: 'Open My Home' }).click()
+  await expect(
+    page.getByRole('main').getByRole('textbox', { name: 'Name', exact: true }),
+  ).toHaveValue('My Home')
 
   // Then there is no delete control for the default location
   await expect(
@@ -312,13 +319,8 @@ test('user can delete the last location and sees the empty pantry', async ({
   await page.goto('/settings/household/locations')
   await expect(main.getByText('Home', { exact: true })).toBeVisible()
 
-  // When the user deletes it and confirms
-  // Delete button aria-label: settings.locations.deleteLabel = "Delete {{name}}"
-  await main.getByRole('button', { name: 'Delete Home' }).click()
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: /^delete$/i })
-    .click()
+  // When the user deletes it from its page and confirms
+  await new LocationsPage(page).deleteFromPage('Home')
 
   // Then the list is empty. The empty-state text is asserted first, so a list
   // that has not rendered yet cannot satisfy the absence check. It is checked

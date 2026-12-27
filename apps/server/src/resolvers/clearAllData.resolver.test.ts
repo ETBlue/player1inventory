@@ -3,6 +3,8 @@ import { ApolloServer } from '@apollo/server'
 import { typeDefs } from '../schema/index.js'
 import { resolvers } from '../resolvers/index.js'
 import type { AppLanguage, Context } from '../context.js'
+import { LONG_TRANSACTION } from '../lib/transactionLimits.js'
+import { clearQueryLog } from '../test/countQueries.js'
 import type { HouseholdWorld } from '../test/householdWorld.js'
 import {
   householdMemberRow,
@@ -28,7 +30,7 @@ import { makeStock } from '../test/stockFake.js'
 
 const shared = vi.hoisted(() => ({
   events: [] as string[],
-  /** The twenty models this file only records (twelve until catalog templates PR N1b, seventeen until PR M1, eighteen until PR M1b, nineteen until vendor links PR V1b). */
+  /** The twenty-one models this file only records (twelve until catalog templates PR N1b, seventeen until PR M1, eighteen until PR M1b, nineteen until vendor links PR V1b, twenty until vendor categories PR VC1b). */
   RECORDED: [
     'inventoryLog',
     'cartItem',
@@ -36,6 +38,7 @@ const shared = vi.hoisted(() => ({
     'nameSuggestion',
     'nameProposalRejection',
     'linkSuggestion',
+    'vendorCategorySuggestion',
     'recipeItem',
     'recipe',
     'itemTag',
@@ -54,9 +57,13 @@ const shared = vi.hoisted(() => ({
 }))
 const { events } = shared
 
+const txLog = vi.hoisted(() => ({ calls: [] as string[], options: [] as unknown[] }))
+
 vi.mock('../lib/prisma.js', async () => {
   const { createHouseholdWorld } = await import('../test/householdWorld.js')
+  const { countingTransaction } = await import('../test/countQueries.js')
   const world = createHouseholdWorld()
+  world.extend({ $transaction: countingTransaction(world.client.$transaction, txLog) })
   // The world's own model objects, held BEFORE `extend` replaces them on the
   // client, so each wrapper below calls the real one and not itself.
   const base = {
@@ -166,6 +173,7 @@ const DELETE_ORDER = [
   'nameSuggestion',
   'nameProposalRejection',
   'linkSuggestion',
+  'vendorCategorySuggestion',
   'recipeItem',
   'recipe',
   'itemTag',
@@ -263,6 +271,7 @@ describe('clearAllData clears the household', () => {
       nameSuggestion: { where: { householdId: 'hh-1' } },
       nameProposalRejection: { where: { householdId: 'hh-1' } },
       linkSuggestion: { where: { householdId: 'hh-1' } },
+      vendorCategorySuggestion: { where: { householdId: 'hh-1' } },
       recipeItem: { where: { recipe: { householdId: 'hh-1' } } },
       recipe: { where: { householdId: 'hh-1' } },
       itemTag: { where: { item: { householdId: 'hh-1' } } },
@@ -281,6 +290,12 @@ describe('clearAllData clears the household', () => {
     for (const model of shared.RECORDED) {
       expect(recorded[model]?.deleteMany.mock.calls, model).toStrictEqual([[expected[model]]])
     }
+  })
+
+  it('asks for a longer time limit than Prisma\'s 5 seconds: about 32 queries, each a slow round trip in production', async () => {
+    clearQueryLog(txLog)
+    expect((await run(CLEAR)).errors).toBeUndefined()
+    expect(txLog.options).toEqual([LONG_TRANSACTION])
   })
 
   it('household owner who clears keeps the other household untouched, and their own household is emptied', async () => {

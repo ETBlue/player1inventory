@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -29,16 +29,44 @@ const state = vi.hoisted(() => ({
     name: 'My Home',
     description: undefined as string | undefined,
   },
+  // `false` while the location list has not loaded: the id names no row
+  // yet, so `activeLocation` is undefined (a cold cloud load)
+  locationKnown: true,
+  // Tells the mounted hook that `location` changed (see `moveLocation`)
+  listeners: new Set<() => void>(),
+  version: 0,
 }))
 
-vi.mock('./useActiveLocation', () => ({
-  useActiveLocation: () => ({
-    activeLocationId: state.location.id,
-    activeLocation: state.location,
-    setActiveLocationId: vi.fn(),
-  }),
-  useLocationSwitchBlocker: () => {},
-}))
+vi.mock('./useActiveLocation', async () => {
+  const { useSyncExternalStore } = await import('react')
+  return {
+    useActiveLocation: () => {
+      useSyncExternalStore(
+        (listener) => {
+          state.listeners.add(listener)
+          return () => state.listeners.delete(listener)
+        },
+        () => state.version,
+      )
+      return {
+        activeLocationId: state.location.id,
+        activeLocation: state.locationKnown ? state.location : undefined,
+        setActiveLocationId: vi.fn(),
+      }
+    },
+    useLocationSwitchBlocker: () => {},
+  }
+})
+
+/** The provider moves the active location; the mounted hook renders again. */
+function moveLocation(id: string, name: string, known: boolean) {
+  act(() => {
+    state.location = { id, name, description: undefined }
+    state.locationKnown = known
+    state.version += 1
+    for (const listener of state.listeners) listener()
+  })
+}
 vi.mock('./useActiveLocationRights', () => ({
   useActiveLocationRights: () => ({
     canEditHere: state.canEditHere,
@@ -105,6 +133,7 @@ beforeEach(() => {
   state.isViewerHere = true
   state.notes = new Map()
   state.location = { id: 'home', name: 'My Home', description: undefined }
+  state.locationKnown = true
 })
 
 describe('useNotesPanel with descriptions', () => {
@@ -206,5 +235,50 @@ describe('useNotesPanel with descriptions', () => {
       (h) => h.textContent,
     )
     expect(order).toEqual(['About Costco', 'About Costco at My Home'])
+  })
+})
+
+// Bug #724: on a slow network the notes button can be pressed before the
+// location list has loaded. The provider then moves from the unknown id to
+// the real one, and the panel used to close by itself.
+describe('useNotesPanel while the active location loads', () => {
+  it('user who opens the notes before the location has loaded keeps the panel open', async () => {
+    // Given a cold cloud load: the active id is the sentinel, no row yet
+    state.location = { id: 'local', name: '', description: undefined }
+    state.locationKnown = false
+    renderInRouter(<Page vendor={COSTCO} />)
+
+    // When the person opens the notes
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Notes, empty' }),
+    )
+    expect(screen.getByRole('region', { name: 'Notes' })).toBeInTheDocument()
+
+    // And the location list arrives, so the provider moves to My Home
+    moveLocation('home', 'My Home', true)
+
+    // Then the panel is still open, now for My Home
+    const panel = screen.getByRole('region', { name: 'Notes' })
+    expect(
+      within(panel).getByRole('region', { name: 'About Costco' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Notes, empty' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('user who switches from a loaded location still gets the panel closed', async () => {
+    // Given the panel open at My Home, a location that has loaded
+    renderInRouter(<Page vendor={COSTCO} />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Notes, empty' }),
+    )
+    expect(screen.getByRole('region', { name: 'Notes' })).toBeInTheDocument()
+
+    // When the active location changes to Cabin
+    moveLocation('cabin', 'Cabin', true)
+
+    // Then the panel closes: a panel never follows a real switch
+    expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull()
   })
 })

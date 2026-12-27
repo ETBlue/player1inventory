@@ -103,8 +103,8 @@ describe('suggest_links, against a Prisma client that refuses every other write'
     expect(result.isError, JSON.stringify(result.content)).toBeFalsy()
     expect(result.structuredContent).toEqual({ added: 1, replaced: 0, skipped: [] })
     expect(spy.$writes).toEqual([])
-    // It did write: the upsert, on linkSuggestion.
-    expect(spy.$allowed).toEqual(['linkSuggestion.upsert'])
+    // It did write: one createMany, on linkSuggestion (an upsert until 2026-12-26).
+    expect(spy.$allowed).toEqual(['linkSuggestion.createMany'])
     expect(spy.$n.suggestions.state.rows).toEqual([
       expect.objectContaining({ vendorId: 'px', url: 'https://maps.app.goo.gl/px1', kind: 'map', title: 'Main St.' }),
     ])

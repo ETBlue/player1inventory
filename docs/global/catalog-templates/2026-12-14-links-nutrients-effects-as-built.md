@@ -212,3 +212,26 @@
   review tables. Tests: `lib/effectFilter.test.ts`, `components/pantry/effectFilter.test.tsx`,
   `routes/settings/household/itemsTabEffectFilter.test.tsx`, the story tests, and the E2E in
   `effect-filter.spec.ts` (local, cloud) and `a11y.spec.ts`.
+
+## Fewer round trips in the reference writes (2026-12-26)
+
+Branch `fix/server-fewer-transaction-round-trips`. No schema change; the app UI does not
+change. Production pays 150 to 250 ms per query (Railway and Neon in different regions),
+and an interactive transaction fails with `P2028` past its limit. Background: the MCP
+as-built doc, *Changed by fix PR "fewer transaction round trips"*.
+
+| Write | Before | After |
+|---|---|---|
+| `bulkCreateNutrientData` / `bulkUpsertNutrientData` (also the template path, `useAddFromTemplate`) | a `findFirst` per household version, per own link and per item nutrient, and a `create` per new item nutrient | each table read ONCE before its loop (the loop keeps the map up to date), new item nutrients in ONE `createMany` |
+| `mergeNutrients` | one `updateMany` per moved item link and per moved own effect link | the winners are picked in memory, then ONE `updateMany` per table (`id in`) |
+| `setItemNutrients` | one `create` per row, Prisma's 5 s limit | ONE `createMany`, `LONG_TRANSACTION` (`lib/transactionLimits.ts`) |
+| `acceptLinkSuggestions` | Prisma's 5 s limit | `LONG_TRANSACTION`. The write stays one per vendor: each vendor gets its own list |
+
+- A file with the same new item nutrient twice keeps the old result: the upsert keeps the
+  last row, the create keeps the first and counts the second as skipped.
+- Updates of a stored row stay one query per row: each carries its own data.
+- Known gap: the id checks BEFORE the import transaction (`requireOwnRowOrUnclaimed`, one per
+  row) are still one round trip each. They cannot hit `P2028`, but they make a big file slow.
+- Known gap: `convertTagsToNutrients` still makes about 4 queries per tag (limit 20 s).
+- Tests: the query counts in `import-nutrients`, `merge-nutrients`, `nutrient-own` and
+  `link-suggestions` resolver tests (`test/countQueries.ts`).

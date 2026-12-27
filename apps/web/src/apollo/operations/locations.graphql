@@ -12,6 +12,12 @@ query GetLocations {
     myRole
     dataUpdatedAt
     lastVisitedAt
+    parentId
+    topLocationId
+    warnExpiring
+    warnNotChecked
+    notCheckedDays
+    warnLowStock
   }
 }
 
@@ -28,6 +34,12 @@ query GetHouseholdLocations {
     hasOrganizer
     dataUpdatedAt
     lastVisitedAt
+    parentId
+    topLocationId
+    warnExpiring
+    warnNotChecked
+    notCheckedDays
+    warnLowStock
   }
 }
 
@@ -37,8 +49,10 @@ query GetHouseholdLocations {
 # GetLocations. A field the query selects but the result lacks makes the
 # cached query incomplete, so Apollo reads it as missing. Checked by
 # `src/apollo/locationSelections.test.ts`.
-mutation CreateLocation($name: String!) {
-  createLocation(name: $name) {
+# `parentId` (sub-locations, server PR S1): the new location goes inside it.
+# Left out: a top location.
+mutation CreateLocation($name: String!, $parentId: ID) {
+  createLocation(name: $name, parentId: $parentId) {
     id
     name
     description
@@ -49,6 +63,12 @@ mutation CreateLocation($name: String!) {
     hasOrganizer
     dataUpdatedAt
     lastVisitedAt
+    parentId
+    topLocationId
+    warnExpiring
+    warnNotChecked
+    notCheckedDays
+    warnLowStock
   }
 }
 
@@ -64,11 +84,58 @@ mutation UpdateLocation($id: ID!, $input: UpdateLocationInput!) {
     hasOrganizer
     dataUpdatedAt
     lastVisitedAt
+    parentId
+    topLocationId
+    warnExpiring
+    warnNotChecked
+    notCheckedDays
+    warnLowStock
   }
 }
 
-mutation DeleteLocation($id: ID!) {
-  deleteLocation(id: $id)
+# `withSubLocations` (sub-locations, server PR S1): true deletes the
+# sub-locations too; left out or false moves them up one level.
+mutation DeleteLocation($id: ID!, $withSubLocations: Boolean) {
+  deleteLocation(id: $id, withSubLocations: $withSubLocations)
+}
+
+# Moves a location, with everything inside it, inside `parentId`, or to the
+# top level with null (sub-locations design 2.4). `expectedGain` and
+# `expectedLoss` are the people the confirm showed; the server refuses with
+# `LOCATION_MOVE_CHANGED` when they changed. `members` is used only for a
+# promotion. Selects every field of the two location queries, like the
+# mutations above.
+mutation MoveLocation(
+  $id: ID!
+  $parentId: ID
+  $expectedGain: [ID!]!
+  $expectedLoss: [ID!]!
+  $members: [LocationMemberInput!]
+) {
+  moveLocation(
+    id: $id
+    parentId: $parentId
+    expectedGain: $expectedGain
+    expectedLoss: $expectedLoss
+    members: $members
+  ) {
+    id
+    name
+    description
+    order
+    createdAt
+    updatedAt
+    myRole
+    hasOrganizer
+    dataUpdatedAt
+    lastVisitedAt
+    parentId
+    topLocationId
+    warnExpiring
+    warnNotChecked
+    notCheckedDays
+    warnLowStock
+  }
 }
 
 mutation ReorderLocations($orderedIds: [ID!]!) {
@@ -83,6 +150,12 @@ mutation ReorderLocations($orderedIds: [ID!]!) {
     hasOrganizer
     dataUpdatedAt
     lastVisitedAt
+    parentId
+    topLocationId
+    warnExpiring
+    warnNotChecked
+    notCheckedDays
+    warnLowStock
   }
 }
 

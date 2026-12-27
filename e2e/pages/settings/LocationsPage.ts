@@ -151,6 +151,74 @@ export class LocationsPage {
     })
   }
 
+  /**
+   * Deletes the location `name` from its Info tab (owner review round 4 of
+   * #729: the list rows have no Delete). From the Locations list: the link
+   * "Open {name}" (`settings.locations.open`, `LocationList.tsx`), then the
+   * button "Delete {name}" (`settings.locations.deleteLabel`,
+   * `routes/settings/household/locations/$id/index.tsx`), then the confirm's
+   * "Delete" (`common.delete`, `DeleteButton`).
+   */
+  async deleteFromPage(name: string) {
+    await this.main()
+      .getByRole('link', { name: `Open ${name}` })
+      .click()
+    await this.main()
+      .getByRole('button', { name: `Delete ${name}`, exact: true })
+      .click()
+    await this.page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: /^delete$/i })
+      .click()
+  }
+
+  /**
+   * Adds a location from Settings › Locations: the button "Add location"
+   * (`settings.locations.addLabel`, `routes/settings/household/locations/
+   * index.tsx`), the name in the dialog's text box (`AddNameDialog`), the
+   * dialog's "Parent location" (`ParentLocationField`) when `parent` is
+   * given, then "Add" (`common.add`). Call it on Settings › Locations.
+   */
+  async addLocation(name: string, parent?: string) {
+    await this.main().getByRole('button', { name: 'Add location' }).click()
+    const dialog = this.page.getByRole('dialog')
+    await dialog.getByRole('textbox').fill(name)
+    if (parent) {
+      await dialog.getByRole('combobox', { name: 'Parent location' }).click()
+      await this.page
+        .getByRole('option', { name: new RegExp(`^${parent}`) })
+        .click()
+    }
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+
+  /**
+   * The "Parent location" field of a location's Info tab (owner review of
+   * #732): a Select, label `settings.locations.parent.label`
+   * (`ParentLocationField.tsx`).
+   */
+  parentField(): Locator {
+    return this.main().getByRole('combobox', { name: 'Parent location' })
+  }
+
+  /**
+   * Picks a parent in the "Parent location" field (options: the location
+   * names, and "None (top location)", `settings.locations.parent.none`),
+   * then presses the top bar "Save" (`TopBarSaveButton`). In cloud, a move
+   * that changes who has access opens the move confirm; the caller handles
+   * it.
+   */
+  async pickParentAndSave(name: string | RegExp) {
+    await this.parentField().click()
+    await this.page
+      .getByRole('option', {
+        name: typeof name === 'string' ? new RegExp(`^${name}`) : name,
+      })
+      .click()
+    await this.page.getByRole('button', { name: 'Save', exact: true }).click()
+  }
+
   /** Makes `name` the active location through the sidebar switcher. */
   async pickInSwitcher(name: string) {
     await this.switcher().click()

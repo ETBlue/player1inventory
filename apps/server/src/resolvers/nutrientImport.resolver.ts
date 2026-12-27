@@ -172,12 +172,18 @@ async function importNutrientData(ctx: Context, input: NutrientDataInput, strate
   try {
     await prisma.$transaction(
       async (tx) => {
+        // Production pays one slow round trip per query
+        // (`lib/transactionLimits.ts`): each table is read ONCE before its
+        // loop, and the loop keeps the map up to date as it writes.
         // ── Household versions: one per kind and key ──
+        const overrideOf = new Map<string, string>()
+        if (overrides.length > 0) {
+          const stored = await tx.referenceOverride.findMany({ where: { householdId }, select: { id: true, kind: true, key: true } })
+          for (const row of stored) overrideOf.set(`${row.kind}:${row.key}`, row.id)
+        }
         for (const row of overrides) {
-          const stored = await tx.referenceOverride.findFirst({
-            where: { householdId, kind: row.kind, key: row.key },
-            select: { id: true },
-          })
+          const storedId = overrideOf.get(`${row.kind}:${row.key}`)
+          const stored = storedId === undefined ? null : { id: storedId }
           const data = { data: json(row.write.data), hidden: row.write.hidden, baseRev: row.baseRev, updatedById: userId }
           if (stored) {
             if (strategy === 'skip') {
@@ -191,6 +197,7 @@ async function importNutrientData(ctx: Context, input: NutrientDataInput, strate
             continue
           } else {
             await tx.referenceOverride.create({ data: { id: row.id, householdId, kind: row.kind, key: row.key, ...data } })
+            overrideOf.set(`${row.kind}:${row.key}`, row.id)
           }
           result.referenceOverrides += 1
         }
@@ -266,6 +273,15 @@ async function importNutrientData(ctx: Context, input: NutrientDataInput, strate
           householdId,
           links.flatMap((row) => (row.effect.origin === 'own' ? [row.effect.id] : [])),
         )
+        const endsKey = (ends: LinkEnds) => `${ends.nutrientKey}|${ends.nutrientId}|${ends.effectKey}|${ends.effectId}`
+        const linkOf = new Map<string, string>()
+        if (links.length > 0) {
+          const stored = await tx.nutrientEffect.findMany({
+            where: { householdId },
+            select: { id: true, nutrientKey: true, nutrientId: true, effectKey: true, effectId: true },
+          })
+          for (const row of stored) linkOf.set(endsKey(row), row.id)
+        }
         for (const row of links) {
           const n = endOf(row.nutrient, 'nutrient', nutrientOwn)
           const e = endOf(row.effect, 'effect', effectOwn)
@@ -288,7 +304,8 @@ async function importNutrientData(ctx: Context, input: NutrientDataInput, strate
             continue
           }
           const ends: LinkEnds = { nutrientKey: n.key, nutrientId: n.id, effectKey: e.key, effectId: e.id }
-          const stored = await tx.nutrientEffect.findFirst({ where: { householdId, ...ends }, select: { id: true } })
+          const storedId = linkOf.get(endsKey(ends))
+          const stored = storedId === undefined ? null : { id: storedId }
           if (stored || isOwn('nutrientEffect', row.id)) {
             if (strategy === 'skip') {
               result.skipped += 1
@@ -301,6 +318,9 @@ async function importNutrientData(ctx: Context, input: NutrientDataInput, strate
           } else {
             await tx.nutrientEffect.create({ data: { id: row.id, householdId, ...ends, ...row.data } })
           }
+          // An own row of the file moved to these ends: its old ends are free.
+          if (!stored) for (const [k, id] of linkOf) if (id === row.id) linkOf.delete(k)
+          linkOf.set(endsKey(ends), stored?.id ?? row.id)
           result.nutrientEffects += 1
         }
 
@@ -317,6 +337,21 @@ async function importNutrientData(ctx: Context, input: NutrientDataInput, strate
           householdId,
           itemRows.flatMap((row) => (row.ref.origin === 'own' ? [row.ref.id] : [])),
         )
+        // The stored rows of every item in the file, read once. A new row
+        // waits in `creates` and goes in ONE `createMany` after the loop; a
+        // second row of the file for the same item and nutrient replaces it
+        // there (or is skipped), as it would have updated the row it found.
+        const itemNutrientKey = (itemId: string, ends: { nutrientKey: string | null; nutrientId: string | null }) =>
+          `${itemId}|${ends.nutrientKey}|${ends.nutrientId}`
+        const itemNutrientOf = new Map<string, string>()
+        if (items.size > 0) {
+          const stored = await tx.itemNutrient.findMany({
+            where: { itemId: { in: [...items] } },
+            select: { id: true, itemId: true, nutrientKey: true, nutrientId: true },
+          })
+          for (const row of stored) itemNutrientOf.set(itemNutrientKey(row.itemId, row), row.id)
+        }
+        const creates = new Map<string, Prisma.ItemNutrientCreateManyInput>()
         for (const row of itemRows) {
           const n = endOf(row.ref, 'nutrient', itemNutrientOwn)
           if (n === 'unknownKey') {
@@ -328,18 +363,21 @@ async function importNutrientData(ctx: Context, input: NutrientDataInput, strate
             continue
           }
           const ends = { nutrientKey: n.key, nutrientId: n.id }
-          const stored = await tx.itemNutrient.findFirst({ where: { itemId: row.itemId, ...ends }, select: { id: true } })
-          if (stored) {
+          const key = itemNutrientKey(row.itemId, ends)
+          const storedId = itemNutrientOf.get(key)
+          if (storedId !== undefined || creates.has(key)) {
             if (strategy === 'skip') {
               result.skipped += 1
               continue
             }
-            await tx.itemNutrient.updateMany({ where: { id: stored.id }, data: row.data })
+            if (storedId !== undefined) await tx.itemNutrient.updateMany({ where: { id: storedId }, data: row.data })
+            else creates.set(key, { itemId: row.itemId, ...ends, ...row.data })
           } else {
-            await tx.itemNutrient.create({ data: { itemId: row.itemId, ...ends, ...row.data } })
+            creates.set(key, { itemId: row.itemId, ...ends, ...row.data })
           }
           result.itemNutrients += 1
         }
+        if (creates.size > 0) await tx.itemNutrient.createMany({ data: [...creates.values()] })
       },
       { timeout: IMPORT_TIMEOUT_MS },
     )

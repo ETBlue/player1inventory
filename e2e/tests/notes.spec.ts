@@ -822,17 +822,27 @@ test('user is told the notes go too when the only note is at a location they nev
   await expect(vendorConfirm).toContainText(DELETED_TOO)
   await vendorConfirm.getByRole('button', { name: 'Cancel' }).click()
 
-  // And the same for the Cabin location, but not for My Home (no note there)
-  await page.goto('/settings/household/locations')
+  // And the same for the Cabin location, but not for My Home (no note there).
+  // Delete is on the location's Info tab (owner review round 4 of #729).
+  // The settings location page reads no notes, so opening Cabin's page does
+  // not load its notes on this device.
+  await page.goto(`/settings/household/locations/${ids.HOME}`)
   const homeCount = operationResponse(page, 'NotesDeletedWith', 15_000)
-  await page.getByRole('button', { name: 'Delete My Home' }).click()
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Delete My Home' })
+    .click()
   const homeConfirm = page.getByRole('alertdialog')
   await expect(homeConfirm).toContainText('My Home will be removed.')
   await homeCount
   await expect(homeConfirm).not.toContainText(DELETED_TOO)
   await homeConfirm.getByRole('button', { name: 'Cancel' }).click()
 
-  await page.getByRole('button', { name: 'Delete Cabin' }).click()
+  await page.goto(`/settings/household/locations/${ids.CABIN}`)
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Delete Cabin' })
+    .click()
   await expect(page.getByRole('alertdialog')).toContainText(DELETED_TOO)
 })
 
@@ -852,15 +862,19 @@ test('user sees the vendor description and links in the cart page notes, and a l
 
   // Then the notes come first, then one separator, then the descriptions
   // (owner order, 2026-12-12). A participant sees both note cards (Add a
-  // note) even with no note yet.
+  // note) even with no note yet. Wait for the whole order, not one read
+  // (bug #724): the vendor's block can show before the location and the
+  // roles have loaded, and the note cards and My Home come after them.
   await expect(notes.about(panel, 'Costco')).toBeVisible()
-  expect(await notes.order(panel)).toEqual([
-    'Note for My Home',
-    'Note for Costco at My Home',
-    '---',
-    'About My Home',
-    'About Costco',
-  ])
+  await expect
+    .poll(() => notes.order(panel))
+    .toEqual([
+      'Note for My Home',
+      'Note for Costco at My Home',
+      '---',
+      'About My Home',
+      'About Costco',
+    ])
   // And My Home's description
   await expect(notes.about(panel, 'My Home')).toContainText(HOME_DESCRIPTION)
   // And Costco's description and its links
@@ -938,7 +952,9 @@ test('location viewer with no note sees the vendor description in the notes', as
     await expect(card).toContainText(COSTCO_DESCRIPTION)
     // No note shows, so there is no note card and no separator: only the
     // two descriptions
-    expect(await notes.order(panel)).toEqual(['About My Home', 'About Costco'])
+    await expect
+      .poll(() => notes.order(panel))
+      .toEqual(['About My Home', 'About Costco'])
     await expect(card.getByRole('link').first()).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Add a note' })).toHaveCount(
       0,

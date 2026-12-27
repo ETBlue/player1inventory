@@ -36,6 +36,21 @@ location" do not say which one. Write the location's name instead.
   (`settings.locations.people.noAccessUnnamed`).
 - A "here" that does not mean a location (for example "click here") is not covered by
   this rule. The app has none today.
+- **The path of a sub-location.** A location can sit inside another one (a go bag in
+  House). In a sentence, write the location's own name ("Power"), as stored. Write the
+  **path**, the names from the top down joined with " › ", only where the tree is not
+  visible or the same name may show twice:
+
+  | Place | Shows |
+  |---|---|
+  | a sentence ("Note for Costco at Power") | the own name: Power |
+  | the location switcher, Settings › Locations | the own name, indented in the tree |
+  | a search result in a switcher | the own name, with the path of its parents under it: House › Go bag |
+  | the item Stock tab's location pager | the path: House › Go bag › Power |
+
+  The separator is " › " in every language (`LOCATION_PATH_SEPARATOR`,
+  `packages/types/src/locationTree.ts`). TW calls a location 據點 and a sub-location
+  子據點.
 - **A test guards it.** `apps/web/src/i18n/locales/locales.test.ts` fails on an English
   text with the word "here" or "this location", and on a Traditional Chinese text with
   這裡, 此處, 這邊, 這個地點, 此據點 or 這個據點. An exception needs its own entry there,

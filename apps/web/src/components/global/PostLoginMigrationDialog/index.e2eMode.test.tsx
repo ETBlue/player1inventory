@@ -48,6 +48,7 @@ vi.mock('@/hooks/useHousehold', () => ({
       name: 'Our Home',
       role: 'owner',
       hasOwner: true,
+      maxLocationDepth: 4,
       pendingTransfer: null,
     },
     isLoading: false,

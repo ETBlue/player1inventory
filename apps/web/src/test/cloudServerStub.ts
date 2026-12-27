@@ -199,6 +199,7 @@ export function seedCloudHousehold(locations: readonly object[]) {
       name: 'Home',
       role: 'owner',
       hasOwner: true,
+      maxLocationDepth: 4,
       pendingTransfer: null,
     },
   }

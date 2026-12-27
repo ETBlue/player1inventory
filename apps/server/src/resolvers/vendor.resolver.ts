@@ -163,27 +163,39 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
           ? (await prisma.vendor.findFirst({ where: { id, householdId }, select: { names: true } }))?.names
           : undefined
       const linksWrite = linksForWrite({ links }, { entity: 'vendor' })
+      const categoriesWrite = vendorCategoriesForWrite({ categories })
       const data: Record<string, unknown> = {
         ...namesForWrite({ names, name, stored }),
         ...descriptionForWrite({ description }),
         ...linksWrite,
-        ...vendorCategoriesForWrite({ categories }),
+        ...categoriesWrite,
       }
       // The address keys of the links this write stores (vendor links plan PR
       // V1b, task V1b.4; design 4.2, the last rule). A person who adds a
       // suggested address by hand finishes that suggestion: its PENDING row
       // is deleted in the same transaction. A rejected row stays.
       const keys = (linksWrite.links ?? []).map((link: Link) => linkUrlKey(link.url))
+      // The same for categories (vendor categories plan PR VC1b, task VC1b.3;
+      // design 7): a category the save stores finishes its PENDING agent
+      // suggestion. A rejected row stays.
+      const savedCategories = categoriesWrite.categories ?? []
       let saved: unknown
       try {
         saved =
-          keys.length === 0
+          keys.length === 0 && savedCategories.length === 0
             ? await prisma.vendor.update({ where: { id }, data })
             : await prisma.$transaction(async (tx) => {
                 const row = await tx.vendor.update({ where: { id }, data })
-                await tx.linkSuggestion.deleteMany({
-                  where: { householdId, vendorId: id, state: 'pending', urlKey: { in: keys } },
-                })
+                if (keys.length > 0) {
+                  await tx.linkSuggestion.deleteMany({
+                    where: { householdId, vendorId: id, state: 'pending', urlKey: { in: keys } },
+                  })
+                }
+                if (savedCategories.length > 0) {
+                  await tx.vendorCategorySuggestion.deleteMany({
+                    where: { householdId, vendorId: id, state: 'pending', category: { in: savedCategories } },
+                  })
+                }
                 return row
               })
       } catch {

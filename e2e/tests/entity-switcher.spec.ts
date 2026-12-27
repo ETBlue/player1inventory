@@ -15,6 +15,7 @@ import { seedCloudFixture } from '../helpers/cloudSeed'
 import { cleanupCloudData } from '../helpers/cloudTeardown'
 import type { Fixture } from '../helpers/fixture'
 import { seedLocalFixture } from '../helpers/localSeed'
+import { SEVERAL_ROUND_TRIPS_MS } from '../helpers/timeouts'
 
 // The entity name in the top bar is a switcher (design
 // docs/global/navigation/2026-12-05-entity-switcher-design.md, plan task E.8).
@@ -549,20 +550,24 @@ test.describe('household settings pages on a phone', () => {
     // When the user opens the title: the household sidebar's pages, in its
     // order. Members, Suggested links and Activity are cloud only
     await switcher(page, 'Tags').click()
+    // Activity shows only after `canReadActivity` loads
+    // (householdSettingsPages.ts), so poll: one read can be too early
     const cloud = baseURL === CLOUD_WEB_URL
-    expect(await optionNames(page)).toEqual([
-      'General',
-      ...(cloud ? ['Members'] : []),
-      'Locations',
-      'Shelves',
-      'Vendors',
-      'Recipes',
-      'Tags',
-      'Nutrients',
-      'Effects',
-      'Missing names',
-      ...(cloud ? ['Suggested links', 'Activity'] : []),
-    ])
+    await expect
+      .poll(() => optionNames(page), { timeout: SEVERAL_ROUND_TRIPS_MS })
+      .toEqual([
+        'General',
+        ...(cloud ? ['Members'] : []),
+        'Locations',
+        'Shelves',
+        'Vendors',
+        'Recipes',
+        'Tags',
+        'Nutrients',
+        'Effects',
+        'Missing names',
+        ...(cloud ? ['Suggested links', 'Activity'] : []),
+      ])
 
     // And picks Vendors
     await switcherList(page).getByRole('option', { name: 'Vendors' }).click()

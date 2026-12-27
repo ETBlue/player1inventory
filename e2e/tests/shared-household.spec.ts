@@ -393,7 +393,8 @@ test.describe('two people in one household', () => {
     ).toHaveCount(0)
     await owner.page.keyboard.press('Escape')
 
-    // And the settings list shows Shed as No access, with Delete
+    // And the settings list shows Shed as No access, and its page has Delete
+    // (owner review round 4 of #729: Delete moved to the location page)
     await owner.page.goto('/settings/household/locations')
     const shedRow = owner.page
       .getByRole('main')
@@ -401,8 +402,9 @@ test.describe('two people in one household', () => {
       .filter({ hasText: 'Shed' })
     await expect(shedRow).toBeVisible()
     await expect(shedRow).toContainText('No access')
+    await shedRow.getByRole('link', { name: 'Open Shed' }).click()
     await expect(
-      shedRow.getByRole('button', { name: 'Delete Shed' }),
+      owner.page.getByRole('main').getByRole('button', { name: 'Delete Shed' }),
     ).toBeVisible()
   })
 })

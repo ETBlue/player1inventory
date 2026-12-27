@@ -4,11 +4,12 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, ensureDefaultLocationRow } from '@/db'
 import {
+  addItemToLocation,
   createItem,
   createLocation,
   createRecipe,
@@ -38,6 +39,7 @@ function renderCooking() {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
+  return { queryClient }
 }
 
 describe('Cooking notes', APP_TEST_TIMEOUT, () => {
@@ -220,5 +222,55 @@ describe('Cooking notes', APP_TEST_TIMEOUT, () => {
     // Then Curry's description shows, not Soup's
     expect(within(panel).getByText('Mild blocks only.')).toBeInTheDocument()
     expect(within(panel).queryByText('Soup needs salt.')).toBeNull()
+  })
+
+  // Bug #724: on a slow network the items arrive after the recipes, so a
+  // recipe first shows below "Not stocked" and then moves up. The card was
+  // mounted again on that move, and its open notes panel closed by itself.
+  it('user keeps the recipe notes open when the recipe moves up to the stocked recipes', async () => {
+    // Given Curry, whose only item is stocked at Cabin but not at My Home
+    const cabin = await createLocation('Cabin')
+    const rice = await createItem(
+      {
+        name: 'Rice',
+        tagIds: [],
+        targetUnit: 'package',
+        targetQuantity: 2,
+        refillThreshold: 1,
+        packedQuantity: 1,
+        unpackedQuantity: 0,
+        consumeAmount: 1,
+      },
+      cabin.id,
+    )
+    await createRecipe({
+      name: 'Curry',
+      items: [{ itemId: rice.id, defaultAmount: 1 }],
+    })
+    const { queryClient } = renderCooking()
+    const user = userEvent.setup()
+    // Curry is below the "Not stocked" divider
+    expect(
+      await screen.findByText(/not stocked at my home/i, {}, APP_LOAD_WAIT),
+    ).toBeInTheDocument()
+
+    // When the person opens Curry's notes
+    await user.click(
+      await screen.findByRole('button', { name: /^Notes for Curry/ }),
+    )
+    expect(
+      screen.getByRole('region', { name: 'Notes for Curry' }),
+    ).toBeInTheDocument()
+
+    // And Rice turns out to be stocked at My Home, so Curry moves up
+    await addItemToLocation(rice.id, HOME, cabin.id)
+    await act(() => queryClient.invalidateQueries())
+    await screen.findByText(/1 \/ 1 at My Home/i, {}, APP_LOAD_WAIT)
+    expect(screen.queryByText(/not stocked at my home/i)).toBeNull()
+
+    // Then Curry's notes panel is still open
+    expect(
+      screen.getByRole('region', { name: 'Notes for Curry' }),
+    ).toBeInTheDocument()
   })
 })

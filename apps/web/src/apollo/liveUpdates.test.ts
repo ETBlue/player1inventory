@@ -607,6 +607,7 @@ describe('a GetHousehold that failed with NO_HOUSEHOLD (households H5b, task G.8
                     name: 'New home',
                     role: 'owner',
                     hasOwner: true,
+                    maxLocationDepth: 4,
                     pendingTransfer: null,
                   },
                 },

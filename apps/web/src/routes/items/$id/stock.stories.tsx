@@ -402,6 +402,7 @@ function CloudStockHarness() {
             name: 'The Lin home',
             role: 'owner',
             hasOwner: true,
+            maxLocationDepth: 4,
             pendingTransfer: null,
           },
         },

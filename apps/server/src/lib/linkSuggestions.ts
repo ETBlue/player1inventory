@@ -16,6 +16,7 @@ import { type McpCaller, mcpContext } from './mcp/context.js'
 import { ToolError } from './mcp/shared.js'
 import { prisma as globalPrisma } from './prisma.js'
 import { publishHouseholdChange } from './publishChange.js'
+import { LONG_TRANSACTION } from './transactionLimits.js'
 
 // Link suggestions (vendor links design 2026-12-17, section 4; plan PR V1b).
 // The writers:
@@ -125,9 +126,11 @@ export interface CreateLinkSuggestionsDeps {
  *    transaction (it reads with the global client): another household's id
  *    refuses the WHOLE call (`FORBIDDEN`); a missing id is skipped.
  * 2. In one transaction: `requireHouseholdRole(…, 'member', tx)`; the skip
- *    rules per entry; the pending cap; one upsert per entry by
- *    `vendorId_urlKey`. A waiting row is replaced (its kind and title); a
- *    rejected row is never changed (`REJECTED_BEFORE`).
+ *    rules per entry; the pending cap; then the writes. A waiting row is
+ *    replaced (its kind and title) by id while it is still pending; a
+ *    rejected row is never changed (`REJECTED_BEFORE`). Every new row goes
+ *    in ONE `createMany`, so the query count does not grow with the entries
+ *    (except one per replaced row). Limits: `LONG_TRANSACTION`.
  * 3. After the commit: one household-level `CATALOG` event, if anything was
  *    written. `suggest_links` is not a `Mutation` field, so the live-publish
  *    guard cannot see it; `linkSuggestions.test.ts` checks the event.
@@ -164,7 +167,14 @@ export async function createLinkSuggestions(
     for (const [id, list] of links) used.set(id, list.length)
     for (const row of stored) if (row.state === 'pending') used.set(row.vendorId, (used.get(row.vendorId) ?? 0) + 1)
 
-    const writes: { entry: LinkSuggestionEntry; url: string; urlKey: string; title: string | null; existing: boolean }[] = []
+    const writes: {
+      index: number
+      entry: LinkSuggestionEntry
+      url: string
+      urlKey: string
+      title: string | null
+      existing: LinkSuggestionRow | undefined
+    }[] = []
     const seen = new Set<string>()
     entries.forEach((entry, index) => {
       const skip = (reason: LinkSkipReason) => answer.skipped.push({ index, reason })
@@ -188,24 +198,34 @@ export async function createLinkSuggestions(
         used.set(entry.vendorId, count + 1)
       }
       seen.add(key)
-      writes.push({ entry, url, urlKey, title, existing: row !== undefined })
+      writes.push({ index, entry, url, urlKey, title, existing: row })
     })
 
     const pending = await tx.linkSuggestion.count({ where: { householdId, state: 'pending' } })
     const newPending = writes.filter((w) => !w.existing).length
     if (pending + newPending > MAX_PENDING_LINK_SUGGESTIONS) throw new ToolError(TOO_MANY_PENDING_LINKS)
 
-    for (const { entry, url, urlKey, title, existing } of writes) {
-      await tx.linkSuggestion.upsert({
-        where: { vendorId_urlKey: { vendorId: entry.vendorId, urlKey } },
-        create: { householdId, vendorId: entry.vendorId, url, urlKey, kind: entry.kind, title, suggestedById: userId },
-        update: { url, kind: entry.kind, title, suggestedById: userId },
-        select: { id: true },
+    // A waiting row is updated by id, only while it is still pending: a
+    // row a manager rejected meanwhile is skipped and never changed. Every
+    // new row goes in ONE statement; the unique key (vendorId, urlKey) still
+    // refuses a row that another call added meanwhile (P2002).
+    const creates: Prisma.LinkSuggestionCreateManyInput[] = []
+    for (const { index, entry, url, urlKey, title, existing } of writes) {
+      if (!existing) {
+        creates.push({ householdId, vendorId: entry.vendorId, url, urlKey, kind: entry.kind, title, suggestedById: userId })
+        continue
+      }
+      const { count } = await tx.linkSuggestion.updateMany({
+        where: { id: existing.id, state: 'pending' },
+        data: { url, kind: entry.kind, title, suggestedById: userId },
       })
-      if (existing) answer.replaced += 1
-      else answer.added += 1
+      if (count === 1) answer.replaced += 1
+      else answer.skipped.push({ index, reason: 'REJECTED_BEFORE' })
     }
-  })
+    if (creates.length > 0) await tx.linkSuggestion.createMany({ data: creates })
+    answer.added += creates.length
+    answer.skipped.sort((a, b) => a.index - b.index)
+  }, LONG_TRANSACTION)
 
   if (answer.added + answer.replaced > 0) {
     await (deps.publish ?? ((c, h) => publishHouseholdChange(c, ['CATALOG'], h)))(ctx, householdId)

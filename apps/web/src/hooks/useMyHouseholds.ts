@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { switchToHousehold } from '@/apollo/householdGuard'
 import {
   type MyHouseholdsQuery,
   useCreateHouseholdMutation,
+  useGetHouseholdQuery,
   useMyHouseholdsQuery,
   useSetActiveHouseholdMutation,
 } from '@/generated/graphql'
@@ -62,6 +63,31 @@ export function useMyHouseholds(): {
     skip,
     fetchPolicy: 'cache-and-network',
   })
+  // A brand-new account (bug doc
+  // `docs/global/bugs/2026-12-26-bug-new-account-household-list.md`): the
+  // server makes the first household inside `GetHousehold`
+  // (`requireHousehold` → `ensureHousehold`), and `myHouseholds` never makes
+  // one, on purpose. Both go out at page load, so `myHouseholds` can answer
+  // before the household exists, with `[]`. Nothing else reads it again.
+  //
+  // So: watch the `GetHousehold` answer in the cache (`cache-only`: this
+  // sends no request; `HouseholdChangeGuard` in `__root.tsx` sends it). When
+  // it names a household the list does not hold, read the list again. Once
+  // per household id, so a list that still lacks it cannot loop.
+  const shown = useGetHouseholdQuery({ skip, fetchPolicy: 'cache-only' })
+  const shownId = shown.data?.household?.id
+  const list = cloud.data?.myHouseholds
+  const refetchedFor = useRef<string | null>(null)
+  const { refetch } = cloud
+  useEffect(() => {
+    if (!shownId || !list || refetchedFor.current === shownId) return
+    if (list.some((h) => h.id === shownId)) return
+    refetchedFor.current = shownId
+    refetch().catch(() => {
+      // Offline or a server error: the list keeps its last answer, as for
+      // any other failed read.
+    })
+  }, [shownId, list, refetch])
   if (skip) return { data: undefined, isLoading: false, isError: false }
   return {
     data: cloud.data?.myHouseholds,

@@ -34,6 +34,7 @@ import {
   linksForLocalWrite,
   withLinksUpdate,
 } from '@/lib/linkWrites'
+import { readLocalLocationDepth } from '@/lib/locationDepth'
 import { getPackedTotal } from '@/lib/quantityUtils'
 import { NotConsumableError } from '@/lib/recipeConsumables'
 import type {
@@ -46,6 +47,7 @@ import type {
   LocalizedNames,
   Location,
   LocationNote,
+  LocationTreeProblem,
   NoteTarget,
   PantryItem,
   Recipe,
@@ -58,6 +60,8 @@ import type {
   Vendor,
 } from '@/types'
 import {
+  canAddInside,
+  canMoveTo,
   cartIdFor,
   cleanText,
   DEFAULT_LOCATION_ID,
@@ -71,6 +75,7 @@ import {
   sameTrackingUnit,
   setItemsProblem,
   stockCountChange,
+  subtreeIds,
   TagColor,
 } from '@/types'
 import { db } from './index'
@@ -2486,22 +2491,115 @@ export async function getLocations(): Promise<Location[]> {
   return db.locations.orderBy('order').toArray()
 }
 
-export async function createLocation(name: string): Promise<Location> {
-  const now = new Date()
-  // Append after the current highest order.
-  const all = await db.locations.toArray()
-  const maxOrder = all.reduce((max, l) => Math.max(max, l.order), -1)
-  const location: Location = {
-    id: crypto.randomUUID(),
-    name: name.trim(),
-    order: maxOrder + 1,
-    // Only the seeded default carries the flag (ensureDefaultLocation).
-    isDefault: false,
-    createdAt: now,
-    updatedAt: now,
+/**
+ * Why a local tree write was refused (sub-locations design 2.3 and 2.4). The
+ * same reasons as the server's `BAD_USER_INPUT` refusals, plus two that only
+ * local mode can meet:
+ *
+ * | reason | when |
+ * |---|---|
+ * | `LOCATION_CYCLE` | the new parent is the location itself or a row inside it |
+ * | `LOCATION_TREE_TOO_DEEP` | the tree would be deeper than the depth setting |
+ * | `DEFAULT_LOCATION_STAYS_TOP` | "My Home" (`isDefault`) would go inside another location (N11) |
+ * | `LOCATION_NOT_FOUND` | the location or the parent is not stored |
+ */
+export type LocalLocationTreeReason =
+  | LocationTreeProblem
+  | 'DEFAULT_LOCATION_STAYS_TOP'
+  | 'LOCATION_NOT_FOUND'
+
+export class LocationTreeError extends Error {
+  readonly reason: LocalLocationTreeReason
+  constructor(reason: LocalLocationTreeReason) {
+    super(`The location tree write was refused: ${reason}`)
+    this.name = 'LocationTreeError'
+    this.reason = reason
   }
-  await db.locations.add(location)
-  return location
+}
+
+/**
+ * The `parentId` part of a Dexie `update`. A top location has no key: Dexie
+ * deletes a key whose value is `undefined`, and `exactOptionalPropertyTypes`
+ * needs the cast to say so.
+ */
+function parentIdPatch(parentId: string | null): Pick<Location, 'parentId'> {
+  return { parentId: (parentId ?? undefined) as string }
+}
+
+/**
+ * Creates a location, at the top level or inside `parentId` (sub-locations
+ * plan task W1a.3). One `rw` transaction reads the tree and writes the row,
+ * so the depth check sees the tree the write lands in. A top location has no
+ * `parentId` key at all.
+ */
+export async function createLocation(
+  name: string,
+  { parentId }: { parentId?: string | null } = {},
+): Promise<Location> {
+  return db.transaction('rw', db.locations, async () => {
+    const now = new Date()
+    const all = await db.locations.toArray()
+    if (parentId) {
+      if (!all.some((l) => l.id === parentId)) {
+        throw new LocationTreeError('LOCATION_NOT_FOUND')
+      }
+      const answer = canAddInside(all, parentId, readLocalLocationDepth())
+      if (answer !== 'ok') throw new LocationTreeError(answer)
+    }
+    // Append after the current highest order.
+    const maxOrder = all.reduce((max, l) => Math.max(max, l.order), -1)
+    const location: Location = {
+      id: crypto.randomUUID(),
+      name: name.trim(),
+      order: maxOrder + 1,
+      // Only the seeded default carries the flag (ensureDefaultLocation).
+      isDefault: false,
+      ...(parentId ? { parentId } : {}),
+      createdAt: now,
+      updatedAt: now,
+    }
+    await db.locations.add(location)
+    return location
+  })
+}
+
+/**
+ * Moves a location, with everything inside it, inside `parentId`, or to the
+ * top level with `null` (sub-locations design 2.4). Local mode has no roles,
+ * so nobody gains or loses access and there is no confirm. The rules are
+ * `canMoveTo` (`@p1i/types`), the same function the server calls. "My Home"
+ * may hold sub-locations but stays a top location (N11). The moved row goes
+ * after every other row, so it is the last child of its new parent.
+ */
+export async function moveLocation(
+  id: string,
+  parentId: string | null,
+): Promise<Location> {
+  return db.transaction('rw', db.locations, async () => {
+    const all = await db.locations.toArray()
+    const row = all.find((l) => l.id === id)
+    if (!row) throw new LocationTreeError('LOCATION_NOT_FOUND')
+    if (parentId !== null) {
+      if (row.isDefault) {
+        throw new LocationTreeError('DEFAULT_LOCATION_STAYS_TOP')
+      }
+      if (parentId !== id && !all.some((l) => l.id === parentId)) {
+        throw new LocationTreeError('LOCATION_NOT_FOUND')
+      }
+    }
+    const answer = canMoveTo(all, id, parentId, readLocalLocationDepth())
+    if (answer !== 'ok') throw new LocationTreeError(answer)
+    const maxOrder = all.reduce((max, l) => Math.max(max, l.order), -1)
+    // Dexie deletes a key set to `undefined`: a top location has no key.
+    await db.locations.update(id, {
+      ...parentIdPatch(parentId),
+      order: maxOrder + 1,
+      updatedAt: new Date(),
+    })
+    const updated = await db.locations.get(id)
+    if (!updated) throw new LocationTreeError('LOCATION_NOT_FOUND')
+    return updated
+  })
 }
 
 export async function updateLocation(
@@ -2517,15 +2615,30 @@ export async function updateLocation(
     updatedAt: new Date(),
   } as Partial<Location>
   if (typeof patch.name === 'string') patch.name = patch.name.trim()
+  // Only the tree operations write the tree (`createLocation`,
+  // `moveLocation`, `deleteLocation`, the import): sub-locations design 2.3.
+  delete patch.parentId
+  delete patch.topLocationId
   await db.locations.update(id, patch)
   const updated = await db.locations.get(id)
   if (!updated) throw new Error(`Location not found: ${id}`)
   return updated
 }
 
-export async function deleteLocation(id: string): Promise<void> {
-  // One `rw` transaction (notes plan T9): the notes and the row go
-  // together, or neither goes.
+/**
+ * Deletes a location (sub-locations design 2.4, owner answer Q59). Its
+ * sub-locations move up one level by default: into the deleted row's parent,
+ * or to the top level when it was a top location. With `withSubLocations`
+ * they are deleted too. Every deleted row loses its stock, logs, carts, cart
+ * items and notes (the cascade runs for EACH deleted id). "My Home"
+ * (`isDefault`) cannot be deleted, also not as part of a subtree (it is
+ * always a top location, so it never is). One `rw` transaction (notes plan
+ * T9): everything goes together, or nothing does.
+ */
+export async function deleteLocation(
+  id: string,
+  { withSubLocations = false }: { withSubLocations?: boolean } = {},
+): Promise<void> {
   await db.transaction(
     'rw',
     [
@@ -2543,21 +2656,42 @@ export async function deleteLocation(id: string): Promise<void> {
       if (location?.isDefault) {
         throw new Error('The default location cannot be deleted.')
       }
-      // Cascade: remove this location's ItemStock rows, its carts + cart items, and
-      // its inventory logs. (Added in PR D; was a plain delete in PR A.)
-      await db.itemStocks.where('locationId').equals(id).delete()
-      await db.inventoryLogs.where('locationId').equals(id).delete()
-      const prefix = `${id}:`
-      const carts = (await db.shoppingCarts.toArray()).filter((c) =>
-        c.id.startsWith(prefix),
-      )
-      for (const cart of carts) {
-        await db.cartItems.where('cartId').equals(cart.id).delete()
-        await db.shoppingCarts.delete(cart.id)
+      const all = await db.locations.toArray()
+      const ids = withSubLocations ? subtreeIds(all, id) : [id]
+      if (ids.some((rowId) => all.find((l) => l.id === rowId)?.isDefault)) {
+        throw new Error('The default location cannot be deleted.')
       }
-      // The location's notes (notes design 5.3, T9: Dexie has no foreign keys).
-      await db.locationNotes.where('locationId').equals(id).delete()
-      await db.locations.delete(id)
+      if (!withSubLocations) {
+        // The children move up one level. Dexie deletes a key set to
+        // `undefined`, so a child of a top location becomes a top location.
+        const children = await db.locations
+          .where('parentId')
+          .equals(id)
+          .toArray()
+        for (const child of children) {
+          await db.locations.update(child.id, {
+            ...parentIdPatch(location?.parentId ?? null),
+            updatedAt: new Date(),
+          })
+        }
+      }
+      const shoppingCarts = await db.shoppingCarts.toArray()
+      for (const rowId of ids) {
+        // Cascade: remove this location's ItemStock rows, its carts + cart
+        // items, and its inventory logs. (Added in PR D; was a plain delete
+        // in PR A.)
+        await db.itemStocks.where('locationId').equals(rowId).delete()
+        await db.inventoryLogs.where('locationId').equals(rowId).delete()
+        const prefix = `${rowId}:`
+        for (const cart of shoppingCarts) {
+          if (!cart.id.startsWith(prefix)) continue
+          await db.cartItems.where('cartId').equals(cart.id).delete()
+          await db.shoppingCarts.delete(cart.id)
+        }
+        // The location's notes (notes design 5.3, T9: Dexie has no foreign keys).
+        await db.locationNotes.where('locationId').equals(rowId).delete()
+        await db.locations.delete(rowId)
+      }
     },
   )
 }

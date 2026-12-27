@@ -49,6 +49,7 @@ function household(id: string): CloudHousehold {
     name: `Home ${id}`,
     role: 'member',
     hasOwner: true,
+    maxLocationDepth: 4,
     pendingTransfer: null,
   }
 }

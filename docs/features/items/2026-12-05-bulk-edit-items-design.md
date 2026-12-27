@@ -413,6 +413,15 @@ Counts, measured 2026-12-05 after task A.7: live guard fields **79** in `publish
 server tests **3417 / 104 files** (3402 / 104 before task A.6); cloud spec files **52 of 56**;
 `NEON_SPECS` **9** files.
 
+## As built: tags and vendors, server part (BE-S, 2026-12-26)
+
+Issue #715. Four optional fields on `BulkUpdateItemsInput`: `addTagIds`, `removeTagIds`,
+`addVendorIds`, `removeVendorIds`. Each changes the links of every picked item; a tag or
+vendor in no list stays as it is. Household `manager`; at most four link queries in the same
+transaction; `CATALOG` only when a link changed. The checks, the write and the known gaps:
+[`2026-12-26-bulk-edit-tags-vendors-server.md`](2026-12-26-bulk-edit-tags-vendors-server.md).
+The web part (BE-W) is not built yet.
+
 ## As built: PR B (web, 2026-12-05)
 
 Built on `feature/bulk-edit-items-web` (tasks B.1 to B.11 of the plan, the review fixes of

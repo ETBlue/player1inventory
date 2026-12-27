@@ -42,7 +42,7 @@ section).
 | R1 server | S1 tree and access: migration, `lib/locationTree.ts`, tree-aware `authz.ts`, create inside, move, delete with children, depth setting, `LOCATION_MOVED`, import, MCP | `feature/sub-locations-s1-tree-server` | `origin/develop` after VC1a MERGED | this plan merged; VC1a merged (shared server files, order rule 3) | ~1200 | ✅ merged (#718) |
 | R1 server | S2 views, targets and warnings: `includeSubLocations` reads, checkout and cooking target locations, view preferences, the warning switches, `locationWarnings` | `feature/sub-locations-s2-views-server` | after S1 MERGED | S1 | ~800 | ✅ PR open |
 | R2 web | W1a the tree: Dexie version, local tree operations, documents, the tree in the switchers and Settings › Locations, paths | `feature/sub-locations-w1a-tree-web` | after T4 MERGED and R1 ACTIVE on Railway | S1, S2 deployed; T4 merged | ~900 | 🔲 |
-| R2 web | W1b moves: Move to…, promotion and demotion, delete with sub-locations, Add a location inside, the depth setting, a bag's People | `feature/sub-locations-w1b-move-web` | after W1a merged | W1a | ~1100 | 🔲 |
+| R2 web | W1b moves: Move to…, promotion and demotion, delete with sub-locations, Add a location inside, the depth setting, a bag's People | `feature/sub-locations-w1b-moves-web` | after W1a merged | W1a | ~1100 | ✅ PR open |
 | R3 web | W2 the total view: the Q44 / Q56 choices, Pantry, Shopping, Cooking, checkout, the `QuickUpdateDialog` rows (N6) | `feature/sub-locations-w2-total-view-web` | after W1b merged | W1b | ~1100 | 🔲 |
 | R3 web | W3 warnings: the switches, the `!` mark, local `lastCheckedAt`, Mark as checked | `feature/sub-locations-w3-warnings-web` | after W2 merged | W1a (W2 for the Q56 switch) | ~800 | 🔲 |
 | R3 web | W4 the T4 third choice: "Inside {location}" in the pack's "where" step | `feature/sub-locations-w4-pack-inside-web` | after W3 merged | W1b, T4 | ~300 | 🔲 |
@@ -494,17 +494,17 @@ Rules as built: the households as-built doc, *Sub-locations: views, targets and 
 Design 2.2, 4.1, 4.2, 4.6 (list, entity switcher), 5.2 (local backups). Starts only after
 T4 is merged and R1 is ACTIVE (order rules 6, 7).
 
-- [ ] **W1a.1 Types and documents.** `packages/types` `Location` gains `parentId?: string`
+- [x] **W1a.1 Types and documents.** `packages/types` `Location` gains `parentId?: string`
   and the four switch fields (optional). The web location documents select `parentId`,
   `topLocationId` (cloud), the switches and `Household.maxLocationDepth`. Grep the test
   files for untyped location mocks (root rule: an extra or missing key is not caught).
-- [ ] **W1a.2 Dexie.** The next free version (order rule 5) adds the `parentId` index to
+- [x] **W1a.2 Dexie.** The next free version (order rule 5) adds the `parentId` index to
   `locations`. The upgrade writes nothing; `on('populate')` needs no change (say why in the
   version comment and in `apps/web/src/db/CLAUDE.md`, one line; also the root `CLAUDE.md`
   Dexie pointer line). Test `db/upgradeV<n>.test.ts`: an old row reads as a top location;
   a fresh database opens with the index.
   Mutation: drop the index from the new version → the `where('parentId')` test is red.
-- [ ] **W1a.3 Local tree operations.** `db/operations.ts`: `createLocation(name, { parentId
+- [x] **W1a.3 Local tree operations.** `db/operations.ts`: `createLocation(name, { parentId
   })`, `moveLocation(id, parentId)`, `deleteLocation(id, { withSubLocations })`, all inside
   one Dexie transaction, all using `canMoveTo` from `packages/types`. The local default
   "My Home" (`isDefault`) may hold sub-locations but cannot move inside another (N11), and
@@ -513,11 +513,11 @@ T4 is merged and R1 is ACTIVE (order rules 6, 7).
   depth setting: `localStorage` (P3). Test `db/operations.test.ts` with the *Fixtures*
   tree. Mutations: allow "My Home" inside another → red; delete with "move up" deletes the
   children → red; the cascade runs only for the top id → the bag's notes stay → red.
-- [ ] **W1a.4 Hooks.** `useLocations` (both modes) answers the rows plus `tree` and
+- [x] **W1a.4 Hooks.** `useLocations` (both modes) answers the rows plus `tree` and
   `pathOf(id)`; new hooks `useMoveLocation`, `useSetMaxLocationDepth`, and `useCreateLocation`
   takes `parentId`. Cloud writes send `expectedGain` / `expectedLoss` (W1b fills them).
   Tests in `hooks/*.test.ts` for both modes.
-- [ ] **W1a.5 The tree in the switchers.** `components/shared/LocationSwitcher` (sidebar and
+- [x] **W1a.5 The tree in the switchers.** `components/shared/LocationSwitcher` (sidebar and
   mobile) and the location `EntitySwitcher`: a foldable, indented tree, folded by default,
   the branch with the active location open, fold states in `localStorage` per device; a
   search shows matches with indent and path. A new shared `components/shared/LocationTree`
@@ -525,16 +525,16 @@ T4 is merged and R1 is ACTIVE (order rules 6, 7).
   share it. Stories (flat, 3 levels, active row deep, search) and `.stories.test.tsx`.
   Mutations: fold the branch with the active row → red; a search result without its path
   → red.
-- [ ] **W1a.6 Settings › Locations list.** The same tree; drag reorders among the rows of
+- [x] **W1a.6 Settings › Locations list.** The same tree; drag reorders among the rows of
   one parent only (a drop on another parent's row is ignored). Route test.
   Mutation: allow a drop across parents → red.
-- [ ] **W1a.7 Backups.** Local and cloud export carry `parentId` and (W3 fills the UI, but
+- [x] **W1a.7 Backups.** Local and cloud export carry `parentId` and (W3 fills the UI, but
   the fields travel now) the switch fields; local import writes parents first and refuses
   a cycle or a too-deep tree with a message naming the tree (N12); an old file has no
   `parentId`, so every location is a top location. Cloud import sends `parentId`.
   Tests `lib/importData.test.ts`, `lib/exportData.test.ts`.
   Mutations: import children first → red; accept a too-deep tree → red.
-- [ ] **W1a.8 Words and design guide.** `en.json`, `tw.json` (TW: 據點 for location, 子據點
+- [x] **W1a.8 Words and design guide.** `en.json`, `tw.json` (TW: 據點 for location, 子據點
   for sub-location, N8; `locales.test.ts` stays green). *Patterns › Entity Switcher*: location rows
   as a tree. *Voice & Tone › Copy Guidelines*: the path form and when to use it.
   Code reference entries; `routes/settings/household/locations/CLAUDE.md` (one line and a
@@ -552,13 +552,14 @@ T4 is merged and R1 is ACTIVE (order rules 6, 7).
 
 Design 2.4, 3.3, 4.6, 4.8.
 
-- [ ] **W1b.1 Move to… picker.** New component `components/location/MoveLocationPicker`: the
+- [x] **W1b.1 Move to… picker.** New component `components/location/MoveLocationPicker`: the
   tree with "No parent (top level)" first; the location itself and its subtree are not
   offered; a too-deep target, or one where the person is not an organizer, is disabled
   with its reason (*Patterns › Permissions*). Stories and story test.
   Mutations: offer the location's own child → red; hide a disabled row instead of showing
-  it → red.
-- [ ] **W1b.2 Move confirm.** New `components/location/MoveLocationConfirm`: shown only when
+  it → red. *As built after the owner review of #732: the picker became the Info form's
+  **Parent location** field (`ParentLocationField`); see "As built" below.*
+- [x] **W1b.2 Move confirm.** New `components/location/MoveLocationConfirm`: shown only when
   access changes; "Gain access" and "Lose access" lists; promotion lists the people with
   role pickers, all kept by default. Sends the shown lists as `expectedGain` /
   `expectedLoss`; on `LOCATION_MOVE_CHANGED` it reloads the lists and says so. A pick with
@@ -566,23 +567,25 @@ Design 2.4, 3.3, 4.6, 4.8.
   `LOCATION_MOVE_CHANGED` phase (a module mock; a story cannot `vi.mock`).
   Mutations: move at once even when access changes → red; send empty expected lists → the
   hook test is red.
-- [ ] **W1b.3 Delete confirm.** The location delete dialog lists the sub-locations with
+- [x] **W1b.3 Delete confirm.** The location delete dialog lists the sub-locations with
   "Move them up to {parent}" (default) and "Delete them too". A top location's children:
   "They keep the people of {name}" (N3). Test per option.
   Mutation: default to "Delete them too" → red.
-- [ ] **W1b.4 Add a location inside {name}.** A quick action on the location page; opens the
+- [x] **W1b.4 Add a location inside {name}.** A quick action on the location page; opens the
   existing create dialog with the parent set. Hidden for a non-organizer; disabled with the
-  reason when the tree is at the depth limit.
-- [ ] **W1b.5 The depth setting.** Settings › Locations: "Levels inside a location", 1 to 8,
+  reason when the tree is at the depth limit. *As built after the owner review round 2 of
+  #732: no quick action. The Add location dialog of Settings › Locations has a **Parent
+  location** field instead, like a tag's parent.*
+- [x] **W1b.5 The depth setting.** Settings › Locations: "Levels inside a location", 1 to 8,
   for an owner or manager; read only for others; a refused value names the deeper tree
   ("Go bag is 3 levels deep").
-- [ ] **W1b.6 A bag's People.** The location page People section on a sub-location: read only,
+- [x] **W1b.6 A bag's People.** The location page People section on a sub-location: read only,
   "People come from {top location}", the top's people, a link to the top's page; no Add
   person, no Leave. Mutation: show Add person on a bag → red.
-- [ ] **W1b.7 Active location.** After a move that removes the person's access, the existing
+- [x] **W1b.7 Active location.** After a move that removes the person's access, the existing
   fallback picks another location and says so once (Q53, risk R9). Test: move the active
   bag to a top where the person has no role.
-- [ ] **W1b.8 Design guide and docs.** *Patterns › Permissions* (a bag's people read only;
+- [x] **W1b.8 Design guide and docs.** *Patterns › Permissions* (a bag's people read only;
   disabled Move targets); *Components › Dialog* (the move confirm). Code reference entries;
   locations `CLAUDE.md`.
 - E2E: extend `e2e/tests/sub-locations.spec.ts` (local: add inside, move, delete with both
@@ -594,6 +597,50 @@ Design 2.4, 3.3, 4.6, 4.8.
 - Before and after screenshots at 390 px: the location page, the picker, the confirm, the
   delete dialog, a bag's People.
 - Gate: focused (`pnpm gate`).
+
+### As built (PR W1b)
+
+Branch `feature/sub-locations-w1b-moves-web`. No server change, no Dexie version.
+
+- **Owner additions in the same PR:** a search box in the location switcher (matches with
+  their parents, `searchLocationTreeRows`); the delete confirm on the Info tab names the
+  location and asks about the sub-locations; a refused cloud import names the too-deep
+  location (`importTreeRefusal`, `settings.import.locationTreeTooDeepCloud`).
+- **The location page** gets, in its Info form, **Parent location** (owner review of #732:
+  "an input field … like how tags work"). The first version had a tree line ("Inside …"),
+  a **Move to…** button with a picker dialog, and an **Add a location inside {name}**
+  button; all three are gone. Owner review round 2: "allow user to change the location tree
+  via parent location field only, like how tags work".
+- **The Add location dialog** (Settings › Locations) gets the same **Parent location**
+  field (`newLocationParents`), as the Add Tag dialog has a parent. "None (top location)" is
+  the default. A location where one more level does not fit, or (cloud) a tree where the
+  person is not an organizer of its top, is turned off with the reason. No other place
+  creates a sub-location (the first-location gate has no other location).
+- **Parent location** is a Select (`ParentLocationField`): "None (top location)", then the
+  tree. A choice that cannot be picked stays, turned off, with its reason (the location
+  itself or inside it, too deep, not an organizer of that tree). It is part of the form
+  draft (dirty state, the unsaved-changes guard) and the top bar Save moves. Save first
+  plans the move (a read). When access changes (cloud), Save opens the move confirm and
+  writes nothing; Cancel keeps every draft. Then it writes in this order: the name and the
+  description, then the move. A failed name write stops before the move. A refused move
+  keeps the parent draft (the new name is already saved), so Save can try again. Who: the
+  same people who may rename (organizer of the top in cloud; local: everyone). Local "My
+  Home" shows the field turned off with the reason (N11).
+- **A promotion with people always shows the confirm** (the role pickers, all kept by
+  default). The plan read "shown only when access changes"; a promotion with all kept
+  changes nothing, but the pickers are the only place to change the roles (Q47). With
+  nobody at the old top it moves at once.
+- **`LOCATION_MOVE_CHANGED`** plans again and shows the confirm with the new lists and a
+  line that says so. If the new plan needs no confirm, a toast says so and nothing moves.
+- **Local backups carry the depth setting** (`maxLocationDepth`): `clear` takes the file's
+  value; `skip` and `replace` keep the higher one.
+- **W1b.7 needed no code.** The existing fallback already handles a lost bag; a test pins
+  it (`useActiveLocation.lostAccess.test.tsx`).
+- **The `LOCATION_MOVE_CHANGED` phase is tested on the real route** with real Apollo
+  (`$id/index.cloud.test.tsx`), not with a module mock as the plan said.
+- **Known gap:** the server compares people with `peopleOfTop`, which does not leave out
+  deleted accounts; `locationPeople` does. A deleted account with a role row could make
+  every move between those trees answer `LOCATION_MOVE_CHANGED`. Needs a server fix.
 
 ## PR W2 — the total view, web (release R3)
 
@@ -684,8 +731,8 @@ Design 6. Starts after T4 is merged (order rule 7).
 
 - [ ] **W4.1 "Inside {location}".** The pack's "where" step gets the third choice; it shows
   only when the person may create a sub-location somewhere (cloud: organizer of a top
-  location; local: always). The picker is `MoveLocationPicker` (W1b) with the same
-  disabled rows. The run: `createLocation(name, description, parentId)`, then
+  location; local: always). The choice of the parent reuses `moveTargets`
+  (`lib/locationMove.ts`) and `ParentLocationField` (W1b) with the same disabled rows. The run: `createLocation(name, description, parentId)`, then
   `addFromTemplate({ stockAt })` at the new location. A location made by a pack turns its
   three switches on and keeps 180 days (N9). Tests in the T4 files
   (`routes/settings/household/template.pack.test.tsx`, `lib/emergencyPack.test.ts`).

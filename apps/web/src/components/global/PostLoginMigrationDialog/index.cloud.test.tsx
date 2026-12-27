@@ -55,6 +55,7 @@ function setRole(role: 'owner' | 'manager' | 'member') {
       name: 'The Lin home',
       role,
       hasOwner: true,
+      maxLocationDepth: 4,
       pendingTransfer: null,
     },
   }

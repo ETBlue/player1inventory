@@ -63,6 +63,7 @@ const memberHousehold = {
     name: 'Home',
     role: 'member',
     hasOwner: true,
+    maxLocationDepth: 4,
     pendingTransfer: null,
   },
 }

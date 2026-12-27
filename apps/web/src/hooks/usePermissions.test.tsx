@@ -37,6 +37,7 @@ function household(role: 'owner' | 'manager' | 'member'): Query {
         name: 'H',
         role,
         hasOwner: true,
+        maxLocationDepth: 4,
         pendingTransfer: null,
       },
     },

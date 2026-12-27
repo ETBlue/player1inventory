@@ -44,6 +44,7 @@ function household(
         description,
         role,
         hasOwner: true,
+        maxLocationDepth: 4,
         pendingTransfer: null,
       },
     },

@@ -1,4 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
+import { SEVERAL_ROUND_TRIPS_MS } from '../../helpers/timeouts'
 import { withSteps } from '../step'
 
 /**
@@ -49,5 +50,21 @@ export class AddFromTemplatePage {
       .getByRole('button', { name: 'Back', exact: true })
       .last()
       .click()
+  }
+
+  /**
+   * Press Add on the preview, then wait until the add is done: the
+   * "Added from the template" heading (addFromTemplate.doneTitle,
+   * src/components/template/TemplateProgress/TemplateProgress.tsx) replaces
+   * the "Adding from the template" progress bar. The add runs several
+   * writes one after another (src/hooks/useAddFromTemplate.ts), so it waits
+   * `SEVERAL_ROUND_TRIPS_MS`, not the 5 s default.
+   */
+  async addAndWaitUntilDone() {
+    // The preview's "Add" (addFromTemplate.add)
+    await this.page.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(
+      this.page.getByRole('heading', { name: 'Added from the template' }),
+    ).toBeVisible({ timeout: SEVERAL_ROUND_TRIPS_MS })
   }
 }

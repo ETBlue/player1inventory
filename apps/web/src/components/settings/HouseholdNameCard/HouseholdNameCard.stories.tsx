@@ -28,6 +28,7 @@ function mocksFor(
             description,
             role,
             hasOwner: true,
+            maxLocationDepth: 4,
             pendingTransfer: null,
           },
         },

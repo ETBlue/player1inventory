@@ -14,6 +14,9 @@
 //     pendingSlot), so at most ONE pending row per slot and any number of
 //     rejected rows (a NULL is distinct); and (<target>, field, lang, text).
 //   - the primary key on `id`, with P2002, and `data.id` honoured.
+//   - `createMany({ data })`, all rows or none, as one SQL statement is
+//     (no `skipDuplicates`). `OR` over the target columns, `field` and
+//     `lang` in a `where`.
 //   - `upsert` by ONE compound key by its Prisma name
 //     (`itemId_field_lang_pendingSlot` with `pendingSlot: true`, ...) with
 //     every field of it. Any other `where` throws, as Prisma refuses
@@ -90,6 +93,9 @@ const WHERE: WhereSpec = {
   lang: 'equals',
   rejectedAt: 'nullableDateLt',
   ...Object.fromEntries(TARGET_COLUMNS.map((c) => [c, 'nullableIn'])),
+  // Prisma's `OR` over the target columns: one read for every kind at once.
+  // With `field` and `lang`, one branch is one slot.
+  OR: { or: { ...Object.fromEntries(TARGET_COLUMNS.map((c) => [c, 'nullableIn'])), field: 'equals', lang: 'equals' } },
 }
 
 /** P2002: a unique key or the primary key is taken. */
@@ -172,11 +178,15 @@ export function createNameSuggestionFake(seed: NameSuggestionRow[] = []) {
 
   function select(where: Where | undefined): NameSuggestionRow[] {
     checkWhere('nameSuggestionFake', where, WHERE)
-    return state.rows.filter((row) =>
-      Object.entries(where ?? {}).every(
-        ([key, filter]) => filter === undefined || matchesValue(row[key as keyof NameSuggestionRow], filter),
-      ),
-    )
+    return state.rows.filter((row) => matchesWhere(row, where))
+  }
+
+  function matchesWhere(row: NameSuggestionRow, where: Where | undefined): boolean {
+    return Object.entries(where ?? {}).every(([key, filter]) => {
+      if (filter === undefined) return true
+      if (key === 'OR') return (filter as Where[]).some((branch) => matchesWhere(row, branch))
+      return matchesValue(row[key as keyof NameSuggestionRow], filter)
+    })
   }
 
   function shape(row: NameSuggestionRow, sel: Select): NameSuggestionRow {
@@ -274,6 +284,18 @@ export function createNameSuggestionFake(seed: NameSuggestionRow[] = []) {
     create: async (args: { data: Data; select?: Select }) => {
       onlyOptions('create', args, ['data', 'select'])
       return shape(insert(args.data), args.select)
+    },
+    // ONE statement: all rows or none (a clash with P2002 adds nothing).
+    createMany: async (args: { data: Data[] }) => {
+      onlyOptions('createMany', args, ['data'])
+      const before = state.rows.slice()
+      try {
+        for (const data of args.data) insert(data)
+      } catch (err) {
+        state.rows = before
+        throw err
+      }
+      return { count: args.data.length }
     },
     upsert: async (args: { where: Where; create: Data; update: Data; select?: Select }) => {
       onlyOptions('upsert', args, ['where', 'create', 'update', 'select'])

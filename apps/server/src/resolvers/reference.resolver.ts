@@ -51,6 +51,7 @@ import { linksForWrite } from '../lib/links.js'
 import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
 import { publishHouseholdChange } from '../lib/publishChange.js'
+import { LONG_TRANSACTION } from '../lib/transactionLimits.js'
 import { householdReference } from '../lib/reference.js'
 import { builtInRowOf, referenceOverrideForWrite } from '../lib/referenceOverride.js'
 import { toGraphQL as itemToGraphQL } from './item.resolver.js'
@@ -503,10 +504,12 @@ export const referenceResolvers: Pick<Resolvers, 'Mutation'> = {
       })
       await checkRefs(ctx, householdId, 'nutrient', refs)
       await prisma.$transaction(async (tx) => {
-        // The whole list is replaced: a row not in the new list goes.
+        // The whole list is replaced: a row not in the new list goes. The new
+        // rows go in ONE statement (one slow round trip per query in
+        // production, `lib/transactionLimits.ts`).
         await tx.itemNutrient.deleteMany({ where: { itemId } })
-        for (const data of rows) await tx.itemNutrient.create({ data })
-      })
+        if (rows.length > 0) await tx.itemNutrient.createMany({ data: rows })
+      }, LONG_TRANSACTION)
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       const item = await prisma.item.findFirst({
         where: { id: itemId, householdId },

@@ -56,6 +56,16 @@ export function useScrollRestoration(
   // The frame loop of a restore in progress, so an unmount can stop it.
   const restoreFrameRef = useRef<number | null>(null)
 
+  // Whether this mount has a position of its own to save: a restore started,
+  // or the container scrolled. Bug #723: on a slow network the list waits
+  // for its data, so the restore has not started yet when the page unmounts
+  // (React StrictMode's test unmount in development, or the person leaving
+  // again at once). Saving then wrote the position of a list that never
+  // moved (0) over the saved one, and the restore that came later found 0.
+  // With nothing of its own (and still at the top), the unmount keeps what
+  // is stored.
+  const hasOwnPositionRef = useRef(false)
+
   // Restore scroll to the saved position for this key.
   //
   // The first scrollTo can be clamped: the rows that make the list tall
@@ -73,6 +83,7 @@ export function useScrollRestoration(
       const y = Number(saved)
       if (Number.isNaN(y)) return
       pendingRestoreTargetRef.current = y
+      hasOwnPositionRef.current = true
       scrollRef.current?.scrollTo({ top: y, behavior: 'instant' })
       if (restoreFrameRef.current !== null)
         cancelAnimationFrame(restoreFrameRef.current)
@@ -115,6 +126,7 @@ export function useScrollRestoration(
     if (!el) return
     const onScroll = () => {
       scrollBeforeCommitRef.current = el.scrollTop
+      hasOwnPositionRef.current = true
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
@@ -128,6 +140,8 @@ export function useScrollRestoration(
   //      against a clamped scrollTop saving over the correct target (because the rAF
   //      that completes the restoration hasn't fired yet when StrictMode cleanup runs).
   useEffect(() => {
+    // A new mount, or a new key: nothing of its own yet
+    hasOwnPositionRef.current = false
     return () => {
       if (restoreFrameRef.current !== null) {
         cancelAnimationFrame(restoreFrameRef.current)
@@ -139,6 +153,9 @@ export function useScrollRestoration(
           scrollBeforeCommitRef.current,
           pending !== null ? pending : 0,
         )
+        // A list at the top that never restored or scrolled in this mount
+        // has no position of its own: keep the stored one (bug #723)
+        if (!hasOwnPositionRef.current && y === 0) return
         sessionStorage.setItem(storageKey, String(Math.round(y)))
       } catch {}
     }

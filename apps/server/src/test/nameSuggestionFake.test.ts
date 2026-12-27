@@ -118,4 +118,32 @@ describe('nameSuggestionFake', () => {
     fake.forgetHouseholds(['hh_2'])
     expect(fake.state.rows).toEqual([])
   })
+  it('creates many rows in one statement: all of them, or none when one clashes (P2002)', async () => {
+    const fake = createNameSuggestionFake()
+    await fake.client.create({ data: { ...BASE, itemId: 'i1' } })
+    // A batch with one clash adds nothing
+    await expect(
+      fake.client.createMany({ data: [{ ...BASE, itemId: 'i2' }, { ...BASE, itemId: 'i1', text: '鮮奶' }] }),
+    ).rejects.toMatchObject({ code: 'P2002' })
+    expect(fake.state.rows.map((r) => r.itemId)).toEqual(['i1'])
+    // A clean batch adds every row, pending
+    expect(await fake.client.createMany({ data: [{ ...BASE, itemId: 'i2' }, { ...BASE, tagId: 't1' }] })).toEqual({
+      count: 2,
+    })
+    expect(fake.state.rows.map((r) => [r.itemId ?? r.tagId, r.pendingSlot])).toEqual([
+      ['i1', true],
+      ['i2', true],
+      ['t1', true],
+    ])
+  })
+
+  it('matches OR over the target columns, and refuses another key inside OR', async () => {
+    const fake = createNameSuggestionFake()
+    await fake.client.createMany({ data: [{ ...BASE, itemId: 'i1' }, { ...BASE, tagId: 't1' }, { ...BASE, itemId: 'i9' }] })
+    const rows = await fake.client.findMany({
+      where: { householdId: 'hh_1', OR: [{ itemId: { in: ['i1'] } }, { tagId: { in: ['t1'] } }] },
+    })
+    expect(rows.map((r) => r.itemId ?? r.tagId)).toEqual(['i1', 't1'])
+    await expect(fake.client.findMany({ where: { OR: [{ text: '牛奶' }] } })).rejects.toThrow()
+  })
 })

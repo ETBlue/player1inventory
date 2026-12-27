@@ -578,43 +578,59 @@ export interface ItemTagRow {
  * that names `id` throws, as Prisma refuses an unknown field.
  */
 function createItemTagTable() {
-  const state: { rows: ItemTagRow[] } = { rows: [] }
-  const SPEC: WhereSpec = { itemId: 'in', tagId: 'in' }
-  const COLUMNS = ['itemId', 'tagId']
+  return createItemLinkTable<'tagId'>('ItemTag', 'tagId')
+}
+
+/** A row of an item link table: `itemId` and the other key. */
+export type ItemLinkRow<K extends string> = { itemId: string } & Record<K, string>
+
+/**
+ * An item link table with the primary key `(itemId, otherKey)` and no `id`
+ * column: `ItemTag` (`tagId`) and `ItemVendor` (`vendorId`). `findMany`,
+ * `createMany` (with `skipDuplicates`) and `deleteMany`, with `where` keys
+ * `itemId` and `otherKey` only (a string or `{ in: [...] }`). Shared, so the
+ * bulk edit tests (issue #715) do not write a second copy.
+ */
+export function createItemLinkTable<K extends string>(model: string, otherKey: K) {
+  type Row = ItemLinkRow<K>
+  const state: { rows: Row[] } = { rows: [] }
+  const SPEC: WhereSpec = { itemId: 'in', [otherKey]: 'in' }
+  const COLUMNS = ['itemId', otherKey]
+  const label = `referenceFake(${model})`
   const pick = (where: Where | undefined) => {
-    checkWhere('referenceFake(ItemTag)', where, SPEC)
+    checkWhere(label, where, SPEC)
     return state.rows.filter((row) =>
       Object.entries(where ?? {}).every(
         ([key, filter]) => filter === undefined || matchesValue((row as unknown as Where)[key], filter),
       ),
     )
   }
-  const shape = (row: ItemTagRow, select: Select): Record<string, unknown> => {
+  const shape = (row: Row, select: Select): Record<string, unknown> => {
     if (select === undefined) return { ...row }
     const out: Record<string, unknown> = {}
     for (const [key, on] of Object.entries(select)) {
-      if (!COLUMNS.includes(key)) throw new ReferenceFakeUnsupportedError(`select.${key} on ItemTag (it is not a column)`)
+      if (!COLUMNS.includes(key)) throw new ReferenceFakeUnsupportedError(`select.${key} on ${model} (it is not a column)`)
       if (on === true) out[key] = (row as unknown as Record<string, unknown>)[key]
     }
     return out
   }
   const client = {
     findMany: async (args: { where?: Where; select?: Select } = {}) => {
-      refuseUnknownOptions('ItemTag', 'findMany', args, ['where', 'select'])
+      refuseUnknownOptions(model, 'findMany', args, ['where', 'select'])
       return pick(args.where).map((row) => shape(row, args.select))
     },
     createMany: async (args: { data: Data[]; skipDuplicates?: boolean }) => {
-      refuseUnknownOptions('ItemTag', 'createMany', args, ['data', 'skipDuplicates'])
-      const added: ItemTagRow[] = []
+      refuseUnknownOptions(model, 'createMany', args, ['data', 'skipDuplicates'])
+      const added: Row[] = []
       for (const data of args.data) {
         for (const key of Object.keys(data)) {
-          if (!COLUMNS.includes(key)) throw new ReferenceFakeUnsupportedError(`the column '${key}' in ItemTag.createMany`)
+          if (!COLUMNS.includes(key)) throw new ReferenceFakeUnsupportedError(`the column '${key}' in ${model}.createMany`)
         }
-        const row = { itemId: str(data, 'itemId', 'ItemTag'), tagId: str(data, 'tagId', 'ItemTag') }
-        const taken = [...state.rows, ...added].some((r) => r.itemId === row.itemId && r.tagId === row.tagId)
+        const row = { itemId: str(data, 'itemId', model), [otherKey]: str(data, otherKey, model) } as Row
+        const taken = [...state.rows, ...added].some((r) => r.itemId === row.itemId && r[otherKey] === row[otherKey])
         if (taken) {
           if (args.skipDuplicates) continue
-          throw new ReferenceUniqueError('ItemTag', `itemId,tagId=${row.itemId},${row.tagId}`)
+          throw new ReferenceUniqueError(model, `itemId,${otherKey}=${row.itemId},${row[otherKey]}`)
         }
         added.push(row)
       }
@@ -622,7 +638,7 @@ function createItemTagTable() {
       return { count: added.length }
     },
     deleteMany: async (args: { where?: Where } = {}) => {
-      refuseUnknownOptions('ItemTag', 'deleteMany', args, ['where'])
+      refuseUnknownOptions(model, 'deleteMany', args, ['where'])
       const gone = new Set(pick(args.where))
       state.rows = state.rows.filter((row) => !gone.has(row))
       return { count: gone.size }
