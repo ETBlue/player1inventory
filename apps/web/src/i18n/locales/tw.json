@@ -896,6 +896,13 @@
         "lastUsed": "上次使用：{{when}}",
         "neverUsed": "從未使用",
         "showAll": "顯示全部（{{count}}）",
+        "navDescription": "讓 AI 助理讀取購物車和庫存。",
+        "tabsLabel": "存取權杖分頁",
+        "tabActive": "可用",
+        "tabRevoked": "已撤銷",
+        "activeHeading": "可用的權杖（{{count}}）",
+        "revokedHeading": "已撤銷和已過期的權杖（{{count}}）",
+        "emptyRevoked": "沒有已撤銷或已過期的權杖。",
         "dialog": {
           "title": "新增存取權杖",
           "expiry": "有效期限",

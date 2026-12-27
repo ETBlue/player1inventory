@@ -35,6 +35,15 @@ const ROUTES: Record<
   '/items/$id/relation/$': { sample: '/items/i1/relation/tags', level: 3 },
   '/settings/': { sample: '/settings/', level: 4 },
   '/settings/household/': { sample: '/settings/household/', level: 5 },
+  '/settings/access-tokens': { sample: '/settings/access-tokens', level: 5 },
+  '/settings/access-tokens/': {
+    sample: '/settings/access-tokens/',
+    level: 5,
+  },
+  '/settings/access-tokens/revoked': {
+    sample: '/settings/access-tokens/revoked',
+    level: 5,
+  },
   '/settings/household/activity': {
     sample: '/settings/household/activity',
     level: 5,

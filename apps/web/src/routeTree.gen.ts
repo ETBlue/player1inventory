@@ -18,9 +18,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ShoppingIndexRouteImport } from './routes/shopping/index'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as ShoppingVendorIdRouteImport } from './routes/shopping/$vendorId'
+import { Route as SettingsAccessTokensRouteImport } from './routes/settings/access-tokens'
 import { Route as JoinTokenRouteImport } from './routes/join/$token'
 import { Route as ItemsIdRouteImport } from './routes/items/$id'
 import { Route as SettingsHouseholdIndexRouteImport } from './routes/settings/household/index'
+import { Route as SettingsAccessTokensIndexRouteImport } from './routes/settings/access-tokens/index'
 import { Route as ItemsIdIndexRouteImport } from './routes/items/$id/index'
 import { Route as SettingsHouseholdVendorsRouteImport } from './routes/settings/household/vendors'
 import { Route as SettingsHouseholdTemplateRouteImport } from './routes/settings/household/template'
@@ -34,6 +36,7 @@ import { Route as SettingsHouseholdLocationsRouteImport } from './routes/setting
 import { Route as SettingsHouseholdLinkSuggestionsRouteImport } from './routes/settings/household/link-suggestions'
 import { Route as SettingsHouseholdEffectsRouteImport } from './routes/settings/household/effects'
 import { Route as SettingsHouseholdActivityRouteImport } from './routes/settings/household/activity'
+import { Route as SettingsAccessTokensRevokedRouteImport } from './routes/settings/access-tokens/revoked'
 import { Route as ItemsIdVendorsRouteImport } from './routes/items/$id/vendors'
 import { Route as ItemsIdTagsRouteImport } from './routes/items/$id/tags'
 import { Route as ItemsIdStockRouteImport } from './routes/items/$id/stock'
@@ -119,6 +122,11 @@ const ShoppingVendorIdRoute = ShoppingVendorIdRouteImport.update({
   path: '/$vendorId',
   getParentRoute: () => ShoppingRoute,
 } as any)
+const SettingsAccessTokensRoute = SettingsAccessTokensRouteImport.update({
+  id: '/settings/access-tokens',
+  path: '/settings/access-tokens',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JoinTokenRoute = JoinTokenRouteImport.update({
   id: '/join/$token',
   path: '/join/$token',
@@ -134,6 +142,12 @@ const SettingsHouseholdIndexRoute = SettingsHouseholdIndexRouteImport.update({
   path: '/settings/household/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAccessTokensIndexRoute =
+  SettingsAccessTokensIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => SettingsAccessTokensRoute,
+  } as any)
 const ItemsIdIndexRoute = ItemsIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -208,6 +222,12 @@ const SettingsHouseholdActivityRoute =
     id: '/settings/household/activity',
     path: '/settings/household/activity',
     getParentRoute: () => rootRouteImport,
+  } as any)
+const SettingsAccessTokensRevokedRoute =
+  SettingsAccessTokensRevokedRouteImport.update({
+    id: '/revoked',
+    path: '/revoked',
+    getParentRoute: () => SettingsAccessTokensRoute,
   } as any)
 const ItemsIdVendorsRoute = ItemsIdVendorsRouteImport.update({
   id: '/vendors',
@@ -445,6 +465,7 @@ export interface FileRoutesByFullPath {
   '/sign-up': typeof SignUpRoute
   '/items/$id': typeof ItemsIdRouteWithChildren
   '/join/$token': typeof JoinTokenRoute
+  '/settings/access-tokens': typeof SettingsAccessTokensRouteWithChildren
   '/shopping/$vendorId': typeof ShoppingVendorIdRoute
   '/settings/': typeof SettingsIndexRoute
   '/shopping/': typeof ShoppingIndexRoute
@@ -453,6 +474,7 @@ export interface FileRoutesByFullPath {
   '/items/$id/stock': typeof ItemsIdStockRoute
   '/items/$id/tags': typeof ItemsIdTagsRoute
   '/items/$id/vendors': typeof ItemsIdVendorsRoute
+  '/settings/access-tokens/revoked': typeof SettingsAccessTokensRevokedRoute
   '/settings/household/activity': typeof SettingsHouseholdActivityRoute
   '/settings/household/effects': typeof SettingsHouseholdEffectsRouteWithChildren
   '/settings/household/link-suggestions': typeof SettingsHouseholdLinkSuggestionsRoute
@@ -466,6 +488,7 @@ export interface FileRoutesByFullPath {
   '/settings/household/template': typeof SettingsHouseholdTemplateRoute
   '/settings/household/vendors': typeof SettingsHouseholdVendorsRouteWithChildren
   '/items/$id/': typeof ItemsIdIndexRoute
+  '/settings/access-tokens/': typeof SettingsAccessTokensIndexRoute
   '/settings/household/': typeof SettingsHouseholdIndexRoute
   '/items/$id/relation/$': typeof ItemsIdRelationSplatRoute
   '/settings/household/effects/$ref': typeof SettingsHouseholdEffectsRefRouteWithChildren
@@ -517,12 +540,14 @@ export interface FileRoutesByTo {
   '/items/$id/stock': typeof ItemsIdStockRoute
   '/items/$id/tags': typeof ItemsIdTagsRoute
   '/items/$id/vendors': typeof ItemsIdVendorsRoute
+  '/settings/access-tokens/revoked': typeof SettingsAccessTokensRevokedRoute
   '/settings/household/activity': typeof SettingsHouseholdActivityRoute
   '/settings/household/link-suggestions': typeof SettingsHouseholdLinkSuggestionsRoute
   '/settings/household/members': typeof SettingsHouseholdMembersRoute
   '/settings/household/names': typeof SettingsHouseholdNamesRoute
   '/settings/household/template': typeof SettingsHouseholdTemplateRoute
   '/items/$id': typeof ItemsIdIndexRoute
+  '/settings/access-tokens': typeof SettingsAccessTokensIndexRoute
   '/settings/household': typeof SettingsHouseholdIndexRoute
   '/items/$id/relation/$': typeof ItemsIdRelationSplatRoute
   '/items/$id/relation': typeof ItemsIdRelationIndexRoute
@@ -562,6 +587,7 @@ export interface FileRoutesById {
   '/sign-up': typeof SignUpRoute
   '/items/$id': typeof ItemsIdRouteWithChildren
   '/join/$token': typeof JoinTokenRoute
+  '/settings/access-tokens': typeof SettingsAccessTokensRouteWithChildren
   '/shopping/$vendorId': typeof ShoppingVendorIdRoute
   '/settings/': typeof SettingsIndexRoute
   '/shopping/': typeof ShoppingIndexRoute
@@ -570,6 +596,7 @@ export interface FileRoutesById {
   '/items/$id/stock': typeof ItemsIdStockRoute
   '/items/$id/tags': typeof ItemsIdTagsRoute
   '/items/$id/vendors': typeof ItemsIdVendorsRoute
+  '/settings/access-tokens/revoked': typeof SettingsAccessTokensRevokedRoute
   '/settings/household/activity': typeof SettingsHouseholdActivityRoute
   '/settings/household/effects': typeof SettingsHouseholdEffectsRouteWithChildren
   '/settings/household/link-suggestions': typeof SettingsHouseholdLinkSuggestionsRoute
@@ -583,6 +610,7 @@ export interface FileRoutesById {
   '/settings/household/template': typeof SettingsHouseholdTemplateRoute
   '/settings/household/vendors': typeof SettingsHouseholdVendorsRouteWithChildren
   '/items/$id/': typeof ItemsIdIndexRoute
+  '/settings/access-tokens/': typeof SettingsAccessTokensIndexRoute
   '/settings/household/': typeof SettingsHouseholdIndexRoute
   '/items/$id/relation/$': typeof ItemsIdRelationSplatRoute
   '/settings/household/effects/$ref': typeof SettingsHouseholdEffectsRefRouteWithChildren
@@ -630,6 +658,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/items/$id'
     | '/join/$token'
+    | '/settings/access-tokens'
     | '/shopping/$vendorId'
     | '/settings/'
     | '/shopping/'
@@ -638,6 +667,7 @@ export interface FileRouteTypes {
     | '/items/$id/stock'
     | '/items/$id/tags'
     | '/items/$id/vendors'
+    | '/settings/access-tokens/revoked'
     | '/settings/household/activity'
     | '/settings/household/effects'
     | '/settings/household/link-suggestions'
@@ -651,6 +681,7 @@ export interface FileRouteTypes {
     | '/settings/household/template'
     | '/settings/household/vendors'
     | '/items/$id/'
+    | '/settings/access-tokens/'
     | '/settings/household/'
     | '/items/$id/relation/$'
     | '/settings/household/effects/$ref'
@@ -702,12 +733,14 @@ export interface FileRouteTypes {
     | '/items/$id/stock'
     | '/items/$id/tags'
     | '/items/$id/vendors'
+    | '/settings/access-tokens/revoked'
     | '/settings/household/activity'
     | '/settings/household/link-suggestions'
     | '/settings/household/members'
     | '/settings/household/names'
     | '/settings/household/template'
     | '/items/$id'
+    | '/settings/access-tokens'
     | '/settings/household'
     | '/items/$id/relation/$'
     | '/items/$id/relation'
@@ -746,6 +779,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/items/$id'
     | '/join/$token'
+    | '/settings/access-tokens'
     | '/shopping/$vendorId'
     | '/settings/'
     | '/shopping/'
@@ -754,6 +788,7 @@ export interface FileRouteTypes {
     | '/items/$id/stock'
     | '/items/$id/tags'
     | '/items/$id/vendors'
+    | '/settings/access-tokens/revoked'
     | '/settings/household/activity'
     | '/settings/household/effects'
     | '/settings/household/link-suggestions'
@@ -767,6 +802,7 @@ export interface FileRouteTypes {
     | '/settings/household/template'
     | '/settings/household/vendors'
     | '/items/$id/'
+    | '/settings/access-tokens/'
     | '/settings/household/'
     | '/items/$id/relation/$'
     | '/settings/household/effects/$ref'
@@ -813,6 +849,7 @@ export interface RootRouteChildren {
   SignUpRoute: typeof SignUpRoute
   ItemsIdRoute: typeof ItemsIdRouteWithChildren
   JoinTokenRoute: typeof JoinTokenRoute
+  SettingsAccessTokensRoute: typeof SettingsAccessTokensRouteWithChildren
   SettingsIndexRoute: typeof SettingsIndexRoute
   SettingsHouseholdActivityRoute: typeof SettingsHouseholdActivityRoute
   SettingsHouseholdEffectsRoute: typeof SettingsHouseholdEffectsRouteWithChildren
@@ -894,6 +931,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShoppingVendorIdRouteImport
       parentRoute: typeof ShoppingRoute
     }
+    '/settings/access-tokens': {
+      id: '/settings/access-tokens'
+      path: '/settings/access-tokens'
+      fullPath: '/settings/access-tokens'
+      preLoaderRoute: typeof SettingsAccessTokensRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/join/$token': {
       id: '/join/$token'
       path: '/join/$token'
@@ -914,6 +958,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/household/'
       preLoaderRoute: typeof SettingsHouseholdIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/settings/access-tokens/': {
+      id: '/settings/access-tokens/'
+      path: '/'
+      fullPath: '/settings/access-tokens/'
+      preLoaderRoute: typeof SettingsAccessTokensIndexRouteImport
+      parentRoute: typeof SettingsAccessTokensRoute
     }
     '/items/$id/': {
       id: '/items/$id/'
@@ -1005,6 +1056,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/household/activity'
       preLoaderRoute: typeof SettingsHouseholdActivityRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/settings/access-tokens/revoked': {
+      id: '/settings/access-tokens/revoked'
+      path: '/revoked'
+      fullPath: '/settings/access-tokens/revoked'
+      preLoaderRoute: typeof SettingsAccessTokensRevokedRouteImport
+      parentRoute: typeof SettingsAccessTokensRoute
     }
     '/items/$id/vendors': {
       id: '/items/$id/vendors'
@@ -1321,6 +1379,19 @@ const ItemsIdRouteChildren: ItemsIdRouteChildren = {
 const ItemsIdRouteWithChildren =
   ItemsIdRoute._addFileChildren(ItemsIdRouteChildren)
 
+interface SettingsAccessTokensRouteChildren {
+  SettingsAccessTokensRevokedRoute: typeof SettingsAccessTokensRevokedRoute
+  SettingsAccessTokensIndexRoute: typeof SettingsAccessTokensIndexRoute
+}
+
+const SettingsAccessTokensRouteChildren: SettingsAccessTokensRouteChildren = {
+  SettingsAccessTokensRevokedRoute: SettingsAccessTokensRevokedRoute,
+  SettingsAccessTokensIndexRoute: SettingsAccessTokensIndexRoute,
+}
+
+const SettingsAccessTokensRouteWithChildren =
+  SettingsAccessTokensRoute._addFileChildren(SettingsAccessTokensRouteChildren)
+
 interface SettingsHouseholdEffectsRefRouteChildren {
   SettingsHouseholdEffectsRefNutrientsRoute: typeof SettingsHouseholdEffectsRefNutrientsRoute
   SettingsHouseholdEffectsRefIndexRoute: typeof SettingsHouseholdEffectsRefIndexRoute
@@ -1577,6 +1648,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignUpRoute: SignUpRoute,
   ItemsIdRoute: ItemsIdRouteWithChildren,
   JoinTokenRoute: JoinTokenRoute,
+  SettingsAccessTokensRoute: SettingsAccessTokensRouteWithChildren,
   SettingsIndexRoute: SettingsIndexRoute,
   SettingsHouseholdActivityRoute: SettingsHouseholdActivityRoute,
   SettingsHouseholdEffectsRoute: SettingsHouseholdEffectsRouteWithChildren,

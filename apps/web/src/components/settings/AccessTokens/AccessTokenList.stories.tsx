@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { fn } from 'storybook/test'
 import type { AccessToken } from '@/hooks/useAccessTokens'
 import type { HouseholdChoice } from '@/hooks/useMyHouseholds'
-import { AccessTokensCard } from '.'
+import { AccessTokenList } from '.'
 
 // The REAL access tokens card (MCP plan PR 3b). Demo data only: made-up
 // token names, households and last four characters. The dates are set from
@@ -53,9 +53,10 @@ function token(
 }
 
 const meta = {
-  title: 'Components/Settings/AccessTokensCard',
-  component: AccessTokensCard,
+  title: 'Components/Settings/AccessTokenList',
+  component: AccessTokenList,
   args: {
+    view: 'active',
     tokens: [],
     households,
     onCreate: fn(async (input) => ({
@@ -66,7 +67,7 @@ const meta = {
     onRevoke: fn(async () => {}),
   },
   parameters: { layout: 'padded' },
-} satisfies Meta<typeof AccessTokensCard>
+} satisfies Meta<typeof AccessTokenList>
 
 export default meta
 type Story = StoryObj<typeof meta>
@@ -96,15 +97,28 @@ export const SeveralTokens: Story = {
   },
 }
 
-/** A revoked and an expired token: no Revoke button, muted name. */
+const mixed = [
+  token('t1', 'Claude Code on my laptop'),
+  token('t2', 'Old agent', { lastFour: 'r3vK', revokedAt: at(-1) }),
+  token('t3', 'Trial', { lastFour: 'eXp1', expiresAt: at(-3) }),
+]
+
+/** The Active tab of a mix: only the open token shows. */
+export const ActiveOfMixed: Story = {
+  args: { tokens: mixed },
+}
+
+/**
+ * The Revoked tab of the same mix: the revoked and the expired token, no
+ * Revoke button, muted names, no New token.
+ */
 export const RevokedAndExpired: Story = {
-  args: {
-    tokens: [
-      token('t1', 'Claude Code on my laptop'),
-      token('t2', 'Old agent', { lastFour: 'r3vK', revokedAt: at(-1) }),
-      token('t3', 'Trial', { lastFour: 'eXp1', expiresAt: at(-3) }),
-    ],
-  },
+  args: { view: 'revoked', tokens: mixed },
+}
+
+/** The Revoked tab with nothing revoked. */
+export const NothingRevoked: Story = {
+  args: { view: 'revoked', tokens: [token('t1', 'Claude Code on my laptop')] },
 }
 
 /** A token of a household the person left: "No access to …", Revoke stays. */
@@ -130,22 +144,4 @@ export const ManyTokens: Story = {
       token(`t${i}`, `Agent ${i + 1}`),
     ),
   },
-}
-
-/** In the 224px desktop sidebar. */
-export const Compact: Story = {
-  args: {
-    compact: true,
-    tokens: [
-      token('t1', 'Claude Code on my laptop with a long name'),
-      token('t2', 'Old agent', { lastFour: 'r3vK', revokedAt: at(-1) }),
-    ],
-  },
-  decorators: [
-    (Story) => (
-      <div className="w-56 bg-background-surface">
-        <Story />
-      </div>
-    ),
-  ],
 }

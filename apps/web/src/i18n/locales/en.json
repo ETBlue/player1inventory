@@ -896,6 +896,13 @@
         "lastUsed": "Last used {{when}}",
         "neverUsed": "Never used",
         "showAll": "Show all ({{count}})",
+        "navDescription": "Let an AI agent read your carts and stock.",
+        "tabsLabel": "Access token sections",
+        "tabActive": "Active",
+        "tabRevoked": "Revoked",
+        "activeHeading": "Active tokens ({{count}})",
+        "revokedHeading": "Revoked and expired tokens ({{count}})",
+        "emptyRevoked": "No revoked or expired tokens.",
         "dialog": {
           "title": "New access token",
           "expiry": "Expires",
