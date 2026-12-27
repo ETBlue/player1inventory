@@ -2205,6 +2205,7 @@ const CART_DESCRIPTION_MIGRATION = '20261220000000_add_cart_description'
 const VENDOR_CATEGORIES_MIGRATION = '20261226000000_add_vendor_categories'
 const LOCATION_TREE_MIGRATION = '20261227000000_add_location_tree'
 const VENDOR_CATEGORY_SUGGESTIONS_MIGRATION = '20261228000000_add_vendor_category_suggestions'
+const ITEM_GROUPS_MIGRATION = '20261229000000_add_item_groups'
 
 const PARKED_ROOT = join(SERVER_DIR, '.migration-under-test')
 const migrationDir = (name: string) => join(SERVER_DIR, 'prisma/migrations', name)
@@ -5549,6 +5550,171 @@ async function assertVendorCategorySuggestions(): Promise<void> {
   assert((left[0]?.n ?? -1) === 0, `deleting the household deletes every row of it (left: ${left[0]?.n ?? 'unknown'})`)
 }
 
+// add_item_groups (interchangeable groups plan PR G1a, order rule 6): four
+// new, empty tables. Checks: the tables and their columns; no old table got
+// a new column; no household has a group row after the deploy; the unique
+// "itemId" refuses a second group for one item; the four CHECKs; and the
+// cascades (item, group, location, recipe, household). Raw SQL only, its own
+// fixture rows (prefix 'ig-').
+async function assertItemGroups(): Promise<void> {
+  console.log('add_item_groups:')
+  const expected: Record<string, string[]> = {
+    ItemGroup: ['id', 'name', 'names', 'description', 'unit', 'unitNames', 'householdId', 'createdAt', 'updatedAt'],
+    ItemGroupMember: ['groupId', 'itemId', 'countsAs', 'order', 'updatedAt'],
+    ItemGroupStock: ['id', 'groupId', 'locationId', 'isActive', 'targetQuantity', 'refillThreshold', 'createdAt', 'updatedAt'],
+    RecipeGroupLine: ['recipeId', 'groupId', 'defaultAmount', 'order'],
+  }
+  for (const [table, wanted] of Object.entries(expected)) {
+    const columns = await columnNamesOf(table)
+    const read = [...columns].sort().join(', ') || 'no table'
+    assert(
+      wanted.length === columns.size && wanted.every((c) => columns.has(c)),
+      `"${table}" has exactly ${wanted.join(', ')} (read: ${read})`,
+    )
+  }
+  // The old tables keep their columns: a group lives in its own tables, never
+  // in a column on Item, ItemStock, Recipe or Location.
+  for (const table of ['Item', 'ItemStock', 'Recipe', 'Location']) {
+    const columns = await columnNamesOf(table)
+    const stray = [...columns].filter((c) => /group|countsAs/i.test(c))
+    assert(stray.length === 0, `"${table}" has no group column (read: ${stray.join(', ') || 'none'})`)
+  }
+  const groupRows = await prisma.$queryRaw<{ n: number }[]>`
+    SELECT (
+      (SELECT count(*) FROM "ItemGroup") + (SELECT count(*) FROM "ItemGroupMember") +
+      (SELECT count(*) FROM "ItemGroupStock") + (SELECT count(*) FROM "RecipeGroupLine")
+    )::int AS n
+  `
+  assert((groupRows[0]?.n ?? -1) === 0, `no household has a group row after the deploy (read: ${groupRows[0]?.n ?? 'unknown'})`)
+  const checks = await prisma.$queryRaw<{ name: string }[]>`
+    SELECT conname::text AS name FROM pg_constraint
+    WHERE contype = 'c' AND conrelid::regclass::text IN ('"ItemGroupMember"', '"ItemGroupStock"', '"RecipeGroupLine"')
+    ORDER BY 1
+  `
+  assert(
+    checks.map((c) => c.name).join(',') ===
+      'ItemGroupMember_countsAs_positive,ItemGroupStock_refillThreshold_not_negative,ItemGroupStock_targetQuantity_not_negative,RecipeGroupLine_defaultAmount_positive',
+    `the four CHECK constraints exist (read: ${checks.map((c) => c.name).join(',') || 'none'})`,
+  )
+  const fks = await prisma.$queryRaw<{ name: string; rule: string }[]>`
+    SELECT tc.constraint_name::text AS name, rc.delete_rule::text AS rule
+    FROM information_schema.table_constraints tc
+    JOIN information_schema.referential_constraints rc ON rc.constraint_name = tc.constraint_name
+    WHERE tc.table_name::text IN ('ItemGroup', 'ItemGroupMember', 'ItemGroupStock', 'RecipeGroupLine')
+      AND tc.constraint_type = 'FOREIGN KEY'
+    ORDER BY 1
+  `
+  assert(
+    fks.length === 7 && fks.every((f) => f.rule === 'CASCADE'),
+    `seven foreign keys, all ON DELETE CASCADE (read: ${fks.map((f) => `${f.name} ${f.rule}`).join(', ') || 'none'})`,
+  )
+
+  // ── Fixture: one household, two locations, three items, one recipe ──
+  await prisma.$executeRaw`
+    INSERT INTO "Household" ("id","name","createdAt","updatedAt") VALUES ('ig-house','Groups',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Location" ("id","name","order","householdId","topLocationId","createdAt","updatedAt") VALUES
+      ('ig-house-loc','House',0,'ig-house','ig-house-loc',NOW(),NOW()),
+      ('ig-car-loc','Car',1,'ig-house','ig-car-loc',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Item" ("id","name","targetUnit","consumeAmount","expirationMode","householdId","createdAt","updatedAt") VALUES
+      ('ig-napa','napa cabbage','package',1,'disabled','ig-house',NOW(),NOW()),
+      ('ig-cabbage','cabbage','package',1,'disabled','ig-house',NOW(),NOW()),
+      ('ig-spinach','spinach','measurement',1,'disabled','ig-house',NOW(),NOW())
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "Recipe" ("id","name","householdId") VALUES ('ig-recipe','Soup','ig-house')
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "ItemGroup" ("id","name","householdId","updatedAt") VALUES
+      ('ig-leafy','leafy greens','ig-house',NOW()),
+      ('ig-roots','roots','ig-house',NOW())
+  `
+  const member = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "ItemGroupMember" ("groupId","itemId","countsAs","updatedAt") VALUES
+      ('ig-leafy','ig-napa',4,NOW()),
+      ('ig-leafy','ig-cabbage',4,NOW()),
+      ('ig-leafy','ig-spinach',0.004,NOW())
+  `)
+  assert(member === undefined, `three members are accepted, "order" defaulting (read: ${member ?? 'no error'})`)
+  const secondGroup = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "ItemGroupMember" ("groupId","itemId","countsAs","updatedAt") VALUES ('ig-roots','ig-napa',1,NOW())
+  `)
+  assert(secondGroup === '23505', `an item in a second group is refused with 23505 (read: ${secondGroup ?? 'no error'})`)
+  const zero = await postgresCodeOf(() => prisma.$executeRaw`
+    UPDATE "ItemGroupMember" SET "countsAs" = 0 WHERE "itemId" = 'ig-napa'
+  `)
+  assert(zero === '23514', `"countsAs" 0 is refused with 23514 (read: ${zero ?? 'no error'})`)
+  const stock = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "ItemGroupStock" ("id","groupId","locationId","targetQuantity","refillThreshold","updatedAt") VALUES
+      ('ig-s-house','ig-leafy','ig-house-loc',8,4,NOW()),
+      ('ig-s-car','ig-leafy','ig-car-loc',2,0,NOW())
+  `)
+  assert(stock === undefined, `a group stock row per location is accepted (read: ${stock ?? 'no error'})`)
+  const active = await prisma.$queryRaw<{ isActive: boolean }[]>`SELECT "isActive" FROM "ItemGroupStock" WHERE "id" = 'ig-s-car'`
+  assert(active[0]?.isActive === true, `"isActive" defaults to true (read: ${String(active[0]?.isActive ?? 'no row')})`)
+  const sameLocation = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "ItemGroupStock" ("id","groupId","locationId","updatedAt") VALUES ('ig-s-dup','ig-leafy','ig-house-loc',NOW())
+  `)
+  assert(sameLocation === '23505', `a second group stock row at one location is refused with 23505 (read: ${sameLocation ?? 'no error'})`)
+  const negativeTarget = await postgresCodeOf(() => prisma.$executeRaw`
+    UPDATE "ItemGroupStock" SET "targetQuantity" = -1 WHERE "id" = 'ig-s-house'
+  `)
+  assert(negativeTarget === '23514', `a negative target is refused with 23514 (read: ${negativeTarget ?? 'no error'})`)
+  const negativeRefill = await postgresCodeOf(() => prisma.$executeRaw`
+    UPDATE "ItemGroupStock" SET "refillThreshold" = -1 WHERE "id" = 'ig-s-house'
+  `)
+  assert(negativeRefill === '23514', `a negative refill level is refused with 23514 (read: ${negativeRefill ?? 'no error'})`)
+  const line = await postgresCodeOf(() => prisma.$executeRaw`
+    INSERT INTO "RecipeGroupLine" ("recipeId","groupId","defaultAmount") VALUES ('ig-recipe','ig-leafy',1)
+  `)
+  assert(line === undefined, `a recipe group line is accepted (read: ${line ?? 'no error'})`)
+  const zeroLine = await postgresCodeOf(() => prisma.$executeRaw`
+    UPDATE "RecipeGroupLine" SET "defaultAmount" = 0 WHERE "recipeId" = 'ig-recipe'
+  `)
+  assert(zeroLine === '23514', `a recipe group line of 0 is refused with 23514 (read: ${zeroLine ?? 'no error'})`)
+
+  // ── The cascades ──
+  const count = async (sql: Prisma.Sql) => (await prisma.$queryRaw<{ n: number }[]>(sql))[0]?.n ?? -1
+  await prisma.$executeRaw`DELETE FROM "Item" WHERE "id" = 'ig-napa'`
+  const membersLeft = await count(Prisma.sql`SELECT count(*)::int AS n FROM "ItemGroupMember" WHERE "groupId" = 'ig-leafy'`)
+  assert(membersLeft === 2, `deleting an item deletes its member row only (members left: ${membersLeft})`)
+  await prisma.$executeRaw`DELETE FROM "Location" WHERE "id" = 'ig-car-loc'`
+  const stocksLeft = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "ItemGroupStock" WHERE "id" LIKE 'ig-%' ORDER BY 1`
+  assert(
+    stocksLeft.map((r) => r.id).join(',') === 'ig-s-house',
+    `deleting a location deletes its group stock rows only (read: ${stocksLeft.map((r) => r.id).join(',') || 'none'})`,
+  )
+  await prisma.$executeRaw`
+    INSERT INTO "RecipeGroupLine" ("recipeId","groupId","defaultAmount") VALUES ('ig-recipe','ig-roots',2)
+  `
+  await prisma.$executeRaw`DELETE FROM "ItemGroup" WHERE "id" = 'ig-leafy'`
+  const afterGroup = await count(Prisma.sql`
+    SELECT (
+      (SELECT count(*) FROM "ItemGroupMember" WHERE "groupId" = 'ig-leafy') +
+      (SELECT count(*) FROM "ItemGroupStock" WHERE "groupId" = 'ig-leafy') +
+      (SELECT count(*) FROM "RecipeGroupLine" WHERE "groupId" = 'ig-leafy')
+    )::int AS n
+  `)
+  assert(afterGroup === 0, `deleting a group deletes its members, stock rows and recipe lines (left: ${afterGroup})`)
+  const itemsKept = await count(Prisma.sql`SELECT count(*)::int AS n FROM "Item" WHERE "id" IN ('ig-cabbage','ig-spinach')`)
+  assert(itemsKept === 2, `deleting a group keeps its member items (read: ${itemsKept})`)
+  await prisma.$executeRaw`DELETE FROM "Recipe" WHERE "id" = 'ig-recipe'`
+  const linesLeft = await count(Prisma.sql`SELECT count(*)::int AS n FROM "RecipeGroupLine" WHERE "groupId" = 'ig-roots'`)
+  assert(linesLeft === 0, `deleting a recipe deletes its group lines (left: ${linesLeft})`)
+  await prisma.$executeRaw`DELETE FROM "Household" WHERE "id" = 'ig-house'`
+  const left = await count(Prisma.sql`
+    SELECT (
+      (SELECT count(*) FROM "ItemGroup" WHERE "id" LIKE 'ig-%') +
+      (SELECT count(*) FROM "Item" WHERE "id" LIKE 'ig-%') +
+      (SELECT count(*) FROM "Location" WHERE "id" LIKE 'ig-%')
+    )::int AS n
+  `)
+  assert(left === 0, `deleting the household deletes every row of it (left: ${left})`)
+}
+
 async function main(): Promise<void> {
   // Self-heal: if a previous run was killed between parking and restoring,
   // recover instead of throwing on the renameSync below.
@@ -5779,6 +5945,10 @@ async function main(): Promise<void> {
   // After assertNameSuggestions; its own fixture rows only.
   console.log(`Asserting, after ${VENDOR_CATEGORY_SUGGESTIONS_MIGRATION}...`)
   await assertVendorCategorySuggestions()
+
+  // After assertVendorCategorySuggestions; its own fixture rows only.
+  console.log(`Asserting, after ${ITEM_GROUPS_MIGRATION}...`)
+  await assertItemGroups()
 
   // ══════════════════════════════════════════════════════════════════════
   // PR 5 — Item's five stock state columns are gone, ItemStock's are not

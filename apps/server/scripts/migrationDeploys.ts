@@ -113,6 +113,8 @@ export const MIGRATION_DEPLOYS = [
     // Its check reads vendor rows the earlier steps wrote.
     // add_vendor_category_suggestions (vendor categories plan PR VC1b) needs
     // no seed step: two enums, one activity action and one new, empty table.
+    // add_item_groups (interchangeable groups plan PR G1a) needs no seed
+    // step: four new, empty tables and four CHECK constraints.
     // This deploy runs AFTER the `finally` in main(), where restoreIfParked
     // has put back every parked migration. So the LAST group is whatever is
     // still parked at that point, and it must be the last group here.
@@ -146,6 +148,7 @@ export const MIGRATION_DEPLOYS = [
       '20261226000000_add_vendor_categories',
       '20261227000000_add_location_tree',
       '20261228000000_add_vendor_category_suggestions',
+      '20261229000000_add_item_groups',
     ],
   },
 ] as const
