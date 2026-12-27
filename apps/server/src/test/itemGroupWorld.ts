@@ -9,8 +9,9 @@
 // transactions at the same time (householdWorld.ts).
 //
 // The cascades: `deleteItems(ids)` (an item delete takes its stock rows and
-// its member row) and `deleteLocations(ids)` (a location delete takes its
-// stock rows and its group stock rows).
+// its member row), `deleteLocations(ids)` (a location delete takes its
+// stock rows and its group stock rows), and `recipe.delete` (a recipe
+// delete takes its group lines).
 //
 // ```ts
 // vi.mock('../lib/prisma.js', async () => {
@@ -30,17 +31,36 @@ type CatalogRow = { id: string; householdId: string } & Record<string, unknown>
 export function createItemGroupWorld() {
   const world = createHouseholdWorld()
   const items = createOwnedRowFake<CatalogRow>({ model: 'Item', scope: 'householdId', rows: [] })
-  const recipes = createOwnedRowFake<CatalogRow>({ model: 'Recipe', scope: 'householdId', rows: [] })
   const logs = createInventoryLogFake()
   const groups = createItemGroupFake({
     recipeHousehold: (id) => recipes.state.rows.find((r) => r.id === id)?.householdId,
+  })
+  // `include: { items, groupLines }` on a recipe read. This world has no
+  // `RecipeItem` store, so `items` is always empty; `groupLines` reads the
+  // group fake's recipe lines.
+  const recipes = createOwnedRowFake<CatalogRow>({
+    model: 'Recipe',
+    scope: 'householdId',
+    rows: [],
+    relations: (row) => ({
+      items: [],
+      groupLines: groups.state.lines.filter((l) => l.recipeId === row.id).map((l) => ({ ...l })),
+    }),
   })
   const rawSql: string[] = []
 
   world.extend(
     {
       item: items.client,
-      recipe: recipes.client,
+      recipe: {
+        ...recipes.client,
+        // ON DELETE CASCADE from `Recipe`: its group lines go.
+        delete: async (args: Parameters<typeof recipes.client.delete>[0]) => {
+          const row = await recipes.client.delete(args)
+          groups.forgetRecipes([row.id])
+          return row
+        },
+      },
       inventoryLog: logs.client,
       ...groups.client,
       $queryRaw: async (strings: TemplateStringsArray) => {
