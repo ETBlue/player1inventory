@@ -921,7 +921,9 @@
           "commandHelp": "Paste it in a terminal to add this server to Claude Code.",
           "copyCommand": "Copy command",
           "commandCopied": "Command copied.",
-          "commandCopyFailed": "Could not copy. Select the command and copy it by hand."
+          "commandCopyFailed": "Could not copy. Select the command and copy it by hand.",
+          "showToken": "Show token",
+          "showCommand": "Show command"
         },
         "limitReached": "You have {{count}} open tokens, the most allowed. Revoke one to make a new one."
       }

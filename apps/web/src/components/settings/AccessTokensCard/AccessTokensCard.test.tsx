@@ -16,6 +16,10 @@ const PLAIN = 'p1i_pat_demoDEMOdemoDEMOdemoDEMOdemoDEMOdemoWxYz'
 const COMMAND =
   'claude mcp add --transport http p1i http://localhost:4000/mcp ' +
   `--header "Authorization: Bearer ${PLAIN}"`
+// The same command while its row is hidden: only the token part is dots.
+const MASKED_COMMAND =
+  'claude mcp add --transport http p1i http://localhost:4000/mcp ' +
+  '--header "Authorization: Bearer ••••••••"'
 
 // The ACTIVE household is the SECOND in the list, so a dialog that took the
 // first one would send the wrong id.
@@ -242,8 +246,12 @@ describe('the new token dialog', () => {
     const { user, dialog } = await openDialogAndName('Claude')
     await user.click(within(dialog).getByRole('button', { name: 'Create' }))
 
-    // The token shows once, with the warning and the server URL
+    // The token shows once, hidden at first, with the warning and the
+    // server URL. The real token is not on the page until Show token
     const field = await within(dialog).findByLabelText('Your token')
+    expect(field).toHaveValue('••••••••')
+    expect(document.body.innerHTML).not.toContain(PLAIN)
+    await user.click(within(dialog).getByRole('button', { name: 'Show token' }))
     expect(field).toHaveValue(PLAIN)
     expect(
       within(dialog).getByText(
@@ -297,9 +305,17 @@ describe('the new token dialog', () => {
     const { user, dialog } = await openDialogAndName('Claude')
     await user.click(within(dialog).getByRole('button', { name: 'Create' }))
 
-    // The command field holds the whole one-line command
+    // The command field holds the whole one-line command. Hidden at first,
+    // only the token part is dots
     const field = await within(dialog).findByLabelText('Claude Code command')
+    expect(field).toHaveValue(MASKED_COMMAND)
+    // Show command shows the real command, and leaves the token row hidden:
+    // each row has its own toggle
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Show command' }),
+    )
     expect(field).toHaveValue(COMMAND)
+    expect(within(dialog).getByLabelText('Your token')).toHaveValue('••••••••')
     expect(field).toHaveAccessibleDescription(
       'Paste it in a terminal to add this server to Claude Code.',
     )
@@ -335,7 +351,7 @@ describe('the new token dialog', () => {
     expect(commandStatus).toBeEmptyDOMElement()
   })
 
-  it('user is told to copy the command by hand when copying fails, and the command is selected', async () => {
+  it('user is told to copy the command by hand when copying fails, and the real command is shown and selected', async () => {
     renderCard()
     const { user, dialog } = await openDialogAndName('Claude')
     // No Clipboard API and no execCommand: both ways fail
@@ -355,6 +371,7 @@ describe('the new token dialog', () => {
     expect(within(dialog).getAllByRole('status')[2]).toHaveTextContent(
       'Could not copy. Select the command and copy it by hand.',
     )
+    expect(field).toHaveValue(COMMAND)
     expect(field).toHaveFocus()
     expect(field.selectionStart).toBe(0)
     expect(field.selectionEnd).toBe(COMMAND.length)
@@ -417,22 +434,30 @@ describe('the new token dialog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create' }))
     const token = await within(dialog).findByLabelText('Your token')
     const url = within(dialog).getByLabelText('Server URL')
+    const command = within(dialog).getByLabelText('Claude Code command')
 
-    // Each Copy button is in the row of its field
-    expect(token.closest('[data-copy-row]')).toContainElement(
-      within(dialog).getByRole('button', { name: 'Copy token' }),
-    )
-    expect(url.closest('[data-copy-row]')).toContainElement(
-      within(dialog).getByRole('button', { name: 'Copy server URL' }),
-    )
-
-    // The two in-row buttons show only "Copy": the row says what is copied.
-    // Their names still say it, so they can be told apart
-    for (const name of ['Copy token', 'Copy server URL']) {
-      expect(within(dialog).getByRole('button', { name })).toHaveTextContent(
-        /^Copy$/,
-      )
+    // Each icon button is in the row of its field
+    const rows: [HTMLElement, string[]][] = [
+      [token, ['Show token', 'Copy token']],
+      [url, ['Copy server URL']],
+      [command, ['Show command', 'Copy command']],
+    ]
+    for (const [field, names] of rows) {
+      const row = field.closest('[data-copy-row]') as HTMLElement
+      expect(
+        within(row)
+          .getAllByRole('button')
+          .map((b) => b.getAttribute('aria-label')),
+      ).toEqual(names)
+      // Icon only: no visible text. The name and the tooltip say it
+      for (const name of names) {
+        const button = within(row).getByRole('button', { name })
+        expect(button).toHaveTextContent(/^$/)
+        expect(button).toHaveAttribute('title', name)
+      }
     }
+    // The command is a one-line field now, not a text area
+    expect(command.tagName).toBe('INPUT')
 
     // Done is the only footer button, pushed to the right
     const done = within(dialog).getByRole('button', { name: 'Done' })
