@@ -47,8 +47,8 @@ Interchangeable group (EN) (Q1).
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
 | G-S server | G1a the models and the group writes: migration, `ItemGroup` CRUD, members, `setItemGroupStock`, the `ITEM_GROUP_CHANGED` guard, roles, live publish, the three household-delete places, the shared amount module | `feature/item-groups-g1a-server` | `origin/develop` after W1b MERGED and the server queue free | sub-locations W1b merged (owner order, Q14) | ~1100 | 🔄 PR open |
-| G-S server | G1b the edges: `Recipe.groupLines`, imports, `clearAllData`, the unit switch keeps `countsAs`, "not consumable" refused for a member | `feature/item-groups-g1b-server` | after G1a MERGED | G1a | ~700 | 🔄 PR open |
-| G-S server | G2 readers: MCP `groupNeeds` and `groupId`, `SERVER_INSTRUCTIONS`, `locationWarnings` counts groups | `feature/item-groups-g2-mcp-warnings` | after G1b MERGED | G1a | ~400 | 🔲 |
+| G-S server | G1b the edges: `Recipe.groupLines`, imports, `clearAllData`, the unit switch keeps `countsAs`, "not consumable" refused for a member | `feature/item-groups-g1b-server` | after G1a MERGED | G1a | ~700 | ✅ merged (#744) |
+| G-S server | G2 readers: MCP `groupNeeds` and `groupId`, `SERVER_INSTRUCTIONS`, `locationWarnings` counts groups | `feature/item-groups-g2-server` | after G1b MERGED | G1a | ~400 | 🔄 PR open |
 | G-W web | G3 data and settings: Dexie version, local operations and cascades, documents, hooks, Settings › Interchangeable groups (Info, Items, Stock), item Info "Group" field, unit switch, backups | `feature/item-groups-g3-web-settings` | after VC4 MERGED and G-S ACTIVE on Railway | G-S deployed; VC2 to VC4 merged | ~1300 | 🔲 |
 | G-W web | G4 Pantry: the group line, the fold, the badge, the quick update dialog with member rows, the sub-location total view | `feature/item-groups-g4-pantry` | after G3 merged | G3; sub-locations W2 | ~900 | 🔲 |
 | G-W web | G5 Shopping: the group line on a vendor cart, member picks (1 package each), the cart count | `feature/item-groups-g5-shopping` | after G4 merged | G3 | ~600 | 🔲 |
