@@ -2122,6 +2122,10 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
           // imports are not (see `withCatalogEvent`); `CATALOG` covers it.
           if (data.consumable === false) {
             await prisma.recipeItem.deleteMany({ where: { itemId: id } })
+            // An item in an interchangeable group stays consumable
+            // (lib/consumable.ts, plan PR G1b decision P7). An import never
+            // fails on one row, so the member row is dropped instead.
+            await prisma.itemGroupMember.deleteMany({ where: { itemId: id, group: { householdId } } })
           }
           // NO STOCK IS WRITTEN HERE either — same reason as `bulkCreateItems`
           // above (cloud locations PR 4b). The client sends this payload's stock

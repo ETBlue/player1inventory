@@ -80,10 +80,16 @@ vi.mock('../lib/prisma.js', async () => {
   // `recipe-consumable.resolver.test.ts`; here it only has to answer.
   const recipeItem = { deleteMany: async () => ({ count: 0 }) }
 
+  // Interchangeable groups (plan PR G1b, task G1b.3): read-only here, for
+  // "an item in a group stays consumable" (lib/consumable.ts).
+  const { createItemGroupFake } = await import('../test/itemGroupFake.js')
+  const groups = createItemGroupFake()
   const client: Record<string, unknown> = {}
   const prismaClient = {
     $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(client),
     recipeItem,
+    itemGroupMember: groups.client.itemGroupMember,
+    $groups: groups,
   }
   return {
     prisma: Object.assign(client, prismaClient, {
@@ -114,6 +120,7 @@ vi.mock('../lib/prisma.js', async () => {
 })
 
 import { prisma } from '../lib/prisma.js'
+import type { ItemGroupFake } from '../test/itemGroupFake.js'
 import type { OwnedRowFake } from '../test/ownedRowFake.js'
 
 type ItemRow = {
@@ -129,7 +136,7 @@ type ItemRow = {
   updatedAt: Date
 }
 
-const mockPrisma = prisma as unknown as { $item: OwnedRowFake<ItemRow> }
+const mockPrisma = prisma as unknown as { $item: OwnedRowFake<ItemRow>; $groups: ItemGroupFake }
 
 let server: ApolloServer<Context>
 
@@ -342,5 +349,63 @@ describe('bulkUpsertItems and consumable', () => {
 
     expect(result.errors).toBeUndefined()
     expect(stored('item_flour')?.consumable).toBe(true)
+  })
+})
+
+// Interchangeable groups (plan PR G1b, task G1b.3, design Q9): an item in a
+// group stays consumable.
+function putMilkInGroup() {
+  const groups = mockPrisma.$groups
+  groups.reset()
+  const now = groups.tick()
+  groups.state.groups.push({
+    id: 'grp_dairy',
+    name: '乳品',
+    names: { tw: '乳品' },
+    description: null,
+    unit: null,
+    unitNames: {},
+    householdId: HH,
+    createdAt: now,
+    updatedAt: now,
+  })
+  groups.state.members.push({ groupId: 'grp_dairy', itemId: MILK, countsAs: 1, order: 0, updatedAt: groups.tick() })
+}
+
+describe('an item in an interchangeable group stays consumable', () => {
+  afterAll(() => mockPrisma.$groups.reset())
+
+  it('updateItem: turning Consumable off for a group member is refused with NOT_CONSUMABLE, naming the group', async () => {
+    putMilkInGroup()
+
+    const result = await exec(UPDATE, { id: MILK, input: { consumable: false } })
+
+    expect(result.errors?.[0]?.extensions).toMatchObject({
+      code: 'BAD_USER_INPUT',
+      reason: 'NOT_CONSUMABLE',
+      itemIds: [MILK],
+      groupIds: ['grp_dairy'],
+    })
+    expect(stored(MILK)?.consumable).toBe(true)
+  })
+
+  it('updateItem: an item in no group may still turn Consumable off (control)', async () => {
+    putMilkInGroup()
+    mockPrisma.$groups.state.members = []
+
+    const result = await exec(UPDATE, { id: MILK, input: { consumable: false } })
+
+    expect(result.errors).toBeUndefined()
+    expect(stored(MILK)?.consumable).toBe(false)
+  })
+
+  it('bulkUpsertItems: a file that makes a group member not consumable lands, and the member row is dropped', async () => {
+    putMilkInGroup()
+
+    const result = await exec(BULK_UPSERT, { items: [itemIn(MILK, { consumable: false })] })
+
+    expect(result.errors).toBeUndefined()
+    expect(stored(MILK)?.consumable).toBe(false)
+    expect(mockPrisma.$groups.state.members).toEqual([])
   })
 })

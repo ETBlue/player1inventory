@@ -1,5 +1,5 @@
 import { ApolloServer } from '@apollo/server'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Context } from '../context.js'
 import { resolvers } from '../resolvers/index.js'
 import { typeDefs } from '../schema/index.js'
@@ -132,7 +132,13 @@ vi.mock('../lib/prisma.js', async () => {
     ...catalog,
   })
 
+  // Interchangeable groups (plan PR G1b, task G1b.3): read-only here, for
+  // "an item in a group stays consumable" (lib/consumable.ts).
+  const { createItemGroupFake } = await import('../test/itemGroupFake.js')
+  const groups = createItemGroupFake()
   const client: Record<string, unknown> = {
+    itemGroupMember: groups.client.itemGroupMember,
+    $groups: groups,
     user: (await import('../test/userFake.js')).createUserFake([], {
       householdMembers: () => households.state.householdMembers,
       rowForEveryMember: true,
@@ -191,6 +197,7 @@ vi.mock('../lib/prisma.js', async () => {
 })
 
 import { prisma } from '../lib/prisma.js'
+import type { ItemGroupFake } from '../test/itemGroupFake.js'
 import type { OwnedRowFake } from '../test/ownedRowFake.js'
 
 type ItemRow = {
@@ -215,6 +222,7 @@ const mockPrisma = prisma as unknown as {
   $tagLinks: { rows: { itemId: string; tagId: string }[] }
   $tag: OwnedRowFake<{ id: string; householdId: string; userId: string }>
   $tx: { item: { update: (...args: unknown[]) => unknown; findFirst: (...args: unknown[]) => unknown } }
+  $groups: ItemGroupFake
 }
 
 let server: ApolloServer<Context>
@@ -580,5 +588,44 @@ describe('imports and non-consumable items', () => {
 
     expect(result.errors).toBeUndefined()
     expect(allLinks()).toEqual([`${CAKE}:${PAN}`, `${SOUP}:${EGGS}`])
+  })
+})
+
+// Interchangeable groups (plan PR G1b, task G1b.3, design Q9): an item in a
+// group stays consumable.
+describe('applyShelfFilterPicks: a group member stays consumable', () => {
+  const PICKS = `mutation ($input: ApplyShelfFilterPicksInput!) { applyShelfFilterPicks(input: $input) { id consumable } }`
+  const consumableOf = (id: string) => mockPrisma.$item.state.rows.find((r) => r.id === id)?.consumable
+
+  afterEach(() => mockPrisma.$groups.reset())
+
+  it('a "Not consumable" shelf pick for a group member is refused with NOT_CONSUMABLE, and nothing is written', async () => {
+    const groups = mockPrisma.$groups
+    groups.reset()
+    const now = groups.tick()
+    groups.state.groups.push({
+      id: 'grp_flours',
+      name: '粉類',
+      names: { tw: '粉類' },
+      description: null,
+      unit: null,
+      unitNames: {},
+      householdId: HH,
+      createdAt: now,
+      updatedAt: now,
+    })
+    groups.state.members.push({ groupId: 'grp_flours', itemId: FLOUR, countsAs: 1, order: 0, updatedAt: groups.tick() })
+    const before = allLinks()
+
+    const result = await exec(PICKS, { input: { itemId: FLOUR, addTagIds: [TAG_DAIRY], addVendorIds: [], consumable: false } })
+
+    expect(result.errors?.[0]?.extensions).toMatchObject({
+      code: 'BAD_USER_INPUT',
+      reason: 'NOT_CONSUMABLE',
+      itemIds: [FLOUR],
+      groupIds: ['grp_flours'],
+    })
+    expect(consumableOf(FLOUR)).toBe(true)
+    expect(allLinks()).toEqual(before)
   })
 })
