@@ -27,7 +27,9 @@ export function mcpEndpointUrl(
  * The one-line Claude Code command that adds this server, as in the public
  * guide (`apps/design/src/content/docs/guides/mcp.mdx`, "Claude Code"). One
  * line, with no `\` line break, so it pastes in any shell. The new token
- * dialog shows it with its own Copy button.
+ * dialog shows it with its own Copy button. While the command row is hidden,
+ * the dialog shows `claudeCodeCommand(serverUrl, TOKEN_MASK)`: only the token
+ * part is hidden.
  *
  * Quoting: the token goes inside double quotes. A token is `p1i_pat_` plus
  * 43 base64url characters (`A-Z a-z 0-9 _ -`, see
@@ -39,3 +41,9 @@ export function mcpEndpointUrl(
 export function claudeCodeCommand(serverUrl: string, token: string): string {
   return `claude mcp add --transport http p1i ${serverUrl} --header "Authorization: Bearer ${token}"`
 }
+
+/**
+ * What the new token dialog shows in place of a hidden token: 8 dots. It is
+ * always 8, so it does not tell the token's length.
+ */
+export const TOKEN_MASK = '••••••••'

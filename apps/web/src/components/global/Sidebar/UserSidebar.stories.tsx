@@ -1,7 +1,7 @@
 import { MockedProvider } from '@apollo/client/testing/react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { fn } from 'storybook/test'
-import { accessTokenStoryMocks } from '@/test/accessTokenMocks'
+import { WithRouterContext } from '@/test/routerContext'
 import { UserSidebar } from './UserSidebar'
 
 // The user views on their own, in the same 224px column `Sidebar` gives them.
@@ -14,12 +14,15 @@ const meta: Meta<typeof UserSidebar> = {
   args: { view: 'account', onBack: fn() },
   decorators: [
     (Story) => (
-      <MockedProvider mocks={accessTokenStoryMocks}>
+      <MockedProvider mocks={[]}>
         <nav
           aria-label="Sidebar navigation"
           className="flex flex-col w-56 min-h-dvh bg-background-surface border-r border-accessory-default"
         >
-          <Story />
+          {/* The Access tokens row of the Account panel is a router link */}
+          <WithRouterContext>
+            <Story />
+          </WithRouterContext>
         </nav>
       </MockedProvider>
     ),

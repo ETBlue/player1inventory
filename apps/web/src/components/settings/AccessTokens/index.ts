@@ -1,2 +1,2 @@
-export * from './AccessTokensCard'
+export * from './AccessTokenList'
 export * from './NewAccessTokenDialog'

@@ -40,7 +40,7 @@ in the footer.
 | **The main action is on the right.** | The button that does the work is last: Create, Save, Update, Apply, Confirm, Delete. It is filled: `primary` (the default), or `destructive` when it deletes or throws data away. |
 | **Other actions sit next to the main action.** | A second action (Discard, Skip, Start fresh) goes between the way out and the main action, as an outline button. Group it with the main action in a `div className="flex gap-2"` when the footer must keep the way out alone on the left (see `UnsavedChangesDialog`). |
 | **A lone Done is on the right.** | When the work is already done and one button only closes the dialog (Done, after a token or an invite link is made), it is filled and on the right. The footer needs `className="justify-end"`: with `justify-between` one button sits on the left. |
-| **A copy button is next to what it copies.** | In the same row as the read-only field, on its right, `neutral-outline`, with a `Copy` icon. Its visible text is only **Copy** / 「複製」 (`common.copy`): the row already shows what is copied. Its `aria-label` names it ("Copy token", "Copy server URL", "Copy link"), so a screen reader and a test can tell the buttons apart. Its own `<output>` status line ("Token copied.") sits under the field. A copy button is never in the footer. |
+| **A copy button is next to what it copies.** | In the same row as the read-only field, on its right, never in the footer. The new token dialog uses [a copy field](#a-copy-field): icon-only buttons joined to the field. The invite dialog still has the older look: a separate `neutral-outline` button with a `Copy` icon and the text **Copy** / 「複製」 (`common.copy`), named in its `aria-label` ("Copy link"). Each copy has its own `<output>` status line ("Token copied.") under the field. |
 | **Not full width on a phone.** | Footer buttons keep their own width at 390 px. A footer with three or more buttons adds `flex-wrap`, so a long label goes to a second line instead of out of the dialog. |
 
 While a form dialog saves, the whole dialog locks: its fields, Cancel, the ✕,
@@ -66,32 +66,35 @@ Escape and a click outside ([While a save runs](/patterns/forms/#while-a-save-ru
 </DialogFooter>
 ```
 
-```tsx
-// A copy button in the row of its field
-<div className="flex items-start gap-2">
-  <div className="min-w-0 flex-1">
-    <Input id={urlId} ref={urlRef} readOnly value={serverUrl} />
-  </div>
-  <Button
-    type="button"
-    variant="neutral-outline"
-    className="shrink-0"
-    aria-label={t('settings.account.tokens.dialog.copyServerUrl')}
-    onClick={handleCopyUrl}
-  >
-    <Copy />
-    {t('common.copy')}
-  </Button>
-</div>
-<output className="block text-sm empty:hidden">{/* status */}</output>
-```
+## A copy field
 
-The field shrinks (`min-w-0 flex-1` on a wrapper: `Input` puts its own
-`w-full` wrapper around the `<input>`), and the button does not (`shrink-0`).
-So the row fits at 390 px. A copy button under a multi-line value (the
-Claude Code command) is not in a row, so it keeps its full text, **Copy
-command**. A long value is cut at the edge of the field. It is
-still all there: the field selects all of it on focus.
+A copy field is a read-only, one-line field with its icon buttons joined to
+its right edge: one control, with no gap between the field and the buttons.
+The new token dialog has three: the token, the server URL and the Claude Code
+command. Use the shared `CopyField` (`apps/web/src/components/shared/CopyField`).
+
+| Rule | Detail |
+|---|---|
+| **One line.** | A long value (the Claude Code command) stays on one line and scrolls sideways inside the field. The field selects all of it on focus. |
+| **Icon only, with a name.** | The buttons show only an icon, so the row fits at 390 px. Each has an `aria-label` that says what it does ("Copy token", "Copy server URL", "Copy command", "Show token"), and the same text as its tooltip (`title`). |
+| **Copy is last.** | The `Copy` icon is the last button, at the right edge. |
+| **A secret starts hidden.** | A secret (a token) shows 8 dots, `••••••••`, every time the dialog opens. It is a normal text field, not a password field: a browser offers to save a password field. Only the secret part is hidden: the command shows `… Bearer ••••••••"`. So a screenshot never shows a token. |
+| **Show is a toggle.** | A secret has a Show button before Copy: `Eye` while hidden, `EyeOff` while shown. Its name stays the same ("Show token") and `aria-pressed` says whether it is on. Each secret row has its own toggle. |
+| **Copy copies the real text.** | Also while the row is hidden. The field is not changed. |
+| **When copying fails, show it.** | The row shows the real text and selects it, and the status line says "Could not copy. Select the token and copy it by hand." |
+| **Size, focus, colour.** | The buttons are `size="icon"` (32 px, the height of the field), `neutral-outline`. The field loses its right corners and each button covers the border before it by 1 px. A focused part comes to the front, so its focus ring is never cut. Design tokens only, in light and dark. |
+
+```tsx
+<CopyField
+  label={t('settings.account.tokens.dialog.tokenLabel')}
+  value={plainToken}
+  maskedValue={TOKEN_MASK}
+  copyLabel={t('settings.account.tokens.dialog.copy')}
+  showLabel={t('settings.account.tokens.dialog.showToken')}
+  status={statusOf('token')}
+  onCopied={(ok) => setCopyState({ what: 'token', ok })}
+/>
+```
 
 ## Confirms
 

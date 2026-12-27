@@ -32,7 +32,7 @@ A token reads **one household**: the one you choose when you make it. It reads e
 
 1. Open the app and sign in (cloud mode).
 2. Open **Account**: on a computer, the 👤 button at the bottom of the sidebar; on a phone, **Settings**, then the **Account** section.
-3. In **Access tokens**, press **New token**.
+3. Open **Access tokens**. The page opens on the **Active** tab. Press **New token**.
 4. Give it a name you will recognise later, for example "Claude Code on my laptop".
 5. Choose how long it works: 30 days, 90 days, 1 year or never. Shorter is safer.
 6. Choose the household it reads.
@@ -42,9 +42,9 @@ The dialog now shows three things:
 
 | Field | What it is |
 |---|---|
-| **Your token** | the token, starting with `p1i_pat_`. **It is shown only once.** Press **Copy** next to it and keep it somewhere safe, such as a password manager |
-| **Server URL** | the address the agent connects to. It ends in `/mcp`. Press **Copy** next to it to copy it |
-| **Claude Code command** | the command of section 2 with your server URL and token in it. Press **Copy command** to copy it |
+| **Your token** | the token, starting with `p1i_pat_`. **It is shown only once.** It is hidden as dots, so a screenshot does not show it. Press the eye button to see it. Press the copy button next to it and keep it somewhere safe, such as a password manager. The copy button copies the real token, also while it is hidden |
+| **Server URL** | the address the agent connects to. It ends in `/mcp`. Press the copy button next to it to copy it |
+| **Claude Code command** | the command of section 2 with your server URL and token in it. Its token part is hidden as dots too. Press the copy button next to it to copy the whole command |
 
 Then press **Done**. After that the app shows only the last four characters of the token.
 
@@ -70,7 +70,7 @@ claude mcp add --transport http p1i <SERVER_URL> \
   --header "Authorization: Bearer <TOKEN>"
 ```
 
-The new token dialog also shows this command with your server URL and token already in it. Press **Copy command** and paste it in a terminal.
+The new token dialog also shows this command with your server URL and token already in it. Press the copy button next to it and paste it in a terminal.
 
 `p1i` is the name Claude Code uses for this server; you can choose another. Then start Claude Code and ask, for example:
 
@@ -215,8 +215,8 @@ Some example questions:
 ## Revoke a token
 
 1. Open **Account** › **Access tokens**.
-2. Press the bin button next to the token, then **Revoke**.
+2. On the **Active** tab, press the bin button next to the token, then **Revoke**.
 
-The token stops working at once: the server answers `401`. The token stays in the list as "Revoked". An expired token stays in the list as "Expired".
+The token stops working at once: the server answers `401`. The token moves to the **Revoked** tab and says "Revoked". An expired token is on the **Revoked** tab too, and says "Expired".
 
 A token of a household you have left shows "No access to …". It does not work any more; you can revoke it to clean up the list.

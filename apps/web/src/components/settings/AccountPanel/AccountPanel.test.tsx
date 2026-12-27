@@ -2,6 +2,7 @@ import { useUser } from '@clerk/react'
 import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { E2E_USER_ID_STORAGE_KEY } from '@/lib/e2eUser'
+import { WithRouterContext } from '@/test/routerContext'
 import { AccountLabel, AccountPanel } from '.'
 
 // A Clerk user with every field the panel reads. The two dates differ, so a
@@ -61,7 +62,7 @@ describe('AccountPanel', () => {
   it('user in local mode sees only the data mode card in Account', () => {
     // Given local mode (no data-mode key)
     // When the Account panel renders
-    render(<AccountPanel />)
+    render(<AccountPanel />, { wrapper: WithRouterContext })
 
     // Then the data mode card is there, so a local user can reach sign-in
     expect(screen.getByText('Offline Mode')).toBeInTheDocument()
@@ -81,16 +82,17 @@ describe('AccountPanel', () => {
     expect(screen.queryByText('Access tokens')).not.toBeInTheDocument()
   })
 
-  it('user in cloud mode sees the access tokens card between the account card and the data mode card', () => {
+  it('user in cloud mode sees a link to the Access tokens page between the account card and the data mode card', () => {
     // Given cloud mode
     localStorage.setItem('data-mode', 'cloud')
 
     // When the panel renders
-    render(<AccountPanel />)
+    render(<AccountPanel />, { wrapper: WithRouterContext })
 
     // Then the three cards come in this order
     const details = screen.getByText('Account details')
-    const tokens = screen.getByRole('heading', { name: 'Access tokens' })
+    const tokens = screen.getByRole('link', { name: /^Access tokens/ })
+    expect(tokens).toHaveAttribute('href', '/settings/access-tokens')
     const dataMode = screen.getByText('Cloud Mode')
     expect(
       details.compareDocumentPosition(tokens) &
@@ -107,7 +109,7 @@ describe('AccountPanel', () => {
     localStorage.setItem('data-mode', 'cloud')
 
     // When the panel renders
-    render(<AccountPanel />)
+    render(<AccountPanel />, { wrapper: WithRouterContext })
 
     // Then the account card lists name, email, last sign-in and account
     // created, each with its own value
@@ -136,7 +138,7 @@ describe('AccountPanel', () => {
     clerkReturns({ ...CLERK_USER, fullName: '', lastSignInAt: null })
 
     // When the panel renders
-    render(<AccountPanel />)
+    render(<AccountPanel />, { wrapper: WithRouterContext })
 
     // Then only the two fields with a value are listed
     expect(accountRows()).toEqual([
@@ -155,7 +157,7 @@ describe('AccountPanel', () => {
     })
 
     // When the panel renders
-    render(<AccountPanel />)
+    render(<AccountPanel />, { wrapper: WithRouterContext })
 
     // Then the stand-in shows the test user id, and nothing from Clerk
     expect(screen.getByText('Account details')).toBeInTheDocument()
@@ -177,7 +179,7 @@ describe('AccountPanel', () => {
       throw new Error('useUser called with no ClerkProvider')
     })
 
-    render(<AccountPanel />)
+    render(<AccountPanel />, { wrapper: WithRouterContext })
 
     expect(accountRows()).toEqual([['Test user ID', 'e2e-user-2']])
     localStorage.removeItem(E2E_USER_ID_STORAGE_KEY)

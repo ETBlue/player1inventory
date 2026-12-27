@@ -1,6 +1,6 @@
 import { MockedProvider } from '@apollo/client/testing/react'
 import type { Meta, StoryObj } from '@storybook/react'
-import { accessTokenStoryMocks } from '@/test/accessTokenMocks'
+import { WithRouterContext } from '@/test/routerContext'
 import { AccountPanel } from '.'
 
 // The panel reads `data-mode` from localStorage, so each story sets it in
@@ -13,8 +13,11 @@ const meta: Meta<typeof AccountPanel> = {
   component: AccountPanel,
   decorators: [
     (Story) => (
-      <MockedProvider mocks={accessTokenStoryMocks}>
-        <Story />
+      <MockedProvider mocks={[]}>
+        {/* The Access tokens row is a router link */}
+        <WithRouterContext>
+          <Story />
+        </WithRouterContext>
       </MockedProvider>
     ),
   ],

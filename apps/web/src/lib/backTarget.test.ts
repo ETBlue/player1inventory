@@ -41,6 +41,13 @@ function elementLast(entries: readonly NavigationEntry[]): string {
 
 // Moved from `hooks/useAppNavigation.test.ts` unchanged (plan task B.4).
 describe('isSamePage', () => {
+  it('counts the two tabs of the Access tokens page as one page', () => {
+    expect(
+      isSamePage('/settings/access-tokens', '/settings/access-tokens/revoked'),
+    ).toBe(true)
+    expect(isSamePage('/settings/access-tokens', '/settings')).toBe(false)
+  })
+
   it('treats item detail tabs as same page', () => {
     expect(isSamePage('/items/123', '/items/123/tags')).toBe(true)
     expect(isSamePage('/items/123/tags', '/items/123/vendors')).toBe(true)

@@ -1,7 +1,7 @@
 import { ACCESS_TOKEN_NAME_MAX } from '@p1i/types'
-import { Copy } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CopyField } from '@/components/shared/CopyField'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { Button } from '@/components/ui/button'
 import {
@@ -28,9 +28,14 @@ import type {
   CreatedAccessToken,
 } from '@/hooks/useAccessTokens'
 import type { HouseholdChoice } from '@/hooks/useMyHouseholds'
-import { copyText } from '@/lib/copyText'
-import { claudeCodeCommand, mcpEndpointUrl } from '@/lib/mcpEndpoint'
+import {
+  claudeCodeCommand,
+  mcpEndpointUrl,
+  TOKEN_MASK,
+} from '@/lib/mcpEndpoint'
 import { showSaveError } from '@/lib/saveError'
+
+type CopyWhat = 'token' | 'url' | 'command'
 
 const EXPIRY_CHOICES: AccessTokenExpiry[] = [
   'DAYS_30',
@@ -63,14 +68,14 @@ export interface NewAccessTokenDialogProps {
  * choice too, so the person always sees which household it reads. It starts
  * on the household the person acts in (`isActive`).
  *
- * Step 2, the token, shown ONCE: a read-only field with **Copy** (named
- * "Copy token"; `copyText`) in the same row, the server URL an agent connects
- * to with **Copy** (named "Copy server URL") in its row, the Claude Code command that adds the
- * server (`claudeCodeCommand`) with **Copy command** under it, and **Done**
- * at the right of the footer (design guide, *Components › Dialog*). Each copy
- * button has its own polite status line under its field. Only the status
- * line of the last copy shows, so the person knows which one was copied.
- * Never log the token.
+ * Step 2, the token, shown ONCE, in three `CopyField` rows: the token
+ * (hidden, with Show and Copy), the server URL an agent connects to (Copy
+ * only), and the Claude Code command that adds the server
+ * (`claudeCodeCommand`; hidden with only its token part as dots, with its
+ * own Show and Copy). **Done** is at the right of the footer (design guide,
+ * *Components › Dialog*). Each row has its own polite status line. Only the
+ * status line of the last copy shows, so the person knows which one was
+ * copied. Never log the token.
  */
 export function NewAccessTokenDialog({
   onClose,
@@ -90,20 +95,13 @@ export function NewAccessTokenDialog({
   const [plainToken, setPlainToken] = useState<string | null>(null)
   // What was copied last, and whether it worked.
   const [copyState, setCopyState] = useState<{
-    what: 'token' | 'url' | 'command'
+    what: CopyWhat
     ok: boolean
   } | null>(null)
-  const tokenRef = useRef<HTMLInputElement>(null)
-  const urlRef = useRef<HTMLInputElement>(null)
-  const commandRef = useRef<HTMLTextAreaElement>(null)
   const nameId = useId()
   const expiryId = useId()
   const householdId = useId()
   const householdHelpId = useId()
-  const tokenId = useId()
-  const urlId = useId()
-  const commandId = useId()
-  const commandHelpId = useId()
   const serverUrl = mcpEndpointUrl()
 
   // The person's pick, else the household they act in. The list may arrive
@@ -146,27 +144,16 @@ export function NewAccessTokenDialog({
     })
   }
 
-  async function handleCopy() {
-    if (!plainToken) return
-    // Copy from the visible field: the dialog keeps focus inside itself
-    // (see `copyText`).
-    const ok = await copyText(plainToken, { from: tokenRef.current })
-    if (!ok) tokenRef.current?.select()
-    setCopyState({ what: 'token', ok })
-  }
-
-  async function handleCopyUrl() {
-    const ok = await copyText(serverUrl, { from: urlRef.current })
-    if (!ok) urlRef.current?.select()
-    setCopyState({ what: 'url', ok })
-  }
-
-  async function handleCopyCommand() {
-    if (!plainToken) return
-    const command = claudeCodeCommand(serverUrl, plainToken)
-    const ok = await copyText(command, { from: commandRef.current })
-    if (!ok) commandRef.current?.select()
-    setCopyState({ what: 'command', ok })
+  // The status line of a copy field: only the row copied last speaks.
+  const STATUS_KEYS = {
+    token: ['copied', 'copyFailed'],
+    url: ['serverUrlCopied', 'serverUrlCopyFailed'],
+    command: ['commandCopied', 'commandCopyFailed'],
+  } as const
+  function statusOf(what: CopyWhat): string | undefined {
+    if (copyState?.what !== what) return undefined
+    const [okKey, failKey] = STATUS_KEYS[what]
+    return t(`settings.account.tokens.dialog.${copyState.ok ? okKey : failKey}`)
   }
 
   return (
@@ -187,129 +174,39 @@ export function NewAccessTokenDialog({
                   <DialogDescription className="font-medium text-foreground-default">
                     {t('settings.account.tokens.dialog.copyNow')}
                   </DialogDescription>
-                  <div className="space-y-2">
-                    <Label htmlFor={tokenId}>
-                      {t('settings.account.tokens.dialog.tokenLabel')}
-                    </Label>
-                    {/* The field and its Copy button share one row. The field
-                      shrinks (`min-w-0`) and the button does not, so the row
-                      fits at phone width. */}
-                    <div data-copy-row className="flex items-start gap-2">
-                      <div className="min-w-0 flex-1">
-                        <Input
-                          id={tokenId}
-                          ref={tokenRef}
-                          readOnly
-                          value={plainToken}
-                          className="font-mono text-xs"
-                          onFocus={(e) => e.currentTarget.select()}
-                        />
-                      </div>
-                      <Button
-                        type="button"
-                        variant="neutral-outline"
-                        className="shrink-0"
-                        // Visible "Copy": the row shows what is copied. The
-                        // name says it, so screen readers tell them apart.
-                        aria-label={t('settings.account.tokens.dialog.copy')}
-                        onClick={handleCopy}
-                      >
-                        <Copy />
-                        {t('common.copy')}
-                      </Button>
-                    </div>
-                    {/* An `<output>` has the role `status`, so it is announced. */}
-                    <output className="block text-sm empty:hidden">
-                      {copyState?.what === 'token' &&
-                        t(
-                          copyState.ok
-                            ? 'settings.account.tokens.dialog.copied'
-                            : 'settings.account.tokens.dialog.copyFailed',
-                        )}
-                    </output>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor={urlId}>
-                      {t('settings.account.tokens.dialog.serverUrl')}
-                    </Label>
-                    <div data-copy-row className="flex items-start gap-2">
-                      <div className="min-w-0 flex-1">
-                        <Input
-                          id={urlId}
-                          ref={urlRef}
-                          readOnly
-                          value={serverUrl}
-                          className="font-mono text-xs"
-                          onFocus={(e) => e.currentTarget.select()}
-                        />
-                      </div>
-                      <Button
-                        type="button"
-                        variant="neutral-outline"
-                        className="shrink-0"
-                        // Visible "Copy": the row shows what is copied. The
-                        // name says it, so screen readers tell them apart.
-                        aria-label={t(
-                          'settings.account.tokens.dialog.copyServerUrl',
-                        )}
-                        onClick={handleCopyUrl}
-                      >
-                        <Copy />
-                        {t('common.copy')}
-                      </Button>
-                    </div>
-                    <output className="block text-sm empty:hidden">
-                      {copyState?.what === 'url' &&
-                        t(
-                          copyState.ok
-                            ? 'settings.account.tokens.dialog.serverUrlCopied'
-                            : 'settings.account.tokens.dialog.serverUrlCopyFailed',
-                        )}
-                    </output>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor={commandId}>
-                      {t('settings.account.tokens.dialog.commandLabel')}
-                    </Label>
-                    {/* A text area, so the long command wraps at phone width.
-                      The value is one line: no line break inside it. It
-                      grows to fit where the browser supports
-                      `field-sizing`; else it has 5 rows. */}
-                    <textarea
-                      id={commandId}
-                      ref={commandRef}
-                      readOnly
-                      rows={5}
-                      value={claudeCodeCommand(serverUrl, plainToken)}
-                      aria-describedby={commandHelpId}
-                      className="flex w-full resize-none field-sizing-content
-                      wrap-anywhere rounded-sm border border-accessory bg-background-surface px-2 py-1
-                      font-mono text-xs"
-                      onFocus={(e) => e.currentTarget.select()}
-                    />
-                    <p
-                      id={commandHelpId}
-                      className="text-sm text-foreground-muted"
-                    >
-                      {t('settings.account.tokens.dialog.commandHelp')}
-                    </p>
-                    <Button
-                      type="button"
-                      variant="neutral-outline"
-                      onClick={handleCopyCommand}
-                    >
-                      <Copy />
-                      {t('settings.account.tokens.dialog.copyCommand')}
-                    </Button>
-                    <output className="block text-sm empty:hidden">
-                      {copyState?.what === 'command' &&
-                        t(
-                          copyState.ok
-                            ? 'settings.account.tokens.dialog.commandCopied'
-                            : 'settings.account.tokens.dialog.commandCopyFailed',
-                        )}
-                    </output>
-                  </div>
+                  {/* Three copy fields (design guide, *Components ›
+                    Dialog*, *A copy field*). The token and the command start
+                    hidden: the dialog mounts only while open. */}
+                  <CopyField
+                    label={t('settings.account.tokens.dialog.tokenLabel')}
+                    value={plainToken}
+                    maskedValue={TOKEN_MASK}
+                    copyLabel={t('settings.account.tokens.dialog.copy')}
+                    showLabel={t('settings.account.tokens.dialog.showToken')}
+                    status={statusOf('token')}
+                    onCopied={(ok) => setCopyState({ what: 'token', ok })}
+                  />
+                  <CopyField
+                    label={t('settings.account.tokens.dialog.serverUrl')}
+                    value={serverUrl}
+                    copyLabel={t(
+                      'settings.account.tokens.dialog.copyServerUrl',
+                    )}
+                    status={statusOf('url')}
+                    onCopied={(ok) => setCopyState({ what: 'url', ok })}
+                  />
+                  <CopyField
+                    label={t('settings.account.tokens.dialog.commandLabel')}
+                    value={claudeCodeCommand(serverUrl, plainToken)}
+                    maskedValue={claudeCodeCommand(serverUrl, TOKEN_MASK)}
+                    copyLabel={t('settings.account.tokens.dialog.copyCommand')}
+                    showLabel={t('settings.account.tokens.dialog.showCommand')}
+                    description={t(
+                      'settings.account.tokens.dialog.commandHelp',
+                    )}
+                    status={statusOf('command')}
+                    onCopied={(ok) => setCopyState({ what: 'command', ok })}
+                  />
                 </div>
               </DialogMain>
               {/* One button that ends the dialog: on the right (design guide,

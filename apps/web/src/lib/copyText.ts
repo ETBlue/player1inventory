@@ -13,6 +13,13 @@
  * `true` with nothing copied. Without `from`, a hidden text area is added to
  * `document.body`, focused and selected.
  *
+ * `within`: an element inside the dialog, for a field that does NOT show the
+ * real text (a masked token shows dots, so copying from it would copy dots).
+ * The fallback adds the hidden text area inside that element, so it is inside
+ * the dialog's focus trap and really gets the focus. After the copy the text
+ * area is removed and the focus goes back to where it was (the Copy button).
+ * `from` wins when both are passed.
+ *
  * jsdom cannot prove the browser part of this; the H5b plan lists a manual
  * check for G.11.
  *
@@ -25,7 +32,10 @@
  */
 export async function copyText(
   text: string,
-  options: { from?: HTMLInputElement | HTMLTextAreaElement | null } = {},
+  options: {
+    from?: HTMLInputElement | HTMLTextAreaElement | null
+    within?: HTMLElement | null
+  } = {},
 ): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
@@ -35,7 +45,8 @@ export async function copyText(
   } catch {
     // Refused or not allowed here. Try the old way below.
   }
-  return options.from ? copyFromField(options.from) : copyWithTextArea(text)
+  if (options.from) return copyFromField(options.from)
+  return copyWithTextArea(text, options.within ?? document.body)
 }
 
 function execCopy(): boolean {
@@ -56,18 +67,24 @@ function copyFromField(field: HTMLInputElement | HTMLTextAreaElement): boolean {
   return execCopy()
 }
 
-function copyWithTextArea(text: string): boolean {
+function copyWithTextArea(text: string, parent: HTMLElement): boolean {
+  const before = document.activeElement
   const area = document.createElement('textarea')
   area.value = text
   area.setAttribute('readonly', '')
+  area.setAttribute('aria-hidden', 'true')
+  area.tabIndex = -1
   area.style.position = 'fixed'
   area.style.opacity = '0'
-  document.body.appendChild(area)
+  parent.appendChild(area)
   area.focus()
   area.select()
   try {
     return execCopy()
   } finally {
     area.remove()
+    if (before instanceof HTMLElement && before !== document.body) {
+      before.focus()
+    }
   }
 }
