@@ -344,3 +344,163 @@ test('household member cannot create a group', async ({ request }) => {
   const { itemGroups } = await owner<{ itemGroups: Group[] }>(GROUPS)
   expect(itemGroups).toEqual([])
 })
+
+// ── Plan PR G1b: recipe group lines, the import, the unit switch ──
+
+const CREATE_RECIPE_WITH_LINES = `mutation ($name: String!, $groupLines: [RecipeGroupLineInput!]) {
+  createRecipe(name: $name, groupLines: $groupLines) { id groupLines { groupId defaultAmount order } }
+}`
+const RECIPE = `query ($id: ID!) { recipe(id: $id) { id groupLines { groupId defaultAmount } } }`
+const IMPORT_GROUPS = `mutation ($rows: [ItemGroupInput!]!) { bulkCreateItemGroups(itemGroups: $rows) { id } }`
+const IMPORT_MEMBERS = `mutation ($rows: [ItemGroupMemberImportInput!]!) {
+  bulkCreateItemGroupMembers(members: $rows) { groupId itemId countsAs }
+}`
+const IMPORT_GROUP_STOCKS = `mutation ($rows: [ItemGroupStockImportInput!]!) {
+  bulkCreateItemGroupStocks(itemGroupStocks: $rows) { id locationId targetQuantity }
+}`
+const UNIT_SWITCH = `mutation ($input: ApplyUnitSwitchInput!) { applyUnitSwitch(input: $input) { id targetUnit } }`
+const ITEM_UNIT = `query ($id: ID!) { item(id: $id) { id targetUnit } }`
+
+test('user can save a recipe line that names a group, and deleting the group removes the line', async ({
+  request,
+}) => {
+  // Given the owner's household with 葉菜
+  const owner = makeGql(request, OWNER)
+  await seed(request, owner)
+  const group = await createGroup(owner, '葉菜')
+
+  // When the owner saves a recipe that asks for 葉菜, 1.5 份
+  const { createRecipe } = await owner<{
+    createRecipe: {
+      id: string
+      groupLines: { groupId: string; defaultAmount: number; order: number }[]
+    }
+  }>(CREATE_RECIPE_WITH_LINES, {
+    name: '炒青菜',
+    groupLines: [{ groupId: group.id, defaultAmount: 1.5 }],
+  })
+
+  // Then the line is stored on real SQL
+  expect(createRecipe.groupLines).toEqual([
+    { groupId: group.id, defaultAmount: 1.5, order: 0 },
+  ])
+  // And deleting the group removes the line by cascade
+  await owner(DELETE_GROUP, { id: group.id })
+  const { recipe } = await owner<{ recipe: { groupLines: unknown[] } }>(
+    RECIPE,
+    { id: createRecipe.id },
+  )
+  expect(recipe.groupLines).toEqual([])
+})
+
+test('user can import a group with its members and targets, and an item in another group is skipped', async ({
+  request,
+}) => {
+  // Given the owner's household, with 高麗菜 already in 根莖類
+  const owner = makeGql(request, OWNER)
+  const s = await seed(request, owner)
+  const roots = await createGroup(owner, '根莖類')
+  await owner(ADD_MEMBERS, {
+    groupId: roots.id,
+    members: [{ itemId: s.cabbage, countsAs: 1 }],
+  })
+
+  // When the owner imports 葉菜 (groups, then members, then group stock rows)
+  await owner(IMPORT_GROUPS, {
+    rows: [
+      {
+        id: 'e2e-g1b-leafy',
+        name: '葉菜',
+        names: [{ lang: 'tw', value: '葉菜' }],
+      },
+    ],
+  })
+  const { bulkCreateItemGroupMembers } = await owner<{
+    bulkCreateItemGroupMembers: Member[]
+  }>(IMPORT_MEMBERS, {
+    rows: [
+      { groupId: 'e2e-g1b-leafy', itemId: s.napa, countsAs: 4 },
+      { groupId: 'e2e-g1b-leafy', itemId: s.cabbage, countsAs: 4 },
+    ],
+  })
+  await owner(IMPORT_GROUP_STOCKS, {
+    rows: [
+      {
+        id: 'e2e-g1b-leafy-home',
+        groupId: 'e2e-g1b-leafy',
+        locationId: s.home,
+        targetQuantity: 8,
+        refillThreshold: 4,
+      },
+    ],
+  })
+
+  // Then 大白菜 joined; 高麗菜 stayed in 根莖類 (2 sent, 1 written)
+  expect(bulkCreateItemGroupMembers.map((m) => m.itemId)).toEqual([s.napa])
+  const { itemGroups } = await owner<{ itemGroups: Group[] }>(GROUPS)
+  const byId = new Map(itemGroups.map((g) => [g.id, g]))
+  expect(byId.get('e2e-g1b-leafy')?.members.map((m) => m.itemId)).toEqual([
+    s.napa,
+  ])
+  expect(byId.get(roots.id)?.members.map((m) => m.itemId)).toEqual([s.cabbage])
+  // And the group target is at Home only
+  expect(await groupStocksAt(owner, s.home)).toEqual([
+    expect.objectContaining({ targetQuantity: 8, refillThreshold: 4 }),
+  ])
+  expect(await groupStocksAt(owner, s.office)).toEqual([])
+})
+
+test('a unit switch keeps the group amount, and a stale member row rolls the whole switch back', async ({
+  request,
+}) => {
+  // Given 菠菜 tracked in grams (250 g a pack), in 葉菜 at 0.004 份 per gram
+  const owner = makeGql(request, OWNER)
+  await seed(request, owner)
+  const spinach = (
+    await owner<{ createItem: { id: string } }>(CREATE_ITEM, {
+      input: {
+        name: '菠菜',
+        targetUnit: 'measurement',
+        measurementUnit: 'g',
+        amountPerPackage: 250,
+      },
+    })
+  ).createItem.id
+  const group = await createGroup(owner, '葉菜')
+  const added = await owner<{ addItemGroupMembers: Group }>(ADD_MEMBERS, {
+    groupId: group.id,
+    members: [{ itemId: spinach, countsAs: 0.004 }],
+  })
+  const base = added.addItemGroupMembers.members[0]?.updatedAt
+  const switchTo = (countsAs: number, baseUpdatedAt: string | undefined) => ({
+    input: {
+      itemId: spinach,
+      updates: { targetUnit: 'package', amountPerPackage: 250 },
+      stockConversions: [],
+      recipeUpdates: [],
+      itemGroupMember: { countsAs, baseUpdatedAt },
+    },
+  })
+
+  // When a stale base is sent, the whole switch is refused
+  await expect(
+    owner(UNIT_SWITCH, switchTo(1, '2020-01-01T00:00:00.000Z')),
+  ).rejects.toThrow(ITEM_GROUP_CHANGED)
+  const stale = await owner<{ item: { targetUnit: string } }>(ITEM_UNIT, {
+    id: spinach,
+  })
+  expect(stale.item.targetUnit).toBe('measurement')
+
+  // When the switch to packages sends 1 份 per pack with the right base
+  await owner(UNIT_SWITCH, switchTo(1, base))
+
+  // Then the item tracks packages and "counts as" is 1, in the same write
+  const after = await owner<{ item: { targetUnit: string } }>(ITEM_UNIT, {
+    id: spinach,
+  })
+  expect(after.item.targetUnit).toBe('package')
+  const { itemGroups } = await owner<{ itemGroups: Group[] }>(GROUPS)
+  expect(itemGroups.find((g) => g.id === group.id)?.members[0]?.countsAs).toBe(
+    1,
+  )
+})

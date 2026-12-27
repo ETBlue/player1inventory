@@ -297,6 +297,16 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   updateItemGroupMember: { kinds: ['CATALOG'] },
   reorderItemGroupMembers: { kinds: ['CATALOG'] },
   setItemGroupStock: { kinds: ['STOCK', 'LOG'] },
+  // Interchangeable groups plan PR G1b (task G1b.4): the group imports.
+  // Groups and members are catalog rows; group stock rows are STOCK at each
+  // location written. All publish in `finally`, only when a row was written.
+  // import-item-groups.resolver.test.ts checks each.
+  bulkCreateItemGroups: { kinds: ['CATALOG'] },
+  bulkUpsertItemGroups: { kinds: ['CATALOG'] },
+  bulkCreateItemGroupMembers: { kinds: ['CATALOG'] },
+  bulkUpsertItemGroupMembers: { kinds: ['CATALOG'] },
+  bulkCreateItemGroupStocks: { kinds: ['STOCK'] },
+  bulkUpsertItemGroupStocks: { kinds: ['STOCK'] },
 }
 
 /**

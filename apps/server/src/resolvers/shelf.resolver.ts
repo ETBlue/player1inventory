@@ -2,7 +2,7 @@ import { GraphQLError } from 'graphql'
 import type { Prisma } from '@prisma/client'
 import { consumableRuleOf } from '@p1i/types'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
-import { notConsumableError } from '../lib/consumable.js'
+import { notConsumableError, requireNotInItemGroup } from '../lib/consumable.js'
 import { namePairsOf, namesForWrite } from '../lib/catalogNames.js'
 import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
@@ -249,6 +249,8 @@ export const shelfResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Shelf' | 'F
       // location below `participant` refuses the whole write, before it
       // starts (lib/stockConversions.ts).
       await requireStockConversions(ctx, itemId, stockConversions)
+      // An item in an interchangeable group stays consumable (lib/consumable.ts).
+      if (consumableInput === false) await requireNotInItemGroup(householdId, [itemId])
 
       const updated = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         const item = await tx.item.findFirst({

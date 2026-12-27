@@ -247,6 +247,23 @@ describe('removeItemGroupMember', () => {
     expect(groupStock('house')).toMatchObject({ targetQuantity: 8 })
   })
 
+  it('giveBackTargets rounds to 0.1, never rounds a value above 0 down to 0, and keeps 0 at 0 (owner, 2026-12-28)', async () => {
+    const base = addMember(g, 'leafy', 'cabbage', 3)
+    addGroupStock(g, { id: 'gs-house', groupId: 'leafy', locationId: 'house', targetQuantity: 8, refillThreshold: 4 })
+    addGroupStock(g, { id: 'gs-car', groupId: 'leafy', locationId: 'car', targetQuantity: 0.1, refillThreshold: 0 })
+    for (const id of ['s-cab-house', 's-cab-car']) {
+      const s = g.world.stock.state.itemStocks.find((x) => x.id === id)
+      if (s) Object.assign(s, { targetQuantity: 0, refillThreshold: 0 })
+    }
+
+    const res = await run(REMOVE, { groupId: 'leafy', itemId: 'cabbage', base, give: true })
+    expect(res.errors).toBeUndefined()
+    // 8 / 3 = 2.666… → 2.7; 4 / 3 = 1.333… → 1.3
+    expect(stockOf(g, 'cabbage', 'house')).toMatchObject({ targetQuantity: 2.7, refillThreshold: 1.3 })
+    // 0.1 / 3 = 0.033… would round to 0: it becomes 0.1. A refill of 0 stays 0.
+    expect(stockOf(g, 'cabbage', 'car')).toMatchObject({ targetQuantity: 0.1, refillThreshold: 0 })
+  })
+
   it('giveBackTargets keeps an own target that is not 0', async () => {
     const base = addMember(g, 'leafy', 'cabbage', 4)
     addGroupStock(g, { id: 'gs-car', groupId: 'leafy', locationId: 'car', targetQuantity: 6, refillThreshold: 2 })

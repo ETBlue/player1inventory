@@ -147,9 +147,15 @@ vi.mock('../lib/prisma.js', async () => {
     },
     [logs.state as unknown as Record<string, unknown>],
   )
+  // Interchangeable groups (plan PR G1b, task G1b.3): read-only here, for
+  // "an item in a group stays consumable" (lib/consumable.ts).
+  const { createItemGroupFake } = await import('../test/itemGroupFake.js')
+  const groups = createItemGroupFake()
   return {
     prisma: {
       ...world.client,
+      itemGroupMember: groups.client.itemGroupMember,
+      $groups: groups,
       $world: world,
       $items: items,
       $recipes: recipes,
@@ -171,6 +177,7 @@ import type { HouseholdWorld } from '../test/householdWorld.js'
 import type { InventoryLogFake } from '../test/inventoryLogFake.js'
 import { clearQueryLog, type QueryLog } from '../test/countQueries.js'
 import { makeStock } from '../test/stockFake.js'
+import type { ItemGroupFake } from '../test/itemGroupFake.js'
 
 type Row = Record<string, unknown> & { id: string }
 type Link = { recipeId: string; itemId: string; defaultAmount: number }
@@ -186,6 +193,7 @@ const handles = prisma as unknown as {
   $logs: InventoryLogFake
   $probe: { calls: string[]; depth: number; lockSql: string[] }
   $txLog: QueryLog
+  $groups: ItemGroupFake
 }
 const world = handles.$world
 const extra = handles.$extra
@@ -1590,5 +1598,47 @@ describe('bulkUpdateItems: tags and vendors (issue #715)', () => {
       expectPassedChecks(await run({ itemIds: [BAG, LOOSE], addTagIds: [FRUIT] }))
       expect(seen).toEqual([])
     })
+  })
+})
+
+// Interchangeable groups (plan PR G1b, task G1b.3, design Q9): an item in a
+// group stays consumable.
+describe('bulkUpdateItems: a group member stays consumable', () => {
+  beforeEach(() => {
+    const groups = handles.$groups
+    groups.reset()
+    const now = groups.tick()
+    groups.state.groups.push({
+      id: 'grp_bags',
+      name: '袋類',
+      names: { tw: '袋類' },
+      description: null,
+      unit: null,
+      unitNames: {},
+      householdId: 'hh_1',
+      createdAt: now,
+      updatedAt: now,
+    })
+    groups.state.members.push({ groupId: 'grp_bags', itemId: BAG, countsAs: 1, order: 0, updatedAt: groups.tick() })
+  })
+  afterEach(() => handles.$groups.reset())
+
+  it('one group member among the picked items refuses the whole call with NOT_CONSUMABLE, and nothing is written', async () => {
+    const result = await run({ itemIds: [BAG, LOOSE], settings: { consumable: false } })
+
+    expect(result.errors?.[0]?.extensions).toMatchObject({
+      code: 'BAD_USER_INPUT',
+      reason: 'NOT_CONSUMABLE',
+      itemIds: [BAG],
+      groupIds: ['grp_bags'],
+    })
+    expect(itemRow(BAG).consumable).toBe(true)
+    expect(itemRow(LOOSE).consumable).toBe(true)
+  })
+
+  it('turning Consumable ON for a group member is allowed (control)', async () => {
+    const result = await run({ itemIds: [BAG], settings: { consumable: true } })
+
+    expect(result.errors).toBeUndefined()
   })
 })

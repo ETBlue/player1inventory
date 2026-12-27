@@ -2,6 +2,7 @@ import { GraphQLError } from 'graphql'
 import { requireCatalogIds, requireCatalogRole } from '../lib/authz.js'
 import { namePairsOf, namesForWrite, unitNamesForWrite } from '../lib/catalogNames.js'
 import { descriptionForWrite } from '../lib/longText.js'
+import { requireNotInItemGroup } from '../lib/consumable.js'
 import { itemLinksForWrite, storedLinksOf } from '../lib/links.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
@@ -405,6 +406,8 @@ export const itemResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Item'> = {
       // nothing — not the item's fields, not its junction rows.
       await requireCatalogIds(ctx, householdId, 'tag', tagIds ?? [])
       await requireCatalogIds(ctx, householdId, 'vendor', vendorIds ?? [])
+      // An item in an interchangeable group stays consumable (lib/consumable.ts).
+      if (input.consumable === false) await requireNotInItemGroup(householdId, [id])
 
       // `Item` only, and `UpdateItemInput` now makes that the only option:
       // cloud locations PR 5 removed the five per-location state fields from

@@ -14,7 +14,7 @@ import { prisma } from '../lib/prisma.js'
  */
 export const IMPORT_CHECK_MAX_IDS = 1000
 
-type CatalogKey = 'items' | 'tags' | 'tagTypes' | 'vendors' | 'recipes' | 'shelves'
+type CatalogKey = 'items' | 'tags' | 'tagTypes' | 'vendors' | 'recipes' | 'shelves' | 'itemGroups'
 
 /** The two reads `importCheck` makes on a catalog model. */
 interface CatalogReads {
@@ -35,11 +35,13 @@ function catalogReads(key: CatalogKey): CatalogReads {
     vendors: prisma.vendor,
     recipes: prisma.recipe,
     shelves: prisma.shelf,
+    // Interchangeable groups (plan PR G1b).
+    itemGroups: prisma.itemGroup,
   } satisfies Record<CatalogKey, CatalogReads>
   return delegates[key]
 }
 
-const CATALOG_KEYS: CatalogKey[] = ['items', 'tags', 'tagTypes', 'vendors', 'recipes', 'shelves']
+const CATALOG_KEYS: CatalogKey[] = ['items', 'tags', 'tagTypes', 'vendors', 'recipes', 'shelves', 'itemGroups']
 
 const ID_KEYS = [
   ...CATALOG_KEYS,

@@ -610,8 +610,9 @@ did not see is also `ITEM_IN_OTHER_GROUP`. A non-consumable item is `NOT_CONSUMA
   row there (created if missing), then set the member's target and refill to 0.
 - "Give back": at every location where the member's row is active with target 0 and the
   group row is active with a target above 0, set the member's target to
-  groupTarget / countsAs (and the same for refill), rounded to 0.01. An own target above 0
-  stays. The group row does not change.
+  groupTarget / countsAs (and the same for refill), rounded to 0.1 (owner, 2026-12-28). A
+  value above 0 never rounds down to 0: it becomes at least 0.1. A group refill of 0 gives
+  back 0. An own target above 0 stays. The group row does not change.
 - Neither sets `lastCheckedAt` (a target is not a count). `setItemGroupStock` with
   `memberStocks` saves member amounts through `writeStock` in the same transaction: an
   amount sets `lastCheckedAt` and writes one `stockCount` log row, like `upsertItemStock`.
@@ -619,11 +620,61 @@ did not see is also `ITEM_IN_OTHER_GROUP`. A non-consumable item is `NOT_CONSUMA
 **Household data.** `deleteHouseholdData` deletes the four tables (so `clearAllData` and
 the household delete clear groups too). `emptyHouseholdWhere` gained ONE key,
 `itemGroups: { none: {} }`: the other three tables hang off a group. The `/e2e/cleanup` SQL
-deletes all four (37 counts). Backups and imports of groups come in PR G1b.
+deletes all four (37 counts). Backups and imports of groups come in PR G1b (next section).
 
 **Tests.** The shared fake is `test/itemGroupFake.ts` (unique keys, CHECKs, cascades, a
 forward-only clock). Resolver tests use `test/itemGroupWorld.ts` and
 `test/itemGroupFixtures.ts`. Real SQL: `e2e/tests/item-groups-api.spec.ts`.
+
+## Interchangeable groups: recipes, imports, the unit switch (plan PR G1b, 2026-12-28)
+
+Branch `feature/item-groups-g1b-server`. No migration. Code:
+`resolvers/recipe.resolver.ts`, `lib/recipeGroupLines.ts`, `resolvers/itemGroupImport.resolver.ts`,
+`resolvers/import.resolver.ts`, `resolvers/itemStock.resolver.ts` (`applyUnitSwitch`),
+`lib/consumable.ts`.
+
+**Recipe group lines.** `Recipe.groupLines` (new field) and an optional `groupLines` on
+`createRecipe` / `updateRecipe`. Absent keeps the stored lines (an old web bundle never sends
+it); a list replaces them, in one transaction, `order` = list position. `manager`; group ids
+through `requireCatalogIds`, before any write. An amount of 0 or below is `AMOUNT_NOT_POSITIVE`;
+a group named twice is `ITEM_GROUP_REPEATED`. The reads of `recipe.resolver.ts` include the
+lines (one query for a list); another resolver's recipe reads them only when a client asks.
+
+**The unit switch.** `ApplyUnitSwitchInput.itemGroupMember` (`countsAs`, `baseUpdatedAt`),
+optional. The member row is written LAST in the switch's transaction, conditional on
+`updatedAt`. A stale row, or an item no longer in a group, rolls back every write of the
+switch (`ITEM_GROUP_CHANGED`). The `manager` check the switch already makes covers it (GQ1 C).
+
+**"Not consumable" for a member (Q9, P7).** `updateItem`, `applyUnitSwitch`,
+`bulkUpdateItems` and `applyShelfFilterPicks` refuse to turn Consumable off for a group member
+(`requireNotInItemGroup`): `NOT_CONSUMABLE` with `extensions.itemIds` and
+`extensions.groupIds`, before any write. `bulkUpsertItems` drops the member row instead (an
+import never fails on one row). The table is in `lib/consumable.ts`.
+
+**Imports.** Six mutations: `bulkCreate…` / `bulkUpsert…` for `ItemGroups`,
+`ItemGroupMembers` and `ItemGroupStocks`. All start with `requireCatalogRole(ctx, 'manager')`.
+
+| Rows | FORBIDDEN (nothing written) | SKIPPED |
+|---|---|---|
+| groups | an id held by another household's group (`requireOwnRowsOrUnclaimed`, which already took `itemGroup`) | create: a group the household has |
+| members | a group id of another household | a group that does not exist; an item that is not the household's or not consumable; an item in ANOTHER group (Q4); a second row for one item; create: an item already in this group |
+| group stock rows | a group or a location of another household; a location where the caller is below `participant`; a row id held by a row the caller may not write | a group or a location that does not exist; a second row for one pair; a stored row with the id but another pair; create: a pair that has a row |
+| recipe `groupLines` (`bulkCreateRecipes`, `bulkUpsertRecipes`) | — | a group that is not the household's; a second line for one group; an amount of 0 or below. Absent on upsert keeps the stored lines |
+
+- "Counts as" 0 or below, or a negative target, refuses the whole batch.
+- Each answer lists only the rows written: the web counts skipped rows as "sent minus
+  written". Reads and inserts are a fixed number of queries; a replace writes one row per
+  query.
+- Groups and members publish `CATALOG`; group stock rows publish `STOCK` at each location
+  written. All in `finally`, and only when a row was written.
+- `importCheck` takes `itemGroups` (a catalog list); `recordImport` takes an optional
+  `itemGroups` count. `clearAllData` already clears the four tables (G1a).
+- Imports do not use the `baseUpdatedAt` guard: a backup file has no screen state.
+
+**Tests.** `recipe-group-lines.resolver.test.ts`, `import-item-groups.resolver.test.ts`, the
+`applyUnitSwitch`, `item-consumable`, `item-bulk` and `recipe-consumable` resolver tests.
+`cleanup-endpoint.spec.ts` seeds a recipe group line, so every one of the 37 counts must be
+at least 1. Real SQL: `item-groups-api.spec.ts` (a recipe line, an import, a unit switch).
 
 ## Authorization: root `CLAUDE.md` text of 2026-12-14
 

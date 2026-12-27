@@ -26,6 +26,7 @@ import { nameSuggestionResolvers } from './nameSuggestion.resolver.js'
 import { linkSuggestionResolvers } from './linkSuggestion.resolver.js'
 import { vendorCategorySuggestionResolvers } from './vendorCategorySuggestion.resolver.js'
 import { itemGroupResolvers } from './itemGroup.resolver.js'
+import { itemGroupImportResolvers } from './itemGroupImport.resolver.js'
 import { forgetRolesAroundEach } from '../lib/mutationRoleCache.js'
 
 const resolversObject: Resolvers = {
@@ -87,6 +88,7 @@ const resolversObject: Resolvers = {
     ...linkSuggestionResolvers.Mutation,
     ...vendorCategorySuggestionResolvers.Mutation,
     ...itemGroupResolvers.Mutation,
+    ...itemGroupImportResolvers.Mutation,
   }),
   // `names` as a list of pairs (catalog names in two languages). These are
   // type resolvers, not root fields, so `forgetRolesAroundEach` (which wraps

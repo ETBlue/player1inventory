@@ -68,7 +68,7 @@ export const ITEM_IN_OTHER_GROUP = 'ITEM_IN_OTHER_GROUP'
 /** `extensions.reason` when a group target or refill level is below 0 or not a number. */
 export const ITEM_GROUP_AMOUNT_NEGATIVE = 'ITEM_GROUP_AMOUNT_NEGATIVE'
 
-type GroupRow = {
+export type GroupRow = {
   id: string
   name: string
   names: unknown
@@ -78,8 +78,8 @@ type GroupRow = {
   householdId: string
   updatedAt: Date
 }
-type MemberRow = { groupId: string; itemId: string; countsAs: number; order: number; updatedAt: Date }
-type GroupStockRow = {
+export type MemberRow = { groupId: string; itemId: string; countsAs: number; order: number; updatedAt: Date }
+export type GroupStockRow = {
   id: string
   groupId: string
   locationId: string
@@ -131,7 +131,7 @@ function requireNoRepeats(ids: readonly string[]): void {
   if (new Set(ids).size !== ids.length) throw badInput('An item is listed twice.')
 }
 
-function memberToGraphQL(row: MemberRow) {
+export function memberToGraphQL(row: MemberRow) {
   return {
     groupId: row.groupId,
     itemId: row.itemId,
@@ -141,7 +141,7 @@ function memberToGraphQL(row: MemberRow) {
   }
 }
 
-function groupToGraphQL(row: GroupRow, members: readonly MemberRow[]): ItemGroup {
+export function groupToGraphQL(row: GroupRow, members: readonly MemberRow[]): ItemGroup {
   return {
     id: row.id,
     name: row.name,
@@ -154,7 +154,7 @@ function groupToGraphQL(row: GroupRow, members: readonly MemberRow[]): ItemGroup
   } as ItemGroup
 }
 
-function groupStockToGraphQL(row: GroupStockRow): ItemGroupStock {
+export function groupStockToGraphQL(row: GroupStockRow): ItemGroupStock {
   return {
     id: row.id,
     groupId: row.groupId,
@@ -166,7 +166,7 @@ function groupStockToGraphQL(row: GroupStockRow): ItemGroupStock {
   }
 }
 
-const MEMBER_ORDER = [{ groupId: 'asc' }, { order: 'asc' }, { itemId: 'asc' }] as const
+export const MEMBER_ORDER = [{ groupId: 'asc' }, { order: 'asc' }, { itemId: 'asc' }] as const
 
 /** One group with its members, after a write. Two reads. */
 async function readGroup(householdId: string, groupId: string): Promise<ItemGroup> {
@@ -244,9 +244,23 @@ async function moveTargetsToItemGroup(
  * rule only (GQ1 C). At each location where the removed item is stocked,
  * active, with its own target 0, and the group has an active row with a
  * target above 0: the item gets the group target in its own unit (group
- * target ÷ counts as, to 2 places), and the same for the refill level. The
- * group rows do not change. Answers the locations whose rows changed.
+ * target ÷ counts as, rounded by `giveBackAmount`), and the same for the
+ * refill level. The group rows do not change. Answers the locations whose
+ * rows changed.
  */
+/** The "give back" step: 0.1 (owner, 2026-12-28). */
+const GIVE_BACK_STEP = 0.1
+
+/**
+ * Rounds a given-back amount to 0.1. A value above 0 never becomes 0: it
+ * becomes at least 0.1, so a member never loses its target by rounding. 0
+ * stays 0 (a group refill of 0 gives back a refill of 0).
+ */
+function giveBackAmount(value: number): number {
+  if (value <= 0) return 0
+  return Math.max(GIVE_BACK_STEP, roundToStep(value, GIVE_BACK_STEP))
+}
+
 async function giveBackItemGroupTargets(
   tx: Prisma.TransactionClient,
   member: MemberRow,
@@ -269,8 +283,8 @@ async function giveBackItemGroupTargets(
     await tx.itemStock.updateMany({
       where: { id: stock.id },
       data: {
-        targetQuantity: roundToStep(row.targetQuantity / member.countsAs, 0.01),
-        refillThreshold: roundToStep(row.refillThreshold / member.countsAs, 0.01),
+        targetQuantity: giveBackAmount(row.targetQuantity / member.countsAs),
+        refillThreshold: giveBackAmount(row.refillThreshold / member.countsAs),
       },
     })
     changed.push(row.locationId)

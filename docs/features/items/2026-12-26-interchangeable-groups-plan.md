@@ -47,7 +47,7 @@ Interchangeable group (EN) (Q1).
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
 | G-S server | G1a the models and the group writes: migration, `ItemGroup` CRUD, members, `setItemGroupStock`, the `ITEM_GROUP_CHANGED` guard, roles, live publish, the three household-delete places, the shared amount module | `feature/item-groups-g1a-server` | `origin/develop` after W1b MERGED and the server queue free | sub-locations W1b merged (owner order, Q14) | ~1100 | 🔄 PR open |
-| G-S server | G1b the edges: `Recipe.groupLines`, imports, `clearAllData`, the unit switch keeps `countsAs`, "not consumable" refused for a member | `feature/item-groups-g1b-server` | after G1a MERGED | G1a | ~700 | 🔲 |
+| G-S server | G1b the edges: `Recipe.groupLines`, imports, `clearAllData`, the unit switch keeps `countsAs`, "not consumable" refused for a member | `feature/item-groups-g1b-server` | after G1a MERGED | G1a | ~700 | 🔄 PR open |
 | G-S server | G2 readers: MCP `groupNeeds` and `groupId`, `SERVER_INSTRUCTIONS`, `locationWarnings` counts groups | `feature/item-groups-g2-mcp-warnings` | after G1b MERGED | G1a | ~400 | 🔲 |
 | G-W web | G3 data and settings: Dexie version, local operations and cascades, documents, hooks, Settings › Interchangeable groups (Info, Items, Stock), item Info "Group" field, unit switch, backups | `feature/item-groups-g3-web-settings` | after VC4 MERGED and G-S ACTIVE on Railway | G-S deployed; VC2 to VC4 merged | ~1300 | 🔲 |
 | G-W web | G4 Pantry: the group line, the fold, the badge, the quick update dialog with member rows, the sub-location total view | `feature/item-groups-g4-pantry` | after G3 merged | G3; sub-locations W2 | ~900 | 🔲 |
@@ -148,7 +148,7 @@ target" and nothing would warn. So people get G3 to G6 at the same time.
 | Local `Recipe` (`packages/types/src/index.ts`) | `items: RecipeItem[]` inside the row | G3 adds optional `groupLines?: { groupId, defaultAmount }[]` |
 | The notes guard | `locationNote.resolver.ts`: `baseUpdatedAt` → `baseTimeOf`, a read by key inside the transaction, a conditional `updateMany`, `NOTE_CHANGED`. Local twin: `setLocationNote` in `db/operations.ts` (one `rw` transaction, compare `updatedAt`) | G1a copies it for three writers; G3 copies the local twin. The web phase "Someone changed this" lives in `components/notes/NoteCard/` and `hooks/useLocationNotes.ts` |
 | `requireCatalogIds` | `CatalogModel` = `item`, `tag`, `tagType`, `vendor`, … with `catalogDelegate` and `CATALOG_LABEL` | G1a adds `itemGroup` to the three places |
-| `requireOwnRowOrUnclaimed` | `OwnedModel = HouseholdScopedModel \| 'inventoryLog' \| 'cart' \| 'cartItem'` | G1b adds `itemGroup` (it is importable) |
+| `requireOwnRowOrUnclaimed` | `OwnedModel = HouseholdScopedModel \| 'inventoryLog' \| 'cart' \| 'cartItem'` | G1b adds `itemGroup` (it is importable). As built: G1a's `CatalogModel` already made it one |
 | Household-delete places | `emptyHouseholdWhere` (`lib/invite.ts`), `deleteHouseholdData` (`lib/household.ts`), the cleanup SQL (`lib/e2eCleanupSql.ts`) with `CLEANUP_MODEL_KEYS` (`lib/e2eCleanup.ts`, `e2e/helpers/cloudTeardown.ts`); guarded by `purge-coverage.test.ts`, `e2eCleanup.test.ts`, `test/whereKeys.ts` | G1a adds the four models |
 | Unit switch (cloud) | `applyUnitSwitch` (`itemStock.resolver.ts`) with `stockConversions` (`lib/stockConversions.ts`) and `recipeUpdates` (`lib/recipeUpdates.ts`), in one transaction. Local: `convertTrackedQuantities` (`lib/quantityUtils.ts`, `db/operations.ts`), the dialog rules in `lib/itemSettingsChange.ts` | G1b adds an optional `itemGroupMember` update to the same transaction; G3 does the same locally and shows the line in `ItemSettingsChangeSummary` |
 | "Not consumable" | `lib/consumable.ts`: `NOT_CONSUMABLE`, `nonConsumableItemIds`; writers that turn Consumable off delete the item's `RecipeItem` rows (`updateItem`, `applyUnitSwitch`, `bulkUpsertItems`, `applyShelfFilterPicks`, `bulkUpdateItems`) | G1b: a person's write is refused while the item is in a group (Q9); an import drops the member row (P7) |
@@ -407,7 +407,7 @@ What the plan got wrong or left open:
 | `clearAllData` is in G1b | the four tables went into `deleteHouseholdData` in G1a (task G1a.7), and `clearAllData` and the household delete call it. So `clearAllData` already clears groups. G1b keeps the import side only |
 | "the four models in `emptyHouseholdWhere`" | one key, `itemGroups: { none: {} }`. The other three tables only exist under a group, so their keys would add nothing |
 | design 2.1 indexes | two more: `ItemGroupStock(locationId)` and `RecipeGroupLine(groupId)`, for the location and group cascades and the delete impact read |
-| "give back" was not defined | the group target in the member's unit (groupTarget / countsAs, rounded to 0.01), only where the member is active with target 0 and the group row is active with a target. An own target stays |
+| "give back" was not defined | the group target in the member's unit (groupTarget / countsAs, rounded to 0.1, owner 2026-12-28; a value above 0 becomes at least 0.1, and 0 stays 0), only where the member is active with target 0 and the group row is active with a target. An own target stays |
 | "move the targets" | moves only from ACTIVE member rows with a target or refill above 0 |
 | `memberStocks` logs | an amount writes a `stockCount` log row and sets `lastCheckedAt`, like `upsertItemStock`, so the G4 quick update keeps the logs |
 | `cleanup-endpoint.spec.ts` "every count at least 1" | `recipeGroupLines` has no writer before G1b, so the spec skips that one key (`NOT_SEEDABLE_UNTIL_G1B`). G1b seeds a row and removes the list |
@@ -416,7 +416,7 @@ What the plan got wrong or left open:
 
 Design 2.1 (`RecipeGroupLine`), 2.3, 3.4 (Q9), 6.3. No migration (P3).
 
-- [ ] **G1b.1 `Recipe.groupLines`.** `Recipe.groupLines: [RecipeGroupLine!]!` (new field) and
+- [x] **G1b.1 `Recipe.groupLines`.** `Recipe.groupLines: [RecipeGroupLine!]!` (new field) and
   optional `groupLines: [RecipeGroupLineInput!]` on `createRecipe` / `updateRecipe` input.
   Absent = leave the group lines as they are (an old bundle never sends it, design 2.1); a
   list replaces them (design 3.6: the web sends the latest saved list plus the person's
@@ -425,7 +425,7 @@ Design 2.1 (`RecipeGroupLine`), 2.3, 3.4 (Q9), 6.3. No migration (P3).
   Tests in `resolvers/recipe-group-lines.resolver.test.ts`: an update without `groupLines`
   keeps them; a stranger's group id is `FORBIDDEN`; a recipe delete removes its lines.
   Mutation: treat an absent list as empty → red.
-- [ ] **G1b.2 The unit switch keeps `countsAs`.** `ApplyUnitSwitchInput.itemGroupMember:
+- [x] **G1b.2 The unit switch keeps `countsAs`.** `ApplyUnitSwitchInput.itemGroupMember:
   { countsAs, baseUpdatedAt }` (optional). In the same transaction as the stock conversions
   and `recipeUpdates`, update the member row with the guard (stale →
   `ITEM_GROUP_CHANGED`, nothing written, not even the conversions). The web computes the new
@@ -436,7 +436,7 @@ Design 2.1 (`RecipeGroupLine`), 2.3, 3.4 (Q9), 6.3. No migration (P3).
   Tests in the `applyUnitSwitch` resolver tests: the member row changes with the switch; a
   stale base rolls the whole switch back.
   Mutation: write the member row after the transaction → the rollback test is red.
-- [ ] **G1b.3 "Not consumable" while in a group (Q9, P7).** `updateItem`,
+- [x] **G1b.3 "Not consumable" while in a group (Q9, P7).** `updateItem`,
   `applyUnitSwitch`, `bulkUpdateItems` and `applyShelfFilterPicks` refuse to turn Consumable
   off for an item in a group: `BAD_USER_INPUT`, reason `NOT_CONSUMABLE`, with
   `extensions.itemIds` and `extensions.groupIds` (the web names the group). The imports
@@ -445,7 +445,7 @@ Design 2.1 (`RecipeGroupLine`), 2.3, 3.4 (Q9), 6.3. No migration (P3).
   Tests in the four resolvers' test files and the import test.
   Mutations: let `bulkUpdateItems` through → red; refuse the import instead of dropping →
   red.
-- [ ] **G1b.4 Imports.** `import.graphql`: `bulkCreateItemGroups` / `bulkUpsertItemGroups`,
+- [x] **G1b.4 Imports.** `import.graphql`: `bulkCreateItemGroups` / `bulkUpsertItemGroups`,
   `bulkCreateItemGroupMembers` / `bulkUpsertItemGroupMembers`,
   `bulkCreateItemGroupStocks` / `bulkUpsertItemGroupStocks`; optional `groupLines` on
   `RecipeInput`; optional `itemGroups` on `ImportCountsInput` and `ImportCheckInput`.
@@ -461,13 +461,33 @@ Design 2.1 (`RecipeGroupLine`), 2.3, 3.4 (Q9), 6.3. No migration (P3).
   each skip; a stranger's group id is `FORBIDDEN`; `clearAllData` leaves no group row.
   Mutations: import members before groups → red; drop the `requireOwnRowOrUnclaimed` call
   → red.
-- [ ] **G1b.5 Docs.** The households as-built section (imports, `clearAllData`);
+- [x] **G1b.5 Docs.** The households as-built section (imports, `clearAllData`);
   `lib/consumable.ts` table; this plan.
 - E2E (cloud): extend `e2e/tests/item-groups-api.spec.ts` (a recipe with a group line; an
   import round trip; a unit switch keeps the group amount); `settings/import-export-cloud.spec.ts`,
   `consumable-items.spec.ts`, `bulk-update-items-api.spec.ts`,
   `shelf-filter-consumable-api.spec.ts` in `cloud` (today's web unchanged).
 - Gate: focused (`pnpm gate`).
+
+### As built (G1b, 2026-12-28)
+
+Full text: `docs/global/permissions/2026-12-06-households-as-built.md`, *Interchangeable
+groups: recipes, imports, the unit switch*. No migration.
+
+What the plan got wrong or left open:
+
+| Plan | As built |
+|---|---|
+| "`ItemGroup` in `requireOwnRowOrUnclaimed`" | nothing to add: G1a put `itemGroup` in `CatalogModel`, so it was already a `HouseholdScopedModel` and an `OwnedModel` |
+| "`clearAllData` (owner) deletes the group rows" | already true since G1a (`deleteHouseholdData`); G1b only tests the import side |
+| "skipped with a count" | each import answer lists only the rows written; the web (G3) counts "sent minus written". No new count field |
+| `bulkUpsertItems` "the member row is dropped and counted" | the row is dropped; the web cannot see that count, because `bulkUpsertItems` answers `[Item!]!`. It only happens when the file makes an existing member not consumable (known gap) |
+| a recipe group line of a stranger's group (import) | SKIPPED, like a stranger's item in a recipe import. `createRecipe` / `updateRecipe` refuse it (`FORBIDDEN`) |
+| `defaultAmount > 0` | refused as `AMOUNT_NOT_POSITIVE` on `createRecipe` / `updateRecipe`; a group named twice is `ITEM_GROUP_REPEATED`. An import skips both |
+| group stock row imports | also guard the row's own id: a stored row of another household with that id is `FORBIDDEN` (the `ItemStock` row-steal rule). A location of another household is `FORBIDDEN`, a missing one is skipped |
+| `ImportCountsInput.itemGroups` | added (optional). No member or group stock count: `recordImport` keys are the backup file's keys, and G3 decides the file keys |
+| the import role gate table (`import-role-gate.resolver.test.ts`) | the six group imports are listed there (32 import mutations), but their gate tests are in `import-item-groups.resolver.test.ts`, on the group fake |
+| `cleanup-endpoint.spec.ts` | seeds a recipe group line with `updateRecipe(groupLines)`; `NOT_SEEDABLE_UNTIL_G1B` is gone |
 
 ## PR G2 — MCP and warnings, server (release G-S)
 

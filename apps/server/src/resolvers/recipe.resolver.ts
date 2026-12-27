@@ -15,6 +15,7 @@ import { prisma } from '../lib/prisma.js'
 import { writeStock } from '../lib/itemStockWrite.js'
 import { notConsumableError, requireConsumableAttachments } from '../lib/consumable.js'
 import { locationsWithNotesOf } from '../lib/noteLocations.js'
+import { recipeGroupLinesForWrite, sortedGroupLines, type RecipeGroupLineRow } from '../lib/recipeGroupLines.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { consumeItem, getPackedTotal } from '@p1i/types'
 import { requireAuth } from '../context.js'
@@ -22,6 +23,23 @@ import type { Recipe, Resolvers } from '../generated/graphql.js'
 
 // See the `timeout` comment at the end of `consumeRecipes`.
 const COOKING_TIMEOUT_MS = 30_000
+
+// What a recipe read includes: its item lines and its group lines (plan PR
+// G1b), so a list of recipes costs one query, not one per recipe.
+const RECIPE_INCLUDE = { items: true, groupLines: true } as const
+
+/**
+ * Replaces a recipe's group lines in one transaction. `rows` come from
+ * `recipeGroupLinesForWrite`; the caller checked the group ids.
+ */
+async function replaceGroupLines(recipeId: string, rows: readonly RecipeGroupLineRow[]) {
+  await prisma.$transaction(async (tx) => {
+    await tx.recipeGroupLine.deleteMany({ where: { recipeId } })
+    if (rows.length > 0) {
+      await tx.recipeGroupLine.createMany({ data: rows.map((r) => ({ recipeId, ...r })) })
+    }
+  })
+}
 
 // ── Household scope (households H3a, task 3.7) ──
 //
@@ -40,7 +58,7 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
       const householdId = await requireCatalogRole(ctx, 'member')
       const recipes = await prisma.recipe.findMany({
         where: { householdId },
-        include: { items: true },
+        include: RECIPE_INCLUDE,
       })
       return recipes as unknown as Recipe[]
     },
@@ -48,13 +66,13 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
       const householdId = await requireCatalogRole(ctx, 'member')
       const recipe = await prisma.recipe.findFirst({
         where: { id, householdId },
-        include: { items: true },
+        include: RECIPE_INCLUDE,
       })
       return recipe as unknown as Recipe | null
     },
   },
   Mutation: {
-    createRecipe: async (_, { name, names, items, description }, ctx) => {
+    createRecipe: async (_, { name, names, items, description, groupLines }, ctx) => {
       requireAuth(ctx)
       const householdId = await requireCatalogRole(ctx, 'manager')
       // Before the item reads: a refused `names` writes nothing.
@@ -62,6 +80,9 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
       // Issue #273: every item the recipe names must be the household's.
       // Checked BEFORE the recipe is created, so a refused call writes nothing.
       await requireCatalogIds(ctx, householdId, 'item', (items ?? []).map((i) => i.itemId))
+      // Group lines (plan PR G1b): checked before the recipe is created too.
+      const lineRows = groupLines ? recipeGroupLinesForWrite(groupLines) : []
+      await requireCatalogIds(ctx, householdId, 'itemGroup', lineRows.map((l) => l.groupId))
       // Only consumable items can be in a recipe (lib/consumable.ts). A new
       // recipe holds no link yet, so every non-consumable item is refused.
       await requireConsumableAttachments(
@@ -79,17 +100,23 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
             data: items.map(i => ({ recipeId: recipe.id, itemId: i.itemId, defaultAmount: i.defaultAmount })),
           })
         }
-        return await (prisma.recipe.findUniqueOrThrow({ where: { id: recipe.id }, include: { items: true } }) as unknown as Promise<Recipe>)
+        if (lineRows.length > 0) await replaceGroupLines(recipe.id, lineRows)
+        return await (prisma.recipe.findUniqueOrThrow({ where: { id: recipe.id }, include: RECIPE_INCLUDE }) as unknown as Promise<Recipe>)
       } finally {
         await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       }
     },
-    updateRecipe: async (_, { id, name, names, items, description }, ctx) => {
+    updateRecipe: async (_, { id, name, names, items, description, groupLines }, ctx) => {
       const householdId = await requireCatalogRole(ctx, 'manager')
       const existing = await prisma.recipe.findFirst({ where: { id, householdId } })
       if (!existing) throw new GraphQLError('Recipe not found', { extensions: { code: 'NOT_FOUND' } })
       // Issue #273: checked BEFORE any write, so a refused call changes nothing.
       await requireCatalogIds(ctx, householdId, 'item', (items ?? []).map((i) => i.itemId))
+      // Group lines (plan PR G1b). Absent (null or undefined) = keep the lines
+      // as they are: an old web bundle never sends the argument. Also before
+      // any write.
+      const lineRows = groupLines != null ? recipeGroupLinesForWrite(groupLines) : null
+      await requireCatalogIds(ctx, householdId, 'itemGroup', (lineRows ?? []).map((l) => l.groupId))
       // Only consumable items can be in a recipe (lib/consumable.ts). Also
       // before any write. A link the recipe already holds is not refused.
       await requireConsumableAttachments(
@@ -119,7 +146,8 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
             })
           }
         }
-        return await (prisma.recipe.findUniqueOrThrow({ where: { id }, include: { items: true } }) as unknown as Promise<Recipe>)
+        if (lineRows != null) await replaceGroupLines(id, lineRows)
+        return await (prisma.recipe.findUniqueOrThrow({ where: { id }, include: RECIPE_INCLUDE }) as unknown as Promise<Recipe>)
       } finally {
         await publishHouseholdChange(ctx, ['CATALOG'], householdId)
       }
@@ -419,7 +447,7 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
       // ON DELETE CASCADE with it (notes plan PR 2). `NOTE` is location-level
       // and `CATALOG` household-level, so two calls.
       const notesDeletedAt = await locationsWithNotesOf({ recipeId: id }, householdId)
-      // RecipeItem rows cascade-delete via DB constraint
+      // RecipeItem and RecipeGroupLine rows cascade-delete via DB constraint
       await prisma.recipe.delete({ where: { id } })
       await publishChange(ctx, ['NOTE'], notesDeletedAt)
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
@@ -512,6 +540,15 @@ export const recipeResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Recipe'> =
     items: (recipe) => {
       const r = recipe as unknown as { items: { itemId: string; defaultAmount: number }[] }
       return r.items?.map(i => ({ itemId: i.itemId, defaultAmount: i.defaultAmount })) ?? []
+    },
+    // The group lines (plan PR G1b). The reads of this file include them
+    // (`RECIPE_INCLUDE`). A recipe from another resolver (an import answer,
+    // `setItemRecipes`) may come without them: then they are read here, only
+    // when a client asks for the field.
+    groupLines: async (recipe) => {
+      const r = recipe as unknown as { id: string; groupLines?: RecipeGroupLineRow[] }
+      if (r.groupLines) return sortedGroupLines(r.groupLines)
+      return sortedGroupLines(await prisma.recipeGroupLine.findMany({ where: { recipeId: r.id } }))
     },
   },
 }

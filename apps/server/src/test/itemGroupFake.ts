@@ -9,7 +9,8 @@
 //   - `ItemGroupStock`: the unique (groupId, locationId) with P2002; the
 //     CHECKs on "targetQuantity" and "refillThreshold" (>= 0); `{ increment }`
 //     on both numbers;
-//   - `RecipeGroupLine`: the CHECK "defaultAmount" > 0;
+//   - `RecipeGroupLine`: the primary key (recipeId, groupId) with P2002; the
+//     CHECK "defaultAmount" > 0;
 //   - `@updatedAt` on every write, from a clock that always moves forward (so
 //     two writes in one millisecond still get different times, and the race
 //     guard can be tested);
@@ -321,6 +322,23 @@ export function createItemGroupFake(options: ItemGroupFakeOptions = {}) {
         if (orderBy !== undefined) rows.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
         return rows.map(copy)
       },
+      createMany: async ({ data, skipDuplicates }: { data: Data[]; skipDuplicates?: boolean }) => {
+        // All rows or none, as one SQL statement is. `skipDuplicates` skips
+        // a row whose id is taken.
+        const before = structuredClone(state.groups)
+        let count = 0
+        try {
+          for (const row of data) {
+            if (skipDuplicates && state.groups.some((g) => g.id === row.id)) continue
+            await client.itemGroup.create({ data: row })
+            count++
+          }
+        } catch (err) {
+          state.groups = before
+          throw err
+        }
+        return { count }
+      },
       create: async ({ data }: { data: Data }) => {
         if (typeof data.householdId !== 'string') refuse('a group with no householdId')
         if (typeof data.name !== 'string') refuse('a group with no name')
@@ -372,16 +390,22 @@ export function createItemGroupFake(options: ItemGroupFakeOptions = {}) {
         checkWhere('itemGroupFake(ItemGroupMember)', where, MEMBER_WHERE)
         return sortMembers(state.members.filter((m) => memberMatches(m, where)), orderBy).map(copy)
       },
-      createMany: async ({ data }: { data: Data[] }) => {
-        // All rows or none, as one SQL statement is.
+      createMany: async ({ data, skipDuplicates }: { data: Data[]; skipDuplicates?: boolean }) => {
+        // All rows or none, as one SQL statement is. `skipDuplicates` skips a
+        // row that hits the primary key or the unique `itemId`.
         const before = structuredClone(state.members)
+        let count = 0
         try {
-          for (const row of data) insertMember(row)
+          for (const row of data) {
+            if (skipDuplicates && state.members.some((m) => m.itemId === row.itemId)) continue
+            insertMember(row)
+            count++
+          }
         } catch (err) {
           state.members = before
           throw err
         }
-        return { count: data.length }
+        return { count }
       },
       create: async ({ data }: { data: Data }) => copy(insertMember(data)),
       updateMany: async ({ where = {}, data }: { where?: Where; data: Data }) => {
@@ -418,15 +442,27 @@ export function createItemGroupFake(options: ItemGroupFakeOptions = {}) {
         return state.stocks.filter((s) => stockMatches(s, where)).map(copy)
       },
       create: async ({ data }: { data: Data }) => copy(insertStock(data)),
-      createMany: async ({ data }: { data: Data[] }) => {
+      createMany: async ({ data, skipDuplicates }: { data: Data[]; skipDuplicates?: boolean }) => {
+        // `skipDuplicates` skips a row that hits the id or the unique
+        // (groupId, locationId).
         const before = structuredClone(state.stocks)
+        let count = 0
         try {
-          for (const row of data) insertStock(row)
+          for (const row of data) {
+            if (
+              skipDuplicates &&
+              state.stocks.some((s) => s.id === row.id || (s.groupId === row.groupId && s.locationId === row.locationId))
+            ) {
+              continue
+            }
+            insertStock(row)
+            count++
+          }
         } catch (err) {
           state.stocks = before
           throw err
         }
-        return { count: data.length }
+        return { count }
       },
       // A plain update by id, for the "move the targets" increments. The
       // guarded save uses `updateMany` with `updatedAt`.
@@ -456,6 +492,34 @@ export function createItemGroupFake(options: ItemGroupFakeOptions = {}) {
         checkWhere('itemGroupFake(RecipeGroupLine)', where, LINE_WHERE)
         return state.lines.filter((l) => lineMatches(l, where)).map(copy)
       },
+      createMany: async ({ data, skipDuplicates }: { data: Data[]; skipDuplicates?: boolean }) => {
+        // All rows or none, as one SQL statement is. The primary key
+        // (recipeId, groupId) throws P2002, or skips the row with
+        // `skipDuplicates`.
+        const before = structuredClone(state.lines)
+        let count = 0
+        try {
+          for (const row of data) {
+            const line = {
+              recipeId: row.recipeId as string,
+              groupId: row.groupId as string,
+              defaultAmount: row.defaultAmount as number,
+              order: (row.order as number | undefined) ?? 0,
+            }
+            if (!(line.defaultAmount > 0)) throw new ItemGroupCheckError('RecipeGroupLine_defaultAmount_positive')
+            if (state.lines.some((l) => l.recipeId === line.recipeId && l.groupId === line.groupId)) {
+              if (skipDuplicates) continue
+              throw new ItemGroupUniqueError('RecipeGroupLine', ['recipeId', 'groupId'])
+            }
+            state.lines.push(line)
+            count++
+          }
+        } catch (err) {
+          state.lines = before
+          throw err
+        }
+        return { count }
+      },
       deleteMany: async ({ where = {} }: { where?: Where } = {}) => {
         checkWhere('itemGroupFake(RecipeGroupLine)', where, LINE_WHERE)
         const before = state.lines.length
@@ -465,7 +529,7 @@ export function createItemGroupFake(options: ItemGroupFakeOptions = {}) {
     },
   }
 
-  /** A recipe line, seeded by a test (G1a writes none). */
+  /** A recipe line, seeded by a test. */
   function addLine(row: Omit<RecipeGroupLineRow, 'order'> & { order?: number }) {
     if (!(row.defaultAmount > 0)) throw new ItemGroupCheckError('RecipeGroupLine_defaultAmount_positive')
     state.lines.push({ order: 0, ...row })

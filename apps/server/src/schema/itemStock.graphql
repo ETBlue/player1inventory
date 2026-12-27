@@ -107,6 +107,20 @@ input ApplyUnitSwitchInput {
   updates: UpdateItemInput!
   stockConversions: [UnitSwitchStockConversionInput!]!
   recipeUpdates: [UnitSwitchRecipeUpdateInput!]!
+  # The item's interchangeable group member row (plan PR G1b, design 2.3).
+  # Optional: an old web bundle never sends it. When the item is in a group,
+  # the web sends "counts as" in the NEW tracked unit, so the group amount
+  # does not change. Written in the same transaction as the rest.
+  itemGroupMember: UnitSwitchItemGroupMemberInput
+}
+
+input UnitSwitchItemGroupMemberInput {
+  # Above 0, or BAD_USER_INPUT with reason COUNTS_AS_NOT_POSITIVE.
+  countsAs: Float!
+  # The member row's `updatedAt` the screen showed. When the row changed, or
+  # the item is no longer in a group, the WHOLE switch is refused with
+  # BAD_USER_INPUT, reason ITEM_GROUP_CHANGED, and nothing is written.
+  baseUpdatedAt: String!
 }
 
 input ItemStockInput {
