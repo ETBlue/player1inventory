@@ -21,6 +21,7 @@ import { makeGql } from '../utils/cloud'
 //   | 3    | an item in another group is refused (ITEM_IN_OTHER_GROUP); "Move here" with the right base moves it |
 //   | 4    | deleting an item removes its member row (cascade); deleting the group removes its group stock rows |
 //   | 5    | a household member cannot create a group (FORBIDDEN) |
+//   | last | plan PR G2 (owner decision 2026-12-28): a backup import that makes a member not consumable removes its member row, and the `bulkUpsertItems` answer names the group (`removedFromItemGroupId`) |
 //
 // No browser: this file checks the API only.
 // Cloud only: it is in `CLOUD_SPECS` and in the `local` project's
@@ -503,4 +504,57 @@ test('a unit switch keeps the group amount, and a stale member row rolls the who
   expect(itemGroups.find((g) => g.id === group.id)?.members[0]?.countsAs).toBe(
     1,
   )
+})
+
+const BULK_UPSERT_ITEMS = `mutation ($items: [ItemInput!]!) {
+  bulkUpsertItems(items: $items) { id consumable removedFromItemGroupId }
+}`
+
+test('user can see which group member rows a backup import removed', async ({
+  request,
+}) => {
+  // Given 大白菜 and 高麗菜 in 葉菜
+  const owner = makeGql(request, OWNER)
+  const s = await seed(request, owner)
+  const leafy = await createGroup(owner, '葉菜')
+  await owner(ADD_MEMBERS, {
+    groupId: leafy.id,
+    members: [
+      { itemId: s.napa, countsAs: 4 },
+      { itemId: s.cabbage, countsAs: 4 },
+    ],
+  })
+
+  // When a backup import replaces 大白菜 as not consumable, and 高麗菜 as consumable
+  const now = new Date().toISOString()
+  const row = (id: string, name: string, consumable: boolean) => ({
+    id,
+    name,
+    tagIds: [],
+    targetUnit: 'package',
+    consumeAmount: 1,
+    consumable,
+    createdAt: now,
+    updatedAt: now,
+  })
+  const { bulkUpsertItems } = await owner<{
+    bulkUpsertItems: {
+      id: string
+      consumable: boolean
+      removedFromItemGroupId: string | null
+    }[]
+  }>(BULK_UPSERT_ITEMS, {
+    items: [row(s.napa, '大白菜', false), row(s.cabbage, '高麗菜', true)],
+  })
+
+  // Then the answer names the group of the removed row, and only that row
+  expect(bulkUpsertItems).toEqual([
+    { id: s.napa, consumable: false, removedFromItemGroupId: leafy.id },
+    { id: s.cabbage, consumable: true, removedFromItemGroupId: null },
+  ])
+  // And the group keeps only 高麗菜
+  const { itemGroups } = await owner<{ itemGroups: Group[] }>(GROUPS)
+  expect(
+    itemGroups.find((g) => g.id === leafy.id)?.members.map((m) => m.itemId),
+  ).toEqual([s.cabbage])
 })
