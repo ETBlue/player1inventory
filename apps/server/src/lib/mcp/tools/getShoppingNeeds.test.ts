@@ -135,6 +135,8 @@ function data(): ShoppingData {
       ],
     },
     notes: [],
+    itemGroups: [],
+    itemGroupStocks: [],
   }
 }
 
@@ -187,6 +189,8 @@ describe('get_shopping_needs, without vendorId', () => {
       vendors: [{ id: 'costco', names: { en: 'Costco' } }],
       lastCheckedAt: '2026-12-07T11:00:00.000Z',
       fresh: true,
+      // Interchangeable groups plan PR G2: milk is in no group.
+      groupId: null,
     })
   })
 
@@ -329,6 +333,141 @@ describe('get_shopping_needs, with vendorId', () => {
     expect(() => shapeShoppingNeeds(data(), { vendorId: 'nope' }, NOW)).toThrow(
       'No vendor of this household has that id.',
     )
+  })
+})
+
+// ── INTERCHANGEABLE GROUPS (plan PR G2, task G2.1; design 2026-12-26, 6.2) ──
+//
+// The running example of design 6.2, at Home. The group 葉菜 (target 8,
+// refill 4 at Home) has:
+//
+// | Member  | Tracked in | Counts as | At Home    | At Car (must not count) | Vendors |
+// |---------|------------|-----------|------------|-------------------------|---------|
+// | napa    | packages   | 4         | 0, refill 1| -                       | costco  |
+// | cabbage | packages   | 4         | 0.75       | 3                       | pxmart  |
+// | spinach | grams      | 0.004     | 0 g        | -                       | pxmart  |
+//
+// Home: 0 × 4 + 0.75 × 4 + 0 = 3 份, below the refill 4. Summed over every
+// location it would be 15 (not low). The group also has a row at Car with
+// target 2 and refill 1: read by mistake, 3 份 is not low there.
+//
+// `fruit` has members but no target at Home (no row): never listed.
+// `roots` is low at Home, but its only member is sold at pxmart: with
+// `vendorId: 'costco'` it is not listed.
+
+function withGroups(): ShoppingData {
+  const d = data()
+  d.locations.push({ id: 'loc_car', name: 'Car', myRole: 'organizer', lastVisitedAt: null })
+  d.items.push(
+    item('napa', ['costco'], { names: [{ lang: 'tw', value: '大白菜' }], packageUnitNames: [{ lang: 'tw', value: '顆' }] }),
+    item('cabbage', ['pxmart'], { names: [{ lang: 'tw', value: '高麗菜' }], packageUnitNames: [{ lang: 'tw', value: '顆' }] }),
+    item('spinach', ['pxmart'], {
+      names: [{ lang: 'tw', value: '菠菜' }],
+      targetUnit: 'measurement',
+      measurementUnit: 'g',
+      amountPerPackage: 300,
+      measurementUnitNames: [{ lang: 'tw', value: '克' }],
+    }),
+    item('apple', ['costco']),
+    item('carrot', ['pxmart']),
+  )
+  d.stocks.push(
+    stock('napa', 0, 1, { locationId: 'loc_home' }),
+    stock('cabbage', 0, 0, { locationId: 'loc_home', unpackedQuantity: 0.75, targetQuantity: 0 }),
+    stock('spinach', 0, 0, { locationId: 'loc_home', targetQuantity: 0 }),
+    stock('apple', 0, 0, { locationId: 'loc_home', targetQuantity: 0 }),
+    stock('carrot', 0, 0, { locationId: 'loc_home', targetQuantity: 0 }),
+    // Another location's row: it must never count at Home.
+    stock('cabbage', 3, 0, { id: 'st_cabbage_car', locationId: 'loc_car', targetQuantity: 0 }),
+  )
+  d.itemGroups = [
+    {
+      id: 'g_greens',
+      names: [
+        { lang: 'en', value: 'Leafy greens' },
+        { lang: 'tw', value: '葉菜' },
+      ],
+      description: 'Any leafy vegetable',
+      unitNames: [{ lang: 'tw', value: '份' }],
+      members: [
+        { itemId: 'napa', countsAs: 4 },
+        { itemId: 'cabbage', countsAs: 4 },
+        { itemId: 'spinach', countsAs: 0.004 },
+      ],
+    },
+    { id: 'g_fruit', names: [{ lang: 'en', value: 'Fruit' }], description: null, unitNames: [], members: [{ itemId: 'apple', countsAs: 1 }] },
+    { id: 'g_roots', names: [{ lang: 'en', value: 'Roots' }], description: null, unitNames: [], members: [{ itemId: 'carrot', countsAs: 1 }] },
+  ]
+  d.itemGroupStocks = [
+    { groupId: 'g_greens', locationId: 'loc_home', isActive: true, targetQuantity: 8, refillThreshold: 4 },
+    { groupId: 'g_greens', locationId: 'loc_car', isActive: true, targetQuantity: 2, refillThreshold: 1 },
+    { groupId: 'g_roots', locationId: 'loc_home', isActive: true, targetQuantity: 2, refillThreshold: 1 },
+  ]
+  return d
+}
+
+describe('get_shopping_needs with interchangeable groups', () => {
+  it('user sees a group need with the group amount of THIS location only', () => {
+    const answer = shapeShoppingNeeds(withGroups(), {}, NOW)
+    expect(answer.groupNeeds.find((g) => g.groupId === 'g_greens')).toEqual({
+      groupId: 'g_greens',
+      names: { en: 'Leafy greens', tw: '葉菜' },
+      description: 'Any leafy vegetable',
+      unit: { tw: '份' },
+      status: 'below_refill',
+      onHand: 3,
+      target: 8,
+      refill: 4,
+      members: [
+        { itemId: 'napa', names: { tw: '大白菜' }, onHand: 0, countsAs: 4, unit: { tw: '顆' }, inCart: 0, vendors: [{ id: 'costco', names: { en: 'Costco' } }] },
+        { itemId: 'cabbage', names: { tw: '高麗菜' }, onHand: 0.75, countsAs: 4, unit: { tw: '顆' }, inCart: 0, vendors: [{ id: 'pxmart', names: { tw: '全聯' } }] },
+        { itemId: 'spinach', names: { tw: '菠菜' }, onHand: 0, countsAs: 0.004, unit: { tw: '克' }, inCart: 0, vendors: [{ id: 'pxmart', names: { tw: '全聯' } }] },
+      ],
+    })
+  })
+
+  it('does not list a group with no target at the location', () => {
+    const answer = shapeShoppingNeeds(withGroups(), {}, NOW)
+    expect(answer.groupNeeds.map((g) => g.groupId)).toEqual(['g_greens', 'g_roots'])
+  })
+
+  it('does not list a group that is not low, and an inactive group row is no target', () => {
+    const d = withGroups()
+    // 6 份 at Home: not low with refill 4.
+    d.stocks = d.stocks.map((s) => (s.itemId === 'napa' && s.locationId === 'loc_home' ? { ...s, unpackedQuantity: 0.75 } : s))
+    d.itemGroupStocks = d.itemGroupStocks.map((r) => (r.groupId === 'g_roots' ? { ...r, isActive: false } : r))
+    expect(shapeShoppingNeeds(d, {}, NOW).groupNeeds).toEqual([])
+  })
+
+  it('gives each item line its groupId, null when in no group', () => {
+    const answer = shapeShoppingNeeds(withGroups(), {}, NOW)
+    if (!('needs' in answer)) throw new Error('expected the needs answer')
+    const groupOf = Object.fromEntries(answer.needs.map((n) => [n.itemId, n.groupId]))
+    expect(groupOf.napa).toBe('g_greens')
+    expect(groupOf.milk).toBeNull()
+    // The Car row of cabbage gives no line at Home.
+    expect(answer.needs.filter((n) => n.itemId === 'cabbage')).toEqual([])
+  })
+
+  it('with vendorId, lists a group only when a member is sold at that vendor, with those members', () => {
+    const answer = shapeShoppingNeeds(withGroups(), { vendorId: 'costco' }, NOW)
+    expect(answer.groupNeeds.map((g) => g.groupId)).toEqual(['g_greens'])
+    expect(answer.groupNeeds[0]?.members.map((m) => m.itemId)).toEqual(['napa'])
+    // The group amount still counts every member at Home.
+    expect(answer.groupNeeds[0]?.onHand).toBe(3)
+    const px = shapeShoppingNeeds(withGroups(), { vendorId: 'pxmart' }, NOW)
+    expect(px.groupNeeds.map((g) => g.groupId)).toEqual(['g_greens', 'g_roots'])
+    expect(px.groupNeeds[0]?.members.map((m) => m.itemId)).toEqual(['cabbage', 'spinach'])
+  })
+
+  it('gives each member its cart amount at THIS location', () => {
+    const d = withGroups()
+    d.carts.allCartItems.push(
+      { id: 'c_napa', cartId: 'loc_home:costco', itemId: 'napa', quantity: 1 },
+      { id: 'c_napa_car', cartId: 'loc_car:costco', itemId: 'napa', quantity: 5 },
+    )
+    const answer = shapeShoppingNeeds(d, {}, NOW)
+    expect(answer.groupNeeds[0]?.members.find((m) => m.itemId === 'napa')?.inCart).toBe(1)
   })
 })
 

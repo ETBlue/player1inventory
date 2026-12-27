@@ -210,8 +210,39 @@ vi.mock('../prisma.js', async () => {
     ],
   })
 
+  // Interchangeable groups plan PR G2: one group (Milk counts as 1 bottle
+  // each), low at Home, read through the real `itemGroups` and
+  // `itemGroupStocks` resolvers.
+  const { createItemGroupFake } = await import('../../test/itemGroupFake.js')
+  const groups = createItemGroupFake()
+  groups.state.groups.push({
+    id: 'g_dairy',
+    name: 'Dairy drinks',
+    names: { en: 'Dairy drinks', tw: '乳品' },
+    description: null,
+    unit: 'bottle',
+    unitNames: { en: 'bottle' },
+    householdId: 'hh_a',
+    createdAt: T,
+    updatedAt: T,
+  })
+  groups.state.members.push({ groupId: 'g_dairy', itemId: 'milk', countsAs: 1, order: 0, updatedAt: T })
+  groups.state.stocks.push({
+    id: 'igs_home',
+    groupId: 'g_dairy',
+    locationId: 'loc_home',
+    isActive: true,
+    targetQuantity: 4,
+    refillThreshold: 2,
+    createdAt: T,
+    updatedAt: T,
+  })
+
   const client: Record<string, unknown> = {
     ...world.client,
+    itemGroup: groups.client.itemGroup,
+    itemGroupMember: groups.client.itemGroupMember,
+    itemGroupStock: groups.client.itemGroupStock,
     item: item.client,
     vendor: vendor.client,
     cart: carts.client.cart,
@@ -277,10 +308,20 @@ describe('every MCP document', () => {
     // Six documents on 2026-12-07, seven since notes PR 4, nine since catalog
     // templates plan PR M1; the count only proves the loop ran. The new
     // documents must be among them.
-    // Twelve since catalog templates plan PR N1d.
-    expect(all.length).toBeGreaterThanOrEqual(12)
+    // Twelve since catalog templates plan PR N1d, fourteen since
+    // interchangeable groups plan PR G2.
+    expect(all.length).toBeGreaterThanOrEqual(14)
     expect(all.map(([name]) => name)).toEqual(
-      expect.arrayContaining(['LOCATION_NOTES', 'TAGS', 'CATALOG_NAMES', 'NUTRIENTS', 'EFFECTS', 'ITEMS_BY_EFFECT']),
+      expect.arrayContaining([
+        'LOCATION_NOTES',
+        'TAGS',
+        'CATALOG_NAMES',
+        'NUTRIENTS',
+        'EFFECTS',
+        'ITEMS_BY_EFFECT',
+        'ITEM_GROUPS',
+        'ITEM_GROUP_STOCKS',
+      ]),
     )
     for (const [name, document] of all) {
       const operations = document.definitions.filter((d) => d.kind === Kind.OPERATION_DEFINITION)
@@ -350,6 +391,12 @@ describe('each MCP tool, against a Prisma client whose writes throw', () => {
         )
         expect(r.locationNote).toMatchObject({ text: 'Fridge is broken' })
         expect(r.cartNote).toMatchObject({ text: 'Use the member card' })
+        // Interchangeable groups plan PR G2: the group need and the line's
+        // groupId, through the real group resolvers.
+        expect(JSON.stringify(r.inThisCart)).toContain('"groupId":"g_dairy"')
+        expect(r.groupNeeds).toEqual([
+          expect.objectContaining({ groupId: 'g_dairy', status: 'below_refill', onHand: 0, target: 4, refill: 2 }),
+        ])
       },
     ],
     [
