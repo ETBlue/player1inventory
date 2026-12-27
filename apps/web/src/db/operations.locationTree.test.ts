@@ -3,9 +3,12 @@ import { LOCAL_LOCATION_DEPTH_KEY } from '@/lib/locationDepth'
 import { cartIdFor, DEFAULT_LOCATION_ID, noteTargetKey } from '@/types'
 import { db } from './index'
 import {
+  checkout,
+  consumeRecipesBatch,
   createLocation,
   deleteLocation,
   getLocations,
+  LocationNotInTreeError,
   LocationTreeError,
   moveLocation,
   updateLocation,
@@ -266,5 +269,125 @@ describe('local location tree', () => {
     await updateLocation('power', { name: 'Power bank', parentId: 'car' })
     expect(await parentOf('power')).toBe('bag')
     expect((await db.locations.get('power'))?.name).toBe('Power bank')
+  })
+})
+
+// Sub-locations plan PR W2b (design 4.4, Q55 and N6): on the total view a
+// checkout line and a cook line may name a place in the tree.
+describe('local checkout and cook to a place in the tree', () => {
+  beforeEach(async () => {
+    await seedTree()
+    await db.items.add({
+      id: 'water',
+      name: 'water',
+      tagIds: [],
+      targetUnit: 'package',
+      consumeAmount: 1,
+      createdAt: NOW,
+      updatedAt: NOW,
+    })
+  })
+
+  const packedAt = async (locationId: string) =>
+    (
+      await db.itemStocks
+        .where('[itemId+locationId]')
+        .equals(['water', locationId])
+        .first()
+    )?.packedQuantity
+
+  it("user's checkout puts a line's new stock in the place it names", async () => {
+    // Given House's cart holds 1 water, and the line names Power
+    // When the cart is checked out
+    await checkout(
+      cartIdFor('house', 'v1'),
+      {},
+      { placeOf: { 'cart-item-house': 'power' } },
+    )
+
+    // Then Power's stock grew by 1 (3 → 4), and House's did not (1)
+    expect(await packedAt('power')).toBe(4)
+    expect(await packedAt('house')).toBe(1)
+    // And the log row is at Power
+    const logs = await db.inventoryLogs.where('locationId').equals('power')
+    expect(await logs.count()).toBe(2)
+  })
+
+  it('a checkout line with no place goes to the cart location, as before', async () => {
+    await checkout(cartIdFor('house', 'v1'))
+    expect(await packedAt('house')).toBe(2)
+    expect(await packedAt('power')).toBe(3)
+  })
+
+  it('a checkout refuses a place in another tree and writes nothing', async () => {
+    await expect(
+      checkout(
+        cartIdFor('house', 'v1'),
+        {},
+        { placeOf: { 'cart-item-house': 'car' } },
+      ),
+    ).rejects.toBeInstanceOf(LocationNotInTreeError)
+    expect(await packedAt('car')).toBe(4)
+    expect(await packedAt('house')).toBe(1)
+    expect(await db.cartItems.get('cart-item-house')).toBeDefined()
+  })
+
+  it("user's cook takes an item from the place each line names", async () => {
+    // Given House 1 and Go bag 2; the cook takes 1 at House and 1 at Go bag
+    await consumeRecipesBatch({
+      occurredAt: NOW,
+      locationId: 'house',
+      recipeIds: [],
+      items: [
+        {
+          itemId: 'water',
+          packedQuantity: 0,
+          unpackedQuantity: 0,
+          delta: -1,
+          quantity: 0,
+        },
+        {
+          itemId: 'water',
+          packedQuantity: 1,
+          unpackedQuantity: 0,
+          delta: -1,
+          quantity: 1,
+          locationId: 'bag',
+        },
+      ],
+    })
+    // Then each place has its own new number, and Car is untouched
+    expect(await packedAt('house')).toBe(0)
+    expect(await packedAt('bag')).toBe(1)
+    expect(await packedAt('car')).toBe(4)
+  })
+
+  it('a cook refuses a place in another tree and writes nothing', async () => {
+    await expect(
+      consumeRecipesBatch({
+        occurredAt: NOW,
+        locationId: 'house',
+        recipeIds: [],
+        items: [
+          {
+            itemId: 'water',
+            packedQuantity: 0,
+            unpackedQuantity: 0,
+            delta: -1,
+            quantity: 0,
+          },
+          {
+            itemId: 'water',
+            packedQuantity: 0,
+            unpackedQuantity: 0,
+            delta: -1,
+            quantity: 0,
+            locationId: 'car',
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(LocationNotInTreeError)
+    expect(await packedAt('house')).toBe(1)
+    expect(await packedAt('car')).toBe(4)
   })
 })

@@ -77,6 +77,7 @@ import {
   stockCountChange,
   subtreeIds,
   TagColor,
+  topOf,
 } from '@/types'
 import { db } from './index'
 import { deleteNameProposalRejectionsOf } from './nameProposalRejections'
@@ -1954,6 +1955,37 @@ export interface CheckoutOptions {
    * kept, with no error. Left out: the note stays (the default).
    */
   clearNoteUpdatedAt?: Date
+  /**
+   * Where a line's new stock goes (sub-locations plan PR W2b, Q55): cart
+   * item id → a place in the cart location's tree. A line left out goes to
+   * the cart's location. A place in another tree throws
+   * `LocationNotInTreeError` before the first write.
+   */
+  placeOf?: Record<string, string>
+}
+
+/** A checkout or a cook named a place outside the location's tree. */
+export class LocationNotInTreeError extends Error {
+  constructor(locationId: string) {
+    super(`Location ${locationId} is not in the same location tree`)
+    this.name = 'LocationNotInTreeError'
+  }
+}
+
+/** Throws `LocationNotInTreeError` when a place is not in `locationId`'s tree. */
+async function requireLocalPlacesInTree(
+  locationId: string,
+  places: Iterable<string>,
+): Promise<void> {
+  const others = [...new Set(places)].filter((id) => id !== locationId)
+  if (others.length === 0) return
+  const rows = await db.locations.toArray()
+  const top = topOf(rows, locationId)
+  for (const place of others) {
+    if (!rows.some((row) => row.id === place) || topOf(rows, place) !== top) {
+      throw new LocationNotInTreeError(place)
+    }
+  }
 }
 
 export async function checkout(
@@ -1961,13 +1993,22 @@ export async function checkout(
   logDescriptor?: { logKey?: string; logParams?: Record<string, unknown> },
   options: CheckoutOptions = {},
 ): Promise<void> {
-  // The cart id encodes the location; stock writes + logs target that location.
-  const { locationId } = parseCartId(cartId)
+  // The cart id encodes the location; stock writes + logs target that
+  // location, or the place a line names (`options.placeOf`).
+  const { locationId: cartLocationId } = parseCartId(cartId)
   const cartItems = await getCartItems(cartId)
   const now = new Date()
   const buyingItems = cartItems.filter((ci) => ci.quantity > 0)
+  const placeOf = (cartItemId: string) =>
+    options.placeOf?.[cartItemId] ?? cartLocationId
+  await requireLocalPlacesInTree(
+    cartLocationId,
+    buyingItems.map((ci) => placeOf(ci.id)),
+  )
 
   for (const cartItem of buyingItems) {
+    // The line's place: the cart's location, or a place in its tree
+    const locationId = placeOf(cartItem.id)
     const stock = await getItemStock(cartItem.itemId, locationId)
     // Stock the item in this location if it isn't yet. Copy-on-add zeroes only
     // the two QUANTITIES — `targetQuantity`, `refillThreshold` and `dueDate`
@@ -2024,7 +2065,10 @@ export async function checkout(
   if (clearAt) {
     const targetKey = noteTargetKey(noteTargetOfCart(cartId))
     await db.transaction('rw', db.locationNotes, async () => {
-      const note = await db.locationNotes.get({ locationId, targetKey })
+      const note = await db.locationNotes.get({
+        locationId: cartLocationId,
+        targetKey,
+      })
       if (note && note.updatedAt.getTime() === clearAt.getTime()) {
         await db.locationNotes.delete(note.id)
       }
@@ -2358,23 +2402,33 @@ type ConsumeRecipesBatchInput = {
     note?: string
     logKey?: string
     logParams?: Record<string, unknown>
+    /** The place it is taken from (sub-locations plan PR W2b, N6): a place
+     * in `locationId`'s tree. Left out: `locationId`. */
+    locationId?: string
   }>
 }
 
 export async function consumeRecipesBatch(
   input: ConsumeRecipesBatchInput,
 ): Promise<void> {
-  const locationId = input.locationId ?? DEFAULT_LOCATION_ID
+  const cookLocationId = input.locationId ?? DEFAULT_LOCATION_ID
   await db.transaction(
     'rw',
-    [db.items, db.itemStocks, db.inventoryLogs, db.recipes],
+    [db.items, db.itemStocks, db.inventoryLogs, db.recipes, db.locations],
     async () => {
+      // Every place is in the cook's tree. Checked before the first write,
+      // so a refused cook writes nothing.
+      await requireLocalPlacesInTree(
+        cookLocationId,
+        input.items.map((i) => i.locationId ?? cookLocationId),
+      )
       // Cooking is only for consumable items. Checked before the first
       // write, so a refused cook writes nothing.
       const blocked = await nonConsumableIdsIn(input.items.map((i) => i.itemId))
       if (blocked.size > 0) throw new NotConsumableError([...blocked])
       for (const item of input.items) {
-        // Write the consumed quantities to the item's stock in this location.
+        // Write the consumed quantities to the item's stock at its place.
+        const locationId = item.locationId ?? cookLocationId
         const existing = await db.itemStocks
           .where('[itemId+locationId]')
           .equals([item.itemId, locationId])

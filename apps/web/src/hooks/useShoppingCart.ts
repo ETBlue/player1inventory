@@ -296,7 +296,12 @@ export function useRemoveFromCart() {
  */
 interface CheckoutArgs {
   cartId: string
-  items: { cartItemId: string; quantity: number }[]
+  /**
+   * `locationId`: where the line's new stock goes, a place in the cart's
+   * location tree (sub-locations plan PR W2b, Q55). Left out: the cart's
+   * location. Local mode reads only this field of `items`.
+   */
+  items: { cartItemId: string; quantity: number; locationId?: string }[]
   note?: string
   logKey?: string
   logParams?: Record<string, unknown>
@@ -341,23 +346,34 @@ export function useCheckout() {
   const client = useApolloClient()
 
   const localMutation = useMutation({
-    // `items` is destructured off nowhere here on purpose: local mode has one
-    // user, and local `checkout` reads its own cart and stock rows. Only the
-    // cloud branch, where the cart is shared, has to say what it showed.
+    // Local mode has one user, and local `checkout` reads its own cart and
+    // stock rows: of `items` it reads only each line's place. Only the cloud
+    // branch, where the cart is shared, has to say what it showed.
     mutationFn: ({
       cartId,
+      items,
       logKey,
       logParams,
       clearNoteUpdatedAt,
-    }: CheckoutArgs) =>
-      checkout(
+    }: CheckoutArgs) => {
+      // The place of each line (sub-locations plan PR W2b); the amounts
+      // come from the local cart rows
+      const placeOf: Record<string, string> = {}
+      for (const row of items) {
+        if (row.locationId) placeOf[row.cartItemId] = row.locationId
+      }
+      return checkout(
         cartId,
         {
           ...(logKey ? { logKey } : {}),
           ...(logParams ? { logParams } : {}),
         },
-        clearNoteUpdatedAt ? { clearNoteUpdatedAt } : {},
-      ),
+        {
+          ...(clearNoteUpdatedAt ? { clearNoteUpdatedAt } : {}),
+          ...(Object.keys(placeOf).length > 0 ? { placeOf } : {}),
+        },
+      )
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['locationNotes'] })
       queryClient.invalidateQueries({ queryKey: ['cart'] })
