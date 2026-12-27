@@ -8,11 +8,13 @@ import {
   Settings,
   X,
 } from 'lucide-react'
-import React, { useId, useMemo, useState } from 'react'
+import React, { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ItemCard } from '@/components/item/ItemCard'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
+import { PlaceChoiceList } from '@/components/location/PlaceChoiceList'
+import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { CookingControlBar } from '@/components/recipe/CookingControlBar'
 import { NewRecipeDialog } from '@/components/recipe/NewRecipeDialog'
@@ -39,7 +41,8 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useItems, useTags, useTagTypes } from '@/hooks'
+import { pantryVariables, useItemsInView, useTags, useTagTypes } from '@/hooks'
+import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
@@ -51,6 +54,7 @@ import {
 } from '@/hooks/useNotesPanel'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useConsumeRecipes, useRecipes } from '@/hooks/useRecipes'
+import { useSubLocationView } from '@/hooks/useSubLocationView'
 import { compareRowsByName, rowNameIncludes } from '@/lib/catalogNameRows'
 import { namesOrLegacy } from '@/lib/catalogRows'
 import { aboutOf } from '@/lib/noteAbout'
@@ -67,6 +71,8 @@ import {
   nonConsumableItemIds,
 } from '@/lib/recipeConsumables'
 import { searchMatchRange } from '@/lib/searchMatchRange'
+import { cookingPlaceChoices, cookingTakes } from '@/lib/treePlaces'
+import type { TreePantryItem } from '@/lib/treeStock'
 import { COOKING_LOG_KEY, type CookingLogParams } from '@/types'
 
 function highlight(text: string, raw: string): React.ReactNode {
@@ -86,6 +92,9 @@ function highlight(text: string, raw: string): React.ReactNode {
     </>
   )
 }
+
+/** The Done confirm's default place choice: the order of owner answer N6. */
+const AUTO_PLACE = 'auto'
 
 export const Route = createFileRoute('/cooking')({
   component: CookingRoute,
@@ -130,7 +139,12 @@ function CookingPage() {
   const navigate = useNavigate()
   const { sort, dir, q, expanded } = Route.useSearch()
   const { data: allRecipes = [] } = useRecipes()
-  const { data: items = [] } = useItems()
+  // On the total view (sub-locations plan PR W2b, design 4.4) an item
+  // stocked anywhere in the tree is its total line, with its places: the
+  // cook uses what the tree holds
+  const { data: items = [] } = useItemsInView()
+  const { activeLocationId } = useActiveLocation()
+  const { totalView } = useSubLocationView()
   // Cooking is only for consumable items (owner decision 2026-11-26). Every
   // recipe on this page is the recipe WITHOUT its non-consumable items, so
   // the list, the counts, the sort by item count, the search and the consume
@@ -163,6 +177,10 @@ function CookingPage() {
     Map<string, Set<string>>
   >(new Map())
   const [showDoneDialog, setShowDoneDialog] = useState(false)
+  // The place the person picked for an item in the Done confirm (item id →
+  // location id, or `AUTO_PLACE`; owner answer N6). Cleared each time the
+  // confirm opens, so the default shows again.
+  const [cookPicks, setCookPicks] = useState<Record<string, string>>({})
   const [showCancelDialog, setShowCancelDialog] = useState(false)
   const [isConfirmingDone, setIsConfirmingDone] = useState(false)
   const [newRecipeDialogOpen, setNewRecipeDialogOpen] = useState(false)
@@ -447,13 +465,57 @@ function CookingPage() {
     recipes,
   ])
 
+  // The place picked in the Done confirm for a line, if the person picked
+  // one that still holds the item (owner answer N6)
+  const pickedPlaceOf = useCallback(
+    (item: TreePantryItem) => {
+      const picked = cookPicks[item.id]
+      if (!picked || picked === AUTO_PLACE) return undefined
+      return item.places?.find((place) => place.locationId === picked)
+    },
+    [cookPicks],
+  )
+
+  // The items the Done confirm asks about: in two or more places of the
+  // tree that hold some stock. The default takes from the location's own
+  // stock first, then the place whose date comes first.
+  const cookChoiceRows = Array.from(totalByItemId.keys()).flatMap((itemId) => {
+    const item = items.find((i) => i.id === itemId)
+    if (!item) return []
+    const choices = cookingPlaceChoices(item, activeLocationId)
+    if (choices.length < 2) return []
+    const picked = pickedPlaceOf(item)
+    return [
+      {
+        id: item.id,
+        name: displayName(item),
+        value: picked?.locationId ?? AUTO_PLACE,
+        options: [
+          {
+            value: AUTO_PLACE,
+            label: t('cooking.doneDialog.placesAuto', {
+              location: locationName,
+            }),
+          },
+          ...choices.map((place) => ({
+            value: place.locationId,
+            label: place.label,
+          })),
+        ],
+      },
+    ]
+  })
+
   // Items that would go below 0 after consumption
   const insufficientItems = useMemo(() => {
     return Array.from(totalByItemId.entries())
       .map(([itemId, amount]) => {
         const item = items.find((i) => i.id === itemId)
         if (!item) return null
-        const available = getCurrentQuantity(item)
+        // A picked place gives only its own stock; the default order uses
+        // every place of the line (its total)
+        const picked = pickedPlaceOf(item)
+        const available = getCurrentQuantity(picked?.item ?? item)
         if (available >= amount) return null
         return {
           item,
@@ -462,7 +524,7 @@ function CookingPage() {
         }
       })
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
-  }, [totalByItemId, items])
+  }, [totalByItemId, items, pickedPlaceOf])
 
   const handleConfirmDone = async () => {
     const now = new Date()
@@ -505,14 +567,23 @@ function CookingPage() {
         const logParams: CookingLogParams = {
           recipes: recipesByItemId.get(itemId) ?? [],
         }
-        return [
-          {
-            itemId,
-            delta: -totalAmount,
-            logKey: COOKING_LOG_KEY,
-            logParams,
-          },
-        ]
+        // One line per place it is taken from (owner answer N6). A take at
+        // the active location itself names no place: the own view sends
+        // what it always sent.
+        return cookingTakes(
+          item,
+          totalAmount,
+          activeLocationId,
+          pickedPlaceOf(item)?.locationId,
+        ).map((take) => ({
+          itemId,
+          delta: -take.amount,
+          logKey: COOKING_LOG_KEY,
+          logParams,
+          ...(take.locationId !== activeLocationId
+            ? { locationId: take.locationId }
+            : {}),
+        }))
       },
     )
 
@@ -520,7 +591,12 @@ function CookingPage() {
       occurredAt: now,
       recipeIds: cookedRecipeIds,
       items: itemInputs,
-      localStock: items,
+      // Local mode computes the new numbers from these rows: one per place
+      // on the total view
+      localStock: items.flatMap((item) =>
+        item.places ? item.places.map((place) => place.item) : [item],
+      ),
+      ...(totalView ? { pantry: pantryVariables(activeLocationId, true) } : {}),
     })
 
     // Reset session state (expand/collapse is preserved)
@@ -900,11 +976,16 @@ function CookingPage() {
                 icon={<Check />}
                 aria-label={t('common.done')}
                 disabled={!anyChecked}
-                onClick={() => setShowDoneDialog(true)}
+                onClick={() => {
+                  setCookPicks({})
+                  setShowDoneDialog(true)
+                }}
               >
                 <span className="hidden lg:inline">{t('common.done')}</span>
               </Button>
             )}
+            {/* Only on a location with sub-locations (design 4.3) */}
+            <ActiveSubLocationViewMenu />
             {notes.button}
             {/* The recipe settings list: the same icon link as the Pantry
                 vendor and recipe views (owner request 2026-12-06). The LAST
@@ -1072,6 +1153,16 @@ function CookingPage() {
               </span>
             )}
           </AlertDialogDescription>
+          {/* Where each item is taken from, when two or more places of the
+              tree hold it (N6) */}
+          <PlaceChoiceList
+            heading={t('cooking.doneDialog.places')}
+            rows={cookChoiceRows}
+            disabled={isConfirmingDone}
+            onChange={(itemId, value) =>
+              setCookPicks((prev) => ({ ...prev, [itemId]: value }))
+            }
+          />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isConfirmingDone}>
               {t('common.back')}
