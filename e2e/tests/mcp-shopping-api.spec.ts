@@ -30,6 +30,7 @@ import { makeGql } from '../utils/cloud'
 //   | 4    | no token, a made-up token and a revoked token are each `401` with `WWW-Authenticate: Bearer`; a valid token on `/graphql` reads nothing (a negative control) |
 //   | 5    | notes plan PR 4: a location note and a vendor (cart) note written by a participant through GraphQL, and a vendor description written by a manager, come back through `/mcp`; the same vendor's note at ANOTHER location does not; `initialize` carries the server instructions; cart description plan PR 1: a cart description and a titled link written with `setCartDescription` come back in `get_carts` (one cart, no lines, listed once) and in `get_shopping_needs` (`cartDescription`, `cartLinks`) |
 //   | 6    | catalog templates plan PR N1d: `list_nutrients` and `list_effects` read the built-in rows and an own link; `get_items_by_effect` gives a `main` item and a `bothWays` item (the server's `effectGroupsOf` through `itemsByEffect`, on real SQL) with both sides named and the stock at Home; `lowStockOnly` keeps only the low one; `get_shopping_needs` with `effects` lists the both-ways need apart; item answers carry `nutrients` without the declined row; `initialize` carries the nutrient lines |
+//   | 7    | interchangeable groups plan PR G2: `get_shopping_needs` gives `groupNeeds` from the real `itemGroups` and `itemGroupStocks` resolvers: the group amount counts Home's member stock only (Office's stock would make it not low), and with `vendorId` only the members sold there; a location with no group target lists none |
 //
 // No browser: the web has no token page yet (MCP plan PR 3b). Cloud only: it
 // is in `CLOUD_SPECS` and in the `local` project's `testIgnore`
@@ -804,4 +805,144 @@ test('user can read nutrients, effects and items by effect through the MCP endpo
   expect(all.needs.map((n) => n.itemId).sort()).toEqual(
     [salmon, kimchi, rice].sort(),
   )
+})
+
+// ── Interchangeable groups (plan PR G2, task G2.1; design 2026-12-26, 6.2) ──
+
+const CREATE_GROUP = `mutation ($names: [LocalizedNameInput!]!) {
+  createItemGroup(names: $names, unitNames: [{ lang: "tw", value: "份" }]) { id }
+}`
+const ADD_MEMBERS = `mutation ($groupId: ID!, $members: [ItemGroupMemberInput!]!) {
+  addItemGroupMembers(groupId: $groupId, members: $members) { id }
+}`
+const SET_GROUP_STOCK = `mutation ($groupId: ID!, $locationId: ID!, $target: Float, $refill: Float) {
+  setItemGroupStock(groupId: $groupId, locationId: $locationId, targetQuantity: $target, refillThreshold: $refill) { id }
+}`
+
+type GroupNeed = {
+  groupId: string
+  status: string
+  onHand: number
+  target: number
+  refill: number
+  members: { itemId: string; onHand: number; countsAs: number }[]
+}
+
+test('user can read the group needs of a location through the MCP endpoint', async ({
+  request,
+}) => {
+  const gql = makeGql(request, OWNER)
+  // Given the group 葉菜 (target 8, refill 4 at Home): napa (Costco) and
+  // cabbage (PX Mart), each counts as 4. Home: 0.75 cabbage = 3 份, low.
+  // Office: 5 napa (20 份), which must not count at Home.
+  const { home, household } = await firstSignIn(gql)
+  const office = (
+    await gql<{ createLocation: Row }>(CREATE_LOCATION, { name: 'Office' })
+  ).createLocation.id
+  const costco = (
+    await gql<{ createVendor: Row }>(CREATE_VENDOR, {
+      name: 'Costco',
+      locationId: home,
+    })
+  ).createVendor.id
+  const pxmart = (
+    await gql<{ createVendor: Row }>(CREATE_VENDOR, {
+      name: 'PX Mart',
+      locationId: home,
+    })
+  ).createVendor.id
+  const napa = await item(gql, 'Napa cabbage', [costco], home, {
+    packedQuantity: 0,
+    refillThreshold: 0,
+  })
+  const cabbage = (
+    await gql<{ createItem: Row }>(CREATE_ITEM, {
+      input: { name: 'Cabbage', vendorIds: [pxmart], packageUnit: 'head' },
+    })
+  ).createItem.id
+  await gql(UPSERT_STOCK, {
+    itemId: cabbage,
+    locationId: home,
+    input: {
+      targetQuantity: 0,
+      refillThreshold: 0,
+      packedQuantity: 0,
+      unpackedQuantity: 0.75,
+    },
+  })
+  await gql(UPSERT_STOCK, {
+    itemId: napa,
+    locationId: office,
+    input: {
+      targetQuantity: 0,
+      refillThreshold: 0,
+      packedQuantity: 5,
+      unpackedQuantity: 0,
+    },
+  })
+  const group = (
+    await gql<{ createItemGroup: Row }>(CREATE_GROUP, {
+      names: [
+        { lang: 'en', value: 'Leafy greens' },
+        { lang: 'tw', value: '葉菜' },
+      ],
+    })
+  ).createItemGroup.id
+  await gql(ADD_MEMBERS, {
+    groupId: group,
+    members: [
+      { itemId: napa, countsAs: 4 },
+      { itemId: cabbage, countsAs: 4 },
+    ],
+  })
+  await gql(SET_GROUP_STOCK, {
+    groupId: group,
+    locationId: home,
+    target: 8,
+    refill: 4,
+  })
+  const { plainToken } = await makeToken(gql, household.id)
+
+  // When an agent asks for the shopping needs at Home
+  const needs = await callTool<{
+    groupNeeds: GroupNeed[]
+  }>(request, plainToken, 'get_shopping_needs', { locationId: home })
+
+  // Then the group is low with 3 of 8, from Home's stock only
+  expect(needs.groupNeeds).toEqual([
+    expect.objectContaining({
+      groupId: group,
+      status: 'below_refill',
+      onHand: 3,
+      target: 8,
+      refill: 4,
+    }),
+  ])
+  expect(
+    needs.groupNeeds[0]?.members.map((m) => [m.itemId, m.onHand, m.countsAs]),
+  ).toEqual([
+    [napa, 0, 4],
+    [cabbage, 0.75, 4],
+  ])
+
+  // And with the Costco vendor, only napa is listed as a member
+  const atCostco = await callTool<{
+    groupNeeds: GroupNeed[]
+    inThisCart: unknown[]
+  }>(request, plainToken, 'get_shopping_needs', {
+    locationId: home,
+    vendorId: costco,
+  })
+  expect(
+    atCostco.groupNeeds.map((g) => g.members.map((m) => m.itemId)),
+  ).toEqual([[napa]])
+
+  // And at Office the group has no target, so it is not listed
+  const atOffice = await callTool<{ groupNeeds: GroupNeed[] }>(
+    request,
+    plainToken,
+    'get_shopping_needs',
+    { locationId: office },
+  )
+  expect(atOffice.groupNeeds).toEqual([])
 })
