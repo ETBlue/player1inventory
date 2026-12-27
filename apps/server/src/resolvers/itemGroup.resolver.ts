@@ -244,9 +244,23 @@ async function moveTargetsToItemGroup(
  * rule only (GQ1 C). At each location where the removed item is stocked,
  * active, with its own target 0, and the group has an active row with a
  * target above 0: the item gets the group target in its own unit (group
- * target ÷ counts as, to 2 places), and the same for the refill level. The
- * group rows do not change. Answers the locations whose rows changed.
+ * target ÷ counts as, rounded by `giveBackAmount`), and the same for the
+ * refill level. The group rows do not change. Answers the locations whose
+ * rows changed.
  */
+/** The "give back" step: 0.1 (owner, 2026-12-28). */
+const GIVE_BACK_STEP = 0.1
+
+/**
+ * Rounds a given-back amount to 0.1. A value above 0 never becomes 0: it
+ * becomes at least 0.1, so a member never loses its target by rounding. 0
+ * stays 0 (a group refill of 0 gives back a refill of 0).
+ */
+function giveBackAmount(value: number): number {
+  if (value <= 0) return 0
+  return Math.max(GIVE_BACK_STEP, roundToStep(value, GIVE_BACK_STEP))
+}
+
 async function giveBackItemGroupTargets(
   tx: Prisma.TransactionClient,
   member: MemberRow,
@@ -269,8 +283,8 @@ async function giveBackItemGroupTargets(
     await tx.itemStock.updateMany({
       where: { id: stock.id },
       data: {
-        targetQuantity: roundToStep(row.targetQuantity / member.countsAs, 0.01),
-        refillThreshold: roundToStep(row.refillThreshold / member.countsAs, 0.01),
+        targetQuantity: giveBackAmount(row.targetQuantity / member.countsAs),
+        refillThreshold: giveBackAmount(row.refillThreshold / member.countsAs),
       },
     })
     changed.push(row.locationId)

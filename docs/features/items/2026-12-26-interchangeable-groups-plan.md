@@ -407,7 +407,7 @@ What the plan got wrong or left open:
 | `clearAllData` is in G1b | the four tables went into `deleteHouseholdData` in G1a (task G1a.7), and `clearAllData` and the household delete call it. So `clearAllData` already clears groups. G1b keeps the import side only |
 | "the four models in `emptyHouseholdWhere`" | one key, `itemGroups: { none: {} }`. The other three tables only exist under a group, so their keys would add nothing |
 | design 2.1 indexes | two more: `ItemGroupStock(locationId)` and `RecipeGroupLine(groupId)`, for the location and group cascades and the delete impact read |
-| "give back" was not defined | the group target in the member's unit (groupTarget / countsAs, rounded to 0.01), only where the member is active with target 0 and the group row is active with a target. An own target stays |
+| "give back" was not defined | the group target in the member's unit (groupTarget / countsAs, rounded to 0.1, owner 2026-12-28; a value above 0 becomes at least 0.1, and 0 stays 0), only where the member is active with target 0 and the group row is active with a target. An own target stays |
 | "move the targets" | moves only from ACTIVE member rows with a target or refill above 0 |
 | `memberStocks` logs | an amount writes a `stockCount` log row and sets `lastCheckedAt`, like `upsertItemStock`, so the G4 quick update keeps the logs |
 | `cleanup-endpoint.spec.ts` "every count at least 1" | `recipeGroupLines` has no writer before G1b, so the spec skips that one key (`NOT_SEEDABLE_UNTIL_G1B`). G1b seeds a row and removes the list |

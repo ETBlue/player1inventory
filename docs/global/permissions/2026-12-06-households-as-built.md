@@ -610,8 +610,9 @@ did not see is also `ITEM_IN_OTHER_GROUP`. A non-consumable item is `NOT_CONSUMA
   row there (created if missing), then set the member's target and refill to 0.
 - "Give back": at every location where the member's row is active with target 0 and the
   group row is active with a target above 0, set the member's target to
-  groupTarget / countsAs (and the same for refill), rounded to 0.01. An own target above 0
-  stays. The group row does not change.
+  groupTarget / countsAs (and the same for refill), rounded to 0.1 (owner, 2026-12-28). A
+  value above 0 never rounds down to 0: it becomes at least 0.1. A group refill of 0 gives
+  back 0. An own target above 0 stays. The group row does not change.
 - Neither sets `lastCheckedAt` (a target is not a count). `setItemGroupStock` with
   `memberStocks` saves member amounts through `writeStock` in the same transaction: an
   amount sets `lastCheckedAt` and writes one `stockCount` log row, like `upsertItemStock`.
