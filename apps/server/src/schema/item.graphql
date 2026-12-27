@@ -33,6 +33,11 @@ type Item {
   consumable: Boolean!
   createdAt: String!
   updatedAt: String!
+  # Only in a `bulkUpsertItems` answer (interchangeable groups plan PR G2,
+  # owner decision 2026-12-28): the interchangeable group this import removed
+  # the item from, because the file made it not consumable (lib/consumable.ts).
+  # The web counts these rows in the import summary. Null everywhere else.
+  removedFromItemGroupId: ID
 }
 
 # One row of `itemCountsByTag`.

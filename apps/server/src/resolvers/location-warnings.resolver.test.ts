@@ -8,6 +8,7 @@ import type { InventoryLogFake } from '../test/inventoryLogFake.js'
 import type { FakeLocation } from '../test/stockFake.js'
 import { householdMemberRow, householdRow, locationMemberRow } from '../test/householdRows.js'
 import { makeStock } from '../test/stockFake.js'
+import type { createItemGroupFake } from '../test/itemGroupFake.js'
 
 // `locationWarnings` (sub-locations plan PR S2, task S2.6, design 4.7): one
 // row per location the caller can see, with that location's OWN counts of
@@ -34,20 +35,35 @@ vi.mock('../lib/prisma.js', async () => {
       { ...base, id: 'water', householdId: 'hh-1', expirationMode: 'date', estimatedDueDays: null, expirationThreshold: 3 },
       { ...base, id: 'bread', householdId: 'hh-1', expirationMode: 'days_from_purchase', estimatedDueDays: 5, expirationThreshold: 2 },
       { ...base, id: 'other-item', householdId: 'hh-2', expirationMode: 'disabled', estimatedDueDays: null, expirationThreshold: null },
+      // Interchangeable groups plan PR G2: the members of 葉菜.
+      { ...base, id: 'napa', householdId: 'hh-1', expirationMode: 'disabled', estimatedDueDays: null, expirationThreshold: null },
+      { ...base, id: 'cabbage', householdId: 'hh-1', expirationMode: 'disabled', estimatedDueDays: null, expirationThreshold: null },
     ],
   })
+  const { createItemGroupFake } = await import('../test/itemGroupFake.js')
+  const groups = createItemGroupFake()
   world.extend(
-    { inventoryLog: logs.client, item: { findMany: items.client.findMany } },
+    {
+      inventoryLog: logs.client,
+      item: { findMany: items.client.findMany },
+      itemGroupMember: groups.client.itemGroupMember,
+      itemGroupStock: groups.client.itemGroupStock,
+    },
     [logs.state as unknown as Record<string, unknown>],
   )
-  return { prisma: { ...world.client, $world: world, $logs: logs } }
+  return { prisma: { ...world.client, $world: world, $logs: logs, $groups: groups } }
 })
 
 import { prisma } from '../lib/prisma.js'
 
-const handles = prisma as unknown as { $world: HouseholdWorld; $logs: InventoryLogFake }
+const handles = prisma as unknown as {
+  $world: HouseholdWorld
+  $logs: InventoryLogFake
+  $groups: ReturnType<typeof createItemGroupFake>
+}
 const world = handles.$world
 const logs = handles.$logs
+const groups = handles.$groups
 const server = new ApolloServer<Context>({ typeDefs, resolvers })
 
 const ALL_ON = { warnExpiring: true, warnNotChecked: true, notCheckedDays: 180, warnLowStock: true }
@@ -69,6 +85,9 @@ const lowNeverChecked = (id: string, itemId: string, locationId: string) =>
 
 function seed() {
   world.reset()
+  groups.state.groups = []
+  groups.state.members = []
+  groups.state.stocks = []
   world.stock.reset(
     [
       loc('house', null, 'house'),
@@ -185,5 +204,66 @@ describe('locationWarnings', () => {
     const rows = byLocation(await warnings('cat'))
     expect(Object.keys(rows)).toEqual(['car'])
     expect(rows.car).toEqual({ locationId: 'car', expiring: 0, notChecked: 1, low: 1 })
+  })
+})
+
+// Interchangeable groups plan PR G2, task G2.3 (design 2026-12-26, 2.4).
+//
+// 葉菜 (napa and cabbage, each counts as 4). At House: 0.5 napa (2 份), with
+// a group target 8 and the refill level given by the test. At Car: 3 cabbage
+// (12 份): summed into House, House would not be low. The bag has its own
+// group row (refill 4) and no member stock: it is low there, and that is
+// NOT added to House. Power (switches off) has a group row too.
+function seedGroups(houseRefill: number) {
+  const T = new Date('2026-12-20T00:00:00.000Z')
+  const member = (itemId: string) => ({ groupId: 'g-greens', itemId, countsAs: 4, order: 0, updatedAt: T })
+  const row = (id: string, locationId: string, refillThreshold: number) => ({
+    id,
+    groupId: 'g-greens',
+    locationId,
+    isActive: true,
+    targetQuantity: 8,
+    refillThreshold,
+    createdAt: T,
+    updatedAt: T,
+  })
+  groups.state.groups.push({
+    id: 'g-greens',
+    name: 'Leafy greens',
+    names: { en: 'Leafy greens', tw: '葉菜' },
+    description: null,
+    unit: null,
+    unitNames: {},
+    householdId: 'hh-1',
+    createdAt: T,
+    updatedAt: T,
+  })
+  groups.state.members.push(member('napa'), member('cabbage'))
+  groups.state.stocks.push(row('gs-house', 'house', houseRefill), row('gs-bag', 'bag', 4), row('gs-power', 'power', 4))
+  const fine = { targetQuantity: 0, refillThreshold: 0, isActive: true, lastCheckedAt: new Date(NOW.getTime() - DAY) }
+  world.stock.state.itemStocks.push(
+    makeStock({ ...fine, id: 's-house-napa', itemId: 'napa', locationId: 'house', packedQuantity: 0.5 }),
+    makeStock({ ...fine, id: 's-car-cabbage', itemId: 'cabbage', locationId: 'car', packedQuantity: 3 }),
+  )
+}
+
+describe('locationWarnings with interchangeable groups', () => {
+  it('user sees a low group counted once at its location, and not added to the parent', async () => {
+    seedGroups(4)
+    const res = await warnings('ann')
+    expect(res.errors).toBeUndefined()
+    const rows = byLocation(res)
+    // House: 2 份 below 4. Car's 12 份 do not count at House.
+    expect(rows.house).toEqual({ locationId: 'house', expiring: 2, notChecked: 0, low: 1 })
+    // The bag: its own low water and its own low group.
+    expect(rows.bag).toEqual({ locationId: 'bag', expiring: 0, notChecked: 1, low: 2 })
+    // Power: the switches are off.
+    expect(rows.power).toEqual({ locationId: 'power', expiring: 0, notChecked: 0, low: 0 })
+  })
+
+  it('a group exactly at its refill level does not count', async () => {
+    seedGroups(2)
+    const rows = byLocation(await warnings('ann'))
+    expect(rows.house?.low).toBe(0)
   })
 })

@@ -399,6 +399,12 @@ export function findNote(
 export interface StockQueryRow {
   id: string
   itemId: string
+  /**
+   * The row's location (interchangeable groups plan PR G2). `ITEM_STOCKS`
+   * selects it. Optional in this type only so small test fixtures may leave
+   * it out; missing reads as the location the tool read.
+   */
+  locationId?: string
   targetQuantity: number
   refillThreshold: number
   packedQuantity: number

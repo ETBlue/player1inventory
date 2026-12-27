@@ -27,6 +27,7 @@ import { makeGql } from '../utils/cloud'
 //   | Test | What it proves on real SQL |
 //   |------|----------------------------|
 //   | 6    | `itemStocks(includeSubLocations)` reads the subtree only; the view choice is saved per person; the switches and `locationWarnings` count each location's own rows |
+//   | 6b   | interchangeable groups plan PR G2: `locationWarnings` adds a group below its refill level, from that location's member stock only (Car's never counts); a bag's group is not added to House; exactly at the refill level is not counted |
 //   | 7    | `checkout` sends a line into a sub-location; a place in another tree is refused and writes nothing |
 //   | 8    | `consumeRecipes` takes an item from a sub-location (the raw row lock names that place) |
 //
@@ -416,6 +417,95 @@ test('user can read a location with its sub-locations, choose the view, and see 
   await expect(
     gql(UPDATE_LOCATION, { id: house.id, input: { notCheckedDays: 0 } }),
   ).rejects.toThrow(/NOT_CHECKED_DAYS_RANGE/)
+})
+
+const CREATE_GROUP = `mutation ($names: [LocalizedNameInput!]!) { createItemGroup(names: $names) { id } }`
+const ADD_MEMBERS = `mutation ($groupId: ID!, $members: [ItemGroupMemberInput!]!) {
+  addItemGroupMembers(groupId: $groupId, members: $members) { id }
+}`
+const GROUP_STOCKS = `query ($locationId: ID!) { itemGroupStocks(locationId: $locationId) { updatedAt } }`
+const SET_GROUP_STOCK = `mutation ($groupId: ID!, $locationId: ID!, $base: String, $target: Float, $refill: Float) {
+  setItemGroupStock(groupId: $groupId, locationId: $locationId, baseUpdatedAt: $base,
+    targetQuantity: $target, refillThreshold: $refill) { id }
+}`
+
+test('user sees a low interchangeable group in the location warnings', async ({
+  request,
+}) => {
+  // Given the group 葉菜 (one member, counts as 4) with target 8 and refill 4
+  // at House and at the Go bag. House holds 0.5 (2 份, low); Car holds 3
+  // (12 份), which must not count at House. The bag holds none (low there).
+  const gql = makeGql(request, OWNER)
+  const { house, bag, car } = await seedTree(gql)
+  const greens = await newItem(gql, 'Tree greens')
+  for (const [locationId, packed] of [
+    [house.id, 0.5],
+    [car.id, 3],
+  ] as const) {
+    await gql(UPSERT_STOCK, {
+      itemId: greens,
+      locationId,
+      input: {
+        packedQuantity: packed,
+        targetQuantity: 0,
+        refillThreshold: 0,
+        isActive: true,
+      },
+    })
+  }
+  const { createItemGroup } = await gql<{ createItemGroup: { id: string } }>(
+    CREATE_GROUP,
+    {
+      names: [{ lang: 'tw', value: '葉菜' }],
+    },
+  )
+  const group = createItemGroup.id
+  await gql(ADD_MEMBERS, {
+    groupId: group,
+    members: [{ itemId: greens, countsAs: 4 }],
+  })
+  for (const locationId of [house.id, bag.id]) {
+    await gql(SET_GROUP_STOCK, {
+      groupId: group,
+      locationId,
+      target: 8,
+      refill: 4,
+    })
+    await gql(UPDATE_LOCATION, {
+      id: locationId,
+      input: { warnLowStock: true },
+    })
+  }
+
+  // When the warnings are read
+  const read = async () => {
+    const { locationWarnings } = await gql<{
+      locationWarnings: { locationId: string; low: number }[]
+    }>(WARNINGS)
+    return new Map(locationWarnings.map((w) => [w.locationId, w.low]))
+  }
+  const lowAt = await read()
+
+  // Then House and the bag each count their own low group once
+  expect(lowAt.get(house.id)).toBe(1)
+  expect(lowAt.get(bag.id)).toBe(1)
+
+  // And with House's refill level at 2, exactly the amount, House counts 0
+  const { itemGroupStocks } = await gql<{
+    itemGroupStocks: { updatedAt: string }[]
+  }>(GROUP_STOCKS, {
+    locationId: house.id,
+  })
+  await gql(SET_GROUP_STOCK, {
+    groupId: group,
+    locationId: house.id,
+    base: itemGroupStocks[0]?.updatedAt,
+    target: 8,
+    refill: 2,
+  })
+  const after = await read()
+  expect(after.get(house.id)).toBe(0)
+  expect(after.get(bag.id)).toBe(1)
 })
 
 test('user can check out a cart line into a sub-location', async ({

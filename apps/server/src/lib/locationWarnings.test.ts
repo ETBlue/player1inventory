@@ -178,3 +178,45 @@ describe('locationWarningCounts', () => {
     })
   })
 })
+
+// Interchangeable groups plan PR G2, task G2.3 (design 2026-12-26, 2.4): a
+// group below its refill level at the location adds one to `low`, when the
+// low-stock switch is on. The members' own refill levels are 0 here (the
+// group holds the target), so only the group can count.
+describe('locationWarningCounts with interchangeable groups', () => {
+  const greens = (refillThreshold = 4, isActive = true) => ({
+    members: [
+      { itemId: 'napa', countsAs: 4 },
+      { itemId: 'spinach', countsAs: 0.004 },
+    ],
+    groupStock: { isActive, targetQuantity: 8, refillThreshold },
+  })
+  const items = [item('napa'), item('spinach', { targetUnit: 'measurement', measurementUnit: 'g', amountPerPackage: 250 })]
+  // 0.5 顆 napa (NOT active here: it still counts) = 2 份, 250 g spinach = 1 份: 3 份.
+  const rows = [
+    stock('napa', { packedQuantity: 0.5, refillThreshold: 0, targetQuantity: 0, isActive: false, lastCheckedAt: now }),
+    stock('spinach', { packedQuantity: 1, refillThreshold: 0, targetQuantity: 0, lastCheckedAt: now }),
+  ]
+
+  it('a low group counts once', () => {
+    expect(locationWarningCounts(rows, items, ALL_ON, now, undefined, [greens()]).low).toBe(1)
+  })
+
+  it('a group exactly at its refill level does not count', () => {
+    expect(locationWarningCounts(rows, items, ALL_ON, now, undefined, [greens(3)]).low).toBe(0)
+  })
+
+  it('counts nothing with the low-stock switch off, an inactive group row, or no group row', () => {
+    const off = { ...ALL_ON, warnLowStock: false }
+    expect(locationWarningCounts(rows, items, off, now, undefined, [greens()]).low).toBe(0)
+    expect(locationWarningCounts(rows, items, ALL_ON, now, undefined, [greens(4, false)]).low).toBe(0)
+    expect(locationWarningCounts(rows, items, ALL_ON, now, undefined, [{ ...greens(), groupStock: null }]).low).toBe(0)
+  })
+
+  it('a member whose item is missing adds nothing to the group amount', () => {
+    // Without napa's item, the group has 1 份: still low, so still one.
+    expect(locationWarningCounts(rows, [items[1]!], ALL_ON, now, undefined, [greens(2)]).low).toBe(1)
+    // With napa, 3 份 is above the refill level 2.
+    expect(locationWarningCounts(rows, items, ALL_ON, now, undefined, [greens(2)]).low).toBe(0)
+  })
+})

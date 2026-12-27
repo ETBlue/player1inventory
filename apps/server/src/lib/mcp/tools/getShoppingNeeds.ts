@@ -1,5 +1,26 @@
-import { cartIdFor, displayName, isBeingBought, isStockStale, type LocalizedNames, parseCartId } from '@p1i/types'
-import { CARTS, HOUSEHOLD, ITEM_STOCKS, ITEMS, LOCATION_NOTES, LOCATIONS, VENDORS } from '../documents.js'
+import {
+  cartIdFor,
+  displayName,
+  isBeingBought,
+  isStockStale,
+  itemGroupAmountOf,
+  type ItemGroupMemberStock,
+  itemGroupShoppingNeedOf,
+  type LocalizedNames,
+  parseCartId,
+  roundToStep,
+} from '@p1i/types'
+import {
+  CARTS,
+  HOUSEHOLD,
+  ITEM_GROUP_STOCKS,
+  ITEM_GROUPS,
+  ITEM_STOCKS,
+  ITEMS,
+  LOCATION_NOTES,
+  LOCATIONS,
+  VENDORS,
+} from '../documents.js'
 import {
   allowedLocations,
   type CartRowOrigin,
@@ -13,6 +34,7 @@ import {
   type ItemTagsAndLinks,
   tagsAndLinks,
   type LocationRow,
+  type NamePair,
   type NeedStatus,
   type NoteAnswer,
   type NoteQueryRow,
@@ -97,6 +119,22 @@ import { type VendorQueryRow, vendorRefs, vendorsWithDescription } from './listV
 //   `cartLinks` are the description and the links of that cart (cart
 //   description plan PR 1, task 1.6; the branch and its address); null and
 //   `[]` when the vendor has no saved cart row here.
+//
+// Interchangeable groups (可互替群組; plan PR G2, task G2.1; design
+// docs/features/items/2026-12-26-interchangeable-groups-design.md, 6.2):
+// - Each item line has `groupId`: the group the item is in, or null.
+// - `groupNeeds` (in both answer shapes): the groups to buy at THIS location.
+//   A group is listed when its group row here is active with a target above
+//   0 and `itemGroupShoppingNeedOf(amount, row)` is not null. `onHand` is the
+//   group amount here (`itemGroupAmountOf`: only this location's stock rows,
+//   a member that is not active here still counts), rounded to 2 places.
+//   Like an item line, the cart is NOT added to `onHand`; each member has
+//   its own `inCart` (packages, every cart here).
+// - With `vendorId`: a group is listed only when at least one member is sold
+//   at that vendor (the Shopping cart rule, design 4.4, plan P10), and
+//   `members` lists only those members. `onHand` still counts every member.
+// - Order: by English name, then id. `effects` picks do not filter
+//   `groupNeeds`.
 
 export const FRESH_WITHIN_HOURS_MIN = 1
 export const FRESH_WITHIN_HOURS_MAX = 8760
@@ -141,6 +179,53 @@ export interface NeedLine extends ItemTagsAndLinks {
   vendors: VendorRef[]
   lastCheckedAt: string | null
   fresh: boolean
+  /** The interchangeable group the item is in, or null (plan PR G2). */
+  groupId: string | null
+}
+
+/** A row of `ITEM_GROUPS`. */
+export interface ItemGroupQueryRow {
+  id: string
+  names: NamePair[]
+  description: string | null
+  unitNames: NamePair[]
+  members: { itemId: string; countsAs: number }[]
+}
+
+/** A row of `ITEM_GROUP_STOCKS`. */
+export interface ItemGroupStockQueryRow {
+  groupId: string
+  locationId: string
+  isActive: boolean
+  targetQuantity: number
+  refillThreshold: number
+}
+
+/** One member of a group need. `onHand` and `inCart` are the item's own. */
+export interface GroupNeedMember {
+  itemId: string
+  names: LocalizedNames
+  /** In the item's tracked unit (`unit`). */
+  onHand: number
+  /** Group units per ONE `unit` of the item. */
+  countsAs: number
+  unit: LocalizedNames
+  /** Packages in every cart at this location. */
+  inCart: number
+  vendors: VendorRef[]
+}
+
+/** A group to buy (design 6.2): "buy any member". In group units. */
+export interface GroupNeed {
+  groupId: string
+  names: LocalizedNames
+  description: string | null
+  unit: LocalizedNames
+  status: Exclude<NeedStatus, 'ok'>
+  onHand: number
+  target: number
+  refill: number
+  members: GroupNeedMember[]
 }
 
 interface Common {
@@ -148,6 +233,7 @@ interface Common {
   location: PlaceRef
   locationNote: NoteAnswer | null
   freshWithinHours: number
+  groupNeeds: GroupNeed[]
 }
 
 export type GetShoppingNeedsAnswer =
@@ -171,10 +257,14 @@ export interface ShoppingData {
   carts: CartsQueryResult
   /** The notes of the location read (`locationNotes`). */
   notes: NoteQueryRow[]
+  /** The household's groups (`itemGroups`). */
+  itemGroups: ItemGroupQueryRow[]
+  /** The group rows of the location read (`itemGroupStocks`). */
+  itemGroupStocks: ItemGroupStockQueryRow[]
 }
 
 /** The stock row of an item not stocked here: nothing on hand, inactive. */
-const NOT_STOCKED: Omit<StockQueryRow, 'id' | 'itemId'> = {
+const NOT_STOCKED: Omit<StockQueryRow, 'id' | 'itemId' | 'locationId'> = {
   targetQuantity: 0,
   refillThreshold: 0,
   packedQuantity: 0,
@@ -212,6 +302,11 @@ export function shapeShoppingNeeds(
   const freshWithinHours = input.freshWithinHours ?? data.household.stockFreshDays * 24
   const vendors = new Map(vendorRefs(data.vendors).map((v) => [v.id, v]))
   const items = new Map(data.items.map((item) => [item.id, item]))
+  // Only THIS location's stock rows (a row without `locationId` is a small
+  // test fixture's row of the location read).
+  const stocks = data.stocks.filter((s) => (s.locationId ?? location.id) === location.id)
+  const groupIdOf = new Map<string, string>()
+  for (const group of data.itemGroups) for (const m of group.members) groupIdOf.set(m.itemId, group.id)
 
   // The cart rows being bought at THIS location, with their vendor.
   const cartRows = data.carts.allCartItems
@@ -259,14 +354,76 @@ export function shapeShoppingNeeds(
       inCart: inCartOf(item.id),
       carts: cartsOf(item.id),
       packageSize: packageSize(item),
-      vendors: (item.vendorIds ?? []).map((id) => vendors.get(id) ?? { id, names: {} }),
+      vendors: vendorsOf(item),
       lastCheckedAt: stock.lastCheckedAt,
       fresh: !isStockStale(lastChecked, freshWithinHours / 24, now),
+      groupId: groupIdOf.get(item.id) ?? null,
     }
   }
 
+  const vendorsOf = (item: ItemQueryRow): VendorRef[] =>
+    (item.vendorIds ?? []).map((id) => vendors.get(id) ?? { id, names: {} })
+  const stockOf = new Map(stocks.map((s) => [s.itemId, s]))
+
+  // The group needs at THIS location (design 6.2).
+  function groupNeedsFor(vendorId: string | undefined): GroupNeed[] {
+    const needs: GroupNeed[] = []
+    for (const group of data.itemGroups) {
+      const groupStock = data.itemGroupStocks.find((r) => r.groupId === group.id && r.locationId === location.id)
+      const memberRows: ItemGroupMemberStock[] = []
+      const members: GroupNeedMember[] = []
+      for (const m of group.members) {
+        const item = items.get(m.itemId)
+        if (!item) continue
+        const stock = stockOf.get(m.itemId)
+        const { onHand } = stockNeedOf(stock ?? { itemId: m.itemId, ...NOT_STOCKED }, item)
+        if (stock) {
+          memberRows.push({
+            ...stock,
+            locationId: stock.locationId ?? location.id,
+            targetUnit: item.targetUnit === 'measurement' ? 'measurement' : 'package',
+            measurementUnit: item.measurementUnit ?? undefined,
+            amountPerPackage: item.amountPerPackage ?? undefined,
+            consumeAmount: item.consumeAmount,
+          })
+        }
+        members.push({
+          itemId: item.id,
+          names: namesMap(item.names),
+          onHand,
+          countsAs: m.countsAs,
+          unit: unitNames(item),
+          inCart: inCartOf(item.id),
+          vendors: vendorsOf(item),
+        })
+      }
+      const amount = itemGroupAmountOf(group.members, memberRows, location.id)
+      const status = itemGroupShoppingNeedOf(amount, groupStock)
+      if (status === null || !groupStock) continue
+      const listed = vendorId === undefined ? members : members.filter((m) => m.vendors.some((v) => v.id === vendorId))
+      if (listed.length === 0) continue
+      needs.push({
+        groupId: group.id,
+        names: namesMap(group.names),
+        description: group.description ?? null,
+        unit: namesMap(group.unitNames),
+        status,
+        onHand: roundToStep(amount, 0.01),
+        target: groupStock.targetQuantity,
+        refill: groupStock.refillThreshold,
+        members: listed,
+      })
+    }
+    return needs.sort((a, b) => {
+      const nameA = displayName(a.names, 'en')
+      const nameB = displayName(b.names, 'en')
+      if (nameA !== nameB) return nameA < nameB ? -1 : 1
+      return a.groupId < b.groupId ? -1 : a.groupId > b.groupId ? 1 : 0
+    })
+  }
+
   const lines: NeedLine[] = []
-  for (const stock of data.stocks) {
+  for (const stock of stocks) {
     const item = items.get(stock.itemId)
     if (item) lines.push(line(stock, item))
   }
@@ -277,6 +434,7 @@ export function shapeShoppingNeeds(
     location: placeRef(location),
     locationNote: findNote(data.notes, location.id, 'LOCATION', null),
     freshWithinHours,
+    groupNeeds: groupNeedsFor(input.vendorId),
   }
   if (input.vendorId === undefined) return { ...common, needs: low.sort(byFreshThenName) }
 
@@ -284,7 +442,6 @@ export function shapeShoppingNeeds(
   if (!vendor) throw new ToolError('No vendor of this household has that id.')
   const savedCart = data.carts.allCarts.find((c) => c.id === cartIdFor(location.id, vendor.id))
   const inCartIds = new Set(cartRows.filter((row) => row.cart.vendorId === vendor.id).map((row) => row.itemId))
-  const stockOf = new Map(data.stocks.map((s) => [s.itemId, s]))
   const inThisCart: NeedLine[] = []
   for (const itemId of inCartIds) {
     const item = items.get(itemId)
@@ -415,15 +572,18 @@ export async function getShoppingNeeds(
   // Pick the location before reading its stock: `itemStocks` checks the
   // location role on its own, but this gives the clearer message.
   const location = pickLocation(allowedLocations(locations), input.locationId, household)
-  const [{ itemStocks }, { items }, { vendors }, carts, { locationNotes }] = await Promise.all([
-    query<{ itemStocks: StockQueryRow[] }>(ITEM_STOCKS, { locationId: location.id }),
-    query<{ items: ItemQueryRow[] }>(ITEMS),
-    query<{ vendors: VendorQueryRow[] }>(VENDORS),
-    query<CartsQueryResult>(CARTS),
-    query<{ locationNotes: NoteQueryRow[] }>(LOCATION_NOTES, { locationId: location.id }),
-  ])
+  const [{ itemStocks }, { items }, { vendors }, carts, { locationNotes }, { itemGroups }, { itemGroupStocks }] =
+    await Promise.all([
+      query<{ itemStocks: StockQueryRow[] }>(ITEM_STOCKS, { locationId: location.id }),
+      query<{ items: ItemQueryRow[] }>(ITEMS),
+      query<{ vendors: VendorQueryRow[] }>(VENDORS),
+      query<CartsQueryResult>(CARTS),
+      query<{ locationNotes: NoteQueryRow[] }>(LOCATION_NOTES, { locationId: location.id }),
+      query<{ itemGroups: ItemGroupQueryRow[] }>(ITEM_GROUPS),
+      query<{ itemGroupStocks: ItemGroupStockQueryRow[] }>(ITEM_GROUP_STOCKS, { locationId: location.id }),
+    ])
   const answer = shapeShoppingNeeds(
-    { household, locations, stocks: itemStocks, items, vendors, carts, notes: locationNotes },
+    { household, locations, stocks: itemStocks, items, vendors, carts, notes: locationNotes, itemGroups, itemGroupStocks },
     { ...input, locationId: location.id },
     now,
   )
