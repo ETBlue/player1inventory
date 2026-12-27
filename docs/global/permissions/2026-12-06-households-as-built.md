@@ -497,7 +497,7 @@ No migration: S1 added every column. GraphQL changes are additions only;
 
 | Field | Role | Rule |
 |---|---|---|
-| `itemStocks(locationId, includeSubLocations)` | `viewer` of the location (its top's role) | `true`: the rows of the location and every sub-location below it (`subtreeIds`), each with its own `locationId`. Absent, null or false: the old answer |
+| `itemStocks(locationId, includeSubLocations)` | `viewer` of the location (its top's role) | `true`: the rows of the location and every sub-location below it (`subtreeIds`), each with its own `locationId`. Absent, null or false: the old answer. The tree read (one query since 2026-12-28) goes out together with the role check, so both forms wait for 2 queries in a row (`docs/global/bugs/2026-12-28-bug-item-stocks-tree-round-trips.md`) |
 | `CheckoutItemInput.locationId` | `participant` of the cart's location | a line's stock and log row go to that place. It must be in the cart location's tree (`requireLocationInTree` through `tx`, before any write), else `BAD_USER_INPUT`, `LOCATION_NOT_IN_TREE`. Absent: the cart's location |
 | `ConsumeRecipesItemInput.locationId` | `participant` of the cook's location | the same rule for one cooked item. The row lock, the stock write and the log row name that place. One item may come from two places in one cook; rows lock in (item, place) order |
 | `setLocationViewPreference(locationId, includeSubLocations, includeSubLocationWarnings)` | any role (`viewer`), location in the caller's household | writes only the caller's own `LocationPreference` row. An argument left out keeps the value; null resets it |
