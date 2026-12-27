@@ -90,20 +90,42 @@ export function toGraphQL(row: PrismaItemStock): ItemStock {
 
 /**
  * The id of `locationId` and of every sub-location below it (sub-locations
- * plan PR S2). Two reads: the row's top, then every row of that tree. Call it
- * only after a role check on `locationId`.
+ * plan PR S2). ONE read: every row of the tree that holds `locationId` (the
+ * rows whose top has `locationId` among its tree rows), then `subtreeIds`
+ * from the location down. Call it only after a role check on `locationId`,
+ * or together with one (`locationIdsAfterRoleCheck`).
+ *
+ * It was two reads in a row (the row's top, then the tree) until the bug fix
+ * of 2026-12-28 (docs/global/bugs/2026-12-28-bug-item-stocks-tree-round-trips.md).
  */
-export async function subtreeOf(locationId: string): Promise<string[]> {
-  const row = await prisma.location.findFirst({
-    where: { id: locationId },
-    select: { topLocationId: true },
-  })
-  if (!row) return [locationId]
+async function subtreeOf(locationId: string): Promise<string[]> {
   const tree = await prisma.location.findMany({
-    where: { topLocationId: row.topLocationId },
+    where: { top: { treeLocations: { some: { id: locationId } } } },
     select: { id: true, parentId: true },
   })
+  if (tree.length === 0) return [locationId]
   return subtreeIds(tree, locationId)
+}
+
+/**
+ * The role check and the subtree read, sent TOGETHER, so the caller waits for
+ * one round trip, not two (bug doc 2026-12-28). The role check still decides:
+ * if it refuses, its error is thrown and the subtree ids are dropped unused.
+ * Without `includeSubLocations` only the role check runs.
+ */
+export async function locationIdsAfterRoleCheck(
+  roleCheck: Promise<unknown>,
+  locationId: string,
+  includeSubLocations: boolean | null | undefined,
+): Promise<string[]> {
+  if (!includeSubLocations) {
+    await roleCheck
+    return [locationId]
+  }
+  const [role, tree] = await Promise.allSettled([roleCheck, subtreeOf(locationId)])
+  if (role.status === 'rejected') throw role.reason
+  if (tree.status === 'rejected') throw tree.reason
+  return tree.value
 }
 
 export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
@@ -111,12 +133,16 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
     // One role check on `locationId`. It covers the whole tree below it: a
     // role on a sub-location is the role on its top (sub-locations PR S1).
     // With `includeSubLocations` (PR S2, design 4.3) the rows of the
-    // location's subtree are read too: the tree rows of its top, then
+    // location's subtree are read too: the rows of its tree, then
     // `subtreeIds` from the location down. Never the rest of the tree, never
-    // another tree.
+    // another tree. The tree read goes out with the role check, so the total
+    // view waits for 2 queries in a row, like the own view.
     itemStocks: async (_, { locationId, includeSubLocations }, ctx) => {
-      await requireLocationRole(ctx, locationId, 'viewer')
-      const locationIds = includeSubLocations ? await subtreeOf(locationId) : [locationId]
+      const locationIds = await locationIdsAfterRoleCheck(
+        requireLocationRole(ctx, locationId, 'viewer'),
+        locationId,
+        includeSubLocations,
+      )
       const rows = await prisma.itemStock.findMany({
         where: { locationId: locationIds.length === 1 ? locationIds[0] : { in: locationIds } },
       })

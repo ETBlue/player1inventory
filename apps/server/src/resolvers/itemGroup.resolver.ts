@@ -59,7 +59,7 @@ import { type StockInput, toStockData } from '../lib/stockConversions.js'
 import { LONG_TRANSACTION } from '../lib/transactionLimits.js'
 import { type Context, requireAuth } from '../context.js'
 import type { ItemGroup, ItemGroupStock, Resolvers } from '../generated/graphql.js'
-import { subtreeOf } from './itemStock.resolver.js'
+import { locationIdsAfterRoleCheck } from './itemStock.resolver.js'
 
 /** `extensions.reason` when a member's "counts as" is not a number above 0. */
 export const COUNTS_AS_NOT_POSITIVE = 'COUNTS_AS_NOT_POSITIVE'
@@ -334,8 +334,11 @@ export const itemGroupResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
     // One role check on `locationId`; it covers the tree below it (a role on
     // a sub-location is the role on its top). The same as `itemStocks`.
     itemGroupStocks: async (_, { locationId, includeSubLocations }, ctx) => {
-      await requireLocationRole(ctx, locationId, 'viewer')
-      const locationIds = includeSubLocations ? await subtreeOf(locationId) : [locationId]
+      const locationIds = await locationIdsAfterRoleCheck(
+        requireLocationRole(ctx, locationId, 'viewer'),
+        locationId,
+        includeSubLocations,
+      )
       const rows = (await prisma.itemGroupStock.findMany({
         where: { locationId: locationIds.length === 1 ? locationIds[0] : { in: locationIds } },
       })) as GroupStockRow[]
