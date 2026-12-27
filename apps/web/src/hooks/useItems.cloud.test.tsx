@@ -22,7 +22,7 @@ import {
   useActiveLocation,
 } from './useActiveLocation'
 import * as dataModeHooks from './useDataMode'
-import { useItem, useItems, useStockedItems } from './useItems'
+import { useItem, useItems, useItemsInView, useStockedItems } from './useItems'
 
 // Restore the REAL generated Apollo hooks for this file. `src/test/setup.ts`
 // stubs every one of them, and a stubbed `usePantryDataQuery` would hand back
@@ -647,6 +647,35 @@ describe('cloud pantry total view (a location with a sub-location)', () => {
     expect(byName(result.current.items.data, 'Rice')?.stockId).toBeUndefined()
     // And the pantry line of Milk is the total of both places
     expect(byName(result.current.stocked.data, 'Milk')?.packedQuantity).toBe(8)
+  })
+
+  it('Shopping and Cooking see the tree in ONE request (useItemsInView)', async () => {
+    // Given the catalog, the pantry list and the Shopping / Cooking list
+    // mounted together at a location with a sub-location
+    const { result } = renderHook(
+      () => ({ ...usePantry(), inView: useItemsInView() }),
+      {
+        wrapper: makeWrapper([
+          treeLocationsMock,
+          preferencesMock,
+          totalPantryMock,
+          pantryMock(LOC_A),
+          pantryMock(LOC_B),
+        ]),
+      },
+    )
+
+    // When the list has resolved: every catalog item, Rice stocked (only in
+    // the garage, the sub-location), Milk as the total of both places
+    await waitFor(() => expect(result.current.inView.data).toHaveLength(3))
+    const rice = byName(result.current.inView.data, 'Rice')
+    expect(rice?.stockId).toBeDefined()
+    expect(rice?.places?.map((p) => p.locationId)).toEqual([LOC_B])
+    expect(byName(result.current.inView.data, 'Milk')?.packedQuantity).toBe(8)
+
+    // Then the link still served ONE PantryData request, the total one
+    expect(totalRequests.count).toBe(1)
+    expect(pantryRequests[LOC_A]).toBeUndefined()
   })
 })
 

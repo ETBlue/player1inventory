@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { isInactiveHere, isStockedHere } from '@/lib/quantityUtils'
-import { useItems } from './index'
+import { useItemsInView } from './index'
 
 export interface VendorCartCounts {
   // Items with this vendor id stocked in the active location.
@@ -21,7 +21,7 @@ export interface VendorCartCounts {
 // `${locationId}:${vendorId | 'no-vendor'}`, so a cloud cart now holds one
 // location's rows exactly as a local one does. Both modes count the same way.
 export function useVendorCartCounts(): Map<string, VendorCartCounts> {
-  const { data: items = [] } = useItems()
+  const { data: items = [] } = useItemsInView()
 
   return useMemo(() => {
     const counts = new Map<string, VendorCartCounts>()

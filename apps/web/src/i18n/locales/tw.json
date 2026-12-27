@@ -131,7 +131,8 @@
     "checkoutDialog": {
       "title": "完成購物？",
       "description": "完成購物後，會更新各品項的庫存數量。",
-      "clearNote": "清除便條"
+      "clearNote": "清除便條",
+      "places": "新庫存放到"
     },
     "log": {
       "purchasedAt": "在 {{vendor}} 買的",
@@ -179,7 +180,9 @@
       "description": "這將減少你的庫存。",
       "warningHeader": "警告 — 庫存不足：",
       "requested": "需要",
-      "available": "現有"
+      "available": "現有",
+      "places": "從哪裡取用",
+      "placesAuto": "先用 {{location}}，再用日期最早的"
     },
     "consumeFailed": "做菜沒有完成，請再試一次。",
     "cancelDialog": {

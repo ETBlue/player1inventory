@@ -131,7 +131,8 @@
     "checkoutDialog": {
       "title": "Complete shopping trip?",
       "description": "Quantities will be updated based on your cart.",
-      "clearNote": "Clear the note"
+      "clearNote": "Clear the note",
+      "places": "Put the new stock in"
     },
     "log": {
       "purchasedAt": "purchased at {{vendor}}",
@@ -179,7 +180,9 @@
       "description": "This will reduce your inventory.",
       "warningHeader": "Warning — insufficient stock:",
       "requested": "requested",
-      "available": "available"
+      "available": "available",
+      "places": "Take from",
+      "placesAuto": "{{location}} first, then the earliest date"
     },
     "consumeFailed": "Could not finish cooking. Please try again.",
     "cancelDialog": {
