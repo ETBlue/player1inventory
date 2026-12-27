@@ -359,6 +359,15 @@
       "tooLarge": "這次編輯的內容太多，無法一次儲存。請少選一些品項。",
       "daysRequired": "請輸入這些品項的天數。它們目前儲存的天數不同。",
       "loadingStock": "正在載入庫存…"
+    },
+    "subLocations": {
+      "menu": "子據點",
+      "include": "包含子據點",
+      "only": "只看 {{name}}",
+      "warnings": "顯示子據點的警示",
+      "inPlaces": "在 {{places}}",
+      "places": "存放處",
+      "placeAmount": "{{place}}：{{amount}}"
     }
   },
   "navigation": {

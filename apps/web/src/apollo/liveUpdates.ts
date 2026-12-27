@@ -161,6 +161,10 @@ export const LIVE_BATCH_MS = 300
  * token only on their next read. `hasAccess` turns `false` when the person
  * leaves or is removed; those writes publish `LOCATION`, which is `'all'`.
  *
+ * `LocationViewPreferences` (sub-locations plan PR W2) needs no entry: it is
+ * the person's own choice, and `setLocationViewPreference` publishes nothing.
+ * A new or moved location publishes `LOCATION`, which is `'all'`.
+ *
  * `LocationPeople` (the location people page, households H5c task H.4) needs
  * no entry either: `setLocationRole`, `removeLocationRole` and
  * `leaveLocation` publish household-level `LOCATION` (decision T36). So do

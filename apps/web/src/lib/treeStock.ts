@@ -130,12 +130,13 @@ export function mergeTreeStock({
         result.push(only.item)
         continue
       }
+      // With warnings off, a bag's expiry does not show on the parent.
+      const { dueDate, ...rest } = only.item
       result.push({
-        ...only.item,
+        ...rest,
+        ...(includeWarnings && dueDate ? { dueDate } : {}),
         places,
         treeStatus: includeWarnings ? worstStatus([only.item]) : 'ok',
-        // With warnings off, a bag's expiry does not show on the parent.
-        ...(includeWarnings ? {} : { dueDate: undefined }),
       })
       continue
     }
@@ -156,14 +157,16 @@ export function mergeTreeStock({
       .map((place) => place.dueDate)
       .filter((date): date is Date => date instanceof Date)
       .sort((a, b) => a.getTime() - b.getTime())
+    const { dueDate: _ownDueDate, ...baseRest } = base
+    void _ownDueDate
     result.push({
-      ...base,
+      ...baseRest,
+      ...(dueDates[0] ? { dueDate: dueDates[0] } : {}),
       packedQuantity: sum('packedQuantity'),
       unpackedQuantity: sum('unpackedQuantity'),
       targetQuantity: sum('targetQuantity'),
       refillThreshold: sum('refillThreshold'),
       isActive: placeItems.some((place) => !isInactive(place)),
-      dueDate: dueDates[0],
       locationId: activeLocationId,
       places,
       treeStatus: worstStatus(warningItems),

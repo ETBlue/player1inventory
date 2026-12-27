@@ -1,4 +1,6 @@
 import { useCallback, useMemo } from 'react'
+import { useRefetchAfterWrite } from '@/apollo/refetchAfterWrite'
+import { PantryDataDocument } from '@/generated/graphql'
 import {
   type ItemSettingsPlan,
   locationRolesStatus,
@@ -12,6 +14,7 @@ import {
   settingsToItemUpdates,
 } from '@/lib/itemSettingsChange'
 import type { Item, PantryItem, StockFields } from '@/types'
+import { useActiveLocation } from './useActiveLocation'
 import { useDataMode } from './useDataMode'
 import { useAppLanguage } from './useDisplayName'
 import { useItemStocks } from './useItemStocks'
@@ -19,6 +22,7 @@ import { useApplyUnitSwitch, useUpdateItem } from './useItems'
 import { useLocations } from './useLocations'
 import { usePermissions } from './usePermissions'
 import { useRecipes } from './useRecipes'
+import { useSubLocationView } from './useSubLocationView'
 
 // The save behind the pantry's quick edit dialog, for all four pantry views
 // (plan `docs/features/pantry/2026-11-30-quick-edit-stock-settings-plan.md`,
@@ -55,6 +59,9 @@ export function useQuickUpdateSave(item: PantryItem | null): {
   const { canEditCatalog, roleKnown, canEditLocation } = usePermissions()
   const updateItem = useUpdateItem()
   const applyUnitSwitch = useApplyUnitSwitch()
+  const { activeLocationId } = useActiveLocation()
+  const { totalView } = useSubLocationView()
+  const { refetchAfterWrite } = useRefetchAfterWrite()
 
   const itemId = item?.id ?? ''
   const { data: recipes, isError: recipesFailed } = useRecipes()
@@ -128,6 +135,32 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       settings?: QuickUpdateSettingsChange,
     ) => {
       if (!item) throw new Error('useQuickUpdateSave: no item to save.')
+      // The place the dialog edits (sub-locations plan PR W2): on the total
+      // view `item` can be a sub-location's own row. Sent only when it is
+      // not the active location, so the own view writes as before.
+      const place =
+        item.locationId && item.locationId !== activeLocationId
+          ? { locationId: item.locationId }
+          : {}
+      // Cloud: `useUpdateItem` reads the place's own list again, not the
+      // total view's (`includeSubLocations`). The tab that wrote must read
+      // it itself; the live event goes to other tabs only.
+      const refetchTotal = async () => {
+        if (mode !== 'cloud' || !totalView) return
+        await refetchAfterWrite([
+          {
+            query: PantryDataDocument,
+            variables: {
+              locationId: activeLocationId,
+              includeSubLocations: true,
+            },
+          },
+        ])
+      }
+      const stockWrite = async () => {
+        await updateItemAsync({ id: item.id, updates: stockUpdates, ...place })
+        await refetchTotal()
+      }
       // `dueDate?: Date | undefined` (the dialog's conditional presence) vs
       // `StockFields`' `dueDate?: Date`: the key's presence is the message,
       // see the comment on `QuickUpdateDialogProps`.
@@ -146,7 +179,7 @@ export function useQuickUpdateSave(item: PantryItem | null): {
 
       // No setting changed (or none may be sent): exactly today's write.
       if (!settings || !changed || Object.keys(changed).length === 0) {
-        await updateItemAsync({ id: item.id, updates: stockUpdates })
+        await stockWrite()
         return
       }
 
@@ -158,7 +191,9 @@ export function useQuickUpdateSave(item: PantryItem | null): {
           id: item.id,
           updates: { ...(changed as Partial<Item>), ...stockUpdates },
           ...newNames,
+          ...place,
         })
+        await refetchTotal()
         return
       }
 
@@ -180,7 +215,7 @@ export function useQuickUpdateSave(item: PantryItem | null): {
         // rows (see `applyUnitSwitchBatch`).
         recipeUpdates: recipeUpdatesFor(settings.plan, recipes, item.id),
       })
-      await updateItemAsync({ id: item.id, updates: stockUpdates })
+      await stockWrite()
     },
     [
       item,
@@ -189,6 +224,10 @@ export function useQuickUpdateSave(item: PantryItem | null): {
       recipes,
       updateItemAsync,
       applyUnitSwitchAsync,
+      activeLocationId,
+      mode,
+      totalView,
+      refetchAfterWrite,
     ],
   )
 

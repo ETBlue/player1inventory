@@ -21,6 +21,7 @@ import {
   getItem,
   getLastPurchaseDate,
   getStockedItems,
+  getTreeStockRows,
   removeItemFromLocation,
   updateItem,
 } from '@/db/operations'
@@ -69,6 +70,7 @@ import {
 } from '@/lib/itemStock'
 import { linksVar } from '@/lib/linkInput'
 import { getCurrentQuantity } from '@/lib/quantityUtils'
+import { mergeTreeStock, type TreePantryItem } from '@/lib/treeStock'
 import type { Item, ItemStock, PantryItem, StockFields } from '@/types'
 import { toNamePairs } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
@@ -78,6 +80,7 @@ import {
 } from './useCloudLocationId'
 import { useCloudLocationKnown } from './useCloudLocationKnown'
 import { useDataMode } from './useDataMode'
+import { useSubLocationView } from './useSubLocationView'
 
 // In local mode, item create/update accept the global Item fields plus stock
 // fields (split into the active-location ItemStock by the operations layer).
@@ -581,30 +584,86 @@ export function useStockedItems() {
   const { mode } = useDataMode()
   const isCloud = mode === 'cloud'
   const { activeLocationId } = useActiveLocation()
+  // The total view (sub-locations plan PR W2, design 4.3 and 4.4): with
+  // "Include sub-locations" on a location that has sub-locations, the list
+  // holds one line per item stocked ANYWHERE in the tree (`mergeTreeStock`).
+  // Otherwise everything below is exactly the own view.
+  const view = useSubLocationView()
+  const { totalView, placeIds, labelOf, includeSubLocationWarnings } = view
 
   const local = useQuery({
     queryKey: ['items', 'stocked', { locationId: activeLocationId }],
     queryFn: () => getStockedItems(activeLocationId),
-    enabled: !isCloud,
+    enabled: !isCloud && !totalView,
+  })
+  // The tree's rows. Under `['items']`, so every stock write's
+  // `invalidateQueries({ queryKey: ['items'] })` reads it again.
+  const localTree = useQuery({
+    queryKey: ['items', 'stocked', { locationId: activeLocationId, placeIds }],
+    queryFn: () => getTreeStockRows(placeIds),
+    enabled: !isCloud && totalView,
   })
 
   const locationKnown = useCloudLocationKnown(activeLocationId, isCloud)
   // Same policy and same reason as `useItems` above, including why the two
-  // together still cost one request.
+  // together still cost one request. On the total view they are two
+  // requests: `useItems` keeps the own view (the search tail's catalog).
   const cloud = usePantryDataQuery({
-    variables: { locationId: activeLocationId },
+    variables: {
+      locationId: activeLocationId,
+      ...(totalView ? { includeSubLocations: true } : {}),
+    },
     skip: !isCloud || !locationKnown,
     fetchPolicy: 'cache-and-network',
   })
 
-  const cloudData = useMemo(
-    () => joinPantryData(cloud.data, activeLocationId, true),
-    [cloud.data, activeLocationId],
+  const cloudData = useMemo(() => {
+    if (!totalView) return joinPantryData(cloud.data, activeLocationId, true)
+    if (!cloud.data) return undefined
+    return mergeTreeStock({
+      items: cloud.data.items.map((item) =>
+        deserializeItem(item as Record<string, unknown>),
+      ),
+      stocks: cloud.data.itemStocks.map((stock) =>
+        deserializeItemStock(stock as Record<string, unknown>),
+      ),
+      activeLocationId,
+      placeOrder: placeIds,
+      labelOf,
+      includeWarnings: includeSubLocationWarnings,
+    })
+  }, [
+    cloud.data,
+    activeLocationId,
+    totalView,
+    placeIds,
+    labelOf,
+    includeSubLocationWarnings,
+  ])
+
+  const localTreeData = useMemo(
+    () =>
+      localTree.data
+        ? mergeTreeStock({
+            ...localTree.data,
+            activeLocationId,
+            placeOrder: placeIds,
+            labelOf,
+            includeWarnings: includeSubLocationWarnings,
+          })
+        : undefined,
+    [
+      localTree.data,
+      activeLocationId,
+      placeIds,
+      labelOf,
+      includeSubLocationWarnings,
+    ],
   )
 
   if (isCloud) {
     return {
-      data: cloudData,
+      data: cloudData as TreePantryItem[] | undefined,
       // See `useItems` above — skipped is not loaded, and cached data is not
       // a spinner.
       isLoading: (cloud.loading && !cloud.data) || !locationKnown,
@@ -615,8 +674,18 @@ export function useStockedItems() {
     }
   }
 
+  if (totalView) {
+    return {
+      data: localTreeData,
+      isLoading: localTree.isPending ?? false,
+      isFetching: localTree.isFetching,
+      isError: localTree.isError,
+      refetch: localTree.refetch,
+    }
+  }
+
   return {
-    data: local.data,
+    data: local.data as TreePantryItem[] | undefined,
     isLoading: local.isPending ?? false,
     isFetching: local.isFetching,
     isError: local.isError,

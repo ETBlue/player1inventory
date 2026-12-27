@@ -496,3 +496,48 @@ describe('QuickUpdateDialog — confirm stories', () => {
     ).toBeDisabled()
   })
 })
+
+describe('QuickUpdateDialog — places (total view)', () => {
+  const { ThreePlaces, OnePlace } = composeStories(stories)
+
+  it('user sees one row per place, the location itself first and picked', () => {
+    render(<ThreePlaces />)
+    const dialog = screen.getByRole('dialog')
+    const rows = within(dialog).getAllByRole('button', { pressed: true })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveAccessibleName(/^House/)
+    // Each row has its own amount
+    expect(
+      within(dialog).getByRole('button', { name: /^Go bag 3 \/ 2/ }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      within(dialog).getByRole('button', { name: /^Go bag › Power 0 \/ 2/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('user can pick a place and edit its own numbers', async () => {
+    render(<ThreePlaces />)
+    const dialog = screen.getByRole('dialog')
+    expect(
+      within(dialog).getByRole('spinbutton', { name: 'Packed (gallon)' }),
+    ).toHaveValue(1)
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: /^Go bag 3/ }),
+    )
+    expect(
+      within(dialog).getByRole('heading', { name: /^At Go bag/ }),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('spinbutton', { name: 'Packed (gallon)' }),
+    ).toHaveValue(3)
+  })
+
+  it('user sees no list of places when the item is in one place', () => {
+    render(<OnePlace />)
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByText('Places')).not.toBeInTheDocument()
+    expect(
+      within(dialog).queryByRole('button', { pressed: true }),
+    ).not.toBeInTheDocument()
+  })
+})
