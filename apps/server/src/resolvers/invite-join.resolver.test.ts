@@ -575,6 +575,9 @@ describe('joinHousehold keeps the joiner’s own household when it is not empty'
       'an own nutrient-effect link',
       () => world.contents.rows.nutrientEffects.push({ householdId: 'hh_p' }),
     ],
+    // Interchangeable groups plan PR G1a: a group is catalog data the
+    // household made, even with no member yet.
+    ['an interchangeable group', () => world.contents.rows.itemGroups.push({ householdId: 'hh_p' })],
   ]
 
   it.each(cases)('%s alone keeps it', async (_, add) => {

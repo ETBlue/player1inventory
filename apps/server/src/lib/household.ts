@@ -418,6 +418,13 @@ export async function deleteHouseholdData(
   // The vendor category suggestions and rejections (vendor categories plan
   // PR VC1b, design 5.4). The same reasons as the link suggestions above.
   await tx.vendorCategorySuggestion.deleteMany({ where: { householdId } })
+  // The interchangeable groups (plan PR G1a). Children first: a recipe group
+  // line, a group stock row and a member all hang off a group. They go
+  // before the recipes, items and locations they also point at.
+  await tx.recipeGroupLine.deleteMany({ where: { group: { householdId } } })
+  await tx.itemGroupStock.deleteMany({ where: { group: { householdId } } })
+  await tx.itemGroupMember.deleteMany({ where: { group: { householdId } } })
+  await tx.itemGroup.deleteMany({ where: { householdId } })
   await tx.recipeItem.deleteMany({ where: { recipe: { householdId } } })
   await tx.recipe.deleteMany({ where: { householdId } })
   await tx.itemTag.deleteMany({ where: { item: { householdId } } })

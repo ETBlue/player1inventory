@@ -83,7 +83,8 @@ vi.mock('./prisma.js', async () => {
       | 'referenceOverrides'
       | 'nutrients'
       | 'effects'
-      | 'nutrientEffects',
+      | 'nutrientEffects'
+      | 'itemGroups',
   >(key: K) {
     return (householdId: string) => {
       const before = c()[key].length
@@ -127,6 +128,12 @@ vi.mock('./prisma.js', async () => {
     linkSuggestion: model('linkSuggestion', [], () => 0),
     // Vendor category suggestions (vendor categories plan PR VC1b): no world rows.
     vendorCategorySuggestion: model('vendorCategorySuggestion', [], () => 0),
+    // Interchangeable groups (plan PR G1a): the group rows are world
+    // contents; its members, stock rows and recipe lines have no world rows.
+    recipeGroupLine: model('recipeGroupLine', ['group'], () => 0),
+    itemGroupStock: model('itemGroupStock', ['group'], () => 0),
+    itemGroupMember: model('itemGroupMember', ['group'], () => 0),
+    itemGroup: model('itemGroup', [], dropBy('itemGroups')),
     nutrientEffect: model('nutrientEffect', [], dropBy('nutrientEffects')),
     referenceOverride: model('referenceOverride', [], dropBy('referenceOverrides')),
     nutrient: model('nutrient', [], dropBy('nutrients')),
