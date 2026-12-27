@@ -43,9 +43,9 @@ section).
 | R1 server | S2 views, targets and warnings: `includeSubLocations` reads, checkout and cooking target locations, view preferences, the warning switches, `locationWarnings` | `feature/sub-locations-s2-views-server` | after S1 MERGED | S1 | ~800 | ✅ PR open |
 | R2 web | W1a the tree: Dexie version, local tree operations, documents, the tree in the switchers and Settings › Locations, paths | `feature/sub-locations-w1a-tree-web` | after T4 MERGED and R1 ACTIVE on Railway | S1, S2 deployed; T4 merged | ~900 | 🔲 |
 | R2 web | W1b moves: Move to…, promotion and demotion, delete with sub-locations, Add a location inside, the depth setting, a bag's People | `feature/sub-locations-w1b-moves-web` | after W1a merged | W1a | ~1100 | ✅ PR open |
-| R3 web | W2 the total view, Pantry: the Q44 / Q56 choices, Pantry lines, the `QuickUpdateDialog` rows (N6), notes | `feature/sub-locations-w2-total-view-web` | after W1b merged | W1b | ~1100 | ✅ PR open |
-| R3 web | W2b the total view, Shopping and Cooking: the needs of the tree, checkout to a place (Q55), cooking from places (N6), the choice on those two pages | `feature/sub-locations-w2b-shopping-cooking-web` | after W2 merged | W2 | ~600 | 🔲 |
-| R3 web | W3 warnings: the switches, the `!` mark, local `lastCheckedAt`, Mark as checked | `feature/sub-locations-w3-warnings-web` | after W2 merged | W1a (W2 for the Q56 switch) | ~800 | 🔲 |
+| R3 web | W2 the total view, Pantry: the Q44 / Q56 choices, Pantry lines, the `QuickUpdateDialog` rows (N6), notes | `feature/sub-locations-w2-total-view-web` | after W1b merged | W1b | ~1100 | ✅ merged (#747) |
+| R3 web | W2b the total view, Shopping and Cooking: the needs of the tree, checkout to a place (Q55), cooking from places (N6), the choice on those two pages | `feature/sub-locations-w2b-shopping-cooking-web` | after W2 merged | W2 | ~600 | ✅ PR open |
+| R3 web | W3 warnings: the switches, the `!` mark, local `lastCheckedAt`, Mark as checked | `feature/sub-locations-w3-warnings-web` | after BE-W merged (owner order, 2026-12-28) | W1a (W2 for the Q56 switch) | ~800 | 🔲 |
 | R3 web | W4 the T4 third choice: "Inside {location}" in the pack's "where" step | `feature/sub-locations-w4-pack-inside-web` | after W3 merged | W1b, T4 | ~300 | 🔲 |
 
 Sizes count changed lines of code, not tests, stories, docs or generated files. A PR that
@@ -82,7 +82,9 @@ W1; this plan splits it in two (W1a, W1b), because one PR would be about 2000 li
    | 3 | S2 | S1 MERGED | T4 (web) |
    | 4 | release R1 | S2 MERGED, owner OK | — |
    | 5 | VC1b | S2 MERGED | W1a to W4 (web only). Not beside S1 or S2 |
-   | 6 | W1a, W1b, W2, W3, W4, one by one | T4 MERGED and R1 ACTIVE | VC1b (server only) |
+   | 6 | W1a, W1b, W2, W2b, one by one | T4 MERGED and R1 ACTIVE | VC1b (server only) |
+   | 6b | BE-W (bulk edit tags and vendors, web; issue #715) | W2b MERGED (owner order, 2026-12-28) | — |
+   | 6c | W3, then W4 | BE-W MERGED | — |
    | 7 | VC2, VC3, VC4 | W4 MERGED (owner order) and VC-S ACTIVE | — |
 
    Server PR beside web PR: the shared files are few (`en.json`, `tw.json`, the generated web
@@ -666,12 +668,12 @@ Design 4.3, 4.4, 4.5.
   `QuickUpdateDialog.stories.tsx` (one place, three places) and its story test; route test.
   Mutations: write every row's change to the parent → red; show bag rows on the own view →
   red.
-- [ ] **W2.4 Shopping and checkout.** The list shows the needs of every place, each line
+- [x] **W2.4 Shopping and checkout.** The list shows the needs of every place, each line
   naming its bag; the cart is the parent's (Q52). Checkout sends `locationId` per line:
   the place with the item's target; when more than one place has a target, the checkout
   dialog asks (Q55). Tests in the shopping route tests and the checkout dialog test.
   Mutation: send no `locationId` when a bag holds the target → red.
-- [ ] **W2.5 Cooking.** Uses what the tree holds; takes from the parent's own stock first,
+- [x] **W2.5 Cooking.** Uses what the tree holds; takes from the parent's own stock first,
   then the place whose date comes first; the person may pick another place (N6). Sends
   the per-line `locationId`. Mutation: take from the bag first → red.
 - [x] **W2.6 Notes.** The total view's notes panel shows the parent's own notes only (N7).
@@ -717,6 +719,24 @@ save reads only the total list: one read. On the server, `itemStocks` with
 `includeSubLocations` runs four SQL queries one after another (the role check, the
 location's top, the tree's rows, the stock rows); the own view runs two. The middle two
 could become one; no server change was made in W2.
+
+### As built (PR W2b)
+
+Branch `feature/sub-locations-w2b-shopping-cooking-web` (W2.4, W2.5). No server change, no
+Dexie version, no `CLIENT_API_LEVEL` change. Still one cloud `PantryData` request per view.
+
+| Plan said | As built |
+|---|---|
+| W2.4 "the list shows the needs of every place, each line naming its bag" | a cart has one row per item, so the cart lists one line per item: the Pantry's total line (the total, the places, the worst colour). The Shopping list's counts include the items of the tree |
+| W2.4 "the place with the item's target" | only places whose "Active here" is on count. With no place with a target, the places that hold the item; the confirm asks when there are two or more. The default of the question is the location itself (tree order) |
+| W2.4, W2.5 "the choice on those two pages" (Status row) | the **Sub-locations** button in row 1 of the Shopping list, a cart and Cooking, before Notes, as in the Pantry |
+| W2.5 "takes from the parent's own stock first, then the place whose date comes first" | the amount is SPLIT in that order until it is reached (one item may become two cook lines; the server allows it). A picked place gives all of it. "The date" is the place's stored `dueDate` only: a "days from purchase" item has no date per place, so its places keep the tree order |
+| (not said) the local writer | local `checkout` and `consumeRecipesBatch` take a place per line and refuse a place in another tree (`LocationNotInTreeError`) before the first write, like the server's `LOCATION_NOT_IN_TREE` |
+| (not said) where the question sits | a new component, `PlaceChoiceList`, in both confirms: one full-width choice under each item name |
+
+Known gaps: the cooking recipe card still says "{n} / {m} at {location}" on the total view (it
+counts the tree). On a 390 px phone the cart title truncates more, because row 1 has one more
+button.
 
 ## PR W3 — warnings, web (release R3)
 
