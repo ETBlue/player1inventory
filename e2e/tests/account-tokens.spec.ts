@@ -161,8 +161,10 @@ test('user can make a token on the Access tokens page, use it on /mcp, and revok
   await expect(tokensPage.listHeading('Active')).toBeFocused()
   // And the Revoked tab has it, with "Revoked" and no Revoke button
   await tokensPage.openTab('Revoked')
-  await expect(main.getByText('E2E agent')).toBeVisible()
-  await expect(main.getByText('Revoked', { exact: true })).toBeVisible()
+  // (inside the row: the tab is named "Revoked" too)
+  const row = main.getByRole('listitem').filter({ hasText: 'E2E agent' })
+  await expect(row).toBeVisible()
+  await expect(row.getByText('Revoked', { exact: true })).toBeVisible()
   await expect(
     main.getByRole('button', { name: 'Revoke E2E agent' }),
   ).toHaveCount(0)
