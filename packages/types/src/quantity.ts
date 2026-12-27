@@ -25,6 +25,14 @@
 // never while the modules load.
 import { computeExpiryDate } from './expiration'
 import { isConsumable, isStockActive, type StockConfigFields, type StockFields } from './index'
+// The same kind of cycle: `itemGroups.ts` imports `getCurrentQuantity` from
+// here, and `locationWarningCounts` calls the group rules only when it runs.
+import {
+  itemGroupAmountOf,
+  type ItemGroupMemberRef,
+  type ItemGroupStockRow,
+  itemGroupStatusOf,
+} from './itemGroups'
 
 // Quantity helpers operate on the whole joined stock shape: the per-location
 // state (StockFields, on ItemStock) plus the global configuration
@@ -158,6 +166,16 @@ export interface WarningItem {
 }
 
 /**
+ * An interchangeable group at ONE location, for the low-stock count
+ * (interchangeable groups design 2026-12-26, 2.4): its members and its group
+ * row there (`null` when it has none).
+ */
+export interface WarningItemGroup {
+  members: readonly ItemGroupMemberRef[]
+  groupStock: ItemGroupStockRow | null | undefined
+}
+
+/**
  * Count one location's stock rows for its warning switches (design 4.7):
  *
  * | Switch | A row counts when |
@@ -174,6 +192,12 @@ export interface WarningItem {
  * counts from. Without it such an item has no expiry date, so it is not
  * counted as expiring.
  *
+ * `itemGroups` (interchangeable groups plan PR G2, task G2.3): with the
+ * low-stock switch on, each group whose status at the location is `error`
+ * (`itemGroupStatusOf` of the group amount, from these stock rows) adds one
+ * to `low`. A member row that is not active still adds its amount; a member
+ * whose item is not in `items` adds nothing.
+ *
  * The counts are the location's OWN. A caller that shows a parent with its
  * sub-locations adds the sub-locations' counts itself.
  */
@@ -183,6 +207,7 @@ export function locationWarningCounts(
   switches: LocationWarningSwitches,
   now: Date,
   lastPurchaseDates?: ReadonlyMap<string, Date>,
+  itemGroups?: readonly WarningItemGroup[],
 ): LocationWarningCounts {
   const itemById = new Map(items.map((i) => [i.id, i]))
   const counts: LocationWarningCounts = { expiring: 0, notChecked: 0, low: 0 }
@@ -217,6 +242,28 @@ export function locationWarningCounts(
     }
     if (switches.warnLowStock && getStockStatus(quantity, row.refillThreshold) === 'error') {
       counts.low += 1
+    }
+  }
+  if (switches.warnLowStock && itemGroups && itemGroups.length > 0) {
+    // The rows are all of one location, so they get one made-up location id
+    // for the shared sum.
+    const memberRows = stocks.flatMap((row) => {
+      const item = itemById.get(row.itemId)
+      if (!item) return []
+      return [
+        {
+          ...row,
+          locationId: 'here',
+          targetUnit: item.targetUnit,
+          measurementUnit: item.measurementUnit ?? undefined,
+          amountPerPackage: item.amountPerPackage ?? undefined,
+          consumeAmount: 1,
+        } as Stock & { itemId: string; locationId: string },
+      ]
+    })
+    for (const group of itemGroups) {
+      const amount = itemGroupAmountOf(group.members, memberRows, 'here')
+      if (itemGroupStatusOf(amount, group.groupStock) === 'error') counts.low += 1
     }
   }
   return counts
