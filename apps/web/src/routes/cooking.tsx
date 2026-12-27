@@ -488,7 +488,7 @@ function CookingPage() {
     return [
       {
         id: item.id,
-        name: displayName(item),
+        itemLabel: displayName(item),
         value: picked?.locationId ?? AUTO_PLACE,
         options: [
           {

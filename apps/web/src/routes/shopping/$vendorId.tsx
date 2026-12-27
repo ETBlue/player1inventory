@@ -526,7 +526,7 @@ function VendorCart() {
         ? [
             {
               id: item.id,
-              name: displayName(item),
+              itemLabel: displayName(item),
               value: place,
               options: places.map((p) => ({
                 value: p.locationId,

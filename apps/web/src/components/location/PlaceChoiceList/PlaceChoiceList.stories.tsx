@@ -9,7 +9,7 @@ import { PlaceChoiceList, type PlaceChoiceRow } from './PlaceChoiceList'
 const checkoutRows: PlaceChoiceRow[] = [
   {
     id: 'water',
-    name: 'water',
+    itemLabel: 'water',
     value: 'house',
     options: [
       { value: 'house', label: 'House' },
@@ -18,7 +18,7 @@ const checkoutRows: PlaceChoiceRow[] = [
   },
   {
     id: 'batteries',
-    name: 'AA batteries',
+    itemLabel: 'AA batteries',
     value: 'bag',
     options: [
       { value: 'bag', label: 'Go bag' },
@@ -67,7 +67,7 @@ export const Cooking: Story = {
     rows: [
       {
         id: 'water',
-        name: 'water',
+        itemLabel: 'water',
         value: 'auto',
         options: [
           { value: 'auto', label: 'House first, then the earliest date' },

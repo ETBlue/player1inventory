@@ -17,7 +17,7 @@ export interface PlaceChoiceRow {
   /** The item id. */
   id: string
   /** The item's display name (the caller uses `useDisplayName`). */
-  name: string
+  itemLabel: string
   value: string
   options: PlaceChoiceOption[]
 }
@@ -78,7 +78,7 @@ function PlaceChoiceRowView({
   return (
     <li className="space-y-1">
       <span id={nameId} className="block text-sm capitalize">
-        {row.name}
+        {row.itemLabel}
       </span>
       <Select
         value={row.value}
