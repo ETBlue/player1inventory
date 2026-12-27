@@ -566,6 +566,58 @@ transactions, so no time limit applies; the page gave up instead.
   upserts still write one row at a time (restoring a backup, not "Add from template").
   "Add from template" still sends one `updateVendor` per store that gets template links.
 
+## Interchangeable groups: roles and the guard (plan PR G1a, 2026-12-27)
+
+Branch `feature/item-groups-g1a-server`. Migration `20261229000000_add_item_groups` adds
+four tables: `ItemGroup`, `ItemGroupMember`, `ItemGroupStock`, `RecipeGroupLine`. Design:
+`docs/features/items/2026-12-26-interchangeable-groups-design.md`. Code:
+`resolvers/itemGroup.resolver.ts`, `lib/itemGroupGuard.ts`, `packages/types/src/itemGroups.ts`.
+
+**Roles.**
+
+| Write | Check |
+|---|---|
+| `createItemGroup`, `updateItemGroup`, `deleteItemGroup` | `requireCatalogRole(ctx, 'manager')` |
+| `addItemGroupMembers`, `removeItemGroupMember`, `updateItemGroupMember`, `reorderItemGroupMembers` | `manager`; the group and every item through `requireCatalogIds` (`CatalogModel` gained `itemGroup`) |
+| "move the targets" (`moveTargets`) and "give back" (`giveBackTargets`) | NO location check. They change every location of the household (owner answer GQ1 C). A manager with no location role may do them |
+| `setItemGroupStock` (the group's target, refill and "Active at" at ONE location) | `requireLocationRole(ctx, locationId, 'participant')`, the item target rule (GQ3 A). A sub-location uses its top's role. Member items through `requireLocationItems` |
+| reads `itemGroups`, `itemGroupDeleteImpact` | `member`. `itemGroupStocks` asks `viewer` at the location, and takes `includeSubLocations` like `itemStocks` |
+
+**The guard (`ITEM_GROUP_CHANGED`).** Every save of a group, a member or a group stock row
+sends `baseUpdatedAt`. The write is a conditional `updateMany` / `deleteMany` on
+`updatedAt`; zero rows means someone saved first, and nothing is written. For
+`setItemGroupStock`, `baseUpdatedAt: null` means "there was no row"; a create that hits the
+unique index is also `ITEM_GROUP_CHANGED`. A reorder with any stale base writes nothing.
+`deleteItemGroup` has no guard. No write uses `upsert` (the fake refuses it).
+
+**Members.** An item is in at most one group (unique index on `itemId`). An item in another
+group is `ITEM_IN_OTHER_GROUP` with `extensions.groupId`, unless the input names that group
+in `fromGroupId` with its `fromBaseUpdatedAt` ("Move here"). A unique-index race the read
+did not see is also `ITEM_IN_OTHER_GROUP`. A non-consumable item is `NOT_CONSUMABLE`;
+`countsAs <= 0` is `COUNTS_AS_NOT_POSITIVE` (also a CHECK in SQL).
+
+**Targets.**
+
+- "Move the targets": at every location where the member's stock row is ACTIVE and has a
+  target or a refill above 0, add (target × countsAs) and (refill × countsAs) to the group
+  row there (created if missing), then set the member's target and refill to 0.
+- "Give back": at every location where the member's row is active with target 0 and the
+  group row is active with a target above 0, set the member's target to
+  groupTarget / countsAs (and the same for refill), rounded to 0.01. An own target above 0
+  stays. The group row does not change.
+- Neither sets `lastCheckedAt` (a target is not a count). `setItemGroupStock` with
+  `memberStocks` saves member amounts through `writeStock` in the same transaction: an
+  amount sets `lastCheckedAt` and writes one `stockCount` log row, like `upsertItemStock`.
+
+**Household data.** `deleteHouseholdData` deletes the four tables (so `clearAllData` and
+the household delete clear groups too). `emptyHouseholdWhere` gained ONE key,
+`itemGroups: { none: {} }`: the other three tables hang off a group. The `/e2e/cleanup` SQL
+deletes all four (37 counts). Backups and imports of groups come in PR G1b.
+
+**Tests.** The shared fake is `test/itemGroupFake.ts` (unique keys, CHECKs, cascades, a
+forward-only clock). Resolver tests use `test/itemGroupWorld.ts` and
+`test/itemGroupFixtures.ts`. Real SQL: `e2e/tests/item-groups-api.spec.ts`.
+
 ## Authorization: root `CLAUDE.md` text of 2026-12-14
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-14, when that file was made

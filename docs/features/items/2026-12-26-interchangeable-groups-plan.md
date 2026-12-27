@@ -46,7 +46,7 @@ Interchangeable group (EN) (Q1).
 
 | Release | PR | Branch | Base | Depends on | Size target | State |
 |---|---|---|---|---|---|---|
-| G-S server | G1a the models and the group writes: migration, `ItemGroup` CRUD, members, `setItemGroupStock`, the `ITEM_GROUP_CHANGED` guard, roles, live publish, the three household-delete places, the shared amount module | `feature/item-groups-g1a-server` | `origin/develop` after W1b MERGED and the server queue free | sub-locations W1b merged (owner order, Q14) | ~1100 | 🔲 |
+| G-S server | G1a the models and the group writes: migration, `ItemGroup` CRUD, members, `setItemGroupStock`, the `ITEM_GROUP_CHANGED` guard, roles, live publish, the three household-delete places, the shared amount module | `feature/item-groups-g1a-server` | `origin/develop` after W1b MERGED and the server queue free | sub-locations W1b merged (owner order, Q14) | ~1100 | 🔄 PR open |
 | G-S server | G1b the edges: `Recipe.groupLines`, imports, `clearAllData`, the unit switch keeps `countsAs`, "not consumable" refused for a member | `feature/item-groups-g1b-server` | after G1a MERGED | G1a | ~700 | 🔲 |
 | G-S server | G2 readers: MCP `groupNeeds` and `groupId`, `SERVER_INSTRUCTIONS`, `locationWarnings` counts groups | `feature/item-groups-g2-mcp-warnings` | after G1b MERGED | G1a | ~400 | 🔲 |
 | G-W web | G3 data and settings: Dexie version, local operations and cascades, documents, hooks, Settings › Interchangeable groups (Info, Items, Stock), item Info "Group" field, unit switch, backups | `feature/item-groups-g3-web-settings` | after VC4 MERGED and G-S ACTIVE on Railway | G-S deployed; VC2 to VC4 merged | ~1300 | 🔲 |
@@ -257,7 +257,7 @@ against real SQL goes into `CLOUD_SPECS` (`e2e/playwright.config.ts`).
 Design 2.1, 3.1, 3.4, 3.6, 5, 6.1. Server and `packages/types` only, apart from the
 generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
 
-- [ ] **G1a.1 Migration.** `apps/server/prisma/migrations/<date>_add_item_groups/migration.sql`
+- [x] **G1a.1 Migration.** `apps/server/prisma/migrations/<date>_add_item_groups/migration.sql`
   (order rule 5): the four models of design 2.1 exactly (`ItemGroup`, `ItemGroupMember` with
   `@@unique([itemId])`, `ItemGroupStock` with `@@unique([groupId, locationId])`,
   `RecipeGroupLine`), all foreign keys `ON DELETE CASCADE`, the back relations on
@@ -268,7 +268,7 @@ generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
   web PR is open. `migrationDeploys.ts`: the `last` group. `verify-migration.ts`: the checks
   of order rule 6.
   Proof: `migrationDeploys.test.ts` is red before the folder is listed.
-- [ ] **G1a.2 The shared module.** `packages/types/src/itemGroups.ts` (+ export from the
+- [x] **G1a.2 The shared module.** `packages/types/src/itemGroups.ts` (+ export from the
   package index): `itemGroupAmountOf(members, stocksAtLocation)` (design 3.1: sum of
   `getCurrentQuantity(row) × countsAs` over the members' rows at ONE location, inactive rows
   included), `itemGroupStatusOf(amount, groupStock)` (`getStockStatus` only when the group
@@ -282,7 +282,7 @@ generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
   Mutations: sum `getCurrentQuantity` without `countsAs` → red; skip inactive rows → red;
   give a status when the group row is missing → red; `countsAsFromPair` divides the wrong
   way → red.
-- [ ] **G1a.3 Schema.** New `apps/server/src/schema/itemGroup.graphql` (additions only):
+- [x] **G1a.3 Schema.** New `apps/server/src/schema/itemGroup.graphql` (additions only):
   types `ItemGroup` (`id`, `name`, `names`, `description`, `unit`, `unitNames`, `members`,
   `updatedAt`), `ItemGroupMember` (`groupId`, `itemId`, `countsAs`, `order`, `updatedAt`),
   `ItemGroupStock` (`id`, `groupId`, `locationId`, `isActive`, `targetQuantity`,
@@ -297,7 +297,7 @@ generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
   bag's rows with their own `locationId`.
   Mutations: drop the household filter on `itemGroups` → red; ignore `includeSubLocations`
   → red.
-- [ ] **G1a.4 Group writes.** `createItemGroup(names, description, unitNames)`,
+- [x] **G1a.4 Group writes.** `createItemGroup(names, description, unitNames)`,
   `updateItemGroup(id, baseUpdatedAt, …changed fields only)`, `deleteItemGroup(id)`:
   `requireCatalogRole(ctx, 'manager')`; `data` built with `namesForWrite`,
   `unitNamesForWrite` (unit default 份 is a web default, not a server default) and
@@ -315,7 +315,7 @@ generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
   wins", root *Live updates* rule).
   Mutations: an unconditional `update` → the race test is red; write `names` without `name`
   → red; ask `member` instead of `manager` → red.
-- [ ] **G1a.5 Member writes.** `addItemGroupMembers(groupId, members: [{ itemId, countsAs,
+- [x] **G1a.5 Member writes.** `addItemGroupMembers(groupId, members: [{ itemId, countsAs,
   fromGroupId, fromBaseUpdatedAt }], moveTargets: Boolean)`, `removeItemGroupMember(groupId,
   itemId, baseUpdatedAt, giveBackTargets: Boolean)`, `updateItemGroupMember(groupId, itemId,
   baseUpdatedAt, countsAs)`, `reorderItemGroupMembers(groupId, members: [{ itemId,
@@ -346,7 +346,7 @@ generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
   red; `moveTargets` skips a location where the manager has no role → red; add a
   `requireLocationRole` call to `moveTargets` → the "manager with no location role" test is
   red; reorder ignores the bases → red.
-- [ ] **G1a.6 `setItemGroupStock`.** `setItemGroupStock(groupId, locationId, baseUpdatedAt,
+- [x] **G1a.6 `setItemGroupStock`.** `setItemGroupStock(groupId, locationId, baseUpdatedAt,
   isActive, targetQuantity, refillThreshold, memberStocks: [{ itemId, stock: ItemStockInput }])`:
   `requireLocationRole(ctx, locationId, 'participant')`, the same rule as an item's target at
   one location today (`updateItemStock`; owner answer GQ3 A), the group id through
@@ -362,7 +362,7 @@ generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
   top.
   Mutations: write the member rows outside the transaction → the "refused writes nothing"
   test is red; `upsert` instead of the conditional write → red; ask `viewer` → red.
-- [ ] **G1a.7 Household-delete places and cascades.** The four models in
+- [x] **G1a.7 Household-delete places and cascades.** The four models in
   `emptyHouseholdWhere`, `deleteHouseholdData`, the cleanup SQL and `CLEANUP_MODEL_KEYS`
   (with `e2e/helpers/cloudTeardown.ts`). Tests: `purge-coverage.test.ts`, `e2eCleanup.test.ts`,
   `test/whereKeys.test.ts` stay green with the new keys; the shared fakes in
@@ -371,7 +371,7 @@ generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
   and recipe group lines).
   Mutation: leave `ItemGroupStock` out of `deleteHouseholdData` → `purge-coverage.test.ts`
   is red.
-- [ ] **G1a.8 Live publish.** After the commit: `publishHouseholdChange(…, ['CATALOG'])` for
+- [x] **G1a.8 Live publish.** After the commit: `publishHouseholdChange(…, ['CATALOG'])` for
   every group and member write; `publishChange(locationId, ['STOCK'])` for
   `setItemGroupStock` (one call; members' stock is at the same location). A write that
   changed nothing (an add of members already in the group) publishes nothing.
@@ -381,7 +381,7 @@ generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
   Test `resolvers/itemGroup-live-publish.resolver.test.ts`.
   Mutations: publish inside the transaction callback → red; publish when nothing changed →
   red.
-- [ ] **G1a.9 Docs.** A new as-built section in the households as-built doc
+- [x] **G1a.9 Docs.** A new as-built section in the households as-built doc
   (`docs/global/permissions/2026-12-06-households-as-built.md`, *Interchangeable groups:
   roles and the guard*); the live updates as-built doc (the new mutations); one line in
   `docs/features/items/2026-12-06-catalog-names-as-built.md` (the group names and unit use
@@ -393,6 +393,24 @@ generated web types. Starts after W1b and VC1b are merged (order rules 3, 4).
   index. Also `cleanup-endpoint.spec.ts`, `household-member-cleanup.spec.ts`,
   `purge-two-households.spec.ts` (the new tables are cleaned).
 - Gate: focused (`pnpm gate`).
+
+### As built (G1a, 2026-12-27)
+
+Full text: `docs/global/permissions/2026-12-06-households-as-built.md`, *Interchangeable
+groups: roles and the guard*. Migration `20261229000000_add_item_groups`.
+
+What the plan got wrong or left open:
+
+| Plan | As built |
+|---|---|
+| `itemGroupAmountOf(members, stocksAtLocation)` | takes a third argument, `locationId`, and filters the rows itself. A caller cannot pass Car's rows by mistake |
+| `clearAllData` is in G1b | the four tables went into `deleteHouseholdData` in G1a (task G1a.7), and `clearAllData` and the household delete call it. So `clearAllData` already clears groups. G1b keeps the import side only |
+| "the four models in `emptyHouseholdWhere`" | one key, `itemGroups: { none: {} }`. The other three tables only exist under a group, so their keys would add nothing |
+| design 2.1 indexes | two more: `ItemGroupStock(locationId)` and `RecipeGroupLine(groupId)`, for the location and group cascades and the delete impact read |
+| "give back" was not defined | the group target in the member's unit (groupTarget / countsAs, rounded to 0.01), only where the member is active with target 0 and the group row is active with a target. An own target stays |
+| "move the targets" | moves only from ACTIVE member rows with a target or refill above 0 |
+| `memberStocks` logs | an amount writes a `stockCount` log row and sets `lastCheckedAt`, like `upsertItemStock`, so the G4 quick update keeps the logs |
+| `cleanup-endpoint.spec.ts` "every count at least 1" | `recipeGroupLines` has no writer before G1b, so the spec skips that one key (`NOT_SEEDABLE_UNTIL_G1B`). G1b seeds a row and removes the list |
 
 ## PR G1b — recipes, imports, the unit switch, "not consumable", server (release G-S)
 
