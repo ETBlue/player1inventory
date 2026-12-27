@@ -109,3 +109,20 @@ Row 3:            [A / T at {location} · N empty · N low stock]
 - `src/routes/cooking.test.tsx` — integration tests
 - `src/routes/cooking.stories.tsx` — Storybook stories (Default, WithRecipes, Offline, WithCheckedRecipe, WithExpandedRecipe, NonConsumableIgnored, WithActiveToolbar, WithSearch, SortByRecent, SortByCount, StockStatusHealthy, StockStatusPartial, StockStatusUnavailable, NotStockedHereSplit, MemberReadOnly)
 - `src/components/recipe/CookingControlBar/CookingControlBar.tsx` — second-row toolbar component
+
+### The total view (sub-locations plan PR W2b)
+
+What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations in the list*.
+
+- The page reads `useItemsInView()`: an item stocked anywhere in the tree is available. Row 1 gets
+  `<ActiveSubLocationViewMenu />` before the notes button.
+- **Done:** each item's amount is split by `cookingTakes(line, amount, activeLocationId, picked)`
+  (`lib/treePlaces.ts`): the location's own stock first, then the place whose `dueDate` comes first,
+  until the amount is reached; what the tree lacks goes on the first place (N6). The Done confirm's
+  `PlaceChoiceList` (**Take from**) shows for an item held by two or more places; a picked place gives
+  all of it, and the "not enough" warning then uses that place's own stock. One item may become two
+  `ConsumeRecipesItemInput` lines, one per place; a line at the active location names no place.
+- `useConsumeRecipes` sends each line's `locationId`, and on the total view reads
+  `pantryVariables(active, true)` again (`pantry`). Local: `localStock` holds one row per place, and
+  `consumeRecipesBatch` writes each line at its place (`LocationNotInTreeError` for another tree).
+- Tests: `cooking.subLocations.test.tsx` (local, real writes), `hooks/useConsumeRecipes.cloud.test.tsx`.

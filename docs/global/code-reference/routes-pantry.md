@@ -260,7 +260,8 @@ What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations 
   and passes `item` to `useQuickUpdateSave`. The save writes `item.locationId`, the picked place only.
 - **Notes** stay the active location's own (`useLocationNotesPlace`): a sub-location's notes are not
   shown on the total view (N7). Pinned in `components/pantry/totalView.test.tsx`.
-- **Not on the total view yet** (PR W2b): Shopping and Cooking. **Known gap:** Select mode's "At
+- Shopping and Cooking use the total view since PR W2b (`routes-shopping.md`, `routes-cooking.md`).
+  **Known gap:** Select mode's "At
   {location}" fields write the ACTIVE location's own rows, also for a line whose stock is in a
   sub-location.
 

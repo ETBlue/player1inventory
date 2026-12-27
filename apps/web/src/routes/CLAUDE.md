@@ -108,6 +108,9 @@ One **active location** scopes every page with stock. It comes from `useActiveLo
 - **The total view** (a location with sub-locations, "Include sub-locations"): `useStockedItems` gives one
   line per item of the whole tree, so groups, filters and search count an item stocked anywhere in
   it. Quick edit writes one place only. Details: `routes-pantry.md`, *The total view*.
+  Shopping and Cooking read `useItemsInView()` (the catalog with the tree's lines); a checkout or a
+  cook line names its place (`lib/treePlaces.ts`). Details: `routes-shopping.md` and
+  `routes-cooking.md`, *The total view*.
 
 **The search tail** (Pantry list, three detail views, cart) uses `useItemSearchTailWiring`:
 
