@@ -107,6 +107,13 @@ const SNAPSHOT = `query ($itemId: ID!) {
   allCarts { id }
   allCartItems { id }
   itemStocksForItem(itemId: $itemId) { id }
+  itemGroups { id members { itemId } }
+}`
+const CREATE_ITEM_GROUP = `mutation ($name: String!) {
+  createItemGroup(names: [{ lang: "en", value: $name }]) { id }
+}`
+const ADD_ITEM_GROUP_MEMBERS = `mutation ($groupId: ID!, $members: [ItemGroupMemberInput!]!) {
+  addItemGroupMembers(groupId: $groupId, members: $members) { id }
 }`
 
 type Snapshot = {
@@ -121,6 +128,7 @@ type Snapshot = {
   allCarts: Row[]
   allCartItems: Row[]
   itemStocksForItem: Row[]
+  itemGroups: { id: string; members: { itemId: string }[] }[]
 }
 
 type Gql = ReturnType<typeof makeGql>
@@ -200,6 +208,17 @@ async function seedEverything(
     occurredAt: new Date().toISOString(),
     locationId: home.id,
   })
+  // An interchangeable group with the item as its member (plan PR G1a)
+  const { createItemGroup } = await gql<{ createItemGroup: Row }>(
+    CREATE_ITEM_GROUP,
+    {
+      name: `${label} Greens`,
+    },
+  )
+  await gql(ADD_ITEM_GROUP_MEMBERS, {
+    groupId: createItemGroup.id,
+    members: [{ itemId, countsAs: 1 }],
+  })
   return { itemId, locationIds: [home.id, createLocation.id] }
 }
 
@@ -220,6 +239,7 @@ async function snapshot(gql: Gql, itemId: string): Promise<Snapshot> {
     allCarts: byId(data.allCarts),
     allCartItems: byId(data.allCartItems),
     itemStocksForItem: byId(data.itemStocksForItem),
+    itemGroups: byId(data.itemGroups),
   }
 }
 
@@ -260,6 +280,8 @@ test.describe('clearAllData clears one household only', () => {
     expect(beforeB.itemStocksForItem).toHaveLength(1)
     // Two carts: the vendor's, made by `createVendor`, and the no-vendor cart
     expect(beforeB.allCarts).toHaveLength(2)
+    expect(beforeB.itemGroups).toHaveLength(1)
+    expect(beforeB.itemGroups[0]?.members).toHaveLength(1)
 
     // And A's data is really there too, so "A's rows are gone" below means
     // something
@@ -290,6 +312,7 @@ test.describe('clearAllData clears one household only', () => {
     expect(afterA.allCarts).toEqual([])
     expect(afterA.allCartItems).toEqual([])
     expect(afterA.itemStocksForItem).toEqual([])
+    expect(afterA.itemGroups).toEqual([])
   })
 })
 
