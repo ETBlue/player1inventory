@@ -205,6 +205,10 @@ says only "this changed" (`kind`, `locationId`); the web refetches. Kinds: `CART
   page (`e2e/helpers/liveSocket.ts`).
 - **Two people editing one thing:** follow the design guide *Patterns › Editing together*.
   Most saves are still "last save wins" (issue #676); do not add a new one.
+- **Interchangeable groups:** every group, member and group stock save is conditional on
+  `baseUpdatedAt` (`ITEM_GROUP_CHANGED`, `lib/itemGroupGuard.ts`). Group and member writes
+  ask `manager` and change every location; `setItemGroupStock` asks `participant` there.
+  Full text: households as-built, *Interchangeable groups: roles and the guard*.
 
 ## MCP (cloud)
 

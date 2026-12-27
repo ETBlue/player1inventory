@@ -369,6 +369,9 @@ const HOUSEHOLD_WHERE: WhereSpec = {
   nutrients: NONE,
   effects: NONE,
   nutrientEffects: NONE,
+  // The interchangeable groups (plan PR G1a). Read from the optional
+  // `contents` key of the same name.
+  itemGroups: NONE,
   // Read from this fake's own activity store (H6 task J.1). See the head.
   activities: NONE,
   locations: {
@@ -412,6 +415,8 @@ const REFERENCE_CONTENT_KEYS = [
   'nutrients',
   'effects',
   'nutrientEffects',
+  // Interchangeable groups (plan PR G1a): optional the same way.
+  'itemGroups',
 ] as const
 
 const HOUSEHOLD_MEMBER_WHERE: WhereSpec = {
@@ -780,6 +785,8 @@ export interface HouseholdContents {
   nutrients?: readonly { householdId: string }[]
   effects?: readonly { householdId: string }[]
   nutrientEffects?: readonly { householdId: string }[]
+  /** The interchangeable groups (plan PR G1a), read by `itemGroups: { none: {} }`. Optional, like the reference rows. */
+  itemGroups?: readonly { householdId: string }[]
 }
 
 export interface HouseholdFakeOptions {

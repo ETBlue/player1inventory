@@ -10,7 +10,9 @@ import type { Prisma } from '@prisma/client'
 //
 // ── THE TABLE FAKE ──
 //
-// A small stateful double for the 24 tables the helper deletes (23 until
+// A small stateful double for the 28 tables the helper deletes (24 until
+// interchangeable groups plan PR G1a added `recipeGroupLine`,
+// `itemGroupStock`, `itemGroupMember` and `itemGroup`; 23 until
 // vendor categories plan PR VC1b added `vendorCategorySuggestion`; 22 until
 // vendor links plan PR V1b added `linkSuggestion`; 21 until
 // catalog templates plan PR M1b added `nameProposalRejection`; 20 until
@@ -71,6 +73,10 @@ const TABLES = [
   'nameProposalRejection',
   'linkSuggestion',
   'vendorCategorySuggestion',
+  'itemGroup',
+  'itemGroupMember',
+  'itemGroupStock',
+  'recipeGroupLine',
 ] as const
 type Table = (typeof TABLES)[number]
 
@@ -80,6 +86,7 @@ const PARENT: Record<string, { table: Table; column: string }> = {
   cart: { table: 'cart', column: 'cartId' },
   recipe: { table: 'recipe', column: 'recipeId' },
   item: { table: 'item', column: 'itemId' },
+  group: { table: 'itemGroup', column: 'groupId' },
 }
 
 /** What goes when a row of a table is deleted (ON DELETE CASCADE). */
@@ -90,6 +97,7 @@ const CASCADES: Partial<Record<Table, { table: Table; column: string }[]>> = {
     { table: 'cart', column: 'locationId' },
     { table: 'inventoryLog', column: 'locationId' },
     { table: 'locationNote', column: 'locationId' },
+    { table: 'itemGroupStock', column: 'locationId' },
   ],
   cart: [{ table: 'cartItem', column: 'cartId' }],
   item: [
@@ -100,6 +108,14 @@ const CASCADES: Partial<Record<Table, { table: Table; column: string }[]>> = {
     { table: 'itemNutrient', column: 'itemId' },
     { table: 'nameSuggestion', column: 'itemId' },
     { table: 'nameProposalRejection', column: 'itemId' },
+    { table: 'itemGroupMember', column: 'itemId' },
+  ],
+  // Interchangeable groups plan PR G1a: a group takes its members, its stock
+  // rows and its recipe group lines.
+  itemGroup: [
+    { table: 'itemGroupMember', column: 'groupId' },
+    { table: 'itemGroupStock', column: 'groupId' },
+    { table: 'recipeGroupLine', column: 'groupId' },
   ],
   // Catalog templates plan PR N1b: an own nutrient takes its item links and
   // its effect links; an own effect its nutrient links.
@@ -118,6 +134,7 @@ const CASCADES: Partial<Record<Table, { table: Table; column: string }[]>> = {
   recipe: [
     { table: 'recipeItem', column: 'recipeId' },
     { table: 'locationNote', column: 'recipeId' },
+    { table: 'recipeGroupLine', column: 'recipeId' },
   ],
   shelf: [{ table: 'locationNote', column: 'shelfId' }],
 }
@@ -171,6 +188,12 @@ function seedTables(): Record<Table, Row[]> {
     rows.linkSuggestion.push({ id: `ls-${n}`, householdId: h, vendorId: `vendor-${n}` })
     // A vendor category suggestion for the vendor (vendor categories plan PR VC1b).
     rows.vendorCategorySuggestion.push({ id: `vcs-${n}`, householdId: h, vendorId: `vendor-${n}` })
+    // An interchangeable group with the item as a member, a target at one
+    // location and a recipe line (interchangeable groups plan PR G1a).
+    rows.itemGroup.push({ id: `ig-${n}`, householdId: h })
+    rows.itemGroupMember.push({ id: `igm-${n}`, groupId: `ig-${n}`, itemId: `item-${n}` })
+    rows.itemGroupStock.push({ id: `igs-${n}`, groupId: `ig-${n}`, locationId: `loc-a${n}` })
+    rows.recipeGroupLine.push({ id: `rgl-${n}`, groupId: `ig-${n}`, recipeId: `recipe-${n}` })
   }
   return rows
 }
@@ -275,6 +298,10 @@ describe('deleteHouseholdData (households H6 task J.4, decision T64)', () => {
       'nameProposalRejection',
       'linkSuggestion',
       'vendorCategorySuggestion',
+      'recipeGroupLine',
+      'itemGroupStock',
+      'itemGroupMember',
+      'itemGroup',
       'recipeItem',
       'recipe',
       'itemTag',

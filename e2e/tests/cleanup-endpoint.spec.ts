@@ -28,7 +28,9 @@ import { makeGql } from '../utils/cloud'
 // `nutrients` and `effects`, 30 since PR M1 added `nameSuggestions`, 31 since
 // PR M1b added `nameProposalRejections`, 32 since vendor links plan PR V1b
 // added `linkSuggestions`, 33 since vendor categories plan PR VC1b added
-// `vendorCategorySuggestions`). The seed
+// `vendorCategorySuggestions`, 37 since interchangeable groups plan PR G1a
+// added `recipeGroupLines`, `itemGroupStocks`, `itemGroupMembers` and
+// `itemGroups`). The seed
 // below makes the user's household on the first request (first sign-in), so
 // the three new counts — `locationMembers`, `householdMembers` and
 // `households` — are at least 1 too. The rule "never delete a household the
@@ -152,6 +154,13 @@ const CREATE_SHELF = `mutation ($name: String!, $type: String!, $itemIds: [Strin
 }`
 const UPSERT_STOCK = `mutation ($itemId: ID!, $locationId: ID!, $input: ItemStockInput!) {
   upsertItemStock(itemId: $itemId, locationId: $locationId, input: $input) { id }
+}`
+const CREATE_ITEM_GROUP = `mutation { createItemGroup(names: [{ lang: "en", value: "Greens" }]) { id updatedAt } }`
+const ADD_ITEM_GROUP_MEMBERS = `mutation ($groupId: ID!, $members: [ItemGroupMemberInput!]!) {
+  addItemGroupMembers(groupId: $groupId, members: $members) { id }
+}`
+const SET_ITEM_GROUP_STOCK = `mutation ($groupId: ID!, $locationId: ID!) {
+  setItemGroupStock(groupId: $groupId, locationId: $locationId, baseUpdatedAt: null, targetQuantity: 2) { id }
 }`
 const VENDOR_CART = `query ($vendorId: ID, $locationId: ID!) {
   vendorCart(vendorId: $vendorId, locationId: $locationId) { id }
@@ -306,6 +315,21 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
       name: 'Fridge',
       type: 'selection',
       itemIds: [itemId],
+    })
+
+    // ItemGroup, ItemGroupMember and ItemGroupStock (interchangeable groups
+    // plan PR G1a). `RecipeGroupLine` has no writer until PR G1b: see
+    // NOT_SEEDABLE_UNTIL_G1B below.
+    const { createItemGroup } = await gql<{ createItemGroup: Row }>(
+      CREATE_ITEM_GROUP,
+    )
+    await gql(ADD_ITEM_GROUP_MEMBERS, {
+      groupId: createItemGroup.id,
+      members: [{ itemId, countsAs: 1 }],
+    })
+    await gql(SET_ITEM_GROUP_STOCK, {
+      groupId: createItemGroup.id,
+      locationId: home.id,
     })
 
     // Cart and CartItem — the no-vendor cart at Home, with one entry.
@@ -570,7 +594,14 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     // Every key, the five reference keys too: since catalog templates plan
     // PR N1c-1 the seed above writes one row of each (until then they were
     // skipped here, in a `NOT_SEEDABLE_UNTIL_N1C` list).
-    const zero = CLEANUP_MODEL_KEYS.filter((key) => deleted[key] < 1)
+    //
+    // One key is left out until the API can write its row: `recipeGroupLines`
+    // (interchangeable groups plan PR G1a added the table; PR G1b adds
+    // `createRecipe(groupLines)`). PR G1b seeds one and removes this list.
+    const NOT_SEEDABLE_UNTIL_G1B = ['recipeGroupLines']
+    const zero = CLEANUP_MODEL_KEYS.filter(
+      (key) => !NOT_SEEDABLE_UNTIL_G1B.includes(key) && deleted[key] < 1,
+    )
     expect(
       zero,
       `models that deleted nothing: ${JSON.stringify(deleted)}`,
@@ -597,6 +628,10 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     // And for the model vendor categories plan PR VC1b added (the category
     // suggestion).
     expect(deleted.vendorCategorySuggestions).toBeGreaterThanOrEqual(1)
+    // And for the models interchangeable groups plan PR G1a added.
+    expect(deleted.itemGroups).toBeGreaterThanOrEqual(1)
+    expect(deleted.itemGroupMembers).toBeGreaterThanOrEqual(1)
+    expect(deleted.itemGroupStocks).toBeGreaterThanOrEqual(1)
 
     // ── And nothing of the user's is left ────────────────────────────────────
     const after = await gql<ReadBack>(READ_BACK, { itemId })

@@ -667,6 +667,9 @@ export type CatalogModel =
   | 'shelf'
   | 'nutrient'
   | 'effect'
+  // Interchangeable groups (plan PR G1a): household catalog rows that a
+  // member write and a group stock write attach by id.
+  | 'itemGroup'
 
 /**
  * Every model scoped by its own `householdId` column: the catalog models, plus
@@ -749,6 +752,7 @@ function catalogDelegate(model: HouseholdScopedModel): CatalogDelegate {
     shelf: prisma.shelf,
     nutrient: prisma.nutrient,
     effect: prisma.effect,
+    itemGroup: prisma.itemGroup,
     nutrientEffect: prisma.nutrientEffect,
     referenceOverride: prisma.referenceOverride,
   } satisfies Record<HouseholdScopedModel, CatalogDelegate>
@@ -1050,6 +1054,7 @@ const CATALOG_LABEL: Record<CatalogModel, string> = {
   shelf: 'shelf',
   nutrient: 'nutrient',
   effect: 'effect',
+  itemGroup: 'interchangeable group',
 }
 
 /**

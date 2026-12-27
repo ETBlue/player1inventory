@@ -195,6 +195,10 @@ model Item {
   nameSuggestions        NameSuggestion[]
   nameProposalRejections NameProposalRejection[]
 
+  // Its row in an interchangeable group, if any (at most one: the unique
+  // `itemId` on ItemGroupMember). Deleted with the item (Cascade).
+  itemGroupMember ItemGroupMember?
+
   @@index([householdId, updatedAt])
   @@index([householdId, name])
 }
@@ -244,6 +248,10 @@ model Recipe {
   // with the row (Cascade on NameSuggestion.recipeId).
   nameSuggestions        NameSuggestion[]
   nameProposalRejections NameProposalRejection[]
+
+  // Its lines that name an interchangeable group (design 2026-12-26, Q8).
+  // Deleted with the recipe (Cascade).
+  groupLines RecipeGroupLine[]
 
   @@index([householdId, name])
 }
@@ -444,17 +452,20 @@ model Location {
   top           Location   @relation("LocationTop", fields: [topLocationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   treeLocations Location[] @relation("LocationTop")
 
-  household     Household            @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  members       LocationMember[]
-  itemStocks    ItemStock[]
-  inventoryLogs InventoryLog[]
-  carts         Cart[]
+  household       Household            @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  members         LocationMember[]
+  itemStocks      ItemStock[]
+  inventoryLogs   InventoryLog[]
+  carts           Cart[]
   // Each person's own order and last visit for this location (households
   // H7b, decision T75). Deleted with the location (Cascade).
-  preferences   LocationPreference[]
+  preferences     LocationPreference[]
   // The notes for the people at this location (notes design 2026-12-07).
   // Deleted with the location (Cascade).
-  notes         LocationNote[]
+  notes           LocationNote[]
+  // The interchangeable groups' target, refill level and "Active at" at this
+  // location (design 2026-12-26, 2.4). Deleted with the location (Cascade).
+  itemGroupStocks ItemGroupStock[]
 
   @@index([householdId, order])
   @@index([parentId])
@@ -659,6 +670,11 @@ model Household {
   // 2026-12-19, 5.4). Left OUT of emptyHouseholdWhere for the same reason:
   // each one belongs to a vendor. Deleted with the household (Cascade).
   vendorCategorySuggestions VendorCategorySuggestion[]
+  // Interchangeable groups (可互替群組; design 2026-12-26, 2.1). Household
+  // catalog data. Their members, group stock rows and recipe group lines all
+  // hang off a group, so the one `itemGroups` key in emptyHouseholdWhere
+  // covers them. Deleted with the household (Cascade).
+  itemGroups                ItemGroup[]
 
   // Finds "the households this person owns", and serves the ON DELETE SET
   // NULL above, which Postgres runs as a lookup by ownerId.
@@ -1455,4 +1471,98 @@ model VendorCategorySuggestion {
   // The review list reads one household by state; the pending cap counts it.
   // Also serves the household ON DELETE CASCADE.
   @@index([householdId, state])
+}
+
+// Interchangeable groups (可互替群組; design
+// docs/features/items/2026-12-26-interchangeable-groups-design.md, 2.1; plan
+// PR G1a). Items that can replace each other (葉菜: 大白菜, 高麗菜, 菠菜) share
+// one target per location. THE GROUP HAS NO QUANTITY OF ITS OWN: the group
+// amount is always computed from the members' ItemStock rows
+// (`itemGroupAmountOf`, packages/types/src/itemGroups.ts).
+//
+// Every group write is a catalog write (`manager`, at every location; owner
+// answer GQ1 C). The group's own target at ONE location follows the location
+// rule (`participant` there; GQ3 A). The writes of ItemGroup, ItemGroupMember
+// and ItemGroupStock are conditional on `updatedAt` (`baseUpdatedAt`, reason
+// ITEM_GROUP_CHANGED; lib/itemGroupGuard.ts). Never an upsert.
+model ItemGroup {
+  id          String   @id @default(cuid())
+  // The mirror of mirrorName(names), like every catalog row (namesForWrite).
+  name        String
+  names       Json     @default("{}")
+  // Plain text, at most 1000 code points (descriptionForWrite). Null = none.
+  description String?
+  // The group unit (Q3, a label only): a unit name map and its mirror, like
+  // Item.packageUnit (unitNamesForWrite). NULL / '{}' = no unit.
+  unit        String?
+  unitNames   Json     @default("{}")
+  householdId String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  household   Household         @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  members     ItemGroupMember[]
+  stocks      ItemGroupStock[]
+  recipeLines RecipeGroupLine[]
+
+  @@index([householdId, name])
+}
+
+model ItemGroupMember {
+  groupId   String
+  itemId    String
+  // How many group units ONE unit of the item's tracked unit (`targetUnit`)
+  // is worth. > 0 (a CHECK in the migration). A package-tracked 大白菜: 4; a
+  // gram-tracked 菠菜: 0.004 (250 g = 1 份).
+  countsAs  Float
+  // The person's order on the group page.
+  order     Int      @default(0)
+  // The race guard (design 3.6).
+  updatedAt DateTime @updatedAt
+
+  group ItemGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  item  Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, itemId])
+  // An item is in at most one group (Q4).
+  @@unique([itemId])
+}
+
+// The group's own target, refill level and "Active at" at one location. The
+// same shape as ItemStock's target fields, so `isStockActive` and
+// `getStockStatus` work on it. No userId and no householdId, like ItemStock:
+// it is scoped through its location (`requireLocationRole`).
+model ItemGroupStock {
+  id              String   @id @default(cuid())
+  groupId         String
+  locationId      String
+  isActive        Boolean  @default(true)
+  // In group units; 0 on an active row = no target. >= 0 (CHECKs).
+  targetQuantity  Float    @default(0)
+  refillThreshold Float    @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  group    ItemGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  location Location  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, locationId])
+  @@index([locationId])
+}
+
+// A recipe line that names a group (Q8). A separate table, so RecipeItem,
+// its primary key and every old recipe writer stay as they are. Written from
+// PR G1b on (`Recipe.groupLines`); G1a only creates the table.
+model RecipeGroupLine {
+  recipeId      String
+  groupId       String
+  // In group units, per serving, like RecipeItem.defaultAmount. > 0 (CHECK).
+  defaultAmount Float
+  order         Int    @default(0)
+
+  recipe Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  group  ItemGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([recipeId, groupId])
+  @@index([groupId])
 }

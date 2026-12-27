@@ -69,7 +69,9 @@
 // "NameProposalRejection" delete (PR M1b): 31 since then, and the
 // "LinkSuggestion" delete (vendor links plan PR V1b): 32 since then, and the
 // "VendorCategorySuggestion" delete (vendor categories plan PR VC1b): 33
-// since then. See the
+// since then, and the four interchangeable group deletes ("RecipeGroupLine",
+// "ItemGroupStock", "ItemGroupMember", "ItemGroup"; plan PR G1a): 37 since
+// then. See the
 // header of lib/e2eCleanup.ts for what each one is for. In PL/pgSQL each
 // statement is its own query, so the foreign key checks, the cascades and the
 // `SET NULL` actions of one statement run before the next statement starts,
@@ -85,17 +87,17 @@
 //
 // | Function           | Who calls it                               | Chooses                              |
 // |--------------------|--------------------------------------------|--------------------------------------|
-// | `e2e_cleanup_rows` | the two below                              | nothing: it runs the 31 deletes      |
+// | `e2e_cleanup_rows` | the two below                              | nothing: it runs the 37 deletes      |
 // | `e2e_cleanup`      | the route, `x-e2e-user-id` or `userIds`    | owned by a listed user, or all       |
 // |                    |                                            | members listed (decision D6)         |
 // | `e2e_cleanup_all`  | the route, `{ "allE2eUsers": true }`       | every E2E user and household         |
 //
-// The 31 deletes are written once, in `e2e_cleanup_rows`, so the two entry
+// The 37 deletes are written once, in `e2e_cleanup_rows`, so the two entry
 // points cannot drift apart. A function that calls another is still ONE
 // statement of the caller, so still one transaction and one round trip.
 
 /**
- * `e2e_cleanup_rows(user_ids, owned)`: the 31 deletes. It deletes the
+ * `e2e_cleanup_rows(user_ids, owned)`: the 37 deletes. It deletes the
  * households in `owned` with everything in them, and the listed users' own
  * rows elsewhere, then the users. It decides nothing: the two functions below
  * choose `user_ids` and `owned` and call it.
@@ -192,6 +194,34 @@ BEGIN
     RETURNING 1
   )
   SELECT result || jsonb_build_object('vendorCategorySuggestions', count(*)) INTO result FROM d;
+  -- The interchangeable groups (plan PR G1a, design 2.1). Children first,
+  -- for the counts: the recipe group lines, the group stock rows and the
+  -- members all have ON DELETE CASCADE foreign keys to "ItemGroup", "Recipe",
+  -- "Location" and "Item", so they must go before every one of those.
+  WITH d AS (
+    DELETE FROM "RecipeGroupLine"
+    WHERE "groupId" IN (SELECT "id" FROM "ItemGroup" WHERE "householdId" = ANY(owned))
+    RETURNING 1
+  )
+  SELECT result || jsonb_build_object('recipeGroupLines', count(*)) INTO result FROM d;
+  WITH d AS (
+    DELETE FROM "ItemGroupStock"
+    WHERE "groupId" IN (SELECT "id" FROM "ItemGroup" WHERE "householdId" = ANY(owned))
+    RETURNING 1
+  )
+  SELECT result || jsonb_build_object('itemGroupStocks', count(*)) INTO result FROM d;
+  WITH d AS (
+    DELETE FROM "ItemGroupMember"
+    WHERE "groupId" IN (SELECT "id" FROM "ItemGroup" WHERE "householdId" = ANY(owned))
+    RETURNING 1
+  )
+  SELECT result || jsonb_build_object('itemGroupMembers', count(*)) INTO result FROM d;
+  WITH d AS (
+    DELETE FROM "ItemGroup"
+    WHERE "householdId" = ANY(owned)
+    RETURNING 1
+  )
+  SELECT result || jsonb_build_object('itemGroups', count(*)) INTO result FROM d;
 
   WITH d AS (
     DELETE FROM "ItemTag"
@@ -479,7 +509,7 @@ $e2e_cleanup$;
 /**
  * `e2e_cleanup_all()`: every E2E user and every E2E household, for
  * `e2e/global-setup.ts` (E2E speed plan, task S.3, decision D8). It answers
- * `{ "deleted": <the 31 counts>, "userIds": [<the ids it deleted>] }`, so the
+ * `{ "deleted": <the 37 counts>, "userIds": [<the ids it deleted>] }`, so the
  * route can call `forgetSeenToday` for each one.
  *
  * - The users: every "User" row whose id starts with `e2e-`. Every E2E user

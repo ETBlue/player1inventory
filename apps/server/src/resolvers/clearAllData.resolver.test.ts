@@ -30,7 +30,7 @@ import { makeStock } from '../test/stockFake.js'
 
 const shared = vi.hoisted(() => ({
   events: [] as string[],
-  /** The twenty-one models this file only records (twelve until catalog templates PR N1b, seventeen until PR M1, eighteen until PR M1b, nineteen until vendor links PR V1b, twenty until vendor categories PR VC1b). */
+  /** The twenty-five models this file only records (twenty-one until interchangeable groups PR G1a; twelve until catalog templates PR N1b, seventeen until PR M1, eighteen until PR M1b, nineteen until vendor links PR V1b, twenty until vendor categories PR VC1b). */
   RECORDED: [
     'inventoryLog',
     'cartItem',
@@ -39,6 +39,10 @@ const shared = vi.hoisted(() => ({
     'nameProposalRejection',
     'linkSuggestion',
     'vendorCategorySuggestion',
+    'recipeGroupLine',
+    'itemGroupStock',
+    'itemGroupMember',
+    'itemGroup',
     'recipeItem',
     'recipe',
     'itemTag',
@@ -164,7 +168,7 @@ async function run(
 const CLEAR = 'mutation { clearAllData }'
 const LOCATIONS = 'query { locations { id name } }'
 
-/** The 22 deletes, in the order `clearAllData` runs them. */
+/** The deletes, in the order `clearAllData` runs them. */
 const DELETE_ORDER = [
   'inventoryLog',
   'locationNote',
@@ -174,6 +178,10 @@ const DELETE_ORDER = [
   'nameProposalRejection',
   'linkSuggestion',
   'vendorCategorySuggestion',
+  'recipeGroupLine',
+  'itemGroupStock',
+  'itemGroupMember',
+  'itemGroup',
   'recipeItem',
   'recipe',
   'itemTag',
@@ -272,6 +280,10 @@ describe('clearAllData clears the household', () => {
       nameProposalRejection: { where: { householdId: 'hh-1' } },
       linkSuggestion: { where: { householdId: 'hh-1' } },
       vendorCategorySuggestion: { where: { householdId: 'hh-1' } },
+      recipeGroupLine: { where: { group: { householdId: 'hh-1' } } },
+      itemGroupStock: { where: { group: { householdId: 'hh-1' } } },
+      itemGroupMember: { where: { group: { householdId: 'hh-1' } } },
+      itemGroup: { where: { householdId: 'hh-1' } },
       recipeItem: { where: { recipe: { householdId: 'hh-1' } } },
       recipe: { where: { householdId: 'hh-1' } },
       itemTag: { where: { item: { householdId: 'hh-1' } } },
