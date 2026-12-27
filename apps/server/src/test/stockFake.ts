@@ -173,6 +173,10 @@ const LOCATION_WHERE: WhereSpec = {
   // every row of one tree.
   parentId: 'nullableIn',
   topLocationId: 'in',
+  // Every row of the tree that holds one location, in one read
+  // (`subtreeOf`, bug doc 2026-12-28 item stocks tree round trips): the rows
+  // whose top has, among its tree rows, that location.
+  top: { nested: { treeLocations: { nested: { some: { nested: { id: 'equals' } } } } } },
 }
 const STOCK_WHERE: WhereSpec = {
   // A string, or `{ in: [...] }` since households H4 task E.2: `importCheck`
@@ -359,7 +363,7 @@ function sortLocations(
   })
 }
 
-function matchesLocation(row: FakeLocation, where: Where): boolean {
+function matchesLocation(row: FakeLocation, where: Where, rows: readonly FakeLocation[]): boolean {
   // `undefined ||` on every key, deliberately: this is Prisma's semantics, and
   // it is what makes dropping a key from a resolver's where clause visible.
   if (where.id !== undefined) {
@@ -383,6 +387,12 @@ function matchesLocation(row: FakeLocation, where: Where): boolean {
         ? [where.topLocationId]
         : (where.topLocationId as { in: string[] }).in
     if (!tops.includes(topLocationIdOf(row))) return false
+  }
+  if (where.top !== undefined) {
+    // `{ treeLocations: { some: { id } } }`: `checkWhere` refused every other shape.
+    const id = (where.top as { treeLocations: { some: { id: string } } }).treeLocations.some.id
+    const top = topLocationIdOf(row)
+    if (!rows.some((other) => other.id === id && topLocationIdOf(other) === top)) return false
   }
   return true
 }
@@ -780,7 +790,7 @@ export function createStockFake() {
     location: {
       findFirst: async ({ where = {} }: { where?: Where } = {}) => {
         checkLocationWhere(where)
-        const row = state.locations.find((l) => matchesLocation(l, where))
+        const row = state.locations.find((l) => matchesLocation(l, where, state.locations))
         return row ? readLocation(row) : null
       },
       // Prisma's `findUnique` takes a WhereUniqueInput, which since Prisma 5
@@ -791,7 +801,7 @@ export function createStockFake() {
       // lookup green after the resolver dropped its `householdId`.
       findUnique: async ({ where }: { where: Where }) => {
         checkLocationWhere(where)
-        const row = state.locations.find((l) => matchesLocation(l, where))
+        const row = state.locations.find((l) => matchesLocation(l, where, state.locations))
         return row ? readLocation(row) : null
       },
       findMany: async ({
@@ -800,13 +810,13 @@ export function createStockFake() {
       }: { where?: Where; orderBy?: LocationOrderBy | LocationOrderBy[]; select?: unknown } = {}) => {
         checkLocationWhere(where)
         return sortLocations(
-          state.locations.filter((l) => matchesLocation(l, where)),
+          state.locations.filter((l) => matchesLocation(l, where, state.locations)),
           orderBy,
         ).map(readLocation)
       },
       count: async ({ where = {} }: { where?: Where } = {}) => {
         checkLocationWhere(where)
-        return state.locations.filter((l) => matchesLocation(l, where)).length
+        return state.locations.filter((l) => matchesLocation(l, where, state.locations)).length
       },
       create: async ({ data }: { data: Record<string, unknown> }) =>
         copy(insertLocation(data)),
@@ -814,7 +824,7 @@ export function createStockFake() {
       // `updatedAt` moves unless the writer names it (`@updatedAt`).
       update: async ({ where, data }: { where: Where; data: Record<string, unknown> }) => {
         checkLocationWhere(where)
-        const row = state.locations.find((l) => matchesLocation(l, where))
+        const row = state.locations.find((l) => matchesLocation(l, where, state.locations))
         if (!row) throw new LocationNotFoundError(where)
         applyLocationUpdate(row, data)
         if (!('updatedAt' in data)) row.updatedAt = new Date()
@@ -828,7 +838,7 @@ export function createStockFake() {
       updateMany: async ({ where = {}, data }: { where?: Where; data: Record<string, unknown> }) => {
         checkLocationWhere(where)
         checkLocationData(data)
-        const rows = state.locations.filter((l) => matchesLocation(l, where))
+        const rows = state.locations.filter((l) => matchesLocation(l, where, state.locations))
         for (const row of rows) {
           applyLocationUpdate(row, data)
           if (!('updatedAt' in data)) row.updatedAt = new Date()
@@ -842,7 +852,7 @@ export function createStockFake() {
       // also cascade in Postgres; this fake does not hold them.
       delete: async ({ where }: { where: Where }) => {
         checkLocationWhere(where)
-        const index = state.locations.findIndex((l) => matchesLocation(l, where))
+        const index = state.locations.findIndex((l) => matchesLocation(l, where, state.locations))
         if (index === -1) throw new LocationNotFoundError(where)
         const target = state.locations[index]
         if (!target) throw new LocationNotFoundError(where)
@@ -861,7 +871,7 @@ export function createStockFake() {
       // error: the count is 0, as in Prisma.
       deleteMany: async ({ where = {} }: { where?: Where } = {}) => {
         checkLocationWhere(where)
-        const gone = state.locations.filter((l) => matchesLocation(l, where)).map((l) => l.id)
+        const gone = state.locations.filter((l) => matchesLocation(l, where, state.locations)).map((l) => l.id)
         // NO ACTION: checked once, on what is left after the whole statement.
         checkLocationForeignKeys(state.locations.filter((l) => !gone.includes(l.id)))
         state.locations = state.locations.filter((l) => !gone.includes(l.id))
@@ -884,7 +894,7 @@ export function createStockFake() {
         create: Record<string, unknown>
       }) => {
         checkLocationWhere(where)
-        const row = state.locations.find((l) => matchesLocation(l, where))
+        const row = state.locations.find((l) => matchesLocation(l, where, state.locations))
         return copy(row ? applyLocationUpdate(row, update) : insertLocation(create))
       },
     },
