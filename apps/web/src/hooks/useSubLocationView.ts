@@ -95,7 +95,8 @@ export function useSubLocationView(): SubLocationView {
   const { tree } = useLocations()
 
   const places = useMemo(() => {
-    const node = findNode(tree, activeLocationId)
+    // `?? []`: a test mock of `useLocations` may leave the tree out
+    const node = findNode(tree ?? [], activeLocationId)
     const out: Array<{ id: string; path: string[] }> = []
     if (node) placesOf(node, [], out)
     return { out, name: node?.row.name ?? '' }
