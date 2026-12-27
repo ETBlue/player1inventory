@@ -246,6 +246,24 @@ the panel.
   `routes/settings/household/deleteNotes.test.tsx`; E2E `e2e/tests/notes.spec.ts` (local and
   cloud).
 
+### The total view (sub-locations plan PR W2)
+
+What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations in the list*.
+
+- The four Pantry list and detail views put `<ActiveSubLocationViewMenu />` in row 1, before the notes
+  button. It renders nothing on a location with no sub-locations.
+- **The source is `useStockedItems()`.** On the total view it gives `mergeTreeStock` lines
+  (`lib/treeStock.ts`), so every page built on it (the list, the three group lists and the three detail
+  views, the filters, the search, Select mode) counts an item stocked ANYWHERE in the tree. Nothing in
+  the pipeline below changed. `useItems()` (the search tail's catalog) stays the own view.
+- **Quick edit:** each view gets `item`, `places` and `onSelectPlace` from `useQuickUpdatePlace(line)`
+  and passes `item` to `useQuickUpdateSave`. The save writes `item.locationId`, the picked place only.
+- **Notes** stay the active location's own (`useLocationNotesPlace`): a sub-location's notes are not
+  shown on the total view (N7). Pinned in `components/pantry/totalView.test.tsx`.
+- **Not on the total view yet** (PR W2b): Shopping and Cooking. **Known gap:** Select mode's "At
+  {location}" fields write the ACTIVE location's own rows, also for a line whose stock is in a
+  sub-location.
+
 ### Item List Filter Pipeline
 
 All item list pages (pantry, shopping, tag/vendor/recipe items tabs) use a two-branch filter pipeline. Search and filters are mutually exclusive — they never combine:

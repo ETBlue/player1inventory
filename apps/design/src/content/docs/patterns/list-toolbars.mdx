@@ -65,8 +65,8 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 
 | Page | Row 1 | Row 2 |
 |---|---|---|
-| Pantry list (`/`) | location switcher, view toggle, Add | sort … search, Select |
-| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), settings link | sort … search, Select |
+| Pantry list (`/`) | location switcher, view toggle, Sub-locations (only on a location with sub-locations), Notes, Add | sort … search, Select |
+| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), Sub-locations (only on a location with sub-locations), Notes, settings link | sort … search, Select |
 | shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, settings link (not on the "No vendor" cart) | sort … search |
 | Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort … search |
 | Cooking | location switcher, serving count, Cancel, Done, settings link (to the recipe list) | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
@@ -144,6 +144,32 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
 ```
 
 ---
+
+## Sub-locations in the list
+
+A location can hold sub-locations (a go bag in House, a power pouch in the go bag). On a location that has at least one, the Pantry header shows a **Sub-locations** button (a `FolderTree` icon) in row 1, before Notes. A person with no sub-locations never sees it.
+
+Its menu has one choice and one switch:
+
+| Control | What it does |
+|---|---|
+| **Include sub-locations** (default) | the list shows the items of the location AND of every place below it |
+| **{name} only** | the list shows the location's own items, as before. The label names the location ([Copy Guidelines](/voice-tone/copy-guidelines/)) |
+| **Show warnings from sub-locations** (default on) | with Include sub-locations: a sub-location's low stock and expiry colour the line. Off: only the location's own stock colours it. Turned off with "{name} only" |
+
+The choice is per person and per location: on the server in cloud mode, on the device in local mode. The same choice will apply to Shopping and Cooking when they show sub-locations.
+
+**What a line shows with Include sub-locations:**
+
+| The item is in | The line |
+|---|---|
+| the location only | as before |
+| one or more sub-locations | one line with the total of every place, and a muted line "In House, Go bag" that names the places (the path below the location, "Go bag › Power", where a name may repeat). Location names are never capitalized |
+| several places | the colour is the WORST place: one low place makes the line low, even when the total looks fine |
+
+**Quick edit on a line in several places** lists the places first, under **Places**: the location's own stock, then each sub-location, each with its own amount and bar. The person taps a place, and the fields below change that place only. The heading "At {location}" names it. A line in one place edits that place, as before.
+
+**Notes** on the total view are the location's own notes only. A sub-location's notes show when the person opens that sub-location.
 
 ## Toolbars never scroll away
 
