@@ -24,7 +24,7 @@ import { prisma } from './prisma.js'
 // | Write | What happens when it would turn Consumable off for a group member |
 // |---|---|
 // | `updateItem`, `applyUnitSwitch`, `bulkUpdateItems`, `applyShelfFilterPicks` | refused, `BAD_USER_INPUT`, reason `NOT_CONSUMABLE`, with `extensions.itemIds` and `extensions.groupIds` (the web names the group); nothing written |
-// | `bulkUpsertItems` (import) | the member row is dropped and counted (`itemGroupMembersDropped`); the item lands as not consumable (the import rule: an import never fails on one row) |
+// | `bulkUpsertItems` (import) | the member row is dropped, and the answer names its group (`Item.removedFromItemGroupId`, so the web can count it); the item lands as not consumable (the import rule: an import never fails on one row) |
 // | `addItemGroupMembers` | a non-consumable item is refused (G1a) |
 //
 // "Attach" means a NEW link. `updateRecipe` and `applyUnitSwitch` replace a

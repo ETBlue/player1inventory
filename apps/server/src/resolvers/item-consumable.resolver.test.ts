@@ -408,4 +408,27 @@ describe('an item in an interchangeable group stays consumable', () => {
     expect(stored(MILK)?.consumable).toBe(false)
     expect(mockPrisma.$groups.state.members).toEqual([])
   })
+
+  it('bulkUpsertItems: the answer names the group a removed member row was in, so the import can report it', async () => {
+    // Owner decision 2026-12-28 (interchangeable groups plan PR G2): the
+    // web counts the member rows an import removed. Milk is in 乳品 and
+    // becomes not consumable; Cups becomes not consumable too, but is in no
+    // group; a consumable Milk row in a second import removes nothing.
+    putMilkInGroup()
+    const ANSWER = `mutation ($items: [ItemInput!]!) { bulkUpsertItems(items: $items) { id removedFromItemGroupId } }`
+
+    const result = await exec(ANSWER, {
+      items: [itemIn(MILK, { consumable: false }), itemIn(CUPS, { consumable: false })],
+    })
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.bulkUpsertItems).toEqual([
+      { id: MILK, removedFromItemGroupId: 'grp_dairy' },
+      { id: CUPS, removedFromItemGroupId: null },
+    ])
+    putMilkInGroup()
+    const again = await exec(ANSWER, { items: [itemIn(MILK, { consumable: true })] })
+    expect(again.data?.bulkUpsertItems).toEqual([{ id: MILK, removedFromItemGroupId: null }])
+    expect(mockPrisma.$groups.state.members).toHaveLength(1)
+  })
 })

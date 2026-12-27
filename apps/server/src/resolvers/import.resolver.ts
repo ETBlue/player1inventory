@@ -2105,6 +2105,20 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
         nameData: { create: itemNamesForImport(item), update: itemNamesForImport(item, stored.get(item.id) ?? { names: {} }) },
         linkData: itemLinksForWrite({ links: item.links }, { forImport: true }),
       }))
+      // The group member rows this import will remove (a row that makes a
+      // member not consumable), read ONCE before the loop, so the answer can
+      // name each removed row's group (`removedFromItemGroupId`, owner
+      // decision 2026-12-28).
+      const notConsumableIds = items.filter((i) => i.consumable === false).map((i) => i.id)
+      const groupOfRemoved = new Map(
+        notConsumableIds.length === 0
+          ? []
+          : (
+              await prisma.itemGroupMember.findMany({
+                where: { itemId: { in: notConsumableIds }, group: { householdId } },
+              })
+            ).map((m) => [m.itemId, m.groupId] as const),
+      )
       return withCatalogEvent(ctx, householdId, async (changed) => {
         const results: Item[] = []
         for (const { item, nameData, linkData } of prepared) {
@@ -2219,7 +2233,10 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
             where: { id, householdId },
             include: { tags: true, vendors: true },
           })
-          results.push(itemToGraphQL(full))
+          results.push({
+            ...itemToGraphQL(full),
+            removedFromItemGroupId: data.consumable === false ? (groupOfRemoved.get(id) ?? null) : null,
+          })
         }
         return results
       })
