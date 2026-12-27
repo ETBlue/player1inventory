@@ -76,8 +76,8 @@ function PlaceChoiceRowView({
 }) {
   const nameId = useId()
   return (
-    <li className="flex items-center gap-2">
-      <span id={nameId} className="min-w-0 flex-1 truncate text-sm capitalize">
+    <li className="space-y-1">
+      <span id={nameId} className="block text-sm capitalize">
         {row.name}
       </span>
       <Select
@@ -85,7 +85,7 @@ function PlaceChoiceRowView({
         onValueChange={(value) => onChange(row.id, value)}
         disabled={disabled}
       >
-        <SelectTrigger aria-labelledby={nameId} className="w-auto max-w-[60%]">
+        <SelectTrigger aria-labelledby={nameId}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
