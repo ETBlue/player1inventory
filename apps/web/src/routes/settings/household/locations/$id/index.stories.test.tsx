@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cloudRoleStorySetup } from '@/test/cloudRoleStory'
 import * as stories from './index.stories'
@@ -38,7 +38,9 @@ describe('Location people page stories smoke tests', () => {
       await within(page).findByRole('button', { name: 'Add person' }),
     ).toBeInTheDocument()
     expect(
-      within(page).getByRole('combobox', { name: 'Location role of oz' }),
+      await within(page).findByRole('combobox', {
+        name: 'Location role of oz',
+      }),
     ).toBeInTheDocument()
   })
 
@@ -54,7 +56,7 @@ describe('Location people page stories smoke tests', () => {
     ).toBeNull()
     // The danger zone (households H6, task J.7): organizers only
     expect(
-      within(page).getByRole('button', { name: 'Remove all items' }),
+      await within(page).findByRole('button', { name: 'Remove all items' }),
     ).toBeInTheDocument()
     // The name field and Save (since 2026-12-07): organizers only
     expect(within(page).getByRole('textbox', { name: 'Name' })).toHaveValue(
@@ -124,10 +126,15 @@ describe('Location people page stories smoke tests', () => {
     expect(
       within(page).queryByRole('button', { name: 'Add person' }),
     ).not.toBeInTheDocument()
-    const parent = within(page).getByRole('combobox', {
+    // The field shows as soon as the tree has loaded, but stays off until
+    // the viewer's own role has loaded too (`canRename` reads
+    // `isOrganizerAt`). The people list ("oz") and the role are two mocked
+    // queries that can answer in either order, so wait for the field to turn
+    // on rather than read it once.
+    const parent = await within(page).findByRole('combobox', {
       name: 'Parent location',
     })
-    expect(parent).toBeEnabled()
+    await waitFor(() => expect(parent).toBeEnabled())
     expect(parent).toHaveTextContent('my Kitchen')
   })
 })
