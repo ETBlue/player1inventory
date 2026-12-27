@@ -1650,9 +1650,13 @@ describe('location page — sub-locations (cloud, sub-locations PR W1b)', () => 
     page: HTMLElement,
     name: RegExp,
   ) {
-    await user.click(
-      await within(page).findByRole('combobox', { name: 'Parent location' }),
-    )
+    // The field shows before the viewer's role has loaded, turned off until
+    // then. Wait for it to turn on: a click on a disabled field opens nothing.
+    const field = await within(page).findByRole('combobox', {
+      name: 'Parent location',
+    })
+    await waitFor(() => expect(field).toBeEnabled())
+    await user.click(field)
     await user.click(await screen.findByRole('option', { name }))
   }
 
