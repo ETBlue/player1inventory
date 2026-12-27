@@ -108,8 +108,9 @@ describe('useScrollRestoration', () => {
       }),
     ).not.toThrow()
     expect(() => unmount()).not.toThrow()
-    // And a default of 0 is saved on unmount (no element to read scrollTop from)
-    expect(sessionStorage.getItem('scroll-pos:/')).toBe('0')
+    // And nothing is saved: a list at the top that never restored or
+    // scrolled has no position of its own (bug #723)
+    expect(sessionStorage.getItem('scroll-pos:/')).toBeNull()
   })
 
   describe('a list that grows after the restore starts', () => {
@@ -198,6 +199,53 @@ describe('useScrollRestoration', () => {
       expect(el.scrollTop).toBe(100)
       expect(frames).toHaveLength(0)
     })
+  })
+
+  // Bug #723: on a slow network the list waits for its data, so it can
+  // unmount before its restore starts (React StrictMode's test unmount in
+  // development, or the person leaving again at once). That unmount saved
+  // 0 over the stored position, and the restore that came later found 0.
+  it('keeps the stored position when the list unmounts before its restore starts', () => {
+    // Given a stored position of 381, and a list still at the top
+    sessionStorage.setItem('scroll-pos:shopping-list', '381')
+    const scrollRef = makeScrollRef(0)
+
+    // When the list mounts and unmounts before restoreScroll is called
+    const first = renderHook(() =>
+      useScrollRestoration('shopping-list', scrollRef),
+    )
+    first.unmount()
+
+    // Then the stored position is still 381
+    expect(sessionStorage.getItem('scroll-pos:shopping-list')).toBe('381')
+
+    // And a later mount restores it
+    const second = renderHook(() =>
+      useScrollRestoration('shopping-list', scrollRef),
+    )
+    act(() => {
+      second.result.current.restoreScroll()
+    })
+    expect(scrollRef.current?.scrollTo).toHaveBeenCalledWith({
+      top: 381,
+      behavior: 'instant',
+    })
+  })
+
+  it('saves the top when the person scrolled back to the top', () => {
+    // Given a stored position of 381, and a mounted list
+    sessionStorage.setItem('scroll-pos:shopping-list', '381')
+    const scrollRef = makeScrollRef(0)
+    const { unmount } = renderHook(() =>
+      useScrollRestoration('shopping-list', scrollRef),
+    )
+
+    // When the person scrolls to the top (a scroll event at 0)
+    scrollRef.current?.dispatchEvent(new Event('scroll'))
+    unmount()
+
+    // Then 0 is saved: the person chose the top
+    expect(sessionStorage.getItem('scroll-pos:shopping-list')).toBe('0')
   })
 
   it('saves the position of the last scroll event, also with no render after it', () => {
