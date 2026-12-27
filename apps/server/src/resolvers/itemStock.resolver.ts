@@ -91,7 +91,7 @@ export function toGraphQL(row: PrismaItemStock): ItemStock {
  * plan PR S2). Two reads: the row's top, then every row of that tree. Call it
  * only after a role check on `locationId`.
  */
-async function subtreeOf(locationId: string): Promise<string[]> {
+export async function subtreeOf(locationId: string): Promise<string[]> {
   const row = await prisma.location.findFirst({
     where: { id: locationId },
     select: { topLocationId: true },

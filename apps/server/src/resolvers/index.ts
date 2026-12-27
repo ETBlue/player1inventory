@@ -25,6 +25,7 @@ import { nutrientImportResolvers } from './nutrientImport.resolver.js'
 import { nameSuggestionResolvers } from './nameSuggestion.resolver.js'
 import { linkSuggestionResolvers } from './linkSuggestion.resolver.js'
 import { vendorCategorySuggestionResolvers } from './vendorCategorySuggestion.resolver.js'
+import { itemGroupResolvers } from './itemGroup.resolver.js'
 import { forgetRolesAroundEach } from '../lib/mutationRoleCache.js'
 
 const resolversObject: Resolvers = {
@@ -53,6 +54,8 @@ const resolversObject: Resolvers = {
     // Link suggestions (vendor links plan PR V1b).
     ...linkSuggestionResolvers.Query,
     ...vendorCategorySuggestionResolvers.Query,
+    // Interchangeable groups (plan PR G1a).
+    ...itemGroupResolvers.Query,
   },
   // Every root mutation field forgets the role caches before and after it
   // runs (lib/mutationRoleCache.ts), so no resolver has to remember to.
@@ -83,6 +86,7 @@ const resolversObject: Resolvers = {
     // Link suggestions (vendor links plan PR V1b).
     ...linkSuggestionResolvers.Mutation,
     ...vendorCategorySuggestionResolvers.Mutation,
+    ...itemGroupResolvers.Mutation,
   }),
   // `names` as a list of pairs (catalog names in two languages). These are
   // type resolvers, not root fields, so `forgetRolesAroundEach` (which wraps

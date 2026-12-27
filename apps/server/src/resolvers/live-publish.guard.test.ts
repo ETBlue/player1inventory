@@ -282,6 +282,21 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   rejectVendorCategories: { kinds: ['CATALOG'] },
   restoreVendorCategorySuggestions: { kinds: ['CATALOG'] },
   deleteVendorCategorySuggestions: { kinds: ['CATALOG'] },
+  // Interchangeable groups plan PR G1a (task G1a.8; design 6.1). Every group
+  // and member write is a catalog write. "Move the targets" and "give back"
+  // also change stock rows, so those two send STOCK at each changed
+  // location too. `setItemGroupStock` writes one location's group row (and,
+  // optionally, member stock rows with a stock count log): STOCK, and LOG
+  // when a log row was written. itemGroup-live-publish.resolver.test.ts
+  // checks each.
+  createItemGroup: { kinds: ['CATALOG'] },
+  updateItemGroup: { kinds: ['CATALOG'] },
+  deleteItemGroup: { kinds: ['CATALOG'] },
+  addItemGroupMembers: { kinds: ['CATALOG', 'STOCK'] },
+  removeItemGroupMember: { kinds: ['CATALOG', 'STOCK'] },
+  updateItemGroupMember: { kinds: ['CATALOG'] },
+  reorderItemGroupMembers: { kinds: ['CATALOG'] },
+  setItemGroupStock: { kinds: ['STOCK', 'LOG'] },
 }
 
 /**

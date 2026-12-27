@@ -1,0 +1,147 @@
+# Interchangeable groups (可互替群組; design
+# docs/features/items/2026-12-26-interchangeable-groups-design.md; plan PR G1a).
+#
+# Items that can replace each other (葉菜: 大白菜, 高麗菜, 菠菜) share one target
+# per location. The group has NO quantity of its own: the web and the server
+# compute the group amount from the members' stock rows (`itemGroupAmountOf`,
+# packages/types/src/itemGroups.ts).
+#
+# Roles (owner answers GQ1 C and GQ3 A):
+# - reading groups and members: household `member`;
+# - every group and member write, "move the targets" and "give back"
+#   included: household `manager`, and it applies at EVERY location, with no
+#   per-location role check (a group is household-wide catalog data);
+# - a group's own target, refill level and "Active at" at ONE location
+#   (`setItemGroupStock`): `participant` at that location, like an item
+#   target; reading group stock rows: `viewer` there.
+#
+# The race guard (design 3.6, a copy of the notes guard): every save of a
+# group, a member row or a group stock row sends `baseUpdatedAt`, the
+# `updatedAt` the screen showed. When the stored row changed, the save is
+# refused with BAD_USER_INPUT, reason ITEM_GROUP_CHANGED, and writes nothing.
+#
+# Other refusals (BAD_USER_INPUT, `extensions.reason`): ITEM_IN_OTHER_GROUP
+# (with `extensions.groupId`), NOT_CONSUMABLE (with `extensions.itemIds`),
+# COUNTS_AS_NOT_POSITIVE, ITEM_GROUP_AMOUNT_NEGATIVE.
+
+type ItemGroup {
+  id: ID!
+  # The mirror of `names` for readers that want one string.
+  name: String!
+  # Every name of the group, one per language, in NAME_LANGUAGES order.
+  names: [LocalizedName!]!
+  # Plain text, at most 1000 code points. Null = no description.
+  description: String
+  # The group unit (a label only; the app never converts it). `unit` is the
+  # mirror of `unitNames`; null when there is no unit.
+  unit: String
+  unitNames: [LocalizedName!]!
+  # The members, in the person's order (`order`, then `itemId`).
+  members: [ItemGroupMember!]!
+  # ISO 8601. Send it back as `baseUpdatedAt` on `updateItemGroup`.
+  updatedAt: String!
+}
+
+type ItemGroupMember {
+  groupId: ID!
+  itemId: ID!
+  # How many group units ONE unit of the item's tracked unit (`targetUnit`)
+  # is worth. Always above 0. 250 g = 1 份 is stored as 0.004.
+  countsAs: Float!
+  order: Int!
+  # ISO 8601. Send it back as `baseUpdatedAt` on the member writes.
+  updatedAt: String!
+}
+
+# The group's own target, refill level and "Active at" at one location.
+type ItemGroupStock {
+  id: ID!
+  groupId: ID!
+  locationId: ID!
+  isActive: Boolean!
+  # In group units. 0 on an active row = no target.
+  targetQuantity: Float!
+  refillThreshold: Float!
+  # ISO 8601. Send it back as `baseUpdatedAt` on `setItemGroupStock`.
+  updatedAt: String!
+}
+
+# What a group delete takes with it (design 3.4), for the web's confirm.
+type ItemGroupDeleteImpact {
+  # The household's locations where the group has a target above 0.
+  locationIds: [ID!]!
+  # The recipes with a line that names the group.
+  recipeIds: [ID!]!
+}
+
+input ItemGroupMemberInput {
+  itemId: ID!
+  countsAs: Float!
+  # "Move here" (design 4.1): the item is in this OTHER group now, and the
+  # person agreed to move it. With `fromBaseUpdatedAt`, the member row's
+  # `updatedAt` the screen showed. Without them, an item in another group is
+  # refused with ITEM_IN_OTHER_GROUP.
+  fromGroupId: ID
+  fromBaseUpdatedAt: String
+}
+
+input ItemGroupMemberOrderInput {
+  itemId: ID!
+  baseUpdatedAt: String!
+}
+
+# One member's stock at the location of `setItemGroupStock`, saved in the
+# same transaction (design 4.3: the quick update dialog saves once).
+input ItemGroupMemberStockInput {
+  itemId: ID!
+  stock: ItemStockInput!
+}
+
+extend type Query {
+  itemGroups: [ItemGroup!]!
+  # The group rows at one location. With `includeSubLocations`, also the rows
+  # of every sub-location below it, each with its own `locationId` (the same
+  # argument as `itemStocks`).
+  itemGroupStocks(locationId: ID!, includeSubLocations: Boolean): [ItemGroupStock!]!
+  itemGroupDeleteImpact(id: ID!): ItemGroupDeleteImpact!
+}
+
+extend type Mutation {
+  createItemGroup(names: [LocalizedNameInput!]!, description: String, unitNames: [LocalizedNameInput!]): ItemGroup!
+  # Only the fields sent change. Absent `description` or `unitNames` keeps
+  # the stored value; `unitNames: []` clears the unit.
+  updateItemGroup(
+    id: ID!
+    baseUpdatedAt: String!
+    names: [LocalizedNameInput!]
+    description: String
+    unitNames: [LocalizedNameInput!]
+  ): ItemGroup!
+  # Members stay as items with their own targets; the group's targets and its
+  # recipe group lines go with it. False when no such group was deleted.
+  deleteItemGroup(id: ID!): Boolean!
+  # An item already in this group is skipped (nothing written for it).
+  # `moveTargets`: at every location, add (member target × counts as) to the
+  # group target and the same for the refill level, and set the member's own
+  # target and refill level to 0.
+  addItemGroupMembers(groupId: ID!, members: [ItemGroupMemberInput!]!, moveTargets: Boolean): ItemGroup!
+  # `giveBackTargets`: at every location where the item's own target is 0 and
+  # the group has a target, the item gets the group target in its own unit
+  # (group target ÷ counts as), and the same for the refill level.
+  removeItemGroupMember(groupId: ID!, itemId: ID!, baseUpdatedAt: String!, giveBackTargets: Boolean): ItemGroup!
+  updateItemGroupMember(groupId: ID!, itemId: ID!, baseUpdatedAt: String!, countsAs: Float!): ItemGroup!
+  # The new order is the order of `members`. Any stale base refuses the
+  # whole reorder.
+  reorderItemGroupMembers(groupId: ID!, members: [ItemGroupMemberOrderInput!]!): ItemGroup!
+  # `baseUpdatedAt: null` means "there was no row here". Absent fields keep
+  # the stored value (a new row opens active, at 0 and 0).
+  setItemGroupStock(
+    groupId: ID!
+    locationId: ID!
+    baseUpdatedAt: String
+    isActive: Boolean
+    targetQuantity: Float
+    refillThreshold: Float
+    memberStocks: [ItemGroupMemberStockInput!]
+  ): ItemGroupStock!
+}
