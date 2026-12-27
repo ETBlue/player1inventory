@@ -33,6 +33,7 @@ import { makeGql } from '../utils/cloud'
 // |---|------|-------------------|
 // | 1 | a move between trees (the Info form's Parent location and Save) | the confirm opens from Save and lists who loses access; Move moves; the person who lost access gets the live LOCATION event, leaves Go bag and sees one toast; axe scans of the open field and the confirm |
 // | 2 | a bag's People | read only, from the top location, with a link to it; a viewer's Parent location field is off |
+// | 3 | the Pantry total view (PR W2) | House shows the total of House and Go bag; OWNER's "House only" is OWNER's own choice: CLEO still sees the default total |
 //
 // ── THE FIXTURE ──────────────────────────────────────────────────────────────
 //
@@ -58,6 +59,11 @@ const SET_LOCATION_ROLE = `mutation ($locationId: ID!, $userId: ID!, $role: Loca
 const LOCATION_ROWS = `query { householdLocations { id parentId topLocationId } }`
 const CREATE_TAG_TYPE = `mutation ($name: String!, $color: String!) {
   createTagType(name: $name, color: $color) { id }
+}`
+
+const CREATE_ITEM = `mutation ($input: CreateItemInput!) { createItem(input: $input) { id } }`
+const UPSERT_STOCK = `mutation ($itemId: ID!, $locationId: ID!, $input: ItemStockInput!) {
+  upsertItemStock(itemId: $itemId, locationId: $locationId, input: $input) { id }
 }`
 
 type Seed = { owner: Gql; house: string; car: string; bag: string }
@@ -211,4 +217,62 @@ test("user sees a bag's people read only, from its top location", async ({
   // A viewer sees the parent field, turned off
   await expect(new LocationsPage(page).parentField()).toBeDisabled()
   await expect(new LocationsPage(page).parentField()).toHaveText('House')
+})
+
+test('user sees the total of House and Go bag, and "House only" is their own choice', async ({
+  browser,
+  request,
+}) => {
+  // Given Water at House (1 of 2) and in Go bag (3 of 2)
+  const seed = await seedHousehold(request)
+  const { createItem } = await seed.owner<{ createItem: Row }>(CREATE_ITEM, {
+    input: { name: 'Water', packageUnit: 'bottle' },
+  })
+  for (const [locationId, packedQuantity] of [
+    [seed.house, 1],
+    [seed.bag, 3],
+  ] as const) {
+    await seed.owner(UPSERT_STOCK, {
+      itemId: createItem.id,
+      locationId,
+      input: { targetQuantity: 2, refillThreshold: 1, packedQuantity },
+    })
+  }
+  const atHouse = [
+    { name: 'active-location-id:cloud', value: seed.house },
+    { name: 'pantryViewPreference', value: 'list' },
+  ]
+
+  // When OWNER opens the Pantry of House
+  const ownerPage = await openAs(browser, OWNER, atHouse)
+  await ownerPage.goto('/')
+  const ownerMain = ownerPage.getByRole('main')
+
+  // Then Water shows the total of House and Go bag
+  await expect(
+    ownerMain.getByRole('link', { name: /^Water 4 \/ 4 bottle/ }),
+  ).toBeVisible()
+
+  // When OWNER picks "House only" (aria-label "Sub-locations",
+  // components/location/SubLocationViewMenu)
+  await ownerMain.getByRole('button', { name: 'Sub-locations' }).click()
+  await ownerPage.getByRole('menuitemradio', { name: 'House only' }).click()
+  await expect(
+    ownerMain.getByRole('link', { name: /^Water 1 \/ 2 bottle/ }),
+  ).toBeVisible()
+
+  // Then the choice is kept for OWNER after a reload
+  await ownerPage.reload()
+  await expect(
+    ownerMain.getByRole('link', { name: /^Water 1 \/ 2 bottle/ }),
+  ).toBeVisible()
+
+  // And CLEO, a viewer of House, still sees the default: the total
+  const cleoPage = await openAs(browser, CLEO, atHouse)
+  await cleoPage.goto('/')
+  await expect(
+    cleoPage
+      .getByRole('main')
+      .getByRole('link', { name: /^Water 4 \/ 4 bottle/ }),
+  ).toBeVisible()
 })
