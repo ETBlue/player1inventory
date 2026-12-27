@@ -1735,50 +1735,73 @@ export const importResolvers: Pick<Resolvers, 'Mutation'> = {
         // Before the first write too: a long text refuses the whole batch.
         descriptionData: descriptionForWrite({ description: recipe.description }),
       }))
+      // A FIXED number of queries, whatever the number of recipes (bug
+      // 2026-12-27, issue #740): one read of the named items, one write of
+      // the recipes, one write of their item lines, one closing read. It made
+      // four queries PER RECIPE before: 25 recipes cost 100 round trips, about
+      // 15 s on the Neon test branch. `import-round-trips.resolver.test.ts`
+      // counts them.
+      //
+      // Skip the caller's OWN existing row — same replacement and same
+      // reason as `bulkCreateItems` above.
+      const toCreate = prepared.filter(({ recipe }) => !ownIds.has(recipe.id))
       return withCatalogEvent(ctx, householdId, async (changed) => {
-        const results: Recipe[] = []
-        for (const { recipe, nameData, descriptionData } of prepared) {
-          const { id, items, lastCookedAt } = recipe
-          // Skip the caller's OWN existing row — same replacement and same
-          // reason as `bulkCreateItems` above.
-          if (ownIds.has(id)) continue
-          await prisma.recipe.create({
-            data: {
-              id,
-              ...nameData,
-              ...descriptionData,
-              householdId,
-              lastCookedAt: lastCookedAt ? new Date(lastCookedAt) : undefined,
-            },
-          })
-          changed()
-          // SCOPED since plan task 8 (by `householdId` since households H3a task 3.7), where there was NO check at
-          // all before: any `itemId` the payload named went straight into
-          // `RecipeItem`, a stranger's included. An ingredient the caller does
-          // not own is SKIPPED and the recipe still lands — skip, not refuse,
-          // for the reason spelled out above `bulkCreateItems`' tag filter.
-          if (items?.length) {
-            const ownItems = await prisma.item.findMany({
-              where: { id: { in: items.map((i) => i.itemId) }, householdId },
-              select: { id: true, consumable: true },
-            })
-            // A non-consumable item is SKIPPED too (lib/consumable.ts): only
-            // consumable items can be in a recipe. Skip, not refuse, by the
-            // same import rule. `!== false`: the column is NOT NULL.
-            const ownItemIds = new Set(ownItems.filter((i) => i.consumable !== false).map((i) => i.id))
-            const validItems = items.filter((i) => ownItemIds.has(i.itemId))
-            if (validItems.length > 0) {
-              await prisma.recipeItem.createMany({
-                data: validItems.map((i) => ({ recipeId: id, itemId: i.itemId, defaultAmount: i.defaultAmount })),
-                skipDuplicates: true,
+        if (toCreate.length === 0) return []
+        // SCOPED since plan task 8 (by `householdId` since households H3a task 3.7), where there was NO check at
+        // all before: any `itemId` the payload named went straight into
+        // `RecipeItem`, a stranger's included. An ingredient the caller does
+        // not own is SKIPPED and the recipe still lands — skip, not refuse,
+        // for the reason spelled out above `bulkCreateItems`' tag filter.
+        // One read for every recipe of the batch.
+        const namedItemIds = [
+          ...new Set(toCreate.flatMap(({ recipe }) => (recipe.items ?? []).map((i) => i.itemId))),
+        ]
+        const ownItems =
+          namedItemIds.length === 0
+            ? []
+            : await prisma.item.findMany({
+                where: { id: { in: namedItemIds }, householdId },
+                select: { id: true, consumable: true },
               })
-            }
-          }
-          // SCOPED — same reason as `bulkCreateItems`' closing read above.
-          const full = await prisma.recipe.findUniqueOrThrow({ where: { id, householdId }, include: { items: true } })
-          results.push(full as unknown as Recipe)
+        // A non-consumable item is SKIPPED too (lib/consumable.ts): only
+        // consumable items can be in a recipe. Skip, not refuse, by the
+        // same import rule. `!== false`: the column is NOT NULL.
+        const ownItemIds = new Set(ownItems.filter((i) => i.consumable !== false).map((i) => i.id))
+
+        // No `skipDuplicates`: a taken id still fails the write, as the
+        // one-row `create` did. Now nothing of the batch is written then.
+        await prisma.recipe.createMany({
+          data: toCreate.map(({ recipe, nameData, descriptionData }) => ({
+            id: recipe.id,
+            ...nameData,
+            ...descriptionData,
+            householdId,
+            lastCookedAt: recipe.lastCookedAt ? new Date(recipe.lastCookedAt) : undefined,
+          })),
+        })
+        changed()
+
+        const lines = toCreate.flatMap(({ recipe }) =>
+          (recipe.items ?? [])
+            .filter((i) => ownItemIds.has(i.itemId))
+            .map((i) => ({ recipeId: recipe.id, itemId: i.itemId, defaultAmount: i.defaultAmount })),
+        )
+        if (lines.length > 0) {
+          await prisma.recipeItem.createMany({ data: lines, skipDuplicates: true })
         }
-        return results
+
+        // SCOPED — same reason as `bulkCreateItems`' closing read above.
+        // Answered in the order of the payload, as the loop did.
+        const ids = toCreate.map(({ recipe }) => recipe.id)
+        const written = await prisma.recipe.findMany({
+          where: { id: { in: ids }, householdId },
+          include: { items: true },
+        })
+        const byId = new Map(written.map((row) => [row.id, row]))
+        return ids.flatMap((id) => {
+          const row = byId.get(id)
+          return row ? [row as unknown as Recipe] : []
+        })
       })
     },
 

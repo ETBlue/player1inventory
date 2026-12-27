@@ -807,15 +807,17 @@ describe('Recipe ownership', () => {
 
   it("bulkCreateRecipes' closing read is scoped to the caller", async () => {
     // A CALL-SHAPE assertion — same reason as the item version above: on the
-    // create path `recipe.create` raises P2002 on the stranger's id before the
-    // closing read is reached, and a row this resolver did create is the
-    // caller's own by construction.
+    // create path `recipe.createMany` raises P2002 on the stranger's id before
+    // the closing read is reached, and a row this resolver did create is the
+    // caller's own by construction. Since issue #740 the closing read is one
+    // `findMany` for the batch, the LAST `recipe.findMany` (the first is the
+    // guard's unscoped one).
     const result = await exec(CREATE_RECIPES, { recipes: [recipeIn(RECIPE_FREE, 'Fine')] })
 
     expect(result.errors).toBeUndefined()
-    expect(mockPrisma.recipe.findUniqueOrThrow).toHaveBeenCalledTimes(1)
-    expect(mockPrisma.recipe.findUniqueOrThrow.mock.calls[0][0].where).toEqual({
-      id: RECIPE_FREE,
+    const reads = mockPrisma.recipe.findMany.mock.calls
+    expect(reads[reads.length - 1][0].where).toEqual({
+      id: { in: [RECIPE_FREE] },
       householdId: HH_MINE,
     })
   })

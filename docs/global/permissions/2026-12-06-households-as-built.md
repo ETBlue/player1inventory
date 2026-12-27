@@ -562,9 +562,16 @@ transactions, so no time limit applies; the page gave up instead.
   checks stay one per distinct location.
 - Test: `import-round-trips.resolver.test.ts` runs 1 row and 20 rows and compares the
   logged queries (`countingClient`, `test/countQueries.ts`).
-- Known gaps: `bulkUpsertItems`, `bulkUpsertItemStocks`, `bulkCreateRecipes` and the other
-  upserts still write one row at a time (restoring a backup, not "Add from template").
-  "Add from template" still sends one `updateVendor` per store that gets template links.
+- Known gaps: `bulkUpsertItems`, `bulkUpsertItemStocks` and the other upserts still write
+  one row at a time (restoring a backup, not "Add from template"). "Add from template"
+  still sends one `updateVendor` per store that gets template links.
+- **`bulkCreateRecipes` (2026-12-27, issue #740).** It made 4 queries per recipe (create,
+  read the items, write the item lines, read back). 25 recipes cost 100 round trips, about
+  15 s on the Neon test branch, so the E2E seed of `back-scroll-position.spec.ts` ran out of
+  its 30 s test budget. Now it makes the same queries for any batch size: the role reads,
+  the guard, one read of the named items, one `createMany` for the recipes, one for the item
+  lines, one closing read. The recipes are one statement: all of them are written or none.
+  Bug doc: `docs/global/bugs/2026-12-27-bug-bulk-recipes-round-trips.md`.
 
 ## Interchangeable groups: roles and the guard (plan PR G1a, 2026-12-27)
 
