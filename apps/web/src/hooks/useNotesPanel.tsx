@@ -109,8 +109,33 @@ export function useNotesPanel(
   // The person's own switch asks first while a draft is unsaved
   // (`NoteDraftGuard`'s `blockLocationSwitch`), so this close comes only
   // after Discard, or after the app moved off a lost location.
-  const [openAt, setOpenAt] = useState<string | null>(null)
-  if (openAt !== null && openAt !== activeLocationId) setOpenAt(null)
+  //
+  // One exception (bug #724): a panel opened while the active location is
+  // still UNKNOWN (cloud, a cold load: the id is the `'local'` sentinel or a
+  // stored id the list has not confirmed yet). When the list arrives and the
+  // provider moves to the real id, that is not a switch by the person, and
+  // nothing could have been typed (no role is known yet, so no editor). The
+  // panel then follows the new id and stays open. With a draft it still
+  // closes, as before.
+  const [openState, setOpenState] = useState<{
+    at: string
+    known: boolean
+  } | null>(null)
+  const locationKnown = activeLocation !== undefined
+  if (openState !== null) {
+    if (openState.at !== activeLocationId) {
+      setOpenState(
+        !openState.known && drafts.keys.length === 0
+          ? { at: activeLocationId, known: locationKnown }
+          : null,
+      )
+    } else if (!openState.known && locationKnown) {
+      setOpenState({ at: activeLocationId, known: true })
+    }
+  }
+  const openAt = openState?.at ?? null
+  const setOpenAt = (at: string | null) =>
+    setOpenState(at === null ? null : { at, known: locationKnown })
   const open = openAt !== null && openAt === activeLocationId
   // `noteSeen` lives in localStorage, which React does not watch: bump this
   // after a write to it, so the dot is read again.
