@@ -48,6 +48,24 @@ On desktop the sidebar switches to `HouseholdSidebar` on `/settings/household` a
 decided by `isFullscreenPage(pathname, { desktop, search })` in `src/lib/layoutRules.ts`. See
 `components/CLAUDE.md` (`Navigation`, `Sidebar`) for the full table.
 
+### The Access tokens page (cloud, 2026-12-28)
+
+`/settings/access-tokens` (`routes/settings/access-tokens.tsx`, a layout with `LayoutInnerPages`
+and a `DetailTabs` row) has two tab routes: `access-tokens/index.tsx` (Active, the default) and
+`access-tokens/revoked.tsx` (Revoked). Each renders `ConnectedAccessTokenList` with its `view`
+(entry in `components-app-shell.md`). The tokens are the person's, not the household's, so the
+page is not under `/settings/household` and is not in `HOUSEHOLD_SETTINGS_PAGES`. It opens from
+the link row in the Account panel (`AccountPanel`, desktop sidebar and phone `/settings`).
+
+- Local mode has no tokens: the layout redirects to `/settings`.
+- Phone: full screen with Back (`isFullscreenPage`: every page below `/settings`). Desktop: the
+  main sidebar. Back level 5 (`lib/backTarget.ts`); both tabs are one page (`isSamePage`).
+- Revoked also holds the expired tokens: neither works any more, and the server's "open" (the
+  limit of 20) counts neither.
+- Tests: `routes/settings/access-tokens.test.tsx` (default tab, the revoked token not in Active,
+  the Revoked tab, the local redirect); stories `access-tokens.stories.tsx` (`ActiveTab`,
+  `RevokedTab`); E2E `account-tokens.spec.ts`.
+
 ### Add from template (catalog templates plan PR T2, 2026-12-12)
 
 Design `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 6.4 and 7;
