@@ -1020,16 +1020,25 @@ function CookingPage() {
           />
         ) : (
           <div className="space-y-px mb-4">
-            {stockedRecipes.map(renderRecipeCard)}
-            {unstockedRecipes.length > 0 && (
-              <ListSectionDivider>
-                {t('common.notStockedHere', {
-                  count: unstockedRecipes.length,
-                  location: locationName,
-                })}
-              </ListSectionDivider>
-            )}
-            {unstockedRecipes.map(renderRecipeCard)}
+            {/* ONE keyed array for both sections (bug #724). A recipe moves
+                from "not stocked" to "stocked" when the items arrive after
+                the recipes (a slow network). In two arrays React unmounts
+                the card and mounts a new one, so its open notes panel
+                closed by itself. In one array the key keeps the card. */}
+            {[
+              ...stockedRecipes.map(renderRecipeCard),
+              ...(unstockedRecipes.length > 0
+                ? [
+                    <ListSectionDivider key="not-stocked-divider">
+                      {t('common.notStockedHere', {
+                        count: unstockedRecipes.length,
+                        location: locationName,
+                      })}
+                    </ListSectionDivider>,
+                  ]
+                : []),
+              ...unstockedRecipes.map(renderRecipeCard),
+            ]}
           </div>
         )}
       </div>
