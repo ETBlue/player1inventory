@@ -17,9 +17,9 @@ import {
 // key, so with `locationId` as the field's only argument this `keyArgs` matches
 // the default and removing it changes no behaviour (the cache test stays green
 // without it). It is kept as an explicit statement of the location dimension —
-// and it is load-bearing the moment `itemStocks` gains a second argument, at
-// which point this list must be extended or the two calls collapse into one
-// entry. The behaviour itself is guarded by `client.test.ts`, not by this line.
+// and it is needed now that `itemStocks` has a second argument,
+// `includeSubLocations` (sub-locations plan PR W2): the list names both, or
+// the two calls collapse into one entry. Guarded by `client.test.ts`.
 //
 // The three inventory-log root fields are keyed the same way (PR 3a). Their
 // `locationId` is one of SEVERAL arguments, so unlike `itemStocks` these lists
@@ -86,7 +86,11 @@ export function createCache() {
     typePolicies: {
       Query: {
         fields: {
-          itemStocks: { keyArgs: ['locationId'] },
+          // Both arguments (sub-locations plan PR W2): the total view's
+          // list (`includeSubLocations: true`) holds the rows of the places
+          // below the location too, so it must not share an entry with
+          // the location's own list.
+          itemStocks: { keyArgs: ['locationId', 'includeSubLocations'] },
           itemLogs: { keyArgs: ['itemId', 'locationId'] },
           inventoryLogCountByItem: { keyArgs: ['itemId', 'locationId'] },
           lastPurchaseDates: { keyArgs: ['itemIds', 'locationId'] },

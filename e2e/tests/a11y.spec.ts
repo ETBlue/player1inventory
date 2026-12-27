@@ -3294,3 +3294,91 @@ test.describe('links field a11y', () => {
     })
   }
 })
+
+// The Pantry total view (sub-locations plan PR W2): a location with a
+// sub-location, an item in both, and the quick edit dialog with its places.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can view the pantry total view of a location with sub-locations without accessibility violations (${theme})`, async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(baseURL === CLOUD_WEB_URL, 'local seed')
+    if (theme === 'dark') {
+      await page.addInitScript(() =>
+        localStorage.setItem('theme-preference', 'dark'),
+      )
+    }
+    // Given House › Go bag, and Water in both
+    await page.goto('/')
+    const now = new Date()
+    await seedRows(page, 'locations', [
+      {
+        id: 'house',
+        name: 'House',
+        order: 1,
+        isDefault: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: 'bag',
+        name: 'Go bag',
+        order: 2,
+        isDefault: false,
+        parentId: 'house',
+        createdAt: now,
+        updatedAt: now,
+      },
+    ])
+    await seedRows(page, 'items', [
+      {
+        id: 'water',
+        name: 'Water',
+        tagIds: [],
+        vendorIds: [],
+        targetUnit: 'package',
+        packageUnit: 'bottle',
+        consumeAmount: 1,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ])
+    await seedRows(
+      page,
+      'itemStocks',
+      ['house', 'bag'].map((locationId, index) => ({
+        id: `water@${locationId}`,
+        itemId: 'water',
+        locationId,
+        isActive: true,
+        packedQuantity: index,
+        unpackedQuantity: 0,
+        targetQuantity: 2,
+        refillThreshold: 1,
+        createdAt: now,
+        updatedAt: now,
+      })),
+    )
+    await page.evaluate(() => {
+      localStorage.setItem('active-location-id:local', 'house')
+      localStorage.setItem('pantryViewPreference', 'list')
+    })
+    await page.goto('/')
+    const main = page.getByRole('main')
+    await expect(main.getByText('In House, Go bag')).toBeVisible()
+    await expect(
+      main.getByRole('button', { name: 'Sub-locations' }),
+    ).toBeVisible()
+
+    // When axe scans the page, then the open quick edit dialog
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+    await main.getByRole('button', { name: 'Update quantity of Water' }).click()
+    await expect(
+      page.getByRole('dialog').getByRole('button', { name: /^Go bag/ }),
+    ).toBeVisible()
+
+    // Then there are no violations
+    await checkDialogA11y(page, '[role="dialog"]')
+  })
+}

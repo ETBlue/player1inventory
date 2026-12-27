@@ -131,6 +131,44 @@ describe('createCache — itemStocks is cached per location', () => {
     ])
   })
 
+  it('user sees the own view and the total view of one location apart', () => {
+    // Given the total view (sub-locations plan PR W2) of location A, which
+    // also holds the rows of a bag inside A
+    const TREE = gql`
+      query PantryData($locationId: ID!, $includeSubLocations: Boolean) {
+        itemStocks(
+          locationId: $locationId
+          includeSubLocations: $includeSubLocations
+        ) {
+          id
+          itemId
+          locationId
+          packedQuantity
+        }
+      }
+    `
+    const bagRow = { ...stockAtB[0], id: 'stock-bag', locationId: 'loc-bag' }
+    const cache = createCache()
+    cache.writeQuery({
+      query: TREE,
+      variables: { locationId: LOCATION_A, includeSubLocations: true },
+      data: { itemStocks: [...stockAtA, bagRow] },
+    })
+
+    // When the own view of A is written
+    writeStocks(cache, LOCATION_A, stockAtA)
+
+    // Then the total view keeps the bag row, and the own view has none
+    const total = cache.readQuery<ItemStocksResult>({
+      query: TREE,
+      variables: { locationId: LOCATION_A, includeSubLocations: true },
+    })?.itemStocks
+    expect(total?.map((s) => s.id)).toContain('stock-bag')
+    expect(readStocks(cache, LOCATION_A)?.map((s) => s.id)).not.toContain(
+      'stock-bag',
+    )
+  })
+
   it('user never sees the previous location rendered as the active one', () => {
     // Given both locations written to the cache, B last
     const cache = createCache()

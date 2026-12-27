@@ -7,6 +7,7 @@ import {
   ItemSettingsChangeLines,
   ItemSettingsChangeTables,
 } from '@/components/item/ItemSettingsChangeSummary'
+import { ItemStockSummary } from '@/components/item/ItemStockSummary'
 import { MeasurementFields } from '@/components/item/MeasurementFields'
 import { QuantityStepper } from '@/components/item/QuantityStepper'
 import {
@@ -79,6 +80,7 @@ import {
   toNonConsumableQuantities,
 } from '@/lib/quantityUtils'
 import { pressOnEnter } from '@/lib/submitShortcut'
+import type { StockPlace } from '@/lib/treeStock'
 import { cn } from '@/lib/utils'
 import type { ExpirationMode, LocalizedNames, PantryItem } from '@/types'
 import { isConsumable, isStockActive } from '@/types'
@@ -108,6 +110,13 @@ interface QuickUpdateDialogProps {
   // builder (`useQuickUpdateSave`). Required, so `tsc` finds a caller, a
   // story or a test that forgets it.
   settingsAccess: QuickUpdateSettingsAccess
+  // The total view (sub-locations plan PR W2, owner answer N6): every place
+  // in the tree that holds the item, the active location first. With two or
+  // more, the dialog lists them, each with its own amount, and `item` is the
+  // picked place's own row: the fields below change that place only. A pick
+  // calls `onSelectPlace`, and the caller passes that place's row as `item`.
+  places?: StockPlace[] | undefined
+  onSelectPlace?: ((locationId: string) => void) | undefined
 }
 
 // What the confirm shows and hands over (plan task Q.7). Taken when Update
@@ -139,6 +148,8 @@ export function QuickUpdateDialog({
   onClose,
   onSubmit,
   settingsAccess,
+  places,
+  onSelectPlace,
 }: QuickUpdateDialogProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -243,9 +254,14 @@ export function QuickUpdateDialog({
   // must keep the values (plan, *What the developer gets*, costs). On mount
   // the `useState` starts above already hold the item's values. State is set
   // during render, not in an effect, so no frame shows the old values.
+  //
+  // A pick of another place (total view) seeds the values of that place's
+  // row: a draft typed for one place is never saved at another.
   const [wasOpen, setWasOpen] = useState(isOpen)
-  if (isOpen !== wasOpen) {
+  const [seededPlace, setSeededPlace] = useState(item.locationId)
+  if (isOpen !== wasOpen || (isOpen && item.locationId !== seededPlace)) {
     setWasOpen(isOpen)
+    setSeededPlace(item.locationId)
     if (isOpen) {
       setLocalPacked(item.packedQuantity)
       setLocalUnpacked(item.unpackedQuantity)
@@ -837,7 +853,48 @@ export function QuickUpdateDialog({
               `sectionHeadingClassName`), with no chevron because it does not
               fold. The first heading of the dialog, so no line above it. An
               `h3`, like the triggers (Radix's accordion header). */}
-            <SectionHeading lineAbove={false} className="pb-2">
+            {places && places.length > 1 && (
+              <>
+                <SectionHeading lineAbove={false} className="pb-2">
+                  {t('pantry.subLocations.places')}
+                </SectionHeading>
+                <div className="flex flex-col gap-1 pb-3">
+                  {places.map((place) => {
+                    const picked = place.locationId === item.locationId
+                    return (
+                      <button
+                        key={place.locationId}
+                        type="button"
+                        aria-pressed={picked}
+                        disabled={locked}
+                        onClick={() =>
+                          !picked && onSelectPlace?.(place.locationId)
+                        }
+                        className={cn(
+                          'block w-full rounded-md border px-3 py-2 text-left',
+                          picked
+                            ? 'border-importance-primary-background bg-background-surface'
+                            : 'border-accessory-default',
+                        )}
+                      >
+                        <ItemStockSummary
+                          item={place.item}
+                          nameAs="span"
+                          // A location path: never `capitalize`
+                          name={
+                            <span className="normal-case">{place.label}</span>
+                          }
+                        />
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+            <SectionHeading
+              lineAbove={!!places && places.length > 1}
+              className="pb-2"
+            >
               {t('common.headingAtLocation', {
                 location: settingsAccess.locationName,
               })}

@@ -43,7 +43,8 @@ section).
 | R1 server | S2 views, targets and warnings: `includeSubLocations` reads, checkout and cooking target locations, view preferences, the warning switches, `locationWarnings` | `feature/sub-locations-s2-views-server` | after S1 MERGED | S1 | ~800 | ✅ PR open |
 | R2 web | W1a the tree: Dexie version, local tree operations, documents, the tree in the switchers and Settings › Locations, paths | `feature/sub-locations-w1a-tree-web` | after T4 MERGED and R1 ACTIVE on Railway | S1, S2 deployed; T4 merged | ~900 | 🔲 |
 | R2 web | W1b moves: Move to…, promotion and demotion, delete with sub-locations, Add a location inside, the depth setting, a bag's People | `feature/sub-locations-w1b-moves-web` | after W1a merged | W1a | ~1100 | ✅ PR open |
-| R3 web | W2 the total view: the Q44 / Q56 choices, Pantry, Shopping, Cooking, checkout, the `QuickUpdateDialog` rows (N6) | `feature/sub-locations-w2-total-view-web` | after W1b merged | W1b | ~1100 | 🔲 |
+| R3 web | W2 the total view, Pantry: the Q44 / Q56 choices, Pantry lines, the `QuickUpdateDialog` rows (N6), notes | `feature/sub-locations-w2-total-view-web` | after W1b merged | W1b | ~1100 | ✅ PR open |
+| R3 web | W2b the total view, Shopping and Cooking: the needs of the tree, checkout to a place (Q55), cooking from places (N6), the choice on those two pages | `feature/sub-locations-w2b-shopping-cooking-web` | after W2 merged | W2 | ~600 | 🔲 |
 | R3 web | W3 warnings: the switches, the `!` mark, local `lastCheckedAt`, Mark as checked | `feature/sub-locations-w3-warnings-web` | after W2 merged | W1a (W2 for the Q56 switch) | ~800 | 🔲 |
 | R3 web | W4 the T4 third choice: "Inside {location}" in the pack's "where" step | `feature/sub-locations-w4-pack-inside-web` | after W3 merged | W1b, T4 | ~300 | 🔲 |
 
@@ -646,19 +647,19 @@ Branch `feature/sub-locations-w1b-moves-web`. No server change, no Dexie version
 
 Design 4.3, 4.4, 4.5.
 
-- [ ] **W2.1 The choice.** The settings menu of the Pantry, Shopping and Cooking toolbars:
+- [x] **W2.1 The choice.** The settings menu of the Pantry, Shopping and Cooking toolbars:
   "Include sub-locations" / "{name} only" (TW 「包含子據點」/「只看 {name}」), and with the
   first, "Show warnings from sub-locations". Shown only on a location with sub-locations.
   Cloud: `setLocationViewPreference`; local: `localStorage` (P3). Default N5. Test in
   each toolbar's test file; `locales.test.ts` stays green.
   Mutation: show the choice on a location with no sub-locations → red.
-- [ ] **W2.2 Pantry lines.** One line per item with the total of every place in the tree and
+- [x] **W2.2 Pantry lines.** One line per item with the total of every place in the tree and
   the bag names; status = the worst of its places; "stocked" = stocked anywhere in the
   tree for groups, filters and search (the filter pipeline in `routes/CLAUDE.md`).
   Tests with the *Fixtures* tree (parent 1, bag 3, Car 5: the total is 4, never 9).
   Mutations: total only the parent's own stock → red; best status instead of worst → red;
   include Car → red.
-- [ ] **W2.3 `QuickUpdateDialog` (N6).** One row per place: the location's own stock first,
+- [x] **W2.3 `QuickUpdateDialog` (N6).** One row per place: the location's own stock first,
   then each sub-location below it, each with its own amount and its path. A change in a
   row writes that place only. In one place only, the dialog works as today. The +/− on the
   line opens the dialog when the item is in more than one place. Update
@@ -673,10 +674,10 @@ Design 4.3, 4.4, 4.5.
 - [ ] **W2.5 Cooking.** Uses what the tree holds; takes from the parent's own stock first,
   then the place whose date comes first; the person may pick another place (N6). Sends
   the per-line `locationId`. Mutation: take from the bag first → red.
-- [ ] **W2.6 Notes.** The total view's notes panel shows the parent's own notes only (N7).
+- [x] **W2.6 Notes.** The total view's notes panel shows the parent's own notes only (N7).
   Test: a bag note is not shown on the parent's total view. Mutation: show the subtree's
   notes → red.
-- [ ] **W2.7 Design guide and docs.** *Patterns › List Toolbars*: the choice in the settings
+- [x] **W2.7 Design guide and docs.** *Patterns › List Toolbars*: the choice in the settings
   menu. `routes/CLAUDE.md` (the total view in the filter pipeline, one line and a link);
   code reference entries.
 - E2E: `e2e/tests/sub-locations.spec.ts` (local: the choice, a total, a QuickUpdate row
@@ -687,6 +688,35 @@ Design 4.3, 4.4, 4.5.
 - Before and after screenshots at 390 px: Pantry total view, the dialog with three rows,
   the toolbar menu, the checkout question.
 - Gate: focused (`pnpm gate`).
+
+### As built (PR W2)
+
+Branch `feature/sub-locations-w2-total-view-web`. No server change, no Dexie version, no
+`CLIENT_API_LEVEL` change. **Split at a task boundary:** this PR is the Pantry (W2.1, W2.2,
+W2.3, W2.6, W2.7). W2.4 (Shopping and checkout) and W2.5 (Cooking) move to a new PR **W2b**
+(row in *Status*), because the Pantry part alone is about 900 lines of code.
+
+| Plan said | As built |
+|---|---|
+| W2.1 the choice in "the settings menu" of the Pantry, Shopping and Cooking toolbars | the Pantry has no settings menu (the list has no settings button; the detail views' settings button is a link). A new **Sub-locations** icon button (`ActiveSubLocationViewMenu`) in row 1, before Notes, on the four Pantry list and detail views. Shopping and Cooking get it in W2b, when the choice changes something there |
+| W2.1 cloud reads the choice from `Location` | a separate query, `LocationViewPreferences`, run only on a location with sub-locations. Two more fields in `GetLocations` would have to be in every location mutation and in every test mock of it |
+| W2.2 "status = the worst of its places" | yes, and with "Show warnings from sub-locations" off the colour and the expiry come from the location's own row only (design 4.3 table: bag warnings on lines follow the switch) |
+| W2.2 "the bag names" | the line names every place, the location itself too ("In House, Go bag"), with the path below the location where a sub-location is deeper ("Go bag › Power") |
+| W2.3 "one row per place, each with its own amount" | one button per place (its path, amount and bar); the picked place's fields show below. A pick seeds the fields from that place's row, so a draft for one place is never saved at another |
+| W2.3 "the +/− on the line opens the dialog when the item is in more than one place" | the Pantry card has no +/−: its quick edit button already opens the dialog |
+| W2.6 a mutation | no code: the notes panel already reads the active location only. The test pins it; there is no branch to mutate |
+
+Known gaps: Select mode's "At {location}" fields write the active location's own rows, also
+for a line whose stock is in a sub-location.
+
+Fixed in the same PR after the owner's review: the total view first cost two cloud
+`PantryData` requests (`useItems` kept the own view for the search tail), and a quick edit
+save read the pantry twice (the place's own list and the total list). Now `useItems` asks
+with the total view's variables and joins only the location's own rows: one request. A
+save reads only the total list: one read. On the server, `itemStocks` with
+`includeSubLocations` runs four SQL queries one after another (the role check, the
+location's top, the tree's rows, the stock rows); the own view runs two. The middle two
+could become one; no server change was made in W2.
 
 ## PR W3 — warnings, web (release R3)
 

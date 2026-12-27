@@ -8,6 +8,7 @@ import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { NewItemDialog } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
@@ -18,7 +19,11 @@ import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { ViewToggle } from '@/components/shared/ViewToggle'
 import { Button } from '@/components/ui/button'
-import { useQuickUpdateSave, useStockedItems } from '@/hooks'
+import {
+  useQuickUpdatePlace,
+  useQuickUpdateSave,
+  useStockedItems,
+} from '@/hooks'
 import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import {
   useActiveLocationRights,
@@ -75,7 +80,9 @@ export function PantryListView() {
     null,
   )
   const quickUpdateItem = items.find((i) => i.id === quickUpdateItemId) ?? null
-  const quickUpdateSave = useQuickUpdateSave(quickUpdateItem)
+  // The total view: which place the dialog changes (sub-locations PR W2)
+  const quickUpdatePlace = useQuickUpdatePlace(quickUpdateItem)
+  const quickUpdateSave = useQuickUpdateSave(quickUpdatePlace.item)
   const [newItemOpen, setNewItemOpen] = useState(false)
   const [newItemInitialName, setNewItemInitialName] = useState('')
 
@@ -310,6 +317,8 @@ export function PantryListView() {
               }}
             />
             <span className="flex-1" />
+            {/* Only on a location with sub-locations (design 4.3) */}
+            <ActiveSubLocationViewMenu />
             {notes.button}
             {/* Adding stocks an item here: a location write (H5 task F.6) */}
             {canEditHere && (
@@ -494,7 +503,9 @@ export function PantryListView() {
         )}
         {quickUpdateItem && (
           <QuickUpdateDialog
-            item={quickUpdateItem}
+            item={quickUpdatePlace.item ?? quickUpdateItem}
+            places={quickUpdatePlace.places}
+            onSelectPlace={quickUpdatePlace.onSelectPlace}
             isOpen={true}
             onClose={() => setQuickUpdateItemId(null)}
             settingsAccess={quickUpdateSave.settingsAccess}

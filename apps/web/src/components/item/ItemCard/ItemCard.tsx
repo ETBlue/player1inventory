@@ -23,19 +23,18 @@ import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import type { ItemEffectEntry } from '@/hooks/useEffectFilter'
 import { computeExpiryDate, inferExpirationMode } from '@/lib/expiration'
 import { pressOnEnterOrSpace } from '@/lib/pressKeys'
-import {
-  getCurrentQuantity,
-  getPieceCounts,
-  getStockStatus,
-  isInactive,
-} from '@/lib/quantityUtils'
+import { getCurrentQuantity, isInactive } from '@/lib/quantityUtils'
 import { sortTagsByTypeAndName } from '@/lib/tagSortUtils'
+import { cardStockStatus, type TreePantryItem } from '@/lib/treeStock'
 import { cn } from '@/lib/utils'
-import type { PantryItem, Recipe, Tag, TagType, Vendor } from '@/types'
+import type { Recipe, Tag, TagType, Vendor } from '@/types'
 import { isConsumable } from '@/types'
 
 interface ItemCardProps {
-  item: PantryItem
+  // A pantry line on the total view (sub-locations plan PR W2) carries
+  // `places` and `treeStatus`: the card names the places and shows the
+  // worst status of them.
+  item: TreePantryItem
   tags: Tag[]
   tagTypes: TagType[]
   // The active location's last purchase date for this item, or null/undefined
@@ -166,10 +165,9 @@ export function ItemCard({
   const consumable = isConsumable(item)
   // The card's colour follows the same numbers as its bar: whole pieces for a
   // non-consumable item (`getPieceCounts`, shared with `ItemStockSummary`).
-  const pieces = consumable ? undefined : getPieceCounts(item, item)
-  const status = pieces
-    ? getStockStatus(pieces.inStock, pieces.refillThreshold)
-    : getStockStatus(getCurrentQuantity(item), item.refillThreshold)
+  // A total view line shows the worst status of its places (design 4.4):
+  // the sum of the places could hide one low place.
+  const status = item.treeStatus ?? cardStockStatus(item)
 
   const isAmountControllable = [
     'shopping',
@@ -378,6 +376,14 @@ export function ItemCard({
       </CardHeader>
       {/* Outside the name link, so the link's name stays the item's */}
       {showDescription && <DescriptionLine text={item.description} />}
+      {/* The places of a total view line: location names, as stored */}
+      {showStock && item.places && (
+        <DescriptionLine
+          text={t('pantry.subLocations.inPlaces', {
+            places: item.places.map((place) => place.label).join(', '),
+          })}
+        />
+      )}
       <CardContent className={`mt-1 ${showsInactive ? 'opacity-muted' : ''}`}>
         {effect && <ItemEffectBadges entry={effect} />}
         <div className="flex items-center gap-1">

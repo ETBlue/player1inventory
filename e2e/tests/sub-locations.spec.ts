@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { seedRows } from '../helpers/locationSeed'
+import { readRows, seedRows } from '../helpers/locationSeed'
 import { expectSaveDone } from '../helpers/saveDone'
 import { LocationsPage } from '../pages/settings/LocationsPage'
 
@@ -17,6 +17,7 @@ import { LocationsPage } from '../pages/settings/LocationsPage'
 // | 6 | Parent location (PR W1b, owner review of #732) | the field and Save move Go bag, with Power, into Car |
 // | 7 | "My Home" (PR W1b, N11) | its Parent location field is turned off, with the reason |
 // | 8 | delete with sub-locations (PR W1b) | the default moves them up; "Delete them too" removes them |
+// | 9 | the Pantry total view (PR W2) | House shows the total of House and Go bag, never Car; "House only" shows House's own; quick edit writes the picked place only |
 //
 // ── THE FIXTURE ──────────────────────────────────────────────────────────────
 //
@@ -340,4 +341,90 @@ test('user can delete a location and choose what happens to its sub-locations', 
   await expect(locations.main().getByText('Car', { exact: true })).toHaveCount(
     0,
   )
+})
+
+test('user sees the total of a location and its sub-locations in the Pantry, and edits one place', async ({
+  page,
+}) => {
+  // Given Water at House (1 of 2), in Go bag (3 of 2) and in Car (5 of 2),
+  // House is the active location, and the Pantry shows the list
+  await seedTree(page)
+  const item = {
+    id: 'water',
+    name: 'Water',
+    tagIds: [],
+    vendorIds: [],
+    targetUnit: 'package',
+    packageUnit: 'bottle',
+    consumeAmount: 1,
+    createdAt: new Date(now),
+    updatedAt: new Date(now),
+  }
+  const stock = (locationId: string, packedQuantity: number) => ({
+    id: `water@${locationId}`,
+    itemId: 'water',
+    locationId,
+    isActive: true,
+    packedQuantity,
+    unpackedQuantity: 0,
+    targetQuantity: 2,
+    refillThreshold: 1,
+    createdAt: new Date(now),
+    updatedAt: new Date(now),
+  })
+  await seedRows(page, 'items', [item])
+  await seedRows(page, 'itemStocks', [
+    stock('house', 1),
+    stock('bag', 3),
+    stock('car', 5),
+  ])
+  await page.evaluate(() => {
+    localStorage.setItem('active-location-id:local', 'house')
+    localStorage.setItem('pantryViewPreference', 'list')
+  })
+  await page.goto('/')
+  const main = page.getByRole('main')
+
+  // Then Water shows the total of House and Go bag, never Car's 5
+  await expect(
+    main.getByRole('link', { name: /^Water 4 \/ 4 bottle/ }),
+  ).toBeVisible()
+  await expect(main.getByText('In House, Go bag')).toBeVisible()
+
+  // When the user picks "House only" in the Sub-locations menu
+  // (aria-label "Sub-locations", components/location/SubLocationViewMenu)
+  await main.getByRole('button', { name: 'Sub-locations' }).click()
+  await page.getByRole('menuitemradio', { name: 'House only' }).click()
+
+  // Then Water shows House's own stock
+  await expect(
+    main.getByRole('link', { name: /^Water 1 \/ 2 bottle/ }),
+  ).toBeVisible()
+
+  // When the user goes back to "Include sub-locations", opens Water's quick
+  // edit, picks Go bag and adds one
+  await main.getByRole('button', { name: 'Sub-locations' }).click()
+  await page
+    .getByRole('menuitemradio', { name: 'Include sub-locations' })
+    .click()
+  await main.getByRole('button', { name: 'Update quantity of Water' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: /^Go bag/ }).click()
+  await expect(
+    dialog.getByRole('heading', { name: /^At Go bag/ }),
+  ).toBeVisible()
+  await dialog.getByRole('button', { name: 'Increase packed' }).click()
+  await dialog.getByRole('button', { name: 'Update' }).click()
+  await expect(dialog).toBeHidden()
+
+  // Then only Go bag's row changed, and the line shows the new total
+  await expect(
+    main.getByRole('link', { name: /^Water 5 \/ 4 bottle/ }),
+  ).toBeVisible()
+  const rows = await readRows(page, 'itemStocks')
+  const packed = (locationId: string) =>
+    rows.find((r) => r.locationId === locationId)?.packedQuantity
+  expect(packed('bag')).toBe(4)
+  expect(packed('house')).toBe(1)
+  expect(packed('car')).toBe(5)
 })

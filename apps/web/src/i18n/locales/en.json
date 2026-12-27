@@ -359,6 +359,15 @@
       "tooLarge": "This edit is too large to save at once. Pick fewer items.",
       "daysRequired": "Enter the days for these items. Their stored days differ.",
       "loadingStock": "Loading the stock…"
+    },
+    "subLocations": {
+      "menu": "Sub-locations",
+      "include": "Include sub-locations",
+      "only": "{{name}} only",
+      "warnings": "Show warnings from sub-locations",
+      "inPlaces": "In {{places}}",
+      "places": "Places",
+      "placeAmount": "{{place}}: {{amount}}"
     }
   },
   "navigation": {

@@ -4,8 +4,10 @@ import {
   CreateLocationDocument,
   GetHouseholdLocationsDocument,
   GetLocationsDocument,
+  LocationViewPreferencesDocument,
   MoveLocationDocument,
   ReorderLocationsDocument,
+  SetLocationViewPreferenceDocument,
   UpdateLocationDocument,
 } from '@/generated/graphql'
 
@@ -89,6 +91,13 @@ const WRITES: Array<{
       ['GetLocations', GetLocationsDocument],
       ['GetHouseholdLocations', GetHouseholdLocationsDocument],
     ],
+  },
+  {
+    // Sub-locations plan PR W2: the person's own view of a location. Its
+    // result is merged into the rows of `LocationViewPreferences`.
+    mutation: 'SetLocationViewPreference',
+    doc: SetLocationViewPreferenceDocument,
+    into: [['LocationViewPreferences', LocationViewPreferencesDocument]],
   },
 ]
 

@@ -140,6 +140,13 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
 
     // Mounted by `ActiveLocationProvider` in every mode (the bulk edit test
     // that checks the ACTIVE location needs the provider)
+    // `useSubLocationView` (sub-locations PR W2), called by `useStockedItems`
+    useLocationViewPreferencesQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useSetLocationViewPreferenceMutation: () => [vi.fn(), {}],
     useGetLocationsQuery: () => ({
       data: undefined,
       loading: false,

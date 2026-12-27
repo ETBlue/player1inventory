@@ -237,3 +237,36 @@ mutation DeleteAllLocations {
 mutation RemoveAllLocationItems($locationId: ID!) {
   removeAllLocationItems(locationId: $locationId)
 }
+
+# The caller's own view of each location (sub-locations plan PR W2, design
+# 4.3): "Include sub-locations" / "{name} only" and "Show warnings from
+# sub-locations". A query of its own, NOT two more fields of GetLocations:
+# GetLocations is mocked in many tests and its fields must also be in every
+# location mutation. The rows are the same normalized `Location` entities, so
+# `SetLocationViewPreference` below updates them. Read only for a location
+# that has sub-locations (`useSubLocationView`).
+query LocationViewPreferences {
+  locations {
+    id
+    includeSubLocations
+    includeSubLocationWarnings
+  }
+}
+
+# Saves the caller's own view of one location (server PR S2). An argument
+# left out keeps the saved value. Publishes nothing: one person's choice.
+mutation SetLocationViewPreference(
+  $locationId: ID!
+  $includeSubLocations: Boolean
+  $includeSubLocationWarnings: Boolean
+) {
+  setLocationViewPreference(
+    locationId: $locationId
+    includeSubLocations: $includeSubLocations
+    includeSubLocationWarnings: $includeSubLocationWarnings
+  ) {
+    id
+    includeSubLocations
+    includeSubLocationWarnings
+  }
+}

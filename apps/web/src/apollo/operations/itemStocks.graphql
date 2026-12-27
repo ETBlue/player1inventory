@@ -2,7 +2,12 @@
 # rows, joined on the client by `joinItemStock` (`lib/itemStock.ts`) — the same
 # function local mode calls. The `items` selection set is identical to
 # `GetItems` (`items.graphql`) so both operations agree in the normalized cache.
-query PantryData($locationId: ID!) {
+#
+# `includeSubLocations` (sub-locations plan PR W2): true answers the stock
+# rows of the location AND of every place below it, each with its own
+# `locationId` (the total view, `useStockedItems`). Left out: the location's
+# own rows, as before. `cloudCache.ts` keys `itemStocks` by both arguments.
+query PantryData($locationId: ID!, $includeSubLocations: Boolean) {
   items {
     id
     name
@@ -38,7 +43,10 @@ query PantryData($locationId: ID!) {
     createdAt
     updatedAt
   }
-  itemStocks(locationId: $locationId) {
+  itemStocks(
+    locationId: $locationId
+    includeSubLocations: $includeSubLocations
+  ) {
     id
     itemId
     locationId
