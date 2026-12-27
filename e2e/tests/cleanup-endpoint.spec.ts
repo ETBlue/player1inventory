@@ -155,6 +155,9 @@ const CREATE_SHELF = `mutation ($name: String!, $type: String!, $itemIds: [Strin
 const UPSERT_STOCK = `mutation ($itemId: ID!, $locationId: ID!, $input: ItemStockInput!) {
   upsertItemStock(itemId: $itemId, locationId: $locationId, input: $input) { id }
 }`
+const SET_RECIPE_GROUP_LINES = `mutation ($id: ID!, $groupLines: [RecipeGroupLineInput!]) {
+  updateRecipe(id: $id, groupLines: $groupLines) { id groupLines { groupId } }
+}`
 const CREATE_ITEM_GROUP = `mutation { createItemGroup(names: [{ lang: "en", value: "Greens" }]) { id updatedAt } }`
 const ADD_ITEM_GROUP_MEMBERS = `mutation ($groupId: ID!, $members: [ItemGroupMemberInput!]!) {
   addItemGroupMembers(groupId: $groupId, members: $members) { id }
@@ -317,12 +320,15 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
       itemIds: [itemId],
     })
 
-    // ItemGroup, ItemGroupMember and ItemGroupStock (interchangeable groups
-    // plan PR G1a). `RecipeGroupLine` has no writer until PR G1b: see
-    // NOT_SEEDABLE_UNTIL_G1B below.
+    // ItemGroup, ItemGroupMember, ItemGroupStock (interchangeable groups
+    // plan PR G1a) and RecipeGroupLine (PR G1b, `updateRecipe(groupLines)`).
     const { createItemGroup } = await gql<{ createItemGroup: Row }>(
       CREATE_ITEM_GROUP,
     )
+    await gql(SET_RECIPE_GROUP_LINES, {
+      id: createRecipe.id,
+      groupLines: [{ groupId: createItemGroup.id, defaultAmount: 1 }],
+    })
     await gql(ADD_ITEM_GROUP_MEMBERS, {
       groupId: createItemGroup.id,
       members: [{ itemId, countsAs: 1 }],
@@ -594,14 +600,9 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     // Every key, the five reference keys too: since catalog templates plan
     // PR N1c-1 the seed above writes one row of each (until then they were
     // skipped here, in a `NOT_SEEDABLE_UNTIL_N1C` list).
-    //
-    // One key is left out until the API can write its row: `recipeGroupLines`
-    // (interchangeable groups plan PR G1a added the table; PR G1b adds
-    // `createRecipe(groupLines)`). PR G1b seeds one and removes this list.
-    const NOT_SEEDABLE_UNTIL_G1B = ['recipeGroupLines']
-    const zero = CLEANUP_MODEL_KEYS.filter(
-      (key) => !NOT_SEEDABLE_UNTIL_G1B.includes(key) && deleted[key] < 1,
-    )
+    // `recipeGroupLines` too, since interchangeable groups plan PR G1b (until
+    // then it was skipped here, in a `NOT_SEEDABLE_UNTIL_G1B` list).
+    const zero = CLEANUP_MODEL_KEYS.filter((key) => deleted[key] < 1)
     expect(
       zero,
       `models that deleted nothing: ${JSON.stringify(deleted)}`,
@@ -632,6 +633,7 @@ test.describe('the /e2e/cleanup endpoint really deletes', () => {
     expect(deleted.itemGroups).toBeGreaterThanOrEqual(1)
     expect(deleted.itemGroupMembers).toBeGreaterThanOrEqual(1)
     expect(deleted.itemGroupStocks).toBeGreaterThanOrEqual(1)
+    expect(deleted.recipeGroupLines).toBeGreaterThanOrEqual(1)
 
     // ── And nothing of the user's is left ────────────────────────────────────
     const after = await gql<ReadBack>(READ_BACK, { itemId })
