@@ -51,6 +51,8 @@ vi.mock('../lib/prisma.js', async () => {
   const vendor = catalog('Vendor')
   const recipe = catalog('Recipe')
   const shelf = catalog('Shelf')
+  // Interchangeable groups (plan PR G1b): a catalog model in `importCheck`.
+  const itemGroup = catalog('ItemGroup')
   // `userId` on a log is its AUTHOR. The store is built with the default
   // `userId` scope only because `create` needs one; no test filters by it.
   const inventoryLog = createOwnedRowFake<{ id: string; userId: string; locationId: string }>({
@@ -68,11 +70,12 @@ vi.mock('../lib/prisma.js', async () => {
       vendor: vendor.client,
       recipe: recipe.client,
       shelf: shelf.client,
+      itemGroup: itemGroup.client,
       inventoryLog: inventoryLog.client,
       cart: carts.client.cart,
       cartItem: carts.client.cartItem,
       $world: world,
-      $catalog: { item, tag, tagType, vendor, recipe, shelf },
+      $catalog: { item, tag, tagType, vendor, recipe, shelf, itemGroup },
       $log: inventoryLog,
       $carts: carts,
     },
@@ -86,12 +89,12 @@ import type { OwnedRowFake } from '../test/ownedRowFake.js'
 import type { HouseholdRole } from '../lib/authz.js'
 
 type CatalogRow = { id: string; householdId: string; name: string }
-type CatalogKey = 'items' | 'tags' | 'tagTypes' | 'vendors' | 'recipes' | 'shelves'
+type CatalogKey = 'items' | 'tags' | 'tagTypes' | 'vendors' | 'recipes' | 'shelves' | 'itemGroups'
 
 const mock = prisma as unknown as {
   $world: HouseholdWorld
   $catalog: Record<
-    'item' | 'tag' | 'tagType' | 'vendor' | 'recipe' | 'shelf',
+    'item' | 'tag' | 'tagType' | 'vendor' | 'recipe' | 'shelf' | 'itemGroup',
     OwnedRowFake<CatalogRow>
   >
   $log: OwnedRowFake<{ id: string; userId: string; locationId: string }>
@@ -119,6 +122,7 @@ const CATALOG_STORE: Record<CatalogKey, keyof typeof mock.$catalog> = {
   vendors: 'vendor',
   recipes: 'recipe',
   shelves: 'shelf',
+  itemGroups: 'itemGroup',
 }
 
 function seed(callerRoleInA: HouseholdRole = 'owner') {
