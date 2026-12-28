@@ -1,7 +1,8 @@
 # Move stock: design
 
-Status: **draft, waiting for the owner** (written 2026-12-28). Open questions: MQ1 to MQ7
-(section 8).
+Status: **approved** (written 2026-12-28; the owner answered MQ1 to MQ7 on 2026-12-29,
+section 8). No question is open. Brainstorming log:
+[`2026-12-29-brainstorming-move-stock.md`](2026-12-29-brainstorming-move-stock.md).
 
 Owner request (2026-12-28): move an amount of an item's stock from one location to another
 in one action, between every location the person can use, and keep the dates.
@@ -51,8 +52,8 @@ rule only works when every place has the right date.
 
 | Rule | Value |
 |---|---|
-| Role at the source | `participant` or higher (MQ1). Same as a stock edit today |
-| Role at the target | `participant` or higher (MQ1) |
+| Role at the source | `participant` or higher (MQ1: A). Same as a stock edit today |
+| Role at the target | `participant` or higher (MQ1: A) |
 | Sub-locations | the role on a sub-location is the role on its top location, as everywhere |
 | Across top locations | allowed, when the person has the role at both tops |
 | Across households | refused. An item belongs to one household's catalog, so the target must be in the same household (`BAD_USER_INPUT`, reason `OTHER_HOUSEHOLD`) |
@@ -61,7 +62,7 @@ rule only works when every place has the right date.
 
 ### 2.2 What moves
 
-- **Packed and unpacked amounts, each on its own** (MQ6). The dialog shows the same two
+- **Packed and unpacked amounts, each on its own** (MQ6: A). The dialog shows the same two
   fields as the quick edit dialog for that item: packed packages, and the unpacked amount
   in the measurement unit. An item that is not tracked in packages shows one field. A move
   never opens a package.
@@ -89,34 +90,68 @@ last purchase date is the newest `InventoryLog` row at that place with `delta > 
 a log at the target (3.1) that carries the source's purchase date, so the target counts
 from the original purchase, not from the move.
 
-**When the target already holds the item with a different date** (MQ2):
+**When the target already holds the item with a different date, the dialog asks**
+(MQ2: D). Three choices, each with the date it gives:
 
-| Option | Result at the target |
+| Choice | Result at the target |
 |---|---|
-| **A. Keep the earliest (recommended)** | the earlier of the two dates. Safe: nobody eats food past its date because a newer date hid an older one. Matches the W2b "Take from" order (earliest first) |
-| B. Keep the target's | the target's date. The moved stock may be older than it says |
-| C. Take the moved stock's | the source's date. The target's own stock may be older than it says |
-| D. Ask each time | the dialog asks A, B or C. One more choice in every move |
+| **Keep the earliest** (picked at first) | the earlier of the two dates. Nobody eats food past its date because a newer date hid an older one. It matches the W2b "Take from" order (earliest first) |
+| Keep {target}'s date | the target's date. The moved stock may be older than it says |
+| Use the moved stock's date | the source's date. The target's own stock may be older than it says |
 
-The same rule picks the purchase date in "days from purchase" mode: the earliest purchase
-date gives the earliest expiry.
+- "Keep the earliest" is picked at first, because it is the safe one. The person can pick
+  another.
+- In "days from purchase" mode the choice picks the **purchase date**. Each choice shows
+  the expiry it gives, so the person compares expiry dates, not purchase dates.
+- A missing date counts as later than any date. So "Keep the earliest" keeps the one date
+  there is.
+- The dialog does not ask when the two dates are the same, when the item tracks no expiry,
+  or when the target holds 0 (next rule).
 
 **When the target holds 0 of the item**, its old date means nothing: the moved stock's
-date is used, whatever the option.
+date is used, and the dialog does not ask.
 
 **The source keeps its own date.** The stock left behind has the same date as before.
 
 ### 2.4 Target row missing or inactive
 
-| Case | Recommended (MQ3, MQ4) |
-|---|---|
-| The target has no `ItemStock` row for the item | create one: active, target 0 and refill 0 ("no target"). Do **not** copy the target from another place, as "Add to location" does: a go bag does not want the house's target |
-| The target row is inactive ("Active here" off) | turn it on. Stock that is there should show there |
+**The target has never held the item** (no `ItemStock` row; MQ3: C). The dialog asks for
+the target quantity and the refill level at the target, in the item's target unit, as the
+Stock tab does. Both start at 0 ("no target"). The app does **not** copy them from another
+place, as "Add to location" does: a go bag does not want the house's target. The new row is
+active.
+
+**The item is inactive at the target** ("Active here" off; MQ4, the owner's own answer).
+Inactive items can hold stock; that is not a problem. The move works either way. The dialog
+says so and lets the person choose:
+
+- a line: "{item} is not active at {location}.";
+- a checkbox: **Make {item} active at {location}**. It is off at first, so the place
+  keeps the person's earlier choice unless they change it;
+- under it, a hint of what "not active" means (2.6).
+
+**The source** keeps its own "Active here" value. A move from an inactive place is allowed.
 
 ### 2.5 "Checked" warnings
 
-`lastCheckedAt` (the W3 "Not checked" warning) is set at **both** places (MQ7). The person
-handled the stock at both. Checkout and cooking set it the same way.
+`lastCheckedAt` (the W3 "Not checked" warning) is set at **both** places (MQ7: A). The
+person handled the stock at both. Checkout and cooking set it the same way.
+
+### 2.6 What "inactive with stock" means in the rest of the app
+
+Checked in the code on 2026-12-29 (`develop` `0214277ee`, and PR #749 as it is today).
+
+| Place | An inactive row that holds stock |
+|---|---|
+| Pantry, own view | shown in the "N inactive items" section at the bottom, dimmed, with its amount |
+| Pantry, total view (W2) | its amount counts in the line's total. Its date and its status do **not** (`worstStatus` and the due dates in `lib/treeStock.ts` skip inactive places) |
+| Location warnings (the `!` mark, S2 and W3) | the row counts for nothing (`locationWarnings` in `packages/types/src/quantity.ts`). **Stock that expires raises no Expiring warning** while the row is inactive. No Low stock or Not checked warning either |
+| Shopping | never a need (`shoppingNeedOf` returns null). The cart page lists it in its inactive section |
+| Cooking "Take from" (W2b, #749) | a place with stock is offered whether it is active or not (`cookingPlaceChoices`) |
+| Groups | the member's amount still counts in the group amount at that place |
+
+So the hint under the checkbox says the one thing a person can miss: an inactive place
+gives no expiry warning. Nothing here needs a code change for this feature.
 
 ---
 
@@ -185,7 +220,12 @@ input MoveStockInput {
   unpackedQuantity: Float!   # >= 0, at least one of the two > 0
   fromBaseUpdatedAt: String! # the source row the dialog showed
   toBaseUpdatedAt: String    # the target row the dialog showed; null = no row then
+  dateChoice: MoveDateChoice # MQ2; left out = EARLIEST. Ignored when the dialog does not ask
+  newTargetQuantity: Float   # MQ3; used only when the target row is created. Default 0
+  newRefillThreshold: Float  # MQ3; used only when the target row is created. Default 0
+  makeActive: Boolean        # MQ4; true turns "Active here" on at the target. Default false
 }
+enum MoveDateChoice { EARLIEST  TARGET  MOVED }
 type MoveStockResult { from: ItemStock!  to: ItemStock! }
 extend type Mutation { moveStock(input: MoveStockInput!): MoveStockResult! }
 ```
@@ -202,11 +242,14 @@ extend type Mutation { moveStock(input: MoveStockInput!): MoveStockResult! }
 
 1. update the source row: amounts down, `lastCheckedAt` now, **only where**
    `updatedAt = fromBaseUpdatedAt` and the source has enough;
-2. update the target row (only where `updatedAt = toBaseUpdatedAt`), or create it when
-   `toBaseUpdatedAt` is null (the unique `[itemId, locationId]` key catches a race);
+2. update the target row: amounts up, the date from `dateChoice`, `isActive` true when
+   `makeActive`, only where `updatedAt = toBaseUpdatedAt`. Or create it when
+   `toBaseUpdatedAt` is null, with `newTargetQuantity` and `newRefillThreshold` (the
+   unique `[itemId, locationId]` key catches a race);
 3. write the two logs in one `createMany`.
 
-If step 1 or 2 matches no row, the whole move fails with `STOCK_CHANGED`. The dialog then
+The server works out the date from `dateChoice` with the dates it reads, never with a date
+the web sends. If step 1 or 2 matches no row, the whole move fails with `STOCK_CHANGED`. The dialog then
 follows the design guide *Patterns › Editing together*, rule 3: nothing is saved, the
 dialog keeps the person's amounts, shows the new amounts with "Someone changed the stock of
 {item}. Check it and move again.", and the person tries again. **No "last save wins".**
@@ -220,7 +263,7 @@ writes the two rows **in order of `locationId`**, whichever is the source.
 
 ## 5. Web
 
-### 5.1 Where the Move action lives (MQ5)
+### 5.1 Where the Move action lives (MQ5: A)
 
 | Place | Phone and desktop |
 |---|---|
@@ -237,7 +280,9 @@ Both open the same **Move stock** dialog. The button is hidden where the person 
 | From | the source, as its path ("House › Go bag"). Fixed |
 | To | a select of every location where the person is `participant` or higher, as tree paths, without the source. Local mode: every location |
 | Packed / Unpacked | steppers, as in the quick edit dialog, each capped at the source's amount. A **Move all** link fills both |
-| Date line | shows the result of the date rule before the move, for example "Go bag will count from 2027-01-05, the earlier date." Hidden when the item tracks no expiry |
+| Date choice | only when the target holds the item with a different date (2.3): three radio buttons, each with the date it gives, "Keep the earliest" picked at first. Otherwise one line with the date the target gets, for example "Go bag will have 2027-01-05." Hidden when the item tracks no expiry |
+| Target and refill level | only when the target has never held the item (2.4): two number fields, both 0 at first |
+| Active | only when the item is inactive at the target (2.4): the line, the checkbox (off at first) and the hint |
 | Buttons | **Cancel**, **Move** |
 
 ### 5.3 Copy (name the locations, never "here")
@@ -248,7 +293,15 @@ Both open the same **Move stock** dialog. The button is hidden where the person 
 | button | Move… | 移動… |
 | to | Move to | 移到 |
 | all | Move all | 全部移動 |
-| dateEarliest | {{location}} will count from {{date}}, the earlier date. | {{location}}會以較早的 {{date}} 起算。 |
+| dateResult | {{location}} will have {{date}}. | {{location}}的日期會是 {{date}}。 |
+| dateAsk | {{location}} already has {{item}} with another date. Which date should it keep? | {{location}}已經有{{item}}，日期不同。要用哪個日期？ |
+| dateEarliest | Keep the earliest ({{date}}) | 用較早的日期（{{date}}） |
+| dateTarget | Keep {{location}}'s date ({{date}}) | 用{{location}}的日期（{{date}}） |
+| dateMoved | Use the moved stock's date ({{date}}) | 用移過去的日期（{{date}}） |
+| newRow | {{item}} is new at {{location}}. Set its target and refill level. | {{item}}第一次放到{{location}}，請設定目標數量和補貨門檻。 |
+| inactive | {{item}} is not active at {{location}}. | {{item}}在{{location}}暫時沒在用。 |
+| makeActive | Make {{item}} active at {{location}} | 在{{location}}改為使用中 |
+| inactiveHint | While it is not active, {{location}} shows no expiry or low stock warning for it. | 暫時沒在用時，{{location}}不會為它顯示到期或低庫存警告。 |
 | changed | Someone changed the stock of {{item}}. Check it and move again. | 有人改了{{item}}的庫存，請確認後再移動一次。 |
 | logOut | Moved {{amount}} to {{location}} | 移了 {{amount}} 到{{location}} |
 | logIn | Moved {{amount}} from {{location}} | 從{{location}}移來 {{amount}} |
@@ -291,14 +344,17 @@ one, after Railway shows M1 active. If M1 merges before the next release, it can
 
 ---
 
-## 8. Open questions for the owner
+## 8. Owner answers (2026-12-29)
 
-| # | Question | Options | Recommended |
-|---|---|---|---|
-| MQ1 | Which role is needed to move? | A. `participant` at both places. B. `organizer` at the source, `participant` at the target. C. `participant` at the source, `viewer` at the target | **A**: the same as editing stock at each place |
-| MQ2 | The target already has the item with a different date. Which date wins? | A. The earliest. B. The target's. C. The moved stock's. D. Ask each time | **A**: nobody misses an old date, and it fits the W2b "Take from" order |
-| MQ3 | The target has never held the item. What target and refill level does it get? | A. None (0). B. Copy them from the source. C. Ask in the dialog | **A**: a bag wants a different amount than the house |
-| MQ4 | The item is turned off ("Active here" off) at the target. | A. Turn it on. B. Refuse, and ask the person to turn it on first | **A** |
-| MQ5 | Where is the Move button? | A. Quick edit dialog and the item's Stock tab. B. Only the Stock tab. C. A, plus a bulk move in Select mode now | **A**, bulk move later |
-| MQ6 | How does the person enter the amount? | A. Packed and unpacked fields, as in quick edit. B. One total; the app takes packed packages first | **A**: no package is opened by accident |
-| MQ7 | Does a move count as "checked" for the "Not checked" warning? | A. Yes, at both places. B. No. C. Only at the target | **A**: the person handled the stock at both |
+| # | Question | Answer |
+|---|---|---|
+| MQ1 | Which role is needed to move? | **A.** `participant` at both places |
+| MQ2 | The target already has the item with a different date. Which date wins? | **D.** Ask each time in the dialog (2.3). "Keep the earliest" is picked at first |
+| MQ3 | The target has never held the item. What target and refill level does it get? | **C.** Ask in the dialog (2.4). Both start at 0 |
+| MQ4 | The item is inactive at the target. | **The owner's own answer.** Inactive items can hold stock. The dialog says the item is inactive and lets the person choose to make it active or keep it inactive. The move works either way (2.4, 2.6) |
+| MQ5 | Where is the Move button? | **A.** The quick edit dialog and the item's Stock tab. Bulk move later |
+| MQ6 | How does the person enter the amount? | **A.** Packed and unpacked fields, as in quick edit |
+| MQ7 | Does a move count as "checked"? | **A.** Yes, at both places |
+
+The earlier owner rules stay: stock can move between all locations the person can use, not
+only into sub-locations, and the expiry date and the purchase date go with the stock.
