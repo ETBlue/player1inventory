@@ -3,7 +3,7 @@ title: Connect an AI agent (MCP)
 description: Let an AI agent read your carts, stock, nutrients and effects in cloud mode, and suggest missing names and store links, with a personal access token.
 ---
 
-**An AI agent can read your shopping carts, your stock and the nutrients of your items, and tell you what to buy. It can also suggest names that are missing in English or Chinese, and links to the web pages of your stores. It cannot change anything else, and a suggestion changes nothing until a household owner or manager approves it.**
+**An AI agent can read your shopping carts, your stock and the nutrients of your items, and tell you what to buy. It can also suggest names that are missing in English or TW Mandarin, and links to the web pages of your stores. It cannot change anything else, and a suggestion changes nothing until a household owner or manager approves it.**
 
 This page is for people who use the app in **cloud mode**. Local mode has no server, so it has no access tokens.
 
@@ -77,6 +77,41 @@ The new token dialog also shows this command with your server URL and token alre
 > What should I buy at Costco?
 
 Run `claude mcp list` to see the server, and `claude mcp remove p1i` to remove it.
+
+### Claude app (claude.ai, Claude Desktop)
+
+In the Claude app the server is a **custom connector**. Add it once on claude.ai or in
+Claude Desktop. The Claude mobile app can then use it too.
+
+1. Open the connectors page: [claude.ai/customize/connectors](https://claude.ai/customize/connectors).
+2. Press **+ Add**, then **Add custom connector**.
+3. Paste the **Server URL** from the new token dialog. Press **Continue**.
+4. Check the name. For example, "Player 1 Inventory".
+5. Under **Sign-in method**, choose **API key**. Paste your token.
+6. Under **Send as**, choose **Authorization: Bearer**. The app adds the word "Bearer" for
+   you, so paste only the token.
+7. Press **Add**.
+
+Then try it in a chat:
+
+1. Start a new chat.
+2. Press the **+** button at the lower left, then **Connectors**. Turn the new connector on.
+3. Ask, for example:
+
+   > What should I buy at Costco?
+
+4. Claude asks before it uses a tool. Allow the request to let it read your app. Choose
+   **Allow always** only if you trust the tool.
+
+If the connector does not work, make the token again and check that you pasted the whole
+token, starting with `p1i_pat_`. A connector cannot be edited: to change the token, remove
+the connector and add it again.
+
+The menu names above come from Anthropic's help page
+[Getting started with custom connectors using remote MCP](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp)
+(checked 2026-12-28). If the Claude app looks different, follow that page. On the Free plan,
+Claude allows one custom connector. On a Team or Enterprise plan, an organization owner
+adds the connector, and members press **Connect**.
 
 ### Other clients
 
