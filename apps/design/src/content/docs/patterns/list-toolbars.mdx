@@ -17,7 +17,7 @@ A detail page with tabs (an item, or a tag, vendor, recipe or shelf in Settings)
 |---|---|---|
 | Row 1 | page controls: the location switcher (phone only), Back, the title, the view toggle, Add | `Toolbar` default: surface background (`bg-background-surface`), a 2px line under it (`border-b-2 border-accessory-default`) |
 | Note | optional, between row 1 and row 2: the "view only" note a location viewer sees on the cart page and on Cooking | no line of its own; one 1px line under it (`SubrowLine`). See [The note between row 1 and row 2](#the-note-between-row-1-and-row-2) |
-| Row 2 | list controls: sort, sort direction, relations, filters, search, and Select at the end | no background, no border (`ItemListToolbar variant="row2"`) |
+| Row 2 | list controls: sort, sort direction, relations, filters, then Select, and search always last | no background, no border (`ItemListToolbar variant="row2"`) |
 | Select all | Select mode only: the **Select all shown** checkbox | no background, no border (`SelectAllCheckbox`) |
 | Subrows | under row 2: the filter row (with its status row), the search row, and in Select mode the select-all row | each starts with one 1px line above it (`SubrowLine`). See [Subrows](#subrows) |
 | Line | ends the header | one 1px line (`h-px bg-accessory-default`), after row 2, its filter and search rows, and the select-all row |
@@ -65,11 +65,11 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 
 | Page | Row 1 | Row 2 |
 |---|---|---|
-| Pantry list (`/`) | location switcher, view toggle, Notes, Add | sort … search, Sub-locations (only on a location with sub-locations), Select |
-| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), Notes, settings link | sort … search, Sub-locations (only on a location with sub-locations), Select |
-| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, Notes, settings link (not on the "No vendor" cart) | sort … search, Sub-locations (only on a location with sub-locations) |
+| Pantry list (`/`) | location switcher, view toggle, Notes, Add | sort … filters, Sub-locations (only on a location with sub-locations), Select, search |
+| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), Notes, settings link | sort … filters, Sub-locations (only on a location with sub-locations), Select, search |
+| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, Notes, settings link (not on the "No vendor" cart) | sort … filters, Sub-locations (only on a location with sub-locations), search |
 | Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort … search |
-| Cooking | location switcher, serving count, Cancel, Done, Notes, settings link (to the recipe list) | sort, direction, expand all … search, Sub-locations (only on a location with sub-locations) (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
+| Cooking | location switcher, serving count, Cancel, Done, Notes, settings link (to the recipe list) | sort, direction, expand all, Sub-locations (only on a location with sub-locations) … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
 | Settings › Locations (not an item list; since 2026-12-07, owner request) | Back (phone only), title, Add | **Sort by** (`LocationSortSelect` in `<Toolbar variant="row2">`), in `ListHeaderRows` |
 
 ### Sort by in the second row
@@ -91,6 +91,19 @@ Use it for any list with more than one sort order: an item list, or a settings l
 |---|---|
 | Pantry, shelf, vendor and recipe views, cart, Settings item tabs | `ItemListToolbar`: a `DropdownMenu` with the button as trigger, and the sort direction button next to it |
 | Settings › Locations | `LocationSortSelect`: a Radix `Select` whose trigger is the same `Button` (`asChild`). It is a `combobox` named "Sort by", and the choices are options with `aria-selected`, so a screen reader hears which sort is on |
+
+### Search is always the right-most control
+
+**The search button is always the right-most control of a toolbar row.** Every other control of the row comes before it: sort, filters, Sub-locations, Select, Select all. So a person finds search in the same place on every list, and Tab reaches it last in the row. (Owner rule, 2026-12-29.)
+
+| Row | Order |
+|---|---|
+| Pantry list and the shelf, vendor and recipe views | sort, direction, relations, filters, Sub-locations … Select, search |
+| a cart, Settings item tabs | sort, direction, filters, Sub-locations (a cart only) … search |
+| Cooking | sort, direction, expand all, Sub-locations … search |
+| Add from template, the items step | filters … Select all, search |
+
+In code, `ItemListToolbar` puts its `children` (Select) before the search toggle, and `CookingControlBar` ends with it. A new toolbar row with a search button puts it last too.
 
 ### The settings button is always the right-most control
 
@@ -147,7 +160,7 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
 
 ## Sub-locations in the list
 
-A location can hold sub-locations (a go bag in House, a power pouch in the go bag). On a location that has at least one, the header of the Pantry, a cart and Cooking shows a **Sub-locations** button (a `FolderTree` icon) in row 2, the list filter row, right after the search button. It changes what the list shows, like sort and filters, so it sits with them. Row 1 keeps its room for the title and the actions: on a 390 px phone the cart title is not cut shorter. A person with no sub-locations never sees it. The Shopping page (the list of carts) has no button: it follows the choice made in a cart.
+A location can hold sub-locations (a go bag in House, a power pouch in the go bag). On a location that has at least one, the header of the Pantry, a cart and Cooking shows a **Sub-locations** button (a `FolderTree` icon) in row 2, the list filter row, right after the filters button. It changes what the list shows, like sort and filters, so it sits with them. Row 1 keeps its room for the title and the actions: on a 390 px phone the cart title is not cut shorter. A person with no sub-locations never sees it. The Shopping page (the list of carts) has no button: it follows the choice made in a cart.
 
 Its menu has one choice and one switch:
 
