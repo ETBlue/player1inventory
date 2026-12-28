@@ -35,6 +35,7 @@ import {
   forwardRef,
   type KeyboardEventHandler,
   type ReactNode,
+  useLayoutEffect,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useProposalCombobox } from '@/components/shared/NameProposals'
@@ -95,7 +96,15 @@ export interface LocalizedNameFieldProps {
   readOnly?: boolean | undefined
   /** Every input is disabled */
   disabled?: boolean | undefined
-  autoFocus?: boolean | undefined
+  /**
+   * `true`: React's `autoFocus`. `'whenIdle'`: focus the app-language input
+   * on mount only when nothing else has the focus. For a form that mounts
+   * after its data has loaded: on a slow network the person may already be
+   * somewhere else (the title switcher's search box), and a late focus
+   * would take it away and close that list (bug doc
+   * docs/global/bugs/2026-12-28-bug-neon-locations-timeout.md).
+   */
+  autoFocus?: boolean | 'whenIdle' | undefined
   /** Classes for every input, for example `capitalize` for item names */
   inputClassName?: string | undefined
   /** For the app-language input: a create dialog saves on Enter */
@@ -175,6 +184,24 @@ export const LocalizedNameField = forwardRef<
   },
   ref,
 ) {
+  // `'whenIdle'` (see the prop). A layout effect, so it runs after the old
+  // page's elements are gone (their focus has moved to the body) and before
+  // the passive effects: `NameProposals` still sees this as the mount focus
+  // and keeps its list closed. Inside a dialog (Add Tag) the field always
+  // takes the focus, as with `autoFocus`: the person just opened that dialog,
+  // and the dialog keeps a focus that is already inside it. On a page, a
+  // focus anywhere else (the title switcher's list) is left alone.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on mount only
+  useLayoutEffect(() => {
+    if (autoFocus !== 'whenIdle') return
+    const input = document.getElementById(id)
+    if (!input) return
+    const active = document.activeElement
+    const dialog = input.closest('[role="dialog"]')
+    const idle = dialog !== null || !active || active === document.body
+    if (idle) input.focus()
+  }, [])
+
   const { t } = useTranslation()
   const language = useAppLanguage()
   const others = NAME_LANGUAGES.filter((lang) => lang !== language)
@@ -243,7 +270,7 @@ export const LocalizedNameField = forwardRef<
           }}
           readOnly={readOnly}
           disabled={disabled}
-          autoFocus={autoFocus}
+          autoFocus={autoFocus === true}
           onKeyDown={
             onKeyDown &&
             ((e) => {

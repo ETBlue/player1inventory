@@ -219,7 +219,7 @@ export function TagTypeInfoForm({
           foldOpen={fill.foldOpen}
           onFoldOpenChange={fill.onFoldOpenChange}
           description={fill.description}
-          autoFocus={!readOnly}
+          autoFocus={readOnly ? false : 'whenIdle'}
           readOnly={readOnly}
           // The other name wins over this placeholder (D5)
           placeholder={t('settings.tags.tagType.namePlaceholder')}

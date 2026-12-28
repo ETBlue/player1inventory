@@ -45,6 +45,43 @@ const tagTypes: TagType[] = [
 ]
 
 describe('TagInfoForm', () => {
+  it('user gets the focus in the name field when the form opens', () => {
+    render(
+      <TagInfoForm
+        tag={baseTag}
+        tagTypes={tagTypes}
+        parentOptions={[]}
+        onSave={vi.fn()}
+      />,
+    )
+    expect(document.getElementById('tag-name')).toHaveFocus()
+  })
+
+  it('user keeps the focus in the title search when the form mounts late (slow network)', () => {
+    // Given the person opened the title switcher and is in its search box
+    // before the form's data came (bug doc
+    // docs/global/bugs/2026-12-28-bug-neon-locations-timeout.md)
+    const { rerender } = render(<input aria-label="Search tags" />)
+    const search = screen.getByRole('textbox', { name: 'Search tags' })
+    search.focus()
+
+    // When the form mounts
+    rerender(
+      <>
+        <input aria-label="Search tags" />
+        <TagInfoForm
+          tag={baseTag}
+          tagTypes={tagTypes}
+          parentOptions={[]}
+          onSave={vi.fn()}
+        />
+      </>,
+    )
+
+    // Then the search box keeps the focus
+    expect(search).toHaveFocus()
+  })
+
   it('shows required error when name is empty', () => {
     render(
       <TagInfoForm
