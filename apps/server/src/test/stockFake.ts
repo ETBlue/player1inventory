@@ -195,6 +195,10 @@ const STOCK_WHERE: WhereSpec = {
   // stock rows through their location.
   location: { nested: { householdId: 'equals' } },
   itemId_locationId: { nested: { itemId: 'equals', locationId: 'equals' } },
+  // A guarded write (move stock M1): `update` where the unique key AND
+  // `updatedAt` match, so a row changed since the screen read it matches no
+  // row (Prisma 5+ accepts a non-unique filter beside the unique key).
+  updatedAt: 'dateCompare',
 }
 
 function checkLocationWhere(where: Where | undefined): void {
@@ -213,6 +217,15 @@ export class UniqueConstraintError extends Error {
     super(
       `Unique constraint failed on the fields: (\`itemId\`,\`locationId\`) — (${itemId}, ${locationId})`,
     )
+  }
+}
+
+// Prisma's P2025: an `update` whose `where` matched no row. The message is
+// the one this fake threw before it had a `code`.
+export class RecordNotFoundError extends Error {
+  code = 'P2025'
+  constructor() {
+    super('ItemStock not found')
   }
 }
 
@@ -427,6 +440,16 @@ function checkLocationForeignKeys(rows: readonly FakeLocation[]): void {
   }
 }
 
+// `updatedAt`: a `Date` (equal to the ms, as a `timestamp(3)` column), or
+// `{ lt }` / `{ lte }`.
+function stockTimeMatches(value: Date, filter: unknown): boolean {
+  if (filter instanceof Date) return value.getTime() === filter.getTime()
+  const f = filter as { lt?: Date; lte?: Date }
+  if (f.lt) return value.getTime() < f.lt.getTime()
+  if (f.lte) return value.getTime() <= f.lte.getTime()
+  return true
+}
+
 function matchesStock(row: FakeStock, where: Where, locations: FakeLocation[]): boolean {
   if (where.id !== undefined) {
     const ids = typeof where.id === 'string' ? [where.id] : (where.id as { in: string[] }).in
@@ -457,6 +480,7 @@ function matchesStock(row: FakeStock, where: Where, locations: FakeLocation[]): 
   // of such a resolver would pass against a resolver with no scope at all.
   // That is the exact failure root CLAUDE.md records for the cartItem fake in
   // PR 3c.
+  if (where.updatedAt !== undefined && !stockTimeMatches(row.updatedAt, where.updatedAt)) return false
   const location = where.location as { householdId?: string } | undefined
   if (location?.householdId !== undefined) {
     const parent = locations.find((l) => l.id === row.locationId)
@@ -941,7 +965,9 @@ export function createStockFake() {
       update: async ({ where, data }: { where: Where; data: Record<string, unknown> }) => {
         checkStockWhere(where)
         const row = state.itemStocks.find((s) => matchesStock(s, where, state.locations))
-        if (!row) throw new Error('ItemStock not found')
+        // Prisma's P2025, with its `code`: a guarded `update` (move stock
+        // M1) that matched no row tells a lost race this way.
+        if (!row) throw new RecordNotFoundError()
         return copy(applyUpdate(row, data))
       },
       upsert: async ({

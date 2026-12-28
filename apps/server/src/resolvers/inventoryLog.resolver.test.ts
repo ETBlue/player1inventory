@@ -47,6 +47,9 @@ vi.mock('../lib/prisma.js', async () => {
       inventoryLog: {
         findMany: vi.fn(logFake.client.findMany),
         findFirst: vi.fn(logFake.client.findFirst),
+        // `lastPurchaseDates` reads through `lastPurchaseDatesAt` since move
+        // stock M1: one `groupBy` and one `findMany`, sent together.
+        groupBy: vi.fn(logFake.client.groupBy),
         count: vi.fn(logFake.client.count),
         create: vi.fn(logFake.client.create),
       },
@@ -487,6 +490,69 @@ describe('lastPurchaseDates counts every row that added stock', () => {
 
     const rows = result?.data?.lastPurchaseDates as DateRow[]
     expect(rows[0]?.date).toBeNull()
+  })
+})
+
+// ─── lastPurchaseDates reads a move's carried date ───────────────────────────
+//
+// Move stock design 2026-12-28, 3.2 (plan PR M1). A move INTO a place writes a
+// `move` row with `delta > 0` and `logParams.purchasedAt`. That row is newer
+// than the checkout it came from, but it gives the checkout's date, so a
+// "days from purchase" expiry does not restart at the move.
+
+describe('lastPurchaseDates reads the purchase date a move carried', () => {
+  function addLogs(...rows: Parameters<typeof makeInventoryLog>[0][]) {
+    const current = mockPrisma.$logFake.state.logs
+    mockPrisma.$logFake.reset([...current, ...rows.map((r) => makeInventoryLog(r))])
+  }
+  const at = (day: string) => new Date(`2026-04-${day}T00:00:00.000Z`)
+
+  it('user sees the carried purchase date of a move, not the move time', async () => {
+    // Given an old checkout at LOC_DEFAULT on the 2nd, and a NEWER move into
+    // LOC_DEFAULT on the 9th that carries the 1st
+    addLogs(
+      { id: 'log_p8', itemId: 'item_8', userId: USER, locationId: LOC_DEFAULT, delta: 1, quantity: 1, occurredAt: at('02'), logKey: 'purchase' },
+      { id: 'log_m8', itemId: 'item_8', userId: USER, locationId: LOC_DEFAULT, delta: 2, quantity: 3, occurredAt: at('09'), logKey: 'move', logParams: { fromLocationId: LOC_OTHER, fromLocationName: 'Garage', purchasedAt: at('01').toISOString() } },
+    )
+
+    const result = await execOp(LAST_PURCHASE, { itemIds: ['item_8'], locationId: LOC_DEFAULT })
+
+    // Then the date is the carried 1st, not the 9th and not the checkout's 2nd
+    expect(result?.errors).toBeUndefined()
+    expect((result?.data?.lastPurchaseDates as DateRow[])[0]?.date).toBe('2026-04-01T00:00:00.000Z')
+  })
+
+  it('user sees a checkout that came after the move', async () => {
+    addLogs(
+      { id: 'log_m9', itemId: 'item_9', userId: USER, locationId: LOC_DEFAULT, delta: 2, quantity: 2, occurredAt: at('03'), logKey: 'move', logParams: { purchasedAt: at('01').toISOString() } },
+      { id: 'log_p9', itemId: 'item_9', userId: USER, locationId: LOC_DEFAULT, delta: 1, quantity: 3, occurredAt: at('05'), logKey: 'purchase' },
+    )
+
+    const result = await execOp(LAST_PURCHASE, { itemIds: ['item_9'], locationId: LOC_DEFAULT })
+
+    expect((result?.data?.lastPurchaseDates as DateRow[])[0]?.date).toBe('2026-04-05T00:00:00.000Z')
+  })
+
+  it('a move with no carried date is skipped, and an older row with no logKey counts', async () => {
+    addLogs(
+      { id: 'log_n10', itemId: 'item_10', userId: USER, locationId: LOC_DEFAULT, delta: 1, quantity: 1, occurredAt: at('02'), logKey: null },
+      { id: 'log_m10', itemId: 'item_10', userId: USER, locationId: LOC_DEFAULT, delta: 2, quantity: 3, occurredAt: at('09'), logKey: 'move', logParams: { fromLocationId: LOC_OTHER } },
+    )
+
+    const result = await execOp(LAST_PURCHASE, { itemIds: ['item_10'], locationId: LOC_DEFAULT })
+
+    expect((result?.data?.lastPurchaseDates as DateRow[])[0]?.date).toBe('2026-04-02T00:00:00.000Z')
+  })
+
+  it('a move into another location does not count here', async () => {
+    addLogs(
+      { id: 'log_p11', itemId: 'item_11', userId: USER, locationId: LOC_DEFAULT, delta: 1, quantity: 1, occurredAt: at('02'), logKey: 'purchase' },
+      { id: 'log_m11', itemId: 'item_11', userId: USER, locationId: LOC_OTHER, delta: 1, quantity: 1, occurredAt: at('09'), logKey: 'move', logParams: { purchasedAt: at('07').toISOString() } },
+    )
+
+    const result = await execOp(LAST_PURCHASE, { itemIds: ['item_11'], locationId: LOC_DEFAULT })
+
+    expect((result?.data?.lastPurchaseDates as DateRow[])[0]?.date).toBe('2026-04-02T00:00:00.000Z')
   })
 })
 

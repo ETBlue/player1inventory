@@ -22,8 +22,8 @@
 //     inventory log layout). `lastPurchaseDates` skipped stock count rows with
 //     `OR: [{ logKey: null }, { logKey: { not: 'stockCount' } }]` until
 //     2026-11-26, when the owner chose to count them (design
-//     2026-11-26, expiry from last restock). No resolver filters on
-//     `logKey` today; the fake still models it. In SQL,
+//     2026-11-26, expiry from last restock). Since move stock M1,
+//     `lastPurchaseDatesAt` skips move rows the same way. In SQL,
 //     `logKey <> 'x'` and `NOT (logKey = 'x')` are both NULL for a NULL
 //     column, so the row is NOT returned. This fake does the same, so a
 //     resolver that drops the `logKey: null` branch, or uses `NOT` instead of
@@ -38,7 +38,9 @@
 //     payload's original ids.
 //   - `createMany`, row by row through the same insert as `create`.
 //   - `groupBy` of ONE shape: the newest `occurredAt` per (item, location),
-//     for `locationWarnings` (sub-locations plan PR S2). Others throw.
+//     for `lastPurchaseDatesAt` (lib/purchaseDates.ts; `locationWarnings`
+//     since sub-locations plan PR S2, `lastPurchaseDates` since move stock
+//     M1). Others throw.
 //   - `findUnique` and `upsert` by id, which is how the bulk import mutations
 //     decide between skipping, inserting and replacing a row. `upsert` keeps
 //     `create` and `update` separate, so a resolver that wrongly carried

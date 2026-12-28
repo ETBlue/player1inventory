@@ -246,6 +246,55 @@ export async function requireLocationRole(
   return { id: locationId, role: membership.role }
 }
 
+/** `extensions.reason` when a write names locations of two households (move stock design 2.1). */
+export const OTHER_HOUSEHOLD = 'OTHER_HOUSEHOLD'
+
+/**
+ * Refuse unless the caller holds `role` or higher on EVERY location in
+ * `locationIds`, and all of them are in ONE household. Returns that
+ * household's id. For a write that touches two places at once: `moveStock`
+ * (move stock design 2026-12-28, 2.1 and 4).
+ *
+ * | Case | Result |
+ * |---|---|
+ * | the role is missing or too low on any location (or it does not exist) | `FORBIDDEN`, as `requireLocationRole` |
+ * | the locations are in two households | `BAD_USER_INPUT`, reason `OTHER_HOUSEHOLD` |
+ *
+ * A person in two households can hold `participant` in both, so the role
+ * check alone cannot refuse a move into the other household. An item belongs
+ * to one household's catalog, so its stock cannot leave it.
+ *
+ * One `requireLocationRole` per id and one read of the location rows, all
+ * sent together: the caller waits for ONE round trip. A role refusal wins
+ * over the household answer, so a caller with no role learns nothing about
+ * where a location is. The household ids are compared here, inside this
+ * file, never at a call site (root CLAUDE.md, *Authorization*).
+ */
+export async function requireLocationsInOneHousehold(
+  ctx: Context,
+  locationIds: readonly string[],
+  role: LocationRole,
+): Promise<string> {
+  requireAuth(ctx)
+  const ids = [...new Set(locationIds)]
+  const [roles, rows] = await Promise.allSettled([
+    Promise.all(ids.map((id) => requireLocationRole(ctx, id, role))),
+    prisma.location.findMany({ where: { id: { in: ids } }, select: { id: true, householdId: true } }),
+  ])
+  if (roles.status === 'rejected') throw roles.reason
+  if (rows.status === 'rejected') throw rows.reason
+  const households = new Set(rows.value.map((row) => row.householdId))
+  // Every id passed the role check, so every row exists.
+  const [householdId] = [...households]
+  if (rows.value.length !== ids.length || householdId === undefined) throw forbidden()
+  if (households.size > 1) {
+    throw new GraphQLError('These locations are in different households.', {
+      extensions: { code: 'BAD_USER_INPUT', reason: OTHER_HOUSEHOLD },
+    })
+  }
+  return householdId
+}
+
 /**
  * The caller's COUNTED role on one location (decision H18), or `null`.
  *

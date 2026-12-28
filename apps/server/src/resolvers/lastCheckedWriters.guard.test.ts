@@ -37,8 +37,9 @@ import { describe, expect, it } from 'vitest'
 // `recipe-consume.resolver.test.ts`, `applyUnitSwitch.resolver.test.ts`,
 // `lib/itemStockWrite.test.ts` and `import-itemStock.resolver.test.ts`, and
 // since PR 1c `itemStock-markChecked.resolver.test.ts`.
-// It reads only `resolvers/*.resolver.ts`, `lib/stockConversions.ts` and
-// `lib/itemStockWrite.ts`. A stock write in another `lib/` file is not seen.
+// It reads only `resolvers/*.resolver.ts`, `lib/stockConversions.ts`,
+// `lib/itemStockWrite.ts` and `lib/moveStock.ts` (move stock M1). A stock
+// write in another `lib/` file is not seen.
 
 /** Writes that set `lastCheckedAt` (to now, or to the payload's value). */
 const setsTheCheck: Record<string, string> = {
@@ -54,6 +55,12 @@ const setsTheCheck: Record<string, string> = {
   'resolvers/import.resolver.ts › bulkUpsertItemStocks #1': "an import: the payload's value, or null (design 5.5)",
   'resolvers/itemGroup.resolver.ts › setItemGroupStock #1':
     'the group quick update saves member amounts: now, when the member input carries an amount (M2), as upsertItemStock',
+  'lib/moveStock.ts › moveStock #1':
+    'a move, the source row: now (move stock design 2.5, MQ7: checked at both places)',
+  'lib/moveStock.ts › moveStock #2':
+    'a move, a new target row: now (design 2.5)',
+  'lib/moveStock.ts › moveStock #3':
+    'a move, an existing target row: now (design 2.5)',
   'lib/itemStockWrite.ts › writeStock #1':
     "the one upsert: writes the CALLER's value; a new row without one opens at null",
 }
@@ -80,7 +87,7 @@ function sourceFiles(): string[] {
   const resolverFiles = readdirSync(resolve(SRC, 'resolvers'))
     .filter((name) => name.endsWith('.resolver.ts'))
     .map((name) => `resolvers/${name}`)
-  return [...resolverFiles.sort(), 'lib/stockConversions.ts', 'lib/itemStockWrite.ts']
+  return [...resolverFiles.sort(), 'lib/stockConversions.ts', 'lib/itemStockWrite.ts', 'lib/moveStock.ts']
 }
 
 const WRITE = /\bwriteStock\(|\bitemStock\.(?:updateMany|update|createMany|create|upsert)\(/
