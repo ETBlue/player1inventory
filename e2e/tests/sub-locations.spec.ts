@@ -18,8 +18,8 @@ import { LocationsPage } from '../pages/settings/LocationsPage'
 // | 7 | "My Home" (PR W1b, N11) | its Parent location field is turned off, with the reason |
 // | 8 | delete with sub-locations (PR W1b) | the default moves them up; "Delete them too" removes them |
 // | 9 | the Pantry total view (PR W2) | House shows the total of House and Go bag, never Car; "House only" shows House's own; quick edit writes the picked place only |
-// | 10 | Shopping on the total view (PR W2b) | House's cart lists a Go bag item; the checkout asks where Water goes and puts it in Go bag |
-// | 11 | Cooking on the total view (PR W2b) | the cook takes from House first, then Go bag; never Car |
+// | 10 | Shopping on the total view (PR W2b) | House's cart lists a Go bag item; the checkout puts Water in House, never in Go bag |
+// | 11 | Cooking on the total view (PR W2b) | the person leaves House out, so the cook takes from Go bag; never Car |
 //
 // ── THE FIXTURE ──────────────────────────────────────────────────────────────
 //
@@ -475,7 +475,7 @@ function shoppingItem(id: string, name: string) {
   }
 }
 
-test('user can check out a cart on the total view and put an item in a sub-location', async ({
+test('user can check out a cart on the total view, and the new stock goes to the location itself', async ({
   page,
 }) => {
   // Given Water with a target at House and in Go bag, Canned beans only in
@@ -505,29 +505,32 @@ test('user can check out a cart on the total view and put an item in a sub-locat
   // Then Canned beans, stocked only in Go bag, is in the list with its place
   await expect(main.getByText('In Go bag')).toBeVisible()
 
-  // When the user presses Done (aria-label "Done", routes/shopping/$vendorId.tsx),
-  // picks Go bag for Water (PlaceChoiceList) and confirms
+  // When the user presses Done (aria-label "Done", routes/shopping/$vendorId.tsx)
+  // and confirms; the confirm says where the stock goes and asks nothing
   await main.getByRole('button', { name: 'Done' }).click()
   const dialog = page.getByRole('alertdialog')
-  await expect(dialog.getByText('Put the new stock in')).toBeVisible()
-  await dialog.getByRole('combobox', { name: 'Water' }).click()
-  await page.getByRole('option', { name: 'Go bag' }).click()
+  await expect(
+    dialog.getByText(
+      'New stock goes to House. You can move it to a sub-location later.',
+    ),
+  ).toBeVisible()
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Confirm' }).click()
   await expect(page).toHaveURL(/\/shopping(\?|$)/)
 
-  // Then the 2 bottles went to Go bag, and House and Car are unchanged
+  // Then the 2 bottles went to House, and Go bag and Car are unchanged
   await expect
     .poll(async () => {
       const rows = await readRows(page, 'itemStocks')
-      return rows.find((r) => r.id === 'water@bag')?.packedQuantity
+      return rows.find((r) => r.id === 'water@house')?.packedQuantity
     })
-    .toBe(5)
+    .toBe(3)
   const rows = await readRows(page, 'itemStocks')
-  expect(rows.find((r) => r.id === 'water@house')?.packedQuantity).toBe(1)
+  expect(rows.find((r) => r.id === 'water@bag')?.packedQuantity).toBe(3)
   expect(rows.find((r) => r.id === 'water@car')?.packedQuantity).toBe(5)
 })
 
-test('user can cook on the total view, from the location first, then a sub-location', async ({
+test('user can cook on the total view and leave the location itself out', async ({
   page,
 }) => {
   // Given Water at House (1) and in Go bag (3), and Car (5); a recipe that
@@ -556,27 +559,30 @@ test('user can cook on the total view, from the location first, then a sub-locat
   })
 
   // When the user ticks Soup and presses Done (aria-label "Done",
-  // routes/cooking.tsx), keeps the default order and confirms
+  // routes/cooking.tsx), unticks House under Water (PlaceChoiceList) and
+  // confirms
   await page.goto('/cooking')
   const main = page.getByRole('main')
-  await expect(main.getByText(/1 \/ 1 at House/)).toBeVisible()
+  await expect(
+    main.getByText('1 / 1 in House and its sub-locations'),
+  ).toBeVisible()
   await main.getByRole('checkbox', { name: 'Soup' }).click()
   await main.getByRole('button', { name: 'Done' }).click()
   const dialog = page.getByRole('alertdialog')
-  await expect(dialog.getByRole('combobox', { name: 'Water' })).toHaveText(
-    /House first, then the earliest date/,
-  )
+  const water = dialog.getByRole('group', { name: 'Water' })
+  await expect(water.getByRole('checkbox', { name: 'Go bag' })).toBeChecked()
+  await water.getByRole('checkbox', { name: 'House' }).click()
   await dialog.getByRole('button', { name: 'Confirm' }).click()
   await expect(dialog).toBeHidden()
 
-  // Then House gave its 1 and Go bag 1; Car is unchanged
+  // Then Go bag gave all 2; House and Car are unchanged
   await expect
     .poll(async () => {
       const rows = await readRows(page, 'itemStocks')
-      return rows.find((r) => r.id === 'water@house')?.packedQuantity
+      return rows.find((r) => r.id === 'water@bag')?.packedQuantity
     })
-    .toBe(0)
+    .toBe(1)
   const rows = await readRows(page, 'itemStocks')
-  expect(rows.find((r) => r.id === 'water@bag')?.packedQuantity).toBe(2)
+  expect(rows.find((r) => r.id === 'water@house')?.packedQuantity).toBe(1)
   expect(rows.find((r) => r.id === 'water@car')?.packedQuantity).toBe(5)
 })
