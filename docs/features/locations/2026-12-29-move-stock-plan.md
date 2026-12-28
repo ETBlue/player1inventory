@@ -1,6 +1,6 @@
 # Move stock: implementation plan
 
-Status: **M1 built, PR open** (written 2026-12-29). M2 not started.
+Status: **M1 built, PR #754 open** (written 2026-12-29). M2 not started.
 
 - Design (approved 2026-12-29): [`2026-12-28-move-stock-design.md`](2026-12-28-move-stock-design.md)
 - Brainstorming log: [`2026-12-29-brainstorming-move-stock.md`](2026-12-29-brainstorming-move-stock.md)
