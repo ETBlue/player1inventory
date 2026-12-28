@@ -1,6 +1,6 @@
 # Move stock: implementation plan
 
-Status: **M1 in progress** (written 2026-12-29).
+Status: **M1 built, PR open** (written 2026-12-29). M2 not started.
 
 - Design (approved 2026-12-29): [`2026-12-28-move-stock-design.md`](2026-12-28-move-stock-design.md)
 - Brainstorming log: [`2026-12-29-brainstorming-move-stock.md`](2026-12-29-brainstorming-move-stock.md)
@@ -203,4 +203,37 @@ for a new row), the inactive line with its checkbox and hint, **Cancel** / **Mov
 
 ## As-built
 
-(Filled in when M1 and M2 are merged.)
+### M1 (server), 2026-12-29
+
+Built as planned, with these points:
+
+| Topic | As built |
+|---|---|
+| Code | `lib/moveStock.ts` (checks, dates, the transaction), `moveStock` in `resolvers/itemStock.resolver.ts` (publish), `lib/purchaseDates.ts`, `requireLocationsInOneHousehold` and `OTHER_HOUSEHOLD` in `lib/authz.ts`, `packages/types/src/moveStock.ts` |
+| Refusals | `BAD_USER_INPUT` with reason `INVALID_AMOUNT`, `NOTHING_TO_MOVE`, `SAME_LOCATION`, `NOT_ENOUGH_STOCK`, `STOCK_CHANGED`, `OTHER_HOUSEHOLD`. A missing role or another household's item is `FORBIDDEN` |
+| The race guard | `itemStock.update` with the unique key AND `updatedAt` in its `where`. No match is P2025, a target row made by someone else is P2002; both roll back and answer `STOCK_CHANGED`. The source and target times are also checked on the rows read before the transaction, so most lost races never open one |
+| Dates | "date" items: `dueDate` by `movedStockDate`. "days from purchase": the chosen purchase date goes to the target log as `purchasedAt`; `dueDate` is not touched. No expiry: no date changes. A new target row gets the moved `dueDate` (null for the other modes) |
+| `lastCheckedAt` | now, at both places. The three writes are in `setsTheCheck` of `lastCheckedWriters.guard.test.ts`, which now also reads `lib/moveStock.ts` |
+| Round trips | 5 model queries in a row (roles; reads; source or target; the other row; the logs), plus BEGIN and COMMIT, plus the 2 of `publishChange` that every write has. Tested in `itemStock-move.resolver.test.ts` |
+| Live updates | one `publishChange(ctx, ['STOCK', 'LOG'], [from, to])` after the commit; `moveStock` is in `publishes` |
+| Activity log | none (design 3.3) |
+| Migration | none. No `CLIENT_API_LEVEL` bump: only new types and a new mutation |
+| Fakes | `stockFake`: `itemStock.update` takes an `updatedAt` filter and throws `RecordNotFoundError` (code P2025) when nothing matches. `inventoryLogFake` already modelled `groupBy` and the `logKey` filters |
+| E2E | `e2e/tests/move-stock-api.spec.ts`, cloud only, 3 tests |
+
+**What the plan (and the design) got wrong**
+
+- The design named only `lastPurchaseDates` as the server reader of the purchase date.
+  `locationWarningsOf` (`lib/locationWarnings.ts`) had its own `groupBy` with the same
+  rule. Without a change, a "days from purchase" item moved into a bag would have counted
+  its Expiring warning from the move time. Both now read `lastPurchaseDatesAt`.
+- `lastPurchaseDates` made one query per item. It now makes two, sent together, for any
+  number of items.
+- The design's "about 7" round trips did not count `publishChange` (2 more, as for every
+  write).
+
+**For M2**
+
+- `getLastPurchaseDate` (local) must use `newestPurchaseDate` from `@p1i/types`, so the two
+  modes keep one rule.
+- The web reads `STOCK_CHANGED` from `extensions.reason`.
