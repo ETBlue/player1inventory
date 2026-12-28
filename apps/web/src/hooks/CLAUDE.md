@@ -214,7 +214,9 @@ The location list hooks are in `useLocations.ts`. The item hooks are in `useItem
 | `useCloudLocationId`, `useRequiredCloudLocationId` (`useCloudLocationId.ts`) | the location id for a cloud WRITE |
 | `useCloudLocationKnown` | the gate for a cloud READ that takes a `locationId` |
 | `useItems`, `useItem` | every global item (or one), joined with stock at the active location |
-| `useStockedItems` | only items stocked at the active location: the pantry's source |
+| `useStockedItems` | only items stocked at the active location: the pantry's source. On the total view, one line per item of the whole tree (`TreePantryItem`) |
+| `useSubLocationView` | the person's "Include sub-locations" choice for the active location, the tree's place ids and labels |
+| `useQuickUpdatePlace` | which place of a total view line the quick edit dialog changes |
 | `useItemStocks` | one item's stock rows at every location |
 | `useCreateItem` | creates and stocks here. `{ catalogOnly: true }` writes no stock: use it on Settings pages |
 | `useUpdateItem` | splits catalog fields from the five stock fields; the server refuses stock fields in `updateItem` |

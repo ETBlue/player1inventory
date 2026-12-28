@@ -67,6 +67,10 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     name: 1,
     reason: 'location name of a parent choice',
   },
+  'hooks/useSubLocationView.ts': {
+    name: 3,
+    reason: 'location names of the total view places (sub-locations PR W2)',
+  },
   'hooks/useLocationMove.ts': {
     name: 1,
     reason: 'location name of the move target',
@@ -148,12 +152,12 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     name: 1,
     reason: 'the label of the "name" sort',
   },
-  'components/settings/AccessTokensCard/AccessTokensCard.tsx': {
+  'components/settings/AccessTokens/AccessTokenList.tsx': {
     name: 5,
     reason:
       'access token names (one name, set by the person) and household names',
   },
-  'components/settings/AccessTokensCard/NewAccessTokenDialog.tsx': {
+  'components/settings/AccessTokens/NewAccessTokenDialog.tsx': {
     name: 1,
     reason: 'household names',
   },

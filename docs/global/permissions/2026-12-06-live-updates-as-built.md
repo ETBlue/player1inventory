@@ -177,6 +177,23 @@ in `live-publish.guard.test.ts` and `location-tree.resolver.test.ts`.
 - The new query `locationWarnings` is not in `QUERIES_BY_KIND` yet: no web document uses
   it. PR W3 adds it under `STOCK` and `CATALOG` (`LOCATION` refetches every query already).
 
+## Interchangeable groups (plan PR G1a, 2026-12-27)
+
+All after the commit, and nothing when nothing changed. Pinned in
+`live-publish.guard.test.ts` and `itemGroup-live-publish.resolver.test.ts`.
+
+| Mutation | Kinds |
+|---|---|
+| `createItemGroup`, `updateItemGroup`, `deleteItemGroup`, `updateItemGroupMember`, `reorderItemGroupMembers` | `CATALOG` |
+| `addItemGroupMembers` (with `moveTargets`), `removeItemGroupMember` (with `giveBackTargets`) | `CATALOG`, plus `STOCK` at each location whose stock or group stock rows changed |
+| `setItemGroupStock` | `STOCK` at its location, plus `LOG` when `memberStocks` wrote a stock count log |
+
+- An add of members that are all in the group already, an update with no change, and a
+  refused save publish nothing. `deleteItemGroup` of a group of another household answers
+  `false` and publishes nothing.
+- The new queries `itemGroups`, `itemGroupStocks` and `itemGroupDeleteImpact` are not in
+  `QUERIES_BY_KIND` yet: no web document uses them. PR G3 adds them.
+
 ## Live updates: root `CLAUDE.md` text of 2026-12-15
 
 > Copied word for word from the root `CLAUDE.md` on 2026-12-15, when that file was made

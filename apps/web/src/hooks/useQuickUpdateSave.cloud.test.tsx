@@ -7,10 +7,12 @@
 // The item is stocked at TWO locations, with numbers that move at BOTH when
 // Consumable goes off. So the test can tell "the active location is in the
 // unit switch" from "only the other location is".
+import { useApolloClient } from '@apollo/client/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PantryDataDocument } from '@/generated/graphql'
 import {
   changedStockSettings,
   conversionsWithEdits,
@@ -457,5 +459,72 @@ describe('useQuickUpdateSave — cloud mode', () => {
     expect(cloudServer.calls.useApplyUnitSwitchMutation).toHaveLength(1)
     expect(cloudServer.calls.useUpsertItemStockMutation).toBeUndefined()
     expect(cloudServer.calls.useUpdateItemMutation).toBeUndefined()
+  })
+})
+
+// Sub-locations plan PR W2: the total view. Cloud Garage is a sub-location
+// of Cloud Kitchen, so Cloud Kitchen shows the total view. After a save, the
+// tab reads the pantry again ONCE: the total list on screen. Before the fix
+// it read the place's own list too, a request for a list nobody shows.
+describe('useQuickUpdateSave — cloud mode, total view', () => {
+  const query = vi.fn()
+
+  beforeEach(() => {
+    localStorage.setItem('data-mode', 'cloud')
+    localStorage.setItem(activeLocationStorageKey('cloud'), LOC_A)
+    resetCloudServer()
+    seedCloudHousehold([
+      cloudLocation(LOC_A, 'Cloud Kitchen', 0),
+      {
+        ...cloudLocation(LOC_B, 'Cloud Garage', 1),
+        parentId: LOC_A,
+        topLocationId: LOC_A,
+      },
+    ])
+    cloudServer.queries.useGetRecipesQuery = { recipes: [] }
+    cloudServer.queries.useItemStocksForItemQuery = { itemStocksForItem: [] }
+    query.mockReset()
+    query.mockResolvedValue({ data: {} })
+    vi.mocked(useApolloClient).mockReturnValue({
+      cache: { evict: vi.fn(), gc: vi.fn() },
+      query,
+      mutate: vi.fn().mockResolvedValue({ data: {} }),
+      refetchQueries: vi.fn(() =>
+        Object.assign(Promise.resolve([]), { queries: [], results: [] }),
+      ),
+    } as unknown as ReturnType<typeof useApolloClient>)
+  })
+
+  afterEach(() => {
+    vi.mocked(useApolloClient).mockReset()
+    localStorage.removeItem('data-mode')
+    localStorage.removeItem(activeLocationStorageKey('cloud'))
+  })
+
+  it('a save of the garage row reads the pantry once: the total list', async () => {
+    // Given Flour's row in Cloud Garage, picked in the dialog's Places list
+    const garageFlour: PantryItem = {
+      ...FLOUR,
+      stockId: 'stock-flour-b',
+      locationId: LOC_B,
+    }
+    const { result } = renderHook(() => useQuickUpdateSave(garageFlour), {
+      wrapper,
+    })
+
+    // When the user saves only the stock
+    await act(() => result.current.save(STOCK))
+
+    // Then the stock went to Cloud Garage
+    expect(cloudServer.calls.useUpsertItemStockMutation).toEqual([
+      expect.objectContaining({ locationId: LOC_B }),
+    ])
+    // And the pantry was read again once, with the total view's variables
+    const pantryReads = query.mock.calls
+      .map(([options]) => options as { query: unknown; variables: unknown })
+      .filter((options) => options.query === PantryDataDocument)
+    expect(pantryReads.map((options) => options.variables)).toEqual([
+      { locationId: LOC_A, includeSubLocations: true },
+    ])
   })
 })

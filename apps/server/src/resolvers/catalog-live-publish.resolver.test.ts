@@ -148,7 +148,7 @@ vi.mock('../lib/prisma.js', async () => {
   }>({
     model: 'Recipe',
     ...catalog,
-    relations: (row) => ({ items: recipeItem.state.rows.filter((r) => r.recipeId === row.id) }),
+    relations: (row) => ({ items: recipeItem.state.rows.filter((r) => r.recipeId === row.id), groupLines: [] }),
   })
   const tags = createOwnedRowFake<{
     id: string

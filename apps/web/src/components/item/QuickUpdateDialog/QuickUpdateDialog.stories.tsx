@@ -1,5 +1,7 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type React from 'react'
+import { useState } from 'react'
 import { screen, userEvent } from 'storybook/test'
 import {
   type ItemSettingsPlan,
@@ -400,4 +402,58 @@ export const ConfirmViewOnlyLocation: Story = {
     },
   },
   play: turnConsumableOffAndUpdate,
+}
+
+// The total view (sub-locations plan PR W2, owner answer N6): the item is in
+// three places of the tree House › Go bag › Power. Demo data only. The pick
+// lives in the story, so a tap on a place shows its own numbers.
+const PLACE_ROWS = [
+  { locationId: 'house', label: 'House', packed: 1, name: 'House' },
+  { locationId: 'bag', label: 'Go bag', packed: 3, name: 'Go bag' },
+  { locationId: 'power', label: 'Go bag › Power', packed: 0, name: 'Power' },
+]
+const threePlaces = PLACE_ROWS.map((row) => ({
+  locationId: row.locationId,
+  label: row.label,
+  item: {
+    ...mockItem,
+    stockId: `stock-${row.locationId}`,
+    locationId: row.locationId,
+    packedQuantity: row.packed,
+    unpackedQuantity: 0,
+  },
+}))
+
+function ThreePlacesDialog(
+  args: React.ComponentProps<typeof QuickUpdateDialog>,
+) {
+  const [picked, setPicked] = useState('house')
+  const place =
+    threePlaces.find((p) => p.locationId === picked) ?? threePlaces[0]
+  const name = PLACE_ROWS.find((row) => row.locationId === picked)?.name ?? ''
+  return (
+    <QuickUpdateDialog
+      {...args}
+      item={place?.item ?? mockItem}
+      places={threePlaces}
+      onSelectPlace={setPicked}
+      settingsAccess={{ ...args.settingsAccess, locationName: name }}
+    />
+  )
+}
+
+export const ThreePlaces: Story = {
+  name: 'Three Places — Total View',
+  args: { item: mockItem, isOpen: true },
+  render: (args) => <ThreePlacesDialog {...args} />,
+}
+
+/** One place only: no list, the dialog works as on the own view. */
+export const OnePlace: Story = {
+  name: 'One Place — Own View',
+  args: {
+    item: { ...mockItem, packedQuantity: 1, unpackedQuantity: 0 },
+    places: threePlaces.slice(0, 1),
+    isOpen: true,
+  },
 }

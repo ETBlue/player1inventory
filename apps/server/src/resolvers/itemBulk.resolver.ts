@@ -10,7 +10,7 @@ import {
 } from '../lib/authz.js'
 import { BULK_LIMIT, MAX_BULK_ITEMS } from '../lib/bulkLimits.js'
 import { unitNamesForWrite } from '../lib/catalogNames.js'
-import { nonConsumableItemIds } from '../lib/consumable.js'
+import { nonConsumableItemIds, requireNotInItemGroup } from '../lib/consumable.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import { requireRecipeUpdates, writeRecipeUpdates } from '../lib/recipeUpdates.js'
@@ -466,6 +466,9 @@ export async function checkBulkUpdate(ctx: Context, input: BulkUpdateItemsInput)
   //
   // Each recipe is the household's, and no list ATTACHES a non-consumable
   // item. Every picked item counts as it will be after this call.
+  // An item in an interchangeable group stays consumable (lib/consumable.ts):
+  // one member among the picked items refuses the whole call.
+  if (settings?.consumable === false) await requireNotInItemGroup(householdId, itemIds)
   await requireRecipeUpdates(householdId, recipeUpdates, {
     itemIds,
     consumable: settings?.consumable,

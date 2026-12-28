@@ -21,6 +21,7 @@ import {
   getItem,
   getLastPurchaseDate,
   getStockedItems,
+  getTreeStockRows,
   removeItemFromLocation,
   updateItem,
 } from '@/db/operations'
@@ -31,6 +32,7 @@ import type {
   CreateItemInput,
   ItemStockInput,
   PantryDataQuery,
+  PantryDataQueryVariables,
   UpdateItemInput,
 } from '@/generated/graphql'
 import {
@@ -69,6 +71,7 @@ import {
 } from '@/lib/itemStock'
 import { linksVar } from '@/lib/linkInput'
 import { getCurrentQuantity } from '@/lib/quantityUtils'
+import { mergeTreeStock, type TreePantryItem } from '@/lib/treeStock'
 import type { Item, ItemStock, PantryItem, StockFields } from '@/types'
 import { toNamePairs } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
@@ -78,6 +81,7 @@ import {
 } from './useCloudLocationId'
 import { useCloudLocationKnown } from './useCloudLocationKnown'
 import { useDataMode } from './useDataMode'
+import { useSubLocationView } from './useSubLocationView'
 
 // In local mode, item create/update accept the global Item fields plus stock
 // fields (split into the active-location ItemStock by the operations layer).
@@ -416,6 +420,10 @@ function toConfigInput(
 // full catalog (`useItems`) keeps every item and lets the ones with no row here
 // come back with `stockId: undefined` and zeroed quantities — exactly the shape
 // local mode produces, which is what lets `isStockedHere` work in both modes.
+//
+// On the total view `data.itemStocks` also holds the rows of the places below
+// `locationId`. Only the rows of `locationId` itself are joined: an item has
+// one row per place, and a sub-location's row must not replace the own one.
 export function joinPantryData(
   data: PantryDataQuery | undefined,
   locationId: string,
@@ -423,7 +431,7 @@ export function joinPantryData(
 ): PantryItem[] | undefined {
   if (!data) return undefined
   const stockByItemId = new Map<string, ItemStock>(
-    data.itemStocks.map((stock) => [
+    ownRows(data.itemStocks, locationId).map((stock) => [
       stock.itemId,
       deserializeItemStock(stock as Record<string, unknown>),
     ]),
@@ -438,6 +446,23 @@ export function joinPantryData(
       locationId,
     ),
   )
+}
+
+// The `PantryData` variables of the active location. ONE function for
+// `useItems`, `useStockedItems` and the writes that read the pantry again, so
+// they all ask for the same cache entry, and Apollo sends one request.
+export function pantryVariables(
+  locationId: string,
+  totalView: boolean,
+): PantryDataQueryVariables {
+  return totalView ? { locationId, includeSubLocations: true } : { locationId }
+}
+
+function ownRows<T extends { locationId: string }>(
+  rows: readonly T[],
+  locationId: string,
+): T[] {
+  return rows.filter((row) => row.locationId === locationId)
 }
 
 // The whole item catalog, each entry joined with the active location's stock.
@@ -479,8 +504,15 @@ export function useItems() {
   // `data`, while `errorPolicy: 'all'` moves it to `previousData` and leaves
   // `data` undefined — which would empty the pantry for an offline user whose
   // cache is fine. Pinned RED by a test in `useLocations.test.tsx`.
+  //
+  // On the total view (sub-locations plan PR W2) the variables are the SAME
+  // as `useStockedItems`' (`includeSubLocations: true`), so the two hooks
+  // still cost one request, not two. The answer then holds the rows of every
+  // place in the tree; `joinPantryData` keeps only the active location's own
+  // rows, so this catalog is joined exactly as on the own view.
+  const { totalView } = useSubLocationView()
   const cloud = usePantryDataQuery({
-    variables: { locationId: activeLocationId },
+    variables: pantryVariables(activeLocationId, totalView),
     skip: !isCloud || !locationKnown,
     fetchPolicy: 'cache-and-network',
   })
@@ -581,30 +613,82 @@ export function useStockedItems() {
   const { mode } = useDataMode()
   const isCloud = mode === 'cloud'
   const { activeLocationId } = useActiveLocation()
+  // The total view (sub-locations plan PR W2, design 4.3 and 4.4): with
+  // "Include sub-locations" on a location that has sub-locations, the list
+  // holds one line per item stocked ANYWHERE in the tree (`mergeTreeStock`).
+  // Otherwise everything below is exactly the own view.
+  const view = useSubLocationView()
+  const { totalView, placeIds, labelOf, includeSubLocationWarnings } = view
 
   const local = useQuery({
     queryKey: ['items', 'stocked', { locationId: activeLocationId }],
     queryFn: () => getStockedItems(activeLocationId),
-    enabled: !isCloud,
+    enabled: !isCloud && !totalView,
+  })
+  // The tree's rows. Under `['items']`, so every stock write's
+  // `invalidateQueries({ queryKey: ['items'] })` reads it again.
+  const localTree = useQuery({
+    queryKey: ['items', 'stocked', { locationId: activeLocationId, placeIds }],
+    queryFn: () => getTreeStockRows(placeIds),
+    enabled: !isCloud && totalView,
   })
 
   const locationKnown = useCloudLocationKnown(activeLocationId, isCloud)
   // Same policy and same reason as `useItems` above, including why the two
-  // together still cost one request.
+  // together still cost one request, also on the total view.
   const cloud = usePantryDataQuery({
-    variables: { locationId: activeLocationId },
+    variables: pantryVariables(activeLocationId, totalView),
     skip: !isCloud || !locationKnown,
     fetchPolicy: 'cache-and-network',
   })
 
-  const cloudData = useMemo(
-    () => joinPantryData(cloud.data, activeLocationId, true),
-    [cloud.data, activeLocationId],
+  const cloudData = useMemo(() => {
+    if (!totalView) return joinPantryData(cloud.data, activeLocationId, true)
+    if (!cloud.data) return undefined
+    return mergeTreeStock({
+      items: cloud.data.items.map((item) =>
+        deserializeItem(item as Record<string, unknown>),
+      ),
+      stocks: cloud.data.itemStocks.map((stock) =>
+        deserializeItemStock(stock as Record<string, unknown>),
+      ),
+      activeLocationId,
+      placeOrder: placeIds,
+      labelOf,
+      includeWarnings: includeSubLocationWarnings,
+    })
+  }, [
+    cloud.data,
+    activeLocationId,
+    totalView,
+    placeIds,
+    labelOf,
+    includeSubLocationWarnings,
+  ])
+
+  const localTreeData = useMemo(
+    () =>
+      localTree.data
+        ? mergeTreeStock({
+            ...localTree.data,
+            activeLocationId,
+            placeOrder: placeIds,
+            labelOf,
+            includeWarnings: includeSubLocationWarnings,
+          })
+        : undefined,
+    [
+      localTree.data,
+      activeLocationId,
+      placeIds,
+      labelOf,
+      includeSubLocationWarnings,
+    ],
   )
 
   if (isCloud) {
     return {
-      data: cloudData,
+      data: cloudData as TreePantryItem[] | undefined,
       // See `useItems` above — skipped is not loaded, and cached data is not
       // a spinner.
       isLoading: (cloud.loading && !cloud.data) || !locationKnown,
@@ -615,8 +699,18 @@ export function useStockedItems() {
     }
   }
 
+  if (totalView) {
+    return {
+      data: localTreeData,
+      isLoading: localTree.isPending ?? false,
+      isFetching: localTree.isFetching,
+      isError: localTree.isError,
+      refetch: localTree.refetch,
+    }
+  }
+
   return {
-    data: local.data,
+    data: local.data as TreePantryItem[] | undefined,
     isLoading: local.isPending ?? false,
     isFetching: local.isFetching,
     isError: local.isError,
@@ -874,9 +968,15 @@ export function useCreateItem(options?: { catalogOnly?: boolean }) {
 // Exported for `useConsumeRecipes` (`useRecipes.ts`): a cook changes stock at
 // one location the same way, and its mutation returns no `ItemStock` either
 // (issue #404).
-export function stockListRefetches(locationId: string): RefetchAfterWrite[] {
+//
+// `pantry` replaces the own-view variables when the list on screen is another
+// one: the total view of the active location (`useUpdateItem`'s `pantry`).
+export function stockListRefetches(
+  locationId: string,
+  pantry?: PantryDataQueryVariables,
+): RefetchAfterWrite[] {
   return [
-    { query: PantryDataDocument, variables: { locationId } },
+    { query: PantryDataDocument, variables: pantry ?? { locationId } },
     'ItemStocksForItem',
   ]
 }
@@ -1112,6 +1212,11 @@ type ItemUpdateVars = {
   // The Stock-tab pager saves to the location on the page being viewed;
   // everything else omits it and writes to the active location.
   locationId?: string
+  // Cloud only: the `PantryData` variables to read again after a stock write,
+  // when the pantry on screen is not the own view of `locationId`. The total
+  // view (sub-locations plan PR W2) passes `pantryVariables(active, true)`, so
+  // the save reads the ONE list on screen, not a list nobody shows.
+  pantry?: PantryDataQueryVariables
 }
 
 export function useUpdateItem() {
@@ -1186,6 +1291,7 @@ export function useUpdateItem() {
       updates,
       locationId,
       newNames,
+      pantry,
     }: ItemUpdateVars) => {
       const config = toConfigInput(updates, newNames)
       // Resolved at CALL time — see `useCloudLocationId`. And BEFORE the
@@ -1214,7 +1320,7 @@ export function useUpdateItem() {
         // changed, and a row that raised it now moves the last purchase date.
         // The live `LOG` event never reaches the tab that made the change.
         await refetchAfterWrite([
-          ...stockListRefetches(target),
+          ...stockListRefetches(target, pantry),
           'LastPurchaseDates',
         ])
       }

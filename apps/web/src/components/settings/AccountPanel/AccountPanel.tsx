@@ -1,8 +1,8 @@
 import { useUser } from '@clerk/react'
-import { UserRound } from 'lucide-react'
+import { KeyRound, UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ConnectedAccessTokensCard } from '@/components/settings/AccessTokensCard'
 import { DataModeCard } from '@/components/settings/DataModeCard'
+import { SettingsNavCard } from '@/components/settings/SettingsNavCard'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useDataMode } from '@/hooks/useDataMode'
 import { useLanguage } from '@/hooks/useLanguage'
@@ -130,6 +130,20 @@ function AccountCardE2E({ compact }: { compact: boolean }) {
   )
 }
 
+// ─── The link to the Access tokens page ──────────────────────────────────────
+
+function AccessTokensLink() {
+  const { t } = useTranslation()
+  return (
+    <SettingsNavCard
+      icon={KeyRound}
+      label={t('settings.account.tokens.title')}
+      description={t('settings.account.tokens.navDescription')}
+      to="/settings/access-tokens"
+    />
+  )
+}
+
 // ─── The panel ───────────────────────────────────────────────────────────────
 
 interface AccountPanelProps {
@@ -141,8 +155,9 @@ interface AccountPanelProps {
 }
 
 /**
- * The 👤 Account content: account details and the access tokens card (cloud
- * only, MCP plan PR 3b), then the data mode card. In local mode only the data mode card shows: it is where a local user
+ * The 👤 Account content: account details and a link row to the Access
+ * tokens page (`/settings/access-tokens`, cloud only), then the data mode
+ * card. In local mode only the data mode card shows: it is where a local user
  * signs in to cloud (MCP design 9.3). Theme and language are in
  * `PreferencesPanel`. Shared by the desktop sidebar's Account view and the
  * mobile `/settings` accordion, so the two cannot drift apart.
@@ -154,7 +169,7 @@ export function AccountPanel({ compact = false }: AccountPanelProps) {
     <div className="space-y-px">
       {source === 'clerk' && <AccountCardWithUser compact={compact} />}
       {source === 'e2e' && <AccountCardE2E compact={compact} />}
-      {source !== 'local' && <ConnectedAccessTokensCard compact={compact} />}
+      {source !== 'local' && <AccessTokensLink />}
       <DataModeCard compact={compact} />
     </div>
   )

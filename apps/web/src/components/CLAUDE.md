@@ -44,7 +44,7 @@ Read the guide page before you build or change UI. Paths are under
 | description field, links field | `patterns/forms.mdx`, *A description field*, *A links field* |
 | what a create dialog asks for; every item is created in Add Item | `patterns/forms.mdx`, *A create dialog is a quick action*, *Every item is created in Add Item* |
 | buttons or a dropdown for a choice | `patterns/forms.mdx`, *A choice of 2 or 3 options* |
-| dialog buttons, confirms, copy buttons, a form in a dialog | `components/dialog.mdx` |
+| dialog buttons, confirms, copy buttons and copy fields, a form in a dialog | `components/dialog.mdx` |
 | button variants, top bar buttons on a phone, Cancel | `components/button.mdx` |
 | `Trash2` or `X` | `components/button.mdx`, *Delete or close* |
 | list header rows, lines, the settings button, Select mode | `patterns/list-toolbars.mdx` |
@@ -71,6 +71,7 @@ Do not write a second copy of these:
 | a delete with a confirm | `DeleteButton` |
 | "Unsaved changes" | `UnsavedChangesDialog`; for a note draft `NoteDraftGuard` |
 | a search field; a search with no result | `SearchInput`; `SearchNoMatch` |
+| a read-only value to copy, or a secret to show and copy | `CopyField` |
 | a list under a text field (combobox) | `useSuggestionCombobox` (`shared/SuggestionList`) |
 | the header of an item list | `ListHeaderRows` with `ItemListToolbar variant="row2"`. Add `sticky` when the page does not own the scroll area |
 | a heading in a form or dialog | `SectionHeading`, or `sectionHeadingClassName()` on another element |
@@ -222,7 +223,7 @@ Reference: [components-app-shell.md](../../../../docs/global/code-reference/comp
 | `HouseholdSidebar` | the sidebar on household settings list pages. Links come from `HOUSEHOLD_SETTINGS_PAGES` (`lib/householdSettingsPages.ts`), shared with the phone accordion and `HouseholdPageTitle` |
 | `UserSidebar` | the Account or Preferences view in the sidebar. Local state, no route |
 | `AccountPanel`, `AccountLabel`, `PreferencesPanel` (`settings/`) | the two user panels, shared by `UserSidebar` and phone `/settings` |
-| `AccessTokensCard`, `ConnectedAccessTokensCard`, `NewAccessTokenDialog` (`settings/`) | personal access tokens for `/mcp`, cloud only. Cloud stories of the panel need `accessTokenStoryMocks` |
+| `AccessTokenList`, `ConnectedAccessTokenList`, `NewAccessTokenDialog` (`settings/AccessTokens/`) | personal access tokens for `/mcp`, cloud only: one tab of the Access tokens page. The page stories need `accessTokenStoryMocks` |
 | `ClientTooOldScreen`, `ClientTooOldGate` | the full-page "Reload" screen. Entry in [components-household-location.md](../../../../docs/global/code-reference/components-household-location.md) |
 | `PostLoginMigrationDialog` | copy offline data to a household after sign-in. Entry in [components-settings.md](../../../../docs/global/code-reference/components-settings.md) |
 | `OfflineBanner`, `HouseholdChangedNotice` | the offline line; the message after a move to another household. No entry: read the source comment |
@@ -235,6 +236,7 @@ Reference: [components-shared-layout.md](../../../../docs/global/code-reference/
 |---|---|
 | `SearchInput` | the one search field. It holds its own draft while an IME composes |
 | `SearchNoMatch` | a search found nothing, with **Clear the search** |
+| `CopyField` | a read-only field with Show (a secret) and Copy joined to it. Copy always copies the real text |
 | `ListHeaderRows` | the header of an item list: row 1, row 2, select-all, one line |
 | `SubrowLine` | the line above a subrow. The shared toolbars draw it; never draw one in a page |
 | `EntitySwitcher` | the top bar title as a switcher to pages of the same kind |
@@ -380,6 +382,7 @@ Reference: [components-household-location.md](../../../../docs/global/code-refer
 | `LocationList`, `LocationNameField`, `LocationSortSelect` | the Locations page rows, the name field, **Sort by**. No entry here: see `routes/settings/household/locations/CLAUDE.md` |
 | `ParentLocationField`, `MoveLocationConfirm` | the location Info form's **Parent location** Select; the confirm its Save opens when access changes (mount it only while open) |
 | `SubLocationsDeleteChoice`, `LocationDepthSetting` | the sub-locations part of a location's delete confirm; "Levels inside a location" on Settings › Locations |
+| `SubLocationViewMenu`, `ActiveSubLocationViewMenu` | the Pantry header's **Sub-locations** menu (the total view); the second renders nothing on a location with no sub-locations |
 
 ### Note Components
 

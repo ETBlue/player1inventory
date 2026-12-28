@@ -260,6 +260,9 @@ const CLOUD_SPECS = [
   // Vendor category suggestions through /mcp and their review on real SQL,
   // vendor categories plan PR VC1b (2026-12-27). Cloud only, no browser.
   '**/mcp-vendor-category-suggestions-api.spec.ts',
+  // Interchangeable groups on real SQL, interchangeable groups plan PR G1a
+  // (2026-12-27). Cloud only, no browser.
+  '**/item-groups-api.spec.ts',
   // The review of AI link suggestions on the Suggested links page, vendor
   // links plan PR V2b (2026-12-18). Cloud only: local mode has no stored
   // suggestions.
@@ -427,6 +430,7 @@ export default defineConfig({
         '**/mcp-suggestions-api.spec.ts',
         '**/mcp-link-suggestions-api.spec.ts',
         '**/mcp-vendor-category-suggestions-api.spec.ts',
+        '**/item-groups-api.spec.ts',
         '**/mcp-link-suggestions.spec.ts',
         '**/mcp-suggestions.spec.ts',
         '**/account-tokens.spec.ts',

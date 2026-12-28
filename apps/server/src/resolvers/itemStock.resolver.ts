@@ -31,7 +31,9 @@ import {
   writeStockConversions,
   type StockInput,
 } from '../lib/stockConversions.js'
-import { nonConsumableItemIds } from '../lib/consumable.js'
+import { nonConsumableItemIds, requireNotInItemGroup } from '../lib/consumable.js'
+import { ItemGroupLostRace, itemGroupChanged, requiredBaseTime } from '../lib/itemGroupGuard.js'
+import { COUNTS_AS_NOT_POSITIVE } from './itemGroup.resolver.js'
 import { requireRecipeUpdates, writeRecipeUpdates } from '../lib/recipeUpdates.js'
 import { prisma } from '../lib/prisma.js'
 import { recordActivity } from '../lib/activity.js'
@@ -88,20 +90,42 @@ export function toGraphQL(row: PrismaItemStock): ItemStock {
 
 /**
  * The id of `locationId` and of every sub-location below it (sub-locations
- * plan PR S2). Two reads: the row's top, then every row of that tree. Call it
- * only after a role check on `locationId`.
+ * plan PR S2). ONE read: every row of the tree that holds `locationId` (the
+ * rows whose top has `locationId` among its tree rows), then `subtreeIds`
+ * from the location down. Call it only after a role check on `locationId`,
+ * or together with one (`locationIdsAfterRoleCheck`).
+ *
+ * It was two reads in a row (the row's top, then the tree) until the bug fix
+ * of 2026-12-28 (docs/global/bugs/2026-12-28-bug-item-stocks-tree-round-trips.md).
  */
 async function subtreeOf(locationId: string): Promise<string[]> {
-  const row = await prisma.location.findFirst({
-    where: { id: locationId },
-    select: { topLocationId: true },
-  })
-  if (!row) return [locationId]
   const tree = await prisma.location.findMany({
-    where: { topLocationId: row.topLocationId },
+    where: { top: { treeLocations: { some: { id: locationId } } } },
     select: { id: true, parentId: true },
   })
+  if (tree.length === 0) return [locationId]
   return subtreeIds(tree, locationId)
+}
+
+/**
+ * The role check and the subtree read, sent TOGETHER, so the caller waits for
+ * one round trip, not two (bug doc 2026-12-28). The role check still decides:
+ * if it refuses, its error is thrown and the subtree ids are dropped unused.
+ * Without `includeSubLocations` only the role check runs.
+ */
+export async function locationIdsAfterRoleCheck(
+  roleCheck: Promise<unknown>,
+  locationId: string,
+  includeSubLocations: boolean | null | undefined,
+): Promise<string[]> {
+  if (!includeSubLocations) {
+    await roleCheck
+    return [locationId]
+  }
+  const [role, tree] = await Promise.allSettled([roleCheck, subtreeOf(locationId)])
+  if (role.status === 'rejected') throw role.reason
+  if (tree.status === 'rejected') throw tree.reason
+  return tree.value
 }
 
 export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
@@ -109,12 +133,16 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
     // One role check on `locationId`. It covers the whole tree below it: a
     // role on a sub-location is the role on its top (sub-locations PR S1).
     // With `includeSubLocations` (PR S2, design 4.3) the rows of the
-    // location's subtree are read too: the tree rows of its top, then
+    // location's subtree are read too: the rows of its tree, then
     // `subtreeIds` from the location down. Never the rest of the tree, never
-    // another tree.
+    // another tree. The tree read goes out with the role check, so the total
+    // view waits for 2 queries in a row, like the own view.
     itemStocks: async (_, { locationId, includeSubLocations }, ctx) => {
-      await requireLocationRole(ctx, locationId, 'viewer')
-      const locationIds = includeSubLocations ? await subtreeOf(locationId) : [locationId]
+      const locationIds = await locationIdsAfterRoleCheck(
+        requireLocationRole(ctx, locationId, 'viewer'),
+        locationId,
+        includeSubLocations,
+      )
       const rows = await prisma.itemStock.findMany({
         where: { locationId: locationIds.length === 1 ? locationIds[0] : { in: locationIds } },
       })
@@ -482,7 +510,7 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
     // and recipes still hold old-unit numbers — mixed units, silently, with
     // no error for the user to act on. So it is one `prisma.$transaction`.
     applyUnitSwitch: async (_, { input }, ctx) => {
-      const { itemId, updates, stockConversions, recipeUpdates } = input
+      const { itemId, updates, stockConversions, recipeUpdates, itemGroupMember } = input
 
       // ── AUTHORIZATION: the catalog first ─────────────────────────────────
       //
@@ -540,6 +568,20 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       // are deleted in the transaction below. The rules are with the helper
       // (lib/recipeUpdates.ts), shared with `bulkUpdateItems`.
       const switchedTo = updates.consumable
+      // An item in an interchangeable group stays consumable (lib/consumable.ts).
+      if (switchedTo === false) await requireNotInItemGroup(householdId, [itemId])
+
+      // The member row (plan PR G1b, task G1b.2): "counts as" in the new
+      // tracked unit. A catalog write, so the `manager` check above covers it
+      // (owner answer GQ1 C). Checked here, written in the transaction.
+      const memberWrite = itemGroupMember
+        ? { countsAs: itemGroupMember.countsAs, base: requiredBaseTime(itemGroupMember.baseUpdatedAt) }
+        : null
+      if (memberWrite && !(Number.isFinite(memberWrite.countsAs) && memberWrite.countsAs > 0)) {
+        throw new GraphQLError('"Counts as" must be a number above 0.', {
+          extensions: { code: 'BAD_USER_INPUT', reason: COUNTS_AS_NOT_POSITIVE, itemIds: [itemId] },
+        })
+      }
       await requireRecipeUpdates(householdId, recipeUpdates, {
         itemIds: [itemId],
         consumable: switchedTo,
@@ -548,43 +590,59 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
       // Whether the switch changed the catalog (the item's own settings, or a
       // recipe's item list). Set inside the callback, read only after
       // `$transaction` has resolved, for the live event below.
-      let catalogChanged = recipeUpdates.length > 0
-      await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-        // The Item's own configuration — `targetUnit`, `amountPerPackage`,
-        // `consumeAmount` and the rest — through the SAME mapping `updateItem`
-        // uses.
-        //
-        // No per-location state can arrive this way any more. Until cloud
-        // locations PR 5 task 4, `UpdateItemInput` carried the five state
-        // fields and five `delete itemData.<field>` lines stood here to drop
-        // them before the write. The input no longer declares them and
-        // `buildItemUpdateData` cannot emit them, so the deletes were removed
-        // with the fields. Per-location state is `stockConversions`' to write,
-        // and only `writeStockConversions` below writes it.
-        // An old-style name or unit keeps the other languages of the stored
-        // maps, read here in the transaction (lib/catalogNames.ts).
-        const stored = await readStoredItemNames(tx, itemId, householdId, updates)
-        const itemData = buildItemUpdateData(updates, stored)
-        if (Object.keys(itemData).length > 0) {
-          await tx.item.update({ where: { id: itemId }, data: itemData })
-          catalogChanged = true
-        }
+      let catalogChanged = recipeUpdates.length > 0 || memberWrite != null
+      try {
+        await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+          // The Item's own configuration — `targetUnit`, `amountPerPackage`,
+          // `consumeAmount` and the rest — through the SAME mapping `updateItem`
+          // uses.
+          //
+          // No per-location state can arrive this way any more. Until cloud
+          // locations PR 5 task 4, `UpdateItemInput` carried the five state
+          // fields and five `delete itemData.<field>` lines stood here to drop
+          // them before the write. The input no longer declares them and
+          // `buildItemUpdateData` cannot emit them, so the deletes were removed
+          // with the fields. Per-location state is `stockConversions`' to write,
+          // and only `writeStockConversions` below writes it.
+          // An old-style name or unit keeps the other languages of the stored
+          // maps, read here in the transaction (lib/catalogNames.ts).
+          const stored = await readStoredItemNames(tx, itemId, householdId, updates)
+          const itemData = buildItemUpdateData(updates, stored)
+          if (Object.keys(itemData).length > 0) {
+            await tx.item.update({ where: { id: itemId }, data: itemData })
+            catalogChanged = true
+          }
 
-        // EVERY named location, through `tx` (lib/stockConversions.ts: why
-        // `tx` is required there).
-        await writeStockConversions(tx, itemId, stockConversions)
+          // EVERY named location, through `tx` (lib/stockConversions.ts: why
+          // `tx` is required there).
+          await writeStockConversions(tx, itemId, stockConversions)
 
-        // Replace each recipe's item list wholesale (lib/recipeUpdates.ts).
-        await writeRecipeUpdates(tx, recipeUpdates)
+          // Replace each recipe's item list wholesale (lib/recipeUpdates.ts).
+          await writeRecipeUpdates(tx, recipeUpdates)
 
-        // The switch makes the item non-consumable: its recipe links go, in
-        // this same transaction (lib/consumable.ts). After the recipe updates
-        // above, so a list that still named it cannot bring a link back.
-        if (switchedTo === false) {
-          const { count } = await tx.recipeItem.deleteMany({ where: { itemId } })
-          if (count > 0) catalogChanged = true
-        }
-      })
+          // The switch makes the item non-consumable: its recipe links go, in
+          // this same transaction (lib/consumable.ts). After the recipe updates
+          // above, so a list that still named it cannot bring a link back.
+          if (switchedTo === false) {
+            const { count } = await tx.recipeItem.deleteMany({ where: { itemId } })
+            if (count > 0) catalogChanged = true
+          }
+
+          // The member row LAST, conditional on the screen's `updatedAt` (the
+          // group guard, lib/itemGroupGuard.ts). A stale row, or an item no
+          // longer in a group, rolls back every write above.
+          if (memberWrite) {
+            const { count } = await tx.itemGroupMember.updateMany({
+              where: { itemId, updatedAt: memberWrite.base, group: { householdId } },
+              data: { countsAs: memberWrite.countsAs },
+            })
+            if (count === 0) throw new ItemGroupLostRace()
+          }
+        })
+      } catch (err) {
+        if (err instanceof ItemGroupLostRace) throw itemGroupChanged()
+        throw err
+      }
 
       // ── THE LIVE EVENTS (households H3c-2 task D.2) ──
       //

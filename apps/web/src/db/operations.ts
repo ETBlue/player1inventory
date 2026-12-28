@@ -692,6 +692,24 @@ export async function getStockedItems(
   return result
 }
 
+// The stock rows of several locations and the items they hold: the total
+// view of a location with sub-locations (sub-locations plan PR W2). Each row
+// keeps its own `locationId`; `mergeTreeStock` (`lib/treeStock.ts`) builds
+// the lines.
+export async function getTreeStockRows(
+  locationIds: readonly string[],
+): Promise<{ items: Item[]; stocks: ItemStock[] }> {
+  const stocks = await db.itemStocks
+    .where('locationId')
+    .anyOf([...locationIds])
+    .toArray()
+  const itemIds = [...new Set(stocks.map((s) => s.itemId))]
+  const items = (await db.items.bulkGet(itemIds))
+    .filter((item): item is Item => item !== undefined)
+    .map(withItemNames)
+  return { items, stocks }
+}
+
 // Update global Item fields and/or the active-location stock state. The five
 // per-location state fields in `updates` are routed to the ItemStock for
 // `locationId`; everything else — identity (name, tagIds, vendorIds,

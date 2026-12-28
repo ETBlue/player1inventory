@@ -29,7 +29,7 @@ import {
 // household role is not known yet, and when it cannot be read at all.
 //
 // 1. The role ARRIVES after the page has opened. The name field has
-//    `autoFocus={!readOnly}`. If the form were mounted read-only while the
+//    `autoFocus={readOnly ? false : 'whenIdle'}`. If the form were mounted read-only while the
 //    role loads, React would never focus it later, so an owner would lose
 //    the autofocus. The pages wait for the role before they mount the form.
 // 2. `GetHousehold` failed with nothing cached. The form is read only (the
@@ -89,7 +89,7 @@ function renderAt(path: string) {
 
 const DETAIL_NOTE = 'Only a household owner or manager can change this.'
 
-/** Each Info page whose name field has `autoFocus={!readOnly}`. */
+/** Each Info page whose name field has `autoFocus={readOnly ? false : 'whenIdle'}`. */
 const pages = [
   {
     page: 'tag',

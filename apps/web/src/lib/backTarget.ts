@@ -19,7 +19,7 @@ import type { NavigationEntry } from './navigationHistory'
  * | 2 | a vendor's cart |
  * | 3 | an item page, all its tabs |
  * | 4 | the settings menu (`/settings`) |
- * | 5 | settings section pages: General, Members, Activity and the lists |
+ * | 5 | settings section pages: General, Members, Activity, the lists, Access tokens |
  * | 6 | one location, tag, vendor, recipe or shelf, all its tabs |
  */
 export type PageLevel = 1 | 2 | 3 | 4 | 5 | 6
@@ -36,6 +36,8 @@ const LEVELS: ReadonlyArray<readonly [RegExp, PageLevel]> = [
   [/^\/items\/[^/]+(?:\/.*)?$/, 3],
   [/^\/settings$/, 4],
   [/^\/settings\/household$/, 5],
+  // The person's Access tokens page, both tabs.
+  [/^\/settings\/access-tokens(?:\/.*)?$/, 5],
   [/^\/settings\/household\/[^/]+$/, 5],
   [/^\/settings\/household\/[^/]+\/[^/]+(?:\/.*)?$/, 6],
 ]
@@ -44,6 +46,8 @@ const LEVELS: ReadonlyArray<readonly [RegExp, PageLevel]> = [
 // settings section. The first group is the page's id.
 const ONE_PAGE = [
   /^\/items\/([^/]+)/,
+  // The two tabs of the Access tokens page: the group is the fixed name.
+  /^\/settings\/(access-tokens)(?:\/|$)/,
   /^\/settings\/household\/vendors\/([^/]+)/,
   /^\/settings\/household\/tags\/([^/]+)/,
   /^\/settings\/household\/recipes\/([^/]+)/,

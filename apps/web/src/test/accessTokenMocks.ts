@@ -5,11 +5,12 @@ import {
 } from '@/generated/graphql'
 
 /**
- * `MockedProvider` mocks for a story that shows the Account panel in cloud
- * mode (MCP plan PR 3b): the access tokens card reads `MyAccessTokens`, and
- * its dialog `MyHouseholds`. No token, one household. Demo data only.
+ * `MockedProvider` mocks for a story that shows the Access tokens page
+ * (`routes/settings/access-tokens.stories.tsx`): the list reads
+ * `MyAccessTokens`, and the new token dialog `MyHouseholds`. No token, one
+ * household. Demo data only.
  *
- * Without them the card shows "Could not load your tokens." (the mock link
+ * Without them the list shows "Could not load your tokens." (the mock link
  * answers a query it has no mock for with an error).
  */
 export const accessTokenStoryMocks: NonNullable<MockedProviderProps['mocks']> =

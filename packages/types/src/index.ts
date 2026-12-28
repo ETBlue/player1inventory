@@ -496,3 +496,8 @@ export * from './vendorCategories'
 // `buildLocationTree`, `levelOf`, `heightOf`, `subtreeIds`, `topOf`,
 // `locationPath`, `canMoveTo`, `canAddInside` and `deepestTree`.
 export * from './locationTree'
+
+// The interchangeable group rules (design 2026-12-26, 2.3 and 3.1):
+// `itemGroupAmountOf`, `itemGroupStatusOf`, `itemGroupShoppingNeedOf`,
+// `countsAsFromPair` and `convertCountsAs`.
+export * from './itemGroups'

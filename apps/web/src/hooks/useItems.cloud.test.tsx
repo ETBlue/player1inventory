@@ -12,6 +12,7 @@ import {
   GetItemsDocument,
   GetLocationsDocument,
   ItemStocksForItemDocument,
+  LocationViewPreferencesDocument,
   PantryDataDocument,
 } from '@/generated/graphql'
 import { cloudNames } from '@/test/cloudFixtures'
@@ -547,6 +548,105 @@ describe('cloud pantry data (PantryData join)', () => {
     // `useStockedItems` derives from the same result rather than asking again
     expect(pantryRequests[LOC_A]).toBe(1)
     expect(pantryRequests[LOC_B]).toBeUndefined()
+  })
+})
+
+// Sub-locations plan PR W2. Cloud Garage is a sub-location of Cloud Kitchen
+// here, so Cloud Kitchen opens on the total view. Each place has its own
+// Milk row, so a join that took the sub-location's row would show 6, not 2.
+describe('cloud pantry total view (a location with a sub-location)', () => {
+  const totalRequests = { count: 0 }
+  const treeLocationsMock = {
+    request: { query: GetLocationsDocument },
+    maxUsageCount: Number.POSITIVE_INFINITY,
+    result: {
+      data: {
+        locations: [
+          cloudLocation(LOC_A, 'Cloud Kitchen', 0),
+          {
+            ...cloudLocation(LOC_B, 'Cloud Garage', 1),
+            parentId: LOC_A,
+            topLocationId: LOC_A,
+          },
+        ],
+      },
+    },
+  }
+  const preferencesMock = {
+    request: { query: LocationViewPreferencesDocument },
+    maxUsageCount: Number.POSITIVE_INFINITY,
+    result: {
+      data: {
+        locations: [LOC_A, LOC_B].map((id) => ({
+          __typename: 'Location' as const,
+          id,
+          includeSubLocations: true,
+          includeSubLocationWarnings: true,
+        })),
+      },
+    },
+  }
+  const totalPantryMock = {
+    request: {
+      query: PantryDataDocument,
+      variables: { locationId: LOC_A, includeSubLocations: true },
+    },
+    maxUsageCount: Number.POSITIVE_INFINITY,
+    result: () => {
+      totalRequests.count += 1
+      return {
+        data: {
+          items: CATALOG,
+          itemStocks: [
+            ...(STOCKS_BY_LOCATION[LOC_A] ?? []),
+            ...(STOCKS_BY_LOCATION[LOC_B] ?? []),
+          ],
+        },
+      }
+    },
+  }
+
+  beforeEach(() => {
+    mockMode('cloud')
+    localStorage.clear()
+    localStorage.setItem(activeLocationStorageKey('cloud'), LOC_A)
+    for (const key of Object.keys(pantryRequests)) delete pantryRequests[key]
+    totalRequests.count = 0
+  })
+
+  it('the catalog and the total pantry list together cost ONE request', async () => {
+    // Given both pantry hooks mounted at a location with a sub-location
+    const { result } = renderHook(() => usePantry(), {
+      wrapper: makeWrapper([
+        treeLocationsMock,
+        preferencesMock,
+        totalPantryMock,
+        pantryMock(LOC_A),
+        pantryMock(LOC_B),
+      ]),
+    })
+
+    // When the total view has resolved (Rice is stocked only in the garage)
+    await waitFor(() =>
+      expect(names(result.current.stocked.data)?.sort()).toEqual([
+        'Flour',
+        'Milk',
+        'Rice',
+      ]),
+    )
+    await waitFor(() => expect(result.current.items.data).toHaveLength(3))
+
+    // Then the link served ONE PantryData request, the total one, and no
+    // own-view request for the catalog
+    expect(totalRequests.count).toBe(1)
+    expect(pantryRequests[LOC_A]).toBeUndefined()
+
+    // And the catalog is joined with the kitchen's own rows only: Milk 2,
+    // not the garage's 6; Rice is not stocked in the kitchen itself
+    expect(byName(result.current.items.data, 'Milk')?.packedQuantity).toBe(2)
+    expect(byName(result.current.items.data, 'Rice')?.stockId).toBeUndefined()
+    // And the pantry line of Milk is the total of both places
+    expect(byName(result.current.stocked.data, 'Milk')?.packedQuantity).toBe(8)
   })
 })
 

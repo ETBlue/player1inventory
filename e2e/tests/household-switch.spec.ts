@@ -20,6 +20,7 @@ import type { Fixture } from '../helpers/fixture'
 import { markDocument, operationResponse } from '../helpers/liveSocket'
 import { seedLocalFixture } from '../helpers/localSeed'
 import { readRows } from '../helpers/locationSeed'
+import { SEVERAL_ROUND_TRIPS_MS } from '../helpers/timeouts'
 import { newUserContext } from '../helpers/userContext'
 import { HouseholdSwitcher } from '../pages/HouseholdSwitcher'
 import { SettingsPage } from '../pages/SettingsPage'
@@ -398,7 +399,13 @@ test.describe('household switch', () => {
     // And PAT's cart page shows A's row
     const page = await openAs(browser, PAT)
     await page.goto('/shopping/no-vendor')
-    await expect(page.getByLabel('Remove Old Milk')).toBeVisible()
+    // A first page load: the row needs `GetLocations`, then `VendorCart`,
+    // then `CartItems`, one after another. 3.3 s with each SQL query
+    // delayed by 250 ms, and more than 5 s on the Neon test branch in a full
+    // run (issue #740). So the longer wait.
+    await expect(page.getByLabel('Remove Old Milk')).toBeVisible({
+      timeout: SEVERAL_ROUND_TRIPS_MS,
+    })
     // And the device holds A's active location and a saved cache copy that
     // names A's row
     await expect
@@ -464,7 +471,10 @@ test.describe('household switch', () => {
     // And the cart page shows B's row and not A's (a NEGATIVE CONTROL: the
     // page reloaded, and the cart page filters by the active location)
     await page.goto('/shopping/no-vendor')
-    await expect(page.getByLabel('Remove New Bread')).toBeVisible()
+    // The same chain as the first cart page load above: the longer wait
+    await expect(page.getByLabel('Remove New Bread')).toBeVisible({
+      timeout: SEVERAL_ROUND_TRIPS_MS,
+    })
     await expect(page.getByLabel('Remove Old Milk')).toHaveCount(0)
     await expect
       .poll(() =>

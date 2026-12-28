@@ -11,6 +11,7 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
+import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
@@ -22,7 +23,12 @@ import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { Button } from '@/components/ui/button'
-import { useQuickUpdateSave, useStockedItems, useUpdateItem } from '@/hooks'
+import {
+  useQuickUpdatePlace,
+  useQuickUpdateSave,
+  useStockedItems,
+  useUpdateItem,
+} from '@/hooks'
 import {
   useActiveLocationRights,
   useCreateHere,
@@ -94,7 +100,9 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   )
   const quickUpdateItem =
     allItems.find((i) => i.id === quickUpdateItemId) ?? null
-  const quickUpdateSave = useQuickUpdateSave(quickUpdateItem)
+  // The total view: which place the dialog changes (sub-locations PR W2)
+  const quickUpdatePlace = useQuickUpdatePlace(quickUpdateItem)
+  const quickUpdateSave = useQuickUpdateSave(quickUpdatePlace.item)
 
   const vendor = vendors.find((v) => v.id === vendorId)
 
@@ -409,6 +417,8 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
                 nameClassName="normal-case"
               />
             </h1>
+            {/* Only on a location with sub-locations (design 4.3) */}
+            <ActiveSubLocationViewMenu />
             {notes.button}
             {!isUnsorted && (
               <Link
@@ -561,7 +571,9 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
       />
       {quickUpdateItem && (
         <QuickUpdateDialog
-          item={quickUpdateItem}
+          item={quickUpdatePlace.item ?? quickUpdateItem}
+          places={quickUpdatePlace.places}
+          onSelectPlace={quickUpdatePlace.onSelectPlace}
           isOpen={true}
           onClose={() => setQuickUpdateItemId(null)}
           settingsAccess={quickUpdateSave.settingsAccess}

@@ -205,7 +205,7 @@ export function RecipeInfoForm({
           label={t('common.nameLabel')}
           value={names}
           onChange={setNames}
-          autoFocus={!readOnly}
+          autoFocus={readOnly ? false : 'whenIdle'}
           readOnly={readOnly}
           inputClassName="capitalize"
           error={nameError}

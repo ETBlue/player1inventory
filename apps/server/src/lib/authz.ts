@@ -1,5 +1,5 @@
 import { GraphQLError } from 'graphql'
-import type { HouseholdRole, LocationRole, Prisma } from '@prisma/client'
+import type { HouseholdRole, LocationRole, Prisma, Location as PrismaLocation } from '@prisma/client'
 import {
   BUILT_IN_REFERENCE,
   LOCATION_ROLE_RANK,
@@ -451,38 +451,80 @@ export function locationRolesByLocation(
   ctx: Context,
   householdId: string,
 ): Promise<Map<string, LocationRole>> {
-  const userId = requireAuth(ctx)
-  const cache = ctx.requestCache
-  const known = cache?.locationRoles?.get(householdId)
+  const known = ctx.requestCache?.locationRoles?.get(householdId)
   if (known) return known
-  const counted = countedLocationRole(userId)
-  const lookup = prisma.locationMember
-    .findMany({
-      where: {
-        ...counted,
-        // Inside the same `location` object as the H18 filter, as in
-        // `locationIdsWithRole`: a second `location` key would replace it.
-        location: { ...counted.location, householdId },
-      },
-      select: { locationId: true, role: true },
-    })
-    .then(async (rows) => {
-      // Every sub-location gets its top's role (sub-locations design 3.2), so
-      // `Location.myRole` on a sub-location is the inherited role.
-      const topRoles = new Map(rows.map((r) => [r.locationId, r.role]))
-      const tree = await treeRowsOf([...topRoles.keys()], householdId)
-      const roles = new Map<string, LocationRole>()
-      for (const row of tree) {
-        const role = topRoles.get(row.topLocationId)
-        if (role) roles.set(row.id, role)
-      }
-      return roles
-    })
+  return rememberRoles(ctx, householdId, rolesAndRowsOf(ctx, householdId)).then((r) => r.roles)
+}
+
+/**
+ * Every location of `householdId` the caller holds a counted role on (any
+ * role, so the same set as `locationIdsWithRole(ctx, 'viewer', { householdId })`),
+ * as whole `Location` rows. This is the location switcher's list (the
+ * `locations` query).
+ *
+ * It makes the same two reads as `locationRolesByLocation`, and fills that
+ * cache from them. So `Location.myRole` on each row waits for no new query,
+ * and the tree read returns the whole rows: no second read by id (bug doc
+ * docs/global/bugs/2026-12-28-bug-neon-locations-timeout.md).
+ */
+export async function locationsWithRole(ctx: Context, householdId: string): Promise<PrismaLocation[]> {
+  const read = rolesAndRowsOf(ctx, householdId)
+  if (!ctx.requestCache?.locationRoles?.has(householdId)) rememberRoles(ctx, householdId, read)
+  const { roles, rows } = await read
+  return rows.filter((row) => roles.has(row.id))
+}
+
+/** Keep the role map of `read` on the request, for `locationRolesByLocation`. */
+function rememberRoles<T extends { roles: Map<string, LocationRole> }>(
+  ctx: Context,
+  householdId: string,
+  read: Promise<T>,
+): Promise<T> {
+  const cache = ctx.requestCache
   if (cache) {
     cache.locationRoles ??= new Map()
-    cache.locationRoles.set(householdId, lookup)
+    cache.locationRoles.set(
+      householdId,
+      read.then((r) => r.roles),
+    )
   }
-  return lookup
+  return read
+}
+
+/**
+ * The two reads behind `locationRolesByLocation` and `locationsWithRole`:
+ * the caller's counted role rows in `householdId` (decision H18), then every
+ * row of those trees. Every sub-location gets its top's role (sub-locations
+ * design 3.2), so `Location.myRole` on a sub-location is the inherited role.
+ */
+async function rolesAndRowsOf(
+  ctx: Context,
+  householdId: string,
+): Promise<{ roles: Map<string, LocationRole>; rows: PrismaLocation[] }> {
+  const userId = requireAuth(ctx)
+  const counted = countedLocationRole(userId)
+  const members = await prisma.locationMember.findMany({
+    where: {
+      ...counted,
+      // Inside the same `location` object as the H18 filter, as in
+      // `locationIdsWithRole`: a second `location` key would replace it.
+      location: { ...counted.location, householdId },
+    },
+    select: { locationId: true, role: true },
+  })
+  const topRoles = new Map(members.map((r) => [r.locationId, r.role]))
+  if (topRoles.size === 0) return { roles: new Map(), rows: [] }
+  // The household filter is applied again here, so a tree row of another
+  // household can never be listed.
+  const rows = await prisma.location.findMany({
+    where: { topLocationId: { in: [...topRoles.keys()] }, householdId },
+  })
+  const roles = new Map<string, LocationRole>()
+  for (const row of rows) {
+    const role = topRoles.get(row.topLocationId)
+    if (role) roles.set(row.id, role)
+  }
+  return { roles, rows }
 }
 
 /**
@@ -667,6 +709,9 @@ export type CatalogModel =
   | 'shelf'
   | 'nutrient'
   | 'effect'
+  // Interchangeable groups (plan PR G1a): household catalog rows that a
+  // member write and a group stock write attach by id.
+  | 'itemGroup'
 
 /**
  * Every model scoped by its own `householdId` column: the catalog models, plus
@@ -749,6 +794,7 @@ function catalogDelegate(model: HouseholdScopedModel): CatalogDelegate {
     shelf: prisma.shelf,
     nutrient: prisma.nutrient,
     effect: prisma.effect,
+    itemGroup: prisma.itemGroup,
     nutrientEffect: prisma.nutrientEffect,
     referenceOverride: prisma.referenceOverride,
   } satisfies Record<HouseholdScopedModel, CatalogDelegate>
@@ -1050,6 +1096,7 @@ const CATALOG_LABEL: Record<CatalogModel, string> = {
   shelf: 'shelf',
   nutrient: 'nutrient',
   effect: 'effect',
+  itemGroup: 'interchangeable group',
 }
 
 /**

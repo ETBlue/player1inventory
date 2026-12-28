@@ -380,16 +380,30 @@ function mutationText(field: string, arg: string, type: string) {
  */
 const NUTRIENT_IMPORTS = ['bulkCreateNutrientData', 'bulkUpsertNutrientData'] as const
 
+/**
+ * The six interchangeable group imports (plan PR G1b). Their role gate is
+ * tested in `import-item-groups.resolver.test.ts`, on the group fake: a
+ * household member is refused before any read, for a full and an empty batch.
+ */
+const ITEM_GROUP_IMPORTS = [
+  'bulkCreateItemGroups',
+  'bulkUpsertItemGroups',
+  'bulkCreateItemGroupMembers',
+  'bulkUpsertItemGroupMembers',
+  'bulkCreateItemGroupStocks',
+  'bulkUpsertItemGroupStocks',
+] as const
+
 describe('the import role gate (households H4 task E.3, decision T8)', () => {
-  it('covers all 26 bulk import mutations', () => {
+  it('covers all 32 bulk import mutations', () => {
     // So a mutation added later without a row here is noticed.
     expect(MUTATIONS).toHaveLength(24)
     expect(new Set(MUTATIONS.map((m) => m.field)).size).toBe(24)
     const fields = Object.keys(createExecutableSchema().getMutationType()?.getFields() ?? {})
       .filter((name) => /^bulk(Create|Upsert)/.test(name))
       .sort()
-    expect(fields).toEqual([...MUTATIONS.map((m) => m.field), ...NUTRIENT_IMPORTS].sort())
-    expect(fields).toHaveLength(26)
+    expect(fields).toEqual([...MUTATIONS.map((m) => m.field), ...NUTRIENT_IMPORTS, ...ITEM_GROUP_IMPORTS].sort())
+    expect(fields).toHaveLength(32)
   })
 
   for (const { field, arg, type, rows } of MUTATIONS) {

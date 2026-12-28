@@ -3,7 +3,7 @@ title: Connect an AI agent (MCP)
 description: Let an AI agent read your carts, stock, nutrients and effects in cloud mode, and suggest missing names and store links, with a personal access token.
 ---
 
-**An AI agent can read your shopping carts, your stock and the nutrients of your items, and tell you what to buy. It can also suggest names that are missing in English or Chinese, and links to the web pages of your stores. It cannot change anything else, and a suggestion changes nothing until a household owner or manager approves it.**
+**An AI agent can read your shopping carts, your stock and the nutrients of your items, and tell you what to buy. It can also suggest names that are missing in English or TW Mandarin, and links to the web pages of your stores. It cannot change anything else, and a suggestion changes nothing until a household owner or manager approves it.**
 
 This page is for people who use the app in **cloud mode**. Local mode has no server, so it has no access tokens.
 
@@ -32,7 +32,7 @@ A token reads **one household**: the one you choose when you make it. It reads e
 
 1. Open the app and sign in (cloud mode).
 2. Open **Account**: on a computer, the 👤 button at the bottom of the sidebar; on a phone, **Settings**, then the **Account** section.
-3. In **Access tokens**, press **New token**.
+3. Open **Access tokens**. The page opens on the **Active** tab. Press **New token**.
 4. Give it a name you will recognise later, for example "Claude Code on my laptop".
 5. Choose how long it works: 30 days, 90 days, 1 year or never. Shorter is safer.
 6. Choose the household it reads.
@@ -42,9 +42,9 @@ The dialog now shows three things:
 
 | Field | What it is |
 |---|---|
-| **Your token** | the token, starting with `p1i_pat_`. **It is shown only once.** Press **Copy** next to it and keep it somewhere safe, such as a password manager |
-| **Server URL** | the address the agent connects to. It ends in `/mcp`. Press **Copy** next to it to copy it |
-| **Claude Code command** | the command of section 2 with your server URL and token in it. Press **Copy command** to copy it |
+| **Your token** | the token, starting with `p1i_pat_`. **It is shown only once.** It is hidden as dots, so a screenshot does not show it. Press the eye button to see it. Press the copy button next to it and keep it somewhere safe, such as a password manager. The copy button copies the real token, also while it is hidden |
+| **Server URL** | the address the agent connects to. It ends in `/mcp`. Press the copy button next to it to copy it |
+| **Claude Code command** | the command of section 2 with your server URL and token in it. Its token part is hidden as dots too. Press the copy button next to it to copy the whole command |
 
 Then press **Done**. After that the app shows only the last four characters of the token.
 
@@ -70,13 +70,48 @@ claude mcp add --transport http p1i <SERVER_URL> \
   --header "Authorization: Bearer <TOKEN>"
 ```
 
-The new token dialog also shows this command with your server URL and token already in it. Press **Copy command** and paste it in a terminal.
+The new token dialog also shows this command with your server URL and token already in it. Press the copy button next to it and paste it in a terminal.
 
 `p1i` is the name Claude Code uses for this server; you can choose another. Then start Claude Code and ask, for example:
 
 > What should I buy at Costco?
 
 Run `claude mcp list` to see the server, and `claude mcp remove p1i` to remove it.
+
+### Claude app (claude.ai, Claude Desktop)
+
+In the Claude app the server is a **custom connector**. Add it once on claude.ai or in
+Claude Desktop. The Claude mobile app can then use it too.
+
+1. Open the connectors page: [claude.ai/customize/connectors](https://claude.ai/customize/connectors).
+2. Press **+ Add**, then **Add custom connector**.
+3. Paste the **Server URL** from the new token dialog. Press **Continue**.
+4. Check the name. For example, "Player 1 Inventory".
+5. Under **Sign-in method**, choose **API key**. Paste your token.
+6. Under **Send as**, choose **Authorization: Bearer**. The app adds the word "Bearer" for
+   you, so paste only the token.
+7. Press **Add**.
+
+Then try it in a chat:
+
+1. Start a new chat.
+2. Press the **+** button at the lower left, then **Connectors**. Turn the new connector on.
+3. Ask, for example:
+
+   > What should I buy at Costco?
+
+4. Claude asks before it uses a tool. Allow the request to let it read your app. Choose
+   **Allow always** only if you trust the tool.
+
+If the connector does not work, make the token again and check that you pasted the whole
+token, starting with `p1i_pat_`. A connector cannot be edited: to change the token, remove
+the connector and add it again.
+
+The menu names above come from Anthropic's help page
+[Getting started with custom connectors using remote MCP](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp)
+(checked 2026-12-28). If the Claude app looks different, follow that page. On the Free plan,
+Claude allows one custom connector. On a Team or Enterprise plan, an organization owner
+adds the connector, and members press **Connect**.
 
 ### Other clients
 
@@ -215,8 +250,8 @@ Some example questions:
 ## Revoke a token
 
 1. Open **Account** › **Access tokens**.
-2. Press the bin button next to the token, then **Revoke**.
+2. On the **Active** tab, press the bin button next to the token, then **Revoke**.
 
-The token stops working at once: the server answers `401`. The token stays in the list as "Revoked". An expired token stays in the list as "Expired".
+The token stops working at once: the server answers `401`. The token moves to the **Revoked** tab and says "Revoked". An expired token is on the **Revoked** tab too, and says "Expired".
 
 A token of a household you have left shows "No access to …". It does not work any more; you can revoke it to clean up the list.

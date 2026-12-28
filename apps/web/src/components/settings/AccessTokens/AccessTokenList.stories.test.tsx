@@ -1,22 +1,23 @@
 import { composeStories } from '@storybook/react'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import * as stories from './AccessTokensCard.stories'
+import * as stories from './AccessTokenList.stories'
 
 const {
   Empty,
   SeveralTokens,
+  ActiveOfMixed,
   RevokedAndExpired,
+  NothingRevoked,
   NoAccess,
   ManyTokens,
-  Compact,
 } = composeStories(stories)
 
-describe('AccessTokensCard stories smoke tests', () => {
+describe('AccessTokenList stories smoke tests', () => {
   it('Empty says there is no token', () => {
     render(<Empty />)
     expect(
-      screen.getByRole('heading', { name: 'Access tokens' }),
+      screen.getByRole('heading', { name: 'Active tokens (0)' }),
     ).toBeInTheDocument()
     expect(screen.getByText('No tokens yet.')).toBeInTheDocument()
   })
@@ -27,11 +28,28 @@ describe('AccessTokensCard stories smoke tests', () => {
     expect(screen.getByText(/Never expires · Never used/)).toBeInTheDocument()
   })
 
-  it('RevokedAndExpired shows both states and one Revoke button', () => {
+  it('ActiveOfMixed shows only the open token', () => {
+    render(<ActiveOfMixed />)
+    expect(screen.getByText('Claude Code on my laptop')).toBeInTheDocument()
+    expect(screen.queryByText('Old agent')).toBeNull()
+    expect(screen.queryByText('Trial')).toBeNull()
+  })
+
+  it('RevokedAndExpired shows both states and no Revoke button', () => {
     render(<RevokedAndExpired />)
     expect(screen.getByText('Revoked')).toBeInTheDocument()
     expect(screen.getByText('Expired')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /^Revoke / })).toHaveLength(1)
+    expect(screen.queryAllByRole('button', { name: /^Revoke / })).toHaveLength(
+      0,
+    )
+    expect(screen.queryByText('Claude Code on my laptop')).toBeNull()
+  })
+
+  it('NothingRevoked says so', () => {
+    render(<NothingRevoked />)
+    expect(
+      screen.getByText('No revoked or expired tokens.'),
+    ).toBeInTheDocument()
   })
 
   it('NoAccess names the household', () => {
@@ -44,12 +62,5 @@ describe('AccessTokensCard stories smoke tests', () => {
     expect(
       screen.getByRole('button', { name: 'Show all (7)' }),
     ).toBeInTheDocument()
-  })
-
-  it('Compact has a full-width New token button', () => {
-    render(<Compact />)
-    expect(screen.getByRole('button', { name: 'New token' })).toHaveClass(
-      'w-full',
-    )
   })
 })

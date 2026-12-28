@@ -151,9 +151,14 @@ vi.mock('../lib/prisma.js', async () => {
       extra,
     ],
   )
+  // Interchangeable groups (plan PR G1b): read-only here, for "an item in
+  // a group stays consumable" (lib/consumable.ts).
+  const { createItemGroupFake } = await import('../test/itemGroupFake.js')
+  const groups = createItemGroupFake()
   return {
     prisma: {
       ...world.client,
+      itemGroupMember: groups.client.itemGroupMember,
       $world: world,
       $carts: carts,
       $logs: logs,

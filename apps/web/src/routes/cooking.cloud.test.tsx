@@ -146,6 +146,13 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
     // The pantry hooks read `PantryData` now, not `GetItems`. The fixture
     // below is still written as an item list; `asPantryDataResult` lifts each
     // item's inline stock values into the ItemStock row the join reads.
+    // The total view's choice (sub-locations PR W2), read by `useItems`.
+    useLocationViewPreferencesQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useSetLocationViewPreferenceMutation: () => [vi.fn(), {}],
     usePantryDataQuery: () => asPantryDataResult(mockUseGetItemsQuery(), LOC_A),
     useGetRecipesQuery: () => mockUseGetRecipesQuery(),
     useConsumeRecipesMutation: () => [mockConsumeRecipes, {}],

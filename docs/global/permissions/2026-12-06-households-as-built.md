@@ -497,13 +497,13 @@ No migration: S1 added every column. GraphQL changes are additions only;
 
 | Field | Role | Rule |
 |---|---|---|
-| `itemStocks(locationId, includeSubLocations)` | `viewer` of the location (its top's role) | `true`: the rows of the location and every sub-location below it (`subtreeIds`), each with its own `locationId`. Absent, null or false: the old answer |
+| `itemStocks(locationId, includeSubLocations)` | `viewer` of the location (its top's role) | `true`: the rows of the location and every sub-location below it (`subtreeIds`), each with its own `locationId`. Absent, null or false: the old answer. The tree read (one query since 2026-12-28) goes out together with the role check, so both forms wait for 2 queries in a row (`docs/global/bugs/2026-12-28-bug-item-stocks-tree-round-trips.md`) |
 | `CheckoutItemInput.locationId` | `participant` of the cart's location | a line's stock and log row go to that place. It must be in the cart location's tree (`requireLocationInTree` through `tx`, before any write), else `BAD_USER_INPUT`, `LOCATION_NOT_IN_TREE`. Absent: the cart's location |
 | `ConsumeRecipesItemInput.locationId` | `participant` of the cook's location | the same rule for one cooked item. The row lock, the stock write and the log row name that place. One item may come from two places in one cook; rows lock in (item, place) order |
 | `setLocationViewPreference(locationId, includeSubLocations, includeSubLocationWarnings)` | any role (`viewer`), location in the caller's household | writes only the caller's own `LocationPreference` row. An argument left out keeps the value; null resets it |
 | `Location.includeSubLocations`, `Location.includeSubLocationWarnings` | — | the caller's own choice, `true` when no choice is saved (owner answer N5). Read with the one per-request read of the caller's rows (`locationPreferencesOf`) |
 | `UpdateLocationInput.warnExpiring`, `warnNotChecked`, `notCheckedDays`, `warnLowStock` | `organizer` of the location's top (Q64) | absent or null keeps a switch. Days 1 to 365, else `NOT_CHECKED_DAYS_RANGE` (the same reason as the import) |
-| `locationWarnings` | any role | one row per location of the caller's household where the caller has a role (`locationIdsWithRole`), with that location's OWN counts. A sub-location's counts are not added to its parent: the web adds them by the person's choice (Q56) |
+| `locationWarnings` | any role | one row per location of the caller's household where the caller has a role (`locationIdsWithRole`), with that location's OWN counts. A sub-location's counts are not added to its parent: the web adds them by the person's choice (Q56). Since interchangeable groups PR G2, `low` also counts each group below its refill level at that location (its group row and that location's member stock; one read of the group rows and one of the members) |
 
 - The counting rule is shared code: `locationWarningCounts` and `isExpiringSoon` in
   `packages/types/src/quantity.ts`, and the expiry date rule (`computeExpiryDate`) moved to
@@ -562,9 +562,137 @@ transactions, so no time limit applies; the page gave up instead.
   checks stay one per distinct location.
 - Test: `import-round-trips.resolver.test.ts` runs 1 row and 20 rows and compares the
   logged queries (`countingClient`, `test/countQueries.ts`).
-- Known gaps: `bulkUpsertItems`, `bulkUpsertItemStocks`, `bulkCreateRecipes` and the other
-  upserts still write one row at a time (restoring a backup, not "Add from template").
-  "Add from template" still sends one `updateVendor` per store that gets template links.
+- Known gaps: `bulkUpsertItems`, `bulkUpsertItemStocks` and the other upserts still write
+  one row at a time (restoring a backup, not "Add from template"). "Add from template"
+  still sends one `updateVendor` per store that gets template links.
+- **`bulkCreateRecipes` (2026-12-27, issue #740).** It made 4 queries per recipe (create,
+  read the items, write the item lines, read back). 25 recipes cost 100 round trips, about
+  15 s on the Neon test branch, so the E2E seed of `back-scroll-position.spec.ts` ran out of
+  its 30 s test budget. Now it makes the same queries for any batch size: the role reads,
+  the guard, one read of the named items, one `createMany` for the recipes, one for the item
+  lines, one closing read. The recipes are one statement: all of them are written or none.
+  Bug doc: `docs/global/bugs/2026-12-27-bug-bulk-recipes-round-trips.md`.
+
+
+## The location list and first sign-in on a slow database (2026-12-28)
+
+Branch `fix/neon-locations-timeout-switcher-focus`. Bug doc:
+`docs/global/bugs/2026-12-28-bug-neon-locations-timeout.md`.
+
+- **`locations` waits for 3 queries in a row** (it was 7). `locationsWithRole(ctx,
+  householdId)` (`lib/authz.ts`) reads the counted role rows, then the whole tree rows, and
+  keeps the role map on the request, so `Location.myRole` reads nothing new.
+  `locationRolesByLocation` makes the same two reads. The preference rows start together
+  with the household read.
+- **First sign-in:** the parallel first requests of one process share one setup run
+  (`setupInFlight` in `lib/household.ts`). The transaction makes 5 queries and uses
+  `LONG_TRANSACTION`. The `User` row lock still guards requests in another process.
+- Tests: `location-round-trips.resolver.test.ts`, `lib/household.test.ts` › *first
+  sign-in on a slow database*.
+## Interchangeable groups: roles and the guard (plan PR G1a, 2026-12-27)
+
+Branch `feature/item-groups-g1a-server`. Migration `20261229000000_add_item_groups` adds
+four tables: `ItemGroup`, `ItemGroupMember`, `ItemGroupStock`, `RecipeGroupLine`. Design:
+`docs/features/items/2026-12-26-interchangeable-groups-design.md`. Code:
+`resolvers/itemGroup.resolver.ts`, `lib/itemGroupGuard.ts`, `packages/types/src/itemGroups.ts`.
+
+**Roles.**
+
+| Write | Check |
+|---|---|
+| `createItemGroup`, `updateItemGroup`, `deleteItemGroup` | `requireCatalogRole(ctx, 'manager')` |
+| `addItemGroupMembers`, `removeItemGroupMember`, `updateItemGroupMember`, `reorderItemGroupMembers` | `manager`; the group and every item through `requireCatalogIds` (`CatalogModel` gained `itemGroup`) |
+| "move the targets" (`moveTargets`) and "give back" (`giveBackTargets`) | NO location check. They change every location of the household (owner answer GQ1 C). A manager with no location role may do them |
+| `setItemGroupStock` (the group's target, refill and "Active at" at ONE location) | `requireLocationRole(ctx, locationId, 'participant')`, the item target rule (GQ3 A). A sub-location uses its top's role. Member items through `requireLocationItems` |
+| reads `itemGroups`, `itemGroupDeleteImpact` | `member`. `itemGroupStocks` asks `viewer` at the location, and takes `includeSubLocations` like `itemStocks` |
+
+**The guard (`ITEM_GROUP_CHANGED`).** Every save of a group, a member or a group stock row
+sends `baseUpdatedAt`. The write is a conditional `updateMany` / `deleteMany` on
+`updatedAt`; zero rows means someone saved first, and nothing is written. For
+`setItemGroupStock`, `baseUpdatedAt: null` means "there was no row"; a create that hits the
+unique index is also `ITEM_GROUP_CHANGED`. A reorder with any stale base writes nothing.
+`deleteItemGroup` has no guard. No write uses `upsert` (the fake refuses it).
+
+**Members.** An item is in at most one group (unique index on `itemId`). An item in another
+group is `ITEM_IN_OTHER_GROUP` with `extensions.groupId`, unless the input names that group
+in `fromGroupId` with its `fromBaseUpdatedAt` ("Move here"). A unique-index race the read
+did not see is also `ITEM_IN_OTHER_GROUP`. A non-consumable item is `NOT_CONSUMABLE`;
+`countsAs <= 0` is `COUNTS_AS_NOT_POSITIVE` (also a CHECK in SQL).
+
+**Targets.**
+
+- "Move the targets": at every location where the member's stock row is ACTIVE and has a
+  target or a refill above 0, add (target × countsAs) and (refill × countsAs) to the group
+  row there (created if missing), then set the member's target and refill to 0.
+- "Give back": at every location where the member's row is active with target 0 and the
+  group row is active with a target above 0, set the member's target to
+  groupTarget / countsAs (and the same for refill), rounded to 0.1 (owner, 2026-12-28). A
+  value above 0 never rounds down to 0: it becomes at least 0.1. A group refill of 0 gives
+  back 0. An own target above 0 stays. The group row does not change.
+- Neither sets `lastCheckedAt` (a target is not a count). `setItemGroupStock` with
+  `memberStocks` saves member amounts through `writeStock` in the same transaction: an
+  amount sets `lastCheckedAt` and writes one `stockCount` log row, like `upsertItemStock`.
+
+**Household data.** `deleteHouseholdData` deletes the four tables (so `clearAllData` and
+the household delete clear groups too). `emptyHouseholdWhere` gained ONE key,
+`itemGroups: { none: {} }`: the other three tables hang off a group. The `/e2e/cleanup` SQL
+deletes all four (37 counts). Backups and imports of groups come in PR G1b (next section).
+
+**Tests.** The shared fake is `test/itemGroupFake.ts` (unique keys, CHECKs, cascades, a
+forward-only clock). Resolver tests use `test/itemGroupWorld.ts` and
+`test/itemGroupFixtures.ts`. Real SQL: `e2e/tests/item-groups-api.spec.ts`.
+
+## Interchangeable groups: recipes, imports, the unit switch (plan PR G1b, 2026-12-28)
+
+Branch `feature/item-groups-g1b-server`. No migration. Code:
+`resolvers/recipe.resolver.ts`, `lib/recipeGroupLines.ts`, `resolvers/itemGroupImport.resolver.ts`,
+`resolvers/import.resolver.ts`, `resolvers/itemStock.resolver.ts` (`applyUnitSwitch`),
+`lib/consumable.ts`.
+
+**Recipe group lines.** `Recipe.groupLines` (new field) and an optional `groupLines` on
+`createRecipe` / `updateRecipe`. Absent keeps the stored lines (an old web bundle never sends
+it); a list replaces them, in one transaction, `order` = list position. `manager`; group ids
+through `requireCatalogIds`, before any write. An amount of 0 or below is `AMOUNT_NOT_POSITIVE`;
+a group named twice is `ITEM_GROUP_REPEATED`. The reads of `recipe.resolver.ts` include the
+lines (one query for a list); another resolver's recipe reads them only when a client asks.
+
+**The unit switch.** `ApplyUnitSwitchInput.itemGroupMember` (`countsAs`, `baseUpdatedAt`),
+optional. The member row is written LAST in the switch's transaction, conditional on
+`updatedAt`. A stale row, or an item no longer in a group, rolls back every write of the
+switch (`ITEM_GROUP_CHANGED`). The `manager` check the switch already makes covers it (GQ1 C).
+
+**"Not consumable" for a member (Q9, P7).** `updateItem`, `applyUnitSwitch`,
+`bulkUpdateItems` and `applyShelfFilterPicks` refuse to turn Consumable off for a group member
+(`requireNotInItemGroup`): `NOT_CONSUMABLE` with `extensions.itemIds` and
+`extensions.groupIds`, before any write. `bulkUpsertItems` drops the member row instead (an
+import never fails on one row). Since PR G2 (owner decision 2026-12-28) its answer names the
+group of each removed row in `Item.removedFromItemGroupId` (an optional field, null in every
+other answer), so the web can report it. The table is in `lib/consumable.ts`.
+
+**Imports.** Six mutations: `bulkCreate…` / `bulkUpsert…` for `ItemGroups`,
+`ItemGroupMembers` and `ItemGroupStocks`. All start with `requireCatalogRole(ctx, 'manager')`.
+
+| Rows | FORBIDDEN (nothing written) | SKIPPED |
+|---|---|---|
+| groups | an id held by another household's group (`requireOwnRowsOrUnclaimed`, which already took `itemGroup`) | create: a group the household has |
+| members | a group id of another household | a group that does not exist; an item that is not the household's or not consumable; an item in ANOTHER group (Q4); a second row for one item; create: an item already in this group |
+| group stock rows | a group or a location of another household; a location where the caller is below `participant`; a row id held by a row the caller may not write | a group or a location that does not exist; a second row for one pair; a stored row with the id but another pair; create: a pair that has a row |
+| recipe `groupLines` (`bulkCreateRecipes`, `bulkUpsertRecipes`) | — | a group that is not the household's; a second line for one group; an amount of 0 or below. Absent on upsert keeps the stored lines |
+
+- "Counts as" 0 or below, or a negative target, refuses the whole batch.
+- Each answer lists only the rows written: the web counts skipped rows as "sent minus
+  written". Reads and inserts are a fixed number of queries; a replace writes one row per
+  query.
+- Groups and members publish `CATALOG`; group stock rows publish `STOCK` at each location
+  written. All in `finally`, and only when a row was written.
+- `importCheck` takes `itemGroups` (a catalog list); `recordImport` takes an optional
+  `itemGroups` count. `clearAllData` already clears the four tables (G1a).
+- Imports do not use the `baseUpdatedAt` guard: a backup file has no screen state.
+
+**Tests.** `recipe-group-lines.resolver.test.ts`, `import-item-groups.resolver.test.ts`, the
+`applyUnitSwitch`, `item-consumable`, `item-bulk` and `recipe-consumable` resolver tests.
+`cleanup-endpoint.spec.ts` seeds a recipe group line, so every one of the 37 counts must be
+at least 1. Real SQL: `item-groups-api.spec.ts` (a recipe line, an import, a unit switch).
 
 ## Authorization: root `CLAUDE.md` text of 2026-12-14
 

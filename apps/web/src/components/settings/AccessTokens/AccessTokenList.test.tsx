@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AccessToken } from '@/hooks/useAccessTokens'
 import type { HouseholdChoice } from '@/hooks/useMyHouseholds'
-import { AccessTokensCard, type AccessTokensCardProps } from '.'
+import { AccessTokenList, type AccessTokenListProps } from '.'
 
-// MCP plan PR 3b, task 3b.2. The card takes its data as props; the hooks
+// MCP plan PR 3b, task 3b.2. The list takes its data as props; the hooks
 // are tested in `hooks/useAccessTokens.cloud.test.tsx`.
 
 const NOW = new Date('2026-12-07T12:00:00.000Z')
@@ -16,6 +16,10 @@ const PLAIN = 'p1i_pat_demoDEMOdemoDEMOdemoDEMOdemoDEMOdemoWxYz'
 const COMMAND =
   'claude mcp add --transport http p1i http://localhost:4000/mcp ' +
   `--header "Authorization: Bearer ${PLAIN}"`
+// The same command while its row is hidden: only the token part is dots.
+const MASKED_COMMAND =
+  'claude mcp add --transport http p1i http://localhost:4000/mcp ' +
+  '--header "Authorization: Bearer ••••••••"'
 
 // The ACTIVE household is the SECOND in the list, so a dialog that took the
 // first one would send the wrong id.
@@ -56,7 +60,7 @@ function token(id: string, overrides: Partial<AccessToken> = {}): AccessToken {
   }
 }
 
-function renderCard(props: Partial<AccessTokensCardProps> = {}) {
+function renderList(props: Partial<AccessTokenListProps> = {}) {
   const onCreate = vi.fn(async (input: { name: string }) => ({
     __typename: 'CreatedAccessToken' as const,
     plainToken: PLAIN,
@@ -64,7 +68,8 @@ function renderCard(props: Partial<AccessTokensCardProps> = {}) {
   }))
   const onRevoke = vi.fn(async () => {})
   render(
-    <AccessTokensCard
+    <AccessTokenList
+      view="active"
       tokens={[token('tok-1')]}
       households={HOUSEHOLDS}
       onCreate={onCreate}
@@ -88,11 +93,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('AccessTokensCard', () => {
+describe('AccessTokenList', () => {
   it('user sees that a token can also send name and link suggestions for review', () => {
     // Catalog templates plan PR M2, task M2.2: the MCP tool `suggest_names`;
     // vendor links plan PR V2b: `suggest_links`
-    renderCard()
+    renderList()
     expect(
       screen.getByText(
         /Let an AI agent read your carts and stock, and suggest missing names and store links\. It cannot change anything else\. A household owner or manager reviews each suggestion on the Missing names page or the Suggested links page\./,
@@ -101,7 +106,7 @@ describe('AccessTokensCard', () => {
   })
 
   it('user sees each token with its last four characters, household and expiry', () => {
-    renderCard()
+    renderList()
 
     expect(screen.getByText('Token tok-1')).toBeInTheDocument()
     expect(screen.getByText('p1i_pat_…AbCd')).toBeInTheDocument()
@@ -113,13 +118,13 @@ describe('AccessTokensCard', () => {
     expect(household.closest('.capitalize')).toBeNull()
   })
 
-  it('user sees an empty card when there is no token', () => {
-    renderCard({ tokens: [] })
+  it('user sees an empty list when there is no token', () => {
+    renderList({ tokens: [] })
     expect(screen.getByText('No tokens yet.')).toBeInTheDocument()
   })
 
   it('user sees "No access" on a token of a household they left, and can still revoke it', () => {
-    renderCard({ tokens: [token('tok-gone', { hasAccess: false })] })
+    renderList({ tokens: [token('tok-gone', { hasAccess: false })] })
 
     expect(screen.getByText('No access to the Lin home')).toBeInTheDocument()
     expect(
@@ -127,14 +132,46 @@ describe('AccessTokensCard', () => {
     ).toBeInTheDocument()
   })
 
-  it('user sees revoked and expired tokens with no Revoke button', () => {
-    renderCard({
+  it('user sees only active tokens in the Active tab, with a count', () => {
+    // Given a revoked, an expired, a "No access" and an open token
+    renderList({
+      tokens: [
+        token('tok-r', { revokedAt: '2026-12-02T00:00:00.000Z' }),
+        token('tok-e', { expiresAt: '2026-12-06T00:00:00.000Z' }),
+        token('tok-gone', { hasAccess: false }),
+        token('tok-open'),
+      ],
+    })
+
+    // Then the Active tab shows the open one and the "No access" one only
+    expect(
+      screen.getByRole('heading', { name: 'Active tokens (2)' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Token tok-open')).toBeInTheDocument()
+    expect(screen.getByText('Token tok-gone')).toBeInTheDocument()
+    expect(screen.queryByText('Token tok-r')).toBeNull()
+    expect(screen.queryByText('Token tok-e')).toBeNull()
+    expect(screen.getByRole('button', { name: 'New token' })).toBeEnabled()
+  })
+
+  it('user sees revoked and expired tokens in the Revoked tab, with no Revoke button and no New token', () => {
+    renderList({
+      view: 'revoked',
       tokens: [
         token('tok-r', { revokedAt: '2026-12-02T00:00:00.000Z' }),
         token('tok-e', { expiresAt: '2026-12-06T00:00:00.000Z' }),
         token('tok-open'),
       ],
     })
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Revoked and expired tokens (2)',
+      }),
+    ).toBeInTheDocument()
+    // The open token is not in this tab
+    expect(screen.queryByText('Token tok-open')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New token' })).toBeNull()
 
     expect(screen.getByText('Revoked')).toBeInTheDocument()
     expect(screen.getByText('Expired')).toBeInTheDocument()
@@ -144,16 +181,19 @@ describe('AccessTokensCard', () => {
     expect(
       screen.queryByRole('button', { name: 'Revoke Token tok-e' }),
     ).toBeNull()
-    // A control: the open token keeps its button
+  })
+
+  it('user sees a plain line when nothing is revoked', () => {
+    renderList({ view: 'revoked' })
     expect(
-      screen.getByRole('button', { name: 'Revoke Token tok-open' }),
+      screen.getByText('No revoked or expired tokens.'),
     ).toBeInTheDocument()
   })
 
   it('user sees the 5 newest tokens, then Show all', async () => {
     const user = userEvent.setup()
     const tokens = Array.from({ length: 7 }, (_, i) => token(`t${i + 1}`))
-    renderCard({ tokens })
+    renderList({ tokens })
 
     expect(screen.getByText('Token t5')).toBeInTheDocument()
     expect(screen.queryByText('Token t6')).toBeNull()
@@ -166,7 +206,7 @@ describe('AccessTokensCard', () => {
 
   it('user with 20 open tokens cannot start a new one, and is told why', () => {
     const tokens = Array.from({ length: 20 }, (_, i) => token(`t${i}`))
-    renderCard({ tokens })
+    renderList({ tokens })
 
     const button = screen.getByRole('button', { name: 'New token' })
     expect(button).toBeDisabled()
@@ -179,7 +219,7 @@ describe('AccessTokensCard', () => {
     const tokens = Array.from({ length: 20 }, (_, i) =>
       token(`t${i}`, i === 0 ? { revokedAt: '2026-12-02T00:00:00.000Z' } : {}),
     )
-    renderCard({ tokens })
+    renderList({ tokens })
     expect(screen.getByRole('button', { name: 'New token' })).toBeEnabled()
   })
 })
@@ -187,7 +227,7 @@ describe('AccessTokensCard', () => {
 describe('the new token dialog', () => {
   it('user creates a token for the household they act in by default', async () => {
     // Given the active household is the second one in the list
-    const { onCreate } = renderCard()
+    const { onCreate } = renderList()
 
     // When the person names the token and presses Create
     const { user, dialog } = await openDialogAndName('  Claude  ')
@@ -206,7 +246,7 @@ describe('the new token dialog', () => {
   })
 
   it('user can pick another household and another expiry', async () => {
-    const { onCreate } = renderCard()
+    const { onCreate } = renderList()
     const { user, dialog } = await openDialogAndName('Agent')
 
     await user.click(
@@ -226,7 +266,7 @@ describe('the new token dialog', () => {
 
   it('keeps Create off while the name is empty or the households load', async () => {
     const user = userEvent.setup()
-    renderCard({ households: undefined })
+    renderList({ households: undefined })
     await user.click(screen.getByRole('button', { name: 'New token' }))
     const dialog = await screen.findByRole('dialog')
     const create = within(dialog).getByRole('button', { name: 'Create' })
@@ -238,12 +278,16 @@ describe('the new token dialog', () => {
   })
 
   it('user sees the token once; after Done it is gone, also when the dialog opens again', async () => {
-    renderCard()
+    renderList()
     const { user, dialog } = await openDialogAndName('Claude')
     await user.click(within(dialog).getByRole('button', { name: 'Create' }))
 
-    // The token shows once, with the warning and the server URL
+    // The token shows once, hidden at first, with the warning and the
+    // server URL. The real token is not on the page until Show token
     const field = await within(dialog).findByLabelText('Your token')
+    expect(field).toHaveValue('••••••••')
+    expect(document.body.innerHTML).not.toContain(PLAIN)
+    await user.click(within(dialog).getByRole('button', { name: 'Show token' }))
     expect(field).toHaveValue(PLAIN)
     expect(
       within(dialog).getByText(
@@ -270,7 +314,7 @@ describe('the new token dialog', () => {
   })
 
   it('user can copy the token, and hears that it was copied', async () => {
-    renderCard()
+    renderList()
     const { user, dialog } = await openDialogAndName('Claude')
     // After `userEvent.setup()`, which puts its own clipboard stub in place
     const writeText = vi.fn(async () => {})
@@ -293,20 +337,28 @@ describe('the new token dialog', () => {
   })
 
   it('user sees the Claude Code command with the server URL and the token', async () => {
-    renderCard()
+    renderList()
     const { user, dialog } = await openDialogAndName('Claude')
     await user.click(within(dialog).getByRole('button', { name: 'Create' }))
 
-    // The command field holds the whole one-line command
+    // The command field holds the whole one-line command. Hidden at first,
+    // only the token part is dots
     const field = await within(dialog).findByLabelText('Claude Code command')
+    expect(field).toHaveValue(MASKED_COMMAND)
+    // Show command shows the real command, and leaves the token row hidden:
+    // each row has its own toggle
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Show command' }),
+    )
     expect(field).toHaveValue(COMMAND)
+    expect(within(dialog).getByLabelText('Your token')).toHaveValue('••••••••')
     expect(field).toHaveAccessibleDescription(
       'Paste it in a terminal to add this server to Claude Code.',
     )
   })
 
   it('user can copy the command, and hears that the command was copied', async () => {
-    renderCard()
+    renderList()
     const { user, dialog } = await openDialogAndName('Claude')
     // After `userEvent.setup()`, which puts its own clipboard stub in place
     const writeText = vi.fn(async () => {})
@@ -335,8 +387,8 @@ describe('the new token dialog', () => {
     expect(commandStatus).toBeEmptyDOMElement()
   })
 
-  it('user is told to copy the command by hand when copying fails, and the command is selected', async () => {
-    renderCard()
+  it('user is told to copy the command by hand when copying fails, and the real command is shown and selected', async () => {
+    renderList()
     const { user, dialog } = await openDialogAndName('Claude')
     // No Clipboard API and no execCommand: both ways fail
     Object.defineProperty(navigator, 'clipboard', {
@@ -355,13 +407,14 @@ describe('the new token dialog', () => {
     expect(within(dialog).getAllByRole('status')[2]).toHaveTextContent(
       'Could not copy. Select the command and copy it by hand.',
     )
+    expect(field).toHaveValue(COMMAND)
     expect(field).toHaveFocus()
     expect(field.selectionStart).toBe(0)
     expect(field.selectionEnd).toBe(COMMAND.length)
   })
 
   it('user can copy the server URL, and hears that the server URL was copied', async () => {
-    renderCard()
+    renderList()
     const { user, dialog } = await openDialogAndName('Claude')
     // After `userEvent.setup()`, which puts its own clipboard stub in place
     const writeText = vi.fn(async () => {})
@@ -387,7 +440,7 @@ describe('the new token dialog', () => {
   })
 
   it('user is told to copy the server URL by hand when copying fails, and the URL is selected', async () => {
-    renderCard()
+    renderList()
     const { user, dialog } = await openDialogAndName('Claude')
     // No Clipboard API and no execCommand: both ways fail
     Object.defineProperty(navigator, 'clipboard', {
@@ -412,27 +465,35 @@ describe('the new token dialog', () => {
   })
 
   it('user finds each Copy button in the row of the field it copies, and Done alone at the right of the footer', async () => {
-    renderCard()
+    renderList()
     const { user, dialog } = await openDialogAndName('Claude')
     await user.click(within(dialog).getByRole('button', { name: 'Create' }))
     const token = await within(dialog).findByLabelText('Your token')
     const url = within(dialog).getByLabelText('Server URL')
+    const command = within(dialog).getByLabelText('Claude Code command')
 
-    // Each Copy button is in the row of its field
-    expect(token.closest('[data-copy-row]')).toContainElement(
-      within(dialog).getByRole('button', { name: 'Copy token' }),
-    )
-    expect(url.closest('[data-copy-row]')).toContainElement(
-      within(dialog).getByRole('button', { name: 'Copy server URL' }),
-    )
-
-    // The two in-row buttons show only "Copy": the row says what is copied.
-    // Their names still say it, so they can be told apart
-    for (const name of ['Copy token', 'Copy server URL']) {
-      expect(within(dialog).getByRole('button', { name })).toHaveTextContent(
-        /^Copy$/,
-      )
+    // Each icon button is in the row of its field
+    const rows: [HTMLElement, string[]][] = [
+      [token, ['Show token', 'Copy token']],
+      [url, ['Copy server URL']],
+      [command, ['Show command', 'Copy command']],
+    ]
+    for (const [field, names] of rows) {
+      const row = field.closest('[data-copy-row]') as HTMLElement
+      expect(
+        within(row)
+          .getAllByRole('button')
+          .map((b) => b.getAttribute('aria-label')),
+      ).toEqual(names)
+      // Icon only: no visible text. The name and the tooltip say it
+      for (const name of names) {
+        const button = within(row).getByRole('button', { name })
+        expect(button).toHaveTextContent(/^$/)
+        expect(button).toHaveAttribute('title', name)
+      }
     }
+    // The command is a one-line field now, not a text area
+    expect(command.tagName).toBe('INPUT')
 
     // Done is the only footer button, pushed to the right
     const done = within(dialog).getByRole('button', { name: 'Done' })
@@ -445,7 +506,7 @@ describe('the new token dialog', () => {
     const onCreate = vi.fn(async () => {
       throw new Error('refused')
     })
-    renderCard({ onCreate })
+    renderList({ onCreate })
     const { user, dialog } = await openDialogAndName('Claude')
 
     await user.click(within(dialog).getByRole('button', { name: 'Create' }))
@@ -461,9 +522,9 @@ describe('the new token dialog', () => {
 })
 
 describe('revoke', () => {
-  it('user is asked first, then the token is revoked and focus moves to the card heading', async () => {
+  it('user is asked first, then the token is revoked and focus moves to the list heading', async () => {
     const user = userEvent.setup()
-    const { onRevoke } = renderCard()
+    const { onRevoke } = renderList()
 
     // When the person presses Revoke
     await user.click(screen.getByRole('button', { name: 'Revoke Token tok-1' }))
@@ -485,14 +546,14 @@ describe('revoke', () => {
     )
     await waitFor(() =>
       expect(
-        screen.getByRole('heading', { name: 'Access tokens' }),
+        screen.getByRole('heading', { name: /^Active tokens/ }),
       ).toHaveFocus(),
     )
   })
 
   it('Cancel revokes nothing', async () => {
     const user = userEvent.setup()
-    const { onRevoke } = renderCard()
+    const { onRevoke } = renderList()
     await user.click(screen.getByRole('button', { name: 'Revoke Token tok-1' }))
     const confirm = await screen.findByRole('alertdialog')
     await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))

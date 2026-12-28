@@ -316,7 +316,7 @@ export function TagInfoForm({
           foldOpen={fill.foldOpen}
           onFoldOpenChange={fill.onFoldOpenChange}
           description={fill.description}
-          autoFocus={!readOnly}
+          autoFocus={readOnly ? false : 'whenIdle'}
           readOnly={readOnly}
           inputClassName="capitalize"
           error={nameError}

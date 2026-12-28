@@ -9,6 +9,30 @@ input RecipeItemInput {
 }
 
 """
+A recipe line that names an interchangeable group ("葉菜, 1 份"; design
+docs/features/items/2026-12-26-interchangeable-groups-design.md 2.1, Q8; plan
+PR G1b). When the person cooks, they pick the member to use (Q15).
+"""
+type RecipeGroupLine {
+  groupId: ID!
+  "In group units, per serving, like `RecipeItem.defaultAmount`. Always above 0."
+  defaultAmount: Float!
+  "The line's place in the recipe's group lines: 0, 1, 2, …"
+  order: Int!
+}
+
+"""
+One group line of `createRecipe` / `updateRecipe`. The list order becomes
+`order`. A group named twice is refused with BAD_USER_INPUT, reason
+ITEM_GROUP_REPEATED. `defaultAmount` 0 or below is refused with reason
+AMOUNT_NOT_POSITIVE.
+"""
+input RecipeGroupLineInput {
+  groupId: ID!
+  defaultAmount: Float!
+}
+
+"""
 One item a cook uses.
 
 Since households H3b task B.6 the client sends only the amount used. It sends
@@ -95,6 +119,8 @@ type Recipe {
   # text, at most 1000 code points. Null = no description.
   description: String
   items: [RecipeItem!]!
+  # The lines that name an interchangeable group, by `order` (plan PR G1b).
+  groupLines: [RecipeGroupLine!]!
   lastCookedAt: String
 }
 
@@ -104,8 +130,13 @@ extend type Query {
 }
 
 extend type Mutation {
-  createRecipe(name: String!, names: [LocalizedNameInput!], items: [RecipeItemInput!], description: String): Recipe!
-  updateRecipe(id: ID!, name: String, names: [LocalizedNameInput!], items: [RecipeItemInput!], description: String): Recipe!
+  """
+  `groupLines` (plan PR G1b): absent = no group lines on create, and keep the
+  lines as they are on update (an old web bundle never sends it). A list
+  replaces them. Group ids of another household are FORBIDDEN.
+  """
+  createRecipe(name: String!, names: [LocalizedNameInput!], items: [RecipeItemInput!], description: String, groupLines: [RecipeGroupLineInput!]): Recipe!
+  updateRecipe(id: ID!, name: String, names: [LocalizedNameInput!], items: [RecipeItemInput!], description: String, groupLines: [RecipeGroupLineInput!]): Recipe!
   updateRecipeLastCookedAt(id: ID!): Recipe!
   deleteRecipe(id: ID!): Boolean!
 

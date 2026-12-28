@@ -105,6 +105,9 @@ One **active location** scopes every page with stock. It comes from `useActiveLo
   views, only with `canEditHere`. The "At {location}" fields write only at the active location. The
   other fields change the item at every location.
 - Every item search opens `NewItemDialog` for Create. A page with a special need passes `context`.
+- **The total view** (a location with sub-locations, "Include sub-locations"): `useStockedItems` gives one
+  line per item of the whole tree, so groups, filters and search count an item stocked anywhere in
+  it. Quick edit writes one place only. Details: `routes-pantry.md`, *The total view*.
 
 **The search tail** (Pantry list, three detail views, cart) uses `useItemSearchTailWiring`:
 

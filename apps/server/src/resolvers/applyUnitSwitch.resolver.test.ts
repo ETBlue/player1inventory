@@ -72,6 +72,8 @@ vi.mock('../lib/prisma.js', async () => {
     relations: () => ({ tags: [], vendors: [] }),
   })
   const recipes = createOwnedRowFake<FakeRecipe>({ model: 'Recipe', ...catalog })
+  const { createItemGroupFake } = await import('../test/itemGroupFake.js')
+  const groups = createItemGroupFake()
 
   const extra: ExtraState = {
     recipeItems: [],
@@ -121,29 +123,36 @@ vi.mock('../lib/prisma.js', async () => {
       },
       recipe: { findFirst: recipes.client.findFirst },
       recipeItem,
+      // Interchangeable groups (plan PR G1b): the member row the switch
+      // updates (G1b.2) and "a member stays consumable" (G1b.3).
+      itemGroupMember: groups.client.itemGroupMember,
     },
     [
       items.state as unknown as Record<string, unknown>,
       recipes.state as unknown as Record<string, unknown>,
       extra,
+      groups.state as unknown as Record<string, unknown>,
     ],
   )
 
-  return { prisma: { ...world.client, $world: world, $items: items, $recipes: recipes, $extra: extra } }
+  return { prisma: { ...world.client, $world: world, $items: items, $recipes: recipes, $extra: extra, $groups: groups } }
 })
 
 import { prisma } from '../lib/prisma.js'
 import { householdMemberRow, householdRow, locationMemberRow } from '../test/householdRows.js'
 import type { HouseholdWorld } from '../test/householdWorld.js'
 import type { OwnedRowFake } from '../test/ownedRowFake.js'
+import type { ItemGroupFake } from '../test/itemGroupFake.js'
 
 const mockPrisma = prisma as unknown as {
   $world: HouseholdWorld
   $items: OwnedRowFake<FakeItem>
   $recipes: OwnedRowFake<FakeRecipe>
   $extra: ExtraState
+  $groups: ItemGroupFake
 }
 const world = mockPrisma.$world
+const groups = mockPrisma.$groups
 const stockFake = world.stock
 const items = mockPrisma.$items
 const recipes = mockPrisma.$recipes
@@ -278,6 +287,7 @@ function seed() {
     { recipeId: 'r_bread', itemId: 'item_salt', defaultAmount: 5 },
   ]
   extra.recipeWriteFails = false
+  groups.reset()
 }
 
 // Grams → packages at 500 g per package. The CLIENT does this arithmetic; the
@@ -820,3 +830,112 @@ describe('applyUnitSwitch checks the stock numbers (shelf PR A, task A.4b)', () 
   })
 })
 
+
+// Interchangeable groups (plan PR G1b). Flour is a member of 粉類, tracked in
+// grams: 250 g = 1 份, so "counts as" is 0.004 per gram. Switched to packages
+// of 500 g, one package counts as 2 份 (the web computes it with
+// `convertCountsAs`, design 2.3).
+function seedFlourInGroup(): string {
+  const now = groups.tick()
+  groups.state.groups.push({
+    id: 'grp_flour',
+    name: '粉類',
+    names: { tw: '粉類' },
+    description: null,
+    unit: '份',
+    unitNames: { tw: '份' },
+    householdId: 'hh_a',
+    createdAt: now,
+    updatedAt: now,
+  })
+  const updatedAt = groups.tick()
+  groups.state.members.push({ groupId: 'grp_flour', itemId: 'item_flour', countsAs: 0.004, order: 0, updatedAt })
+  return updatedAt.toISOString()
+}
+const flourCountsAs = () => groups.state.members.find((m) => m.itemId === 'item_flour')?.countsAs
+
+describe('applyUnitSwitch keeps the group amount (plan PR G1b, task G1b.2)', () => {
+  beforeEach(() => {
+    seed()
+  })
+
+  it('user can switch the unit of a group member, and "counts as" changes in the same write', async () => {
+    const base = seedFlourInGroup()
+
+    const res = await run(MUTATION, { input: { ...fullSwitch, itemGroupMember: { countsAs: 2, baseUpdatedAt: base } } })
+
+    expect(res.errors).toBeUndefined()
+    expect(flourCountsAs()).toBe(2)
+    expect(stockAt(LOC_KITCHEN)).toMatchObject(KITCHEN_AFTER)
+  })
+
+  it('a stale member base rolls the whole switch back: item, every location, recipes and the member row', async () => {
+    const base = seedFlourInGroup()
+    // Someone else changed the member row after the screen loaded it.
+    const row = groups.state.members.find((m) => m.itemId === 'item_flour')
+    if (row) {
+      row.countsAs = 0.005
+      row.updatedAt = groups.tick()
+    }
+
+    const res = await run(MUTATION, { input: { ...fullSwitch, itemGroupMember: { countsAs: 2, baseUpdatedAt: base } } })
+
+    expect(res.errors?.[0]?.extensions?.reason).toBe('ITEM_GROUP_CHANGED')
+    expect(flourCountsAs()).toBe(0.005)
+    expect(flour()).toMatchObject({ targetUnit: 'measurement', consumeAmount: 100 })
+    expect(stockAt(LOC_KITCHEN)).toMatchObject({ targetQuantity: 1000, unpackedQuantity: 250 })
+    expect(stockAt(LOC_GARAGE)).toMatchObject({ targetQuantity: 3000, unpackedQuantity: 750 })
+    expect(extra.recipeItems).toContainEqual({ recipeId: 'r_bread', itemId: 'item_flour', defaultAmount: 200 })
+  })
+
+  it('a member input for an item that left its group is refused with ITEM_GROUP_CHANGED, and nothing is written', async () => {
+    const res = await run(MUTATION, {
+      input: { ...fullSwitch, itemGroupMember: { countsAs: 2, baseUpdatedAt: new Date().toISOString() } },
+    })
+
+    expect(res.errors?.[0]?.extensions?.reason).toBe('ITEM_GROUP_CHANGED')
+    expect(flour()).toMatchObject({ targetUnit: 'measurement' })
+  })
+
+  it('"counts as" of 0 is refused with COUNTS_AS_NOT_POSITIVE before any write', async () => {
+    const base = seedFlourInGroup()
+
+    const res = await run(MUTATION, { input: { ...fullSwitch, itemGroupMember: { countsAs: 0, baseUpdatedAt: base } } })
+
+    expect(res.errors?.[0]?.extensions?.reason).toBe('COUNTS_AS_NOT_POSITIVE')
+    expect(flourCountsAs()).toBe(0.004)
+    expect(flour()).toMatchObject({ targetUnit: 'measurement' })
+  })
+
+  it('a switch without the member input leaves "counts as" alone (an old web bundle)', async () => {
+    seedFlourInGroup()
+
+    const res = await run(MUTATION, { input: fullSwitch })
+
+    expect(res.errors).toBeUndefined()
+    expect(flourCountsAs()).toBe(0.004)
+  })
+})
+
+describe('applyUnitSwitch: a group member stays consumable (plan PR G1b, task G1b.3)', () => {
+  beforeEach(() => {
+    seed()
+  })
+
+  it('turning Consumable off for an item in a group is refused with NOT_CONSUMABLE, naming the group', async () => {
+    seedFlourInGroup()
+
+    const res = await run(MUTATION, {
+      input: { itemId: 'item_flour', updates: { consumable: false }, stockConversions: [], recipeUpdates: [] },
+    })
+
+    expect(res.errors?.[0]?.extensions).toMatchObject({
+      code: 'BAD_USER_INPUT',
+      reason: 'NOT_CONSUMABLE',
+      itemIds: ['item_flour'],
+      groupIds: ['grp_flour'],
+    })
+    expect(flour()?.consumable).not.toBe(false)
+    expect(extra.recipeItems).toContainEqual({ recipeId: 'r_bread', itemId: 'item_flour', defaultAmount: 200 })
+  })
+})

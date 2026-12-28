@@ -17,16 +17,37 @@
 export interface QueryLog {
   calls: string[]
   options: unknown[]
+  /**
+   * The round trip each call in `calls` belongs to, counted from 1. A call
+   * gets 1 + the highest round trip of the calls that had FINISHED before it
+   * started. Two calls sent together (`Promise.all`) share a number; a call
+   * that waits for another gets the next one. See `roundTripsInARow`.
+   * Optional, so a test may still build a log by hand as `{ calls, options }`.
+   */
+  rounds?: number[]
+  /** The highest round trip of the calls that have finished so far. */
+  finishedRound?: number
 }
 
 export function queryLog(): QueryLog {
-  return { calls: [], options: [] }
+  return { calls: [], options: [], rounds: [], finishedRound: 0 }
 }
 
 /** Empty the log, for the start of the part a test measures. */
 export function clearQueryLog(log: QueryLog): void {
   log.calls = []
   log.options = []
+  log.rounds = []
+  log.finishedRound = 0
+}
+
+/**
+ * How many queries ran one after another: the round trips the caller waited
+ * for. Queries sent together count once. In production each one costs 150 to
+ * 250 ms, so this number, not `calls.length`, is what a person waits for.
+ */
+export function roundTripsInARow(log: QueryLog): number {
+  return (log.rounds ?? []).reduce((max, round) => Math.max(max, round), 0)
 }
 
 function counted(tx: Record<string, unknown>, log: QueryLog): Record<string, unknown> {
@@ -40,7 +61,26 @@ function counted(tx: Record<string, unknown>, log: QueryLog): Record<string, unk
           if (typeof method !== 'string' || typeof fn !== 'function') return fn
           return (...args: unknown[]) => {
             log.calls.push(`${model}.${method}`)
-            return fn.apply(m, args)
+            const round = (log.finishedRound ?? 0) + 1
+            log.rounds = [...(log.rounds ?? []), round]
+            const done = () => {
+              log.finishedRound = Math.max(log.finishedRound ?? 0, round)
+            }
+            const result = fn.apply(m, args)
+            if (result && typeof (result as Promise<unknown>).then === 'function') {
+              return (result as Promise<unknown>).then(
+                (value) => {
+                  done()
+                  return value
+                },
+                (error: unknown) => {
+                  done()
+                  throw error
+                },
+              )
+            }
+            done()
+            return result
           }
         },
       })

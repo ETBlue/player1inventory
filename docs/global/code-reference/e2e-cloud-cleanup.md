@@ -165,7 +165,7 @@ specs below run against real Postgres.
 ## `cleanup-endpoint.spec.ts` — the behavioural guard on `/e2e/cleanup`
 
 `e2e/tests/cleanup-endpoint.spec.ts` (added 2026-09-25, one cloud test) seeds **one row of
-every model `/e2e/cleanup` deletes** — all 32 since vendor links plan PR V1b (the link
+every model `/e2e/cleanup` deletes** — all 37 since interchangeable groups plan PR G1b (the recipe group line is written by the real `updateRecipe(groupLines)`; from G1a to G1b the spec skipped it in a `NOT_SEEDABLE_UNTIL_G1B` list) — all 32 since vendor links plan PR V1b (the link
 suggestion is sent through the real MCP tool `suggest_links`) — all 31 since catalog templates plan PR M1b (the
 rejected template name is written by the real `rejectNameProposals`) — all 30 since PR M1 (the
 name suggestion is sent through the real MCP tool `suggest_names` with the spec's own token) —

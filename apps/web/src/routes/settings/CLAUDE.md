@@ -38,8 +38,10 @@ rules here. Paths are under `apps/design/src/content/docs/`.
 
 ### Settings layout
 
-- Every settings page except `/settings` is under `/settings/household`. `/settings` is the phone
-  page. On desktop it redirects to `/settings/household`.
+- Every settings page except `/settings` and `/settings/access-tokens` is under
+  `/settings/household`. `/settings` is the phone page. On desktop it redirects to
+  `/settings/household`. `/settings/access-tokens` is the person's own tokens, not the household's
+  (cloud only; local mode redirects to `/settings`). It opens from a link row in the Account panel.
 - **The list of household pages is `HOUSEHOLD_SETTINGS_PAGES` (`lib/householdSettingsPages.ts`).** The
   desktop sidebar, the phone accordion and the page title switcher all read it. Add a page there only.
 - A new page also needs the right answer from `lib/layoutRules.ts` (`isFullscreenPage`,
@@ -228,7 +230,7 @@ tag count includes child tags, because the filter does.
 
 | Topic | Files | Reference |
 |---|---|---|
-| the route table, household name, title switcher, Switch to… | `index.tsx`, `household/index.tsx` | [routes-settings-pages.md](../../../../../docs/global/code-reference/routes-settings-pages.md) |
+| the route table, household name, title switcher, Switch to…; the Access tokens page | `index.tsx`, `household/index.tsx`, `access-tokens.tsx`, `access-tokens/` | [routes-settings-pages.md](../../../../../docs/global/code-reference/routes-settings-pages.md) |
 | Add from template, Members, Activity, Missing names, Suggested links | `household/{template,members,activity,names,link-suggestions}.tsx` | same |
 | cascade deletion | `db/operations.ts`, the server resolvers | same |
 | detail pages: dialog, Save, tabs, Notes, switcher, names, descriptions, proposals | `household/{tags,vendors,recipes}/$id.tsx`, `household/shelves/$shelfId.tsx` | [routes-settings-detail-pages.md](../../../../../docs/global/code-reference/routes-settings-detail-pages.md) |

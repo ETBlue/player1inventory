@@ -114,4 +114,43 @@ describe('copyText', () => {
     expect(selected).toBe('https://x/join/abc')
     field.remove()
   })
+
+  it('copies the real text from a hidden text area inside the given element, then gives the focus back', async () => {
+    // Given a masked field ("••••") inside a dialog, and the Copy button
+    // that has the focus
+    setClipboard(undefined)
+    const dialog = document.createElement('div')
+    const field = document.createElement('input')
+    field.value = '••••••••'
+    const button = document.createElement('button')
+    dialog.append(field, button)
+    document.body.appendChild(dialog)
+    button.focus()
+    let selected = ''
+    let inDialog = false
+    const execCommand = vi.fn(() => {
+      const area = document.activeElement
+      inDialog = area instanceof HTMLTextAreaElement && dialog.contains(area)
+      selected =
+        area instanceof HTMLTextAreaElement
+          ? area.value.slice(area.selectionStart, area.selectionEnd)
+          : ''
+      return true
+    })
+    setExecCommand(execCommand)
+
+    // When the real token is copied
+    await expect(copyText('p1i_pat_secret', { within: dialog })).resolves.toBe(
+      true,
+    )
+
+    // Then the copy ran from a text area inside the dialog, with the real
+    // text selected, not the dots
+    expect(inDialog).toBe(true)
+    expect(selected).toBe('p1i_pat_secret')
+    // And the text area is gone, and the focus is back on the button
+    expect(dialog.querySelector('textarea')).toBeNull()
+    expect(document.activeElement).toBe(button)
+    dialog.remove()
+  })
 })

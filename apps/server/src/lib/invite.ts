@@ -216,6 +216,10 @@ export function emptyHouseholdWhere(
     nutrients: { none: {} },
     effects: { none: {} },
     nutrientEffects: { none: {} },
+    // Interchangeable groups (plan PR G1a): a group is catalog data the
+    // household made. Its members, group stock rows and recipe group lines
+    // all hang off a group, so this one key covers them.
+    itemGroups: { none: {} },
     locations: {
       every: {
         description: null,

@@ -70,6 +70,8 @@ function emptyContents(): WorldContents {
     nutrients: [],
     effects: [],
     nutrientEffects: [],
+    // Interchangeable groups plan PR G1a.
+    itemGroups: [],
   }
 }
 
@@ -238,6 +240,8 @@ export function createHouseholdWorld() {
       nutrients: c.nutrients.filter((r) => !gone.has(r.householdId)),
       effects: c.effects.filter((r) => !gone.has(r.householdId)),
       nutrientEffects: c.nutrientEffects.filter((r) => !gone.has(r.householdId)),
+      // ON DELETE CASCADE from "Household" (plan PR G1a).
+      itemGroups: c.itemGroups.filter((r) => !gone.has(r.householdId)),
     }
     for (const row of users.state.rows) {
       if (row.activeHouseholdId !== null && gone.has(row.activeHouseholdId)) {

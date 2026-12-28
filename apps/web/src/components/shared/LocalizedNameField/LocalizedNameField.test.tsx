@@ -615,3 +615,76 @@ describe('LocalizedNameField with Mixed values', () => {
     expect(input).toHaveAccessibleDescription(mixed)
   })
 })
+
+// A form that mounts after its data has loaded must not take the focus from
+// a field the person is already in, for example the title switcher's search
+// box (bug doc docs/global/bugs/2026-12-28-bug-neon-locations-timeout.md).
+describe('LocalizedNameField: autoFocus when idle', () => {
+  it('user gets the focus in the name field when nothing else has it', () => {
+    // Given nothing has the focus
+    // When the field mounts with autoFocus="whenIdle"
+    render(
+      <Host
+        initial={{ tw: '牛奶' }}
+        onChange={vi.fn()}
+        extra={{ autoFocus: 'whenIdle' }}
+      />,
+    )
+
+    // Then the app-language input has the focus
+    expect(screen.getByRole('textbox', { name: '名稱' })).toHaveFocus()
+  })
+
+  it('user keeps the focus in another field when the name field mounts late', () => {
+    // Given the person is typing in a search box
+    const { rerender } = render(
+      <div>
+        <input aria-label="Search tags" />
+      </div>,
+    )
+    const search = screen.getByRole('textbox', { name: 'Search tags' })
+    search.focus()
+
+    // When the form's name field mounts afterwards
+    rerender(
+      <div>
+        <input aria-label="Search tags" />
+        <Host
+          initial={{ tw: '牛奶' }}
+          onChange={vi.fn()}
+          extra={{ autoFocus: 'whenIdle' }}
+        />
+      </div>,
+    )
+
+    // Then the search box still has the focus
+    expect(search).toHaveFocus()
+  })
+})
+
+describe('LocalizedNameField: autoFocus when idle, in a dialog', () => {
+  it('user gets the focus in the name field when the dialog had put it on its own button', () => {
+    // Given a dialog whose close button has the focus (Radix's first focus)
+    const { rerender } = render(
+      <div role="dialog" aria-label="Add tag">
+        <button type="button">Close</button>
+      </div>,
+    )
+    screen.getByRole('button', { name: 'Close' }).focus()
+
+    // When the form's name field mounts inside the same dialog
+    rerender(
+      <div role="dialog" aria-label="Add tag">
+        <button type="button">Close</button>
+        <Host
+          initial={{ tw: '牛奶' }}
+          onChange={vi.fn()}
+          extra={{ autoFocus: 'whenIdle' }}
+        />
+      </div>,
+    )
+
+    // Then the name field has the focus
+    expect(screen.getByRole('textbox', { name: '名稱' })).toHaveFocus()
+  })
+})

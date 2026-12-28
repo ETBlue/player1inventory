@@ -76,6 +76,7 @@ export const CARTS = parse(`query McpCarts {
 const STOCK_FIELDS = `
     id
     itemId
+    locationId
     targetQuantity
     refillThreshold
     packedQuantity
@@ -87,6 +88,24 @@ const STOCK_FIELDS = `
 export const ITEM_STOCKS = parse(`query McpItemStocks($locationId: ID!) {
   itemStocks(locationId: $locationId) {${STOCK_FIELDS}
   }
+}`)
+
+/**
+ * The interchangeable groups of the household, with their members
+ * (interchangeable groups plan PR G2, task G2.1; design 2026-12-26, 6.2).
+ * `itemGroups` asks household role `member`, like the other catalog reads.
+ */
+export const ITEM_GROUPS = parse(`query McpItemGroups {
+  itemGroups { id ${NAMES} description unitNames { lang value } members { itemId countsAs } }
+}`)
+
+/**
+ * The group targets of one location (`itemGroupStocks` asks location role
+ * `viewer` there). Only that location: no `includeSubLocations`, the same as
+ * `ITEM_STOCKS`.
+ */
+export const ITEM_GROUP_STOCKS = parse(`query McpItemGroupStocks($locationId: ID!) {
+  itemGroupStocks(locationId: $locationId) { groupId locationId isActive targetQuantity refillThreshold }
 }`)
 
 /**

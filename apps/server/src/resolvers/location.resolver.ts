@@ -7,6 +7,7 @@ import {
   locationIdsWithRole,
   locationRoleOf,
   locationRolesByLocation,
+  locationsWithRole,
   requireHousehold,
   requireHouseholdRole,
   requireLocationInHousehold,
@@ -112,12 +113,26 @@ async function inPersonalOrder(ctx: Context, rows: PrismaLocation[]): Promise<Lo
  * (households H5 task F.1, decision T4).
  */
 async function visibleLocations(ctx: Context): Promise<Location[]> {
-  const ids = await locationIdsWithRole(ctx, 'viewer', {
-    householdId: await requireHousehold(ctx),
-  })
-  if (ids.length === 0) return []
-  const rows = await prisma.location.findMany({ where: { id: { in: ids } } })
-  return inPersonalOrder(ctx, rows as unknown as PrismaLocation[])
+  // Every page asks for this list, and production pays 150 to 250 ms for
+  // each query in a row (bug doc
+  // docs/global/bugs/2026-12-28-bug-neon-locations-timeout.md). So the reads
+  // that do not wait for an answer start together:
+  //
+  //   1. the household and the caller's own preference rows (the order and
+  //      `lastVisitedAt`; they need only the user id);
+  //   2. the caller's role rows in the household;
+  //   3. the tree rows, whole, with no second read by id.
+  //
+  // `locationPreferencesOf` and `locationsWithRole` keep their answers on the
+  // request (`ctx.requestCache`), so `inPersonalOrder`, `Location.myRole` and
+  // `lastVisitedAt` wait for no new query. The `.catch` only stops an
+  // "unhandled rejection" when an earlier step throws first. The cached
+  // promise itself still rejects for the code that awaits it.
+  if (ctx.requestCache) locationPreferencesOf(ctx).catch(() => undefined)
+  const householdId = await requireHousehold(ctx)
+  const rows = await locationsWithRole(ctx, householdId)
+  if (rows.length === 0) return []
+  return inPersonalOrder(ctx, rows)
 }
 
 /**
@@ -363,8 +378,8 @@ export const locationResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Location
     locations: async (_, __, ctx) => {
       // First sign-in happens here for most people: a new person gets their
       // household, its first location "Home", and an `organizer` row on it
-      // (lib/household.ts). So it must run before the role rows are read.
-      await requireHousehold(ctx)
+      // (lib/household.ts). So it must run before the role rows are read:
+      // `visibleLocations` awaits `requireHousehold` before its role read.
       return visibleLocations(ctx)
     },
 

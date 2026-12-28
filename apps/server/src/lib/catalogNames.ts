@@ -51,7 +51,7 @@ export const UNKNOWN_NAME_LANGUAGE = 'UNKNOWN_NAME_LANGUAGE'
 export const NAME_REQUIRED = 'NAME_REQUIRED'
 
 /** The input field a refusal is about, in `extensions.field`. */
-type NamesField = 'names' | 'packageUnitNames' | 'measurementUnitNames'
+type NamesField = 'names' | 'packageUnitNames' | 'measurementUnitNames' | 'unitNames'
 
 type NamesInput = {
   /** The new input. `null` and `undefined` both mean "not sent". */
@@ -72,7 +72,9 @@ type NamesInput = {
 /** What `namesForWrite` answers: spread it into a Prisma `data` object. */
 export type NameWrite = { names: LocalizedNames; name: string }
 
-export type UnitField = 'packageUnit' | 'measurementUnit'
+// `unit` is the interchangeable group's unit (plan PR G1a): `unitNames` and
+// its mirror `unit`, the same rules as an item's two units.
+export type UnitField = 'packageUnit' | 'measurementUnit' | 'unit'
 /** What `unitNamesForWrite` answers, for example `{ packageUnitNames, packageUnit }`. */
 export type UnitWrite<F extends UnitField> = { [K in `${F}Names`]: LocalizedNames } & {
   [K in F]: string | null

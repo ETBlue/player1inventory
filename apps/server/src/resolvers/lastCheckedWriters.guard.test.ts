@@ -52,6 +52,8 @@ const setsTheCheck: Record<string, string> = {
   'resolvers/recipe.resolver.ts › consumeRecipes #1': 'a cook: now',
   'resolvers/import.resolver.ts › bulkCreateItemStocks #1': "an import: the payload's value, or null (design 5.5)",
   'resolvers/import.resolver.ts › bulkUpsertItemStocks #1': "an import: the payload's value, or null (design 5.5)",
+  'resolvers/itemGroup.resolver.ts › setItemGroupStock #1':
+    'the group quick update saves member amounts: now, when the member input carries an amount (M2), as upsertItemStock',
   'lib/itemStockWrite.ts › writeStock #1':
     "the one upsert: writes the CALLER's value; a new row without one opens at null",
 }
@@ -64,6 +66,10 @@ const doesNotSetTheCheck: Record<string, string> = {
     'a unit switch or a Consumable-off conversion: the numbers are converted, not counted',
   'lib/itemStockWrite.ts › ensureStockAtLocation #1':
     'copy-on-add: the row opens at 0 with null, nobody counted it',
+  'resolvers/itemGroup.resolver.ts › moveTargetsToItemGroup #1':
+    '"move the targets to the group": sets target and refill to 0, a target is not a count',
+  'resolvers/itemGroup.resolver.ts › giveBackItemGroupTargets #1':
+    '"give back" a share of the group target: target and refill only, not a count',
   'lib/itemStockWrite.ts › ensureStockAtLocationMany #1':
     'copy-on-add for many items (setLocationItems): the same as ensureStockAtLocation',
 }

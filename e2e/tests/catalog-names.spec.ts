@@ -14,6 +14,7 @@ import type { Fixture } from '../helpers/fixture'
 import { seedLocalFixture } from '../helpers/localSeed'
 import { readRows } from '../helpers/locationSeed'
 import { readStockAt, readStocksForItem } from '../helpers/stockReadback'
+import { SEVERAL_ROUND_TRIPS_MS } from '../helpers/timeouts'
 import { AddItemDialog } from '../pages/AddItemDialog'
 import { ItemPage } from '../pages/ItemPage'
 import { PantryPage } from '../pages/PantryPage'
@@ -621,12 +622,19 @@ test('user can pick a measurement unit and switch to it on the Info tab', async 
   await expect(confirm).toBeVisible()
   await confirm.getByRole('button', { name: /update & save/i }).click()
 
-  // Then the item tracks in grams, with the unit in both languages
+  // Then the item tracks in grams, with the unit in both languages.
+  // `applyUnitSwitch` makes about 17 queries one after another (the role
+  // reads, two checks per location, the transaction, the closing read):
+  // 4.3 s with each SQL query delayed by 250 ms, and more than 5 s on the
+  // Neon test branch in a full run (issue #740). So the longer wait.
   await expect
-    .poll(async () => {
-      const stored = await readItemNames(page, request, baseURL, FLOUR)
-      return [stored?.targetUnit, stored?.measurementUnitNames]
-    })
+    .poll(
+      async () => {
+        const stored = await readItemNames(page, request, baseURL, FLOUR)
+        return [stored?.targetUnit, stored?.measurementUnitNames]
+      },
+      { timeout: SEVERAL_ROUND_TRIPS_MS },
+    )
     .toEqual(['measurement', { en: 'g', tw: '公克' }])
 
   // And each location is converted from its own numbers (× 500)

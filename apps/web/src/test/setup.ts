@@ -508,6 +508,17 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // The person's view of a location (sub-locations plan PR W2,
+    // `useSubLocationView`): called in both modes.
+    useLocationViewPreferencesQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useSetLocationViewPreferenceMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      {},
+    ],
     useReorderLocationsMutation: () => [
       vi.fn().mockResolvedValue({ data: undefined }),
       {},

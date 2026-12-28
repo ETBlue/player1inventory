@@ -251,16 +251,19 @@ Proved by mutation, each run alone in `local` and in `cloud`, restored from a co
 | C11 removed (no measurement note) | 4: the note not found |
 | `handleCreateFromSearch` without `consumable: false` (since 2026-12-04: `ShelfDetailView`'s `consumableContext`; test 5 also checks the fixed switch in Add Item) | 5: Plates consumable, expected `false`, received `true` |
 
-### `account-tokens.spec.ts` — the access tokens card (MCP plan PR 3b, 2026-12-07)
+### `account-tokens.spec.ts` — the Access tokens page (MCP plan PR 3b, 2026-12-07; its own page since 2026-12-28)
 
 Cloud only (in `CLOUD_SPECS` and `local`'s `testIgnore`; not in `NEON_SPECS`: one write at a
-time). 4 tests: a token made in the UI answers `tools/list` on `/mcp` (`mcpCall`,
-`e2e/helpers/mcpClient.ts`), the dialog's **Server URL** is `MCP_URL` and its **Claude Code command** holds that URL and the token (since 2026-12-07), the token is not on
-the page after Done, and a revoke in the UI makes `/mcp` answer `401`; axe of the card, the
-form, the one-time token step and the revoke confirm, light and dark; the phone accordion
-(390 px, dark). The token is read from the page and used only inside the test; never print
-it. First run: 4 passed in 9.6 s. Mutation: the card's revoke sends nothing → test 1 red
-(the "Revoked" row not found).
+time). The page object is `e2e/pages/AccessTokensPage.ts`. 4 tests: (1) the Account link row opens
+`/settings/access-tokens` on the Active tab; a token made in the UI answers `tools/list` on `/mcp`
+(`mcpCall`, `e2e/helpers/mcpClient.ts`); the dialog shows the token and the command hidden
+(`••••••••`) until **Show token** / **Show command**; **Server URL** is `MCP_URL`; the token is not
+on the page after Done; a revoke moves the row to the Revoked tab, focus goes to the Active list
+heading, and `/mcp` answers `401`. (2, 3) axe of the Account view, both tabs, the form, the token
+step hidden and shown, and the revoke confirm, light and dark. (4) the phone `/settings` link row
+opens the page (390 px, dark), both scanned. `a11y.spec.ts` does not scan this page: it runs in
+`local` and `pwa`, and the page is cloud only. The token is read from the page and used only
+inside the test; never print it.
 
 ### `mcp-suggestions.spec.ts` — reviewing AI name suggestions (catalog templates plan PR M2, 2026-12-13)
 
@@ -466,6 +469,10 @@ Two hazards:
   every `/mcp` request gets `429` until the minute ends (`lib/mcp/rateLimit.ts`). A spec that
   sends many bad tokens can make the next spec's valid calls fail. Keep refusal tests to a
   few calls.
+
+Test 7 (interchangeable groups plan PR G2) reads `groupNeeds`. Its fixture stocks a member
+at ANOTHER location (Office, 20 份) so a sum over locations would make Home not low, and
+gives the two members different vendors so the `vendorId` filter can fail.
 
 ### `bulk-update-items-api.spec.ts` — `bulkUpdateItems` on real SQL (2026-12-05)
 

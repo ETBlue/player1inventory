@@ -81,7 +81,7 @@ vi.mock('../lib/prisma.js', async () => {
   }>({
     model: 'Recipe',
     ...catalog,
-    relations: (row) => ({ items: links.rows.filter((r) => r.recipeId === row.id) }),
+    relations: (row) => ({ items: links.rows.filter((r) => r.recipeId === row.id), groupLines: [] }),
   })
 
   const p2002 = () =>

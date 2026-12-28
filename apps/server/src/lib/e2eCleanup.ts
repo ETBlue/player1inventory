@@ -91,8 +91,10 @@ import { forgetSeenToday } from './userRow.js'
 
 /**
  * The one key per model in the `deleted` object this route returns, in the
- * order the SQL function deletes them. 33 models since vendor categories plan PR VC1b
- * added `vendorCategorySuggestions` (32 until then; vendor links plan PR V1b
+ * order the SQL function deletes them. 37 models since interchangeable groups
+ * plan PR G1a added `recipeGroupLines`, `itemGroupStocks`, `itemGroupMembers`
+ * and `itemGroups` (33 until then; vendor categories plan PR VC1b
+ * added `vendorCategorySuggestions`; 32 until then; vendor links plan PR V1b
  * added `linkSuggestions` (31 until then; catalog templates plan PR M1b
  * added `nameProposalRejections`; 30 until then; PR M1
  * added `nameSuggestions`; 24 until catalog templates
@@ -115,6 +117,10 @@ export const CLEANUP_MODEL_KEYS = [
   'nameProposalRejections',
   'linkSuggestions',
   'vendorCategorySuggestions',
+  'recipeGroupLines',
+  'itemGroupStocks',
+  'itemGroupMembers',
+  'itemGroups',
   'itemTags',
   'itemVendors',
   'itemNutrients',

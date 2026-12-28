@@ -1,4 +1,9 @@
-import { locationWarningCounts, type LocationWarningCounts, type WarningItem } from '@p1i/types'
+import {
+  locationWarningCounts,
+  type LocationWarningCounts,
+  type WarningItem,
+  type WarningItemGroup,
+} from '@p1i/types'
 import type { Context } from '../context.js'
 import { locationIdsWithRole, requireHousehold } from './authz.js'
 import { prisma } from './prisma.js'
@@ -19,6 +24,13 @@ export type LocationWarningRow = LocationWarningCounts & { locationId: string }
  * rows of the locations with a switch on, their items, and one `groupBy` of
  * the newest purchase per item and location (for "days from purchase" items,
  * the same rule as `lastPurchaseDates`: a log row that added stock).
+ *
+ * Interchangeable groups (plan PR G2, task G2.3; design 2026-12-26, 2.4): at
+ * a location with the low-stock switch on, a group below its refill level
+ * there adds one to `low`. Two more reads, one query each and only when a
+ * location has that switch on: the group rows of those locations, and the
+ * member rows of the household's groups that have one. A bag's group counts
+ * at the bag only; the web adds it to the parent, as for items.
  */
 export async function locationWarningsOf(ctx: Context): Promise<LocationWarningRow[]> {
   const householdId = await requireHousehold(ctx)
@@ -78,6 +90,22 @@ export async function locationWarningsOf(ctx: Context): Promise<LocationWarningR
     purchasesAt.set(p.locationId, byItem)
   }
 
+  // The groups with a row at a location that counts "Low stock".
+  const lowAt = locations.filter((l) => l.warnLowStock).map((l) => l.id)
+  const groupStocks =
+    lowAt.length === 0
+      ? []
+      : await prisma.itemGroupStock.findMany({ where: { locationId: { in: lowAt }, group: { householdId } } })
+  const groupIds = [...new Set(groupStocks.map((r) => r.groupId))]
+  const members =
+    groupIds.length === 0
+      ? []
+      : await prisma.itemGroupMember.findMany({ where: { groupId: { in: groupIds }, group: { householdId } } })
+  const groupsAt = (locationId: string): WarningItemGroup[] =>
+    groupStocks
+      .filter((r) => r.locationId === locationId)
+      .map((r) => ({ members: members.filter((m) => m.groupId === r.groupId), groupStock: r }))
+
   const now = new Date()
   return locations.map((location) => ({
     locationId: location.id,
@@ -87,6 +115,7 @@ export async function locationWarningsOf(ctx: Context): Promise<LocationWarningR
       location,
       now,
       purchasesAt.get(location.id),
+      groupsAt(location.id),
     ),
   }))
 }

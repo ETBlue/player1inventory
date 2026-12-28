@@ -359,6 +359,15 @@
       "tooLarge": "這次編輯的內容太多，無法一次儲存。請少選一些品項。",
       "daysRequired": "請輸入這些品項的天數。它們目前儲存的天數不同。",
       "loadingStock": "正在載入庫存…"
+    },
+    "subLocations": {
+      "menu": "子據點",
+      "include": "包含子據點",
+      "only": "只看 {{name}}",
+      "warnings": "顯示子據點的警示",
+      "inPlaces": "在 {{places}}",
+      "places": "存放處",
+      "placeAmount": "{{place}}：{{amount}}"
     }
   },
   "navigation": {
@@ -896,6 +905,13 @@
         "lastUsed": "上次使用：{{when}}",
         "neverUsed": "從未使用",
         "showAll": "顯示全部（{{count}}）",
+        "navDescription": "讓 AI 助理讀取購物車和庫存。",
+        "tabsLabel": "存取權杖分頁",
+        "tabActive": "可用",
+        "tabRevoked": "已撤銷",
+        "activeHeading": "可用的權杖（{{count}}）",
+        "revokedHeading": "已撤銷和已過期的權杖（{{count}}）",
+        "emptyRevoked": "沒有已撤銷或已過期的權杖。",
         "dialog": {
           "title": "新增存取權杖",
           "expiry": "有效期限",
@@ -921,7 +937,9 @@
           "commandHelp": "在終端機貼上這行指令，就能把這個伺服器加入 Claude Code。",
           "copyCommand": "複製指令",
           "commandCopied": "已複製指令。",
-          "commandCopyFailed": "複製失敗，請選取指令後手動複製。"
+          "commandCopyFailed": "複製失敗，請選取指令後手動複製。",
+          "showToken": "顯示權杖",
+          "showCommand": "顯示指令"
         },
         "limitReached": "你已有 {{count}} 個可用的權杖，已達上限。請先撤銷一個，才能新增。"
       }

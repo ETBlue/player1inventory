@@ -195,6 +195,13 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
     // Cloud read paths the pantry hooks moved onto in PR 2. `PantryData` stays
     // inert (no test here reads the pantry); `ItemStocksForItem` is the Stock
     // tab's own cloud read and is driven per test.
+    // The total view's choice (sub-locations PR W2), read by `useItems`.
+    useLocationViewPreferencesQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useSetLocationViewPreferenceMutation: () => [vi.fn(), {}],
     usePantryDataQuery: queryStub,
     useItemStocksForItemQuery: () => mockUseItemStocksForItemQuery(),
     useUpsertItemStockMutation: (...args: unknown[]) =>

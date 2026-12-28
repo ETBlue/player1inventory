@@ -11,6 +11,8 @@ vi.mock('./prisma.js', async () => {
 })
 
 import { GraphQLError } from 'graphql'
+import { countingTransaction, queryLog } from '../test/countQueries.js'
+import { LONG_TRANSACTION } from './transactionLimits.js'
 import { prisma } from './prisma.js'
 import type { HouseholdWorld } from '../test/householdWorld.js'
 import type { UserRow } from '../test/userFake.js'
@@ -134,6 +136,69 @@ describe('ensureHousehold — a new user', () => {
     expect(world.households.state.householdMembers).toHaveLength(1)
     expect(world.stock.state.locations).toHaveLength(1)
     expect(world.households.state.locationMembers).toHaveLength(1)
+  })
+})
+
+describe('ensureHousehold — first sign-in on a slow database (bug 2026-12-28)', () => {
+  // Production pays 150 to 250 ms for each query (lib/transactionLimits.ts).
+  // On the Neon E2E run the first sign-in transaction ran past Prisma's 5 s
+  // default (docs/global/bugs/2026-12-28-bug-neon-locations-timeout.md).
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('the first sign-in transaction makes 5 queries and has the long time limits', async () => {
+    world.users.reset([userRow({ id: 'user-et', displayName: 'ET' })])
+    const log = queryLog()
+    const plain = prisma.$transaction.bind(prisma) as (arg: unknown) => Promise<unknown>
+    vi.spyOn(prisma, '$transaction').mockImplementation(
+      countingTransaction(plain, log) as typeof prisma.$transaction,
+    )
+
+    await ensureHousehold('user-et', 'en', NOW)
+
+    // The claim, then the four rows. The display name comes from the read
+    // before the transaction, not from a second read inside it.
+    expect(log.calls).toEqual([
+      'user.updateMany',
+      'household.create',
+      'householdMember.create',
+      'location.create',
+      'locationMember.create',
+    ])
+    expect(log.options).toEqual([LONG_TRANSACTION])
+    // And the household is still named after the person
+    expect(world.households.state.households[0]?.name).toBe("ET's Household")
+  })
+
+  it('ten parallel first requests in one process share ONE transaction', async () => {
+    // Each waiting transaction holds a pool connection while it waits for
+    // the User row lock. Ten of them can empty a small pool.
+    world.users.reset([userRow({ id: 'user-et' })])
+    const transaction = vi.spyOn(prisma, '$transaction')
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => ensureHousehold('user-et', 'en', NOW)),
+    )
+
+    expect(new Set(results).size).toBe(1)
+    expect(transaction).toHaveBeenCalledTimes(1)
+    expect(world.households.state.households).toHaveLength(1)
+  })
+
+  it('a failed first sign-in is tried again by the next request', async () => {
+    world.users.reset([userRow({ id: 'user-et' })])
+    const plain = prisma.$transaction.bind(prisma)
+    vi.spyOn(prisma, '$transaction')
+      .mockImplementationOnce((async () => {
+        throw new Error('Transaction already closed')
+      }) as unknown as typeof prisma.$transaction)
+      .mockImplementation(plain)
+
+    await expect(ensureHousehold('user-et', 'en', NOW)).rejects.toThrow('Transaction already closed')
+    await expect(ensureHousehold('user-et', 'en', NOW)).resolves.toEqual(expect.any(String))
+    expect(world.households.state.households).toHaveLength(1)
   })
 })
 
