@@ -560,7 +560,7 @@ test('user can cook on the total view, from the location first, then a sub-locat
   await page.goto('/cooking')
   const main = page.getByRole('main')
   await expect(main.getByText(/1 \/ 1 at House/)).toBeVisible()
-  await main.getByLabel('Soup').click()
+  await main.getByRole('checkbox', { name: 'Soup' }).click()
   await main.getByRole('button', { name: 'Done' }).click()
   const dialog = page.getByRole('alertdialog')
   await expect(dialog.getByRole('combobox', { name: 'Water' })).toHaveText(
