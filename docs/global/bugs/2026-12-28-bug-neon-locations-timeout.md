@@ -86,8 +86,8 @@ name field. The switcher's popover sees the focus leave and closes.
 
 Shown on the local `cloud` project with every SQL query delayed by 350 ms (a temporary
 Prisma query extension, not committed). In the snapshot of each failing test the list was
-gone and `combobox "Name" [active]` had the focus: the switcher tests at lines 259, 293,
-319 and 408. A person in production would see the list close by itself.
+gone and `combobox "Name" [active]` had the focus: the switcher tests at lines 259, 293
+and 319. After the fix, the tests at lines 293 and 319 passed at the same delay. A person in production would see the list close by itself.
 
 ### Fix
 
