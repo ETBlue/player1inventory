@@ -12,6 +12,8 @@ const {
   Confirm,
   NotConsumable,
   AmountConfirm,
+  TagsAndVendors,
+  TagsAndVendorsConfirm,
 } = composeStories(stories)
 
 describe('BulkEditDialog stories', () => {
@@ -99,5 +101,29 @@ describe('BulkEditDialog stories', () => {
     expect(
       within(confirm).getByText(/gets a stock count entry in its log/i),
     ).toBeInTheDocument()
+  })
+
+  it('TagsAndVendors shows ticked, empty and dash rows', async () => {
+    await TagsAndVendors.run()
+    expect(
+      screen.getByRole('heading', {
+        name: 'Vendors (applies to every location)',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'fridge' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'dairy' })).toHaveAttribute(
+      'aria-checked',
+      'mixed',
+    )
+    expect(screen.getByRole('checkbox', { name: 'iHerb' })).not.toBeChecked()
+  })
+
+  it('TagsAndVendorsConfirm lists the tags and the vendor to change', async () => {
+    await TagsAndVendorsConfirm.run()
+    const confirm = await screen.findByRole('alertdialog')
+    expect(within(confirm).getByText('Add tags')).toBeInTheDocument()
+    expect(within(confirm).getByText('Remove tags')).toBeInTheDocument()
+    expect(within(confirm).getByText('Add vendors')).toBeInTheDocument()
+    expect(within(confirm).getByText('iHerb')).toBeInTheDocument()
   })
 })

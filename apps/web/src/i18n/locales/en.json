@@ -365,7 +365,14 @@
       "tooManyPicked": "You can edit up to {{max}} items at once.",
       "tooLarge": "This edit is too large to save at once. Pick fewer items.",
       "daysRequired": "Enter the days for these items. Their stored days differ.",
-      "loadingStock": "Loading the stock…"
+      "loadingStock": "Loading the stock…",
+      "tagsField": "Tags",
+      "vendorsField": "Vendors",
+      "linksHint": "A dash means only some of the items have it. Tap to give it to every item, or to take it away from every item.",
+      "addTags": "Add tags",
+      "removeTags": "Remove tags",
+      "addVendors": "Add vendors",
+      "removeVendors": "Remove vendors"
     },
     "subLocations": {
       "menu": "Sub-locations",

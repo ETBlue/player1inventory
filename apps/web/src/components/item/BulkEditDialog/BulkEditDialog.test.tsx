@@ -16,6 +16,7 @@ import {
   stockRow,
 } from '@/test/bulkEditAccess'
 import { callArgs } from '@/test/narrow'
+import { TagColor } from '@/types'
 import { BulkEditDialog } from '.'
 
 function renderDialog({
@@ -1328,5 +1329,182 @@ describe('BulkEditDialog — the form lock', () => {
     expect(callArgs(vi.mocked(onSave).mock, 1)[0].stock).toStrictEqual({
       refillThreshold: 5,
     })
+  })
+})
+
+describe('BulkEditDialog — tags and vendors (issue #715)', () => {
+  const at = new Date(0)
+  const tagType = (id: string, name: string) => ({
+    id,
+    name,
+    names: { en: name },
+    color: TagColor.blue,
+  })
+  const tag = (id: string, typeId: string, parentId?: string) => ({
+    id,
+    name: id,
+    names: { en: id },
+    typeId,
+    ...(parentId ? { parentId } : {}),
+  })
+  const vendor = (id: string, name: string) => ({
+    id,
+    name,
+    names: { en: name },
+    createdAt: at,
+  })
+  // Two tag types, a child tag, and two vendors
+  const linkAccess = (extra: Partial<BulkEditAccess> = {}) =>
+    editableAccess({
+      tagTypes: [tagType('kind', 'kind'), tagType('place', 'place')],
+      tags: [
+        tag('dairy', 'kind'),
+        tag('cheese', 'kind', 'dairy'),
+        tag('snack', 'kind'),
+        tag('fridge', 'place'),
+      ],
+      vendors: [vendor('costco', 'Costco'), vendor('iherb', 'iHerb')],
+      ...extra,
+    })
+  // Milk has dairy, fridge and Costco; Peas has fridge only
+  const items = [
+    bulkItem('milk', { tagIds: ['dairy', 'fridge'], vendorIds: ['costco'] }),
+    bulkItem('peas', { tagIds: ['fridge'] }),
+  ]
+  const box = (name: string) => screen.getByRole('checkbox', { name })
+
+  it('user sees each tag ticked, empty or a dash, grouped by tag type', () => {
+    renderDialog({ items, access: linkAccess() })
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Tags (applies to every location)',
+      }),
+    ).toBeInTheDocument()
+    const kind = screen.getByRole('group', { name: 'kind' })
+    expect(
+      within(kind).getByRole('checkbox', { name: 'dairy' }),
+    ).toHaveAttribute('aria-checked', 'mixed')
+    expect(
+      within(kind).getByRole('checkbox', { name: 'snack' }),
+    ).not.toBeChecked()
+    const place = screen.getByRole('group', { name: 'place' })
+    expect(
+      within(place).getByRole('checkbox', { name: 'fridge' }),
+    ).toBeChecked()
+    expect(box('Costco')).toHaveAttribute('aria-checked', 'mixed')
+    expect(box('iHerb')).not.toBeChecked()
+  })
+
+  it('user taps a dash row: ticked, then empty, then back to the dash', async () => {
+    const user = userEvent.setup()
+    renderDialog({ items, access: linkAccess() })
+
+    await user.click(box('dairy'))
+    expect(box('dairy')).toBeChecked()
+    await user.click(box('dairy'))
+    expect(box('dairy')).not.toBeChecked()
+    expect(box('dairy')).not.toHaveAttribute('aria-checked', 'mixed')
+    await user.click(box('dairy'))
+    expect(box('dairy')).toHaveAttribute('aria-checked', 'mixed')
+    // Back at the dash, nothing is changed: Update is off
+    expect(updateButton()).toBeDisabled()
+  })
+
+  it('user who gives a tag and takes a vendor away sends only those, and sees them in the confirm', async () => {
+    const user = userEvent.setup()
+    const { onSave } = renderDialog({ items, access: linkAccess() })
+
+    // When snack is ticked, fridge is emptied and Costco is emptied
+    await user.click(box('snack'))
+    await user.click(box('fridge'))
+    // Costco is a dash (only Milk has it): a tap ticks, a second empties
+    await user.click(box('Costco'))
+    await user.click(box('Costco'))
+    expect(box('Costco')).toHaveAttribute('aria-checked', 'false')
+    await user.click(updateButton())
+
+    // Then the confirm lists them under "Changes for every location"
+    const confirm = await screen.findByRole('alertdialog')
+    expect(
+      within(confirm).getByRole('heading', {
+        name: 'Changes for every location',
+      }),
+    ).toBeInTheDocument()
+    const addTags = within(confirm).getByText('Add tags').closest('li')
+    expect(addTags).not.toBeNull()
+    expect(within(addTags as HTMLElement).getByText('snack')).toHaveClass(
+      'capitalize',
+    )
+    const removeTags = within(confirm).getByText('Remove tags').closest('li')
+    expect(
+      within(removeTags as HTMLElement).getByText('fridge'),
+    ).toBeInTheDocument()
+    const removeVendors = within(confirm)
+      .getByText('Remove vendors')
+      .closest('li')
+    expect(
+      within(removeVendors as HTMLElement).getByText('Costco'),
+    ).toHaveClass('normal-case')
+    expect(within(confirm).queryByText('Add vendors')).toBeNull()
+
+    // And the save gets only the link lists: no stock, no settings
+    await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(vi.mocked(onSave).mock, 0)[0]).toStrictEqual({
+      itemIds: ['milk', 'peas'],
+      addTagIds: ['snack'],
+      removeTagIds: ['fridge'],
+      removeVendorIds: ['costco'],
+    })
+  })
+
+  it('user does not send a tag that another tab deleted while the dialog was open', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_input: BulkUpdateItemsBatchInput) => {})
+    const { rerender } = render(
+      <BulkEditDialog
+        items={items}
+        isOpen
+        onClose={() => {}}
+        access={linkAccess()}
+        onSave={onSave}
+      />,
+    )
+    await user.click(box('snack'))
+    await user.click(box('iHerb'))
+    // When snack is deleted in another tab
+    rerender(
+      <BulkEditDialog
+        items={items}
+        isOpen
+        onClose={() => {}}
+        access={linkAccess({
+          tags: [tag('dairy', 'kind'), tag('fridge', 'place')],
+        })}
+        onSave={onSave}
+      />,
+    )
+    await pressUpdateAndApply(user)
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(callArgs(vi.mocked(onSave).mock, 0)[0]).toStrictEqual({
+      itemIds: ['milk', 'peas'],
+      addVendorIds: ['iherb'],
+    })
+  })
+
+  it('a household member sees no tag or vendor list', () => {
+    renderDialog({
+      items,
+      access: linkAccess({ canEditCatalog: false, showMemberNote: true }),
+    })
+    // Something present first
+    expect(refillField()).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Tags (applies to every location)',
+      }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Costco' })).toBeNull()
   })
 })

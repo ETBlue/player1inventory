@@ -6,6 +6,7 @@ import {
   editableAccess,
   gramsItem,
   HOME,
+  linkCatalog,
   memberAccess,
   OFFICE,
   stockRow,
@@ -158,6 +159,33 @@ export const AmountConfirm: Story = {
       await screen.findByRole('spinbutton', { name: 'Packed (bag)' }),
       '0',
     )
+    await userEvent.click(screen.getByRole('button', { name: 'Update' }))
+  },
+}
+
+// Tags and vendors (issue #715): each row is ticked (every item has it),
+// empty (none has it) or a dash (some have it).
+const tagsAndVendorsArgs = {
+  items: [
+    bulkItem('milk', {
+      tagIds: ['dairy', 'fridge'],
+      vendorIds: ['costco', '7-eleven'],
+    }),
+    bulkItem('yogurt', { tagIds: ['fridge'], vendorIds: ['costco'] }),
+  ],
+  access: editableAccess(linkCatalog()),
+}
+export const TagsAndVendors: Story = { args: tagsAndVendorsArgs }
+
+// The confirm after a tap on two tags and a vendor
+export const TagsAndVendorsConfirm: Story = {
+  args: tagsAndVendorsArgs,
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole('checkbox', { name: 'vegetables' }),
+    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'fridge' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'iHerb' }))
     await userEvent.click(screen.getByRole('button', { name: 'Update' }))
   },
 }

@@ -8,13 +8,15 @@ import {
   type LocationRolesStatus,
   locationRolesStatus,
 } from '@/lib/itemSettingsChange'
-import type { ItemStock, Location, Recipe } from '@/types'
+import type { ItemStock, Location, Recipe, Tag, TagType, Vendor } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
 import { useDataMode } from './useDataMode'
 import { useBulkUpdateItems } from './useItems'
 import { useLocations } from './useLocations'
 import { usePermissions } from './usePermissions'
 import { useRecipes } from './useRecipes'
+import { useTags, useTagTypes } from './useTags'
+import { useVendors } from './useVendors'
 
 // What the bulk edit dialog needs to show and check its fields (design
 // docs/features/items/2026-12-05-bulk-edit-items-design.md, B8 to B22; plan
@@ -41,6 +43,11 @@ export interface BulkEditAccess {
   // May the person write this location's stock (B14, shelf design C33)?
   canEditLocation: (locationId: string) => boolean
   locationRoles: LocationRolesStatus
+  // The tag and vendor tick lists (issue #715). `undefined` while loading:
+  // the lists show once they have loaded, and are not waited for.
+  tagTypes: TagType[] | undefined
+  tags: Tag[] | undefined
+  vendors: Vendor[] | undefined
 }
 
 function groupByItem(
@@ -79,6 +86,9 @@ export function useBulkItemEdit(
   const { data: recipes, isError: recipesFailed } = useRecipes()
   const { data: locations, isError: locationsFailed } = useLocations()
   const bulk = useBulkUpdateItems()
+  const { data: tagTypes } = useTagTypes()
+  const { data: tags } = useTags()
+  const { data: vendors } = useVendors()
 
   const idsKey = [...itemIds].sort().join(',')
   const local = useQuery({
@@ -171,6 +181,9 @@ export function useBulkItemEdit(
       data: locations,
       isError: locationsFailed,
     }),
+    tagTypes,
+    tags,
+    vendors,
   }
 
   return { access, save: bulk.mutateAsync, isPending: bulk.isPending }
