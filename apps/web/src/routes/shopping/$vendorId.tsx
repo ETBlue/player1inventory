@@ -23,6 +23,7 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
+import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
@@ -48,7 +49,7 @@ import {
   useAddToCart,
   useCartItems,
   useCheckout,
-  useItems,
+  useItemsInView,
   useRemoveFromCart,
   useTags,
   useTagTypes,
@@ -80,6 +81,7 @@ import { isCartChangedError } from '@/hooks/useShoppingCart'
 import { useShoppingCartList } from '@/hooks/useShoppingCartList'
 import { useShowStock } from '@/hooks/useShowStock'
 import { useSortFilter } from '@/hooks/useSortFilter'
+import { useSubLocationView } from '@/hooks/useSubLocationView'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { namesOrLegacy } from '@/lib/catalogRows'
@@ -129,6 +131,7 @@ function VendorCartRoute() {
 function VendorCart() {
   const { t } = useTranslation()
   const locationName = useActiveLocationName()
+  const { totalView } = useSubLocationView()
   const displayName = useDisplayName()
   // A cart row's unit in the app language; with none, "pack" / 包
   const { packageUnit: packageUnitOf } = useUnitName()
@@ -157,7 +160,13 @@ function VendorCart() {
   const listSort = shoppingListSortForBack(loadNavigationHistory(), currentUrl)
   const cartList = useShoppingCartList(listSort.sort, listSort.dir)
 
-  const { data: items = [], isLoading, refetch: refetchItems } = useItems()
+  // On the total view (sub-locations plan PR W2b, design 4.4) an item
+  // stocked anywhere in the tree is its total line, with its places
+  const {
+    data: items = [],
+    isLoading,
+    refetch: refetchItems,
+  } = useItemsInView()
   const showStock = useShowStock()
   const { data: tags = [], isLoading: isTagsLoading } = useTags()
   const { data: tagTypes = [], isLoading: isTagTypesLoading } = useTagTypes()
@@ -484,6 +493,10 @@ function VendorCart() {
   // when the list leaves one out. The server computes each log total itself
   // (households H3b task B.5); before that the page sent one total per item
   // (issue #336). Local `checkout` ignores this.
+  //
+  // On the total view too, the new stock always goes to the cart's own
+  // location (owner answer of 2026-12-28 on PR #749): no line names a
+  // place. People move it to a sub-location by hand afterward.
   const checkoutRows = cartItems
     .filter(isBeingBought)
     .map((ci) => ({ cartItemId: ci.id, quantity: ci.quantity }))
@@ -722,6 +735,8 @@ function VendorCart() {
         overlay={notes.panel}
         row2={
           <ItemListToolbar
+            // Only on a location with sub-locations (design 4.3)
+            viewMenu={<ActiveSubLocationViewMenu />}
             variant="row2"
             sortBy={sortBy}
             sortDirection={sortDirection}
@@ -887,6 +902,15 @@ function VendorCart() {
           <AlertDialogDescription>
             {t('shopping.checkoutDialog.description')}
           </AlertDialogDescription>
+          {/* On the total view: the new stock goes to the cart's own
+              location, not to a sub-location (owner answer, PR #749) */}
+          {totalView && (
+            <p className="text-sm text-foreground-muted">
+              {t('shopping.checkoutDialog.placesNote', {
+                location: locationName,
+              })}
+            </p>
+          )}
           {/* The cart note and "Clear the note", unchecked (notes design
               10.4, L11). Only when the cart has a note here. */}
           {cartNote && (

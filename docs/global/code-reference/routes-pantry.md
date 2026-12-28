@@ -250,8 +250,8 @@ the panel.
 
 What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations in the list*.
 
-- The four Pantry list and detail views put `<ActiveSubLocationViewMenu />` in row 1, before the notes
-  button. It renders nothing on a location with no sub-locations.
+- The four Pantry list and detail views pass `<ActiveSubLocationViewMenu />` as `ItemListToolbar`'s
+  `viewMenu`: row 2, after search and relations (moved from row 1 in PR W2b). Select stays on the right. It renders nothing on a location with no sub-locations.
 - **The source is `useStockedItems()`.** On the total view it gives `mergeTreeStock` lines
   (`lib/treeStock.ts`), so every page built on it (the list, the three group lists and the three detail
   views, the filters, the search, Select mode) counts an item stocked ANYWHERE in the tree. Nothing in
@@ -260,7 +260,8 @@ What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations 
   and passes `item` to `useQuickUpdateSave`. The save writes `item.locationId`, the picked place only.
 - **Notes** stay the active location's own (`useLocationNotesPlace`): a sub-location's notes are not
   shown on the total view (N7). Pinned in `components/pantry/totalView.test.tsx`.
-- **Not on the total view yet** (PR W2b): Shopping and Cooking. **Known gap:** Select mode's "At
+- Shopping and Cooking use the total view since PR W2b (`routes-shopping.md`, `routes-cooking.md`).
+  **Known gap:** Select mode's "At
   {location}" fields write the ACTIVE location's own rows, also for a line whose stock is in a
   sub-location.
 

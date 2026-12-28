@@ -3382,3 +3382,156 @@ for (const theme of ['light', 'dark'] as const) {
     await checkDialogA11y(page, '[role="dialog"]')
   })
 }
+
+// Sub-locations (plan PR W2b): House › Go bag, and Water at both, the Go
+// bag stock with the earlier date. Local seed, after `page.goto('/')`.
+async function seedWaterTree(page: Page) {
+  const now = new Date()
+  await seedRows(page, 'locations', [
+    {
+      id: 'house',
+      name: 'House',
+      order: 1,
+      isDefault: false,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'bag',
+      name: 'Go bag',
+      order: 2,
+      isDefault: false,
+      parentId: 'house',
+      createdAt: now,
+      updatedAt: now,
+    },
+  ])
+  await seedRows(page, 'items', [
+    {
+      id: 'water',
+      name: 'Water',
+      tagIds: [],
+      vendorIds: [],
+      targetUnit: 'package',
+      packageUnit: 'bottle',
+      consumeAmount: 1,
+      createdAt: now,
+      updatedAt: now,
+    },
+  ])
+  await seedRows(
+    page,
+    'itemStocks',
+    ['house', 'bag'].map((locationId) => ({
+      id: `water@${locationId}`,
+      itemId: 'water',
+      locationId,
+      isActive: true,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      targetQuantity: 2,
+      refillThreshold: 1,
+      ...(locationId === 'bag' ? { dueDate: new Date('2027-03-01') } : {}),
+      createdAt: now,
+      updatedAt: now,
+    })),
+  )
+}
+
+// Shopping on the total view (sub-locations plan PR W2b): a cart that lists
+// the items of the tree, with the Sub-locations button in row 2, and the
+// checkout confirm that says where the new stock goes.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can check out on the total view without accessibility violations (${theme})`, async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(baseURL === CLOUD_WEB_URL, 'local seed')
+    if (theme === 'dark') {
+      await page.addInitScript(() =>
+        localStorage.setItem('theme-preference', 'dark'),
+      )
+    }
+    // Given House › Go bag, Water in both, and Water in the cart
+    await page.goto('/')
+    await seedWaterTree(page)
+    await seedRows(page, 'shoppingCarts', [{ id: 'house:no-vendor' }])
+    await seedRows(page, 'cartItems', [
+      {
+        id: 'ci-water',
+        cartId: 'house:no-vendor',
+        itemId: 'water',
+        quantity: 1,
+      },
+    ])
+    await page.evaluate(() => {
+      localStorage.setItem('active-location-id:local', 'house')
+    })
+    await page.goto('/shopping/no-vendor')
+    const main = page.getByRole('main')
+    await expect(main.getByText('In House, Go bag')).toBeVisible()
+
+    // When axe scans the page, then the open checkout confirm
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+    await main.getByRole('button', { name: 'Done' }).click()
+    await expect(
+      page.getByRole('alertdialog').getByText(/New stock goes to House/),
+    ).toBeVisible()
+
+    // Then there are no violations
+    await checkDialogA11y(page, '[role="alertdialog"]')
+  })
+}
+
+// Cooking on the total view (sub-locations plan PR W2b): the Done confirm
+// with the "Take from" checkboxes.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can choose where a cook takes from without accessibility violations (${theme})`, async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(baseURL === CLOUD_WEB_URL, 'local seed')
+    if (theme === 'dark') {
+      await page.addInitScript(() =>
+        localStorage.setItem('theme-preference', 'dark'),
+      )
+    }
+    // Given House › Go bag, Water in both, and a recipe that uses Water
+    await page.goto('/')
+    await seedWaterTree(page)
+    const now = new Date()
+    await seedRows(page, 'recipes', [
+      {
+        id: 'soup',
+        name: 'Soup',
+        items: [{ itemId: 'water', defaultAmount: 1 }],
+        createdAt: now,
+        updatedAt: now,
+      },
+    ])
+    await page.evaluate(() => {
+      localStorage.setItem('active-location-id:local', 'house')
+    })
+    await page.goto('/cooking')
+    const main = page.getByRole('main')
+    await expect(
+      main.getByText('1 / 1 in House and its sub-locations'),
+    ).toBeVisible()
+
+    // When axe scans the page, then the open Done confirm
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+    await main.getByRole('checkbox', { name: 'Soup' }).click()
+    await main.getByRole('button', { name: 'Done' }).click()
+    await expect(
+      page
+        .getByRole('alertdialog')
+        .getByRole('group', { name: 'Water' })
+        .getByRole('checkbox', { name: 'Go bag' }),
+    ).toBeChecked()
+
+    // Then there are no violations
+    await checkDialogA11y(page, '[role="alertdialog"]')
+  })
+}

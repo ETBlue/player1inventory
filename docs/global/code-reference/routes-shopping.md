@@ -132,3 +132,20 @@ Cloud renders all three sections since PR 2 Task 8 — `useItemSearchTail`'s iso
 **Files:**
 - `src/routes/shopping/$vendorId.tsx` — vendor cart page
 - `src/routes/shopping/$vendorId.test.tsx` — integration tests
+
+### The total view (sub-locations plan PR W2b)
+
+What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations in the list*.
+
+- `useShoppingCartList`, `useVendorCartCounts`, the Shopping list and the cart page read
+  `useItemsInView()` (`hooks/useItems.ts`): the catalog, where an item stocked anywhere in the tree
+  is its `mergeTreeStock` line (with `places`). On the own view it is `useItems()`. Cloud: still ONE
+  `PantryData` request (`useItems.cloud.test.tsx`, *Shopping and Cooking see the tree in ONE request*).
+- The cart is the active location's own cart (Q52). The cart page passes `<ActiveSubLocationViewMenu />`
+  as `ItemListToolbar`'s `viewMenu`: row 2, after filters and search. The Shopping page (`/shopping`)
+  has no menu.
+- **Checkout:** always to the cart's location (owner review of PR #749, 2026-12-28): `checkoutRows`
+  never carries `locationId`, and local `checkout()` writes to the cart id's location only. On the
+  total view the confirm shows `shopping.checkoutDialog.placesNote` ("New stock goes to {location}…").
+- Tests: `shopping/$vendorId.subLocations.test.tsx` (the list, "{name} only", the checkout to the
+  cart's location, the menu in row 2), `db/operations.locationTree.test.ts`.

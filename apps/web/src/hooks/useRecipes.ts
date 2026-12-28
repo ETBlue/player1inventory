@@ -14,6 +14,7 @@ import {
 import {
   GetRecipeDocument,
   GetRecipesDocument,
+  type PantryDataQueryVariables,
   useConsumeRecipesMutation,
   useCreateRecipeMutation,
   useDeleteRecipeMutation,
@@ -419,6 +420,12 @@ export interface ConsumeRecipeItem {
   note?: string
   logKey?: string
   logParams?: Record<string, unknown>
+  /**
+   * The place it is taken from (sub-locations plan PR W2b, N6): a place in
+   * the active location's tree. Left out: the active location. One item may
+   * come in two lines, one per place.
+   */
+  locationId?: string
 }
 
 export interface ConsumeRecipesArgs {
@@ -431,7 +438,15 @@ export interface ConsumeRecipesArgs {
    * households H3b task B.6. The cloud branch never reads it, because the
    * server reads its own stock row inside a transaction.
    */
-  localStock: ReadonlyArray<Parameters<typeof consumeItem>[0] & { id: string }>
+  localStock: ReadonlyArray<
+    Parameters<typeof consumeItem>[0] & { id: string; locationId?: string }
+  >
+  /**
+   * Cloud only: the `PantryData` variables of the list on screen, when it is
+   * not the own view (the total view: `pantryVariables(active, true)`), so
+   * the cook reads that one list again.
+   */
+  pantry?: PantryDataQueryVariables
 }
 
 export function useConsumeRecipes() {
@@ -470,6 +485,9 @@ export function useConsumeRecipes() {
                 ...(item.logParams !== undefined
                   ? { logParams: item.logParams }
                   : {}),
+                ...(item.locationId !== undefined
+                  ? { locationId: item.locationId }
+                  : {}),
               })),
             },
           },
@@ -494,7 +512,7 @@ export function useConsumeRecipes() {
         // only once the lists have landed. The Done dialog stays busy until
         // then, the same as the other stock writes.
         await refetchAfterWrite([
-          ...stockListRefetches(locationId),
+          ...stockListRefetches(locationId, input.pantry),
           { query: GetRecipesDocument },
         ])
         return result
@@ -507,7 +525,15 @@ export function useConsumeRecipes() {
         recipeIds: input.recipeIds,
         locationId: activeLocationId,
         items: input.items.flatMap((item) => {
-          const stock = input.localStock.find((s) => s.id === item.itemId)
+          // The row of the item at its place (`locationId`, else the
+          // active location): on the total view `localStock` holds a row
+          // per place
+          const place = item.locationId ?? activeLocationId
+          const stock = input.localStock.find(
+            (s) =>
+              s.id === item.itemId &&
+              (s.locationId ?? activeLocationId) === place,
+          )
           if (!stock) return []
           const updated = { ...stock }
           consumeItem(updated, -item.delta)
@@ -522,6 +548,9 @@ export function useConsumeRecipes() {
               ...(item.logKey !== undefined ? { logKey: item.logKey } : {}),
               ...(item.logParams !== undefined
                 ? { logParams: item.logParams }
+                : {}),
+              ...(item.locationId !== undefined
+                ? { locationId: item.locationId }
                 : {}),
             },
           ]

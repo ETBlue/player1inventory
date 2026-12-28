@@ -1,5 +1,5 @@
 import { useAppLanguage } from '@/hooks/useDisplayName'
-import { useItems } from '@/hooks/useItems'
+import { useItemsInView } from '@/hooks/useItems'
 import { orderPantryGroups } from '@/hooks/usePantryGroups'
 import { useLastPurchasedByVendor } from '@/hooks/useShoppingCart'
 import { useVendorCartCounts } from '@/hooks/useVendorCartCounts'
@@ -38,7 +38,7 @@ export function useShoppingCartList(
 ) {
   const language = useAppLanguage()
   const { data: vendors = [] } = useVendors()
-  const { data: items = [] } = useItems()
+  const { data: items = [] } = useItemsInView()
   const vendorCartCounts = useVendorCartCounts()
   const { data: lastPurchasedByVendor } = useLastPurchasedByVendor()
 

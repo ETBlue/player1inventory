@@ -126,6 +126,18 @@ describe(
         ).toBeInTheDocument()
       })
 
+      it('user sees Filters then Search, and Select all last on the right', () => {
+        render(<AllItems />)
+        const search = screen.getByRole('button', { name: 'Search' })
+        const row = search.parentElement as HTMLElement
+        const buttons = within(row).getAllByRole('button')
+        // The groups of row 2 (design guide, List Toolbars): the filter group
+        // (search last), then the action
+        expect(buttons[0]).toHaveAccessibleName('Filters')
+        expect(buttons[1]).toBe(search)
+        expect(buttons[buttons.length - 1]).toHaveTextContent('Select all')
+      })
+
       it('user can see tag filter buttons with non-zero counts when filters are opened', async () => {
         // Given the items browser is rendered
         render(<AllItems />)

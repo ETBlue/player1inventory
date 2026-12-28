@@ -718,6 +718,40 @@ export function useStockedItems() {
   }
 }
 
+// The whole catalog as Shopping and Cooking see it (sub-locations plan PR
+// W2b, design 4.4). On the own view it is exactly `useItems()`. On the total
+// view, every item stocked ANYWHERE in the tree is its total line
+// (`useStockedItems`, with `places`), so it counts as stocked; every other
+// item is the catalog entry, not stocked.
+//
+// Cloud: `useItems` and `useStockedItems` ask for the same `PantryData`
+// variables (`pantryVariables`), so this still costs ONE request
+// (`useItems.cloud.test.tsx`).
+export function useItemsInView() {
+  const all = useItems()
+  const stocked = useStockedItems()
+  const { totalView } = useSubLocationView()
+  const data = useMemo(() => {
+    if (!totalView || !all.data) return all.data as TreePantryItem[] | undefined
+    if (!stocked.data) return undefined
+    const lineOf = new Map(stocked.data.map((line) => [line.id, line]))
+    return all.data.map((item) => lineOf.get(item.id) ?? item) as
+      | TreePantryItem[]
+      | undefined
+  }, [totalView, all.data, stocked.data])
+  if (!totalView) return { ...all, data }
+  return {
+    ...all,
+    data,
+    isLoading: all.isLoading || stocked.isLoading,
+    isFetching: all.isFetching || stocked.isFetching,
+    isError: all.isError || stocked.isError,
+    refetch: async () => {
+      await Promise.all([all.refetch(), stocked.refetch()])
+    },
+  }
+}
+
 // One item, joined with the active location's stock.
 //
 // Cloud pairs `GetItem` with `ItemStocksForItem` rather than reusing

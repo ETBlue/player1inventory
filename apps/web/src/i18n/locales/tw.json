@@ -131,7 +131,8 @@
     "checkoutDialog": {
       "title": "完成購物？",
       "description": "完成購物後，會更新各品項的庫存數量。",
-      "clearNote": "清除便條"
+      "clearNote": "清除便條",
+      "placesNote": "新庫存會放到 {{location}}，之後可以再移到子據點。"
     },
     "log": {
       "purchasedAt": "在 {{vendor}} 買的",
@@ -159,12 +160,14 @@
     "recipe": {
       "itemCount": "{{count}} / {{total}} 項已勾選",
       "availableHere": "{{location}}有 {{count}} / {{total}} 項",
+      "availableInTree": "{{location}}與其子據點有 {{count}} / {{total}} 項",
       "emptyCount_one": "{{count}} 項用罄",
       "emptyCount_other": "{{count}} 項用罄",
       "lowStockCount_one": "{{count}} 項偏低",
       "lowStockCount_other": "{{count}} 項偏低",
       "noItems": "食譜裡還沒有任何品項喔。",
       "unavailable": "{{location}}未庫存",
+      "unavailableInTree": "{{location}}與其子據點都未庫存",
       "collapseName": "收合 {{name}}",
       "expandName": "展開 {{name}}",
       "decreaseServings": "減少份數",
@@ -179,7 +182,11 @@
       "description": "這將減少你的庫存。",
       "warningHeader": "警告 — 庫存不足：",
       "requested": "需要",
-      "available": "現有"
+      "available": "現有",
+      "places": "從哪裡取用",
+      "placesHint": "日期最早的先用。取消勾選，就不從那裡取用。",
+      "placeDetail": "剩 {{quantity}} · {{date}}",
+      "placeDetailNoDate": "剩 {{quantity}} · 無日期"
     },
     "consumeFailed": "做菜沒有完成，請再試一次。",
     "cancelDialog": {

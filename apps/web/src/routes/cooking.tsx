@@ -8,11 +8,13 @@ import {
   Settings,
   X,
 } from 'lucide-react'
-import React, { useId, useMemo, useState } from 'react'
+import React, { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ItemCard } from '@/components/item/ItemCard'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
+import { PlaceChoiceList } from '@/components/location/PlaceChoiceList'
+import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { CookingControlBar } from '@/components/recipe/CookingControlBar'
 import { NewRecipeDialog } from '@/components/recipe/NewRecipeDialog'
@@ -39,7 +41,8 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useItems, useTags, useTagTypes } from '@/hooks'
+import { pantryVariables, useItemsInView, useTags, useTagTypes } from '@/hooks'
+import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useActiveLocationRights } from '@/hooks/useActiveLocationRights'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
@@ -51,8 +54,10 @@ import {
 } from '@/hooks/useNotesPanel'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useConsumeRecipes, useRecipes } from '@/hooks/useRecipes'
+import { useSubLocationView } from '@/hooks/useSubLocationView'
 import { compareRowsByName, rowNameIncludes } from '@/lib/catalogNameRows'
 import { namesOrLegacy } from '@/lib/catalogRows'
+import { formatDate } from '@/lib/formatDate'
 import { aboutOf } from '@/lib/noteAbout'
 import {
   getCurrentQuantity,
@@ -67,6 +72,8 @@ import {
   nonConsumableItemIds,
 } from '@/lib/recipeConsumables'
 import { searchMatchRange } from '@/lib/searchMatchRange'
+import { cookingPlaceChoices, cookingTakes } from '@/lib/treePlaces'
+import type { TreePantryItem } from '@/lib/treeStock'
 import { COOKING_LOG_KEY, type CookingLogParams } from '@/types'
 
 function highlight(text: string, raw: string): React.ReactNode {
@@ -130,7 +137,12 @@ function CookingPage() {
   const navigate = useNavigate()
   const { sort, dir, q, expanded } = Route.useSearch()
   const { data: allRecipes = [] } = useRecipes()
-  const { data: items = [] } = useItems()
+  // On the total view (sub-locations plan PR W2b, design 4.4) an item
+  // stocked anywhere in the tree is its total line, with its places: the
+  // cook uses what the tree holds
+  const { data: items = [] } = useItemsInView()
+  const { activeLocationId } = useActiveLocation()
+  const { totalView } = useSubLocationView()
   // Cooking is only for consumable items (owner decision 2026-11-26). Every
   // recipe on this page is the recipe WITHOUT its non-consumable items, so
   // the list, the counts, the sort by item count, the search and the consume
@@ -163,6 +175,11 @@ function CookingPage() {
     Map<string, Set<string>>
   >(new Map())
   const [showDoneDialog, setShowDoneDialog] = useState(false)
+  // The places the person ticked for an item in the Done confirm (item id →
+  // location ids; owner answer of 2026-12-28 on PR #749). No entry means
+  // every place that holds the item. Cleared each time the confirm opens, so
+  // the default shows again.
+  const [cookPicks, setCookPicks] = useState<Record<string, string[]>>({})
   const [showCancelDialog, setShowCancelDialog] = useState(false)
   const [isConfirmingDone, setIsConfirmingDone] = useState(false)
   const [newRecipeDialogOpen, setNewRecipeDialogOpen] = useState(false)
@@ -447,13 +464,67 @@ function CookingPage() {
     recipes,
   ])
 
+  // The places ticked in the Done confirm for a line that still hold the
+  // item, in expiry order. Left out: every place (the default).
+  const chosenPlacesOf = useCallback(
+    (item: TreePantryItem) => {
+      const picked = cookPicks[item.id]
+      if (!picked) return undefined
+      return cookingPlaceChoices(item).filter((place) =>
+        picked.includes(place.locationId),
+      )
+    },
+    [cookPicks],
+  )
+
+  // The items the Done confirm asks about: in two or more places of the
+  // tree that hold some stock. The places are in expiry order (the
+  // location itself where its date puts it), all ticked at first.
+  const cookChoiceRows = Array.from(totalByItemId.keys()).flatMap((itemId) => {
+    const item = items.find((i) => i.id === itemId)
+    if (!item) return []
+    const choices = cookingPlaceChoices(item)
+    if (choices.length < 2) return []
+    const chosen = chosenPlacesOf(item) ?? choices
+    return [
+      {
+        id: item.id,
+        itemLabel: displayName(item),
+        checked: chosen.map((place) => place.locationId),
+        options: choices.map((place) => {
+          const quantity = getCurrentQuantity(place.item)
+          const due = place.item.dueDate
+          return {
+            value: place.locationId,
+            label: place.label,
+            detail:
+              due instanceof Date && !Number.isNaN(due.getTime())
+                ? t('cooking.doneDialog.placeDetail', {
+                    quantity,
+                    date: formatDate(due, language),
+                  })
+                : t('cooking.doneDialog.placeDetailNoDate', { quantity }),
+          }
+        }),
+      },
+    ]
+  })
+
   // Items that would go below 0 after consumption
   const insufficientItems = useMemo(() => {
     return Array.from(totalByItemId.entries())
       .map(([itemId, amount]) => {
         const item = items.find((i) => i.id === itemId)
         if (!item) return null
-        const available = getCurrentQuantity(item)
+        // The ticked places give only their own stock; the default uses
+        // every place of the line (its total)
+        const chosen = chosenPlacesOf(item)
+        const available = chosen
+          ? chosen.reduce(
+              (sum, place) => sum + Math.max(0, getCurrentQuantity(place.item)),
+              0,
+            )
+          : getCurrentQuantity(item)
         if (available >= amount) return null
         return {
           item,
@@ -462,7 +533,7 @@ function CookingPage() {
         }
       })
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
-  }, [totalByItemId, items])
+  }, [totalByItemId, items, chosenPlacesOf])
 
   const handleConfirmDone = async () => {
     const now = new Date()
@@ -505,14 +576,23 @@ function CookingPage() {
         const logParams: CookingLogParams = {
           recipes: recipesByItemId.get(itemId) ?? [],
         }
-        return [
-          {
-            itemId,
-            delta: -totalAmount,
-            logKey: COOKING_LOG_KEY,
-            logParams,
-          },
-        ]
+        // One line per place it is taken from, in expiry order over the
+        // ticked places. A take at the active location itself names no
+        // place: the own view sends what it always sent.
+        return cookingTakes(
+          item,
+          totalAmount,
+          activeLocationId,
+          chosenPlacesOf(item)?.map((place) => place.locationId),
+        ).map((take) => ({
+          itemId,
+          delta: -take.amount,
+          logKey: COOKING_LOG_KEY,
+          logParams,
+          ...(take.locationId !== activeLocationId
+            ? { locationId: take.locationId }
+            : {}),
+        }))
       },
     )
 
@@ -520,7 +600,12 @@ function CookingPage() {
       occurredAt: now,
       recipeIds: cookedRecipeIds,
       items: itemInputs,
-      localStock: items,
+      // Local mode computes the new numbers from these rows: one per place
+      // on the total view
+      localStock: items.flatMap((item) =>
+        item.places ? item.places.map((place) => place.item) : [item],
+      ),
+      ...(totalView ? { pantry: pantryVariables(activeLocationId, true) } : {}),
     })
 
     // Reset session state (expand/collapse is preserved)
@@ -745,11 +830,16 @@ function CookingPage() {
                     className="mx-6 flex items-center gap-1 flex-wrap"
                   >
                     <span className="text-xs text-foreground-muted">
-                      {t('cooking.recipe.availableHere', {
-                        count: availableRecipeItems.length,
-                        total: totalItemCount,
-                        location: locationName,
-                      })}
+                      {t(
+                        totalView
+                          ? 'cooking.recipe.availableInTree'
+                          : 'cooking.recipe.availableHere',
+                        {
+                          count: availableRecipeItems.length,
+                          total: totalItemCount,
+                          location: locationName,
+                        },
+                      )}
                     </span>
                     {emptyCount > 0 && (
                       <>
@@ -852,9 +942,12 @@ function CookingPage() {
                     </div>
                     {!available && (
                       <p className="px-4 pb-1 text-xs text-foreground-muted">
-                        {t('cooking.recipe.unavailable', {
-                          location: locationName,
-                        })}
+                        {t(
+                          totalView
+                            ? 'cooking.recipe.unavailableInTree'
+                            : 'cooking.recipe.unavailable',
+                          { location: locationName },
+                        )}
                       </p>
                     )}
                   </div>
@@ -900,7 +993,10 @@ function CookingPage() {
                 icon={<Check />}
                 aria-label={t('common.done')}
                 disabled={!anyChecked}
-                onClick={() => setShowDoneDialog(true)}
+                onClick={() => {
+                  setCookPicks({})
+                  setShowDoneDialog(true)
+                }}
               >
                 <span className="hidden lg:inline">{t('common.done')}</span>
               </Button>
@@ -939,6 +1035,8 @@ function CookingPage() {
         overlay={notes.panel}
         row2={
           <CookingControlBar
+            // Only on a location with sub-locations (design 4.3)
+            viewMenu={<ActiveSubLocationViewMenu />}
             allExpanded={
               recipes.length > 0 && expandedRecipeIds.size === recipes.length
             }
@@ -1072,6 +1170,17 @@ function CookingPage() {
               </span>
             )}
           </AlertDialogDescription>
+          {/* Which places each item is taken from, when two or more places
+              of the tree hold it */}
+          <PlaceChoiceList
+            heading={t('cooking.doneDialog.places')}
+            hint={t('cooking.doneDialog.placesHint')}
+            rows={cookChoiceRows}
+            disabled={isConfirmingDone}
+            onChange={(itemId, checked) =>
+              setCookPicks((prev) => ({ ...prev, [itemId]: checked }))
+            }
+          />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isConfirmingDone}>
               {t('common.back')}

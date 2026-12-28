@@ -7,7 +7,7 @@ import * as dataModeHooks from './useDataMode'
 import { useVendorCartCounts } from './useVendorCartCounts'
 
 vi.mock('./index', () => ({
-  useItems: vi.fn(),
+  useItemsInView: vi.fn(),
 }))
 
 vi.mock('./useDataMode', () => ({
@@ -15,7 +15,7 @@ vi.mock('./useDataMode', () => ({
 }))
 
 function mockItems(items: Partial<PantryItem>[]) {
-  vi.mocked(hooks.useItems).mockReturnValue({
+  vi.mocked(hooks.useItemsInView).mockReturnValue({
     data: items,
   } as Partial<UseQueryResult<PantryItem[]>> as UseQueryResult<PantryItem[]>)
 }

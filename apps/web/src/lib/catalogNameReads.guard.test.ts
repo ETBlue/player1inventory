@@ -268,9 +268,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   'db/index.ts': { name: 2, reason: 'the v23 upgrade fills `names`' },
   'db/operations.ts': {
-    name: 7,
+    name: 8,
     reason:
-      'local writers write the mirror; a location tree refusal names the location',
+      'local writers write the mirror; a location tree refusal names the location; an error class sets its own name (LocationNotInTreeError)',
   },
   'hooks/useItems.ts': {
     name: 1,
