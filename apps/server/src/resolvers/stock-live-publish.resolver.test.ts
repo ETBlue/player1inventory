@@ -461,6 +461,49 @@ describe('the one-row stock and log mutations', () => {
   })
 })
 
+// ─── moveStock (move stock plan PR M1) ───────────────────────────────────────
+
+const MOVE = `mutation M($input: MoveStockInput!) { moveStock(input: $input) { from { id } to { id } } }`
+
+function moveInput(over: Record<string, unknown> = {}) {
+  return {
+    itemId: 'item_milk',
+    fromLocationId: LOC_HOME,
+    toLocationId: LOC_GARAGE,
+    packedQuantity: 1,
+    unpackedQuantity: 0,
+    fromBaseUpdatedAt: T0.toISOString(),
+    toBaseUpdatedAt: T0.toISOString(),
+    ...over,
+  }
+}
+
+describe('moveStock', () => {
+  it('publishes STOCK and LOG for both places, once, after the transaction', async () => {
+    // Milk at HOME (3) and GARAGE (1), both last written at T0
+    for (const s of world.stock.state.itemStocks) s.updatedAt = T0
+
+    const res = await run(MOVE, { input: moveInput() }, ALICE)
+
+    expect(res.errors).toBeUndefined()
+    expect(sortedEvents()).toEqual([
+      change('LOG', LOC_GARAGE, 'hh_home'),
+      change('LOG', LOC_HOME, 'hh_home'),
+      change('STOCK', LOC_GARAGE, 'hh_home'),
+      change('STOCK', LOC_HOME, 'hh_home'),
+    ])
+    expect(seen.every((e) => !e.inTransaction)).toBe(true)
+  })
+
+  it('a move that lost a race publishes nothing', async () => {
+    // The dialog showed an older row: STOCK_CHANGED, nothing written
+    const res = await run(MOVE, { input: moveInput({ fromBaseUpdatedAt: '2020-01-01T00:00:00.000Z' }) }, ALICE)
+
+    expect(res.errors?.[0]?.extensions?.reason).toBe('STOCK_CHANGED')
+    expect(events()).toEqual([])
+  })
+})
+
 // ─── markStockChecked (MCP plan PR 1c, task 1c.2) ────────────────────────────
 
 describe('markStockChecked', () => {

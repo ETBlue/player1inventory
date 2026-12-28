@@ -36,6 +36,7 @@ import { ItemGroupLostRace, itemGroupChanged, requiredBaseTime } from '../lib/it
 import { COUNTS_AS_NOT_POSITIVE } from './itemGroup.resolver.js'
 import { requireRecipeUpdates, writeRecipeUpdates } from '../lib/recipeUpdates.js'
 import { prisma } from '../lib/prisma.js'
+import { moveStock } from '../lib/moveStock.js'
 import { recordActivity } from '../lib/activity.js'
 import { publishChange, publishHouseholdChange } from '../lib/publishChange.js'
 import {
@@ -208,6 +209,16 @@ export const itemStockResolvers: Pick<Resolvers, 'Query' | 'Mutation'> = {
   },
 
   Mutation: {
+    // Move stock (design docs/features/locations/2026-12-28-move-stock-design.md,
+    // section 4; plan PR M1). The checks, the dates and the one transaction
+    // are in `lib/moveStock.ts`. Published after the commit, once, for both
+    // places: their stock rows and their logs changed (design 3.3).
+    moveStock: async (_, { input }, ctx) => {
+      const { from, to } = await moveStock(ctx, input)
+      await publishChange(ctx, ['STOCK', 'LOG'], [{ locationId: from.locationId }, { locationId: to.locationId }])
+      return { from: toGraphQL(from), to: toGraphQL(to) }
+    },
+
     upsertItemStock: async (_, { itemId, locationId, input }, ctx) => {
       // The author of the stock count log below. `requireLocationRole` would
       // also refuse a caller with no user, with the same error.

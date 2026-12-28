@@ -88,6 +88,8 @@ const publishes: Record<string, { kinds: Kind[] }> = {
   // MCP plan PR 1c, task 1c.2. Only when at least one row was marked. No
   // LOG: a check writes no inventory log.
   markStockChecked: { kinds: ['STOCK'] },
+  // Move stock M1: both places, after the commit (design 3.3).
+  moveStock: { kinds: ['STOCK', 'LOG'] },
   // Location Items tab plan PR L1. The kinds really written: STOCK for a
   // made or deleted row, LOG and CART for the removal's deletes. Nothing
   // when every id was skipped. Tested in stock-live-publish.resolver.test.ts.
