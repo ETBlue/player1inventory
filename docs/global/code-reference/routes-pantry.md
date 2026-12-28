@@ -251,7 +251,7 @@ the panel.
 What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations in the list*.
 
 - The four Pantry list and detail views pass `<ActiveSubLocationViewMenu />` as `ItemListToolbar`'s
-  `viewMenu`: row 2, after the search toggle (moved from row 1 in PR W2b). It renders nothing on a location with no sub-locations.
+  `viewMenu`: row 2, after the filters toggle (moved from row 1 in PR W2b). Search stays the last button of the row. It renders nothing on a location with no sub-locations.
 - **The source is `useStockedItems()`.** On the total view it gives `mergeTreeStock` lines
   (`lib/treeStock.ts`), so every page built on it (the list, the three group lists and the three detail
   views, the filters, the search, Select mode) counts an item stocked ANYWHERE in the tree. Nothing in

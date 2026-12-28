@@ -115,7 +115,7 @@ Row 3:            [A / T at {location} · N empty · N low stock]
 What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations in the list*.
 
 - The page reads `useItemsInView()`: an item stocked anywhere in the tree is available.
-  `CookingControlBar` gets `<ActiveSubLocationViewMenu />` as `viewMenu` (row 2, after search). The
+  `CookingControlBar` gets `<ActiveSubLocationViewMenu />` as `viewMenu` (row 2, after expand all; Search is last). The
   recipe card says `cooking.recipe.availableInTree` / `unavailableInTree` on the total view.
 - **Done:** the confirm's `PlaceChoiceList` (**Take from**) lists, for an item held by two or more
   places, `cookingPlaceChoices(line)`: the places with stock in expiry order (`dueDate`, the location
