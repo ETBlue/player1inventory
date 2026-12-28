@@ -255,7 +255,9 @@ export function TemplateItemsBrowser({
         </Button>
       </Toolbar>
 
-      {/* Row 2: Filters, then Select All and Search (Search last) */}
+      {/* Row 2 in groups (design guide *Patterns › List Toolbars*, *The groups
+          of row 2*): the filter group (Filters, then Search last), then the
+          action Select All, aligned right */}
       <Toolbar className="bg-transparent border-none">
         <Button
           size="icon"
@@ -269,19 +271,6 @@ export function TemplateItemsBrowser({
           <span className="hidden lg:inline">{t('common.filters')}</span>
         </Button>
 
-        <span className="flex-1" />
-
-        <Button
-          type="button"
-          variant="neutral-outline"
-          onClick={handleSelectAllVisible}
-        >
-          <Check />
-          {t('onboarding.itemsBrowser.selectAll')}
-        </Button>
-
-        {/* Search is always the right-most control of the row (design
-            guide *Patterns › List Toolbars*) */}
         <Button
           size="icon"
           variant={searchVisible ? 'neutral' : 'neutral-ghost'}
@@ -295,6 +284,17 @@ export function TemplateItemsBrowser({
         >
           <Search />
           <span className="hidden lg:inline">{t('common.search')}</span>
+        </Button>
+
+        <span className="flex-1" />
+
+        <Button
+          type="button"
+          variant="neutral-outline"
+          onClick={handleSelectAllVisible}
+        >
+          <Check />
+          {t('onboarding.itemsBrowser.selectAll')}
         </Button>
       </Toolbar>
 

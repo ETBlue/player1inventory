@@ -779,7 +779,7 @@ test('user can reach every pantry toolbar button on a narrow phone', async ({
   )
   test.setTimeout(60000)
   // Given the Pantry list: row 1 (switcher, view toggle, Add) and row 2
-  // (sort ... Select, search)
+  // (sort, filters, search, view options ... Select)
   await seedFixture(page, request, baseURL)
   const pantry = new PantryPage(page)
   await page.setViewportSize({ width: 390, height: 844 })
@@ -831,13 +831,18 @@ test('user can reach every pantry toolbar button on a narrow phone', async ({
         .map((b) => `${width}px: ${b.name}`),
     )
   }
-  // Row 2 holds the six list buttons: Select, then Search last (Search is
-  // always the right-most control; design guide, List Toolbars)
+  // Row 2 holds the list buttons in groups (design guide, List Toolbars):
+  // filters then search, the view options, and Select last on the right
   const row2Names = (await paintedButtons(page, 'Toggle search', row2Grid)).map(
     (b) => b.name,
   )
-  expect(row2Names[row2Names.length - 1]).toBe('Toggle search')
-  expect(row2Names[row2Names.length - 2]).toBe('Select')
+  expect(row2Names[row2Names.length - 1]).toBe('Select')
+  expect(row2Names.indexOf('Toggle search')).toBe(
+    row2Names.indexOf('Toggle filters') + 1,
+  )
+  expect(row2Names.indexOf('Toggle relations')).toBe(
+    row2Names.indexOf('Toggle search') + 1,
+  )
 
   // When Select mode is on at 320 px, with two picks
   await pantry.getSelectButton().click()

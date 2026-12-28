@@ -204,24 +204,24 @@ describe('Vendor cart page on the total view', () => {
     expect(sentRows()?.[0]).not.toHaveProperty('locationId')
   })
 
-  it('user finds the Sub-locations button in the list filter row, before Search', async () => {
+  it('user finds the Sub-locations button in row 2, after the filter group', async () => {
     await db.items.add(item('water', 'Water'))
     await db.itemStocks.bulkAdd([stock('water', 'bag')])
     await addToCart(CART, 'water', 1)
     renderCart()
     await screen.findByText('Water')
 
-    const filters = screen.getByRole('button', { name: 'Toggle filters' })
     const menu = screen.getByRole('button', { name: 'Sub-locations' })
-    const search = screen.getByRole('button', { name: 'Toggle search' })
-    // The menu sits with the view controls, after Filters; Search is the
-    // last button of the row (design guide, List Toolbars)
-    expect(filters.parentElement).toBe(menu.parentElement)
-    const row = search.closest('[data-toolbar-row]') as HTMLElement
-    const buttons = within(row).getAllByRole('button')
-    expect(buttons[buttons.length - 1]).toBe(search)
-    expect(
-      filters.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    const row = menu.closest('[data-toolbar-row]') as HTMLElement
+    const names = within(row)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label'))
+    // The groups of row 2 (design guide, List Toolbars): filters, then
+    // search, then the view options; the cart row has no action
+    expect(names.slice(-3)).toEqual([
+      'Toggle filters',
+      'Toggle search',
+      'Sub-locations',
+    ])
   })
 })

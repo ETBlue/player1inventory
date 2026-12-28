@@ -298,7 +298,7 @@ export function PantryListView() {
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
       {/* Two rows at every width (bulk edit polish, BP1 and BP2). Row 1: the
           switcher (phone; the sidebar has it on desktop), the view toggle and
-          Add. Row 2: sort ... Select, then search last. In Select mode
+          Add. Row 2: sort, filters, search, view options ... Select. In Select mode
           the bar takes the place of row 1 (BP7); row 2 stays (P3). */}
       <ListHeaderRows
         row1={

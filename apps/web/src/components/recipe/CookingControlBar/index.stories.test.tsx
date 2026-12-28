@@ -12,16 +12,18 @@ const { Default, AllExpanded, SortByRecent, SortDescending, WithSearch } =
   composeStories(stories)
 
 describe('CookingControlBar stories smoke tests', () => {
-  it('user sees Search as the last button of row 2', async () => {
+  it('user sees search before the view options in row 2', async () => {
     render(<Default />)
     const search = await screen.findByRole('button', { name: 'Toggle search' })
     const row = search.parentElement as HTMLElement
     const buttons = within(row).getAllByRole('button')
-    // Search is always the right-most control (design guide, List Toolbars)
-    expect(buttons[buttons.length - 1]).toBe(search)
-    expect(
-      within(row).getByRole('button', { name: /expand all|collapse all/i }),
-    ).toBeInTheDocument()
+    // The groups of row 2 (design guide, List Toolbars): sort, then search
+    // (the filter group), then expand or collapse all (a view option)
+    const expand = within(row).getByRole('button', {
+      name: /expand all|collapse all/i,
+    })
+    expect(buttons.indexOf(expand)).toBe(buttons.indexOf(search) + 1)
+    expect(buttons[buttons.length - 1]).toBe(expand)
   })
 
   it('Default renders without error', async () => {

@@ -37,8 +37,8 @@ interface CookingControlBarProps {
    */
   createReadOnlyNote?: string | undefined
   /**
-   * The Sub-locations menu (`ActiveSubLocationViewMenu`), after expand all
-   * and before Search (design guide *Patterns › List Toolbars*). It renders nothing on
+   * The Sub-locations menu (`ActiveSubLocationViewMenu`), after expand all:
+   * the other view options group (design guide *Patterns › List Toolbars*). It renders nothing on
    * a location with no sub-locations.
    */
   viewMenu?: ReactNode
@@ -162,6 +162,25 @@ export function CookingControlBar({
           </span>
         </Button>
 
+        {/* Filter group: search (Cooking has no filters) */}
+        <Button
+          variant={searchVisible ? 'neutral' : 'neutral-ghost'}
+          size="icon"
+          className="lg:w-auto lg:px-3"
+          aria-label={t('cookingControlBar.toggleSearch')}
+          aria-pressed={searchVisible}
+          onClick={() => {
+            if (searchVisible) setParam({ q: '' })
+            setSearchVisible((v) => !v)
+          }}
+        >
+          <Search className="h-4 w-4" />
+          <span className="hidden lg:inline">
+            {t('cookingControlBar.search')}
+          </span>
+        </Button>
+
+        {/* Other view options: expand or collapse all, then Sub-locations */}
         <Button
           variant="neutral-ghost"
           size="icon"
@@ -184,29 +203,7 @@ export function CookingControlBar({
               : t('cookingControlBar.expand')}
           </span>
         </Button>
-
         {viewMenu}
-
-        {/* Search is always the right-most control of the row (design guide
-         *Patterns › List Toolbars*) */}
-        <span className="flex-1" />
-
-        <Button
-          variant={searchVisible ? 'neutral' : 'neutral-ghost'}
-          size="icon"
-          className="lg:w-auto lg:px-3"
-          aria-label={t('cookingControlBar.toggleSearch')}
-          aria-pressed={searchVisible}
-          onClick={() => {
-            if (searchVisible) setParam({ q: '' })
-            setSearchVisible((v) => !v)
-          }}
-        >
-          <Search className="h-4 w-4" />
-          <span className="hidden lg:inline">
-            {t('cookingControlBar.search')}
-          </span>
-        </Button>
       </div>
 
       {/* The search subrow (conditional). Like every subrow under row 2 it

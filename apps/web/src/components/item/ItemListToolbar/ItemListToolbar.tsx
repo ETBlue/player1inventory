@@ -58,7 +58,9 @@ interface ItemListToolbarProps {
   leading?: ReactNode // left of controls row
   children?: ReactNode // right of controls row (add item, etc.)
   /**
-   * A view menu after the filters toggle, with the other view controls: the
+   * A view option after the relations toggle (the "other view options"
+   * group, after the filter group; design guide *Patterns › List Toolbars*,
+   * *The groups of row 2*): the
    * Sub-locations menu (`ActiveSubLocationViewMenu`, design guide
    * *Patterns › List Toolbars*). It renders nothing on a location with no
    * sub-locations.
@@ -273,20 +275,7 @@ export function ItemListToolbar({
             </div>
           )}
 
-          {isRelationsToggleEnabled && (
-            <Button
-              size="icon"
-              variant={isTagsVisible ? 'neutral' : 'neutral-ghost'}
-              onClick={() => setIsTagsVisible(!isTagsVisible)}
-              aria-label={t('itemListToolbar.toggleRelations')}
-              aria-pressed={isTagsVisible}
-              className="lg:w-auto lg:px-3 flex-shrink-0"
-            >
-              <ListChevronsUpDown />
-              <span className="hidden lg:inline">{t('common.relations')}</span>
-            </Button>
-          )}
-
+          {/* Filter group: filters, then search, always the last of the group */}
           {!hideFiltersToggle && (
             <Button
               size="icon"
@@ -301,35 +290,46 @@ export function ItemListToolbar({
             </Button>
           )}
 
+          {showSearch && (
+            <Button
+              size="icon"
+              variant={searchVisible ? 'neutral' : 'neutral-ghost'}
+              onClick={() => {
+                if (searchVisible) {
+                  setSearch('')
+                }
+                setSearchVisible((v) => !v)
+              }}
+              aria-label={t('itemListToolbar.toggleSearch')}
+              aria-pressed={searchVisible}
+              className="lg:w-auto lg:px-3 flex-shrink-0"
+            >
+              <Search />
+              <span className="hidden lg:inline">{t('common.search')}</span>
+            </Button>
+          )}
+
+          {/* Other view options: relations, then Sub-locations */}
+          {isRelationsToggleEnabled && (
+            <Button
+              size="icon"
+              variant={isTagsVisible ? 'neutral' : 'neutral-ghost'}
+              onClick={() => setIsTagsVisible(!isTagsVisible)}
+              aria-label={t('itemListToolbar.toggleRelations')}
+              aria-pressed={isTagsVisible}
+              className="lg:w-auto lg:px-3 flex-shrink-0"
+            >
+              <ListChevronsUpDown />
+              <span className="hidden lg:inline">{t('common.relations')}</span>
+            </Button>
+          )}
+
           {viewMenu}
         </div>
 
-        {/* The right end: the page's own controls (Select), then Search,
-            always the right-most control of the row (design guide
-            *Patterns › List Toolbars*, *Search is always the right-most
-            control*). */}
-        {(children || showSearch) && (
-          <div className="flex items-center gap-1 lg:gap-2">
-            {children}
-            {showSearch && (
-              <Button
-                size="icon"
-                variant={searchVisible ? 'neutral' : 'neutral-ghost'}
-                onClick={() => {
-                  if (searchVisible) {
-                    setSearch('')
-                  }
-                  setSearchVisible((v) => !v)
-                }}
-                aria-label={t('itemListToolbar.toggleSearch')}
-                aria-pressed={searchVisible}
-                className="lg:w-auto lg:px-3 flex-shrink-0"
-              >
-                <Search />
-                <span className="hidden lg:inline">{t('common.search')}</span>
-              </Button>
-            )}
-          </div>
+        {/* Actions, aligned to the right edge (Select) */}
+        {children && (
+          <div className="flex items-center gap-1 lg:gap-2">{children}</div>
         )}
       </Toolbar>
 

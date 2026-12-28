@@ -418,7 +418,7 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
       {/* Two rows (bulk edit items, design B2, owner Q1; bulk edit polish
           BP1, BP3). Row 1: the location switcher (phone), Back, the title and
           the settings link. Row 2: the item list toolbar (sort, relations,
-          Select, then search last). In Select mode the bar takes the
+          search, relations ... Select). In Select mode the bar takes the
           place of row 1 (BP7); row 2 stays (P3). */}
       <ListHeaderRows
         // The page h1 is in row 1; it stays (sr-only) while the bar
