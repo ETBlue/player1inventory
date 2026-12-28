@@ -420,7 +420,8 @@ Issue #715. Four optional fields on `BulkUpdateItemsInput`: `addTagIds`, `remove
 vendor in no list stays as it is. Household `manager`; at most four link queries in the same
 transaction; `CATALOG` only when a link changed. The checks, the write and the known gaps:
 [`2026-12-26-bulk-edit-tags-vendors-server.md`](2026-12-26-bulk-edit-tags-vendors-server.md).
-The web part (BE-W) is not built yet.
+The web part (BE-W, 2026-12-29): the dialog's tag and vendor tick lists, in
+[`2026-12-29-bulk-edit-tags-vendors-web.md`](2026-12-29-bulk-edit-tags-vendors-web.md).
 
 ## As built: PR B (web, 2026-12-05)
 
