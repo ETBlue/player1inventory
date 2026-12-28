@@ -44,7 +44,7 @@ section).
 | R2 web | W1a the tree: Dexie version, local tree operations, documents, the tree in the switchers and Settings › Locations, paths | `feature/sub-locations-w1a-tree-web` | after T4 MERGED and R1 ACTIVE on Railway | S1, S2 deployed; T4 merged | ~900 | 🔲 |
 | R2 web | W1b moves: Move to…, promotion and demotion, delete with sub-locations, Add a location inside, the depth setting, a bag's People | `feature/sub-locations-w1b-moves-web` | after W1a merged | W1a | ~1100 | ✅ PR open |
 | R3 web | W2 the total view, Pantry: the Q44 / Q56 choices, Pantry lines, the `QuickUpdateDialog` rows (N6), notes | `feature/sub-locations-w2-total-view-web` | after W1b merged | W1b | ~1100 | ✅ merged (#747) |
-| R3 web | W2b the total view, Shopping and Cooking: the needs of the tree, checkout to a place (Q55), cooking from places (N6), the choice on those two pages | `feature/sub-locations-w2b-shopping-cooking-web` | after W2 merged | W2 | ~600 | ✅ PR open |
+| R3 web | W2b the total view, Shopping and Cooking: the needs of the tree, checkout to the cart's location, cooking from the ticked places in expiry order, the choice on those two pages | `feature/sub-locations-w2b-shopping-cooking-web` | after W2 merged | W2 | ~600 | ✅ PR open |
 | R3 web | W3 warnings: the switches, the `!` mark, local `lastCheckedAt`, Mark as checked | `feature/sub-locations-w3-warnings-web` | after BE-W merged (owner order, 2026-12-28) | W1a (W2 for the Q56 switch) | ~800 | 🔲 |
 | R3 web | W4 the T4 third choice: "Inside {location}" in the pack's "where" step | `feature/sub-locations-w4-pack-inside-web` | after W3 merged | W1b, T4 | ~300 | 🔲 |
 
@@ -669,13 +669,15 @@ Design 4.3, 4.4, 4.5.
   Mutations: write every row's change to the parent → red; show bag rows on the own view →
   red.
 - [x] **W2.4 Shopping and checkout.** The list shows the needs of every place, each line
-  naming its bag; the cart is the parent's (Q52). Checkout sends `locationId` per line:
+  naming its bag; the cart is the parent's (Q52). ~~Checkout sends `locationId` per line:
   the place with the item's target; when more than one place has a target, the checkout
-  dialog asks (Q55). Tests in the shopping route tests and the checkout dialog test.
-  Mutation: send no `locationId` when a bag holds the target → red.
-- [x] **W2.5 Cooking.** Uses what the tree holds; takes from the parent's own stock first,
-  then the place whose date comes first; the person may pick another place (N6). Sends
-  the per-line `locationId`. Mutation: take from the bag first → red.
+  dialog asks (Q55).~~ Changed by the owner on 2026-12-28: checkout always writes to the
+  cart's location (see *As built (PR W2b)*). Mutation: send a sub-location → red.
+- [x] **W2.5 Cooking.** Uses what the tree holds; ~~takes from the parent's own stock first,
+  then the place whose date comes first; the person may pick another place (N6)~~ the
+  person ticks the places, taken in expiry order (owner, 2026-12-28; see *As built (PR
+  W2b)*). Sends the per-line `locationId`. Mutations: put the parent first → red; ignore an
+  unticked parent → red.
 - [x] **W2.6 Notes.** The total view's notes panel shows the parent's own notes only (N7).
   Test: a bag note is not shown on the parent's total view. Mutation: show the subtree's
   notes → red.
@@ -728,15 +730,15 @@ Dexie version, no `CLIENT_API_LEVEL` change. Still one cloud `PantryData` reques
 | Plan said | As built |
 |---|---|
 | W2.4 "the list shows the needs of every place, each line naming its bag" | a cart has one row per item, so the cart lists one line per item: the Pantry's total line (the total, the places, the worst colour). The Shopping list's counts include the items of the tree |
-| W2.4 "the place with the item's target" | only places whose "Active here" is on count. With no place with a target, the places that hold the item; the confirm asks when there are two or more. The default of the question is the location itself (tree order) |
-| W2.4, W2.5 "the choice on those two pages" (Status row) | the **Sub-locations** button in row 1 of the Shopping list, a cart and Cooking, before Notes, as in the Pantry |
-| W2.5 "takes from the parent's own stock first, then the place whose date comes first" | the amount is SPLIT in that order until it is reached (one item may become two cook lines; the server allows it). A picked place gives all of it. "The date" is the place's stored `dueDate` only: a "days from purchase" item has no date per place, so its places keep the tree order |
-| (not said) the local writer | local `checkout` and `consumeRecipesBatch` take a place per line and refuse a place in another tree (`LocationNotInTreeError`) before the first write, like the server's `LOCATION_NOT_IN_TREE` |
-| (not said) where the question sits | a new component, `PlaceChoiceList`, in both confirms: one full-width choice under each item name |
+| W2.4 "Checkout sends `locationId` per line: the place with the item's target" (Q55) | **changed by the owner (review of PR #749, 2026-12-28):** the new stock always goes to the cart's location, the root location the person shops for. No line sends `locationId`, the confirm asks nothing, and it says "New stock goes to {location}. You can move it to a sub-location later." People move stock to a sub-location by hand. Local `checkout` takes no place |
+| W2.4, W2.5 "the choice on those two pages" (Status row) | the **Sub-locations** button in row 2 (the list filter row), after the search button, on the Pantry (moved from row 1 in this PR), a cart and Cooking. The Shopping page (the list of carts) has no button: it follows the choice |
+| W2.5 "takes from the parent's own stock first, then the place whose date comes first; the person may pick another place" (N6) | **changed by the owner (same review):** the person ticks the places by hand. The places are in expiry order, and the parent has no fixed first place: a later date puts it later. A place with no date comes last, in tree order. All places that hold the item are ticked at first; one ticked place gives all of it; the parent can be unticked; the last ticked place cannot. The amount is SPLIT over the ticked places in that order (one item may become several cook lines; the server allows it). "The date" is the place's stored `dueDate` only: a "days from purchase" item has no date per place, so its places keep the tree order |
+| (not said) the recipe card count | on the total view it says "{n} / {m} in {location} and its sub-locations" and "Not stocked in {location} or its sub-locations"; with "{name} only" today's text |
+| (not said) the local writer | local `consumeRecipesBatch` takes a place per line and refuses a place in another tree (`LocationNotInTreeError`) before the first write, like the server's `LOCATION_NOT_IN_TREE` |
+| (not said) where the question sits | a new component, `PlaceChoiceList`, in the cook confirm: one group of place checkboxes under each item name |
 
-Known gaps: the cooking recipe card still says "{n} / {m} at {location}" on the total view (it
-counts the tree). On a 390 px phone the cart title truncates more, because row 1 has one more
-button.
+Known gap: the cook's expiry order uses only a stored `dueDate`. The owner is asked about the
+"days from purchase" items.
 
 ## PR W3 — warnings, web (release R3)
 

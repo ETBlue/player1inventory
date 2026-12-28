@@ -141,14 +141,11 @@ What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations 
   `useItemsInView()` (`hooks/useItems.ts`): the catalog, where an item stocked anywhere in the tree
   is its `mergeTreeStock` line (with `places`). On the own view it is `useItems()`. Cloud: still ONE
   `PantryData` request (`useItems.cloud.test.tsx`, *Shopping and Cooking see the tree in ONE request*).
-- The cart is the active location's own cart (Q52). The cart page puts `<ActiveSubLocationViewMenu />`
-  in row 1, before the notes button.
-- **Checkout:** each row of `checkoutRows` may carry `locationId`, from `checkoutPlaces(line)`
-  (`lib/treePlaces.ts`): the one active place with a target, or the person's pick in the confirm's
-  `PlaceChoiceList` when two or more places have one (Q55). A row kept at the cart's location sends no
-  `locationId`, so the own view sends what it always sent. Local: `useCheckout` turns the rows into
-  `placeOf` (cart item id → place) for `checkout()` (`db/operations.ts`), which refuses a place in
-  another tree with `LocationNotInTreeError` before the first write. Cloud: the server checks the tree
-  (`requireLocationInTree`, PR S2).
-- Tests: `shopping/$vendorId.subLocations.test.tsx` (the list, "{name} only", the three checkout
-  cases), `db/operations.locationTree.test.ts`, `hooks/useShoppingCart.test.ts`.
+- The cart is the active location's own cart (Q52). The cart page passes `<ActiveSubLocationViewMenu />`
+  as `ItemListToolbar`'s `viewMenu`: row 2, after the search toggle. The Shopping page (`/shopping`)
+  has no menu.
+- **Checkout:** always to the cart's location (owner review of PR #749, 2026-12-28): `checkoutRows`
+  never carries `locationId`, and local `checkout()` writes to the cart id's location only. On the
+  total view the confirm shows `shopping.checkoutDialog.placesNote` ("New stock goes to {location}…").
+- Tests: `shopping/$vendorId.subLocations.test.tsx` (the list, "{name} only", the checkout to the
+  cart's location, the menu in row 2), `db/operations.locationTree.test.ts`.

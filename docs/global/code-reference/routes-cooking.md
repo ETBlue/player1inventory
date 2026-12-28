@@ -114,14 +114,16 @@ Row 3:            [A / T at {location} · N empty · N low stock]
 
 What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations in the list*.
 
-- The page reads `useItemsInView()`: an item stocked anywhere in the tree is available. Row 1 gets
-  `<ActiveSubLocationViewMenu />` before the notes button.
-- **Done:** each item's amount is split by `cookingTakes(line, amount, activeLocationId, picked)`
-  (`lib/treePlaces.ts`): the location's own stock first, then the place whose `dueDate` comes first,
-  until the amount is reached; what the tree lacks goes on the first place (N6). The Done confirm's
-  `PlaceChoiceList` (**Take from**) shows for an item held by two or more places; a picked place gives
-  all of it, and the "not enough" warning then uses that place's own stock. One item may become two
-  `ConsumeRecipesItemInput` lines, one per place; a line at the active location names no place.
+- The page reads `useItemsInView()`: an item stocked anywhere in the tree is available.
+  `CookingControlBar` gets `<ActiveSubLocationViewMenu />` as `viewMenu` (row 2, after search). The
+  recipe card says `cooking.recipe.availableInTree` / `unavailableInTree` on the total view.
+- **Done:** the confirm's `PlaceChoiceList` (**Take from**) lists, for an item held by two or more
+  places, `cookingPlaceChoices(line)`: the places with stock in expiry order (`dueDate`, the location
+  itself has no fixed first place, no date last in tree order), all ticked at first. `cookPicks`
+  holds the ticked ids per item. `cookingTakes(line, amount, activeLocationId, chosen)`
+  (`lib/treePlaces.ts`) splits the amount over the ticked places in that order; what they lack goes on
+  the first take. The "not enough" warning sums the ticked places. One item may become several
+  `ConsumeRecipesItemInput` lines; a line at the active location names no place.
 - `useConsumeRecipes` sends each line's `locationId`, and on the total view reads
   `pantryVariables(active, true)` again (`pantry`). Local: `localStock` holds one row per place, and
   `consumeRecipesBatch` writes each line at its place (`LocationNotInTreeError` for another tree).

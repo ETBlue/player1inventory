@@ -65,11 +65,11 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 
 | Page | Row 1 | Row 2 |
 |---|---|---|
-| Pantry list (`/`) | location switcher, view toggle, Sub-locations (only on a location with sub-locations), Notes, Add | sort … search, Select |
-| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), Sub-locations (only on a location with sub-locations), Notes, settings link | sort … search, Select |
-| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, Sub-locations (only on a location with sub-locations), Notes, settings link (not on the "No vendor" cart) | sort … search |
+| Pantry list (`/`) | location switcher, view toggle, Notes, Add | sort … search, Sub-locations (only on a location with sub-locations), Select |
+| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), Notes, settings link | sort … search, Sub-locations (only on a location with sub-locations), Select |
+| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, Notes, settings link (not on the "No vendor" cart) | sort … search, Sub-locations (only on a location with sub-locations) |
 | Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort … search |
-| Cooking | location switcher, serving count, Cancel, Done, Sub-locations (only on a location with sub-locations), Notes, settings link (to the recipe list) | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
+| Cooking | location switcher, serving count, Cancel, Done, Notes, settings link (to the recipe list) | sort, direction, expand all … search, Sub-locations (only on a location with sub-locations) (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
 | Settings › Locations (not an item list; since 2026-12-07, owner request) | Back (phone only), title, Add | **Sort by** (`LocationSortSelect` in `<Toolbar variant="row2">`), in `ListHeaderRows` |
 
 ### Sort by in the second row
@@ -147,7 +147,7 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
 
 ## Sub-locations in the list
 
-A location can hold sub-locations (a go bag in House, a power pouch in the go bag). On a location that has at least one, the header of the Pantry, the Shopping list, a cart and Cooking shows a **Sub-locations** button (a `FolderTree` icon) in row 1, before Notes. A person with no sub-locations never sees it.
+A location can hold sub-locations (a go bag in House, a power pouch in the go bag). On a location that has at least one, the header of the Pantry, a cart and Cooking shows a **Sub-locations** button (a `FolderTree` icon) in row 2, the list filter row, right after the search button. It changes what the list shows, like sort and filters, so it sits with them. Row 1 keeps its room for the title and the actions: on a 390 px phone the cart title is not cut shorter. A person with no sub-locations never sees it. The Shopping page (the list of carts) has no button: it follows the choice made in a cart.
 
 Its menu has one choice and one switch:
 
@@ -171,17 +171,22 @@ The choice is per person and per location: on the server in cloud mode, on the d
 
 **Notes** on the total view are the location's own notes only. A sub-location's notes show when the person opens that sub-location.
 
-**Shopping with Include sub-locations.** The Shopping list counts, and a cart lists, every item stocked anywhere in the tree, with the same line as the Pantry (the total, the places, the worst colour). The cart is still the location's own cart. At **Done**, each line's new stock goes to the place that holds the item's target:
+**Shopping with Include sub-locations.** The Shopping list counts, and a cart lists, every item stocked anywhere in the tree, with the same line as the Pantry (the total, the places, the worst colour). The cart is still the location's own cart. At **Done**, the new stock always goes to the location itself (the location the person shops for), never to a sub-location. The confirm says so in one line: "New stock goes to \{location\}. You can move it to a sub-location later." People move stock into a go bag by hand afterward.
 
-| The item's target is in | Where the new stock goes |
+**Cooking with Include sub-locations.** A recipe can use an item stocked in any place of the tree. The recipe card count names the tree: "1 / 2 in House and its sub-locations", and an item with no stock anywhere says "Not stocked in House or its sub-locations". With "\{name\} only" the card keeps "1 / 2 at House".
+
+When two or more places hold an item, the Done confirm shows **Take from**, with one checkbox per place under the item name:
+
+| Rule | What the person sees |
 |---|---|
-| one place | that place, with no question |
-| two or more places | the confirm asks, under **Put the new stock in**: one choice per item, the location first by default |
-| no place | the place that holds the item; the confirm asks when there are two or more |
+| the order | expiry order: the earliest date first. The location itself has no fixed first place: if its date is later, it comes later. A place with no date comes last, in tree order |
+| each place | its name, then a muted line: how much it holds and its date ("2 left · Mar 1, 2027", or "no date") |
+| the default | every place that holds the item is ticked |
+| several places ticked | the cook takes from them in the order shown, each up to its stock, until the amount is reached |
+| one place ticked | the cook takes all of it from that place |
+| untick | the person can untick any place, the location itself too. The last ticked place cannot be unticked |
 
-**Cooking with Include sub-locations.** A recipe can use an item stocked in any place of the tree. A cook takes from the location's own stock first, then from the place whose date comes first (a place with no date last), until the amount is reached. When two or more places hold an item, the Done confirm shows **Take from**: the default "\{location\} first, then the earliest date", or one place, which then gives all of it.
-
-In both confirms the choice sits under the item name, full width, so a long place name or the default text is never cut off.
+A hint under **Take from** says: "The earliest date is used first. Untick a place to leave it out." The "not enough" warning counts only the ticked places.
 
 ## Toolbars never scroll away
 
