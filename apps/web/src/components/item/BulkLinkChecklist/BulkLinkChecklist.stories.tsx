@@ -19,9 +19,9 @@ export const TagType: Story = {
   args: {
     heading: 'storage',
     rows: [
-      { id: 'fridge', name: 'fridge', checked: true },
-      { id: 'door', name: 'door shelf', depth: 1, checked: 'indeterminate' },
-      { id: 'freezer', name: 'freezer', checked: false },
+      { id: 'fridge', label: 'fridge', checked: true },
+      { id: 'door', label: 'door shelf', depth: 1, checked: 'indeterminate' },
+      { id: 'freezer', label: 'freezer', checked: false },
     ],
   },
 }
@@ -31,17 +31,17 @@ export const Vendors: Story = {
   args: {
     capitalize: false,
     rows: [
-      { id: 'costco', name: 'Costco', checked: 'indeterminate' },
-      { id: 'iherb', name: 'iHerb', checked: false },
-      { id: '7-eleven', name: '7-Eleven', checked: true },
+      { id: 'costco', label: 'Costco', checked: 'indeterminate' },
+      { id: 'iherb', label: 'iHerb', checked: false },
+      { id: '7-eleven', label: '7-Eleven', checked: true },
     ],
   },
 }
 
 function InteractiveList() {
   const [rows, setRows] = useState<BulkLinkRow[]>([
-    { id: 'dairy', name: 'dairy', checked: 'indeterminate' },
-    { id: 'snack', name: 'snack', checked: false },
+    { id: 'dairy', label: 'dairy', checked: 'indeterminate' },
+    { id: 'snack', label: 'snack', checked: false },
   ])
   return (
     <BulkLinkChecklist

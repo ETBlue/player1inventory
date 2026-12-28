@@ -5,8 +5,8 @@ import { cn } from '@/lib/utils'
 /** One tag or vendor row of the bulk edit tick list (issue #715). */
 export interface BulkLinkRow {
   id: string
-  /** The shown name (`useDisplayName()(row)`) */
-  name: string
+  /** The shown name, already built with `useDisplayName()(row)` */
+  label: string
   /** 0 for a top-level tag, 1 for its child, and so on. Vendors: 0 */
   depth?: number
   /**
@@ -88,7 +88,7 @@ export function BulkLinkChecklist({
                   capitalize ? 'capitalize' : 'normal-case',
                 )}
               >
-                {row.name}
+                {row.label}
               </label>
             </li>
           )

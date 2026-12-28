@@ -572,7 +572,7 @@ export function BulkEditDialog({
   function linkRow(
     kind: 'tags' | 'vendors',
     row: { id: string; depth?: number },
-    name: string,
+    label: string,
   ): BulkLinkRow {
     const choice = linkChoices[kind][row.id]
     const start = bulkLinkState(
@@ -582,7 +582,7 @@ export function BulkEditDialog({
     )
     return {
       id: row.id,
-      name,
+      label,
       depth: row.depth ?? 0,
       checked:
         choice === 'add'
