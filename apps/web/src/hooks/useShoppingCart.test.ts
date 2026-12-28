@@ -5,7 +5,6 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import * as operations from '@/db/operations'
 import {
   CartItemsDocument,
   type CheckoutMutationVariables,
@@ -400,9 +399,9 @@ describe('useCheckout (local mode) — refetches lastPurchase for inactive queri
     })
 
     await act(async () => {
-      // `items` is required by `CheckoutArgs`. The local branch reads only
-      // each row's place — local `checkout` (src/db/operations.ts) computes
-      // the numbers itself from the stock rows.
+      // `items` is required by `CheckoutArgs` even though the local branch
+      // ignores it — local `checkout` (src/db/operations.ts) computes the same
+      // number itself from the stock rows.
       await result.current.mutateAsync({
         cartId: 'cart-1',
         items: CHECKOUT_ITEMS,
@@ -698,37 +697,5 @@ describe('useCheckout (cloud mode) — the cart changed after the screen loaded'
     expect(isCartChangedError(caught)).toBe(false)
     expect(caught).toBeDefined()
     expect(client.query).not.toHaveBeenCalled()
-  })
-})
-
-describe('useCheckout (local mode) — the place of each line', () => {
-  it("user's checkout on the total view passes each line's place to local checkout", async () => {
-    // Given local mode (sub-locations plan PR W2b, Q55)
-    localStorage.setItem('data-mode', 'local')
-    vi.mocked(operations.checkout).mockClear()
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
-    const { result } = renderHook(() => useCheckout(), {
-      wrapper: createWrapper(queryClient),
-    })
-
-    // When one line names a sub-location and one names none
-    await act(async () => {
-      await result.current.mutateAsync({
-        cartId: 'house:no-vendor',
-        items: [
-          { cartItemId: 'ci-1', quantity: 2, locationId: 'bag' },
-          { cartItemId: 'ci-2', quantity: 1 },
-        ],
-      })
-    })
-
-    // Then local checkout gets the place of the first line only
-    expect(vi.mocked(operations.checkout)).toHaveBeenCalledWith(
-      'house:no-vendor',
-      {},
-      { placeOf: { 'ci-1': 'bag' } },
-    )
   })
 })

@@ -132,7 +132,7 @@
       "title": "Complete shopping trip?",
       "description": "Quantities will be updated based on your cart.",
       "clearNote": "Clear the note",
-      "places": "Put the new stock in"
+      "placesNote": "New stock goes to {{location}}. You can move it to a sub-location later."
     },
     "log": {
       "purchasedAt": "purchased at {{vendor}}",
@@ -160,12 +160,14 @@
     "recipe": {
       "itemCount": "{{count}} / {{total}} selected",
       "availableHere": "{{count}} / {{total}} at {{location}}",
+      "availableInTree": "{{count}} / {{total}} in {{location}} and its sub-locations",
       "emptyCount_one": "{{count}} empty",
       "emptyCount_other": "{{count}} empty",
       "lowStockCount_one": "{{count}} low stock",
       "lowStockCount_other": "{{count}} low stock",
       "noItems": "No items in this recipe.",
       "unavailable": "Not stocked at {{location}}",
+      "unavailableInTree": "Not stocked in {{location}} or its sub-locations",
       "collapseName": "Collapse {{name}}",
       "expandName": "Expand {{name}}",
       "decreaseServings": "Decrease servings",
@@ -182,7 +184,9 @@
       "requested": "requested",
       "available": "available",
       "places": "Take from",
-      "placesAuto": "{{location}} first, then the earliest date"
+      "placesHint": "The earliest date is used first. Untick a place to leave it out.",
+      "placeDetail": "{{quantity}} left · {{date}}",
+      "placeDetailNoDate": "{{quantity}} left · no date"
     },
     "consumeFailed": "Could not finish cooking. Please try again.",
     "cancelDialog": {

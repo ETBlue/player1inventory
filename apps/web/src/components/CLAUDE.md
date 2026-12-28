@@ -382,8 +382,8 @@ Reference: [components-household-location.md](../../../../docs/global/code-refer
 | `LocationList`, `LocationNameField`, `LocationSortSelect` | the Locations page rows, the name field, **Sort by**. No entry here: see `routes/settings/household/locations/CLAUDE.md` |
 | `ParentLocationField`, `MoveLocationConfirm` | the location Info form's **Parent location** Select; the confirm its Save opens when access changes (mount it only while open) |
 | `SubLocationsDeleteChoice`, `LocationDepthSetting` | the sub-locations part of a location's delete confirm; "Levels inside a location" on Settings › Locations |
-| `SubLocationViewMenu`, `ActiveSubLocationViewMenu` | the **Sub-locations** menu of the Pantry, Shopping and Cooking headers (the total view); the second renders nothing on a location with no sub-locations |
-| `PlaceChoiceList` | one place choice per item in the checkout and cook confirms (the total view); renders nothing with no rows |
+| `SubLocationViewMenu`, `ActiveSubLocationViewMenu` | the **Sub-locations** menu in row 2 of the Pantry, cart and Cooking headers (the `viewMenu` prop; the total view); the second renders nothing on a location with no sub-locations |
+| `PlaceChoiceList` | the **Take from** place checkboxes per item in the cook confirm (the total view); renders nothing with no rows |
 
 ### Note Components
 

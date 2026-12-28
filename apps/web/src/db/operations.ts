@@ -1955,16 +1955,9 @@ export interface CheckoutOptions {
    * kept, with no error. Left out: the note stays (the default).
    */
   clearNoteUpdatedAt?: Date
-  /**
-   * Where a line's new stock goes (sub-locations plan PR W2b, Q55): cart
-   * item id → a place in the cart location's tree. A line left out goes to
-   * the cart's location. A place in another tree throws
-   * `LocationNotInTreeError` before the first write.
-   */
-  placeOf?: Record<string, string>
 }
 
-/** A checkout or a cook named a place outside the location's tree. */
+/** A cook named a place outside the location's tree. */
 export class LocationNotInTreeError extends Error {
   constructor(locationId: string) {
     super(`Location ${locationId} is not in the same location tree`)
@@ -1994,21 +1987,14 @@ export async function checkout(
   options: CheckoutOptions = {},
 ): Promise<void> {
   // The cart id encodes the location; stock writes + logs target that
-  // location, or the place a line names (`options.placeOf`).
-  const { locationId: cartLocationId } = parseCartId(cartId)
+  // location. On the total view too: new stock never goes to a sub-location
+  // (owner answer of 2026-12-28 on PR #749).
+  const { locationId } = parseCartId(cartId)
   const cartItems = await getCartItems(cartId)
   const now = new Date()
   const buyingItems = cartItems.filter((ci) => ci.quantity > 0)
-  const placeOf = (cartItemId: string) =>
-    options.placeOf?.[cartItemId] ?? cartLocationId
-  await requireLocalPlacesInTree(
-    cartLocationId,
-    buyingItems.map((ci) => placeOf(ci.id)),
-  )
 
   for (const cartItem of buyingItems) {
-    // The line's place: the cart's location, or a place in its tree
-    const locationId = placeOf(cartItem.id)
     const stock = await getItemStock(cartItem.itemId, locationId)
     // Stock the item in this location if it isn't yet. Copy-on-add zeroes only
     // the two QUANTITIES — `targetQuantity`, `refillThreshold` and `dueDate`
@@ -2065,10 +2051,7 @@ export async function checkout(
   if (clearAt) {
     const targetKey = noteTargetKey(noteTargetOfCart(cartId))
     await db.transaction('rw', db.locationNotes, async () => {
-      const note = await db.locationNotes.get({
-        locationId: cartLocationId,
-        targetKey,
-      })
+      const note = await db.locationNotes.get({ locationId, targetKey })
       if (note && note.updatedAt.getTime() === clearAt.getTime()) {
         await db.locationNotes.delete(note.id)
       }

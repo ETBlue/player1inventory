@@ -172,7 +172,7 @@ describe('Vendor cart page on the total view', () => {
     expect(screen.queryByText('Batteries')).not.toBeInTheDocument()
   })
 
-  it('user checking out sends a line to the sub-location that holds its target', async () => {
+  it("user's checkout puts new stock in the location itself, never in a sub-location", async () => {
     // Given Water at House (no target) and in Go bag (target 4), in the cart
     await db.items.add(item('water', 'Water'))
     await db.itemStocks.bulkAdd([
@@ -184,71 +184,39 @@ describe('Vendor cart page on the total view', () => {
     renderCart()
     await screen.findByText('Water')
 
-    // When the user confirms the checkout
+    // When the user opens the confirm, it says the stock goes to House and
+    // asks nothing
     const dialog = await openCheckout()
-    // Then the confirm asks nothing: one place has the target
+    expect(
+      within(dialog).getByText(
+        'New stock goes to House. You can move it to a sub-location later.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument()
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Confirm' }),
     )
 
-    // And the line goes to Go bag
+    // Then the line names no place: the cart's location
     await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
-    expect(sentRows()).toEqual([
-      expect.objectContaining({ quantity: 2, locationId: 'bag' }),
-    ])
+    expect(sentRows()).toEqual([expect.objectContaining({ quantity: 2 })])
+    expect(sentRows()?.[0]).not.toHaveProperty('locationId')
   })
 
-  it('user checking out picks the place when more than one place has a target', async () => {
-    // Given Water with a target at House and in Go bag, in the cart
+  it('user finds the Sub-locations button in the list filter row, after Search', async () => {
     await db.items.add(item('water', 'Water'))
-    await db.itemStocks.bulkAdd([
-      stock('water', 'house', { targetQuantity: 2 }),
-      stock('water', 'bag', { targetQuantity: 4 }),
-    ])
-    await addToCart(CART, 'water', 2)
-    renderCart()
-    await screen.findByText('Water')
-
-    // When the user opens the confirm, it asks where Water goes: House first
-    const dialog = await openCheckout()
-    expect(within(dialog).getByText('Put the new stock in')).toBeInTheDocument()
-    const choice = within(dialog).getByRole('combobox', { name: 'Water' })
-    expect(choice).toHaveTextContent('House')
-
-    // And the user picks Go bag and confirms
-    await userEvent.click(choice)
-    await userEvent.click(screen.getByRole('option', { name: 'Go bag' }))
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Confirm' }),
-    )
-
-    // Then the line goes to Go bag
-    await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
-    expect(sentRows()).toEqual([
-      expect.objectContaining({ quantity: 2, locationId: 'bag' }),
-    ])
-  })
-
-  it('a line kept at the location itself names no place, as before', async () => {
-    // Given Water with a target at House and in Go bag, in the cart
-    await db.items.add(item('water', 'Water'))
-    await db.itemStocks.bulkAdd([
-      stock('water', 'house', { targetQuantity: 2 }),
-      stock('water', 'bag', { targetQuantity: 4 }),
-    ])
+    await db.itemStocks.bulkAdd([stock('water', 'bag')])
     await addToCart(CART, 'water', 1)
     renderCart()
     await screen.findByText('Water')
 
-    // When the user keeps the default (House) and confirms
-    const dialog = await openCheckout()
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Confirm' }),
-    )
-
-    // Then the line has no locationId: the cart's location
-    await waitFor(() => expect(mockCheckoutAsync).toHaveBeenCalledTimes(1))
-    expect(sentRows()?.[0]).not.toHaveProperty('locationId')
+    const search = screen.getByRole('button', { name: 'Toggle search' })
+    const menu = screen.getByRole('button', { name: 'Sub-locations' })
+    // The two share one row: the menu comes right after the search toggle
+    expect(search.parentElement).toBe(menu.parentElement)
+    expect(
+      search.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 })

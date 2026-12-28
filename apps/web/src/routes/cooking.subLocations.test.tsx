@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
+import { SUB_LOCATION_VIEW_KEY } from '@/lib/subLocationView'
 import { routeTree } from '@/routeTree.gen'
 import type { ItemStock } from '@/types'
 
@@ -105,8 +106,8 @@ describe('Cooking on the total view', () => {
   async function openDone() {
     const user = userEvent.setup()
     // Wait until Water counts as available: the list has loaded
-    await screen.findByText(/1 \/ 1 at House/)
-    await user.click(screen.getByLabelText('Soup'))
+    await screen.findByText('1 / 1 in House and its sub-locations')
+    await user.click(screen.getByRole('checkbox', { name: 'Soup' }))
     const done = screen.getByRole('button', { name: 'Done' })
     await waitFor(() => expect(done).not.toBeDisabled())
     await user.click(done)
@@ -134,43 +135,75 @@ describe('Cooking on the total view', () => {
     expect(await packedAt('water', 'car')).toBe(5)
   })
 
-  it("user's cook takes from the location itself first, then the place whose date comes first", async () => {
-    // Given Water at House (1) and in Go bag (5)
+  it("user's cook takes the earliest date first: the location itself has no fixed first place", async () => {
+    // Given Water at House (2, date 1 August) and in Go bag (1, date 1 March)
     await db.itemStocks.bulkAdd([
-      stock('water', 'house', 1),
-      stock('water', 'bag', 5, { dueDate: new Date('2027-06-01') }),
+      stock('water', 'house', 2, { dueDate: new Date('2027-08-01') }),
+      stock('water', 'bag', 1, { dueDate: new Date('2027-03-01') }),
       stock('water', 'car', 5),
     ])
     renderPage()
 
-    // When the user cooks Soup (2 Water) and keeps the default order
+    // When the user cooks Soup (2 Water) and keeps the default
     const { user, dialog } = await openDone()
-    const choice = within(dialog).getByRole('combobox', { name: 'Water' })
-    expect(choice).toHaveTextContent('House first, then the earliest date')
+    // Then the confirm lists Go bag, then House, both ticked
+    const water = within(dialog).getByRole('group', { name: 'Water' })
+    const boxes = within(water).getAllByRole('checkbox')
+    expect(boxes.map((box) => box.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'true',
+    ])
+    expect(within(water).getByRole('checkbox', { name: 'Go bag' })).toBe(
+      boxes[0],
+    )
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }))
 
-    // Then House gave its 1 and Go bag the other 1
-    await waitFor(async () => expect(await packedAt('water', 'house')).toBe(0))
-    expect(await packedAt('water', 'bag')).toBe(4)
+    // And Go bag gave its 1 first, then House the other 1
+    await waitFor(async () => expect(await packedAt('water', 'bag')).toBe(0))
+    expect(await packedAt('water', 'house')).toBe(1)
     expect(await packedAt('water', 'car')).toBe(5)
   })
 
-  it('user can pick the place a cook takes an item from', async () => {
-    // Given Water at House (3) and in Go bag (5)
+  it('user can leave the location itself out of a cook', async () => {
+    // Given Water at House (3, the earliest date) and in Go bag (5, no date)
     await db.itemStocks.bulkAdd([
-      stock('water', 'house', 3),
+      stock('water', 'house', 3, { dueDate: new Date('2027-01-01') }),
       stock('water', 'bag', 5),
     ])
     renderPage()
 
-    // When the user picks Go bag for Water and confirms
+    // When the user unticks House for Water and confirms
     const { user, dialog } = await openDone()
-    await user.click(within(dialog).getByRole('combobox', { name: 'Water' }))
-    await user.click(screen.getByRole('option', { name: 'Go bag' }))
+    const water = within(dialog).getByRole('group', { name: 'Water' })
+    await user.click(within(water).getByRole('checkbox', { name: 'House' }))
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }))
 
     // Then all 2 came out of Go bag, and House kept its 3
     await waitFor(async () => expect(await packedAt('water', 'bag')).toBe(3))
     expect(await packedAt('water', 'house')).toBe(3)
+  })
+
+  it('user sees the recipe count name the location and its sub-locations', async () => {
+    // Given Water only in Go bag
+    await db.itemStocks.bulkAdd([stock('water', 'bag', 3)])
+    renderPage()
+    // Then the total view counts the tree, and says so
+    expect(
+      await screen.findByText('1 / 1 in House and its sub-locations'),
+    ).toBeInTheDocument()
+  })
+
+  it('user sees the count at the location itself with "{name} only"', async () => {
+    // Given Water only in Go bag, and "House only"
+    await db.itemStocks.bulkAdd([stock('water', 'bag', 3)])
+    localStorage.setItem(
+      SUB_LOCATION_VIEW_KEY,
+      JSON.stringify({ house: { includeSubLocations: false } }),
+    )
+    renderPage()
+    // Then the card keeps today's text, and Water is not stocked at House
+    expect(await screen.findByText('0 / 1 at House')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Expand Soup' }))
+    expect(await screen.findByText('Not stocked at House')).toBeInTheDocument()
   })
 })

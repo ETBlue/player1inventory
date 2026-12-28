@@ -23,10 +23,6 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
-import {
-  PlaceChoiceList,
-  type PlaceChoiceRow,
-} from '@/components/location/PlaceChoiceList'
 import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -85,6 +81,7 @@ import { isCartChangedError } from '@/hooks/useShoppingCart'
 import { useShoppingCartList } from '@/hooks/useShoppingCartList'
 import { useShowStock } from '@/hooks/useShowStock'
 import { useSortFilter } from '@/hooks/useSortFilter'
+import { useSubLocationView } from '@/hooks/useSubLocationView'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
 import { rowNameIncludes } from '@/lib/catalogNameRows'
 import { namesOrLegacy } from '@/lib/catalogRows'
@@ -104,7 +101,6 @@ import {
 } from '@/lib/shoppingListSort'
 import { sortItems } from '@/lib/sortUtils'
 import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
-import { checkoutPlaces } from '@/lib/treePlaces'
 import {
   isBeingBought,
   noteTargetKey,
@@ -135,6 +131,7 @@ function VendorCartRoute() {
 function VendorCart() {
   const { t } = useTranslation()
   const locationName = useActiveLocationName()
+  const { totalView } = useSubLocationView()
   const displayName = useDisplayName()
   // A cart row's unit in the app language; with none, "pack" / 包
   const { packageUnit: packageUnitOf } = useUnitName()
@@ -200,10 +197,6 @@ function VendorCart() {
   // checkout clears the note only if it is still that one.
   const [clearNoteAt, setClearNoteAt] = useState<Date | null>(null)
   const clearNoteId = useId()
-  // The place the person picked for a line in the checkout confirm (item id
-  // → location id; sub-locations plan PR W2b, Q55). Cleared each time the
-  // confirm opens, so the default shows again.
-  const [checkoutPicks, setCheckoutPicks] = useState<Record<string, string>>({})
 
   // The notes of the cart page (notes design 10.3, L2): the location note,
   // then the cart note, which IS the location x vendor note. The No vendor
@@ -501,41 +494,12 @@ function VendorCart() {
   // (households H3b task B.5); before that the page sent one total per item
   // (issue #336). Local `checkout` ignores this.
   //
-  // On the total view each line also says where its new stock goes
-  // (`checkoutPlaces`, Q55): the place with the item's target, or the place
-  // the person picked in the confirm. Left out for the cart's own location,
-  // so the own view sends what it always sent.
-  const checkoutLines = cartItems.filter(isBeingBought).map((ci) => {
-    const item = items.find((i) => i.id === ci.itemId)
-    const places = item ? checkoutPlaces(item) : []
-    const picked = checkoutPicks[ci.itemId]
-    const place = places.some((p) => p.locationId === picked)
-      ? picked
-      : places[0]?.locationId
-    return { ci, item, places, place }
-  })
-  const checkoutRows = checkoutLines.map(({ ci, place }) => ({
-    cartItemId: ci.id,
-    quantity: ci.quantity,
-    ...(place && place !== activeLocationId ? { locationId: place } : {}),
-  }))
-  // The lines whose stock may go to more than one place: the confirm asks
-  const checkoutChoiceRows: PlaceChoiceRow[] = checkoutLines.flatMap(
-    ({ item, places, place }) =>
-      item && place && places.length > 1
-        ? [
-            {
-              id: item.id,
-              itemLabel: displayName(item),
-              value: place,
-              options: places.map((p) => ({
-                value: p.locationId,
-                label: p.label,
-              })),
-            },
-          ]
-        : [],
-  )
+  // On the total view too, the new stock always goes to the cart's own
+  // location (owner answer of 2026-12-28 on PR #749): no line names a
+  // place. People move it to a sub-location by hand afterward.
+  const checkoutRows = cartItems
+    .filter(isBeingBought)
+    .map((ci) => ({ cartItemId: ci.id, quantity: ci.quantity }))
 
   function handleToggleCart(item: PantryItem) {
     const ci = cartItemMap.get(item.id)
@@ -722,7 +686,6 @@ function VendorCart() {
                   }
                   onClick={() => {
                     setClearNoteAt(null)
-                    setCheckoutPicks({})
                     setShowCheckoutDialog(true)
                   }}
                   icon={<Check />}
@@ -732,8 +695,6 @@ function VendorCart() {
                 </Button>
               </>
             )}
-            {/* Only on a location with sub-locations (design 4.3) */}
-            <ActiveSubLocationViewMenu />
             {notes.button}
             {/* The vendor's settings page: the same icon link as the Pantry
                 vendor view (owner request 2026-12-06). The LAST control of
@@ -774,6 +735,8 @@ function VendorCart() {
         overlay={notes.panel}
         row2={
           <ItemListToolbar
+            // Only on a location with sub-locations (design 4.3)
+            viewMenu={<ActiveSubLocationViewMenu />}
             variant="row2"
             sortBy={sortBy}
             sortDirection={sortDirection}
@@ -939,16 +902,15 @@ function VendorCart() {
           <AlertDialogDescription>
             {t('shopping.checkoutDialog.description')}
           </AlertDialogDescription>
-          {/* Where each line's new stock goes, when more than one place of
-              the tree has the item's target (Q55) */}
-          <PlaceChoiceList
-            heading={t('shopping.checkoutDialog.places')}
-            rows={checkoutChoiceRows}
-            disabled={checkout.isPending}
-            onChange={(itemId, locationId) =>
-              setCheckoutPicks((prev) => ({ ...prev, [itemId]: locationId }))
-            }
-          />
+          {/* On the total view: the new stock goes to the cart's own
+              location, not to a sub-location (owner answer, PR #749) */}
+          {totalView && (
+            <p className="text-sm text-foreground-muted">
+              {t('shopping.checkoutDialog.placesNote', {
+                location: locationName,
+              })}
+            </p>
+          )}
           {/* The cart note and "Clear the note", unchecked (notes design
               10.4, L11). Only when the cart has a note here. */}
           {cartNote && (

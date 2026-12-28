@@ -274,7 +274,7 @@ describe('local location tree', () => {
 
 // Sub-locations plan PR W2b (design 4.4, Q55 and N6): on the total view a
 // checkout line and a cook line may name a place in the tree.
-describe('local checkout and cook to a place in the tree', () => {
+describe('local checkout and cook on a location tree', () => {
   beforeEach(async () => {
     await seedTree()
     await db.items.add({
@@ -296,40 +296,15 @@ describe('local checkout and cook to a place in the tree', () => {
         .first()
     )?.packedQuantity
 
-  it("user's checkout puts a line's new stock in the place it names", async () => {
-    // Given House's cart holds 1 water, and the line names Power
+  it("user's checkout puts new stock in the cart's location, never in a sub-location", async () => {
+    // Given House's cart holds 1 water, and Power (inside House) stocks
+    // water too
     // When the cart is checked out
-    await checkout(
-      cartIdFor('house', 'v1'),
-      {},
-      { placeOf: { 'cart-item-house': 'power' } },
-    )
-
-    // Then Power's stock grew by 1 (3 → 4), and House's did not (1)
-    expect(await packedAt('power')).toBe(4)
-    expect(await packedAt('house')).toBe(1)
-    // And the log row is at Power
-    const logs = await db.inventoryLogs.where('locationId').equals('power')
-    expect(await logs.count()).toBe(2)
-  })
-
-  it('a checkout line with no place goes to the cart location, as before', async () => {
     await checkout(cartIdFor('house', 'v1'))
+
+    // Then House's stock grew by 1 (1 → 2), and Power's did not (3)
     expect(await packedAt('house')).toBe(2)
     expect(await packedAt('power')).toBe(3)
-  })
-
-  it('a checkout refuses a place in another tree and writes nothing', async () => {
-    await expect(
-      checkout(
-        cartIdFor('house', 'v1'),
-        {},
-        { placeOf: { 'cart-item-house': 'car' } },
-      ),
-    ).rejects.toBeInstanceOf(LocationNotInTreeError)
-    expect(await packedAt('car')).toBe(4)
-    expect(await packedAt('house')).toBe(1)
-    expect(await db.cartItems.get('cart-item-house')).toBeDefined()
   })
 
   it("user's cook takes an item from the place each line names", async () => {

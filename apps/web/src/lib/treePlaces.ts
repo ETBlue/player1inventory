@@ -1,30 +1,11 @@
-import { getCurrentQuantity, isInactive } from '@/lib/quantityUtils'
+import { getCurrentQuantity } from '@/lib/quantityUtils'
 import type { StockPlace, TreePantryItem } from '@/lib/treeStock'
 
-// Which place a write on the total view goes to (sub-locations plan PR W2b,
-// design 4.4, Q55 and N6). What the person sees: design guide
-// *Patterns › List Toolbars*, *Sub-locations in the list*.
-
-/**
- * The places a checkout may put a line's new stock in (Q55).
- *
- * | The line | The places |
- * |---|---|
- * | no `places` (the location itself only, or the own view) | none: the cart's location, as before |
- * | one active place with a target | that place |
- * | two or more active places with a target | those places: the checkout asks |
- * | no active place with a target | every place of the line: the checkout asks when there are two or more |
- *
- * The order is the tree order of `places`: the location itself first.
- */
-export function checkoutPlaces(item: TreePantryItem): StockPlace[] {
-  const places = item.places ?? []
-  if (places.length === 0) return []
-  const withTarget = places.filter(
-    (place) => !isInactive(place.item) && (place.item.targetQuantity ?? 0) > 0,
-  )
-  return withTarget.length > 0 ? withTarget : places
-}
+// Which places a cook on the total view takes an item from (sub-locations
+// plan PR W2b, design 4.4, owner answer of 2026-12-28 on PR #749). A
+// checkout always writes to the cart's location, so it needs nothing here.
+// What the person sees: design guide *Patterns › List Toolbars*,
+// *Sub-locations in the list*.
 
 /** One part of a cook: how much is taken from one place. */
 export interface CookingTake {
@@ -33,24 +14,65 @@ export interface CookingTake {
 }
 
 /**
- * The places a cook takes an item from (owner answer N6): the location's own
- * stock first, then the place whose date comes first. A place with no date
- * comes after the places with a date; equal dates keep the tree order.
- * `pickedLocationId`: the person picked one place, so all of it comes from
- * there. What the tree does not hold goes on the first place, so the log
- * keeps the full amount (the stock stops at 0).
+ * The places of a line in expiry order: the earliest date first. The
+ * location itself has no fixed first place: it comes where its date puts
+ * it. A place with no date comes after the places with a date; equal dates
+ * (and places with no date) keep the tree order.
+ */
+export function cookingPlaceOrder(item: TreePantryItem): StockPlace[] {
+  const places = item.places ?? []
+  const time = (place: StockPlace) =>
+    place.item.dueDate instanceof Date &&
+    !Number.isNaN(place.item.dueDate.getTime())
+      ? place.item.dueDate.getTime()
+      : Number.POSITIVE_INFINITY
+  return places
+    .map((place, index) => ({ place, index }))
+    .sort((a, b) => {
+      const timeA = time(a.place)
+      const timeB = time(b.place)
+      if (timeA !== timeB) return timeA < timeB ? -1 : 1
+      return a.index - b.index
+    })
+    .map(({ place }) => place)
+}
+
+/**
+ * The places of a line that hold some stock, in expiry order. The Done
+ * confirm lists them when there are two or more; all are ticked at first.
+ */
+export function cookingPlaceChoices(item: TreePantryItem): StockPlace[] {
+  return cookingPlaceOrder(item).filter(
+    (place) => getCurrentQuantity(place.item) > 0,
+  )
+}
+
+/**
+ * How a cook takes `amount` of an item: from the ticked places, in expiry
+ * order, each up to its stock. `chosenLocationIds` left out means every
+ * place (the default). One ticked place gives all of it.
+ *
+ * What the chosen places do not hold goes on the first take, so the log
+ * keeps the full amount (the stock stops at 0). With no stock in any chosen
+ * place, the whole amount goes on the first chosen place; with no choice,
+ * on the active location when it is one of the places.
  */
 export function cookingTakes(
   item: TreePantryItem,
   amount: number,
   activeLocationId: string,
-  pickedLocationId?: string,
+  chosenLocationIds?: readonly string[],
 ): CookingTake[] {
   const places = item.places ?? []
   if (places.length === 0) return [{ locationId: activeLocationId, amount }]
-  if (pickedLocationId) return [{ locationId: pickedLocationId, amount }]
 
-  const order = cookingPlaceOrder(item, activeLocationId)
+  const chosen =
+    chosenLocationIds && chosenLocationIds.length > 0
+      ? new Set(chosenLocationIds)
+      : undefined
+  const order = cookingPlaceOrder(item).filter(
+    (place) => !chosen || chosen.has(place.locationId),
+  )
   const takes: CookingTake[] = []
   let left = amount
   for (const place of order) {
@@ -64,44 +86,13 @@ export function cookingTakes(
   if (left > 0) {
     const first = takes[0]
     if (first) first.amount += left
-    else
-      takes.push({
-        locationId: order[0]?.locationId ?? activeLocationId,
-        amount: left,
-      })
+    else {
+      const fallback =
+        chosen || !places.some((p) => p.locationId === activeLocationId)
+          ? (order[0]?.locationId ?? activeLocationId)
+          : activeLocationId
+      takes.push({ locationId: fallback, amount: left })
+    }
   }
   return takes
-}
-
-/** The places of a line in the order a cook takes from them (N6). */
-export function cookingPlaceOrder(
-  item: TreePantryItem,
-  activeLocationId: string,
-): StockPlace[] {
-  const places = item.places ?? []
-  const time = (place: StockPlace) =>
-    place.item.dueDate instanceof Date
-      ? place.item.dueDate.getTime()
-      : Number.POSITIVE_INFINITY
-  return places
-    .map((place, index) => ({ place, index }))
-    .sort((a, b) => {
-      const ownA = a.place.locationId === activeLocationId ? 0 : 1
-      const ownB = b.place.locationId === activeLocationId ? 0 : 1
-      if (ownA !== ownB) return ownA - ownB
-      const byDate = time(a.place) - time(b.place)
-      if (byDate !== 0 && !Number.isNaN(byDate)) return byDate
-      return a.index - b.index
-    })
-    .map(({ place }) => place)
-}
-
-/** The places of a line that hold some stock: the cook may pick one. */
-export function cookingPlaceChoices(
-  item: TreePantryItem,
-  activeLocationId: string,
-): StockPlace[] {
-  return cookingPlaceOrder(item, activeLocationId).filter(
-    (place) => getCurrentQuantity(place.item) > 0,
-  )
 }

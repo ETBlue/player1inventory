@@ -1,48 +1,59 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import * as stories from './PlaceChoiceList.stories'
 
-const { Checkout, Cooking, Disabled, Empty } = composeStories(stories)
+const { Cooking, OnePlace, Disabled, Empty } = composeStories(stories)
 
 describe('PlaceChoiceList stories', () => {
-  it('user sees one place choice per item, named by the item', () => {
-    render(<Checkout />)
-    expect(screen.getByText('Put the new stock in')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'water' })).toHaveTextContent(
-      'House',
+  it('user sees every place of an item ticked, in expiry order', () => {
+    render(<Cooking />)
+    expect(screen.getByText('Take from')).toBeInTheDocument()
+    const water = screen.getByRole('group', { name: 'water' })
+    const boxes = within(water).getAllByRole('checkbox')
+    expect(boxes.map((box) => box.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'true',
+      'true',
+    ])
+    expect(within(water).getByRole('checkbox', { name: 'Go bag' })).toBe(
+      boxes[0],
     )
     expect(
-      screen.getByRole('combobox', { name: 'AA batteries' }),
-    ).toHaveTextContent('Go bag')
+      within(water).getByRole('checkbox', { name: 'Go bag › Power' }),
+    ).toHaveAccessibleDescription('1 left · no date')
   })
 
-  it('user can pick another place for an item', async () => {
+  it('user can untick a place, the location itself too', async () => {
     const onChange = vi.fn()
-    render(<Checkout onChange={onChange} />)
-    await userEvent.click(screen.getByRole('combobox', { name: 'water' }))
-    await userEvent.click(screen.getByRole('option', { name: 'Go bag' }))
-    expect(onChange).toHaveBeenCalledWith('water', 'bag')
-    expect(screen.getByRole('combobox', { name: 'water' })).toHaveTextContent(
-      'Go bag',
+    render(<Cooking onChange={onChange} />)
+    const water = screen.getByRole('group', { name: 'water' })
+    await userEvent.click(
+      within(water).getByRole('checkbox', { name: 'House' }),
     )
+    expect(onChange).toHaveBeenCalledWith('water', ['bag', 'power'])
+    expect(
+      within(water).getByRole('checkbox', { name: 'House' }),
+    ).not.toBeChecked()
   })
 
-  it('user sees the default order of a cook', () => {
-    render(<Cooking />)
-    expect(screen.getByRole('combobox', { name: 'water' })).toHaveTextContent(
-      'House first, then the earliest date',
-    )
+  it('user cannot untick the last ticked place', async () => {
+    render(<OnePlace />)
+    expect(screen.getByRole('checkbox', { name: 'House' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Go bag' }))
+    expect(screen.getByRole('checkbox', { name: 'House' })).toBeEnabled()
   })
 
   it('user cannot change a choice while the write runs', () => {
     render(<Disabled />)
-    expect(screen.getByRole('combobox', { name: 'water' })).toBeDisabled()
+    for (const box of screen.getAllByRole('checkbox')) {
+      expect(box).toBeDisabled()
+    }
   })
 
   it('shows nothing when no item has a choice', () => {
     render(<Empty />)
-    expect(screen.queryByText('Put the new stock in')).not.toBeInTheDocument()
+    expect(screen.queryByText('Take from')).not.toBeInTheDocument()
   })
 })

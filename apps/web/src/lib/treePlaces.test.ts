@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Item, ItemStock } from '@/types'
-import { checkoutPlaces, cookingTakes } from './treePlaces'
+import {
+  cookingPlaceChoices,
+  cookingPlaceOrder,
+  cookingTakes,
+} from './treePlaces'
 import { mergeTreeStock, type TreePantryItem } from './treeStock'
 
 // The fixture of the plan (*Fixtures for location-scoped tests*): the tree
@@ -56,42 +60,37 @@ function line(stocks: ItemStock[]): TreePantryItem {
 const ids = (places: { locationId: string }[]) =>
   places.map((p) => p.locationId)
 
-describe('checkoutPlaces', () => {
-  it('is empty for a line of the location itself only', () => {
-    expect(
-      checkoutPlaces(line([stock('house', { targetQuantity: 2 })])),
-    ).toEqual([])
-  })
-
-  it('is the one place with a target, a sub-location too', () => {
+describe('cookingPlaceOrder', () => {
+  it('puts the location itself where its date puts it, not first', () => {
+    // Given House (date 1 May), Power (1 March) and Go bag (no date)
     const water = line([
-      stock('house'),
-      stock('bag', { targetQuantity: 4 }),
-      stock('car', { targetQuantity: 9 }),
+      stock('house', { packedQuantity: 1, dueDate: new Date('2027-05-01') }),
+      stock('bag', { packedQuantity: 1 }),
+      stock('power', { packedQuantity: 1, dueDate: new Date('2027-03-01') }),
     ])
-    expect(ids(checkoutPlaces(water))).toEqual(['bag'])
+    // Then Power, House, then Go bag (no date last)
+    expect(ids(cookingPlaceOrder(water))).toEqual(['power', 'house', 'bag'])
   })
 
-  it('is every place with a target, the location first, when more than one has one', () => {
+  it('keeps the tree order for places with no date', () => {
     const water = line([
-      stock('power', { targetQuantity: 1 }),
-      stock('house', { targetQuantity: 2 }),
-      stock('bag'),
+      stock('power', { packedQuantity: 1 }),
+      stock('house', { packedQuantity: 1 }),
+      stock('bag', { packedQuantity: 1 }),
     ])
-    expect(ids(checkoutPlaces(water))).toEqual(['house', 'power'])
+    expect(ids(cookingPlaceOrder(water))).toEqual(['house', 'bag', 'power'])
   })
+})
 
-  it('leaves out a place whose "Active here" switch is off', () => {
+describe('cookingPlaceChoices', () => {
+  it('lists only the places that hold some stock, in expiry order', () => {
     const water = line([
-      stock('house', { targetQuantity: 2 }),
-      stock('bag', { targetQuantity: 4, isActive: false }),
+      stock('house', { packedQuantity: 0 }),
+      stock('bag', { packedQuantity: 2, dueDate: new Date('2027-06-01') }),
+      stock('power', { packedQuantity: 1, dueDate: new Date('2027-02-01') }),
+      stock('car', { packedQuantity: 9 }),
     ])
-    expect(ids(checkoutPlaces(water))).toEqual(['house'])
-  })
-
-  it('is every place when no place has a target', () => {
-    const water = line([stock('house'), stock('bag')])
-    expect(ids(checkoutPlaces(water))).toEqual(['house', 'bag'])
+    expect(ids(cookingPlaceChoices(water))).toEqual(['power', 'bag'])
   })
 })
 
@@ -103,53 +102,56 @@ describe('cookingTakes', () => {
     ])
   })
 
-  it('takes from the location itself first, then the place whose date comes first', () => {
-    // Given House 1, Power 2 (date 1 March) and Go bag 5 (date 1 May)
+  it('takes the earliest date first, the location itself too', () => {
+    // Given House 1 (date 1 May), Power 2 (1 March) and Go bag 5 (no date)
     const water = line([
-      stock('house', { packedQuantity: 1 }),
-      stock('bag', { packedQuantity: 5, dueDate: new Date('2027-05-01') }),
+      stock('house', { packedQuantity: 1, dueDate: new Date('2027-05-01') }),
+      stock('bag', { packedQuantity: 5 }),
       stock('power', { packedQuantity: 2, dueDate: new Date('2027-03-01') }),
     ])
-    // Then 4 is House 1, Power 2, then Go bag 1
+    // Then 4 is Power 2, House 1, then Go bag 1
     expect(cookingTakes(water, 4, 'house')).toEqual([
-      { locationId: 'house', amount: 1 },
       { locationId: 'power', amount: 2 },
+      { locationId: 'house', amount: 1 },
       { locationId: 'bag', amount: 1 },
     ])
   })
 
-  it('takes from a sub-location only when the location itself runs out', () => {
+  it('takes from a sub-location before the location itself when its date is earlier', () => {
     const water = line([
-      stock('house', { packedQuantity: 3 }),
+      stock('house', { packedQuantity: 3, dueDate: new Date('2027-08-01') }),
       stock('bag', { packedQuantity: 5, dueDate: new Date('2027-01-01') }),
     ])
     expect(cookingTakes(water, 2, 'house')).toEqual([
-      { locationId: 'house', amount: 2 },
-    ])
-  })
-
-  it('takes a place with no date after the places with a date', () => {
-    const water = line([
-      stock('bag', { packedQuantity: 2 }),
-      stock('power', { packedQuantity: 2, dueDate: new Date('2027-09-01') }),
-    ])
-    expect(cookingTakes(water, 3, 'house')).toEqual([
-      { locationId: 'power', amount: 2 },
-      { locationId: 'bag', amount: 1 },
-    ])
-  })
-
-  it('takes everything from the place the person picked', () => {
-    const water = line([
-      stock('house', { packedQuantity: 3 }),
-      stock('bag', { packedQuantity: 5 }),
-    ])
-    expect(cookingTakes(water, 2, 'house', 'bag')).toEqual([
       { locationId: 'bag', amount: 2 },
     ])
   })
 
-  it('puts what the tree does not hold on the first place', () => {
+  it('leaves out the places the person unticked, the location itself too', () => {
+    // Given House 3 (earliest date), Go bag 1 and Power 4
+    const water = line([
+      stock('house', { packedQuantity: 3, dueDate: new Date('2027-01-01') }),
+      stock('bag', { packedQuantity: 1, dueDate: new Date('2027-02-01') }),
+      stock('power', { packedQuantity: 4, dueDate: new Date('2027-03-01') }),
+    ])
+    // When House is unticked, Then 3 is Go bag 1, then Power 2
+    expect(cookingTakes(water, 3, 'house', ['bag', 'power'])).toEqual([
+      { locationId: 'bag', amount: 1 },
+      { locationId: 'power', amount: 2 },
+    ])
+  })
+
+  it('takes everything from one ticked place, more than it holds too', () => {
+    const water = line([
+      stock('house', { packedQuantity: 3 }),
+      stock('bag', { packedQuantity: 1 }),
+    ])
+    expect(cookingTakes(water, 2, 'house', ['bag'])).toEqual([
+      { locationId: 'bag', amount: 2 },
+    ])
+  })
+
+  it('puts what the tree does not hold on the first take', () => {
     const water = line([
       stock('house', { packedQuantity: 1 }),
       stock('bag', { packedQuantity: 1 }),
@@ -157,6 +159,16 @@ describe('cookingTakes', () => {
     expect(cookingTakes(water, 5, 'house')).toEqual([
       { locationId: 'house', amount: 4 },
       { locationId: 'bag', amount: 1 },
+    ])
+  })
+
+  it('takes from the location itself when no place holds any stock', () => {
+    const water = line([
+      stock('house', { packedQuantity: 0 }),
+      stock('bag', { packedQuantity: 0, dueDate: new Date('2027-01-01') }),
+    ])
+    expect(cookingTakes(water, 2, 'house')).toEqual([
+      { locationId: 'house', amount: 2 },
     ])
   })
 })
