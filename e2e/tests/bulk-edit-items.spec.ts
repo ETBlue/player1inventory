@@ -47,6 +47,7 @@ import { makeGql } from '../utils/cloud'
 // | 11 | local only: 40 items at 390 px: the checkbox stays in the same place while the list scrolls to its end, and lines up with the item checkboxes |
 // | 12 | local only: with the filters, the search and Select mode open, each subrow under row 2 starts with one painted 1px line, and no line follows another (toolbar subrow lines design) |
 // | 13 | Jam 2, Rice 2 + 0.5 opened, Tea 3: Packed is Mixed; set to 3 for all three; the confirm has the log note; read back: three rows hold 3 packs, Jam and Rice get ONE stock count row each (+1), Tea none; Jam's Log tab shows the row (bulk edit polish PR C) |
+// | 14 | tags and vendors (issue #715): Jam and Rice picked; rows show ticked, a dash and empty; Grain and Market added, Breakfast removed, Sweet and Costco not touched; read back: each picked item's lists, and Tea (not picked) unchanged |
 //
 // What the tests can tell apart:
 // - Every write is read back from the BACKEND (IndexedDB in local, GraphQL in
@@ -1215,4 +1216,108 @@ test('user can set Packed for 3 items, and each changed item gets one stock coun
   await expect(entries).toHaveCount(jamBefore.length + 1)
   await expect(entries.first()).toContainText('+1 pack')
   await expect(entries.first()).toContainText('Stock count')
+})
+
+test('user can give tags and vendors to the picked items and take them away', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  // Ids unique to this test: the cloud keeps the given ids, and other
+  // specs seed tags and vendors too
+  const SWEET = 'tag-b715-sweet'
+  const BREAKFAST = 'tag-b715-breakfast'
+  const GRAIN = 'tag-b715-grain'
+  const COSTCO = 'vendor-b715-costco'
+  const MARKET = 'vendor-b715-market'
+  // Given Jam (Sweet, Breakfast; Costco), Rice (Breakfast) and Tea (Sweet,
+  // not picked). Tea has Sweet so a write to every item would be seen
+  const tagged: Record<string, { tagIds: string[]; vendorIds: string[] }> = {
+    [JAM]: { tagIds: [SWEET, BREAKFAST], vendorIds: [COSTCO] },
+    [RICE]: { tagIds: [BREAKFAST], vendorIds: [] },
+    [TEA]: { tagIds: [SWEET], vendorIds: [] },
+  }
+  await seedFixture(page, request, baseURL, {
+    ...FIXTURE,
+    vendors: [
+      { id: COSTCO, name: 'Costco' },
+      { id: MARKET, name: 'Market' },
+    ],
+    tagTypes: [{ id: 'tagtype-b715-kind', name: 'Kind', color: 'blue' }],
+    tags: [
+      { id: SWEET, name: 'Sweet', typeId: 'tagtype-b715-kind' },
+      { id: BREAKFAST, name: 'Breakfast', typeId: 'tagtype-b715-kind' },
+      { id: GRAIN, name: 'Grain', typeId: 'tagtype-b715-kind' },
+    ],
+    items: FIXTURE.items.map((item) => ({ ...item, ...tagged[item.id] })),
+  })
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await expect(pantry.getItemCard('Jam')).toBeVisible()
+
+  // When the user picks Jam and Rice and opens Edit
+  await pantry.getSelectButton().click()
+  await pantry.getSelectCheckbox('Jam').check()
+  await pantry.getSelectCheckbox('Rice').check()
+  await pantry.getBulkEditButton().click()
+  const dialog = pantry.getBulkEditDialog()
+
+  // Then Breakfast is ticked, Sweet and Costco are a dash, Grain and Market
+  // are empty
+  const box = (name: string) => dialog.getByRole('checkbox', { name })
+  await expect(box('Breakfast')).toHaveAttribute('aria-checked', 'true')
+  await expect(box('Sweet')).toHaveAttribute('aria-checked', 'mixed')
+  await expect(box('Costco')).toHaveAttribute('aria-checked', 'mixed')
+  await expect(box('Grain')).toHaveAttribute('aria-checked', 'false')
+  await expect(box('Market')).toHaveAttribute('aria-checked', 'false')
+
+  // When the user ticks Grain and Market, and empties Breakfast
+  await box('Grain').click()
+  await box('Market').click()
+  await box('Breakfast').click()
+  await expect(box('Breakfast')).toHaveAttribute('aria-checked', 'false')
+  await pantry.submitBulkEdit()
+
+  // Then the confirm lists the three changes for every location
+  const confirm = pantry.getBulkConfirmDialog()
+  await expect(confirm).toContainText('Changes for every location')
+  await expect(confirm).toContainText('Add tags')
+  await expect(confirm).toContainText('Remove tags')
+  await expect(confirm).toContainText('Add vendors')
+  await expect(confirm).not.toContainText('Remove vendors')
+  await pantry.applyBulkEdit()
+
+  // Then each picked item has Grain and Market and not Breakfast; Sweet
+  // and Costco stay as each item had them; Tea is unchanged
+  const links = async (itemId: string) => {
+    let row: { tagIds: string[]; vendorIds: string[] } | undefined
+    if (baseURL === CLOUD_WEB_URL) {
+      const { item } = await makeGql(request)<{
+        item: { tagIds: string[]; vendorIds: string[] } | null
+      }>('query ($id: ID!) { item(id: $id) { tagIds vendorIds } }', {
+        id: itemId,
+      })
+      row = item ?? undefined
+    } else {
+      const found = (await readRows(page, 'items')).find((r) => r.id === itemId)
+      row = found
+        ? {
+            tagIds: (found.tagIds as string[] | undefined) ?? [],
+            vendorIds: (found.vendorIds as string[] | undefined) ?? [],
+          }
+        : undefined
+    }
+    return row
+      ? { tagIds: [...row.tagIds].sort(), vendorIds: [...row.vendorIds].sort() }
+      : undefined
+  }
+  await expect
+    .poll(() => links(RICE))
+    .toEqual({ tagIds: [GRAIN], vendorIds: [MARKET] })
+  expect(await links(JAM)).toEqual({
+    tagIds: [GRAIN, SWEET].sort(),
+    vendorIds: [COSTCO, MARKET].sort(),
+  })
+  expect(await links(TEA)).toEqual({ tagIds: [SWEET], vendorIds: [] })
 })

@@ -1614,17 +1614,30 @@ async function openTagNameSuggestions(
 // dialog with Mixed fields, the converted amounts step and the confirm. Jam
 // and Rice have different targets, so Target and Refill show Mixed; Rice
 // has opened stock and a fractional target, so turning Consumable off opens
-// the converted amounts step. Each dialog has a filled primary button, so
+// the converted amounts step. Jam has one tag and one vendor that Rice does
+// not have, so the tag and vendor tick lists (issue #715) show a dash, a
+// tick and an empty box. Each dialog has a filled primary button, so
 // `checkDialogA11y` (the known `opacity-90` contrast defect). The cloud
 // member view is scanned in `bulk-edit-items.spec.ts`: this file does not run
 // in `cloud`.
 async function scanBulkEdit(page: import('@playwright/test').Page) {
   await seedLocalFixture(page, {
     locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
-    vendors: [],
+    vendors: [{ id: 'a11y-bulk-costco', name: 'Costco' }],
+    tagTypes: [{ id: 'a11y-bulk-kind', name: 'Kind', color: 'blue' }],
+    tags: [
+      { id: 'a11y-bulk-sweet', name: 'Sweet', typeId: 'a11y-bulk-kind' },
+      { id: 'a11y-bulk-food', name: 'Food', typeId: 'a11y-bulk-kind' },
+      { id: 'a11y-bulk-grain', name: 'Grain', typeId: 'a11y-bulk-kind' },
+    ],
     items: [
-      { id: 'a11y-bulk-jam', name: 'Jam' },
-      { id: 'a11y-bulk-rice', name: 'Rice' },
+      {
+        id: 'a11y-bulk-jam',
+        name: 'Jam',
+        tagIds: ['a11y-bulk-sweet', 'a11y-bulk-food'],
+        vendorIds: ['a11y-bulk-costco'],
+      },
+      { id: 'a11y-bulk-rice', name: 'Rice', tagIds: ['a11y-bulk-food'] },
     ],
     stocks: [
       {
@@ -1673,12 +1686,24 @@ async function scanBulkEdit(page: import('@playwright/test').Page) {
   await expect(
     dialog.getByRole('spinbutton', { name: /^Unpacked/ }),
   ).toHaveAccessibleDescription(/Mixed/)
+  // The tag and vendor tick lists: a dash, a tick, an empty box
+  await expect(dialog.getByRole('checkbox', { name: 'Sweet' })).toHaveAttribute(
+    'aria-checked',
+    'mixed',
+  )
+  await expect(dialog.getByRole('checkbox', { name: 'Food' })).toBeChecked()
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Costco' }),
+  ).toHaveAttribute('aria-checked', 'mixed')
   await checkDialogA11y(page, '[role="dialog"]')
 
   // 2b. Packed changed, Update: the confirm with the log note. Cancel goes
   // back to the dialog; the Consumable change below drops the typed Packed.
+  // Grain ticked too, so this confirm and the last one list "Add tags"
   await dialog.getByRole('spinbutton', { name: /^Packed/ }).fill('3')
+  await dialog.getByRole('checkbox', { name: 'Grain' }).click()
   await pantry.submitBulkEdit()
+  await expect(pantry.getBulkConfirmDialog()).toContainText('Add tags')
   await expect(pantry.getBulkConfirmDialog()).toContainText(
     'stock count entry in its log',
   )
