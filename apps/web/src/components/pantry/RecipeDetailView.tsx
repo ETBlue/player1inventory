@@ -468,8 +468,6 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
                 nameClassName="capitalize"
               />
             </h1>
-            {/* Only on a location with sub-locations (design 4.3) */}
-            <ActiveSubLocationViewMenu />
             {notes.button}
             {!isUnsorted && (
               <Link
@@ -512,6 +510,8 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
         }
         row2={
           <ItemListToolbar
+            // Only on a location with sub-locations (design 4.3)
+            viewMenu={<ActiveSubLocationViewMenu />}
             variant="row2"
             sortBy={sortBy}
             sortDirection={sortDirection}

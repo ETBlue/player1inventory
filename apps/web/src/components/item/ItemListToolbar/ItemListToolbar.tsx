@@ -57,6 +57,13 @@ interface ItemListToolbarProps {
   variant?: 'row1' | 'row2'
   leading?: ReactNode // left of controls row
   children?: ReactNode // right of controls row (add item, etc.)
+  /**
+   * A view menu after the search toggle, with the other view controls: the
+   * Sub-locations menu (`ActiveSubLocationViewMenu`, design guide
+   * *Patterns › List Toolbars*). It renders nothing on a location with no
+   * sub-locations.
+   */
+  viewMenu?: ReactNode
 
   // Search/create callbacks — triggered when search has no exact name match
   onSearchSubmit?: (query: string) => void
@@ -90,6 +97,7 @@ export function ItemListToolbar({
   variant = 'row1',
   leading,
   children,
+  viewMenu,
   onSearchSubmit,
   onCreateFromSearch,
   createReadOnlyNote,
@@ -314,6 +322,8 @@ export function ItemListToolbar({
               <span className="hidden lg:inline">{t('common.search')}</span>
             </Button>
           )}
+
+          {viewMenu}
         </div>
 
         {childrenSlot}

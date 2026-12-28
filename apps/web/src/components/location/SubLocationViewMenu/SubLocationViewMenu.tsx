@@ -27,7 +27,8 @@ const ONLY = 'only'
 /**
  * The "Include sub-locations" / "{name} only" choice, and "Show warnings
  * from sub-locations" (sub-locations design 4.3, plan PR W2). An icon button
- * in row 1 of the Pantry header, with a menu. What it changes and where it
+ * in row 2 (the list filter row) of the Pantry, cart and Cooking headers,
+ * after the search toggle, with a menu. What it changes and where it
  * goes: design guide *Patterns › List Toolbars*, *Sub-locations in the list*.
  *
  * The warnings switch is turned off with "{name} only": there are no bag

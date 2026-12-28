@@ -417,8 +417,6 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
                 nameClassName="normal-case"
               />
             </h1>
-            {/* Only on a location with sub-locations (design 4.3) */}
-            <ActiveSubLocationViewMenu />
             {notes.button}
             {!isUnsorted && (
               <Link
@@ -461,6 +459,8 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
         }
         row2={
           <ItemListToolbar
+            // Only on a location with sub-locations (design 4.3)
+            viewMenu={<ActiveSubLocationViewMenu />}
             variant="row2"
             sortBy={sortBy}
             sortDirection={sortDirection}

@@ -7,7 +7,7 @@ import {
   Plus,
   Search,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
@@ -36,6 +36,12 @@ interface CookingControlBarProps {
    * `onCreateRecipe` (a household member, households H5). It says why.
    */
   createReadOnlyNote?: string | undefined
+  /**
+   * The Sub-locations menu (`ActiveSubLocationViewMenu`), after the search
+   * toggle (design guide *Patterns › List Toolbars*). It renders nothing on
+   * a location with no sub-locations.
+   */
+  viewMenu?: ReactNode
 }
 
 export function CookingControlBar({
@@ -44,6 +50,7 @@ export function CookingControlBar({
   onCollapseAll,
   onCreateRecipe,
   createReadOnlyNote,
+  viewMenu,
 }: CookingControlBarProps) {
   const { t } = useTranslation()
   const { sort, dir, q } = Route.useSearch()
@@ -196,6 +203,7 @@ export function CookingControlBar({
             {t('cookingControlBar.search')}
           </span>
         </Button>
+        {viewMenu}
       </div>
 
       {/* The search subrow (conditional). Like every subrow under row 2 it

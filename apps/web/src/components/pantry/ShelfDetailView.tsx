@@ -721,8 +721,6 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
                 nameClassName="capitalize"
               />
             </h1>
-            {/* Only on a location with sub-locations (design 4.3) */}
-            <ActiveSubLocationViewMenu />
             {notes.button}
             {!isUnsorted && (
               <Link
@@ -767,6 +765,8 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
         }
         row2={
           <ItemListToolbar
+            // Only on a location with sub-locations (design 4.3)
+            viewMenu={<ActiveSubLocationViewMenu />}
             variant="row2"
             sortBy={sortBy}
             sortDirection={sortDirection}

@@ -317,8 +317,6 @@ export function PantryListView() {
               }}
             />
             <span className="flex-1" />
-            {/* Only on a location with sub-locations (design 4.3) */}
-            <ActiveSubLocationViewMenu />
             {notes.button}
             {/* Adding stocks an item here: a location write (H5 task F.6) */}
             {canEditHere && (
@@ -357,6 +355,8 @@ export function PantryListView() {
         overlay={notes.panel}
         row2={
           <ItemListToolbar
+            // Only on a location with sub-locations (design 4.3)
+            viewMenu={<ActiveSubLocationViewMenu />}
             variant="row2"
             sortBy={sortBy}
             sortDirection={sortDirection}
