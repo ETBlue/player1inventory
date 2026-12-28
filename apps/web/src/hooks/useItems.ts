@@ -1609,6 +1609,14 @@ export function toBulkUpdateItemsInput(
       })),
     }))
   }
+  // Tags and vendors (issue #715): sent only when the list has an id, so a
+  // household member's save never carries a catalog field
+  if (input.addTagIds?.length) out.addTagIds = [...input.addTagIds]
+  if (input.removeTagIds?.length) out.removeTagIds = [...input.removeTagIds]
+  if (input.addVendorIds?.length) out.addVendorIds = [...input.addVendorIds]
+  if (input.removeVendorIds?.length) {
+    out.removeVendorIds = [...input.removeVendorIds]
+  }
   return out
 }
 
@@ -1657,6 +1665,12 @@ export function useBulkUpdateItems() {
       const amountWrite =
         input.stock?.packedQuantity !== undefined ||
         input.stock?.unpackedQuantity !== undefined
+      const tagWrite =
+        (input.addTagIds?.length ?? 0) + (input.removeTagIds?.length ?? 0) > 0
+      const vendorWrite =
+        (input.addVendorIds?.length ?? 0) +
+          (input.removeVendorIds?.length ?? 0) >
+        0
       await cloudBulk({
         variables: { input: toBulkUpdateItemsInput(input, stockLocationId) },
       })
@@ -1679,6 +1693,11 @@ export function useBulkUpdateItems() {
         ...(amountWrite
           ? ['ItemLogs', 'InventoryLogCountByItem', 'LastPurchaseDates']
           : []),
+        // Tags and vendors (issue #715): the item counts of a tag's and a
+        // vendor's page and of Settings › Tags. The CATALOG event never
+        // reaches this tab, so they are read again here, by NAME.
+        ...(tagWrite ? ['ItemCountByTag', 'ItemCountsByTag'] : []),
+        ...(vendorWrite ? ['ItemCountByVendor'] : []),
       ])
     }
     return {
