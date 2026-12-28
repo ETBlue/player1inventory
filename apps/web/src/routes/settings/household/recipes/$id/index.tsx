@@ -46,7 +46,7 @@ function RecipeInfoTab() {
 
   if (!recipe) return null
   // Wait for the household role before the form mounts. The name field has
-  // `autoFocus={!readOnly}`, and React focuses only on mount: a form mounted
+  // `autoFocus={readOnly ? false : 'whenIdle'}`, and React focuses only on mount: a form mounted
   // read-only while the role loads would never take the focus for an owner.
   // When the role cannot be read at all, `isLoading` is false and the form
   // shows read-only (the safe default), with no note (`roleKnown` is false).

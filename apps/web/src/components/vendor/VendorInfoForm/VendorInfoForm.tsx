@@ -269,7 +269,7 @@ export function VendorInfoForm({
           id="vendor-name"
           label={t('common.nameLabel')}
           value={names}
-          autoFocus={!readOnly}
+          autoFocus={readOnly ? false : 'whenIdle'}
           readOnly={readOnly}
           error={nameError}
           description={fill.description}

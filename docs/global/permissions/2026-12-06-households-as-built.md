@@ -573,6 +573,22 @@ transactions, so no time limit applies; the page gave up instead.
   lines, one closing read. The recipes are one statement: all of them are written or none.
   Bug doc: `docs/global/bugs/2026-12-27-bug-bulk-recipes-round-trips.md`.
 
+
+## The location list and first sign-in on a slow database (2026-12-28)
+
+Branch `fix/neon-locations-timeout-switcher-focus`. Bug doc:
+`docs/global/bugs/2026-12-28-bug-neon-locations-timeout.md`.
+
+- **`locations` waits for 3 queries in a row** (it was 7). `locationsWithRole(ctx,
+  householdId)` (`lib/authz.ts`) reads the counted role rows, then the whole tree rows, and
+  keeps the role map on the request, so `Location.myRole` reads nothing new.
+  `locationRolesByLocation` makes the same two reads. The preference rows start together
+  with the household read.
+- **First sign-in:** the parallel first requests of one process share one setup run
+  (`setupInFlight` in `lib/household.ts`). The transaction makes 5 queries and uses
+  `LONG_TRANSACTION`. The `User` row lock still guards requests in another process.
+- Tests: `location-round-trips.resolver.test.ts`, `lib/household.test.ts` › *first
+  sign-in on a slow database*.
 ## Interchangeable groups: roles and the guard (plan PR G1a, 2026-12-27)
 
 Branch `feature/item-groups-g1a-server`. Migration `20261229000000_add_item_groups` adds

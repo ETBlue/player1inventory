@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client'
 import type { AppLanguage } from '../context.js'
 import { prisma } from './prisma.js'
 import { newLocationData } from './locationTree.js'
+import { LONG_TRANSACTION } from './transactionLimits.js'
 
 // First sign-in: the household and its first location (households H3a,
 // task 3.5; docs/global/permissions/2026-11-04-households-plan-h3a.md,
@@ -104,6 +105,9 @@ function noHousehold(): GraphQLError {
  */
 const HOUSEHOLD_CHOICE = {
   activeHouseholdId: true,
+  // For the first household's name (`setUpHousehold`), so the setup
+  // transaction does not read the row again.
+  displayName: true,
   householdMemberships: {
     orderBy: [{ joinedAt: 'asc' }, { householdId: 'asc' }],
     select: { householdId: true },
@@ -203,6 +207,21 @@ export function pickHousehold(row: HouseholdChoice): string | null {
  *   that script. The unit tests cover their logic only, because the Prisma
  *   fake has no row lock.
  *
+ * ── ON A SLOW DATABASE (bug 2026-12-28) ──
+ *
+ * Production pays 150 to 250 ms for each query (lib/transactionLimits.ts).
+ * On the Neon E2E run the first sign-in transaction ran past Prisma's 5 s
+ * default, and the `locations` query failed with "Transaction already
+ * closed" (docs/global/bugs/2026-12-28-bug-neon-locations-timeout.md). So:
+ *
+ * - The parallel first requests of ONE process share one transaction
+ *   (`setupInFlight`). Before, each one opened its own and held a pool
+ *   connection while it waited for the row lock. The row lock above still
+ *   guards requests that reach another process.
+ * - The display name comes from the read before the transaction. The
+ *   transaction makes 5 queries: the claim and the four rows.
+ * - It runs with `LONG_TRANSACTION`.
+ *
  * ── WHEN IT THROWS ──
  *
  * - `NO_HOUSEHOLD`: the claim is already set but the person is in no
@@ -223,9 +242,35 @@ export async function ensureHousehold(
     where: { id: userId },
     select: HOUSEHOLD_CHOICE,
   })
-  const existing = person ? pickHousehold(person) : null
+  // No `User` row: `ensureUserOrLog` failed earlier in the request. The
+  // household cannot be made without it (`HouseholdMember.userId` is a
+  // foreign key to it).
+  if (!person) throw new Error('ensureHousehold: no User row for this user')
+  const existing = pickHousehold(person)
   if (existing) return existing
 
+  // Only the setup is shared, not the read above: a later request must still
+  // see a household switch that committed after this read.
+  const running = setupInFlight.get(userId)
+  if (running) return running
+  const run = setUpHousehold(userId, language, now, person.displayName).finally(() => {
+    // Removed when the run settles, so a failed run is tried again by the
+    // next request instead of being shared forever.
+    if (setupInFlight.get(userId) === run) setupInFlight.delete(userId)
+  })
+  setupInFlight.set(userId, run)
+  return run
+}
+
+/** The first sign-in run of each person in this process: `ensureHousehold`. */
+const setupInFlight = new Map<string, Promise<string>>()
+
+function setUpHousehold(
+  userId: string,
+  language: AppLanguage,
+  now: Date,
+  displayName: string,
+): Promise<string> {
   return prisma.$transaction(async (tx) => {
     // The claim. It MUST be the first statement, so the row lock is taken
     // before anything is read or written.
@@ -248,17 +293,16 @@ export async function ensureHousehold(
       throw noHousehold()
     }
 
-    const user = await tx.user.findUnique({ where: { id: userId } })
-    // Unreachable: the claim above matched this row, inside this transaction.
-    if (!user) throw new Error('ensureHousehold: the claimed User row is gone')
-    const names = firstSignInNames(language, user.displayName)
+    // The claim matched this row, so it exists. The name was read before
+    // the transaction: only the household's first name depends on it.
+    const names = firstSignInNames(language, displayName)
     const household = await createHouseholdFor(tx, {
       userId,
       name: names.household,
       locationName: names.location,
     })
     return household.id
-  })
+  }, LONG_TRANSACTION)
 }
 
 /**
