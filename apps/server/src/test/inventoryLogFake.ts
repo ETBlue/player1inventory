@@ -22,8 +22,8 @@
 //     inventory log layout). `lastPurchaseDates` skipped stock count rows with
 //     `OR: [{ logKey: null }, { logKey: { not: 'stockCount' } }]` until
 //     2026-11-26, when the owner chose to count them (design
-//     2026-11-26, expiry from last restock). No resolver filters on
-//     `logKey` today; the fake still models it. In SQL,
+//     2026-11-26, expiry from last restock). Since move stock M1,
+//     `lastPurchaseDatesAt` skips move rows the same way. In SQL,
 //     `logKey <> 'x'` and `NOT (logKey = 'x')` are both NULL for a NULL
 //     column, so the row is NOT returned. This fake does the same, so a
 //     resolver that drops the `logKey: null` branch, or uses `NOT` instead of
