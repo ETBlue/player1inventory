@@ -359,7 +359,7 @@ reader must see which one before they change a field.
 | Add Item dialog | "Item info (applies to every location)", "Stock Settings (applies to every location)", "Tags (applies to every location)" |
 | quick edit dialog | "At `{location}` only" over the stock numbers, then the folding "Stock settings (applies to every location)", and inside it the plain (not folding) "Advanced Stock Settings (applies to every location)" |
 | quick edit confirm | "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
-| bulk edit dialog | "At `{location}` only", "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)" |
+| bulk edit dialog | "At `{location}` only", "Stock Settings (applies to every location)", "Advanced Stock Settings (applies to every location)", "Tags (applies to every location)", "Vendors (applies to every location)" (the last two since issue #715) |
 | bulk edit confirm | "Changes at `{location}` only" / 「只套用到`{location}`的變更」, "Changes for every location" / 「在所有據點的變更」 (one group for every setting that applies to every location), then "Items to change" / 「要變更的品項」 (owner text, 2026-12-06) |
 
 
@@ -377,6 +377,35 @@ The quick edit dialog and the item page's Stock tab show the stock fields in the
 **Packed, Unpacked, Expires on (date mode only), the progress bar, Target, Refill, Active at the
 location** (designer ruling, 2026-09-22). Packed and Unpacked are edited most often, so they come
 first. Target and Refill set how the bar looks, so they come after it.
+
+## A tick list for many items at once
+
+The bulk edit dialog changes many items at once. Its **Tags** and **Vendors**
+sections are tick lists (owner decision, issue #715, 2026-12-25): one checkbox
+per tag or vendor. Tags are grouped by tag type, in the order of the item's
+Tags tab; a child tag sits under its parent. Vendors are one list.
+
+| A row shows | When |
+|---|---|
+| a tick | every picked item has it |
+| an empty box | no picked item has it |
+| a dash | only some of the picked items have it. The line under the section heading says so |
+
+| A tap on | Goes to |
+|---|---|
+| a dash | a tick (give it to every item), then an empty box (take it from every item), then back to the dash |
+| a tick | an empty box, then back to the tick |
+| an empty box | a tick, then back to the empty box |
+
+**A row back at how it started is "not changed".** So a row can always be undone
+without a Reset button, and a row the person does not touch stays as each item has
+it. Only the changed rows are saved. The confirm lists them under **Changes for
+every location**: "Add tags", "Remove tags", "Add vendors", "Remove vendors",
+each with the names.
+
+The dash is the same one as the **Select all shown** checkbox (`Checkbox` with
+`checked="indeterminate"`, `aria-checked="mixed"`). In code: `BulkLinkChecklist`,
+and the rules `bulkLinkState` and `nextLinkChoice` in `lib/bulkItemEdit.ts`.
 
 ## A choice of 2 or 3 options
 
