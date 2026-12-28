@@ -73,6 +73,9 @@ const ITEM_LOGS = `query ($itemId: ID!, $locationId: ID!) {
 const ADD_LOG = `mutation ($itemId: ID!, $locationId: ID!, $occurredAt: String!) {
   addInventoryLog(itemId: $itemId, delta: 2, quantity: 2, occurredAt: $occurredAt, locationId: $locationId, logKey: "purchase") { id }
 }`
+const BULK_CREATE_STOCKS = `mutation ($itemStocks: [ItemStockImportInput!]!) {
+  bulkCreateItemStocks(itemStocks: $itemStocks) { id }
+}`
 const LAST_PURCHASE = `query ($itemIds: [ID!]!, $locationId: ID!) {
   lastPurchaseDates(itemIds: $itemIds, locationId: $locationId) { itemId date }
 }`
@@ -290,10 +293,25 @@ test('user sees a moved item keep its purchase date for "days from purchase"', a
     expirationMode: 'days from purchase',
     estimatedDueDays: 5,
   })
-  await gqlOwner(UPSERT_STOCK, {
-    itemId: bread,
-    locationId: homeId,
-    input: { packedQuantity: 3, unpackedQuantity: 0 },
+  // An import writes no log. `upsertItemStock` would write a stock count
+  // row, a NEWER purchase than 2026-03-01 (e2e/CLAUDE.md, *Defaults that
+  // surprise*).
+  const stamp = new Date().toISOString()
+  await gqlOwner(BULK_CREATE_STOCKS, {
+    itemStocks: [
+      {
+        id: `move-bread-${Date.now()}`,
+        itemId: bread,
+        locationId: homeId,
+        targetQuantity: 0,
+        refillThreshold: 0,
+        packedQuantity: 3,
+        unpackedQuantity: 0,
+        isActive: true,
+        createdAt: stamp,
+        updatedAt: stamp,
+      },
+    ],
   })
   await gqlOwner(ADD_LOG, {
     itemId: bread,
