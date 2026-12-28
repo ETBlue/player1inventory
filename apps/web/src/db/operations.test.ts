@@ -5076,6 +5076,138 @@ describe('bulkUpdateItemsBatch', () => {
   })
 })
 
+describe('bulkUpdateItemsBatch: tags and vendors (issue #715)', () => {
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.tags.clear()
+    await db.tagTypes.clear()
+    await db.vendors.clear()
+    await db.locations.clear()
+  })
+
+  // Three items: two picked with DIFFERENT tags and vendors, and one not
+  // picked that has every tag and vendor, so "only the picked items" and
+  // "a row not touched stays" can fail.
+  const seedLinks = async () => {
+    const home = await createLocation('Home')
+    const type = await createTagType({ name: 'Kind' })
+    const dairy = await createTag({ name: 'Dairy', typeId: type.id })
+    const frozen = await createTag({ name: 'Frozen', typeId: type.id })
+    const snack = await createTag({ name: 'Snack', typeId: type.id })
+    const costco = await createVendor('Costco')
+    const market = await createVendor('Market')
+    const base = {
+      packageUnit: 'bag',
+      targetUnit: 'package' as const,
+      consumeAmount: 1,
+      targetQuantity: 1,
+      refillThreshold: 0,
+    }
+    const milk = await createItem(
+      {
+        ...base,
+        name: 'Milk',
+        tagIds: [dairy.id, frozen.id],
+        vendorIds: [costco.id],
+      },
+      home.id,
+    )
+    const peas = await createItem(
+      { ...base, name: 'Peas', tagIds: [snack.id] },
+      home.id,
+    )
+    const other = await createItem(
+      {
+        ...base,
+        name: 'Other',
+        tagIds: [dairy.id, frozen.id, snack.id],
+        vendorIds: [costco.id, market.id],
+      },
+      home.id,
+    )
+    return { dairy, frozen, snack, costco, market, milk, peas, other }
+  }
+
+  it('user can give a tag and a vendor to every picked item and take others away', async () => {
+    // Given two picked items with different tags and vendors
+    const s = await seedLinks()
+
+    // When the person adds Dairy and Market, and removes Frozen and Costco
+    await bulkUpdateItemsBatch({
+      itemIds: [s.milk.id, s.peas.id],
+      addTagIds: [s.dairy.id],
+      removeTagIds: [s.frozen.id],
+      addVendorIds: [s.market.id],
+      removeVendorIds: [s.costco.id],
+    })
+
+    // Then each picked item has the added rows once, not the removed ones,
+    // and keeps the tag no list named (Snack on Peas)
+    const milk = await db.items.get(s.milk.id)
+    const peas = await db.items.get(s.peas.id)
+    expect([...(milk?.tagIds ?? [])].sort()).toEqual([s.dairy.id].sort())
+    expect([...(peas?.tagIds ?? [])].sort()).toEqual(
+      [s.snack.id, s.dairy.id].sort(),
+    )
+    expect(milk?.vendorIds).toEqual([s.market.id])
+    expect(peas?.vendorIds).toEqual([s.market.id])
+    // And the item not picked is unchanged
+    const other = await db.items.get(s.other.id)
+    expect(other?.tagIds).toEqual([s.dairy.id, s.frozen.id, s.snack.id])
+    expect(other?.vendorIds).toEqual([s.costco.id, s.market.id])
+  })
+
+  it('refuses one id in both the add and the remove list, and writes nothing', async () => {
+    const s = await seedLinks()
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [s.milk.id],
+        addTagIds: [s.snack.id],
+        removeTagIds: [s.snack.id, s.dairy.id],
+      }),
+    ).rejects.toThrow('Both added and removed')
+    const milk = await db.items.get(s.milk.id)
+    expect(milk?.tagIds).toEqual([s.dairy.id, s.frozen.id])
+  })
+
+  it('refuses to add a tag or vendor that does not exist, and writes nothing', async () => {
+    const s = await seedLinks()
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [s.milk.id],
+        removeTagIds: [s.dairy.id],
+        addVendorIds: ['gone'],
+      }),
+    ).rejects.toThrow('Tag or vendor not found: gone')
+    const milk = await db.items.get(s.milk.id)
+    expect(milk?.tagIds).toEqual([s.dairy.id, s.frozen.id])
+    expect(milk?.vendorIds).toEqual([s.costco.id])
+  })
+
+  it('allows a remove of a tag that no longer exists', async () => {
+    const s = await seedLinks()
+    await bulkUpdateItemsBatch({
+      itemIds: [s.milk.id],
+      removeTagIds: ['gone'],
+      addTagIds: [s.snack.id],
+    })
+    const milk = await db.items.get(s.milk.id)
+    expect(milk?.tagIds).toEqual([s.dairy.id, s.frozen.id, s.snack.id])
+  })
+
+  it('treats empty link lists as nothing to change', async () => {
+    const s = await seedLinks()
+    await expect(
+      bulkUpdateItemsBatch({
+        itemIds: [s.milk.id],
+        addTagIds: [],
+        removeVendorIds: [],
+      }),
+    ).rejects.toThrow('Nothing to change.')
+  })
+})
+
 describe('setLocationItems (location items tab, task W2.1)', () => {
   beforeEach(async () => {
     await db.items.clear()

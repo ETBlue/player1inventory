@@ -10,6 +10,7 @@ import {
   BulkLimitError,
   MAX_BULK_CONVERSIONS,
   MAX_BULK_ITEMS,
+  MAX_BULK_LINK_IDS,
   MAX_BULK_RECIPES,
   NotStockedHereError,
   UnitsDifferError,
@@ -984,6 +985,14 @@ export interface BulkUpdateItemsBatchInput {
   }[]
   /** Full item lists of the recipes whose amounts change. */
   recipeUpdates?: UnitSwitchBatchInput['recipeUpdates']
+  /**
+   * Tags and vendors to give to, or take from, every picked item (issue
+   * #715). A tag or vendor in no list stays as each item has it.
+   */
+  addTagIds?: readonly string[]
+  removeTagIds?: readonly string[]
+  addVendorIds?: readonly string[]
+  removeVendorIds?: readonly string[]
 }
 
 const STOCK_BULK_KEYS = [
@@ -1036,6 +1045,28 @@ function checkStockNumbers(
   }
 }
 
+const BULK_LINK_KEYS = [
+  'addTagIds',
+  'removeTagIds',
+  'addVendorIds',
+  'removeVendorIds',
+] as const
+
+/**
+ * A list of ids after the adds and removes of a bulk edit (issue #715): the
+ * ids it had, less the removed, plus the added it did not have yet. The
+ * order of the kept ids does not change.
+ */
+function withLinkChanges(
+  ids: readonly string[],
+  add: readonly string[],
+  remove: readonly string[],
+): string[] {
+  const removed = new Set(remove)
+  const kept = ids.filter((id) => !removed.has(id))
+  return [...new Set([...kept, ...add])]
+}
+
 /** The input checks that need no read. Throws on the first refusal. */
 function checkBulkInput(input: BulkUpdateItemsBatchInput): void {
   const settings = input.settings ?? {}
@@ -1059,9 +1090,27 @@ function checkBulkInput(input: BulkUpdateItemsBatchInput): void {
   }
   const settingsWrite = Object.values(settings).some((v) => v !== undefined)
   const stockWrite = STOCK_BULK_KEYS.some((k) => input.stock?.[k] != null)
+  // Tags and vendors (issue #715): the server's checks 2 and 2b
+  for (const key of BULK_LINK_KEYS) {
+    if ((input[key]?.length ?? 0) > MAX_BULK_LINK_IDS) {
+      throw new BulkLimitError(`At most ${MAX_BULK_LINK_IDS} ids in ${key}.`)
+    }
+  }
+  for (const [add, remove] of [
+    [input.addTagIds, input.removeTagIds],
+    [input.addVendorIds, input.removeVendorIds],
+  ] as const) {
+    const removed = new Set(remove ?? [])
+    const both = (add ?? []).filter((id) => removed.has(id))
+    if (both.length > 0) {
+      throw new Error(`Both added and removed: ${both.join(', ')}`)
+    }
+  }
+  const linkWrite = BULK_LINK_KEYS.some((k) => (input[k]?.length ?? 0) > 0)
   if (
     !settingsWrite &&
     !stockWrite &&
+    !linkWrite &&
     conversions.length === 0 &&
     recipeUpdates.length === 0
   ) {
@@ -1174,11 +1223,37 @@ export async function bulkUpdateItemsBatch(
   const locationId = input.locationId
   const now = new Date()
 
+  const addTagIds = [...new Set(input.addTagIds ?? [])]
+  const removeTagIds = input.removeTagIds ?? []
+  const addVendorIds = [...new Set(input.addVendorIds ?? [])]
+  const removeVendorIds = input.removeVendorIds ?? []
+  const linkWrite =
+    addTagIds.length + removeTagIds.length > 0 ||
+    addVendorIds.length + removeVendorIds.length > 0
+
   await db.transaction(
     'rw',
-    [db.items, db.itemStocks, db.inventoryLogs, db.recipes],
+    [
+      db.items,
+      db.itemStocks,
+      db.inventoryLogs,
+      db.recipes,
+      db.tags,
+      db.vendors,
+    ],
     async () => {
       // ── The reads and checks: nothing is written until all pass ──
+      // A tag or vendor to ADD must exist (the server's check 4b). One to
+      // remove may be gone already: another tab may have just deleted it.
+      const tagsToAdd = await db.tags.bulkGet(addTagIds)
+      const vendorsToAdd = await db.vendors.bulkGet(addVendorIds)
+      const missingLinks = [
+        ...addTagIds.filter((_, i) => !tagsToAdd[i]),
+        ...addVendorIds.filter((_, i) => !vendorsToAdd[i]),
+      ]
+      if (missingLinks.length > 0) {
+        throw new Error(`Tag or vendor not found: ${missingLinks.join(', ')}`)
+      }
       const items = await db.items.bulkGet(itemIds)
       const missingItems = itemIds.filter((_, i) => !items[i])
       if (missingItems.length > 0) {
@@ -1311,6 +1386,28 @@ export async function bulkUpdateItemsBatch(
           // No stock key here, so `locationId` is inert (see
           // `applyShelfFilterPicksBatch`).
           await writeItemUpdate(id, itemUpdate, DEFAULT_LOCATION_ID, now)
+        }
+      }
+      // Tags and vendors (issue #715). Read again AFTER the settings write,
+      // so the two writes of one item do not undo each other.
+      if (linkWrite) {
+        for (const id of itemIds) {
+          const item = await db.items.get(id)
+          if (!item) continue
+          // No stock key here, so `locationId` is inert (as above)
+          await writeItemUpdate(
+            id,
+            {
+              tagIds: withLinkChanges(item.tagIds, addTagIds, removeTagIds),
+              vendorIds: withLinkChanges(
+                item.vendorIds ?? [],
+                addVendorIds,
+                removeVendorIds,
+              ),
+            },
+            DEFAULT_LOCATION_ID,
+            now,
+          )
         }
       }
       for (const row of perItem) {
