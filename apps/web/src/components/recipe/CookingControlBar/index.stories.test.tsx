@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import * as stories from './index.stories'
@@ -12,6 +12,18 @@ const { Default, AllExpanded, SortByRecent, SortDescending, WithSearch } =
   composeStories(stories)
 
 describe('CookingControlBar stories smoke tests', () => {
+  it('user sees Search as the last button of row 2', async () => {
+    render(<Default />)
+    const search = await screen.findByRole('button', { name: 'Toggle search' })
+    const row = search.parentElement as HTMLElement
+    const buttons = within(row).getAllByRole('button')
+    // Search is always the right-most control (design guide, List Toolbars)
+    expect(buttons[buttons.length - 1]).toBe(search)
+    expect(
+      within(row).getByRole('button', { name: /expand all|collapse all/i }),
+    ).toBeInTheDocument()
+  })
+
   it('Default renders without error', async () => {
     render(<Default />)
     expect(

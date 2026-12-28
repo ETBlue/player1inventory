@@ -58,7 +58,7 @@ interface ItemListToolbarProps {
   leading?: ReactNode // left of controls row
   children?: ReactNode // right of controls row (add item, etc.)
   /**
-   * A view menu after the search toggle, with the other view controls: the
+   * A view menu after the filters toggle, with the other view controls: the
    * Sub-locations menu (`ActiveSubLocationViewMenu`, design guide
    * *Patterns › List Toolbars*). It renders nothing on a location with no
    * sub-locations.
@@ -112,9 +112,6 @@ export function ItemListToolbar({
   showSearch = true,
 }: ItemListToolbarProps) {
   const { t } = useTranslation()
-  const childrenSlot = children && (
-    <div className="flex items-center gap-2">{children}</div>
-  )
 
   const sortLabels: Record<SortField, string> = {
     expiring: t('itemListToolbar.sortExpiringSoon'),
@@ -304,29 +301,36 @@ export function ItemListToolbar({
             </Button>
           )}
 
-          {showSearch && (
-            <Button
-              size="icon"
-              variant={searchVisible ? 'neutral' : 'neutral-ghost'}
-              onClick={() => {
-                if (searchVisible) {
-                  setSearch('')
-                }
-                setSearchVisible((v) => !v)
-              }}
-              aria-label={t('itemListToolbar.toggleSearch')}
-              aria-pressed={searchVisible}
-              className="lg:w-auto lg:px-3 flex-shrink-0"
-            >
-              <Search />
-              <span className="hidden lg:inline">{t('common.search')}</span>
-            </Button>
-          )}
-
           {viewMenu}
         </div>
 
-        {childrenSlot}
+        {/* The right end: the page's own controls (Select), then Search,
+            always the right-most control of the row (design guide
+            *Patterns › List Toolbars*, *Search is always the right-most
+            control*). */}
+        {(children || showSearch) && (
+          <div className="flex items-center gap-1 lg:gap-2">
+            {children}
+            {showSearch && (
+              <Button
+                size="icon"
+                variant={searchVisible ? 'neutral' : 'neutral-ghost'}
+                onClick={() => {
+                  if (searchVisible) {
+                    setSearch('')
+                  }
+                  setSearchVisible((v) => !v)
+                }}
+                aria-label={t('itemListToolbar.toggleSearch')}
+                aria-pressed={searchVisible}
+                className="lg:w-auto lg:px-3 flex-shrink-0"
+              >
+                <Search />
+                <span className="hidden lg:inline">{t('common.search')}</span>
+              </Button>
+            )}
+          </div>
+        )}
       </Toolbar>
 
       {/* Each subrow under the toolbar starts with ONE line above it, never

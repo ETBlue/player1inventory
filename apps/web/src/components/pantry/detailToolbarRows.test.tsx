@@ -20,7 +20,7 @@ import { noopApolloClient } from '@/test/apolloStub'
 // The shelf, vendor and recipe detail views have two toolbar rows (bulk
 // edit items, design B2, owner Q1; plan task B.8). Row 1: the location
 // switcher (phone), Back, the title and the settings link. Row 2: the item
-// list toolbar (sort, relations, search) with Select at its end.
+// list toolbar (sort, relations, Select, then search last).
 
 let queryClient: QueryClient
 

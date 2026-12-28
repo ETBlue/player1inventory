@@ -204,19 +204,24 @@ describe('Vendor cart page on the total view', () => {
     expect(sentRows()?.[0]).not.toHaveProperty('locationId')
   })
 
-  it('user finds the Sub-locations button in the list filter row, after Search', async () => {
+  it('user finds the Sub-locations button in the list filter row, before Search', async () => {
     await db.items.add(item('water', 'Water'))
     await db.itemStocks.bulkAdd([stock('water', 'bag')])
     await addToCart(CART, 'water', 1)
     renderCart()
     await screen.findByText('Water')
 
-    const search = screen.getByRole('button', { name: 'Toggle search' })
+    const filters = screen.getByRole('button', { name: 'Toggle filters' })
     const menu = screen.getByRole('button', { name: 'Sub-locations' })
-    // The two share one row: the menu comes right after the search toggle
-    expect(search.parentElement).toBe(menu.parentElement)
+    const search = screen.getByRole('button', { name: 'Toggle search' })
+    // The menu sits with the view controls, after Filters; Search is the
+    // last button of the row (design guide, List Toolbars)
+    expect(filters.parentElement).toBe(menu.parentElement)
+    const row = search.closest('[data-toolbar-row]') as HTMLElement
+    const buttons = within(row).getAllByRole('button')
+    expect(buttons[buttons.length - 1]).toBe(search)
     expect(
-      search.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING,
+      filters.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 })

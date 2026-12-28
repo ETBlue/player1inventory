@@ -597,14 +597,17 @@ const row2Of = () => sortButton().closest('.px-3') as HTMLElement
 const headerOf = () => row2Of().parentElement as HTMLElement
 
 describe.each(views)('$name header rows', (view) => {
-  it('user sees Select as the last button of row 2, after the search button', async () => {
+  it('user sees Search as the last button of row 2, right after Select', async () => {
     await makeItem('Milk')
     renderAt(await view.path())
     const select = await screen.findByRole('button', { name: 'Select' })
+    const search = screen.getByRole('button', { name: 'Toggle search' })
     const row2 = row2Of()
     expect(row2).toContainElement(select)
     const buttons = within(row2).getAllByRole('button')
-    expect(buttons[buttons.length - 1]).toBe(select)
+    // Search is always the right-most control (design guide, List Toolbars)
+    expect(buttons[buttons.length - 1]).toBe(search)
+    expect(buttons[buttons.length - 2]).toBe(select)
     // Row 2 has no background and no border; the 1px line follows it
     expect(row2).toHaveAttribute('data-toolbar-row', 'row2')
     expect(row2).not.toHaveClass('bg-background-surface')
@@ -836,12 +839,12 @@ describe('Pantry list card taps in Select mode', () => {
 
 // The Tab order follows the two rows at every width (bulk edit polish,
 // BP2; it replaced `stackOnPhone`, whose phone and wide tests are gone):
-// row 1 (switcher, view toggle, Add), then row 2 (sort ... search, Select).
+// row 1 (switcher, view toggle, Add), then row 2 (sort ... Select, search).
 describe('Pantry list toolbar Tab order', () => {
   const follows = (a: HTMLElement, b: HTMLElement) =>
     Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 
-  it('user tabs to Add before the sort buttons, and to Select after Search', async () => {
+  it('user tabs to Add before the sort buttons, and to Search after Select', async () => {
     await makeItem('Milk')
     renderAt('/')
     const select = await screen.findByRole('button', { name: 'Select' })
@@ -849,6 +852,6 @@ describe('Pantry list toolbar Tab order', () => {
     const sort = screen.getByRole('button', { name: 'Sort by criteria' })
     const search = screen.getByRole('button', { name: 'Toggle search' })
     expect(follows(add, sort)).toBe(true)
-    expect(follows(search, select)).toBe(true)
+    expect(follows(select, search)).toBe(true)
   })
 })

@@ -37,8 +37,8 @@ interface CookingControlBarProps {
    */
   createReadOnlyNote?: string | undefined
   /**
-   * The Sub-locations menu (`ActiveSubLocationViewMenu`), after the search
-   * toggle (design guide *Patterns › List Toolbars*). It renders nothing on
+   * The Sub-locations menu (`ActiveSubLocationViewMenu`), after expand all
+   * and before Search (design guide *Patterns › List Toolbars*). It renders nothing on
    * a location with no sub-locations.
    */
   viewMenu?: ReactNode
@@ -185,6 +185,10 @@ export function CookingControlBar({
           </span>
         </Button>
 
+        {viewMenu}
+
+        {/* Search is always the right-most control of the row (design guide
+         *Patterns › List Toolbars*) */}
         <span className="flex-1" />
 
         <Button
@@ -203,7 +207,6 @@ export function CookingControlBar({
             {t('cookingControlBar.search')}
           </span>
         </Button>
-        {viewMenu}
       </div>
 
       {/* The search subrow (conditional). Like every subrow under row 2 it
