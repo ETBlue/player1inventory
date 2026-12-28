@@ -189,6 +189,34 @@ describe('locationWarnings', () => {
     expect(rows.bag).toEqual({ locationId: 'bag', expiring: 0, notChecked: 1, low: 1 })
   })
 
+  it('user sees the Expiring warning from the purchase date a move carried, not the move time', async () => {
+    // Given bread bought at House 1 day ago (4 days left, no warning), then
+    // moved INTO House an hour ago, carrying the purchase of 4 days ago (move
+    // stock design 2026-12-28, 3.2). The move is the newest row that added
+    // stock. Read by its own time, or skipped, bread would have no warning.
+    logs.reset([])
+    await logs.client.create({
+      data: { itemId: 'bread', locationId: 'house', userId: 'ann', delta: 1, quantity: 1, occurredAt: new Date(NOW.getTime() - DAY) },
+    })
+    await logs.client.create({
+      data: {
+        itemId: 'bread',
+        locationId: 'house',
+        userId: 'ann',
+        delta: 1,
+        quantity: 2,
+        occurredAt: new Date(NOW.getTime() - 60 * 60 * 1000),
+        logKey: 'move',
+        logParams: { fromLocationId: 'car', fromLocationName: 'Car', purchasedAt: new Date(NOW.getTime() - 4 * DAY).toISOString() },
+      },
+    })
+
+    const rows = byLocation(await warnings('ann'))
+
+    // Then bread still counts as expiring at House: 1 day left
+    expect(rows.house).toEqual({ locationId: 'house', expiring: 2, notChecked: 0, low: 0 })
+  })
+
   it('a location with its switches off counts nothing, but is listed', async () => {
     const rows = byLocation(await warnings('ann'))
     expect(rows.power).toEqual({ locationId: 'power', expiring: 0, notChecked: 0, low: 0 })

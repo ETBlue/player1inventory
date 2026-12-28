@@ -38,7 +38,9 @@
 //     payload's original ids.
 //   - `createMany`, row by row through the same insert as `create`.
 //   - `groupBy` of ONE shape: the newest `occurredAt` per (item, location),
-//     for `locationWarnings` (sub-locations plan PR S2). Others throw.
+//     for `lastPurchaseDatesAt` (lib/purchaseDates.ts; `locationWarnings`
+//     since sub-locations plan PR S2, `lastPurchaseDates` since move stock
+//     M1). Others throw.
 //   - `findUnique` and `upsert` by id, which is how the bulk import mutations
 //     decide between skipping, inserting and replacing a row. `upsert` keeps
 //     `create` and `update` separate, so a resolver that wrongly carried

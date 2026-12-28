@@ -7,6 +7,7 @@ import {
 import type { Context } from '../context.js'
 import { locationIdsWithRole, requireHousehold } from './authz.js'
 import { prisma } from './prisma.js'
+import { lastPurchaseDatesAt, purchaseKey } from './purchaseDates.js'
 
 /** One row of the `locationWarnings` query: one location's OWN counts. */
 export type LocationWarningRow = LocationWarningCounts & { locationId: string }
@@ -21,9 +22,10 @@ export type LocationWarningRow = LocationWarningCounts & { locationId: string }
  * person's view choice (Q56), because it knows the tree.
  *
  * Reads, at most: the role rows, the location rows (switches), the stock
- * rows of the locations with a switch on, their items, and one `groupBy` of
- * the newest purchase per item and location (for "days from purchase" items,
- * the same rule as `lastPurchaseDates`: a log row that added stock).
+ * rows of the locations with a switch on, their items, and the newest
+ * purchase per item and location (for "days from purchase" items:
+ * `lastPurchaseDatesAt`, the rule of `lastPurchaseDates`, two queries sent
+ * together).
  *
  * Interchangeable groups (plan PR G2, task G2.3; design 2026-12-26, 2.4): at
  * a location with the low-stock switch on, a group below its refill level
@@ -73,21 +75,20 @@ export async function locationWarningsOf(ctx: Context): Promise<LocationWarningR
   // that counts "Expiring".
   const fromPurchase = items.filter((i) => i.expirationMode === 'days from purchase').map((i) => i.id)
   const expiringAt = locations.filter((l) => l.warnExpiring).map((l) => l.id)
+  // `lastPurchaseDatesAt`: the rule of `lastPurchaseDates`, with the date a
+  // move carried (move stock design 2026-12-28, 3.2).
   const purchases =
     fromPurchase.length === 0 || expiringAt.length === 0
-      ? []
-      : await prisma.inventoryLog.groupBy({
-          by: ['itemId', 'locationId'],
-          where: { itemId: { in: fromPurchase }, locationId: { in: expiringAt }, delta: { gt: 0 } },
-          _max: { occurredAt: true },
-        })
+      ? new Map<string, Date>()
+      : await lastPurchaseDatesAt(fromPurchase, expiringAt)
   const purchasesAt = new Map<string, Map<string, Date>>()
-  for (const p of purchases) {
-    const date = p._max.occurredAt
-    if (!date) continue
-    const byItem = purchasesAt.get(p.locationId) ?? new Map<string, Date>()
-    byItem.set(p.itemId, date)
-    purchasesAt.set(p.locationId, byItem)
+  for (const locationId of expiringAt) {
+    const byItem = new Map<string, Date>()
+    for (const itemId of fromPurchase) {
+      const date = purchases.get(purchaseKey(itemId, locationId))
+      if (date) byItem.set(itemId, date)
+    }
+    purchasesAt.set(locationId, byItem)
   }
 
   // The groups with a row at a location that counts "Low stock".

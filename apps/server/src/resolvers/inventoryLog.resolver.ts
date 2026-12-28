@@ -9,6 +9,7 @@ import {
 } from '../lib/authz.js'
 import { prisma } from '../lib/prisma.js'
 import { publishChange } from '../lib/publishChange.js'
+import { lastPurchaseDatesAt, purchaseKey } from '../lib/purchaseDates.js'
 import { type Context, requireAuth } from '../context.js'
 import type { InventoryLog, Resolvers } from '../generated/graphql.js'
 
@@ -91,31 +92,23 @@ export const inventoryLogResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Inve
     },
 
     lastPurchaseDates: async (_, { itemIds, locationId }, ctx) => {
-      // Resolved once, before the loop: the role check does not depend on the
-      // item, and repeating it per item would be one extra query per item.
+      // One role check for every item: it does not depend on the item.
       const scopedLocationId = await requireLocation(ctx, locationId, 'viewer')
-      const results = await Promise.all(
-        itemIds.map(async (itemId) => {
-          // The newest row at this location that ADDED stock, of any kind:
-          // a checkout, a stock count that raised the amount, or an old row
-          // with a NULL `logKey`. A row that lowered or kept the amount never
-          // counts. Owner decision 2026-11-26
-          // (`docs/features/items/2026-11-26-expiry-from-last-restock-design.md`),
-          // which reverses option A of the 2026-11-25 design: stock counts
-          // were skipped until then. The web's local `getLastPurchaseDate`
-          // applies the same rule.
-          const log = await prisma.inventoryLog.findFirst({
-            where: {
-              itemId,
-              locationId: scopedLocationId,
-              delta: { gt: 0 },
-            },
-            orderBy: { occurredAt: 'desc' },
-          })
-          return { itemId, date: log?.occurredAt?.toISOString() ?? null }
-        }),
-      )
-      return results
+      // The newest row at this location that gives a purchase date: a row
+      // that ADDED stock, of any kind (a checkout, a stock count that raised
+      // the amount, an old row with a NULL `logKey`), except that a move
+      // into the place gives the date it CARRIED (move stock design
+      // 2026-12-28, 3.2). A row that lowered or kept the amount never counts.
+      // Owner decision 2026-11-26
+      // (`docs/features/items/2026-11-26-expiry-from-last-restock-design.md`).
+      // The rule is `newestPurchaseDate` (`@p1i/types`); the web's local
+      // `getLastPurchaseDate` moves to it in plan PR M2. Two queries sent together
+      // (`lastPurchaseDatesAt`); until move stock M1 it was one per item.
+      const dates = await lastPurchaseDatesAt(itemIds, [scopedLocationId])
+      return itemIds.map((itemId) => ({
+        itemId,
+        date: dates.get(purchaseKey(itemId, scopedLocationId))?.toISOString() ?? null,
+      }))
     },
   },
 
