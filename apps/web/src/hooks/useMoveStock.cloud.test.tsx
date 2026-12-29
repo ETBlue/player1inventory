@@ -138,7 +138,11 @@ describe('useMoveStock — cloud mode', () => {
     const err = await move.catch((e: unknown) => e)
     expect(err).toBeInstanceOf(MoveStockError)
     expect(isStockChangedError(err)).toBe(true)
-    // And nothing is read again
-    expect(refetchSpy).not.toHaveBeenCalled()
+    // And only the stock rows are read again, so the dialog shows them
+    expect(refetchSpy).toHaveBeenCalledTimes(1)
+    expect(refetchSpy.mock.calls[0]?.[0]).toEqual([
+      'ItemStocksForItem',
+      'LastPurchaseDates',
+    ])
   })
 })

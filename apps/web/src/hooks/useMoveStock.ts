@@ -41,6 +41,15 @@ export function useMoveStock() {
 
   const local = useMutation({
     mutationFn: (input: MoveStockInput) => moveStock(input),
+    // A refused move because a row changed: read the rows again, so the
+    // dialog shows the new amounts.
+    onError: (err) =>
+      err instanceof MoveStockError && err.reason === MOVE_REASONS.STOCK_CHANGED
+        ? Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['itemStocks'] }),
+            queryClient.invalidateQueries({ queryKey: ['moveStock'] }),
+          ])
+        : undefined,
     // `['items']` covers the joined reads and the logs (`['items', id,
     // 'logs', …]`) by prefix; `['sort']` the purchase dates.
     onSuccess: () =>
@@ -109,6 +118,11 @@ export function useMoveStock() {
         const reason = Object.values(MOVE_REASONS).find((r) =>
           hasGraphQLErrorReason(err, r),
         )
+        if (reason === MOVE_REASONS.STOCK_CHANGED) {
+          // The rows changed: read them again BEFORE the dialog gets the
+          // error, so it shows the new amounts (design 4; the notes rule).
+          await refetchAfterWrite(['ItemStocksForItem', 'LastPurchaseDates'])
+        }
         if (reason) throw new MoveStockError(reason, String(err))
         throw err
       }
