@@ -381,15 +381,35 @@ first. Target and Refill set how the bar looks, so they come after it.
 ## A tick list for many items at once
 
 The bulk edit dialog changes many items at once. Its **Tags** and **Vendors**
-sections are tick lists (owner decision, issue #715, 2026-12-25): one checkbox
+sections use tick lists (owner decision, issue #715, 2026-12-25): one checkbox
 per tag or vendor. Tags are grouped by tag type, in the order of the item's
 Tags tab; a child tag sits under its parent. Vendors are one list.
+
+**The list opens in its own dialog** (owner review of PR #755, 2026-12-29), so a
+household with many tags or vendors does not make the bulk edit dialog too tall.
+In the bulk edit dialog each section is one compact row:
+
+| Part | What |
+|---|---|
+| the heading | "Tags (applies to every location)", "Vendors (applies to every location)" |
+| the summary | "No changes", or "Add:" and "Remove:" with up to 3 names each, then "and {n} more" |
+| the button | **Edit tags** / **Edit vendors** (`neutral-outline`, small). The summary is its description |
+
+The child dialog:
+
+| Rule | How |
+|---|---|
+| Height | capped like every dialog; the list scrolls inside it |
+| Done | keeps the picks; the summary shows them |
+| Cancel, ✕, Escape, a click outside | drop the picks made in this child dialog. Escape closes only the child |
+| Focus | goes into the child when it opens, and back to its Edit button when it closes |
+| Saving | nothing is saved here. The bulk edit dialog's Update and Apply save, as before |
 
 | A row shows | When |
 |---|---|
 | a tick | every picked item has it |
 | an empty box | no picked item has it |
-| a dash | only some of the picked items have it. The line under the section heading says so |
+| a dash | only some of the picked items have it. The line at the top of the child dialog says so |
 
 | A tap on | Goes to |
 |---|---|
@@ -404,8 +424,9 @@ every location**: "Add tags", "Remove tags", "Add vendors", "Remove vendors",
 each with the names.
 
 The dash is the same one as the **Select all shown** checkbox (`Checkbox` with
-`checked="indeterminate"`, `aria-checked="mixed"`). In code: `BulkLinkChecklist`,
-and the rules `bulkLinkState` and `nextLinkChoice` in `lib/bulkItemEdit.ts`.
+`checked="indeterminate"`, `aria-checked="mixed"`). In code: `BulkLinkDialog`
+(the child dialog), `BulkLinkChecklist` (one group of rows), and the rules
+`bulkLinkState` and `nextLinkChoice` in `lib/bulkItemEdit.ts`.
 
 ## A choice of 2 or 3 options
 
