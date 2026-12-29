@@ -3,6 +3,7 @@ title: Connect an AI agent (MCP)
 description: Let an AI agent read your carts, stock, nutrients and effects in cloud mode, and suggest missing names and store links, with a personal access token.
 ---
 
+
 **An AI agent can read your shopping carts, your stock and the nutrients of your items, and tell you what to buy. It can also suggest names that are missing in English or TW Mandarin, and links to the web pages of your stores. It cannot change anything else, and a suggestion changes nothing until a household owner or manager approves it.**
 
 This page is for people who use the app in **cloud mode**. Local mode has no server, so it has no access tokens.
@@ -84,15 +85,38 @@ In the Claude app the server is a **custom connector**. Add it once on claude.ai
 Claude Desktop. The Claude mobile app can then use it too.
 
 1. Open the connectors page: [claude.ai/customize/connectors](https://claude.ai/customize/connectors).
-2. Press **+ Add**, then **Add custom connector**.
+   In the mobile app the page is called **Plugins**.
+2. Press **Add**, then **Add custom connector**.
+
+   <img src="/guides/mcp-claude-app/01-add-dropdown.png" alt="The Claude app Plugins page. The Add menu is open, and Add custom connector is the second item." width="320" />
+
 3. Paste the **Server URL** from the new token dialog. Press **Continue**.
+
+   <img src="/guides/mcp-claude-app/02-add-custom-connector-server-url.png" alt="The Add custom connector dialog with the Server URL filled in, a warning that Anthropic has not checked this connector, and the Continue button." width="320" />
+
 4. Check the name. For example, "Player 1 Inventory".
 5. Under **Sign-in method**, choose **API key**. Paste your token.
 6. Under **Send as**, choose **Authorization: Bearer**. The app adds the word "Bearer" for
    you, so paste only the token.
 7. Press **Add**.
 
-Then try it in a chat:
+   <img src="/guides/mcp-claude-app/03-add-custom-connector-name-and-key.png" alt="The second step of the dialog: Name, Sign-in method API key, the hidden API key, Send as Authorization: Bearer, and the Add button." width="320" />
+
+The app shows "Connected to" and the connector's name, and the connector page says **Added**.
+
+<img src="/guides/mcp-claude-app/04-add-custom-connector-success.png" alt="The connector page with the message Connected to Player1Inventory MCP, the word Added, and the connector marked Connected." width="320" />
+
+Then try it in a chat. The quickest way is from the connector page:
+
+1. Press the **⋯** button at the top right, then **Try in chat**.
+
+   <img src="/guides/mcp-claude-app/05-custom-connector-menu.png" alt="The connector page menu with Try in chat, Refresh tools list, Disconnect and Remove." width="320" />
+
+2. Claude opens a new chat with a first question ready. Send it, or write your own.
+
+   <img src="/guides/mcp-claude-app/06-custom-connector-try-in-chat.png" alt="A new chat. The message box holds: I have the Player1Inventory MCP plugin. Please walk me through what it can do." width="320" />
+
+Or turn it on in any chat:
 
 1. Start a new chat.
 2. Press the **+** button at the lower left, then **Connectors**. Turn the new connector on.
@@ -109,7 +133,7 @@ the connector and add it again.
 
 The menu names above come from Anthropic's help page
 [Getting started with custom connectors using remote MCP](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp)
-(checked 2026-12-28). If the Claude app looks different, follow that page. On the Free plan,
+(checked 2026-12-28). The screenshots are from the Claude mobile app on the same day. If the Claude app looks different, follow that page. On the Free plan,
 Claude allows one custom connector. On a Team or Enterprise plan, an organization owner
 adds the connector, and members press **Connect**.
 
