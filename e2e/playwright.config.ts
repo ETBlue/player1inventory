@@ -138,6 +138,7 @@ const SERVERS_BY_PROJECT: Record<ProjectName, (typeof LOCAL_WEB_SERVER)[]> = {
 // local database; `cloud-neon` runs the `NEON_SPECS` subset on Neon, or all of
 // them when `E2E_NEON_FULL=1` (`pnpm test:e2e:all:neon`, owner answer P10-A).
 const CLOUD_SPECS = [
+  '**/move-stock.spec.ts',
   '**/item-management.spec.ts',
   '**/back-scroll-position.spec.ts',
   '**/settings/tags.spec.ts',

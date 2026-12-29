@@ -1596,6 +1596,45 @@ async function scanTemplateFill(page: import('@playwright/test').Page) {
   await checkA11y(page, undefined, AXE_OPTIONS)
 }
 
+// The move stock dialog (move stock plan M2.7), opened from quick edit, with
+// a new place picked, so the target and refill fields show. It has a filled
+// primary button (Move), so `checkDialogA11y`.
+async function scanMoveStock(page: import('@playwright/test').Page) {
+  await page.goto('/')
+  await seedLocalFixture(page, {
+    locations: [
+      { key: 'HOME', name: 'My Home', isDefault: true },
+      { key: 'OFFICE', name: 'Office' },
+    ],
+    vendors: [],
+    items: [{ id: 'item-water', name: 'Water' }],
+    stocks: [
+      {
+        itemId: 'item-water',
+        location: 'HOME',
+        packedQuantity: 4,
+        isActive: true,
+      },
+    ],
+    shelves: [],
+    recipes: [],
+  })
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await pantry.clickQuickUpdate('Water')
+  await page.getByRole('button', { name: 'Move Water from My Home' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Move Water', exact: true })
+  await dialog.getByRole('combobox', { name: 'Move to' }).click()
+  await page.getByRole('option', { name: 'Office', exact: true }).click()
+  await expect(
+    dialog.getByText(
+      'Water is new at Office. Set its target and refill level.',
+    ),
+  ).toBeVisible()
+  await injectAxe(page)
+  await checkDialogA11y(page, await dialogSelector(page, 'Move Water'))
+}
+
 // The template list of a plain name field (`TemplateSuggestions`, in the page
 // flow under the field): the tag detail page, "froz" typed in the name.
 async function openTagNameSuggestions(
@@ -2011,6 +2050,13 @@ test.describe('detail page a11y', () => {
     // Add Item after the pick and the Info tab with a "Was" line, scanned in
     // turn, have no violations
     await scanTemplateFill(page)
+  })
+
+  test('user can move stock without accessibility violations', async ({
+    page,
+  }) => {
+    // Given the move stock dialog with a new place picked, it has no violations
+    await scanMoveStock(page)
   })
 
   test('user can view the tag name suggestion list without accessibility violations', async ({
@@ -2654,6 +2700,14 @@ test.describe('dark mode a11y', () => {
     // Given dark mode: Add Item with the list, Add Item after the pick and
     // the Info tab with a "Was" line have no violations
     await scanTemplateFill(page)
+  })
+
+  test('user can move stock without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    // Given dark mode: the move stock dialog with a new place picked has no
+    // violations
+    await scanMoveStock(page)
   })
 
   test('user can bulk edit items without accessibility violations in dark mode', async ({
