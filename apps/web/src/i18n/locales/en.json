@@ -698,6 +698,29 @@
       "recipeCount_one": "{{count}} recipe",
       "recipeCount_other": "{{count}} recipes",
       "inactive": "Inactive"
+    },
+    "moveStock": {
+      "title": "Move {{item}}",
+      "button": "Move…",
+      "buttonLabel": "Move {{item}} from {{location}}",
+      "from": "From",
+      "to": "Move to",
+      "toPlaceholder": "Pick a location",
+      "all": "Move all",
+      "move": "Move",
+      "dateResult": "{{location}} will have {{date}}.",
+      "dateAsk": "{{location}} already has {{item}} with another date. Which date should it keep?",
+      "dateEarliest": "Keep the earliest ({{date}})",
+      "dateTarget": "Keep {{location}}'s date ({{date}})",
+      "dateMoved": "Use the moved stock's date ({{date}})",
+      "noDate": "no date",
+      "newRow": "{{item}} is new at {{location}}. Set its target and refill level.",
+      "inactive": "{{item}} is not active at {{location}}.",
+      "makeActive": "Make {{item}} active at {{location}}",
+      "inactiveHint": "While it is not active, {{location}} shows no expiry or low stock warning for it.",
+      "changed": "Someone changed the stock of {{item}}. Check it and move again.",
+      "failed": "Could not move the stock. Please try again.",
+      "saveFirst": "Save or discard your changes before you move stock."
     }
   },
   "itemFilters": {
