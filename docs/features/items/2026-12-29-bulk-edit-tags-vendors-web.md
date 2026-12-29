@@ -14,10 +14,15 @@ once*. In short:
 - An owner or manager sees two more sections at the end of the bulk edit dialog: **Tags
   (applies to every location)** and **Vendors (applies to every location)**. A household
   member does not see them, like the other catalog sections (decision B21).
+- **Owner review round 1 (2026-12-29):** each section is one compact row: a summary ("No
+  changes", or "Add:" / "Remove:" with names) and an **Edit tags** / **Edit vendors**
+  button. The button opens the tick list in its own dialog, so a long list does not make
+  the bulk edit dialog too tall. Done keeps the picks, Cancel drops them, Escape closes only
+  the child, and the focus goes back to the button.
 - Tags are grouped by tag type, in the item Tags tab order, a child tag under its parent.
   Vendors are one list sorted by name. A section with no tag or no vendor is left out.
 - Each row is ticked (every picked item has it), empty (none has it) or a dash (some have
-  it). A line under each heading says what the dash means.
+  it). A line at the top of the child dialog says what the dash means.
 - A tap on a dash: ticked, then empty, then the dash again. A tap on a ticked or empty row
   toggles it. A row back at its start is "not changed", so there is no Reset button.
 - The confirm lists "Add tags", "Remove tags", "Add vendors" and "Remove vendors" under
@@ -29,6 +34,7 @@ once*. In short:
 |---|---|
 | the pure rules | `lib/bulkItemEdit.ts`: `bulkLinkState`, `nextLinkChoice`, `bulkLinkChanges`; `bulkInput` sends only the non-empty lists |
 | the tick list | `components/item/BulkLinkChecklist` (new; stories and story tests) |
+| the child dialog | `components/item/BulkLinkDialog` (new; stories, story tests, unit tests): its own copy of the picks; Done hands them to the bulk edit dialog |
 | the dialog | `components/item/BulkEditDialog`; the reads (`tagTypes`, `tags`, `vendors`) in `hooks/useBulkItemEdit.ts` |
 | local mode | `bulkUpdateItemsBatch` (`db/operations.ts`): the same checks as the server (at most 100 ids per list, one id not in both lists, an id to add must exist, a removed id may be gone), written in the same Dexie transaction |
 | cloud mode | `toBulkUpdateItemsInput` and `useBulkUpdateItems` (`hooks/useItems.ts`): the four lists, then `ItemCountByTag`, `ItemCountsByTag`, `ItemCountByVendor` read again by name. The server publishes `CATALOG` for the other tabs |
@@ -38,6 +44,9 @@ once*. In short:
 
 - **A row deleted in another tab while the dialog is open** is dropped from the save. The
   server refuses an add of a missing row, so sending it would fail the whole save.
+- **The child dialog is a sibling of the bulk edit dialog, not inside it**, so a key press
+  in it does not reach the bulk edit dialog's "Enter presses Update" rule. Radix stacks the
+  two, so Escape closes only the top one.
 - **No new third-party package.** The dash is the shared `Checkbox` with
   `checked="indeterminate"`, the same as **Select all shown**.
 

@@ -314,7 +314,7 @@ Reference: [components-pantry-shopping-shelf.md](../../../../docs/global/code-re
 | `PantryListView` | the flat pantry list |
 | `ShelfGroupView`, `VendorGroupView`, `RecipeGroupView` | one `GroupCard` per shelf, vendor or recipe |
 | `ShelfDetailView`, `VendorDetailView`, `RecipeDetailView` | the items of one group. `recipeMap` is built from the global `recipes`, not from `allItems` |
-| `SelectModeButton`, `SelectAllCheckbox`, `SelectModeBar`, `BulkEditDialog`, `BulkLinkChecklist` (`item/`) | **Select mode and bulk edit**. Wire it with `usePantryBulkEdit`; the search tail gets no checkbox |
+| `SelectModeButton`, `SelectAllCheckbox`, `SelectModeBar`, `BulkEditDialog`, `BulkLinkDialog`, `BulkLinkChecklist` (`item/`) | **Select mode and bulk edit**. Wire it with `usePantryBulkEdit`; the search tail gets no checkbox |
 | `VendorCartCard` | one cart on the Shopping page |
 | `CartAmountDialog` | set how many packs a cart buys. Do not put `autoFocus` on the field: the `+` button takes the focus |
 | `ShelfList` | list of shelves. The icon says the shelf type; keep it the same as in Settings › Shelves |
