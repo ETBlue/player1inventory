@@ -36,6 +36,7 @@ import {
   withLinksUpdate,
 } from '@/lib/linkWrites'
 import { readLocalLocationDepth } from '@/lib/locationDepth'
+import { MOVE_REASONS, MoveStockError } from '@/lib/moveStock'
 import { getPackedTotal } from '@/lib/quantityUtils'
 import { NotConsumableError } from '@/lib/recipeConsumables'
 import type {
@@ -49,6 +50,9 @@ import type {
   Location,
   LocationNote,
   LocationTreeProblem,
+  MoveDateChoice,
+  MoveInLogParams,
+  MoveOutLogParams,
   NoteTarget,
   PantryItem,
   Recipe,
@@ -66,8 +70,12 @@ import {
   cartIdFor,
   cleanText,
   DEFAULT_LOCATION_ID,
+  inferExpirationMode,
   isConsumable,
+  MOVE_LOG_KEY,
+  movedStockDate,
   NoteChangedError,
+  newestPurchaseDate,
   normalizeText,
   noteTargetKey,
   noteTargetOfCart,
@@ -1793,14 +1801,225 @@ export async function getLastPurchaseDate(
   // (`docs/features/items/2026-11-26-expiry-from-last-restock-design.md`),
   // which reverses option A of the 2026-11-25 design (stock counts skipped).
   // The server's `lastPurchaseDates` applies the same rule.
-  const logs = (await getItemLogs(itemId, locationId)).filter(
-    (log) => log.delta > 0,
+  //
+  // Since move stock M2: a `move` row into this location gives the purchase
+  // date it carries (`logParams.purchasedAt`), not the time of the move, so
+  // moved stock keeps counting from its real purchase. `newestPurchaseDate`
+  // (`@p1i/types`) is the ONE rule; the server's `lastPurchaseDatesAt` uses it
+  // too (move stock design 3.2).
+  return newestPurchaseDate(await getItemLogs(itemId, locationId))
+}
+
+// ── Move stock (move stock plan M2.1) ──
+//
+// The local twin of the server's `moveStock` (`apps/server/src/lib/moveStock.ts`;
+// design `docs/features/locations/2026-12-28-move-stock-design.md`), with the
+// same refusals (`MoveStockError`, `lib/moveStock.ts`) and the same date rule
+// (`movedStockDate`). No roles: local mode has none. One `rw` transaction, so
+// a refusal or a failed write leaves both rows and the logs as they were.
+//
+// Not here: `lastCheckedAt`. Local mode never reads or writes it.
+export type MoveStockInput = {
+  itemId: string
+  fromLocationId: string
+  toLocationId: string
+  packedQuantity: number
+  unpackedQuantity: number
+  /** The source row's `updatedAt` the dialog showed. */
+  fromBaseUpdatedAt: Date | string
+  /** The target row's `updatedAt` the dialog showed; `null` = it had no row. */
+  toBaseUpdatedAt: Date | string | null
+  dateChoice?: MoveDateChoice | null
+  newTargetQuantity?: number
+  newRefillThreshold?: number
+  makeActive?: boolean
+}
+
+const timeOf = (value: Date | string) => new Date(value).getTime()
+
+function checkMoveInput(input: MoveStockInput): void {
+  const amounts = [
+    input.packedQuantity,
+    input.unpackedQuantity,
+    ...[input.newTargetQuantity, input.newRefillThreshold].filter(
+      (v): v is number => v != null,
+    ),
+  ]
+  if (!amounts.every((v) => Number.isFinite(v) && v >= 0)) {
+    throw new MoveStockError(
+      MOVE_REASONS.INVALID_AMOUNT,
+      'Amounts must be numbers of 0 or more.',
+    )
+  }
+  if (input.packedQuantity === 0 && input.unpackedQuantity === 0) {
+    throw new MoveStockError(
+      MOVE_REASONS.NOTHING_TO_MOVE,
+      'Set an amount to move.',
+    )
+  }
+  if (input.fromLocationId === input.toLocationId) {
+    throw new MoveStockError(
+      MOVE_REASONS.SAME_LOCATION,
+      'The two locations are the same.',
+    )
+  }
+}
+
+export async function moveStock(
+  input: MoveStockInput,
+): Promise<{ from: ItemStock; to: ItemStock }> {
+  checkMoveInput(input)
+  const { itemId, fromLocationId: fromId, toLocationId: toId } = input
+  const stockChanged = () =>
+    new MoveStockError(
+      MOVE_REASONS.STOCK_CHANGED,
+      'The stock changed after it was loaded. Check it and move again.',
+    )
+
+  return db.transaction(
+    'rw',
+    [db.items, db.itemStocks, db.inventoryLogs, db.locations],
+    async () => {
+      const [item, source, target, fromLocation, toLocation] =
+        await Promise.all([
+          db.items.get(itemId),
+          getItemStock(itemId, fromId),
+          getItemStock(itemId, toId),
+          db.locations.get(fromId),
+          db.locations.get(toId),
+        ])
+      if (!item || !fromLocation || !toLocation) throw stockChanged()
+      // The rows must be the ones the dialog showed (design 4)
+      if (
+        !source ||
+        source.updatedAt.getTime() !== timeOf(input.fromBaseUpdatedAt)
+      ) {
+        throw stockChanged()
+      }
+      if (
+        input.toBaseUpdatedAt === null
+          ? target !== undefined
+          : !target ||
+            target.updatedAt.getTime() !== timeOf(input.toBaseUpdatedAt)
+      ) {
+        throw stockChanged()
+      }
+      if (
+        input.packedQuantity > source.packedQuantity ||
+        input.unpackedQuantity > source.unpackedQuantity
+      ) {
+        throw new MoveStockError(
+          MOVE_REASONS.NOT_ENOUGH_STOCK,
+          'There is not that much stock to move.',
+        )
+      }
+
+      // The date the target gets (design 2.3)
+      const mode = inferExpirationMode({
+        ...(item.expirationMode ? { expirationMode: item.expirationMode } : {}),
+        ...(item.estimatedDueDays != null
+          ? { estimatedDueDays: item.estimatedDueDays }
+          : {}),
+        ...(source.dueDate ? { dueDate: source.dueDate } : {}),
+      })
+      const targetHolds =
+        target !== undefined &&
+        (target.packedQuantity > 0 || target.unpackedQuantity > 0)
+      const dateInput = { targetHolds, choice: input.dateChoice ?? null }
+      const dueDate =
+        mode === 'date'
+          ? movedStockDate({
+              ...dateInput,
+              targetDate: target?.dueDate ?? null,
+              movedDate: source.dueDate ?? null,
+            })
+          : undefined
+      const purchasedAt =
+        mode === 'days from purchase'
+          ? movedStockDate({
+              ...dateInput,
+              targetDate: newestPurchaseDate(await getItemLogs(itemId, toId)),
+              movedDate: newestPurchaseDate(await getItemLogs(itemId, fromId)),
+            })
+          : null
+
+      const now = new Date()
+      const perPackage =
+        item.amountPerPackage != null
+          ? { amountPerPackage: item.amountPerPackage }
+          : {}
+      const totalOf = (packedQuantity: number, unpackedQuantity: number) =>
+        getPackedTotal({ packedQuantity, unpackedQuantity, ...perPackage })
+
+      const from: ItemStock = {
+        ...source,
+        packedQuantity: source.packedQuantity - input.packedQuantity,
+        unpackedQuantity: source.unpackedQuantity - input.unpackedQuantity,
+        updatedAt: now,
+      }
+      const packedAfter = (target?.packedQuantity ?? 0) + input.packedQuantity
+      const unpackedAfter =
+        (target?.unpackedQuantity ?? 0) + input.unpackedQuantity
+      const to: ItemStock = target
+        ? {
+            ...target,
+            packedQuantity: packedAfter,
+            unpackedQuantity: unpackedAfter,
+            ...(input.makeActive ? { isActive: true } : {}),
+            updatedAt: now,
+          }
+        : {
+            ...ZERO_STOCK,
+            id: crypto.randomUUID(),
+            itemId,
+            locationId: toId,
+            packedQuantity: packedAfter,
+            unpackedQuantity: unpackedAfter,
+            targetQuantity: input.newTargetQuantity ?? 0,
+            refillThreshold: input.newRefillThreshold ?? 0,
+            isActive: true,
+            createdAt: now,
+            updatedAt: now,
+          }
+      if (dueDate !== undefined) {
+        if (dueDate) to.dueDate = dueDate
+        else delete to.dueDate
+      }
+      await db.itemStocks.put(from)
+      await db.itemStocks.put(to)
+
+      // Both in PACKAGES, like every log row (design 3.1)
+      const moved = totalOf(input.packedQuantity, input.unpackedQuantity)
+      const outParams: MoveOutLogParams = {
+        toLocationId: toId,
+        toLocationName: toLocation.name,
+      }
+      const inParams: MoveInLogParams = {
+        fromLocationId: fromId,
+        fromLocationName: fromLocation.name,
+        ...(purchasedAt ? { purchasedAt: purchasedAt.toISOString() } : {}),
+      }
+      await addInventoryLog({
+        itemId,
+        locationId: fromId,
+        delta: -moved,
+        quantity: totalOf(from.packedQuantity, from.unpackedQuantity),
+        occurredAt: now,
+        logKey: MOVE_LOG_KEY,
+        logParams: outParams,
+      })
+      await addInventoryLog({
+        itemId,
+        locationId: toId,
+        delta: moved,
+        quantity: totalOf(to.packedQuantity, to.unpackedQuantity),
+        occurredAt: now,
+        logKey: MOVE_LOG_KEY,
+        logParams: inParams,
+      })
+      return { from, to }
+    },
   )
-
-  if (logs.length === 0) return null
-
-  const latest = logs.reduce((a, b) => (a.occurredAt > b.occurredAt ? a : b))
-  return latest.occurredAt
 }
 
 // TagType operations
