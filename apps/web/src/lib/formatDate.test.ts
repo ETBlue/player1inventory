@@ -58,3 +58,14 @@ describe('formatDateTime', () => {
     expect(formatDateTime(new Date('not a date'), 'en')).toBe('')
   })
 })
+
+describe('formatDate with utc', () => {
+  it('shows a stored due date as its UTC calendar day', () => {
+    // 23:00 UTC on Mar 1 is already Mar 2 east of UTC+1, and an "Expires
+    // on" day is stored at UTC midnight: the UTC day is the stored one
+    const late = new Date('2027-03-01T23:00:00Z')
+    expect(formatDate(late, 'en', { utc: true })).toBe('Mar 1, 2027')
+    const midnight = new Date('2027-03-01T00:00:00Z')
+    expect(formatDate(midnight, 'en', { utc: true })).toBe('Mar 1, 2027')
+  })
+})

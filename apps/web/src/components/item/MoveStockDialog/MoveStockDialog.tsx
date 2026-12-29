@@ -195,7 +195,9 @@ export function MoveStockDialog({
         })
       : { kind: 'none' as const }
   const dateText = (date: Date | null) =>
-    date ? formatDate(date, language) : t('items.moveStock.noDate')
+    date
+      ? formatDate(date, language, { utc: mode === 'date' })
+      : t('items.moveStock.noDate')
 
   const isNew = !!target && !target.stock
   const isInactive = !!target?.stock && !isStockActive(target.stock)
