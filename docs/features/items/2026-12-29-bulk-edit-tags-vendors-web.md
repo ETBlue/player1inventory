@@ -54,6 +54,8 @@ once*. In short:
 
 - **Vendor categories** (VC2 to VC4) are not built in the web yet, so vendors are one flat
   list. When vendor categories come, the list can be grouped like the tags.
-- No search in the lists. A household with very many tags or vendors scrolls the dialog.
+- No search in the lists. A household with very many tags or vendors scrolls the child
+  dialog. Owner, 2026-12-29: a search field may come later, and then it goes into EVERY
+  tag and vendor list of the app, not only this one.
 - Two people changing the tags of the same items at once: each add or remove is kept (issue
   #676), the same as the server note says.
