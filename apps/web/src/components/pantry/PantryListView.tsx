@@ -339,6 +339,8 @@ export function PantryListView() {
               count={bulk.pickedIds.length}
               onCancel={bulk.cancel}
               onEdit={bulk.openDialog}
+              onMarkChecked={bulk.markChecked}
+              isMarkingChecked={bulk.isMarkingChecked}
             />
           ) : undefined
         }

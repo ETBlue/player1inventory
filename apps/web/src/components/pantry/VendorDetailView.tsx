@@ -446,6 +446,8 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
               count={bulk.pickedIds.length}
               onCancel={bulk.cancel}
               onEdit={bulk.openDialog}
+              onMarkChecked={bulk.markChecked}
+              isMarkingChecked={bulk.isMarkingChecked}
             />
           ) : undefined
         }

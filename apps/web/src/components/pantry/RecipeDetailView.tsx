@@ -497,6 +497,8 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
               count={bulk.pickedIds.length}
               onCancel={bulk.cancel}
               onEdit={bulk.openDialog}
+              onMarkChecked={bulk.markChecked}
+              isMarkingChecked={bulk.isMarkingChecked}
             />
           ) : undefined
         }

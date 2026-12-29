@@ -750,6 +750,8 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
               count={bulk.pickedIds.length}
               onCancel={bulk.cancel}
               onEdit={bulk.openDialog}
+              onMarkChecked={bulk.markChecked}
+              isMarkingChecked={bulk.isMarkingChecked}
             />
           ) : undefined
         }
