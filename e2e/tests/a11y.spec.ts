@@ -1686,22 +1686,30 @@ async function scanBulkEdit(page: import('@playwright/test').Page) {
   await expect(
     dialog.getByRole('spinbutton', { name: /^Unpacked/ }),
   ).toHaveAccessibleDescription(/Mixed/)
-  // The tag and vendor tick lists: a dash, a tick, an empty box
-  await expect(dialog.getByRole('checkbox', { name: 'Sweet' })).toHaveAttribute(
+  // The tag and vendor rows: a summary and an Edit button each
+  await expect(
+    dialog.getByRole('button', { name: 'Edit tags' }),
+  ).toHaveAccessibleDescription('No changes')
+  await checkDialogA11y(page, '[role="dialog"]')
+
+  // 2a. The tags child dialog over the bulk edit dialog: a dash, a tick, an
+  // empty box. Grain ticked and Done, so the confirms below list "Add tags"
+  await dialog.getByRole('button', { name: 'Edit tags' }).click()
+  const tags = page.getByRole('dialog', { name: 'Edit tags' })
+  await expect(tags.getByRole('checkbox', { name: 'Sweet' })).toHaveAttribute(
     'aria-checked',
     'mixed',
   )
-  await expect(dialog.getByRole('checkbox', { name: 'Food' })).toBeChecked()
-  await expect(
-    dialog.getByRole('checkbox', { name: 'Costco' }),
-  ).toHaveAttribute('aria-checked', 'mixed')
-  await checkDialogA11y(page, '[role="dialog"]')
+  await expect(tags.getByRole('checkbox', { name: 'Food' })).toBeChecked()
+  await tags.getByRole('checkbox', { name: 'Grain' }).click()
+  const tagsId = await tags.getAttribute('id')
+  await checkDialogA11y(page, `[id="${tagsId}"]`)
+  await tags.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(tags).toHaveCount(0)
 
   // 2b. Packed changed, Update: the confirm with the log note. Cancel goes
   // back to the dialog; the Consumable change below drops the typed Packed.
-  // Grain ticked too, so this confirm and the last one list "Add tags"
   await dialog.getByRole('spinbutton', { name: /^Packed/ }).fill('3')
-  await dialog.getByRole('checkbox', { name: 'Grain' }).click()
   await pantry.submitBulkEdit()
   await expect(pantry.getBulkConfirmDialog()).toContainText('Add tags')
   await expect(pantry.getBulkConfirmDialog()).toContainText(

@@ -47,7 +47,7 @@ import { makeGql } from '../utils/cloud'
 // | 11 | local only: 40 items at 390 px: the checkbox stays in the same place while the list scrolls to its end, and lines up with the item checkboxes |
 // | 12 | local only: with the filters, the search and Select mode open, each subrow under row 2 starts with one painted 1px line, and no line follows another (toolbar subrow lines design) |
 // | 13 | Jam 2, Rice 2 + 0.5 opened, Tea 3: Packed is Mixed; set to 3 for all three; the confirm has the log note; read back: three rows hold 3 packs, Jam and Rice get ONE stock count row each (+1), Tea none; Jam's Log tab shows the row (bulk edit polish PR C) |
-// | 14 | tags and vendors (issue #715): Jam and Rice picked; rows show ticked, a dash and empty; Grain and Market added, Breakfast removed, Sweet and Costco not touched; read back: each picked item's lists, and Tea (not picked) unchanged |
+// | 14 | tags and vendors (issue #715): Jam and Rice picked; each section is one row with "No changes" and an Edit button; the child dialog shows ticked, a dash and empty; Cancel drops a pick; Done keeps Grain added and Breakfast removed (summary, focus back on Edit tags); Market added in the vendors child; Sweet and Costco not touched; read back: each picked item's lists, and Tea (not picked) unchanged |
 //
 // What the tests can tell apart:
 // - Every write is read back from the BACKEND (IndexedDB in local, GraphQL in
@@ -1263,20 +1263,50 @@ test('user can give tags and vendors to the picked items and take them away', as
   await pantry.getBulkEditButton().click()
   const dialog = pantry.getBulkEditDialog()
 
-  // Then Breakfast is ticked, Sweet and Costco are a dash, Grain and Market
-  // are empty
-  const box = (name: string) => dialog.getByRole('checkbox', { name })
+  // Then each section is one row: "No changes" and an Edit button
+  const editTags = dialog.getByRole('button', { name: 'Edit tags' })
+  const editVendors = dialog.getByRole('button', { name: 'Edit vendors' })
+  await expect(editTags).toHaveAccessibleDescription('No changes')
+  await expect(editVendors).toHaveAccessibleDescription('No changes')
+
+  // When the user opens Edit tags: Breakfast is ticked, Sweet a dash,
+  // Grain empty
+  await editTags.click()
+  const tags = page.getByRole('dialog', { name: 'Edit tags' })
+  const box = (name: string) => page.getByRole('checkbox', { name })
   await expect(box('Breakfast')).toHaveAttribute('aria-checked', 'true')
   await expect(box('Sweet')).toHaveAttribute('aria-checked', 'mixed')
-  await expect(box('Costco')).toHaveAttribute('aria-checked', 'mixed')
   await expect(box('Grain')).toHaveAttribute('aria-checked', 'false')
-  await expect(box('Market')).toHaveAttribute('aria-checked', 'false')
 
-  // When the user ticks Grain and Market, and empties Breakfast
+  // When the user ticks Grain and presses Cancel, the pick is dropped
   await box('Grain').click()
-  await box('Market').click()
+  await tags.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(tags).toHaveCount(0)
+  await expect(editTags).toHaveAccessibleDescription('No changes')
+  await expect(editTags).toBeFocused()
+
+  // When the user ticks Grain, empties Breakfast and presses Done
+  await editTags.click()
+  await box('Grain').click()
   await box('Breakfast').click()
   await expect(box('Breakfast')).toHaveAttribute('aria-checked', 'false')
+  await tags.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(tags).toHaveCount(0)
+  await expect(editTags).toHaveAccessibleDescription(
+    'Add: Grain Remove: Breakfast',
+  )
+  await expect(editTags).toBeFocused()
+
+  // When the user opens Edit vendors: Costco a dash, Market empty; ticks
+  // Market and presses Done
+  await editVendors.click()
+  const vendors = page.getByRole('dialog', { name: 'Edit vendors' })
+  await expect(box('Costco')).toHaveAttribute('aria-checked', 'mixed')
+  await expect(box('Market')).toHaveAttribute('aria-checked', 'false')
+  await box('Market').click()
+  await vendors.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(vendors).toHaveCount(0)
+  await expect(editVendors).toHaveAccessibleDescription('Add: Market')
   await pantry.submitBulkEdit()
 
   // Then the confirm lists the three changes for every location
