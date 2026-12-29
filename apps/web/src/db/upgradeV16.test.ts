@@ -309,7 +309,14 @@ describe('v15 → v16 upgrade (global stock settings)', () => {
     // Then both databases are at the same version and hold the same shape
     expect(db.verno).toBe(migratedVersion)
     expect(Object.keys(freshItem).sort()).toEqual(migratedItemKeys)
-    expect(Object.keys(freshStock as Row).sort()).toEqual(migratedStockKeys)
+    // (A new item counts as a stock check since sub-locations plan PR W3,
+    // so its row also has `lastCheckedAt`; a migrated row was never checked.)
+    expect(
+      Object.keys(freshStock as Row)
+        .filter((k) => k !== 'lastCheckedAt')
+        .sort(),
+    ).toEqual(migratedStockKeys)
+    expect((freshStock as Row).lastCheckedAt).toBeInstanceOf(Date)
   })
 
   it('the upgrade is idempotent — an already-migrated item is left alone', async () => {
