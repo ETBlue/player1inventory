@@ -57,6 +57,13 @@ export type ChangedLocation = { locationId: string; householdId?: string }
  * only cost is a sort that is a little out of date. Prisma's `updateMany`
  * also moves `Location.updatedAt` (an `@updatedAt` column).
  *
+ * EXCEPT with `{ marksDataUpdated: false }`. Use it only for a write the app
+ * makes on its own, not a change a person made: the empty carts of
+ * `bootstrapCarts` (made when a location becomes active) and of
+ * `createVendor`. Those still send `CART`, so other tabs show the new carts,
+ * but they must not move the location up in "Last updated" (bug 2026-12-30,
+ * docs/features/locations/2026-12-30-bug-last-updated-order.md).
+ *
  * `bus` is for tests that want their own bus. Resolvers use the default.
  */
 export async function publishChange(
@@ -64,6 +71,7 @@ export async function publishChange(
   kinds: readonly ChangeKind[],
   locations: Iterable<ChangedLocation>,
   bus: LiveEvents = liveEvents,
+  options: { marksDataUpdated?: boolean } = {},
 ): Promise<void> {
   // The locations whose `dataUpdatedAt` moves. Filled before anything can
   // fail, so a failed household lookup still sets it.
@@ -80,7 +88,9 @@ export async function publishChange(
       }
     }
     if (byLocation.size === 0) return
-    if (distinctKinds.some((kind) => DATA_KINDS.has(kind))) dataChanged = [...byLocation.keys()]
+    if (options.marksDataUpdated !== false && distinctKinds.some((kind) => DATA_KINDS.has(kind))) {
+      dataChanged = [...byLocation.keys()]
+    }
 
     const unknown = [...byLocation].filter(([, h]) => h === undefined).map(([id]) => id)
     if (unknown.length > 0) {
