@@ -744,17 +744,17 @@ Known gap: the cook's expiry order uses only a stored `dueDate`. The owner is as
 
 Design 2.2 (local `lastCheckedAt`), 4.7, N9, N10, N14, N15.
 
-- [ ] **W3.1 Local `lastCheckedAt`.** Local stock writes set `lastCheckedAt` with the cloud
+- [x] **W3.1 Local `lastCheckedAt`.** Local stock writes set `lastCheckedAt` with the cloud
   rule M1 (a count sets it, a conversion does not). A web guard test like the server's
   `lastCheckedWriters.guard.test.ts` lists every local `itemStocks` write. Test in
   `db/operations.test.ts`. Mutation: a conversion sets it → red.
-- [ ] **W3.2 Mark as checked.** In the Pantry of a location whose "Not checked" switch is on
+- [x] **W3.2 Mark as checked.** In the Pantry of a location whose "Not checked" switch is on
   (selected items, or all; design N10 names a bag, but a top location can have the switch too):
   `participant` or higher. Cloud: a new document for `markStockChecked`; local: a Dexie
   write. Test per mode. Mutation: a `viewer` sees the action → red.
-- [ ] **W3.3 The switches.** The location page: three switches and the "Not checked" days
+- [x] **W3.3 The switches.** The location page: three switches and the "Not checked" days
   (default 180, 1 to 365) for an organizer, read only for others.
-- [ ] **W3.4 The `!` mark.** New component `components/location/LocationWarningMark`: a
+- [x] **W3.4 The `!` mark.** New component `components/location/LocationWarningMark`: a
   plain `!` in the warning colour token (never `TriangleAlert`, never a custom colour),
   with an accessible name and a tooltip that give the counts ("Needs attention: 2
   expiring, 1 not checked"); a tap does nothing new (N15). Shown in the switchers,
@@ -767,7 +767,7 @@ Design 2.2 (local `lastCheckedAt`), 4.7, N9, N10, N14, N15.
   Mutations: add bag counts with "{name} only" → red; add them with the warnings switch
   off → red; drop `aria-label` → red; leave `LocationWarnings` out of `QUERIES_BY_KIND` →
   the live updates test is red.
-- [ ] **W3.5 Design guide and docs.** *Patterns › Entity Switcher*: **record the one
+- [x] **W3.5 Design guide and docs.** *Patterns › Entity Switcher*: **record the one
   exception** to "names only, no counts and no icons": the location `!` mark (N14), with
   why. Code reference entries.
 - E2E: `e2e/tests/sub-locations.spec.ts` (local: turn a switch on, the `!` shows with its
@@ -776,6 +776,28 @@ Design 2.2 (local `lastCheckedAt`), 4.7, N9, N10, N14, N15.
   `item-stock-input.spec.ts`, `a11y.spec.ts` (local).
 - Before and after screenshots at 390 px: the switcher with a `!`, the switches.
 - Gate: focused (`pnpm gate`).
+
+### As built (PR W3)
+
+Branch `feature/sub-locations-w3-warnings`. Web only: no server change, no Dexie version, no
+`CLIENT_API_LEVEL` change. Two new web documents, `LocationWarnings` and `MarkStockChecked`.
+
+| Plan said | As built |
+|---|---|
+| W3.2 "selected items, or all" | **Mark as checked** is a button in the Select mode bar, before Edit. "All" is the select-all checkbox, then the button. It shows only for a person who may change stock at the active location, and only when a place on screen has "Not checked" on |
+| W3.2 (not said) the total view | on the total view the picked items are marked at EVERY place on screen (the parent and its sub-locations), one `markStockChecked` per place |
+| W3.4 "`ItemCard` moves to `isExpiringSoon`" | nothing to do: `ItemCard` already used `isExpiringSoon` from `@p1i/types` |
+| W3.4 "drop `aria-label` → red" | it was NOT red at first: the `title` alone gives the mark an accessible name in jsdom. The story test now checks the `aria-label` attribute too |
+| W3.4 "local computes the same from Dexie" | local reads with a Dexie `liveQuery`, so every local write shows at once. Local mode has no interchangeable groups, so a group never counts there |
+| W3.4 "the location page title" | also the rows of the title switcher (`EntitySwitcher` got an `after` slot for location rows) |
+| W3.1 (not said) | a new item counts as a stock check; Add from template does not (it passes `counted: false`) |
+
+Known gaps:
+
+- The compact switcher trigger (the icon only) shows the `!`, but its own name does not say
+  the counts; the mark inside it has them.
+- In cloud `markStockChecked` also moves the row's `updatedAt` (Prisma `@updatedAt`); the local
+  write keeps `updatedAt`.
 
 ## PR W4 — the T4 third choice, web (release R3)
 
