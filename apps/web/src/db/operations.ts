@@ -217,15 +217,28 @@ export async function getItemStocksByLocation(
 }
 
 // Insert or update the ItemStock for (itemId, locationId), merging stock fields.
+//
+// `checkedAt` sets `lastCheckedAt` (sub-locations plan PR W3, task W3.1; the
+// cloud rule M1: a count sets it, a conversion or a target does not). This
+// function does not decide: each caller passes it, or not.
+// `db/lastCheckedWriters.guard.test.ts` lists every caller and every other
+// stock write with its rule.
 export async function upsertItemStock(
   itemId: string,
   locationId: string,
   fields: Partial<StockFields>,
+  options: { checkedAt?: Date } = {},
 ): Promise<ItemStock> {
   const now = new Date()
+  const checked = options.checkedAt ? { lastCheckedAt: options.checkedAt } : {}
   const existing = await getItemStock(itemId, locationId)
   if (existing) {
-    const updated: ItemStock = { ...existing, ...fields, updatedAt: now }
+    const updated: ItemStock = {
+      ...existing,
+      ...fields,
+      ...checked,
+      updatedAt: now,
+    }
     await db.itemStocks.put(updated)
     return updated
   }
@@ -237,6 +250,7 @@ export async function upsertItemStock(
     // a target-0 row would read as inactive through `isStockActive`'s
     // fallback. A caller that says `false` keeps it.
     isActive: fields.isActive ?? true,
+    ...checked,
     id: crypto.randomUUID(),
     itemId,
     locationId,
@@ -245,6 +259,29 @@ export async function upsertItemStock(
   }
   await db.itemStocks.add(stock)
   return stock
+}
+
+// Mark as checked (sub-locations plan PR W3, task W3.2; design N10): "the
+// stock of these items at this location was checked now", with no number
+// changed. The local twin of the server's `markStockChecked`: an item with
+// no stock row at the location is skipped, not created. `updatedAt` stays
+// because no number changed. Returns the rows it marked.
+export async function markStockCheckedLocal(
+  locationId: string,
+  itemIds: readonly string[],
+): Promise<ItemStock[]> {
+  const ids = [...new Set(itemIds)]
+  if (ids.length === 0) return []
+  const now = new Date()
+  return db.transaction('rw', db.itemStocks, async () => {
+    const rows = await db.itemStocks
+      .where('[itemId+locationId]')
+      .anyOf(ids.map((id) => [id, locationId]))
+      .toArray()
+    const marked = rows.map((row) => ({ ...row, lastCheckedAt: now }))
+    await db.itemStocks.bulkPut(marked)
+    return marked
+  })
 }
 
 // Copy-on-add: stock an existing item in a location, inheriting the per-location
@@ -556,6 +593,14 @@ type CreateItemInput = Omit<
 
 export interface CreateItemOptions {
   /**
+   * `false`: the new stock row opens with no `lastCheckedAt` (nobody counted
+   * it). Default `true`: the item form's create is a count, as cloud's
+   * create sends its amounts to `upsertItemStock` (rule M2). "Add from
+   * template" passes `false`: cloud writes its rows with
+   * `bulkCreateItemStocks`, which keeps the payload's `null`.
+   */
+  counted?: boolean
+  /**
    * Create the item in the global catalog only, skipping the per-location
    * `ItemStock` write. Opt-in: omitted or `false` keeps the historic
    * behaviour of stocking the new item in `locationId`.
@@ -660,6 +705,7 @@ export async function createItem(
     item.id,
     locationId,
     pickStockFields(input as Record<string, unknown>),
+    options.counted === false ? {} : { checkedAt: now },
   )
   return joinItemStock(item, stock, locationId)
 }
@@ -777,6 +823,14 @@ export async function updateItem(
   )
 }
 
+// Does a stock write carry an amount? Then it is a count (rule M2): the
+// server's `upsertItemStock` sets `lastCheckedAt` on the same test.
+function carriesAmount(fields: Partial<StockFields>): boolean {
+  return (
+    fields.packedQuantity !== undefined || fields.unpackedQuantity !== undefined
+  )
+}
+
 // The field-routing half of `updateItem`, factored out so the transactional
 // batch below splits fields identically instead of re-deriving the rule. Awaits
 // only Dexie promises, so it is safe to call from inside a transaction.
@@ -813,8 +867,14 @@ async function writeItemUpdate(
     await db.items.update(id, { ...itemUpdate, updatedAt: now })
   }
   if (Object.keys(stockUpdate).length > 0) {
-    // upsert so a not-yet-stocked item still records the change for this location
-    await upsertItemStock(id, locationId, stockUpdate)
+    // upsert so a not-yet-stocked item still records the change for this location.
+    // A save with an amount is a count (M2), as cloud's `upsertItemStock`.
+    await upsertItemStock(
+      id,
+      locationId,
+      stockUpdate,
+      carriesAmount(stockUpdate) ? { checkedAt: now } : {},
+    )
   }
 }
 
@@ -1435,7 +1495,13 @@ export async function bulkUpdateItemsBatch(
           const before = amountWrite
             ? await getItemStock(id, locationId)
             : undefined
-          await upsertItemStock(id, locationId, stockValues)
+          // An amount write is a count; Target, Refill or Active here is not
+          await upsertItemStock(
+            id,
+            locationId,
+            stockValues,
+            amountWrite ? { checkedAt: now } : {},
+          )
           if (!amountWrite) continue
           const after = await getItemStock(id, locationId)
           if (!after) continue
@@ -1818,7 +1884,7 @@ export async function getLastPurchaseDate(
 // (`movedStockDate`). No roles: local mode has none. One `rw` transaction, so
 // a refusal or a failed write leaves both rows and the logs as they were.
 //
-// Not here: `lastCheckedAt`. Local mode never reads or writes it.
+// Both rows get `lastCheckedAt` (design 2.5, MQ7), as on the server.
 export type MoveStockInput = {
   itemId: string
   fromLocationId: string
@@ -1955,6 +2021,8 @@ export async function moveStock(
         ...source,
         packedQuantity: source.packedQuantity - input.packedQuantity,
         unpackedQuantity: source.unpackedQuantity - input.unpackedQuantity,
+        // Checked at both places (move stock design 2.5, MQ7)
+        lastCheckedAt: now,
         updatedAt: now,
       }
       const packedAfter = (target?.packedQuantity ?? 0) + input.packedQuantity
@@ -1966,6 +2034,7 @@ export async function moveStock(
             packedQuantity: packedAfter,
             unpackedQuantity: unpackedAfter,
             ...(input.makeActive ? { isActive: true } : {}),
+            lastCheckedAt: now,
             updatedAt: now,
           }
         : {
@@ -1978,6 +2047,7 @@ export async function moveStock(
             targetQuantity: input.newTargetQuantity ?? 0,
             refillThreshold: input.newRefillThreshold ?? 0,
             isActive: true,
+            lastCheckedAt: now,
             createdAt: now,
             updatedAt: now,
           }
@@ -2340,9 +2410,13 @@ export async function checkout(
           ? { amountPerPackage: item.amountPerPackage }
           : {}),
       }) + cartItem.quantity
-    await upsertItemStock(cartItem.itemId, locationId, {
-      packedQuantity: base.packedQuantity + cartItem.quantity,
-    })
+    // A purchase is a count (owner answer 18), as cloud's `checkout`
+    await upsertItemStock(
+      cartItem.itemId,
+      locationId,
+      { packedQuantity: base.packedQuantity + cartItem.quantity },
+      { checkedAt: new Date() },
+    )
     await addInventoryLog({
       itemId: cartItem.itemId,
       locationId,
@@ -2738,6 +2812,8 @@ export async function consumeRecipesBatch(
             ...existing,
             packedQuantity: item.packedQuantity,
             unpackedQuantity: item.unpackedQuantity,
+            // A cook is a count, as cloud's `consumeRecipes`
+            lastCheckedAt: new Date(),
             updatedAt: now,
           })
         } else {
@@ -2750,6 +2826,7 @@ export async function consumeRecipesBatch(
             locationId,
             packedQuantity: item.packedQuantity,
             unpackedQuantity: item.unpackedQuantity,
+            lastCheckedAt: new Date(),
             createdAt: now,
             updatedAt: now,
           })

@@ -949,7 +949,9 @@ export async function runTemplatePlanLocal(
         unpackedQuantity: 0,
       },
       stock?.locationId ?? DEFAULT_LOCATION_ID,
-      { catalogOnly: stock === undefined },
+      // Not a count: nobody looked at the shelf (cloud writes these rows
+      // with `bulkCreateItemStocks`, whose payload has no check time)
+      { catalogOnly: stock === undefined, counted: false },
     )
     ids.set(item.id, made.id)
     itemIds.set(item.key, made.id)

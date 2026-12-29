@@ -540,8 +540,15 @@ item is dropped, not refused. `createRecipe` and `updateRecipe` became `rw` tran
 **Move stock (local, since 2026-12-29).** `moveStock` runs the server's checks
 (`checkMoveInput`, the base `updatedAt` of both rows, `NOT_ENOUGH_STOCK`) and its writes in
 ONE `rw` transaction over `items`, `itemStocks`, `inventoryLogs` and `locations`; a refusal is
-`MoveStockError` (`lib/moveStock.ts`). It writes two `move` logs. Local mode keeps no
-`lastCheckedAt`. `getLastPurchaseDate` reads `newestPurchaseDate` (`@p1i/types`), so a move's
+`MoveStockError` (`lib/moveStock.ts`). It writes two `move` logs and sets `lastCheckedAt` on
+both rows. `getLastPurchaseDate` reads `newestPurchaseDate` (`@p1i/types`), so a move's
 `purchasedAt` counts as in cloud. Tests: `operations.moveStock.test.ts`.
+
+**`lastCheckedAt` (local, since sub-locations plan PR W3).** Local stock writes set it with the
+cloud rule M1: a count sets it (an amount save, the bulk amount write, checkout, a cook, a move,
+`markStockCheckedLocal`), a conversion, a target or a copy-on-add does not. `upsertItemStock`
+does not decide: the caller passes `{ checkedAt }`. Every writer and its rule is listed in
+`lastCheckedWriters.guard.test.ts`; a new stock write fails it until it is listed. Not
+indexed, so no Dexie version. Tests: `operations.test.ts`, *lastCheckedAt, local*.
 
 > Details of the location-scoped behaviour live with their features: `src/routes/settings/household/locations/CLAUDE.md` (locations, delete cascade, orphans), `src/routes/items/CLAUDE.md` (the Stock pager and what removal destroys), `src/routes/CLAUDE.md` (active-location scoping).
