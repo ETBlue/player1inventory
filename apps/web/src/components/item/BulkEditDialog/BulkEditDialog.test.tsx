@@ -11,12 +11,12 @@ import {
   editableAccess,
   gramsItem,
   HOME,
+  linkCatalog,
   memberAccess,
   OFFICE,
   stockRow,
 } from '@/test/bulkEditAccess'
 import { callArgs } from '@/test/narrow'
-import { TagColor } from '@/types'
 import { BulkEditDialog } from '.'
 
 function renderDialog({
@@ -1333,47 +1333,26 @@ describe('BulkEditDialog — the form lock', () => {
 })
 
 describe('BulkEditDialog — tags and vendors (issue #715)', () => {
-  const at = new Date(0)
-  const tagType = (id: string, name: string) => ({
-    id,
-    name,
-    names: { en: name },
-    color: TagColor.blue,
-  })
-  const tag = (id: string, typeId: string, parentId?: string) => ({
-    id,
-    name: id,
-    names: { en: id },
-    typeId,
-    ...(parentId ? { parentId } : {}),
-  })
-  const vendor = (id: string, name: string) => ({
-    id,
-    name,
-    names: { en: name },
-    createdAt: at,
-  })
-  // Two tag types, a child tag, and two vendors
+  // Two tag types (category, storage), a child tag, and three vendors
   const linkAccess = (extra: Partial<BulkEditAccess> = {}) =>
-    editableAccess({
-      tagTypes: [tagType('kind', 'kind'), tagType('place', 'place')],
-      tags: [
-        tag('dairy', 'kind'),
-        tag('cheese', 'kind', 'dairy'),
-        tag('snack', 'kind'),
-        tag('fridge', 'place'),
-      ],
-      vendors: [vendor('costco', 'Costco'), vendor('iherb', 'iHerb')],
-      ...extra,
-    })
-  // Milk has dairy, fridge and Costco; Peas has fridge only
+    editableAccess({ ...linkCatalog(), ...extra })
+  // Milk has dairy, fridge and Costco; Yogurt has fridge only
   const items = [
     bulkItem('milk', { tagIds: ['dairy', 'fridge'], vendorIds: ['costco'] }),
-    bulkItem('peas', { tagIds: ['fridge'] }),
+    bulkItem('yogurt', { tagIds: ['fridge'] }),
   ]
-  const box = (name: string) => screen.getByRole('checkbox', { name })
+  const child = () =>
+    screen.getByRole('dialog', { name: /^Edit (tags|vendors)$/ })
+  const box = (name: string) => within(child()).getByRole('checkbox', { name })
+  const openChild = async (
+    user: ReturnType<typeof userEvent.setup>,
+    button: 'Edit tags' | 'Edit vendors',
+  ) => {
+    await user.click(screen.getByRole('button', { name: button }))
+    return screen.findByRole('dialog', { name: button })
+  }
 
-  it('user sees each tag ticked, empty or a dash, grouped by tag type', () => {
+  it('user sees one compact row per section, with "No changes" and an Edit button', () => {
     renderDialog({ items, access: linkAccess() })
 
     expect(
@@ -1381,59 +1360,128 @@ describe('BulkEditDialog — tags and vendors (issue #715)', () => {
         name: 'Tags (applies to every location)',
       }),
     ).toBeInTheDocument()
-    const kind = screen.getByRole('group', { name: 'kind' })
     expect(
-      within(kind).getByRole('checkbox', { name: 'dairy' }),
+      screen.getByRole('button', { name: 'Edit tags' }),
+    ).toHaveAccessibleDescription('No changes')
+    expect(
+      screen.getByRole('button', { name: 'Edit vendors' }),
+    ).toHaveAccessibleDescription('No changes')
+    // The tick list is not in the bulk edit dialog itself
+    expect(screen.queryByRole('checkbox', { name: 'dairy' })).toBeNull()
+  })
+
+  it('user sees each tag ticked, empty or a dash in the child dialog, grouped by tag type', async () => {
+    const user = userEvent.setup()
+    renderDialog({ items, access: linkAccess() })
+    const dialog = await openChild(user, 'Edit tags')
+
+    const category = within(dialog).getByRole('group', { name: 'category' })
+    expect(
+      within(category).getByRole('checkbox', { name: 'dairy' }),
     ).toHaveAttribute('aria-checked', 'mixed')
     expect(
-      within(kind).getByRole('checkbox', { name: 'snack' }),
+      within(category).getByRole('checkbox', { name: 'vegetables' }),
     ).not.toBeChecked()
-    const place = screen.getByRole('group', { name: 'place' })
+    const storage = within(dialog).getByRole('group', { name: 'storage' })
     expect(
-      within(place).getByRole('checkbox', { name: 'fridge' }),
+      within(storage).getByRole('checkbox', { name: 'fridge' }),
     ).toBeChecked()
-    expect(box('Costco')).toHaveAttribute('aria-checked', 'mixed')
-    expect(box('iHerb')).not.toBeChecked()
   })
 
   it('user taps a dash row: ticked, then empty, then back to the dash', async () => {
     const user = userEvent.setup()
     renderDialog({ items, access: linkAccess() })
+    await openChild(user, 'Edit tags')
 
     await user.click(box('dairy'))
     expect(box('dairy')).toBeChecked()
     await user.click(box('dairy'))
-    expect(box('dairy')).not.toBeChecked()
-    expect(box('dairy')).not.toHaveAttribute('aria-checked', 'mixed')
+    expect(box('dairy')).toHaveAttribute('aria-checked', 'false')
     await user.click(box('dairy'))
     expect(box('dairy')).toHaveAttribute('aria-checked', 'mixed')
-    // Back at the dash, nothing is changed: Update is off
+    // Done with nothing changed: still "No changes", Update off
+    await user.click(within(child()).getByRole('button', { name: 'Done' }))
+    expect(
+      screen.getByRole('button', { name: 'Edit tags' }),
+    ).toHaveAccessibleDescription('No changes')
     expect(updateButton()).toBeDisabled()
+  })
+
+  it('user who presses Done keeps the picks: the summary shows them and the focus is back on Edit tags', async () => {
+    const user = userEvent.setup()
+    renderDialog({ items, access: linkAccess() })
+    await openChild(user, 'Edit tags')
+    await user.click(box('vegetables'))
+    await user.click(box('fridge'))
+    await user.click(within(child()).getByRole('button', { name: 'Done' }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Edit tags' })).toBeNull(),
+    )
+    const edit = screen.getByRole('button', { name: 'Edit tags' })
+    expect(edit).toHaveAccessibleDescription('Add: vegetables Remove: fridge')
+    await waitFor(() => expect(edit).toHaveFocus())
+    expect(updateButton()).toBeEnabled()
+    // Open again: the child starts from the kept picks
+    await openChild(user, 'Edit tags')
+    expect(box('vegetables')).toBeChecked()
+  })
+
+  it('user who presses Cancel drops the picks made in the child dialog, and the focus is back on Edit vendors', async () => {
+    const user = userEvent.setup()
+    renderDialog({ items, access: linkAccess() })
+    await openChild(user, 'Edit vendors')
+    await user.click(box('iHerb'))
+    await user.click(within(child()).getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Edit vendors' })).toBeNull(),
+    )
+    const edit = screen.getByRole('button', { name: 'Edit vendors' })
+    expect(edit).toHaveAccessibleDescription('No changes')
+    await waitFor(() => expect(edit).toHaveFocus())
+    expect(updateButton()).toBeDisabled()
+  })
+
+  it('user who presses Escape in the child dialog closes only the child', async () => {
+    const user = userEvent.setup()
+    renderDialog({ items, access: linkAccess() })
+    await openChild(user, 'Edit tags')
+    await user.click(box('vegetables'))
+    await user.keyboard('{Escape}')
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Edit tags' })).toBeNull(),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Edit 2 items' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Edit tags' }),
+    ).toHaveAccessibleDescription('No changes')
   })
 
   it('user who gives a tag and takes a vendor away sends only those, and sees them in the confirm', async () => {
     const user = userEvent.setup()
     const { onSave } = renderDialog({ items, access: linkAccess() })
 
-    // When snack is ticked, fridge is emptied and Costco is emptied
-    await user.click(box('snack'))
+    await openChild(user, 'Edit tags')
+    await user.click(box('vegetables'))
     await user.click(box('fridge'))
+    await user.click(within(child()).getByRole('button', { name: 'Done' }))
+    await openChild(user, 'Edit vendors')
     // Costco is a dash (only Milk has it): a tap ticks, a second empties
     await user.click(box('Costco'))
     await user.click(box('Costco'))
-    expect(box('Costco')).toHaveAttribute('aria-checked', 'false')
+    await user.click(within(child()).getByRole('button', { name: 'Done' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Edit vendors' })).toBeNull(),
+    )
     await user.click(updateButton())
 
-    // Then the confirm lists them under "Changes for every location"
     const confirm = await screen.findByRole('alertdialog')
-    expect(
-      within(confirm).getByRole('heading', {
-        name: 'Changes for every location',
-      }),
-    ).toBeInTheDocument()
     const addTags = within(confirm).getByText('Add tags').closest('li')
-    expect(addTags).not.toBeNull()
-    expect(within(addTags as HTMLElement).getByText('snack')).toHaveClass(
+    expect(within(addTags as HTMLElement).getByText('vegetables')).toHaveClass(
       'capitalize',
     )
     const removeTags = within(confirm).getByText('Remove tags').closest('li')
@@ -1448,12 +1496,11 @@ describe('BulkEditDialog — tags and vendors (issue #715)', () => {
     ).toHaveClass('normal-case')
     expect(within(confirm).queryByText('Add vendors')).toBeNull()
 
-    // And the save gets only the link lists: no stock, no settings
     await user.click(within(confirm).getByRole('button', { name: 'Apply' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
     expect(callArgs(vi.mocked(onSave).mock, 0)[0]).toStrictEqual({
-      itemIds: ['milk', 'peas'],
-      addTagIds: ['snack'],
+      itemIds: ['milk', 'yogurt'],
+      addTagIds: ['vegetables'],
       removeTagIds: ['fridge'],
       removeVendorIds: ['costco'],
     })
@@ -1471,16 +1518,21 @@ describe('BulkEditDialog — tags and vendors (issue #715)', () => {
         onSave={onSave}
       />,
     )
-    await user.click(box('snack'))
+    await openChild(user, 'Edit tags')
+    await user.click(box('vegetables'))
+    await user.click(within(child()).getByRole('button', { name: 'Done' }))
+    await openChild(user, 'Edit vendors')
     await user.click(box('iHerb'))
-    // When snack is deleted in another tab
+    await user.click(within(child()).getByRole('button', { name: 'Done' }))
+    // When vegetables is deleted in another tab
+    const catalog = linkCatalog()
     rerender(
       <BulkEditDialog
         items={items}
         isOpen
         onClose={() => {}}
         access={linkAccess({
-          tags: [tag('dairy', 'kind'), tag('fridge', 'place')],
+          tags: (catalog.tags ?? []).filter((t) => t.id !== 'vegetables'),
         })}
         onSave={onSave}
       />,
@@ -1488,12 +1540,12 @@ describe('BulkEditDialog — tags and vendors (issue #715)', () => {
     await pressUpdateAndApply(user)
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
     expect(callArgs(vi.mocked(onSave).mock, 0)[0]).toStrictEqual({
-      itemIds: ['milk', 'peas'],
+      itemIds: ['milk', 'yogurt'],
       addVendorIds: ['iherb'],
     })
   })
 
-  it('a household member sees no tag or vendor list', () => {
+  it('a household member sees no tag or vendor section', () => {
     renderDialog({
       items,
       access: linkAccess({ canEditCatalog: false, showMemberNote: true }),
@@ -1505,6 +1557,6 @@ describe('BulkEditDialog — tags and vendors (issue #715)', () => {
         name: 'Tags (applies to every location)',
       }),
     ).not.toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: 'Costco' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit vendors' })).toBeNull()
   })
 })

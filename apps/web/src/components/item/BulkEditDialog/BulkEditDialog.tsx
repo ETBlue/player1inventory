@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActiveHereSwitch } from '@/components/item/ActiveHereSwitch'
 import {
-  BulkLinkChecklist,
-  type BulkLinkRow,
-} from '@/components/item/BulkLinkChecklist'
+  BulkLinkDialog,
+  type BulkLinkDialogGroup,
+} from '@/components/item/BulkLinkDialog'
 import { ExpirationFields } from '@/components/item/ExpirationFields'
 import {
   ItemSettingsChangeLines,
@@ -55,7 +55,6 @@ import {
   bulkLinkState,
   type ConsumableOffPlan,
   mergeRecipeUpdates,
-  nextLinkChoice,
   numbersEnabled,
   numberUnitLabel,
   packedMustBeWhole,
@@ -181,6 +180,8 @@ const CATALOG_FIELDS: (keyof BulkChanges)[] = [
 
 // The confirm lists at most this many names, then "and {n} more" (B15).
 const NAMES_SHOWN = 10
+// A tag or vendor summary names at most this many per line
+const NAMES_IN_SUMMARY = 3
 
 // One stock field ("Amount") when no item is consumable, like quick edit;
 // else "Packed" (BP18). A non-consumable item counts whole pieces.
@@ -214,6 +215,17 @@ export function BulkEditDialog({
   const language = useAppLanguage()
   const ids = useId()
   const updateButtonRef = useRef<HTMLButtonElement>(null)
+  // The child dialog of tags or vendors (owner review round 1 of PR #755)
+  // The kind stays after the dialog closes, so the focus goes back to the
+  // button of the same kind
+  const [linkKind, setLinkKind] = useState<'tags' | 'vendors'>('tags')
+  const [linkOpen, setLinkOpen] = useState(false)
+  function openLinkDialog(kind: 'tags' | 'vendors') {
+    setLinkKind(kind)
+    setLinkOpen(true)
+  }
+  const tagsButtonRef = useRef<HTMLButtonElement>(null)
+  const vendorsButtonRef = useRef<HTMLButtonElement>(null)
 
   const [draft, setDraft] = useState<Draft>({})
   const [linkChoices, setLinkChoices] = useState<LinkChoices>(NO_LINK_CHOICES)
@@ -250,6 +262,7 @@ export function BulkEditDialog({
     if (isOpen) {
       setDraft({})
       setLinkChoices(NO_LINK_CHOICES)
+      setLinkOpen(false)
       setPending(null)
       setKeptEdits({})
       setSaveError(null)
@@ -556,53 +569,83 @@ export function BulkEditDialog({
     })
   }
 
-  // A tap on a tag or vendor row (issue #715): the order is
-  // `nextLinkChoice`'s. Back at its start, the row is "not touched" again.
-  function toggleLink(kind: 'tags' | 'vendors', id: string) {
-    const key = kind === 'tags' ? 'tagIds' : 'vendorIds'
-    const start = bulkLinkState(items, key, id)
-    setLinkChoices((current) => {
-      const choices = { ...current[kind] }
-      const next = nextLinkChoice(start, choices[id])
-      if (next === undefined) delete choices[id]
-      else choices[id] = next
-      return { ...current, [kind]: choices }
-    })
-  }
-  function linkRow(
-    kind: 'tags' | 'vendors',
-    row: { id: string; depth?: number },
-    label: string,
-  ): BulkLinkRow {
-    const choice = linkChoices[kind][row.id]
-    const start = bulkLinkState(
-      items,
-      kind === 'tags' ? 'tagIds' : 'vendorIds',
-      row.id,
-    )
-    return {
-      id: row.id,
-      label,
-      depth: row.depth ?? 0,
-      checked:
-        choice === 'add'
-          ? true
-          : choice === 'remove'
-            ? false
-            : start === 'some'
-              ? 'indeterminate'
-              : start === 'all',
-    }
-  }
   // Tags by tag type, each type's tags in tree order, like the item Tags
-  // tab. A type with no tag shows nothing.
-  const tagGroups = sortRowsByName(access.tagTypes ?? [], language)
+  // tab. A type with no tag shows nothing. Each row carries its start across
+  // the picked items; the child dialog (`BulkLinkDialog`) applies the taps.
+  const tagGroups: BulkLinkDialogGroup[] = sortRowsByName(
+    access.tagTypes ?? [],
+    language,
+  )
     .map((tagType) => ({
-      tagType,
-      rows: buildDepthFirstTagList(access.tags ?? [], language, tagType.id),
+      id: tagType.id,
+      heading: displayName(tagType),
+      rows: buildDepthFirstTagList(access.tags ?? [], language, tagType.id).map(
+        (tag) => ({
+          id: tag.id,
+          label: displayName(tag),
+          depth: tag.depth,
+          start: bulkLinkState(items, 'tagIds', tag.id),
+        }),
+      ),
     }))
     .filter((group) => group.rows.length > 0)
-  const vendorRows = sortRowsByName(access.vendors ?? [], language)
+  const vendorGroups: BulkLinkDialogGroup[] = (access.vendors ?? []).length
+    ? [
+        {
+          id: 'vendors',
+          rows: sortRowsByName(access.vendors ?? [], language).map(
+            (vendor) => ({
+              id: vendor.id,
+              label: displayName(vendor),
+              start: bulkLinkState(items, 'vendorIds', vendor.id),
+            }),
+          ),
+        },
+      ]
+    : []
+
+  // The summary of a tag or vendor section: "No changes", or the names to
+  // add and to remove (at most `NAMES_IN_SUMMARY` each, then "and {n} more").
+  // Names stay out of the translated text (i18n CLAUDE.md).
+  function linkSummary(
+    kind: 'tags' | 'vendors',
+    groups: readonly BulkLinkDialogGroup[],
+    id: string,
+  ) {
+    const labels = new Map(
+      groups.flatMap((group) => group.rows.map((row) => [row.id, row.label])),
+    )
+    const { add, remove } = bulkLinkChanges(linkChoices[kind], [
+      ...labels.keys(),
+    ])
+    const line = (labelKey: string, ids: string[]) => {
+      if (ids.length === 0) return null
+      const names = ids
+        .slice(0, NAMES_IN_SUMMARY)
+        .map((rowId) => labels.get(rowId))
+      const more = ids.length - names.length
+      return (
+        <span className="block">
+          {t(labelKey)}{' '}
+          <span className={kind === 'tags' ? 'capitalize' : 'normal-case'}>
+            {names.join(', ')}
+          </span>
+          {more > 0 && <> {t('pantry.bulkEdit.andMore', { count: more })}</>}
+        </span>
+      )
+    }
+    return (
+      <p id={id} className="flex-1 text-sm text-foreground-muted">
+        {add.length + remove.length === 0
+          ? t('pantry.bulkEdit.noLinkChanges')
+          : null}
+        {line('pantry.bulkEdit.summaryAdd', add)}
+        {/* A space, so a screen reader does not join the two lines */}
+        {add.length > 0 && remove.length > 0 && ' '}
+        {line('pantry.bulkEdit.summaryRemove', remove)}
+      </p>
+    )
+  }
 
   const resetButton = (field: keyof Draft, labelKey: string) =>
     field in draft ? (
@@ -984,49 +1027,57 @@ export function BulkEditDialog({
               </section>
             )}
 
-            {/* Tags and vendors (issue #715): one tick list each. Catalog
-                data, so only for an owner or a manager, like the two
-                sections above. */}
+            {/* Tags and vendors (issue #715): one compact row each, the
+                summary and a button that opens the tick list in its own
+                dialog (owner review round 1 of PR #755). Catalog data, so
+                only for an owner or a manager, like the two sections above. */}
             {catalog && tagGroups.length > 0 && (
-              <section className="space-y-3">
+              <section className="space-y-2">
                 <SectionHeading>
                   {t('common.headingEveryLocation', {
                     heading: t('pantry.bulkEdit.tagsField'),
                   })}
                 </SectionHeading>
-                <p className="text-xs text-foreground-muted">
-                  {t('pantry.bulkEdit.linksHint')}
-                </p>
-                {tagGroups.map(({ tagType, rows }) => (
-                  <BulkLinkChecklist
-                    key={tagType.id}
-                    heading={displayName(tagType)}
-                    rows={rows.map((tag) =>
-                      linkRow('tags', tag, displayName(tag)),
-                    )}
-                    onToggle={(id) => toggleLink('tags', id)}
-                  />
-                ))}
+                <div className="flex items-start gap-2">
+                  {linkSummary('tags', tagGroups, `${ids}-tags-summary`)}
+                  <Button
+                    ref={tagsButtonRef}
+                    type="button"
+                    variant="neutral-outline"
+                    size="sm"
+                    aria-describedby={`${ids}-tags-summary`}
+                    onClick={() => openLinkDialog('tags')}
+                  >
+                    {t('pantry.bulkEdit.editTags')}
+                  </Button>
+                </div>
               </section>
             )}
 
-            {catalog && vendorRows.length > 0 && (
-              <section className="space-y-3">
+            {catalog && vendorGroups.length > 0 && (
+              <section className="space-y-2">
                 <SectionHeading>
                   {t('common.headingEveryLocation', {
                     heading: t('pantry.bulkEdit.vendorsField'),
                   })}
                 </SectionHeading>
-                <p className="text-xs text-foreground-muted">
-                  {t('pantry.bulkEdit.linksHint')}
-                </p>
-                <BulkLinkChecklist
-                  capitalize={false}
-                  rows={vendorRows.map((vendor) =>
-                    linkRow('vendors', vendor, displayName(vendor)),
+                <div className="flex items-start gap-2">
+                  {linkSummary(
+                    'vendors',
+                    vendorGroups,
+                    `${ids}-vendors-summary`,
                   )}
-                  onToggle={(id) => toggleLink('vendors', id)}
-                />
+                  <Button
+                    ref={vendorsButtonRef}
+                    type="button"
+                    variant="neutral-outline"
+                    size="sm"
+                    aria-describedby={`${ids}-vendors-summary`}
+                    onClick={() => openLinkDialog('vendors')}
+                  >
+                    {t('pantry.bulkEdit.editVendors')}
+                  </Button>
+                </div>
               </section>
             )}
 
@@ -1066,6 +1117,29 @@ export function BulkEditDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* The tag or vendor tick list, in its own dialog. A sibling of the
+        bulk edit dialog, not inside it: a key press in it must not reach
+        the bulk edit dialog's Enter rule. Esc closes only this one. */}
+      <BulkLinkDialog
+        open={isOpen && linkOpen}
+        title={t(
+          linkKind === 'vendors'
+            ? 'pantry.bulkEdit.editVendors'
+            : 'pantry.bulkEdit.editTags',
+        )}
+        groups={linkKind === 'vendors' ? vendorGroups : tagGroups}
+        choices={linkChoices[linkKind]}
+        capitalize={linkKind !== 'vendors'}
+        onDone={(choices) => {
+          setLinkChoices((current) => ({ ...current, [linkKind]: choices }))
+          setLinkOpen(false)
+        }}
+        onCancel={() => setLinkOpen(false)}
+        returnFocusTo={
+          linkKind === 'vendors' ? vendorsButtonRef : tagsButtonRef
+        }
+      />
 
       {/* The converted amounts step (B14), then the confirm (B15). One
         alert dialog; `pending.step` picks the content. */}

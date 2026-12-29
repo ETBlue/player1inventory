@@ -372,7 +372,12 @@
       "addTags": "Add tags",
       "removeTags": "Remove tags",
       "addVendors": "Add vendors",
-      "removeVendors": "Remove vendors"
+      "removeVendors": "Remove vendors",
+      "editTags": "Edit tags",
+      "editVendors": "Edit vendors",
+      "noLinkChanges": "No changes",
+      "summaryAdd": "Add:",
+      "summaryRemove": "Remove:"
     },
     "subLocations": {
       "menu": "Sub-locations",
