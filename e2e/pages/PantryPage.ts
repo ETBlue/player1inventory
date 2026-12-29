@@ -336,6 +336,16 @@ export class PantryPage {
     await box.click()
   }
 
+  getMarkCheckedButton(): Locator {
+    // t('pantry.markChecked.action') = "Mark as checked": only where the
+    // "Not checked" warning is on, off at 0 picks (sub-locations PR W3,
+    // SelectModeBar.tsx)
+    return this.getSelectBar().getByRole('button', {
+      name: 'Mark as checked',
+      exact: true,
+    })
+  }
+
   getBulkEditButton(): Locator {
     // t('pantry.bulkEdit.edit') = "Edit", off at 0 picks and above 200
     // (SelectModeBar.tsx:47)

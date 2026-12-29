@@ -697,3 +697,10 @@ of each file.
   socket is warmed up first with a household-level change (`createTagType`). A second
   test checks a bag's People read only.
 - The switcher search box is a `textbox` (`SearchInput`), not a `searchbox`.
+- **Warnings (PR W3).** Local: "Not checked" on Go bag gives House the `!` (trigger and row),
+  Car none; Mark as checked on House's total view clears it and writes `lastCheckedAt` on
+  Go bag's row only. Cloud: OWNER's API stock write in Go bag (Low stock on) makes CLEO's
+  open House tab show "Needs attention: 1 low" with no navigation (the `CATALOG` warm-up
+  first). Locators: `LocationsPage.warningSwitch(name)`, `LocationsPage.warningMark(scope,
+  name?)` (a `role="img"`), `PantryPage.getMarkCheckedButton()`. With a mark, a switcher
+  row's name is "House Needs attention: …", so match it with `/^House/`, not `exact`.
