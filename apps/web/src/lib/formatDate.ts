@@ -1,10 +1,18 @@
 import { LANGUAGE_LOCALE, type Language } from './language'
 
-export function formatDate(date: Date, language: Language): string {
+export function formatDate(
+  date: Date,
+  language: Language,
+  options: { utc?: boolean } = {},
+): string {
   return new Intl.DateTimeFormat(LANGUAGE_LOCALE[language], {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    // A stored `dueDate` is a calendar day at UTC midnight (the "Expires on"
+    // field writes `new Date('YYYY-MM-DD')`), so it is shown in UTC: west of
+    // UTC the local day would be the day before
+    ...(options.utc ? { timeZone: 'UTC' } : {}),
   }).format(date)
 }
 

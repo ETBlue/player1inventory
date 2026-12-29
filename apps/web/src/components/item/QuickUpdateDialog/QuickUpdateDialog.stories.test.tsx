@@ -22,6 +22,7 @@ const {
   ConfirmOpen,
   ConfirmWithRecipes,
   ConfirmViewOnlyLocation,
+  WithMoveButton,
 } = composeStories(stories)
 
 // Default story: mockItem — targetUnit:'package', packageUnit:'gallon',
@@ -539,5 +540,12 @@ describe('QuickUpdateDialog — places (total view)', () => {
     expect(
       within(dialog).queryByRole('button', { pressed: true }),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('QuickUpdateDialog — the Move button', () => {
+  it('WithMoveButton shows Move below the picked place, on while untouched', () => {
+    render(<WithMoveButton />)
+    expect(screen.getByRole('button', { name: 'Move…' })).toBeEnabled()
   })
 })

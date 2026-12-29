@@ -1,5 +1,5 @@
 import { Package, PackageOpen } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActiveHereSwitch } from '@/components/item/ActiveHereSwitch'
 import { ExpirationFields } from '@/components/item/ExpirationFields'
@@ -117,6 +117,13 @@ interface QuickUpdateDialogProps {
   // calls `onSelectPlace`, and the caller passes that place's row as `item`.
   places?: StockPlace[] | undefined
   onSelectPlace?: ((locationId: string) => void) | undefined
+  // The **Move…** button of the picked place (move stock plan M2.5), below
+  // its fields. The caller renders `MoveStockAction`; the dialog says when
+  // it is off: while the dialog has unsaved edits or a save runs, a move
+  // would not carry them.
+  moveAction?:
+    | ((state: { disabled: boolean; disabledHint?: string }) => ReactNode)
+    | undefined
 }
 
 // What the confirm shows and hands over (plan task Q.7). Taken when Update
@@ -150,6 +157,7 @@ export function QuickUpdateDialog({
   settingsAccess,
   places,
   onSelectPlace,
+  moveAction,
 }: QuickUpdateDialogProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
@@ -1233,6 +1241,16 @@ export function QuickUpdateDialog({
               onCheckedChange={setLocalActive}
               className="mt-4"
             />
+            {moveAction?.(
+              locked || !isUntouched
+                ? {
+                    disabled: true,
+                    ...(locked
+                      ? {}
+                      : { disabledHint: t('items.moveStock.saveFirst') }),
+                  }
+                : { disabled: false },
+            )}
 
             {/* Stock settings — the nine settings every location shares
               (plan decision 8; the Advanced six since decision Q6). The

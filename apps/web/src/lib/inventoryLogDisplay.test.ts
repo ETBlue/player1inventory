@@ -22,6 +22,8 @@ const NO_VENDOR = noVendorNamesOf(i18n)
 const NAMES: LogNameLookup = {
   vendorName: (id) => (id === 'v-costco' ? 'Costco Wholesale' : undefined),
   recipeName: (id) => (id === 'r-bread' ? 'Sourdough' : undefined),
+  // `loc-bag` was renamed; `loc-gone` was deleted
+  locationName: (id) => (id === 'loc-bag' ? 'Go bag (Dad)' : undefined),
 }
 
 // 500 g per bag, tracked in grams.
@@ -40,6 +42,7 @@ describe('the kind of a log row', () => {
     ['cooking.log.consumedVia', 'cooking'],
     ['cooking.log.consumedViaRecipe', 'cooking'],
     ['stockCount', 'stockCount'],
+    ['move', 'move'],
     ['log.purchased', null],
     [undefined, null],
   ])('logKey %s is %s', (logKey, kind) => {
@@ -415,5 +418,74 @@ describe('stockCountChange', () => {
         500,
       ),
     ).toBeNull()
+  })
+})
+
+describe('the label of a move row (move stock M2.3)', () => {
+  it('user sees where the stock went, with the location name of today', () => {
+    expect(
+      logLabelOf(
+        {
+          logKey: 'move',
+          logParams: { toLocationId: 'loc-bag', toLocationName: 'Go bag' },
+        },
+        en,
+        NAMES,
+        NO_VENDOR,
+        'en',
+      ),
+    ).toBe('Moved to Go bag (Dad)')
+  })
+
+  it('user sees where the stock came from, with the stored name of a deleted location', () => {
+    expect(
+      logLabelOf(
+        {
+          logKey: 'move',
+          logParams: { fromLocationId: 'loc-gone', fromLocationName: 'Car' },
+        },
+        en,
+        NAMES,
+        NO_VENDOR,
+        'en',
+      ),
+    ).toBe('Moved from Car')
+  })
+
+  it('user reads the move labels in TW Mandarin', () => {
+    expect(
+      logLabelOf(
+        {
+          logKey: 'move',
+          logParams: { toLocationId: 'loc-gone', toLocationName: 'Car' },
+        },
+        tw,
+        NAMES,
+        NO_VENDOR,
+        'tw',
+      ),
+    ).toBe('移到Car')
+    expect(
+      logLabelOf(
+        {
+          logKey: 'move',
+          logParams: { fromLocationId: 'loc-bag', fromLocationName: 'Go bag' },
+        },
+        tw,
+        NAMES,
+        NO_VENDOR,
+        'tw',
+      ),
+    ).toBe('從Go bag (Dad)移來')
+  })
+
+  it('a move amount is in packages, converted to the tracking unit', () => {
+    expect(
+      logAmountsOf(
+        { logKey: 'move', delta: -2, quantity: 3 },
+        FLOUR,
+        FLOUR_UNITS,
+      ),
+    ).toEqual({ delta: -1000, quantity: 1500, unit: 'g' })
   })
 })

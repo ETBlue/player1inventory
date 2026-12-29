@@ -289,7 +289,8 @@ Reference: [components-item.md](../../../../docs/global/code-reference/component
 | `NewItemDialog` (`useAddItemDialog`) | **Add Item**: pick an existing item, or create one. With a `context` it only creates |
 | `ItemForm` | the form of the item Info and Stock tabs |
 | `LocationPager` | the location pager of the Stock tab. A filled dot is the page you see, not the current location |
-| `QuantityStepper` | `[−] input [+]`. `min` turns `−` off, it never changes a value |
+| `QuantityStepper` | `[−] input [+]`. `min` turns `−` off, it never changes a value; `max` turns `+` off and clamps |
+| `MoveStockDialog`, `MoveStockAction` | the move stock dialog (presentational); the **Move…** button with its reads and write (`quickEditMoveAction` for quick edit) |
 | `StockSettingsFields` | Consumable, Package Unit, Amount per Consume |
 | `MeasurementFields` | Track in measurement, Measurement Unit, Amount per Package |
 | `ExpirationFields` | expiration mode, "Expires in", "Warning in" |

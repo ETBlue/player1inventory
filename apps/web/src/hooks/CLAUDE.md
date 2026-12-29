@@ -219,6 +219,7 @@ The location list hooks are in `useLocations.ts`. The item hooks are in `useItem
 | `useSubLocationView` | the person's "Include sub-locations" choice for the active location, the tree's place ids and labels |
 | `useQuickUpdatePlace` | which place of a total view line the quick edit dialog changes |
 | `useItemStocks` | one item's stock rows at every location |
+| `useMoveStock`, `useMovePurchaseDates` (`useMoveStock.ts`) | move an amount between two locations, both modes; a refusal is `MoveStockError`, and `STOCK_CHANGED` reads the rows again first |
 | `useCreateItem` | creates and stocks here. `{ catalogOnly: true }` writes no stock: use it on Settings pages |
 | `useUpdateItem` | splits catalog fields from the five stock fields; the server refuses stock fields in `updateItem` |
 | `useDeleteItem` | deletes the global item |

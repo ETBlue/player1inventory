@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type React from 'react'
 import { useState } from 'react'
 import { screen, userEvent } from 'storybook/test'
+import { Button } from '@/components/ui/button'
 import {
   type ItemSettingsPlan,
   planItemSettingsChange,
@@ -455,5 +456,29 @@ export const OnePlace: Story = {
     item: { ...mockItem, packedQuantity: 1, unpackedQuantity: 0 },
     places: threePlaces.slice(0, 1),
     isOpen: true,
+  },
+}
+
+/**
+ * The **Move…** button of the picked place (move stock plan M2.5). The
+ * pantry views pass `quickEditMoveAction`, which reads the data; this story
+ * passes a plain button in its place.
+ */
+export const WithMoveButton: Story = {
+  name: 'With the Move button',
+  args: {
+    item: { ...mockItem, packedQuantity: 2, unpackedQuantity: 0 },
+    isOpen: true,
+    moveAction: ({ disabled }) => (
+      <Button
+        type="button"
+        variant="neutral-outline"
+        size="sm"
+        className="mt-4"
+        disabled={disabled}
+      >
+        Move…
+      </Button>
+    ),
   },
 }
