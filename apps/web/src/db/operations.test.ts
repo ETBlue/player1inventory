@@ -13,7 +13,7 @@ import {
   STOCK_COUNT_LOG_KEY,
   TagColor,
 } from '../types'
-import { db } from './index'
+import { db, ensureDefaultLocationRow } from './index'
 
 // `noUncheckedIndexedAccess` is on, so a `.get()` result and an array index are
 // both `T | undefined`. `defined` narrows AND fails the test with a readable
@@ -5576,6 +5576,15 @@ describe('lastCheckedAt, local', () => {
 })
 
 describe('getLocalLocationWarnings (sub-locations plan PR W3)', () => {
+  // An earlier test in this file may delete "My Home": start from it alone.
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.inventoryLogs.clear()
+    await db.locations.clear()
+    await ensureDefaultLocationRow()
+  })
+
   it('user sees each location count only its own rows, for the switches that are on', async () => {
     // Given My Home with "Not checked" and "Low stock" on, Cabin with every
     // switch off, and Flour low and never checked at both
