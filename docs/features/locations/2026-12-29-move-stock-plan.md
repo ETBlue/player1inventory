@@ -237,3 +237,36 @@ Built as planned, with these points:
 - `getLastPurchaseDate` (local) must use `newestPurchaseDate` from `@p1i/types`, so the two
   modes keep one rule.
 - The web reads `STOCK_CHANGED` from `extensions.reason`.
+
+### M2 (web), 2026-12-29
+
+Built as planned, with these points:
+
+| Topic | As built |
+|---|---|
+| Code | `moveStock` in `db/operations.ts` (local), `lib/moveStock.ts` (`MoveStockError`, `isStockChangedError`, `moveDatePreview`), `hooks/useMoveStock.ts` (`useMoveStock`, `useMovePurchaseDates`), `components/item/MoveStockDialog/`, `components/item/MoveStockAction/` (with `quickEditMoveAction`), `QuantityStepper`'s new `max`, the `moveAction` prop of `QuickUpdateDialog` |
+| Where the button is | under the Active switch of the quick edit dialog (the four pantry views), and in the footer of each location page of the Stock tab. Hidden for a viewer at the source, when the source holds 0, and when no other place may take the stock |
+| Unsaved edits | **Move…** is off, with the line "Save or discard your changes before you move stock.", while the quick edit dialog or the Stock tab form has edits. After a move the quick edit dialog closes, and the Stock tab form takes the new amounts |
+| The date | a radio group (each choice a sentence with its date). In "days from purchase" mode the dialog reads the newest purchase date of both places and shows expiry dates |
+| A refused move | `STOCK_CHANGED` reads the rows again before the dialog gets the error; the dialog keeps the amounts and shows the new ones |
+| Local mode | one `rw` transaction over `items`, `itemStocks`, `inventoryLogs`, `locations`; the server's checks, the base times included. No `lastCheckedAt` (local mode keeps none). No new Dexie version |
+| Log texts | "Moved to {location}" / "Moved from {location}" (TW 移到… / 從…移來), with the location's current name, else the name at the move |
+| E2E | `e2e/tests/move-stock.spec.ts` (local and cloud, 2 tests); 2 `a11y.spec.ts` scans of the dialog (light, dark) |
+
+**How a bundle before M2 shows a `move` row.** `logKindOf` returns `null` for an unknown
+key, and `logLabelOf` then shows `log.note`. A move row has no note, so an old bundle shows
+the row with its signed amount and the date, and no label. Nothing breaks. This is one more
+reason M2 ships in a later release than M1: until then the server writes no move rows.
+
+**What the plan got wrong**
+
+- The label "Moved {{amount}} to {{location}}" (design 5.3) repeats the amount: every log
+  row already starts with its signed amount. The label has no amount.
+- The plan put the tests of local `moveStock` in `operations.test.ts`. They are in their
+  own file, `operations.moveStock.test.ts`, like the notes and links tests.
+- M2.7 asked for the date choice in E2E. A fixture cannot seed a `dueDate` or an expiration
+  mode in both modes, so the date choice is tested in `operations.moveStock.test.ts`, the
+  dialog story tests and `move-stock-api.spec.ts` (server). The E2E reads the logs at the
+  active location only; the log at the other place is tested in the unit tests.
+- `catalogNameReads.guard.test.ts` counts every `.name` read. The location names of the
+  move texts needed `NOT_CATALOG` entries.
