@@ -597,14 +597,25 @@ const row2Of = () => sortButton().closest('.px-3') as HTMLElement
 const headerOf = () => row2Of().parentElement as HTMLElement
 
 describe.each(views)('$name header rows', (view) => {
-  it('user sees Select as the last button of row 2, after the search button', async () => {
+  it('user sees row 2 in groups: sort, filters then search, view options, and Select last', async () => {
     await makeItem('Milk')
     renderAt(await view.path())
     const select = await screen.findByRole('button', { name: 'Select' })
     const row2 = row2Of()
     expect(row2).toContainElement(select)
-    const buttons = within(row2).getAllByRole('button')
-    expect(buttons[buttons.length - 1]).toBe(select)
+    const names = within(row2)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent)
+    // The groups of row 2 (design guide, List Toolbars): search is the last
+    // of the filter group, relations is a view option, Select an action
+    // Relations (a view option) comes right after search. Only the Pantry
+    // list has the filters toggle, right before search
+    const search = names.indexOf('Toggle search')
+    expect(names.indexOf('Toggle relations')).toBe(search + 1)
+    if (view.name === 'Pantry list') {
+      expect(names.indexOf('Toggle filters')).toBe(search - 1)
+    }
+    expect(names[names.length - 1]).toBe('Select')
     // Row 2 has no background and no border; the 1px line follows it
     expect(row2).toHaveAttribute('data-toolbar-row', 'row2')
     expect(row2).not.toHaveClass('bg-background-surface')
@@ -836,7 +847,7 @@ describe('Pantry list card taps in Select mode', () => {
 
 // The Tab order follows the two rows at every width (bulk edit polish,
 // BP2; it replaced `stackOnPhone`, whose phone and wide tests are gone):
-// row 1 (switcher, view toggle, Add), then row 2 (sort ... search, Select).
+// row 1 (switcher, view toggle, Add), then row 2 (sort, filters, search, view options, Select).
 describe('Pantry list toolbar Tab order', () => {
   const follows = (a: HTMLElement, b: HTMLElement) =>
     Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)

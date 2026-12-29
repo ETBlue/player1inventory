@@ -21,6 +21,10 @@ export interface QuantityStepperProps {
   // clamps, so a press never makes a value the person did not ask for. Used
   // by the consume amount (min 0.01). Without it, only 0 turns `−` off.
   min?: number
+  // The highest value. `+` steps up to it at most (clamped) and is off at
+  // it. The move dialog caps each amount at what the source holds (move
+  // stock design 5.2).
+  max?: number
   decreaseLabel: string
   increaseLabel: string
   // Disables both buttons; combined with the value-at-0 test for `−`.
@@ -60,6 +64,7 @@ export function QuantityStepper({
   step,
   round,
   min,
+  max,
   decreaseLabel,
   increaseLabel,
   disabled,
@@ -78,8 +83,10 @@ export function QuantityStepper({
   function bump(delta: number) {
     const stepped = value + delta
     const normalized = round ? round(stepped) : stepped
-    onStep(Math.max(0, normalized))
+    const capped = max !== undefined ? Math.min(max, normalized) : normalized
+    onStep(Math.max(0, capped))
   }
+  const atMax = max !== undefined && value >= max
 
   const belowMin =
     min !== undefined && (round ? round(value - step) : value - step) < min
@@ -133,7 +140,7 @@ export function QuantityStepper({
         size={buttonSize}
         className="flex-shrink-0 -ml-[1px] rounded-tl-none rounded-bl-none"
         aria-label={increaseLabel}
-        disabled={disabled || readOnly}
+        disabled={atMax || disabled || readOnly}
         onClick={() => bump(step)}
         icon={<Plus className="h-4 w-4" />}
       />

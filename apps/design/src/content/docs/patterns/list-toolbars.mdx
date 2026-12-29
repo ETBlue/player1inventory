@@ -17,7 +17,7 @@ A detail page with tabs (an item, or a tag, vendor, recipe or shelf in Settings)
 |---|---|---|
 | Row 1 | page controls: the location switcher (phone only), Back, the title, the view toggle, Add | `Toolbar` default: surface background (`bg-background-surface`), a 2px line under it (`border-b-2 border-accessory-default`) |
 | Note | optional, between row 1 and row 2: the "view only" note a location viewer sees on the cart page and on Cooking | no line of its own; one 1px line under it (`SubrowLine`). See [The note between row 1 and row 2](#the-note-between-row-1-and-row-2) |
-| Row 2 | list controls: sort, sort direction, relations, filters, search, and Select at the end | no background, no border (`ItemListToolbar variant="row2"`) |
+| Row 2 | list controls, in four groups: sort, filter (search last), other view options, actions on the right. See [The groups of row 2](#the-groups-of-row-2) | no background, no border (`ItemListToolbar variant="row2"`) |
 | Select all | Select mode only: the **Select all shown** checkbox | no background, no border (`SelectAllCheckbox`) |
 | Subrows | under row 2: the filter row (with its status row), the search row, and in Select mode the select-all row | each starts with one 1px line above it (`SubrowLine`). See [Subrows](#subrows) |
 | Line | ends the header | one 1px line (`h-px bg-accessory-default`), after row 2, its filter and search rows, and the select-all row |
@@ -65,11 +65,11 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 
 | Page | Row 1 | Row 2 |
 |---|---|---|
-| Pantry list (`/`) | location switcher, view toggle, Sub-locations (only on a location with sub-locations), Notes, Add | sort … search, Select |
-| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), Sub-locations (only on a location with sub-locations), Notes, settings link | sort … search, Select |
-| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, settings link (not on the "No vendor" cart) | sort … search |
-| Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort … search |
-| Cooking | location switcher, serving count, Cancel, Done, settings link (to the recipe list) | sort, direction, expand all … search (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
+| Pantry list (`/`) | location switcher, view toggle, Notes, Add | sort, direction, filters, search, relations, Sub-locations (only on a location with sub-locations) … Select |
+| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), Notes, settings link | sort, direction, search, relations, Sub-locations (only on a location with sub-locations) … Select |
+| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, Notes, settings link (not on the "No vendor" cart) | sort, direction, filters, search, Sub-locations (only on a location with sub-locations) |
+| Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort, direction, filters, search |
+| Cooking | location switcher, serving count, Cancel, Done, Notes, settings link (to the recipe list) | sort, direction, search, expand all, Sub-locations (only on a location with sub-locations) (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
 | Settings › Locations (not an item list; since 2026-12-07, owner request) | Back (phone only), title, Add | **Sort by** (`LocationSortSelect` in `<Toolbar variant="row2">`), in `ListHeaderRows` |
 
 ### Sort by in the second row
@@ -91,6 +91,34 @@ Use it for any list with more than one sort order: an item list, or a settings l
 |---|---|
 | Pantry, shelf, vendor and recipe views, cart, Settings item tabs | `ItemListToolbar`: a `DropdownMenu` with the button as trigger, and the sort direction button next to it |
 | Settings › Locations | `LocationSortSelect`: a Radix `Select` whose trigger is the same `Button` (`asChild`). It is a `combobox` named "Sort by", and the choices are options with `aria-selected`, so a screen reader hears which sort is on |
+
+### The groups of row 2
+
+**Row 2 holds its controls in four groups, always in this order, from left to right.** A group with nothing in it is skipped. (Owner rule, 2026-12-29.)
+
+| Group | Controls | Rule |
+|---|---|---|
+| 1. Sort | sort, sort direction | always first ([Sort by in the second row](#sort-by-in-the-second-row)) |
+| 2. Filter | filters, then search | **search is always the last control of the filter group**. A list whose search field is always open treats the field as this last control |
+| 3. Other view options | relations, Sub-locations, Cooking's expand or collapse all | change what the list shows, not which rows |
+| 4. Actions | Select, **Select all shown** (Add from template, items) | **aligned to the right edge**, with an empty space before them |
+
+| Row 2 of | Order |
+|---|---|
+| Pantry list | sort, direction, filters, search, relations, Sub-locations … Select |
+| shelf, vendor and recipe views | sort, direction, search, relations, Sub-locations … Select |
+| a cart | sort, direction, filters, search, Sub-locations |
+| Settings item tabs (tags, vendors, recipes, shelves, a location's Items) | sort, direction, filters, search |
+| Cooking | sort, direction, search, expand all, Sub-locations |
+| Add from template, items | filters, search … Select all shown |
+| Add from template, stores | the search field … Select all |
+| Settings › Locations | sort |
+
+These groups are for row 2 only. Row 1 keeps its own rules, such as [the settings button is always the right-most control](#the-settings-button-is-always-the-right-most-control).
+
+In code, `ItemListToolbar` renders the first three groups in one cell and its `children` (the actions) in a cell on the right; `viewMenu` goes after relations. `CookingControlBar` has no actions.
+
+On a 320 px phone, row 2 holds at most six icon buttons, so every button stays inside the screen.
 
 ### The settings button is always the right-most control
 
@@ -147,7 +175,7 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
 
 ## Sub-locations in the list
 
-A location can hold sub-locations (a go bag in House, a power pouch in the go bag). On a location that has at least one, the Pantry header shows a **Sub-locations** button (a `FolderTree` icon) in row 1, before Notes. A person with no sub-locations never sees it.
+A location can hold sub-locations (a go bag in House, a power pouch in the go bag). On a location that has at least one, the header of the Pantry, a cart and Cooking shows a **Sub-locations** button (a `FolderTree` icon) in row 2, in the other view options group, after search. It changes what the list shows, like sort and filters, so it sits with them. Row 1 keeps its room for the title and the actions: on a 390 px phone the cart title is not cut shorter. A person with no sub-locations never sees it. The Shopping page (the list of carts) has no button: it follows the choice made in a cart.
 
 Its menu has one choice and one switch:
 
@@ -157,7 +185,7 @@ Its menu has one choice and one switch:
 | **\{name\} only** | the list shows the location's own items, as before. The label names the location ([Copy Guidelines](/voice-tone/copy-guidelines/)) |
 | **Show warnings from sub-locations** (default on) | with Include sub-locations: a sub-location's low stock and expiry colour the line. Off: only the location's own stock colours it. Turned off with "\{name\} only" |
 
-The choice is per person and per location: on the server in cloud mode, on the device in local mode. The same choice will apply to Shopping and Cooking when they show sub-locations.
+The choice is per person and per location: on the server in cloud mode, on the device in local mode. One choice applies to the Pantry, Shopping and Cooking.
 
 **What a line shows with Include sub-locations:**
 
@@ -170,6 +198,23 @@ The choice is per person and per location: on the server in cloud mode, on the d
 **Quick edit on a line in several places** lists the places first, under **Places**: the location's own stock, then each sub-location, each with its own amount and bar. The person taps a place, and the fields below change that place only. The heading "At \{location\}" names it. A line in one place edits that place, as before.
 
 **Notes** on the total view are the location's own notes only. A sub-location's notes show when the person opens that sub-location.
+
+**Shopping with Include sub-locations.** The Shopping list counts, and a cart lists, every item stocked anywhere in the tree, with the same line as the Pantry (the total, the places, the worst colour). The cart is still the location's own cart. At **Done**, the new stock always goes to the location itself (the location the person shops for), never to a sub-location. The confirm says so in one line: "New stock goes to \{location\}. You can move it to a sub-location later." People move stock into a go bag by hand afterward.
+
+**Cooking with Include sub-locations.** A recipe can use an item stocked in any place of the tree. The recipe card count names the tree: "1 / 2 in House and its sub-locations", and an item with no stock anywhere says "Not stocked in House or its sub-locations". With "\{name\} only" the card keeps "1 / 2 at House".
+
+When two or more places hold an item, the Done confirm shows **Take from**, with one checkbox per place under the item name:
+
+| Rule | What the person sees |
+|---|---|
+| the order | expiry order: the earliest date first. The location itself has no fixed first place: if its date is later, it comes later. A place with no date comes last, in tree order |
+| each place | its name, then a muted line: how much it holds and its date ("2 left · Mar 1, 2027", or "no date") |
+| the default | every place that holds the item is ticked |
+| several places ticked | the cook takes from them in the order shown, each up to its stock, until the amount is reached |
+| one place ticked | the cook takes all of it from that place |
+| untick | the person can untick any place, the location itself too. The last ticked place cannot be unticked |
+
+A hint under **Take from** says: "The earliest date is used first. Untick a place to leave it out." The "not enough" warning counts only the ticked places.
 
 ## Toolbars never scroll away
 

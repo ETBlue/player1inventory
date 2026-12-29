@@ -106,10 +106,11 @@ target" and nothing would warn. So people get G3 to G6 at the same time.
    | 3 | G1a | server, **one migration** (the four group tables) | W1b MERGED **and** VC1b MERGED | no web PR (order rule 3). A docs-only PR is fine |
    | 4 | G1b | server, no migration | G1a MERGED | no web PR |
    | 5 | G2 | server, no migration | G1b MERGED | W2 (web; owner answer GQ2 A) |
-   | 6 | W2, W3, W4 (sub-locations, release R3) | web | W2: G1b MERGED (beside G2). W3, W4: one by one after W2 | G2 (server, no migration) |
-   | 7 | VC2, VC3, VC4 (release VC-W) | web | W4 MERGED and VC-S ACTIVE | — |
-   | 8 | BE-W: the #715 bulk edit web part | web | its own plan decides (issue #715: after T4 and after the sub-locations web PRs it overlaps with) | — |
-   | 9 | G3, G4, G5, G6 (release G-W) | web | VC4 MERGED (and VC-W in `main`), G-S ACTIVE | — |
+   | 6 | W2, W2b (sub-locations, release R3) | web | W2: G1b MERGED (beside G2). W2b: W2 MERGED | G2 (server, no migration) |
+   | 7 | BE-W: the #715 bulk edit web part (tags and vendors) | web | W2b MERGED (owner order, 2026-12-28) | — |
+   | 8 | W3, W4 (sub-locations, release R3) | web | W3: BE-W MERGED. W4: W3 MERGED | — |
+   | 9 | VC2, VC3, VC4 (release VC-W) | web | W4 MERGED and VC-S ACTIVE | — |
+   | 10 | G3, G4, G5, G6 (release G-W) | web | VC4 MERGED (and VC-W in `main`), G-S ACTIVE | — |
 
    If VC1b is not merged when W1b merges, G1a waits for it: the queue is serial and two
    branches never hold an unmerged migration at the same time. W2 then waits too (order rule

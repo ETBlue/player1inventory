@@ -3,9 +3,12 @@ import { LOCAL_LOCATION_DEPTH_KEY } from '@/lib/locationDepth'
 import { cartIdFor, DEFAULT_LOCATION_ID, noteTargetKey } from '@/types'
 import { db } from './index'
 import {
+  checkout,
+  consumeRecipesBatch,
   createLocation,
   deleteLocation,
   getLocations,
+  LocationNotInTreeError,
   LocationTreeError,
   moveLocation,
   updateLocation,
@@ -266,5 +269,100 @@ describe('local location tree', () => {
     await updateLocation('power', { name: 'Power bank', parentId: 'car' })
     expect(await parentOf('power')).toBe('bag')
     expect((await db.locations.get('power'))?.name).toBe('Power bank')
+  })
+})
+
+// Sub-locations plan PR W2b (design 4.4, Q55 and N6): on the total view a
+// checkout line and a cook line may name a place in the tree.
+describe('local checkout and cook on a location tree', () => {
+  beforeEach(async () => {
+    await seedTree()
+    await db.items.add({
+      id: 'water',
+      name: 'water',
+      tagIds: [],
+      targetUnit: 'package',
+      consumeAmount: 1,
+      createdAt: NOW,
+      updatedAt: NOW,
+    })
+  })
+
+  const packedAt = async (locationId: string) =>
+    (
+      await db.itemStocks
+        .where('[itemId+locationId]')
+        .equals(['water', locationId])
+        .first()
+    )?.packedQuantity
+
+  it("user's checkout puts new stock in the cart's location, never in a sub-location", async () => {
+    // Given House's cart holds 1 water, and Power (inside House) stocks
+    // water too
+    // When the cart is checked out
+    await checkout(cartIdFor('house', 'v1'))
+
+    // Then House's stock grew by 1 (1 → 2), and Power's did not (3)
+    expect(await packedAt('house')).toBe(2)
+    expect(await packedAt('power')).toBe(3)
+  })
+
+  it("user's cook takes an item from the place each line names", async () => {
+    // Given House 1 and Go bag 2; the cook takes 1 at House and 1 at Go bag
+    await consumeRecipesBatch({
+      occurredAt: NOW,
+      locationId: 'house',
+      recipeIds: [],
+      items: [
+        {
+          itemId: 'water',
+          packedQuantity: 0,
+          unpackedQuantity: 0,
+          delta: -1,
+          quantity: 0,
+        },
+        {
+          itemId: 'water',
+          packedQuantity: 1,
+          unpackedQuantity: 0,
+          delta: -1,
+          quantity: 1,
+          locationId: 'bag',
+        },
+      ],
+    })
+    // Then each place has its own new number, and Car is untouched
+    expect(await packedAt('house')).toBe(0)
+    expect(await packedAt('bag')).toBe(1)
+    expect(await packedAt('car')).toBe(4)
+  })
+
+  it('a cook refuses a place in another tree and writes nothing', async () => {
+    await expect(
+      consumeRecipesBatch({
+        occurredAt: NOW,
+        locationId: 'house',
+        recipeIds: [],
+        items: [
+          {
+            itemId: 'water',
+            packedQuantity: 0,
+            unpackedQuantity: 0,
+            delta: -1,
+            quantity: 0,
+          },
+          {
+            itemId: 'water',
+            packedQuantity: 0,
+            unpackedQuantity: 0,
+            delta: -1,
+            quantity: 0,
+            locationId: 'car',
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(LocationNotInTreeError)
+    expect(await packedAt('house')).toBe(1)
+    expect(await packedAt('car')).toBe(4)
   })
 })

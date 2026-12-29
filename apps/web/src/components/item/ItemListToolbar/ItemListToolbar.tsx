@@ -57,6 +57,15 @@ interface ItemListToolbarProps {
   variant?: 'row1' | 'row2'
   leading?: ReactNode // left of controls row
   children?: ReactNode // right of controls row (add item, etc.)
+  /**
+   * A view option after the relations toggle (the "other view options"
+   * group, after the filter group; design guide *Patterns › List Toolbars*,
+   * *The groups of row 2*): the
+   * Sub-locations menu (`ActiveSubLocationViewMenu`, design guide
+   * *Patterns › List Toolbars*). It renders nothing on a location with no
+   * sub-locations.
+   */
+  viewMenu?: ReactNode
 
   // Search/create callbacks — triggered when search has no exact name match
   onSearchSubmit?: (query: string) => void
@@ -90,6 +99,7 @@ export function ItemListToolbar({
   variant = 'row1',
   leading,
   children,
+  viewMenu,
   onSearchSubmit,
   onCreateFromSearch,
   createReadOnlyNote,
@@ -104,9 +114,6 @@ export function ItemListToolbar({
   showSearch = true,
 }: ItemListToolbarProps) {
   const { t } = useTranslation()
-  const childrenSlot = children && (
-    <div className="flex items-center gap-2">{children}</div>
-  )
 
   const sortLabels: Record<SortField, string> = {
     expiring: t('itemListToolbar.sortExpiringSoon'),
@@ -268,20 +275,7 @@ export function ItemListToolbar({
             </div>
           )}
 
-          {isRelationsToggleEnabled && (
-            <Button
-              size="icon"
-              variant={isTagsVisible ? 'neutral' : 'neutral-ghost'}
-              onClick={() => setIsTagsVisible(!isTagsVisible)}
-              aria-label={t('itemListToolbar.toggleRelations')}
-              aria-pressed={isTagsVisible}
-              className="lg:w-auto lg:px-3 flex-shrink-0"
-            >
-              <ListChevronsUpDown />
-              <span className="hidden lg:inline">{t('common.relations')}</span>
-            </Button>
-          )}
-
+          {/* Filter group: filters, then search, always the last of the group */}
           {!hideFiltersToggle && (
             <Button
               size="icon"
@@ -314,9 +308,29 @@ export function ItemListToolbar({
               <span className="hidden lg:inline">{t('common.search')}</span>
             </Button>
           )}
+
+          {/* Other view options: relations, then Sub-locations */}
+          {isRelationsToggleEnabled && (
+            <Button
+              size="icon"
+              variant={isTagsVisible ? 'neutral' : 'neutral-ghost'}
+              onClick={() => setIsTagsVisible(!isTagsVisible)}
+              aria-label={t('itemListToolbar.toggleRelations')}
+              aria-pressed={isTagsVisible}
+              className="lg:w-auto lg:px-3 flex-shrink-0"
+            >
+              <ListChevronsUpDown />
+              <span className="hidden lg:inline">{t('common.relations')}</span>
+            </Button>
+          )}
+
+          {viewMenu}
         </div>
 
-        {childrenSlot}
+        {/* Actions, aligned to the right edge (Select) */}
+        {children && (
+          <div className="flex items-center gap-1 lg:gap-2">{children}</div>
+        )}
       </Toolbar>
 
       {/* Each subrow under the toolbar starts with ONE line above it, never

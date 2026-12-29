@@ -1596,6 +1596,45 @@ async function scanTemplateFill(page: import('@playwright/test').Page) {
   await checkA11y(page, undefined, AXE_OPTIONS)
 }
 
+// The move stock dialog (move stock plan M2.7), opened from quick edit, with
+// a new place picked, so the target and refill fields show. It has a filled
+// primary button (Move), so `checkDialogA11y`.
+async function scanMoveStock(page: import('@playwright/test').Page) {
+  await page.goto('/')
+  await seedLocalFixture(page, {
+    locations: [
+      { key: 'HOME', name: 'My Home', isDefault: true },
+      { key: 'OFFICE', name: 'Office' },
+    ],
+    vendors: [],
+    items: [{ id: 'item-water', name: 'Water' }],
+    stocks: [
+      {
+        itemId: 'item-water',
+        location: 'HOME',
+        packedQuantity: 4,
+        isActive: true,
+      },
+    ],
+    shelves: [],
+    recipes: [],
+  })
+  const pantry = new PantryPage(page)
+  await pantry.navigateTo()
+  await pantry.clickQuickUpdate('Water')
+  await page.getByRole('button', { name: 'Move Water from My Home' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Move Water', exact: true })
+  await dialog.getByRole('combobox', { name: 'Move to' }).click()
+  await page.getByRole('option', { name: 'Office', exact: true }).click()
+  await expect(
+    dialog.getByText(
+      'Water is new at Office. Set its target and refill level.',
+    ),
+  ).toBeVisible()
+  await injectAxe(page)
+  await checkDialogA11y(page, await dialogSelector(page, 'Move Water'))
+}
+
 // The template list of a plain name field (`TemplateSuggestions`, in the page
 // flow under the field): the tag detail page, "froz" typed in the name.
 async function openTagNameSuggestions(
@@ -1614,17 +1653,30 @@ async function openTagNameSuggestions(
 // dialog with Mixed fields, the converted amounts step and the confirm. Jam
 // and Rice have different targets, so Target and Refill show Mixed; Rice
 // has opened stock and a fractional target, so turning Consumable off opens
-// the converted amounts step. Each dialog has a filled primary button, so
+// the converted amounts step. Jam has one tag and one vendor that Rice does
+// not have, so the tag and vendor tick lists (issue #715) show a dash, a
+// tick and an empty box. Each dialog has a filled primary button, so
 // `checkDialogA11y` (the known `opacity-90` contrast defect). The cloud
 // member view is scanned in `bulk-edit-items.spec.ts`: this file does not run
 // in `cloud`.
 async function scanBulkEdit(page: import('@playwright/test').Page) {
   await seedLocalFixture(page, {
     locations: [{ key: 'HOME', name: 'My Home', isDefault: true }],
-    vendors: [],
+    vendors: [{ id: 'a11y-bulk-costco', name: 'Costco' }],
+    tagTypes: [{ id: 'a11y-bulk-kind', name: 'Kind', color: 'blue' }],
+    tags: [
+      { id: 'a11y-bulk-sweet', name: 'Sweet', typeId: 'a11y-bulk-kind' },
+      { id: 'a11y-bulk-food', name: 'Food', typeId: 'a11y-bulk-kind' },
+      { id: 'a11y-bulk-grain', name: 'Grain', typeId: 'a11y-bulk-kind' },
+    ],
     items: [
-      { id: 'a11y-bulk-jam', name: 'Jam' },
-      { id: 'a11y-bulk-rice', name: 'Rice' },
+      {
+        id: 'a11y-bulk-jam',
+        name: 'Jam',
+        tagIds: ['a11y-bulk-sweet', 'a11y-bulk-food'],
+        vendorIds: ['a11y-bulk-costco'],
+      },
+      { id: 'a11y-bulk-rice', name: 'Rice', tagIds: ['a11y-bulk-food'] },
     ],
     stocks: [
       {
@@ -1673,12 +1725,32 @@ async function scanBulkEdit(page: import('@playwright/test').Page) {
   await expect(
     dialog.getByRole('spinbutton', { name: /^Unpacked/ }),
   ).toHaveAccessibleDescription(/Mixed/)
+  // The tag and vendor rows: a summary and an Edit button each
+  await expect(
+    dialog.getByRole('button', { name: 'Edit tags' }),
+  ).toHaveAccessibleDescription('No changes')
   await checkDialogA11y(page, '[role="dialog"]')
+
+  // 2a. The tags child dialog over the bulk edit dialog: a dash, a tick, an
+  // empty box. Grain ticked and Done, so the confirms below list "Add tags"
+  await dialog.getByRole('button', { name: 'Edit tags' }).click()
+  const tags = page.getByRole('dialog', { name: 'Edit tags' })
+  await expect(tags.getByRole('checkbox', { name: 'Sweet' })).toHaveAttribute(
+    'aria-checked',
+    'mixed',
+  )
+  await expect(tags.getByRole('checkbox', { name: 'Food' })).toBeChecked()
+  await tags.getByRole('checkbox', { name: 'Grain' }).click()
+  const tagsId = await tags.getAttribute('id')
+  await checkDialogA11y(page, `[id="${tagsId}"]`)
+  await tags.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(tags).toHaveCount(0)
 
   // 2b. Packed changed, Update: the confirm with the log note. Cancel goes
   // back to the dialog; the Consumable change below drops the typed Packed.
   await dialog.getByRole('spinbutton', { name: /^Packed/ }).fill('3')
   await pantry.submitBulkEdit()
+  await expect(pantry.getBulkConfirmDialog()).toContainText('Add tags')
   await expect(pantry.getBulkConfirmDialog()).toContainText(
     'stock count entry in its log',
   )
@@ -1978,6 +2050,13 @@ test.describe('detail page a11y', () => {
     // Add Item after the pick and the Info tab with a "Was" line, scanned in
     // turn, have no violations
     await scanTemplateFill(page)
+  })
+
+  test('user can move stock without accessibility violations', async ({
+    page,
+  }) => {
+    // Given the move stock dialog with a new place picked, it has no violations
+    await scanMoveStock(page)
   })
 
   test('user can view the tag name suggestion list without accessibility violations', async ({
@@ -2621,6 +2700,14 @@ test.describe('dark mode a11y', () => {
     // Given dark mode: Add Item with the list, Add Item after the pick and
     // the Info tab with a "Was" line have no violations
     await scanTemplateFill(page)
+  })
+
+  test('user can move stock without accessibility violations in dark mode', async ({
+    page,
+  }) => {
+    // Given dark mode: the move stock dialog with a new place picked has no
+    // violations
+    await scanMoveStock(page)
   })
 
   test('user can bulk edit items without accessibility violations in dark mode', async ({
@@ -3380,5 +3467,158 @@ for (const theme of ['light', 'dark'] as const) {
 
     // Then there are no violations
     await checkDialogA11y(page, '[role="dialog"]')
+  })
+}
+
+// Sub-locations (plan PR W2b): House › Go bag, and Water at both, the Go
+// bag stock with the earlier date. Local seed, after `page.goto('/')`.
+async function seedWaterTree(page: Page) {
+  const now = new Date()
+  await seedRows(page, 'locations', [
+    {
+      id: 'house',
+      name: 'House',
+      order: 1,
+      isDefault: false,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'bag',
+      name: 'Go bag',
+      order: 2,
+      isDefault: false,
+      parentId: 'house',
+      createdAt: now,
+      updatedAt: now,
+    },
+  ])
+  await seedRows(page, 'items', [
+    {
+      id: 'water',
+      name: 'Water',
+      tagIds: [],
+      vendorIds: [],
+      targetUnit: 'package',
+      packageUnit: 'bottle',
+      consumeAmount: 1,
+      createdAt: now,
+      updatedAt: now,
+    },
+  ])
+  await seedRows(
+    page,
+    'itemStocks',
+    ['house', 'bag'].map((locationId) => ({
+      id: `water@${locationId}`,
+      itemId: 'water',
+      locationId,
+      isActive: true,
+      packedQuantity: 1,
+      unpackedQuantity: 0,
+      targetQuantity: 2,
+      refillThreshold: 1,
+      ...(locationId === 'bag' ? { dueDate: new Date('2027-03-01') } : {}),
+      createdAt: now,
+      updatedAt: now,
+    })),
+  )
+}
+
+// Shopping on the total view (sub-locations plan PR W2b): a cart that lists
+// the items of the tree, with the Sub-locations button in row 2, and the
+// checkout confirm that says where the new stock goes.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can check out on the total view without accessibility violations (${theme})`, async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(baseURL === CLOUD_WEB_URL, 'local seed')
+    if (theme === 'dark') {
+      await page.addInitScript(() =>
+        localStorage.setItem('theme-preference', 'dark'),
+      )
+    }
+    // Given House › Go bag, Water in both, and Water in the cart
+    await page.goto('/')
+    await seedWaterTree(page)
+    await seedRows(page, 'shoppingCarts', [{ id: 'house:no-vendor' }])
+    await seedRows(page, 'cartItems', [
+      {
+        id: 'ci-water',
+        cartId: 'house:no-vendor',
+        itemId: 'water',
+        quantity: 1,
+      },
+    ])
+    await page.evaluate(() => {
+      localStorage.setItem('active-location-id:local', 'house')
+    })
+    await page.goto('/shopping/no-vendor')
+    const main = page.getByRole('main')
+    await expect(main.getByText('In House, Go bag')).toBeVisible()
+
+    // When axe scans the page, then the open checkout confirm
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+    await main.getByRole('button', { name: 'Done' }).click()
+    await expect(
+      page.getByRole('alertdialog').getByText(/New stock goes to House/),
+    ).toBeVisible()
+
+    // Then there are no violations
+    await checkDialogA11y(page, '[role="alertdialog"]')
+  })
+}
+
+// Cooking on the total view (sub-locations plan PR W2b): the Done confirm
+// with the "Take from" checkboxes.
+for (const theme of ['light', 'dark'] as const) {
+  test(`user can choose where a cook takes from without accessibility violations (${theme})`, async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(baseURL === CLOUD_WEB_URL, 'local seed')
+    if (theme === 'dark') {
+      await page.addInitScript(() =>
+        localStorage.setItem('theme-preference', 'dark'),
+      )
+    }
+    // Given House › Go bag, Water in both, and a recipe that uses Water
+    await page.goto('/')
+    await seedWaterTree(page)
+    const now = new Date()
+    await seedRows(page, 'recipes', [
+      {
+        id: 'soup',
+        name: 'Soup',
+        items: [{ itemId: 'water', defaultAmount: 1 }],
+        createdAt: now,
+        updatedAt: now,
+      },
+    ])
+    await page.evaluate(() => {
+      localStorage.setItem('active-location-id:local', 'house')
+    })
+    await page.goto('/cooking')
+    const main = page.getByRole('main')
+    await expect(
+      main.getByText('1 / 1 in House and its sub-locations'),
+    ).toBeVisible()
+
+    // When axe scans the page, then the open Done confirm
+    await injectAxe(page)
+    await checkA11y(page, undefined, AXE_OPTIONS)
+    await main.getByRole('checkbox', { name: 'Soup' }).click()
+    await main.getByRole('button', { name: 'Done' }).click()
+    await expect(
+      page
+        .getByRole('alertdialog')
+        .getByRole('group', { name: 'Water' })
+        .getByRole('checkbox', { name: 'Go bag' }),
+    ).toBeChecked()
+
+    // Then there are no violations
+    await checkDialogA11y(page, '[role="alertdialog"]')
   })
 }

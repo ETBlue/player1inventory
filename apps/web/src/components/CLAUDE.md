@@ -289,7 +289,8 @@ Reference: [components-item.md](../../../../docs/global/code-reference/component
 | `NewItemDialog` (`useAddItemDialog`) | **Add Item**: pick an existing item, or create one. With a `context` it only creates |
 | `ItemForm` | the form of the item Info and Stock tabs |
 | `LocationPager` | the location pager of the Stock tab. A filled dot is the page you see, not the current location |
-| `QuantityStepper` | `[−] input [+]`. `min` turns `−` off, it never changes a value |
+| `QuantityStepper` | `[−] input [+]`. `min` turns `−` off, it never changes a value; `max` turns `+` off and clamps |
+| `MoveStockDialog`, `MoveStockAction` | the move stock dialog (presentational); the **Move…** button with its reads and write (`quickEditMoveAction` for quick edit) |
 | `StockSettingsFields` | Consumable, Package Unit, Amount per Consume |
 | `MeasurementFields` | Track in measurement, Measurement Unit, Amount per Package |
 | `ExpirationFields` | expiration mode, "Expires in", "Warning in" |
@@ -314,7 +315,7 @@ Reference: [components-pantry-shopping-shelf.md](../../../../docs/global/code-re
 | `PantryListView` | the flat pantry list |
 | `ShelfGroupView`, `VendorGroupView`, `RecipeGroupView` | one `GroupCard` per shelf, vendor or recipe |
 | `ShelfDetailView`, `VendorDetailView`, `RecipeDetailView` | the items of one group. `recipeMap` is built from the global `recipes`, not from `allItems` |
-| `SelectModeButton`, `SelectAllCheckbox`, `SelectModeBar`, `BulkEditDialog` (`item/`) | **Select mode and bulk edit**. Wire it with `usePantryBulkEdit`; the search tail gets no checkbox |
+| `SelectModeButton`, `SelectAllCheckbox`, `SelectModeBar`, `BulkEditDialog`, `BulkLinkDialog`, `BulkLinkChecklist` (`item/`) | **Select mode and bulk edit**. Wire it with `usePantryBulkEdit`; the search tail gets no checkbox |
 | `VendorCartCard` | one cart on the Shopping page |
 | `CartAmountDialog` | set how many packs a cart buys. Do not put `autoFocus` on the field: the `+` button takes the focus |
 | `ShelfList` | list of shelves. The icon says the shelf type; keep it the same as in Settings › Shelves |
@@ -382,7 +383,8 @@ Reference: [components-household-location.md](../../../../docs/global/code-refer
 | `LocationList`, `LocationNameField`, `LocationSortSelect` | the Locations page rows, the name field, **Sort by**. No entry here: see `routes/settings/household/locations/CLAUDE.md` |
 | `ParentLocationField`, `MoveLocationConfirm` | the location Info form's **Parent location** Select; the confirm its Save opens when access changes (mount it only while open) |
 | `SubLocationsDeleteChoice`, `LocationDepthSetting` | the sub-locations part of a location's delete confirm; "Levels inside a location" on Settings › Locations |
-| `SubLocationViewMenu`, `ActiveSubLocationViewMenu` | the Pantry header's **Sub-locations** menu (the total view); the second renders nothing on a location with no sub-locations |
+| `SubLocationViewMenu`, `ActiveSubLocationViewMenu` | the **Sub-locations** menu in row 2 of the Pantry, cart and Cooking headers (the `viewMenu` prop; the total view); the second renders nothing on a location with no sub-locations |
+| `PlaceChoiceList` | the **Take from** place checkboxes per item in the cook confirm (the total view); renders nothing with no rows |
 
 ### Note Components
 

@@ -718,6 +718,40 @@ export function useStockedItems() {
   }
 }
 
+// The whole catalog as Shopping and Cooking see it (sub-locations plan PR
+// W2b, design 4.4). On the own view it is exactly `useItems()`. On the total
+// view, every item stocked ANYWHERE in the tree is its total line
+// (`useStockedItems`, with `places`), so it counts as stocked; every other
+// item is the catalog entry, not stocked.
+//
+// Cloud: `useItems` and `useStockedItems` ask for the same `PantryData`
+// variables (`pantryVariables`), so this still costs ONE request
+// (`useItems.cloud.test.tsx`).
+export function useItemsInView() {
+  const all = useItems()
+  const stocked = useStockedItems()
+  const { totalView } = useSubLocationView()
+  const data = useMemo(() => {
+    if (!totalView || !all.data) return all.data as TreePantryItem[] | undefined
+    if (!stocked.data) return undefined
+    const lineOf = new Map(stocked.data.map((line) => [line.id, line]))
+    return all.data.map((item) => lineOf.get(item.id) ?? item) as
+      | TreePantryItem[]
+      | undefined
+  }, [totalView, all.data, stocked.data])
+  if (!totalView) return { ...all, data }
+  return {
+    ...all,
+    data,
+    isLoading: all.isLoading || stocked.isLoading,
+    isFetching: all.isFetching || stocked.isFetching,
+    isError: all.isError || stocked.isError,
+    refetch: async () => {
+      await Promise.all([all.refetch(), stocked.refetch()])
+    },
+  }
+}
+
 // One item, joined with the active location's stock.
 //
 // Cloud pairs `GetItem` with `ItemStocksForItem` rather than reusing
@@ -1575,6 +1609,14 @@ export function toBulkUpdateItemsInput(
       })),
     }))
   }
+  // Tags and vendors (issue #715): sent only when the list has an id, so a
+  // household member's save never carries a catalog field
+  if (input.addTagIds?.length) out.addTagIds = [...input.addTagIds]
+  if (input.removeTagIds?.length) out.removeTagIds = [...input.removeTagIds]
+  if (input.addVendorIds?.length) out.addVendorIds = [...input.addVendorIds]
+  if (input.removeVendorIds?.length) {
+    out.removeVendorIds = [...input.removeVendorIds]
+  }
   return out
 }
 
@@ -1623,6 +1665,12 @@ export function useBulkUpdateItems() {
       const amountWrite =
         input.stock?.packedQuantity !== undefined ||
         input.stock?.unpackedQuantity !== undefined
+      const tagWrite =
+        (input.addTagIds?.length ?? 0) + (input.removeTagIds?.length ?? 0) > 0
+      const vendorWrite =
+        (input.addVendorIds?.length ?? 0) +
+          (input.removeVendorIds?.length ?? 0) >
+        0
       await cloudBulk({
         variables: { input: toBulkUpdateItemsInput(input, stockLocationId) },
       })
@@ -1645,6 +1693,11 @@ export function useBulkUpdateItems() {
         ...(amountWrite
           ? ['ItemLogs', 'InventoryLogCountByItem', 'LastPurchaseDates']
           : []),
+        // Tags and vendors (issue #715): the item counts of a tag's and a
+        // vendor's page and of Settings › Tags. The CATALOG event never
+        // reaches this tab, so they are read again here, by NAME.
+        ...(tagWrite ? ['ItemCountByTag', 'ItemCountsByTag'] : []),
+        ...(vendorWrite ? ['ItemCountByVendor'] : []),
       ])
     }
     return {

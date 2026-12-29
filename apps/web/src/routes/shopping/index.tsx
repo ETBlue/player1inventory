@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { getCartItems } from '@/db/operations'
 import { useAllCartItemsQuery } from '@/generated/graphql'
-import { useAllActiveCarts, useItems } from '@/hooks'
+import { useAllActiveCarts, useItemsInView } from '@/hooks'
 import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useActiveLocationName } from '@/hooks/useActiveLocationName'
 import { useDataMode } from '@/hooks/useDataMode'
@@ -68,7 +68,7 @@ function ShoppingIndex() {
   const hasNote = useNotedTargets()
   const markFor = (vendorId: string | null) =>
     hasNote(noteTargetOfGroup('vendor', vendorId)) ? <NoteMark /> : undefined
-  const { data: items = [], isLoading: itemsLoading } = useItems()
+  const { data: items = [], isLoading: itemsLoading } = useItemsInView()
   const { isLoading: vendorsLoading } = useVendors()
   // The cards, in the list order (`hooks/useShoppingCartList.ts`). The cart
   // page's switcher reads the same entries, so the two orders cannot drift.

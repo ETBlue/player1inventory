@@ -131,7 +131,8 @@
     "checkoutDialog": {
       "title": "完成購物？",
       "description": "完成購物後，會更新各品項的庫存數量。",
-      "clearNote": "清除便條"
+      "clearNote": "清除便條",
+      "placesNote": "新庫存會放到 {{location}}，之後可以再移到子據點。"
     },
     "log": {
       "purchasedAt": "在 {{vendor}} 買的",
@@ -159,12 +160,14 @@
     "recipe": {
       "itemCount": "{{count}} / {{total}} 項已勾選",
       "availableHere": "{{location}}有 {{count}} / {{total}} 項",
+      "availableInTree": "{{location}}與其子據點有 {{count}} / {{total}} 項",
       "emptyCount_one": "{{count}} 項用罄",
       "emptyCount_other": "{{count}} 項用罄",
       "lowStockCount_one": "{{count}} 項偏低",
       "lowStockCount_other": "{{count}} 項偏低",
       "noItems": "食譜裡還沒有任何品項喔。",
       "unavailable": "{{location}}未庫存",
+      "unavailableInTree": "{{location}}與其子據點都未庫存",
       "collapseName": "收合 {{name}}",
       "expandName": "展開 {{name}}",
       "decreaseServings": "減少份數",
@@ -179,7 +182,11 @@
       "description": "這將減少你的庫存。",
       "warningHeader": "警告 — 庫存不足：",
       "requested": "需要",
-      "available": "現有"
+      "available": "現有",
+      "places": "從哪裡取用",
+      "placesHint": "日期最早的先用。取消勾選，就不從那裡取用。",
+      "placeDetail": "剩 {{quantity}} · {{date}}",
+      "placeDetailNoDate": "剩 {{quantity}} · 無日期"
     },
     "consumeFailed": "做菜沒有完成，請再試一次。",
     "cancelDialog": {
@@ -358,7 +365,19 @@
       "tooManyPicked": "一次最多可編輯 {{max}} 個品項。",
       "tooLarge": "這次編輯的內容太多，無法一次儲存。請少選一些品項。",
       "daysRequired": "請輸入這些品項的天數。它們目前儲存的天數不同。",
-      "loadingStock": "正在載入庫存…"
+      "loadingStock": "正在載入庫存…",
+      "tagsField": "標籤",
+      "vendorsField": "供應商",
+      "linksHint": "橫線表示只有部分品項有。點一下可以加到所有品項，或從所有品項移除。",
+      "addTags": "加上標籤",
+      "removeTags": "移除標籤",
+      "addVendors": "加上供應商",
+      "removeVendors": "移除供應商",
+      "editTags": "編輯標籤",
+      "editVendors": "編輯供應商",
+      "noLinkChanges": "沒有變更",
+      "summaryAdd": "加上：",
+      "summaryRemove": "移除："
     },
     "subLocations": {
       "menu": "子據點",
@@ -654,7 +673,10 @@
         "purchase": "購買",
         "cookingIn": "用於 {{recipes}}",
         "cooking": "烹飪使用",
-        "stockCount": "盤點"
+        "stockCount": "盤點",
+        "move": "移動",
+        "moveTo": "移到{{location}}",
+        "moveFrom": "從{{location}}移來"
       },
       "listSeparator": "、",
       "when": "{{date}}（{{weekday}}）{{time}}",
@@ -676,6 +698,29 @@
       "recipeCount_one": "{{count}} 個食譜",
       "recipeCount_other": "{{count}} 個食譜",
       "inactive": "暫時沒在用"
+    },
+    "moveStock": {
+      "title": "移動{{item}}",
+      "button": "移動…",
+      "buttonLabel": "把{{item}}從{{location}}移走",
+      "from": "從",
+      "to": "移到",
+      "toPlaceholder": "選擇據點",
+      "all": "移動全部",
+      "move": "移動",
+      "dateResult": "{{location}}的日期會是 {{date}}。",
+      "dateAsk": "{{location}}已經有{{item}}，日期不同。要用哪個日期？",
+      "dateEarliest": "用較早的日期（{{date}}）",
+      "dateTarget": "用{{location}}的日期（{{date}}）",
+      "dateMoved": "用移過去的日期（{{date}}）",
+      "noDate": "沒有日期",
+      "newRow": "{{item}}第一次放到{{location}}，請設定目標數量和補貨門檻。",
+      "inactive": "{{item}}在{{location}}暫時沒在用。",
+      "makeActive": "在{{location}}改為使用中",
+      "inactiveHint": "暫時沒在用時，{{location}}不會為它顯示到期或低庫存警告。",
+      "changed": "有人改了{{item}}的庫存，請確認後再移動一次。",
+      "failed": "移動失敗，請再試一次。",
+      "saveFirst": "請先儲存或捨棄你的變更，再移動庫存。"
     }
   },
   "itemFilters": {

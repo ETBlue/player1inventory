@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import * as stories from './index.stories'
@@ -12,6 +12,20 @@ const { Default, AllExpanded, SortByRecent, SortDescending, WithSearch } =
   composeStories(stories)
 
 describe('CookingControlBar stories smoke tests', () => {
+  it('user sees search before the view options in row 2', async () => {
+    render(<Default />)
+    const search = await screen.findByRole('button', { name: 'Toggle search' })
+    const row = search.parentElement as HTMLElement
+    const buttons = within(row).getAllByRole('button')
+    // The groups of row 2 (design guide, List Toolbars): sort, then search
+    // (the filter group), then expand or collapse all (a view option)
+    const expand = within(row).getByRole('button', {
+      name: /expand all|collapse all/i,
+    })
+    expect(buttons.indexOf(expand)).toBe(buttons.indexOf(search) + 1)
+    expect(buttons[buttons.length - 1]).toBe(expand)
+  })
+
   it('Default renders without error', async () => {
     render(<Default />)
     expect(

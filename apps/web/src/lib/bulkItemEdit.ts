@@ -14,7 +14,10 @@
 // | `mergeRecipeUpdates` | B17 | one full item list per recipe, from every item's plan |
 // | `stockConversionsFromPlans` | B14 | the conversion rows to send, with the typed numbers |
 // | `bulkInput` | B9, Q4 | the save's input, with only the changed keys |
-// | `bulkCanEditCatalog` | B21, B22 | show the two catalog sections? |
+// | `bulkCanEditCatalog` | B21, B22 | show the catalog sections? |
+// | `bulkLinkState` | #715 | one tag or vendor across the picked items: all, none or some |
+// | `nextLinkChoice` | #715 | what a tap on a tag or vendor row does |
+// | `bulkLinkChanges` | #715 | the rows to add and to remove |
 // | `unpackedAllowed` | BP18 | may Unpacked show? |
 // | `packedMustBeWhole` | BP19 | does Packed take whole numbers only? |
 // | `packedUnitLabel` | BP18 | the unit after the Packed label |
@@ -78,6 +81,9 @@ export interface BulkItem extends UnitRow {
   unpackedQuantity: number
   isActive?: boolean | undefined
   dueDate?: Date | undefined
+  /** The item's tags and vendors (issue #715). Left out: none */
+  tagIds?: readonly string[] | undefined
+  vendorIds?: readonly string[] | undefined
 }
 
 /** The values a bulk edit can change, read from one item. */
@@ -464,6 +470,11 @@ export interface BulkChanges {
   estimatedDueDays?: number | null
   /** `null`: emptied, which clears it */
   expirationThreshold?: number | null
+  /** Tags and vendors to give to, or take from, every picked item (#715) */
+  addTagIds?: string[]
+  removeTagIds?: string[]
+  addVendorIds?: string[]
+  removeVendorIds?: string[]
 }
 
 /**
@@ -555,7 +566,82 @@ export function bulkInput({
   if (recipeUpdates && recipeUpdates.length > 0) {
     input.recipeUpdates = recipeUpdates
   }
+  // Tags and vendors (issue #715): an empty list asks for nothing, so it is
+  // left out
+  for (const key of LINK_KEYS) {
+    const ids = changes[key]
+    if (ids && ids.length > 0) input[key] = [...ids]
+  }
   return input
+}
+
+const LINK_KEYS = [
+  'addTagIds',
+  'removeTagIds',
+  'addVendorIds',
+  'removeVendorIds',
+] as const
+
+/**
+ * One tag or vendor across the picked items (issue #715): every item has
+ * it (`all`, a tick), none has it (`none`, empty), or some have it
+ * (`some`, a dash).
+ */
+export type BulkLinkState = 'all' | 'none' | 'some'
+
+export function bulkLinkState(
+  items: readonly BulkItem[],
+  key: 'tagIds' | 'vendorIds',
+  id: string,
+): BulkLinkState {
+  const having = items.filter((item) => (item[key] ?? []).includes(id)).length
+  if (having === 0) return 'none'
+  return having === items.length ? 'all' : 'some'
+}
+
+/** A tap's result: give the row to every picked item, or take it away */
+export type BulkLinkChoice = 'add' | 'remove'
+
+/**
+ * What a tap on a tag or vendor row does (issue #715). `undefined` is "not
+ * touched": the row stays as each item has it. A tap that brings the row
+ * back to how it started is "not touched" again, so a row can always be
+ * undone without a Reset button:
+ *
+ * | Start | Taps go through |
+ * |---|---|
+ * | dash (`some`) | ticked (add), empty (remove), the dash |
+ * | ticked (`all`) | empty (remove), ticked |
+ * | empty (`none`) | ticked (add), empty |
+ */
+export function nextLinkChoice(
+  start: BulkLinkState,
+  choice: BulkLinkChoice | undefined,
+): BulkLinkChoice | undefined {
+  if (start === 'all') return choice === undefined ? 'remove' : undefined
+  if (start === 'none') return choice === undefined ? 'add' : undefined
+  if (choice === undefined) return 'add'
+  return choice === 'add' ? 'remove' : undefined
+}
+
+/**
+ * The rows to add and to remove. A row no longer in `existingIds` (another
+ * tab deleted it while the dialog was open) is dropped: the server refuses
+ * an add of a missing row.
+ */
+export function bulkLinkChanges(
+  choices: Readonly<Record<string, BulkLinkChoice>>,
+  existingIds: readonly string[],
+): { add: string[]; remove: string[] } {
+  const exists = new Set(existingIds)
+  const add: string[] = []
+  const remove: string[] = []
+  for (const [id, choice] of Object.entries(choices)) {
+    if (!exists.has(id)) continue
+    if (choice === 'add') add.push(id)
+    else remove.push(id)
+  }
+  return { add, remove }
 }
 
 /**

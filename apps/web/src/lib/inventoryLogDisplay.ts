@@ -21,12 +21,13 @@ import {
   displayName,
   type InventoryLog,
   type Item,
+  MOVE_LOG_KEY,
   PURCHASE_LOG_KEY,
   STOCK_COUNT_LOG_KEY,
 } from '@/types'
 
 /** The kind of change a row records, or `null` when the row does not say. */
-export type LogKind = 'purchase' | 'cooking' | 'stockCount'
+export type LogKind = 'purchase' | 'cooking' | 'stockCount' | 'move'
 
 // The i18n key paths older rows stored as `logKey`.
 const OLD_PURCHASE_KEY = 'shopping.log.purchasedAt'
@@ -44,6 +45,12 @@ export function logKindOf(log: Pick<InventoryLog, 'logKey'>): LogKind | null {
       return 'cooking'
     case STOCK_COUNT_LOG_KEY:
       return 'stockCount'
+    // Move stock (design 3.1): one row at each place, `delta < 0` at the
+    // source. A bundle from before move stock M2 returns `null` here and
+    // shows the row's `note`, which a move row does not have: the row shows
+    // only its amount, with no label.
+    case MOVE_LOG_KEY:
+      return 'move'
     default:
       return null
   }
@@ -135,6 +142,8 @@ export function formatLogDelta(delta: number, unit: string): string {
 export interface LogNameLookup {
   vendorName: (id: string) => string | undefined
   recipeName: (id: string) => string | undefined
+  /** A location's own name (move rows). Left out: the stored name is shown. */
+  locationName?: (id: string) => string | undefined
 }
 
 function stringOf(value: unknown): string | null {
@@ -265,6 +274,20 @@ export function logLabelOf(
     }
     case 'stockCount':
       return t('items.history.kind.stockCount')
+    case 'move': {
+      // The location's own name today, else the name the row stored (the
+      // location may be renamed or deleted). The row's amount is already in
+      // front of the label, so the label has no amount.
+      const out = 'toLocationId' in params || 'toLocationName' in params
+      const id = stringOf(out ? params.toLocationId : params.fromLocationId)
+      const location =
+        (id !== null ? names.locationName?.(id) : undefined) ??
+        stringOf(out ? params.toLocationName : params.fromLocationName)
+      if (!location) return t('items.history.kind.move')
+      return out
+        ? t('items.history.kind.moveTo', { location })
+        : t('items.history.kind.moveFrom', { location })
+    }
     default:
       return log.note ?? null
   }

@@ -501,3 +501,8 @@ export * from './locationTree'
 // `itemGroupAmountOf`, `itemGroupStatusOf`, `itemGroupShoppingNeedOf`,
 // `countsAsFromPair` and `convertCountsAs`.
 export * from './itemGroups'
+
+// The move stock rules (move stock design 2026-12-28, 2.3 and 3.2):
+// `MOVE_LOG_KEY`, `purchaseDateOfLog`, `newestPurchaseDate`,
+// `movedStockDate` and `moveNeedsDateChoice`.
+export * from './moveStock'

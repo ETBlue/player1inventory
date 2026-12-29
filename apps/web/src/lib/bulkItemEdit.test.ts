@@ -4,7 +4,10 @@ import {
   bulkCanEditCatalog,
   bulkFieldState,
   bulkInput,
+  bulkLinkChanges,
+  bulkLinkState,
   mergeRecipeUpdates,
+  nextLinkChoice,
   numbersEnabled,
   numberUnitLabel,
   packedMustBeWhole,
@@ -616,5 +619,55 @@ describe('the amounts (bulk edit polish BP17 to BP19)', () => {
     expect(
       packedUnitLabel([item('a', { packageUnitNames: {} })], 'en'),
     ).toEqual({ kind: 'packs' })
+  })
+})
+
+describe('tags and vendors (issue #715)', () => {
+  it('bulkLinkState: all, none or some of the picked items have the row', () => {
+    const items = [
+      item('a', { tagIds: ['t1', 't2'], vendorIds: ['v1'] }),
+      item('b', { tagIds: ['t1'] }),
+    ]
+    expect(bulkLinkState(items, 'tagIds', 't1')).toBe('all')
+    expect(bulkLinkState(items, 'tagIds', 't2')).toBe('some')
+    expect(bulkLinkState(items, 'tagIds', 't3')).toBe('none')
+    // An item with no vendor list has no vendor
+    expect(bulkLinkState(items, 'vendorIds', 'v1')).toBe('some')
+    expect(bulkLinkState([], 'tagIds', 't1')).toBe('none')
+  })
+
+  it('nextLinkChoice: a dash row goes to ticked, empty, then back to the dash', () => {
+    expect(nextLinkChoice('some', undefined)).toBe('add')
+    expect(nextLinkChoice('some', 'add')).toBe('remove')
+    expect(nextLinkChoice('some', 'remove')).toBeUndefined()
+  })
+
+  it('nextLinkChoice: a ticked or empty row toggles, and its start means "not touched"', () => {
+    expect(nextLinkChoice('all', undefined)).toBe('remove')
+    expect(nextLinkChoice('all', 'remove')).toBeUndefined()
+    expect(nextLinkChoice('none', undefined)).toBe('add')
+    expect(nextLinkChoice('none', 'add')).toBeUndefined()
+  })
+
+  it('bulkLinkChanges: splits the choices, and drops a row that no longer exists', () => {
+    expect(
+      bulkLinkChanges({ t1: 'add', t2: 'remove', gone: 'add' }, ['t1', 't2']),
+    ).toEqual({ add: ['t1'], remove: ['t2'] })
+    expect(bulkLinkChanges({}, ['t1'])).toEqual({ add: [], remove: [] })
+  })
+
+  it('bulkInput sends only the non-empty link lists', () => {
+    const input = bulkInput({
+      itemIds: ['a', 'b'],
+      changes: { addTagIds: ['t1'], removeTagIds: [], removeVendorIds: ['v1'] },
+    })
+    expect(input).toEqual({
+      itemIds: ['a', 'b'],
+      addTagIds: ['t1'],
+      removeVendorIds: ['v1'],
+    })
+    // Links only: no `stock`, no `settings`
+    expect(input.settings).toBeUndefined()
+    expect(input.stock).toBeUndefined()
   })
 })

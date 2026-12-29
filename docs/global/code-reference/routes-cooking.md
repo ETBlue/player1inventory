@@ -109,3 +109,22 @@ Row 3:            [A / T at {location} · N empty · N low stock]
 - `src/routes/cooking.test.tsx` — integration tests
 - `src/routes/cooking.stories.tsx` — Storybook stories (Default, WithRecipes, Offline, WithCheckedRecipe, WithExpandedRecipe, NonConsumableIgnored, WithActiveToolbar, WithSearch, SortByRecent, SortByCount, StockStatusHealthy, StockStatusPartial, StockStatusUnavailable, NotStockedHereSplit, MemberReadOnly)
 - `src/components/recipe/CookingControlBar/CookingControlBar.tsx` — second-row toolbar component
+
+### The total view (sub-locations plan PR W2b)
+
+What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations in the list*.
+
+- The page reads `useItemsInView()`: an item stocked anywhere in the tree is available.
+  `CookingControlBar` gets `<ActiveSubLocationViewMenu />` as `viewMenu` (row 2, after expand all; the order is sort, search, expand all, Sub-locations). The
+  recipe card says `cooking.recipe.availableInTree` / `unavailableInTree` on the total view.
+- **Done:** the confirm's `PlaceChoiceList` (**Take from**) lists, for an item held by two or more
+  places, `cookingPlaceChoices(line)`: the places with stock in expiry order (`dueDate`, the location
+  itself has no fixed first place, no date last in tree order), all ticked at first. `cookPicks`
+  holds the ticked ids per item. `cookingTakes(line, amount, activeLocationId, chosen)`
+  (`lib/treePlaces.ts`) splits the amount over the ticked places in that order; what they lack goes on
+  the first take. The "not enough" warning sums the ticked places. One item may become several
+  `ConsumeRecipesItemInput` lines; a line at the active location names no place.
+- `useConsumeRecipes` sends each line's `locationId`, and on the total view reads
+  `pantryVariables(active, true)` again (`pantry`). Local: `localStock` holds one row per place, and
+  `consumeRecipesBatch` writes each line at its place (`LocationNotInTreeError` for another tree).
+- Tests: `cooking.subLocations.test.tsx` (local, real writes), `hooks/useConsumeRecipes.cloud.test.tsx`.

@@ -2578,3 +2578,50 @@ describe('QuickUpdateDialog — the form lock', () => {
     expect(elementAt(onSubmit.mock.calls, 1)[0].packedQuantity).toBe(3)
   })
 })
+
+describe('QuickUpdateDialog — the Move button (move stock M2.5)', () => {
+  const renderWithMove = () => {
+    const moveAction = vi.fn(
+      (state: { disabled: boolean; disabledHint?: string }) => (
+        <button type="button" disabled={state.disabled}>
+          Move…
+        </button>
+      ),
+    )
+    render(
+      <QuickUpdateDialog
+        item={makeItem({ packedQuantity: 2 })}
+        isOpen={true}
+        onClose={() => {}}
+        onSubmit={async () => {}}
+        settingsAccess={EDITABLE_SETTINGS}
+        moveAction={moveAction}
+      />,
+    )
+    return moveAction
+  }
+
+  it('user sees Move on while the dialog has no edits', () => {
+    // Given the dialog with no edits
+    renderWithMove()
+
+    // Then Move is on
+    expect(screen.getByRole('button', { name: 'Move…' })).toBeEnabled()
+  })
+
+  it('user sees Move off, with the reason, once a number changed', async () => {
+    // Given the dialog
+    const user = userEvent.setup()
+    const moveAction = renderWithMove()
+
+    // When the user changes the packed amount
+    await user.click(screen.getByRole('button', { name: /increase packed/i }))
+
+    // Then Move is off and says why: a move would not carry the edit
+    expect(screen.getByRole('button', { name: 'Move…' })).toBeDisabled()
+    expect(moveAction).toHaveBeenLastCalledWith({
+      disabled: true,
+      disabledHint: 'Save or discard your changes before you move stock.',
+    })
+  })
+})

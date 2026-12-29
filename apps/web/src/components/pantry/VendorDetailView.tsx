@@ -6,6 +6,7 @@ import { BulkEditDialog } from '@/components/item/BulkEditDialog'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
+import { quickEditMoveAction } from '@/components/item/MoveStockAction'
 import {
   NewItemDialog,
   useAddItemDialog,
@@ -367,7 +368,7 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
       {/* Two rows (bulk edit items, design B2, owner Q1; bulk edit polish
           BP1, BP3). Row 1: the location switcher (phone), Back, the title and
           the settings link. Row 2: the item list toolbar (sort, relations,
-          search) with Select at its end. In Select mode the bar takes the
+          search, relations ... Select). In Select mode the bar takes the
           place of row 1 (BP7); row 2 stays (P3). */}
       <ListHeaderRows
         // The page h1 is in row 1; it stays (sr-only) while the bar
@@ -417,8 +418,6 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
                 nameClassName="normal-case"
               />
             </h1>
-            {/* Only on a location with sub-locations (design 4.3) */}
-            <ActiveSubLocationViewMenu />
             {notes.button}
             {!isUnsorted && (
               <Link
@@ -461,6 +460,8 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
         }
         row2={
           <ItemListToolbar
+            // Only on a location with sub-locations (design 4.3)
+            viewMenu={<ActiveSubLocationViewMenu />}
             variant="row2"
             sortBy={sortBy}
             sortDirection={sortDirection}
@@ -576,6 +577,10 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
           onSelectPlace={quickUpdatePlace.onSelectPlace}
           isOpen={true}
           onClose={() => setQuickUpdateItemId(null)}
+          moveAction={quickEditMoveAction(
+            quickUpdatePlace.item ?? quickUpdateItem,
+            () => setQuickUpdateItemId(null),
+          )}
           settingsAccess={quickUpdateSave.settingsAccess}
           onSubmit={async (updates, settings) => {
             // `useQuickUpdateSave` writes the stock, and the stock settings

@@ -56,6 +56,8 @@ const COOKED_AT = '2026-11-24T08:00:00.000Z'
 let packed = 5
 let lastCookedAt: string | null = null
 let pantryLocations: string[] = []
+let pantryVariables: Record<string, unknown>[] = []
+let consumeVariables: Record<string, unknown>[] = []
 
 const any = () => true
 
@@ -69,6 +71,7 @@ const MOCKS = [
     result: (vars: Record<string, unknown>) => {
       const locationId = vars.locationId as string
       pantryLocations.push(locationId)
+      pantryVariables.push(vars)
       return {
         data: {
           items: [MILK],
@@ -97,7 +100,8 @@ const MOCKS = [
   {
     request: { query: ConsumeRecipesDocument, variables: any },
     maxUsageCount: Number.POSITIVE_INFINITY,
-    result: () => {
+    result: (vars: Record<string, unknown>) => {
+      consumeVariables.push(vars)
       packed = 3
       lastCookedAt = COOKED_AT
       return {
@@ -166,6 +170,8 @@ describe('useConsumeRecipes (cloud) refreshes what the cook changed', () => {
     packed = 5
     lastCookedAt = null
     pantryLocations = []
+    pantryVariables = []
+    consumeVariables = []
   })
 
   it('user sees the new quantity on the cooking page right after Done', async () => {
@@ -217,5 +223,35 @@ describe('useConsumeRecipes (cloud) refreshes what the cook changed', () => {
         new Date(COOKED_AT),
       ),
     )
+  })
+
+  it("user cooking on the total view sends each line's place and reads the total list again", async () => {
+    // Given the cooking page is loaded
+    const { result } = renderCooking()
+    await waitFor(() => expect(result.current.items.data).toHaveLength(1))
+    pantryVariables = []
+
+    // When the user cooks 1 Milk at the location and 1 from a sub-location
+    // (sub-locations plan PR W2b, owner answer N6), on the total view
+    await result.current.consume.mutateAsync({
+      ...cook,
+      items: [
+        { itemId: 'item-milk', delta: -1 },
+        { itemId: 'item-milk', delta: -1, locationId: 'loc-bag' },
+      ],
+      pantry: { locationId: LOC_A, includeSubLocations: true },
+    })
+
+    // Then the cook names the place of the second line only
+    const input = consumeVariables[0]?.input as {
+      items: Array<Record<string, unknown>>
+    }
+    expect(input.items[0]).not.toHaveProperty('locationId')
+    expect(input.items[1]).toMatchObject({ locationId: 'loc-bag' })
+    // And the list read again is the total one, the list on screen
+    expect(pantryVariables).toContainEqual({
+      locationId: LOC_A,
+      includeSubLocations: true,
+    })
   })
 })

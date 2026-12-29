@@ -63,6 +63,23 @@ const HELPER_FILES: Record<string, string> = {
 
 /** Reads that are not a catalog row's name for display. */
 const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
+  'components/item/MoveStockDialog/MoveStockDialog.tsx': {
+    name: 7,
+    reason: 'the target location name in the texts (a location, as stored)',
+  },
+  'components/item/MoveStockAction/MoveStockAction.tsx': {
+    name: 5,
+    reason:
+      'location names and paths of the move places (a location, as stored)',
+  },
+  'lib/moveStock.ts': {
+    name: 1,
+    reason: 'an error class sets its own name (MoveStockError)',
+  },
+  'routes/items/$id/log.tsx': {
+    name: 1,
+    reason: 'the location names of move rows (a location, as stored)',
+  },
   'components/location/ParentLocationField/ParentLocationField.tsx': {
     name: 1,
     reason: 'location name of a parent choice',
@@ -268,9 +285,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   'db/index.ts': { name: 2, reason: 'the v23 upgrade fills `names`' },
   'db/operations.ts': {
-    name: 7,
+    name: 10,
     reason:
-      'local writers write the mirror; a location tree refusal names the location',
+      'local writers write the mirror; a location tree refusal names the location; an error class sets its own name (LocationNotInTreeError); a move log snapshots the two location names',
   },
   'hooks/useItems.ts': {
     name: 1,

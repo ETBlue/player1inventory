@@ -186,3 +186,37 @@ query ItemStockIdsAtLocation($locationId: ID!) {
     id
   }
 }
+
+# Move stock (move stock design docs/features/locations/2026-12-28-move-stock-design.md,
+# section 4; plan M2.2): one item's amount from one location to another, with
+# its date. Both rows come back; `useMoveStock` reads the lists again.
+mutation MoveStock($input: MoveStockInput!) {
+  moveStock(input: $input) {
+    from {
+      id
+      itemId
+      locationId
+      targetQuantity
+      refillThreshold
+      packedQuantity
+      unpackedQuantity
+      dueDate
+      isActive
+      createdAt
+      updatedAt
+    }
+    to {
+      id
+      itemId
+      locationId
+      targetQuantity
+      refillThreshold
+      packedQuantity
+      unpackedQuantity
+      dueDate
+      isActive
+      createdAt
+      updatedAt
+    }
+  }
+}

@@ -14,6 +14,7 @@ function Harness({
   round,
   disabled,
   min,
+  max,
   onStepSpy,
 }: {
   initial: number
@@ -21,6 +22,7 @@ function Harness({
   round?: (n: number) => number
   disabled?: boolean
   min?: number
+  max?: number
   onStepSpy?: (next: number) => void
 }) {
   const [value, setValue] = useState(initial)
@@ -34,6 +36,7 @@ function Harness({
       step={step}
       {...(round ? { round } : {})}
       {...(min !== undefined ? { min } : {})}
+      {...(max !== undefined ? { max } : {})}
       decreaseLabel="Decrease quantity"
       increaseLabel="Increase quantity"
       {...(disabled !== undefined ? { disabled } : {})}
@@ -49,6 +52,20 @@ const increaseButton = () =>
   screen.getByRole('button', { name: 'Increase quantity' })
 
 describe('QuantityStepper', () => {
+  it('user cannot step above max: + clamps to it, then turns off', async () => {
+    // Given a stepper at 1.5 with a step of 1 and a max of 2 (the move
+    // dialog caps each field at the source's amount)
+    const user = userEvent.setup()
+    render(<Harness initial={1.5} step={1} max={2} />)
+
+    // When the user clicks +
+    await user.click(increaseButton())
+
+    // Then the value stops at the max, and + is off
+    expect(input()).toHaveValue(2)
+    expect(increaseButton()).toBeDisabled()
+  })
+
   it('user can step the value up by the given step', async () => {
     // Given a stepper at 2 with a step of 1
     const user = userEvent.setup()

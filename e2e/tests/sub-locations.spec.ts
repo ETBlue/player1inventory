@@ -18,6 +18,8 @@ import { LocationsPage } from '../pages/settings/LocationsPage'
 // | 7 | "My Home" (PR W1b, N11) | its Parent location field is turned off, with the reason |
 // | 8 | delete with sub-locations (PR W1b) | the default moves them up; "Delete them too" removes them |
 // | 9 | the Pantry total view (PR W2) | House shows the total of House and Go bag, never Car; "House only" shows House's own; quick edit writes the picked place only |
+// | 10 | Shopping on the total view (PR W2b) | House's cart lists a Go bag item; the checkout puts Water in House, never in Go bag |
+// | 11 | Cooking on the total view (PR W2b) | the person leaves House out, so the cook takes from Go bag; never Car |
 //
 // ── THE FIXTURE ──────────────────────────────────────────────────────────────
 //
@@ -427,4 +429,160 @@ test('user sees the total of a location and its sub-locations in the Pantry, and
   expect(packed('bag')).toBe(4)
   expect(packed('house')).toBe(1)
   expect(packed('car')).toBe(5)
+})
+
+// The Water rows of tests 10 and 11 (PR W2b): one per place
+function waterAndBeans(fields: {
+  house: [number, number]
+  bag: [number, number]
+  car: [number, number]
+}) {
+  const stockRow = (
+    itemId: string,
+    locationId: string,
+    [packedQuantity, targetQuantity]: [number, number],
+  ) => ({
+    id: `${itemId}@${locationId}`,
+    itemId,
+    locationId,
+    isActive: true,
+    packedQuantity,
+    unpackedQuantity: 0,
+    targetQuantity,
+    refillThreshold: 0,
+    createdAt: new Date(now),
+    updatedAt: new Date(now),
+  })
+  return [
+    stockRow('water', 'house', fields.house),
+    stockRow('water', 'bag', fields.bag),
+    stockRow('water', 'car', fields.car),
+    stockRow('beans', 'bag', [1, 3]),
+  ]
+}
+
+function shoppingItem(id: string, name: string) {
+  return {
+    id,
+    name,
+    tagIds: [],
+    vendorIds: [],
+    targetUnit: 'package',
+    packageUnit: 'bottle',
+    consumeAmount: 1,
+    createdAt: new Date(now),
+    updatedAt: new Date(now),
+  }
+}
+
+test('user can check out a cart on the total view, and the new stock goes to the location itself', async ({
+  page,
+}) => {
+  // Given Water with a target at House and in Go bag, Canned beans only in
+  // Go bag, and 2 Water in House's cart
+  await seedTree(page)
+  await seedRows(page, 'items', [
+    shoppingItem('water', 'Water'),
+    shoppingItem('beans', 'Canned beans'),
+  ])
+  await seedRows(
+    page,
+    'itemStocks',
+    waterAndBeans({ house: [1, 2], bag: [3, 4], car: [5, 9] }),
+  )
+  await seedRows(page, 'shoppingCarts', [{ id: 'house:no-vendor' }])
+  await seedRows(page, 'cartItems', [
+    { id: 'ci-water', cartId: 'house:no-vendor', itemId: 'water', quantity: 2 },
+  ])
+  await page.evaluate(() => {
+    localStorage.setItem('active-location-id:local', 'house')
+  })
+
+  // When the user opens House's cart
+  await page.goto('/shopping/no-vendor')
+  const main = page.getByRole('main')
+
+  // Then Canned beans, stocked only in Go bag, is in the list with its place
+  await expect(main.getByText('In Go bag')).toBeVisible()
+
+  // When the user presses Done (aria-label "Done", routes/shopping/$vendorId.tsx)
+  // and confirms; the confirm says where the stock goes and asks nothing
+  await main.getByRole('button', { name: 'Done' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(
+    dialog.getByText(
+      'New stock goes to House. You can move it to a sub-location later.',
+    ),
+  ).toBeVisible()
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await expect(page).toHaveURL(/\/shopping(\?|$)/)
+
+  // Then the 2 bottles went to House, and Go bag and Car are unchanged
+  await expect
+    .poll(async () => {
+      const rows = await readRows(page, 'itemStocks')
+      return rows.find((r) => r.id === 'water@house')?.packedQuantity
+    })
+    .toBe(3)
+  const rows = await readRows(page, 'itemStocks')
+  expect(rows.find((r) => r.id === 'water@bag')?.packedQuantity).toBe(3)
+  expect(rows.find((r) => r.id === 'water@car')?.packedQuantity).toBe(5)
+})
+
+test('user can cook on the total view and leave the location itself out', async ({
+  page,
+}) => {
+  // Given Water at House (1) and in Go bag (3), and Car (5); a recipe that
+  // uses 2 Water
+  await seedTree(page)
+  await seedRows(page, 'items', [
+    shoppingItem('water', 'Water'),
+    shoppingItem('beans', 'Canned beans'),
+  ])
+  await seedRows(
+    page,
+    'itemStocks',
+    waterAndBeans({ house: [1, 2], bag: [3, 4], car: [5, 9] }),
+  )
+  await seedRows(page, 'recipes', [
+    {
+      id: 'soup',
+      name: 'Soup',
+      items: [{ itemId: 'water', defaultAmount: 2 }],
+      createdAt: new Date(now),
+      updatedAt: new Date(now),
+    },
+  ])
+  await page.evaluate(() => {
+    localStorage.setItem('active-location-id:local', 'house')
+  })
+
+  // When the user ticks Soup and presses Done (aria-label "Done",
+  // routes/cooking.tsx), unticks House under Water (PlaceChoiceList) and
+  // confirms
+  await page.goto('/cooking')
+  const main = page.getByRole('main')
+  await expect(
+    main.getByText('1 / 1 in House and its sub-locations'),
+  ).toBeVisible()
+  await main.getByRole('checkbox', { name: 'Soup' }).click()
+  await main.getByRole('button', { name: 'Done' }).click()
+  const dialog = page.getByRole('alertdialog')
+  const water = dialog.getByRole('group', { name: 'Water' })
+  await expect(water.getByRole('checkbox', { name: 'Go bag' })).toBeChecked()
+  await water.getByRole('checkbox', { name: 'House' }).click()
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await expect(dialog).toBeHidden()
+
+  // Then Go bag gave all 2; House and Car are unchanged
+  await expect
+    .poll(async () => {
+      const rows = await readRows(page, 'itemStocks')
+      return rows.find((r) => r.id === 'water@bag')?.packedQuantity
+    })
+    .toBe(1)
+  const rows = await readRows(page, 'itemStocks')
+  expect(rows.find((r) => r.id === 'water@house')?.packedQuantity).toBe(1)
+  expect(rows.find((r) => r.id === 'water@car')?.packedQuantity).toBe(5)
 })

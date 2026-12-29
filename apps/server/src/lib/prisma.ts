@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { assertLocalE2eDatabaseUrl, e2eDatabaseKind } from './databaseUrl.js'
+import { withConnectionTimeouts } from './prismaUrl.js'
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient }
 
@@ -55,8 +56,24 @@ export function resolveDatasourceUrl(env: NodeJS.ProcessEnv): string | undefined
   return localUrl
 }
 
+/**
+ * The URL the server's PrismaClient uses: the E2E database from
+ * `resolveDatasourceUrl`, or else `DATABASE_URL` (the one `schema.prisma`
+ * names), with the time limits of `withConnectionTimeouts` added
+ * (lib/prismaUrl.ts; bug doc
+ * docs/global/bugs/2026-12-29-bug-server-db-drop-recovery.md).
+ *
+ * `undefined` only when `DATABASE_URL` is unset outside E2E: then the client
+ * is built without a URL, and Prisma gives its own "env var not found" error.
+ * Pure, like `resolveDatasourceUrl`.
+ */
+export function clientDatasourceUrl(env: NodeJS.ProcessEnv): string | undefined {
+  const url = resolveDatasourceUrl(env) ?? env.DATABASE_URL
+  return url ? withConnectionTimeouts(url) : undefined
+}
+
 function createClient(): PrismaClient {
-  const url = resolveDatasourceUrl(process.env)
+  const url = clientDatasourceUrl(process.env)
   return url ? new PrismaClient({ datasources: { db: { url } } }) : new PrismaClient()
 }
 

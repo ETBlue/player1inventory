@@ -76,6 +76,48 @@ extend type Mutation {
   # id or an id in both lists is BAD_USER_INPUT (reason BULK_LIMIT or
   # DUPLICATE_ID). Returns every stock row of the location after the save.
   setLocationItems(locationId: ID!, addItemIds: [ID!]!, removeItemIds: [ID!]!): [ItemStock!]!
+  # Move an amount of one item's stock from one location to another, with its
+  # date (move stock design docs/features/locations/2026-12-28-move-stock-design.md,
+  # section 4). Location role `participant` at BOTH places; both in one
+  # household (else BAD_USER_INPUT, reason OTHER_HOUSEHOLD). One transaction:
+  # the two stock rows, and two `move` inventory logs. "Checked" now at both.
+  # Refusals are BAD_USER_INPUT with a reason: INVALID_AMOUNT,
+  # NOTHING_TO_MOVE, SAME_LOCATION, NOT_ENOUGH_STOCK, STOCK_CHANGED (a row
+  # changed after the dialog loaded it; nothing is written).
+  moveStock(input: MoveStockInput!): MoveStockResult!
+}
+
+input MoveStockInput {
+  itemId: ID!
+  fromLocationId: ID!
+  toLocationId: ID!
+  # Each >= 0, and at least one > 0. A move never opens a package.
+  packedQuantity: Float!
+  unpackedQuantity: Float!
+  # The source row's `updatedAt` the dialog showed.
+  fromBaseUpdatedAt: String!
+  # The target row's `updatedAt` the dialog showed; null = it had no row.
+  toBaseUpdatedAt: String
+  # Which date the target keeps when it already holds the item with another
+  # date. Left out = EARLIEST. Not used when the target holds nothing.
+  dateChoice: MoveDateChoice
+  # Used only when the target row is created. Default 0 ("no target").
+  newTargetQuantity: Float
+  newRefillThreshold: Float
+  # true turns "Active here" on at the target. Default false: the target
+  # keeps its value. A new row is always active.
+  makeActive: Boolean
+}
+
+enum MoveDateChoice {
+  EARLIEST
+  TARGET
+  MOVED
+}
+
+type MoveStockResult {
+  from: ItemStock!
+  to: ItemStock!
 }
 
 # One stocked location whose tracked quantities the switch moves. `quantities`

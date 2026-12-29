@@ -131,7 +131,8 @@
     "checkoutDialog": {
       "title": "Complete shopping trip?",
       "description": "Quantities will be updated based on your cart.",
-      "clearNote": "Clear the note"
+      "clearNote": "Clear the note",
+      "placesNote": "New stock goes to {{location}}. You can move it to a sub-location later."
     },
     "log": {
       "purchasedAt": "purchased at {{vendor}}",
@@ -159,12 +160,14 @@
     "recipe": {
       "itemCount": "{{count}} / {{total}} selected",
       "availableHere": "{{count}} / {{total}} at {{location}}",
+      "availableInTree": "{{count}} / {{total}} in {{location}} and its sub-locations",
       "emptyCount_one": "{{count}} empty",
       "emptyCount_other": "{{count}} empty",
       "lowStockCount_one": "{{count}} low stock",
       "lowStockCount_other": "{{count}} low stock",
       "noItems": "No items in this recipe.",
       "unavailable": "Not stocked at {{location}}",
+      "unavailableInTree": "Not stocked in {{location}} or its sub-locations",
       "collapseName": "Collapse {{name}}",
       "expandName": "Expand {{name}}",
       "decreaseServings": "Decrease servings",
@@ -179,7 +182,11 @@
       "description": "This will reduce your inventory.",
       "warningHeader": "Warning — insufficient stock:",
       "requested": "requested",
-      "available": "available"
+      "available": "available",
+      "places": "Take from",
+      "placesHint": "The earliest date is used first. Untick a place to leave it out.",
+      "placeDetail": "{{quantity}} left · {{date}}",
+      "placeDetailNoDate": "{{quantity}} left · no date"
     },
     "consumeFailed": "Could not finish cooking. Please try again.",
     "cancelDialog": {
@@ -358,7 +365,19 @@
       "tooManyPicked": "You can edit up to {{max}} items at once.",
       "tooLarge": "This edit is too large to save at once. Pick fewer items.",
       "daysRequired": "Enter the days for these items. Their stored days differ.",
-      "loadingStock": "Loading the stock…"
+      "loadingStock": "Loading the stock…",
+      "tagsField": "Tags",
+      "vendorsField": "Vendors",
+      "linksHint": "A dash means only some of the items have it. Tap to give it to every item, or to take it away from every item.",
+      "addTags": "Add tags",
+      "removeTags": "Remove tags",
+      "addVendors": "Add vendors",
+      "removeVendors": "Remove vendors",
+      "editTags": "Edit tags",
+      "editVendors": "Edit vendors",
+      "noLinkChanges": "No changes",
+      "summaryAdd": "Add:",
+      "summaryRemove": "Remove:"
     },
     "subLocations": {
       "menu": "Sub-locations",
@@ -654,7 +673,10 @@
         "purchase": "Bought",
         "cookingIn": "Used in {{recipes}}",
         "cooking": "Used in cooking",
-        "stockCount": "Stock count"
+        "stockCount": "Stock count",
+        "move": "Moved",
+        "moveTo": "Moved to {{location}}",
+        "moveFrom": "Moved from {{location}}"
       },
       "listSeparator": ", ",
       "when": "{{weekday}}, {{date}} · {{time}}",
@@ -676,6 +698,29 @@
       "recipeCount_one": "{{count}} recipe",
       "recipeCount_other": "{{count}} recipes",
       "inactive": "Inactive"
+    },
+    "moveStock": {
+      "title": "Move {{item}}",
+      "button": "Move…",
+      "buttonLabel": "Move {{item}} from {{location}}",
+      "from": "From",
+      "to": "Move to",
+      "toPlaceholder": "Pick a location",
+      "all": "Move all",
+      "move": "Move",
+      "dateResult": "{{location}} will have {{date}}.",
+      "dateAsk": "{{location}} already has {{item}} with another date. Which date should it keep?",
+      "dateEarliest": "Keep the earliest ({{date}})",
+      "dateTarget": "Keep {{location}}'s date ({{date}})",
+      "dateMoved": "Use the moved stock's date ({{date}})",
+      "noDate": "no date",
+      "newRow": "{{item}} is new at {{location}}. Set its target and refill level.",
+      "inactive": "{{item}} is not active at {{location}}.",
+      "makeActive": "Make {{item}} active at {{location}}",
+      "inactiveHint": "While it is not active, {{location}} shows no expiry or low stock warning for it.",
+      "changed": "Someone changed the stock of {{item}}. Check it and move again.",
+      "failed": "Could not move the stock. Please try again.",
+      "saveFirst": "Save or discard your changes before you move stock."
     }
   },
   "itemFilters": {

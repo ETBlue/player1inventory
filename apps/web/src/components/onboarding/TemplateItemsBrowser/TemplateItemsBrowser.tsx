@@ -255,7 +255,9 @@ export function TemplateItemsBrowser({
         </Button>
       </Toolbar>
 
-      {/* Row 2: Filters / Search / Select All */}
+      {/* Row 2 in groups (design guide *Patterns › List Toolbars*, *The groups
+          of row 2*): the filter group (Filters, then Search last), then the
+          action Select All, aligned right */}
       <Toolbar className="bg-transparent border-none">
         <Button
           size="icon"

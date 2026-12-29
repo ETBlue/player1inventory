@@ -6,6 +6,7 @@ import { BulkEditDialog } from '@/components/item/BulkEditDialog'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
+import { quickEditMoveAction } from '@/components/item/MoveStockAction'
 import { NewItemDialog } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
@@ -298,7 +299,7 @@ export function PantryListView() {
     <div className="h-[100cqh] grid grid-rows-[auto_1fr]">
       {/* Two rows at every width (bulk edit polish, BP1 and BP2). Row 1: the
           switcher (phone; the sidebar has it on desktop), the view toggle and
-          Add. Row 2: sort ... search, with Select at its end. In Select mode
+          Add. Row 2: sort, filters, search, view options ... Select. In Select mode
           the bar takes the place of row 1 (BP7); row 2 stays (P3). */}
       <ListHeaderRows
         row1={
@@ -317,8 +318,6 @@ export function PantryListView() {
               }}
             />
             <span className="flex-1" />
-            {/* Only on a location with sub-locations (design 4.3) */}
-            <ActiveSubLocationViewMenu />
             {notes.button}
             {/* Adding stocks an item here: a location write (H5 task F.6) */}
             {canEditHere && (
@@ -357,6 +356,8 @@ export function PantryListView() {
         overlay={notes.panel}
         row2={
           <ItemListToolbar
+            // Only on a location with sub-locations (design 4.3)
+            viewMenu={<ActiveSubLocationViewMenu />}
             variant="row2"
             sortBy={sortBy}
             sortDirection={sortDirection}
@@ -508,6 +509,10 @@ export function PantryListView() {
             onSelectPlace={quickUpdatePlace.onSelectPlace}
             isOpen={true}
             onClose={() => setQuickUpdateItemId(null)}
+            moveAction={quickEditMoveAction(
+              quickUpdatePlace.item ?? quickUpdateItem,
+              () => setQuickUpdateItemId(null),
+            )}
             settingsAccess={quickUpdateSave.settingsAccess}
             onSubmit={async (updates, settings) => {
               // `useQuickUpdateSave` writes the stock, and the stock settings

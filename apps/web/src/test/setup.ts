@@ -203,6 +203,11 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // Called UNCONDITIONALLY by `useMoveStock` (move stock plan M2.2).
+    useMoveStockMutation: () => [
+      vi.fn().mockResolvedValue({ data: undefined }),
+      { loading: false },
+    ],
     // Called UNCONDITIONALLY by `useApplyUnitSwitch` since PR 3c made it
     // dual-mode — a hook cannot sit behind the `mode === 'cloud'` branch.
     useApplyUnitSwitchMutation: () => [

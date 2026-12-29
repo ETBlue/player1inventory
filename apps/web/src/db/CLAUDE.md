@@ -2,7 +2,7 @@
 
 The local-mode data source. `index.ts` declares the Dexie schema, `operations.ts` holds every read/write. Components never touch Dexie directly — they go through the Query hooks in `src/hooks/` (see `src/hooks/CLAUDE.md`).
 
-**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`, `operations.links.test.ts`), `referenceRows.ts` and `referenceOperations.ts` (+ `operations.reference.test.ts`, v26), `nameProposalRejections.ts` (+ `nameProposalRejections.test.ts`, v27), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`, `upgradeV25.test.ts`, `upgradeV26.test.ts`, `upgradeV28.test.ts`, `operations.locationTree.test.ts`.
+**Files:** `index.ts` (schema + migrations), `operations.ts` (+ `operations.test.ts`, `operations.consumable.test.ts`, `operations.notes.test.ts`, `operations.links.test.ts`, `operations.moveStock.test.ts`), `referenceRows.ts` and `referenceOperations.ts` (+ `operations.reference.test.ts`, v26), `nameProposalRejections.ts` (+ `nameProposalRejections.test.ts`, v27), `migrations.test.ts`, `upgradeV15.test.ts`, `upgradeV16.test.ts`, `upgradeV17.test.ts`, `upgradeV18.test.ts`, `upgradeV19V20.test.ts`, `upgradeV21.test.ts`, `upgradeV22.test.ts`, `upgradeV23.test.ts`, `upgradeV24.test.ts`, `upgradeV25.test.ts`, `upgradeV26.test.ts`, `upgradeV28.test.ts`, `operations.locationTree.test.ts`.
 
 ## Schema versioning
 
@@ -536,5 +536,12 @@ recipe updates, so a list that still names it cannot bring it back). `importLoca
 every strategy with `removeNonConsumableRecipeLinks()`, so a backup's link to a non-consumable
 item is dropped, not refused. `createRecipe` and `updateRecipe` became `rw` transactions over
 `items` and `recipes` for the check. Tests: `operations.consumable.test.ts`.
+
+**Move stock (local, since 2026-12-29).** `moveStock` runs the server's checks
+(`checkMoveInput`, the base `updatedAt` of both rows, `NOT_ENOUGH_STOCK`) and its writes in
+ONE `rw` transaction over `items`, `itemStocks`, `inventoryLogs` and `locations`; a refusal is
+`MoveStockError` (`lib/moveStock.ts`). It writes two `move` logs. Local mode keeps no
+`lastCheckedAt`. `getLastPurchaseDate` reads `newestPurchaseDate` (`@p1i/types`), so a move's
+`purchasedAt` counts as in cloud. Tests: `operations.moveStock.test.ts`.
 
 > Details of the location-scoped behaviour live with their features: `src/routes/settings/household/locations/CLAUDE.md` (locations, delete cascade, orphans), `src/routes/items/CLAUDE.md` (the Stock pager and what removal destroys), `src/routes/CLAUDE.md` (active-location scoping).

@@ -14,6 +14,8 @@ export const MAX_BULK_ITEMS = 200
 export const MAX_BULK_CONVERSIONS = 1000
 /** At most this many recipe lists in one bulk edit (the server's limit). */
 export const MAX_BULK_RECIPES = 200
+/** At most this many ids in each tag or vendor list (the server's limit, #715). */
+export const MAX_BULK_LINK_IDS = 100
 
 /**
  * `extensions.reason`: the edit is over a limit (too many items, a repeated

@@ -137,6 +137,38 @@ happens to them with two buttons (a choice of two, *Patterns › Forms*):
 confirm opens, and "Delete them too". A line under the buttons says what each
 choice keeps or deletes.
 
+## The move stock dialog
+
+**Move…** moves an amount of one item from one location to another, with its date (move
+stock design, `docs/features/locations/2026-12-28-move-stock-design.md`). It is a button
+below the picked place's fields in the Pantry quick edit dialog, and on each location page
+of the item Stock tab. Both open the same dialog, over the quick edit dialog when it starts
+there.
+
+The button is hidden where the person is only a viewer of the source, where the source
+holds nothing, and when no other location may take the stock (in cloud, a location needs
+the role `participant`). It is off, with a short line that says why, while the quick edit
+dialog or the Stock tab has unsaved changes: a move would not carry them. After a move the
+quick edit dialog closes too, and the Stock tab shows the new amounts.
+
+| Part | Rule |
+|---|---|
+| **From** | the source as its path ("House › Go bag"), with its amount and bar, as an item card shows them. Fixed |
+| **Move to** | a select of every location the person may change, as paths, in tree order, the source left out. Nothing is picked at first. After a pick, the place's own amount shows under it |
+| **Packed / Unpacked** | the quick edit steppers, each capped at what the source holds: `+` stops there. A non-consumable item has one **Amount** field. A move never opens a package |
+| **Move all** | fills both fields with all the source holds |
+| **The date** | only for an item that tracks an expiry. When the target holds the item with another date: a question that names the target, and three radio buttons, each with the date it gives: **Keep the earliest** (picked at first), **Keep `{target}`'s date**, **Use the moved stock's date**. Otherwise one line: "Go bag will have Jan 5, 2027." In "days from purchase" mode the dates shown are expiry dates |
+| **A new place** | when the target never held the item: a line that says so, and **Target** and **Refill below** steppers, both 0 at first. Nothing is copied from another place |
+| **Not active** | when the item is inactive at the target: "`{item}` is not active at `{location}`.", a checkbox **Make `{item}` active at `{location}`** (off at first) and, under it, the hint that an inactive place shows no expiry or low stock warning |
+| **Buttons** | Cancel on the left, **Move** on the right. Move is off until a target and an amount are set |
+
+Three radio buttons, not a group of buttons (*Patterns › Forms*, *A choice of 2 or 3
+options*): each option is a sentence with a date, too long for one row at 390 px.
+
+When someone changed the stock after the dialog opened, nothing moves. The dialog keeps the
+amounts, shows the new amounts in From and Move to, and says "Someone changed the stock of
+`{item}`. Check it and move again." ([Editing together](/patterns/editing-together/), rule 3).
+
 ## A form in a dialog
 
 When a dialog shows a form that is also used elsewhere (a page, with its Save in the top

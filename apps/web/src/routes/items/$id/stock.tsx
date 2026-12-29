@@ -7,6 +7,7 @@ import { OfflineWriteError } from '@/apollo/offlineWriteLink'
 import type { ItemFormValues } from '@/components/item/ItemForm'
 import { ItemForm } from '@/components/item/ItemForm'
 import { LocationPager } from '@/components/item/LocationPager'
+import { MoveStockAction } from '@/components/item/MoveStockAction'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { DeleteButton } from '@/components/shared/DeleteButton'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -342,6 +343,8 @@ function StockTab({ itemId }: { itemId: string }) {
   const [viewedLocationId, setViewedLocationId] = useState<string | null>(null)
   const [pendingPageIndex, setPendingPageIndex] = useState<number | null>(null)
   const [addFailed, setAddFailed] = useState(false)
+  // Bumped after a move, so the stock form takes the new amounts
+  const [moveCount, setMoveCount] = useState(0)
 
   const ordered = locations ?? []
   const wantedIndex = ordered.findIndex(
@@ -455,22 +458,36 @@ function StockTab({ itemId }: { itemId: string }) {
         )}
         {stock ? (
           <StockFormPanel
-            key={viewed.id}
+            // A move changes the amounts under the form: a new key takes
+            // them as its clean values (Move is off while it has edits)
+            key={`${viewed.id}:${moveCount}`}
             item={withLocationStock(item, stock)}
             locationId={viewed.id}
             locationName={viewed.name}
             readOnly={!canEditHere}
             footer={
-              isOrganizerAt(viewed.id) && (
-                <div className="max-w-2xl mx-auto">
+              <div className="max-w-2xl mx-auto">
+                {/* Move stock (plan M2.5): hidden for a viewer and when
+                    this location holds nothing */}
+                <MoveStockAction
+                  item={withLocationStock(item, stock)}
+                  sourceLocationId={viewed.id}
+                  disabled={isDirty}
+                  disabledHint={
+                    isDirty ? t('items.moveStock.saveFirst') : undefined
+                  }
+                  onMoved={() => setMoveCount((n) => n + 1)}
+                  className="mt-4"
+                />
+                {isOrganizerAt(viewed.id) && (
                   <RemoveFromLocationButton
                     itemId={itemId}
                     itemName={displayName(item)}
                     location={viewed}
                     onRemove={handleRemove}
                   />
-                </div>
-              )
+                )}
+              </div>
             }
           />
         ) : (
