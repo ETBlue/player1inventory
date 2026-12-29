@@ -208,6 +208,8 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       mockUseUpsertItemStockMutation(...args),
     useAddItemToLocationMutation: mutationStub,
     useRemoveItemFromLocationMutation: mutationStub,
+    // The Move button (move stock plan M2.5)
+    useMoveStockMutation: mutationStub,
     useCreateItemMutation: mutationStub,
     useUpdateItemMutation: (...args: unknown[]) =>
       mockUseUpdateItemMutation(...args),

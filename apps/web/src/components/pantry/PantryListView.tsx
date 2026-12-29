@@ -6,6 +6,7 @@ import { BulkEditDialog } from '@/components/item/BulkEditDialog'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
+import { quickEditMoveAction } from '@/components/item/MoveStockAction'
 import { NewItemDialog } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
@@ -508,6 +509,10 @@ export function PantryListView() {
             onSelectPlace={quickUpdatePlace.onSelectPlace}
             isOpen={true}
             onClose={() => setQuickUpdateItemId(null)}
+            moveAction={quickEditMoveAction(
+              quickUpdatePlace.item ?? quickUpdateItem,
+              () => setQuickUpdateItemId(null),
+            )}
             settingsAccess={quickUpdateSave.settingsAccess}
             onSubmit={async (updates, settings) => {
               // `useQuickUpdateSave` writes the stock, and the stock settings

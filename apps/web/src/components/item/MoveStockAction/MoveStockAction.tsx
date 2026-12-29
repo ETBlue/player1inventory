@@ -1,5 +1,5 @@
 import { ArrowRightLeft } from 'lucide-react'
-import { useId, useMemo, useState } from 'react'
+import { type ReactNode, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   type MovePlace,
@@ -175,5 +175,31 @@ export function MoveStockAction({
         />
       )}
     </div>
+  )
+}
+
+/**
+ * The `moveAction` of `QuickUpdateDialog` for the picked place: the four
+ * pantry views pass `quickEditMoveAction(item, close)`. `undefined` when the
+ * row names no location. After a move the quick edit closes too: its
+ * numbers are the ones from before the move.
+ */
+export function quickEditMoveAction(
+  item: PantryItem,
+  onMoved: () => void,
+):
+  | ((state: { disabled: boolean; disabledHint?: string }) => ReactNode)
+  | undefined {
+  const sourceLocationId = item.locationId
+  if (!sourceLocationId) return undefined
+  return (state) => (
+    <MoveStockAction
+      item={item}
+      sourceLocationId={sourceLocationId}
+      disabled={state.disabled}
+      disabledHint={state.disabledHint}
+      onMoved={onMoved}
+      className="mt-4"
+    />
   )
 }
