@@ -1,6 +1,12 @@
 import type { BulkEditAccess } from '@/hooks/useBulkItemEdit'
 import type { BulkItem } from '@/lib/bulkItemEdit'
-import type { ItemStock } from '@/types'
+import {
+  type ItemStock,
+  type Tag,
+  TagColor,
+  type TagType,
+  type Vendor,
+} from '@/types'
 
 // Fixtures for `BulkEditDialog`'s `access` prop (bulk edit items, plan task
 // B.5). Tests and stories of the dialog use these instead of the real
@@ -93,6 +99,9 @@ export function editableAccess(
     readsFailed: false,
     canEditLocation: () => true,
     locationRoles: 'ready',
+    tagTypes: [],
+    tags: [],
+    vendors: [],
     ...extra,
   }
 }
@@ -106,4 +115,50 @@ export function memberAccess(
     showMemberNote: true,
     ...extra,
   })
+}
+
+/**
+ * Demo tag types, tags and vendors for the tag and vendor tick lists
+ * (issue #715): two tag types, a child tag, and vendors whose names keep
+ * their own casing.
+ */
+export function linkCatalog(): Pick<
+  BulkEditAccess,
+  'tagTypes' | 'tags' | 'vendors'
+> {
+  const at = new Date(0)
+  const tagType = (id: string): TagType => ({
+    id,
+    name: id,
+    names: { en: id },
+    color: TagColor.blue,
+  })
+  const tag = (id: string, typeId: string, parentId?: string): Tag => ({
+    id,
+    name: id,
+    names: { en: id },
+    typeId,
+    ...(parentId ? { parentId } : {}),
+  })
+  const vendor = (id: string, name: string): Vendor => ({
+    id,
+    name,
+    names: { en: name },
+    createdAt: at,
+  })
+  return {
+    tagTypes: [tagType('category'), tagType('storage')],
+    tags: [
+      tag('dairy', 'category'),
+      tag('cheese', 'category', 'dairy'),
+      tag('vegetables', 'category'),
+      tag('fridge', 'storage'),
+      tag('pantry shelf', 'storage'),
+    ],
+    vendors: [
+      vendor('costco', 'Costco'),
+      vendor('iherb', 'iHerb'),
+      vendor('7-eleven', '7-Eleven'),
+    ],
+  }
 }

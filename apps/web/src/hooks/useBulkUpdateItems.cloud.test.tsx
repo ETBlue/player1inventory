@@ -156,6 +156,52 @@ describe('useBulkUpdateItems — cloud mode', () => {
     expect(refetchSpy.mock.calls[0]?.[0]).not.toContain('ItemLogs')
   })
 
+  it('user changing tags and vendors sends the four lists, and the counts are read again', async () => {
+    // Issue #715. The tag and vendor item counts (Settings › Tags, a tag's
+    // and a vendor's page) are read again by name: this tab gets no CATALOG
+    // event of its own.
+    refetchSpy.mockClear()
+    const { result } = renderHook(() => useBulkUpdateItems(), { wrapper })
+
+    await result.current.mutateAsync({
+      itemIds: ['item-a', 'item-b'],
+      addTagIds: ['tag-1'],
+      removeTagIds: ['tag-2'],
+      addVendorIds: ['vendor-1'],
+      removeVendorIds: ['vendor-2'],
+    })
+
+    expect(cloudServer.calls.useBulkUpdateItemsMutation).toStrictEqual([
+      {
+        input: {
+          itemIds: ['item-a', 'item-b'],
+          addTagIds: ['tag-1'],
+          removeTagIds: ['tag-2'],
+          addVendorIds: ['vendor-1'],
+          removeVendorIds: ['vendor-2'],
+        },
+      },
+    ])
+    const list = refetchSpy.mock.calls[0]?.[0]
+    expect(list).toContain('ItemCountByTag')
+    expect(list).toContain('ItemCountsByTag')
+    expect(list).toContain('ItemCountByVendor')
+  })
+
+  it('user changing no tag or vendor gets no count read', async () => {
+    refetchSpy.mockClear()
+    const { result } = renderHook(() => useBulkUpdateItems(), { wrapper })
+
+    await result.current.mutateAsync({
+      itemIds: ['item-a'],
+      stock: { targetQuantity: 3 },
+    })
+
+    const list = refetchSpy.mock.calls[0]?.[0]
+    expect(list).not.toContain('ItemCountByTag')
+    expect(list).not.toContain('ItemCountByVendor')
+  })
+
   it('a refused bulk edit rejects', async () => {
     // Given the server refuses the request
     cloudServer.failing.add('useBulkUpdateItemsMutation')

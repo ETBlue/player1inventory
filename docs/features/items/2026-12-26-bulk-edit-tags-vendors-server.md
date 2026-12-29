@@ -2,7 +2,8 @@
 
 Date: 2026-12-26. Status: ✅ built (branch `feature/bulk-edit-tags-vendors-server`). Issue
 [#715](https://github.com/ETBlue/player1inventory/issues/715). Server only; the app UI does not
-change. The web part (BE-W) comes later, in its own PR (queue row 8 of
+change. The web part (BE-W) is built in its own PR:
+[`2026-12-29-bulk-edit-tags-vendors-web.md`](2026-12-29-bulk-edit-tags-vendors-web.md) (queue row 8 of
 [`2026-12-26-interchangeable-groups-plan.md`](2026-12-26-interchangeable-groups-plan.md)).
 
 Earlier work: the bulk edit design, section 6

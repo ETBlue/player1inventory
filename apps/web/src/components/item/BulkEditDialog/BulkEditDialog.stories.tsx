@@ -1,11 +1,12 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { screen, userEvent } from 'storybook/test'
+import { screen, userEvent, within } from 'storybook/test'
 import {
   bulkItem,
   editableAccess,
   gramsItem,
   HOME,
+  linkCatalog,
   memberAccess,
   OFFICE,
   stockRow,
@@ -158,6 +159,63 @@ export const AmountConfirm: Story = {
       await screen.findByRole('spinbutton', { name: 'Packed (bag)' }),
       '0',
     )
+    await userEvent.click(screen.getByRole('button', { name: 'Update' }))
+  },
+}
+
+// Tags and vendors (issue #715): one compact row each, "No changes" and an
+// Edit button that opens the tick list in its own dialog.
+const tagsAndVendorsArgs = {
+  items: [
+    bulkItem('milk', {
+      tagIds: ['dairy', 'fridge'],
+      vendorIds: ['costco', '7-eleven'],
+    }),
+    bulkItem('yogurt', { tagIds: ['fridge'], vendorIds: ['costco'] }),
+  ],
+  access: editableAccess(linkCatalog()),
+}
+export const TagsAndVendors: Story = { args: tagsAndVendorsArgs }
+
+// The tags child dialog, open over the bulk edit dialog
+export const TagsDialog: Story = {
+  args: tagsAndVendorsArgs,
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Edit tags' }),
+    )
+  },
+}
+
+async function pickTagsAndVendor() {
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Edit tags' }),
+  )
+  const tags = await screen.findByRole('dialog', { name: 'Edit tags' })
+  await userEvent.click(
+    within(tags).getByRole('checkbox', { name: 'vegetables' }),
+  )
+  await userEvent.click(within(tags).getByRole('checkbox', { name: 'fridge' }))
+  await userEvent.click(within(tags).getByRole('button', { name: 'Done' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Edit vendors' }))
+  const vendors = await screen.findByRole('dialog', { name: 'Edit vendors' })
+  await userEvent.click(
+    within(vendors).getByRole('checkbox', { name: 'iHerb' }),
+  )
+  await userEvent.click(within(vendors).getByRole('button', { name: 'Done' }))
+}
+
+// After Done in both child dialogs: each row sums up its picks
+export const TagsAndVendorsPicked: Story = {
+  args: tagsAndVendorsArgs,
+  play: pickTagsAndVendor,
+}
+
+// The confirm after the picks above
+export const TagsAndVendorsConfirm: Story = {
+  args: tagsAndVendorsArgs,
+  play: async () => {
+    await pickTagsAndVendor()
     await userEvent.click(screen.getByRole('button', { name: 'Update' }))
   },
 }

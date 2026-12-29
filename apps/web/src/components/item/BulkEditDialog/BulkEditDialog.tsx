@@ -1,6 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActiveHereSwitch } from '@/components/item/ActiveHereSwitch'
+import {
+  BulkLinkDialog,
+  type BulkLinkDialogGroup,
+} from '@/components/item/BulkLinkDialog'
 import { ExpirationFields } from '@/components/item/ExpirationFields'
 import {
   ItemSettingsChangeLines,
@@ -43,9 +47,12 @@ import {
   type BulkChanges,
   type BulkField,
   type BulkItem,
+  type BulkLinkChoice,
   bulkFieldState,
   bulkFieldValues,
   bulkInput,
+  bulkLinkChanges,
+  bulkLinkState,
   type ConsumableOffPlan,
   mergeRecipeUpdates,
   numbersEnabled,
@@ -59,6 +66,7 @@ import {
   wholeNumbersOnly,
 } from '@/lib/bulkItemEdit'
 import { isBulkLimitError, MAX_BULK_CONVERSIONS } from '@/lib/bulkUpdateErrors'
+import { sortRowsByName } from '@/lib/catalogNameRows'
 import {
   CONVERSION_LOCK_NOTE_KEY,
   type ConversionEdits,
@@ -71,6 +79,7 @@ import {
   type StockSettingsValues,
 } from '@/lib/itemSettingsChange'
 import { pressOnEnter } from '@/lib/submitShortcut'
+import { buildDepthFirstTagList } from '@/lib/tagUtils'
 import type { ExpirationMode, LocalizedNames, RecipeItem } from '@/types'
 import { isConsumable } from '@/types'
 
@@ -120,6 +129,14 @@ interface Draft {
   expirationThreshold?: string
 }
 
+// The tag and vendor rows the person tapped (issue #715), by id. A row
+// that is not here is "not touched": it stays as each item has it.
+interface LinkChoices {
+  tags: Record<string, BulkLinkChoice>
+  vendors: Record<string, BulkLinkChoice>
+}
+const NO_LINK_CHOICES: LinkChoices = { tags: {}, vendors: {} }
+
 // What Update took, kept while the steps are open, so a refetch does not
 // change what the person reads or what is written (quick edit's
 // `PendingConfirm`).
@@ -163,6 +180,8 @@ const CATALOG_FIELDS: (keyof BulkChanges)[] = [
 
 // The confirm lists at most this many names, then "and {n} more" (B15).
 const NAMES_SHOWN = 10
+// A tag or vendor summary names at most this many per line
+const NAMES_IN_SUMMARY = 3
 
 // One stock field ("Amount") when no item is consumable, like quick edit;
 // else "Packed" (BP18). A non-consumable item counts whole pieces.
@@ -196,8 +215,20 @@ export function BulkEditDialog({
   const language = useAppLanguage()
   const ids = useId()
   const updateButtonRef = useRef<HTMLButtonElement>(null)
+  // The child dialog of tags or vendors (owner review round 1 of PR #755)
+  // The kind stays after the dialog closes, so the focus goes back to the
+  // button of the same kind
+  const [linkKind, setLinkKind] = useState<'tags' | 'vendors'>('tags')
+  const [linkOpen, setLinkOpen] = useState(false)
+  function openLinkDialog(kind: 'tags' | 'vendors') {
+    setLinkKind(kind)
+    setLinkOpen(true)
+  }
+  const tagsButtonRef = useRef<HTMLButtonElement>(null)
+  const vendorsButtonRef = useRef<HTMLButtonElement>(null)
 
   const [draft, setDraft] = useState<Draft>({})
+  const [linkChoices, setLinkChoices] = useState<LinkChoices>(NO_LINK_CHOICES)
   const [pending, setPending] = useState<Pending | null>(null)
   // The numbers typed on the converted amounts step of a save that failed,
   // by item id. The next Update starts from them (review L4).
@@ -230,6 +261,8 @@ export function BulkEditDialog({
     setWasOpen(isOpen)
     if (isOpen) {
       setDraft({})
+      setLinkChoices(NO_LINK_CHOICES)
+      setLinkOpen(false)
       setPending(null)
       setKeptEdits({})
       setSaveError(null)
@@ -394,6 +427,21 @@ export function BulkEditDialog({
           'items.detail.unitSwitchDialog.wholeNumberError',
         )
     }
+    // Tags and vendors (issue #715). A row deleted in another tab while the
+    // dialog is open is dropped (`bulkLinkChanges`).
+    const tagChanges = bulkLinkChanges(
+      linkChoices.tags,
+      (access.tags ?? []).map((tag) => tag.id),
+    )
+    const vendorChanges = bulkLinkChanges(
+      linkChoices.vendors,
+      (access.vendors ?? []).map((vendor) => vendor.id),
+    )
+    if (tagChanges.add.length > 0) changes.addTagIds = tagChanges.add
+    if (tagChanges.remove.length > 0) changes.removeTagIds = tagChanges.remove
+    if (vendorChanges.add.length > 0) changes.addVendorIds = vendorChanges.add
+    if (vendorChanges.remove.length > 0)
+      changes.removeVendorIds = vendorChanges.remove
   }
 
   // From the built changes, not the draft: a typed number that a live update
@@ -519,6 +567,84 @@ export function BulkEditDialog({
         setPending(null)
       }
     })
+  }
+
+  // Tags by tag type, each type's tags in tree order, like the item Tags
+  // tab. A type with no tag shows nothing. Each row carries its start across
+  // the picked items; the child dialog (`BulkLinkDialog`) applies the taps.
+  const tagGroups: BulkLinkDialogGroup[] = sortRowsByName(
+    access.tagTypes ?? [],
+    language,
+  )
+    .map((tagType) => ({
+      id: tagType.id,
+      heading: displayName(tagType),
+      rows: buildDepthFirstTagList(access.tags ?? [], language, tagType.id).map(
+        (tag) => ({
+          id: tag.id,
+          label: displayName(tag),
+          depth: tag.depth,
+          start: bulkLinkState(items, 'tagIds', tag.id),
+        }),
+      ),
+    }))
+    .filter((group) => group.rows.length > 0)
+  const vendorGroups: BulkLinkDialogGroup[] = (access.vendors ?? []).length
+    ? [
+        {
+          id: 'vendors',
+          rows: sortRowsByName(access.vendors ?? [], language).map(
+            (vendor) => ({
+              id: vendor.id,
+              label: displayName(vendor),
+              start: bulkLinkState(items, 'vendorIds', vendor.id),
+            }),
+          ),
+        },
+      ]
+    : []
+
+  // The summary of a tag or vendor section: "No changes", or the names to
+  // add and to remove (at most `NAMES_IN_SUMMARY` each, then "and {n} more").
+  // Names stay out of the translated text (i18n CLAUDE.md).
+  function linkSummary(
+    kind: 'tags' | 'vendors',
+    groups: readonly BulkLinkDialogGroup[],
+    id: string,
+  ) {
+    const labels = new Map(
+      groups.flatMap((group) => group.rows.map((row) => [row.id, row.label])),
+    )
+    const { add, remove } = bulkLinkChanges(linkChoices[kind], [
+      ...labels.keys(),
+    ])
+    const line = (labelKey: string, ids: string[]) => {
+      if (ids.length === 0) return null
+      const names = ids
+        .slice(0, NAMES_IN_SUMMARY)
+        .map((rowId) => labels.get(rowId))
+      const more = ids.length - names.length
+      return (
+        <span className="block">
+          {t(labelKey)}{' '}
+          <span className={kind === 'tags' ? 'capitalize' : 'normal-case'}>
+            {names.join(', ')}
+          </span>
+          {more > 0 && <> {t('pantry.bulkEdit.andMore', { count: more })}</>}
+        </span>
+      )
+    }
+    return (
+      <p id={id} className="flex-1 text-sm text-foreground-muted">
+        {add.length + remove.length === 0
+          ? t('pantry.bulkEdit.noLinkChanges')
+          : null}
+        {line('pantry.bulkEdit.summaryAdd', add)}
+        {/* A space, so a screen reader does not join the two lines */}
+        {add.length > 0 && remove.length > 0 && ' '}
+        {line('pantry.bulkEdit.summaryRemove', remove)}
+      </p>
+    )
   }
 
   const resetButton = (field: keyof Draft, labelKey: string) =>
@@ -647,6 +773,26 @@ export function BulkEditDialog({
           ),
         ) as Partial<StockSettingsValues>,
       )
+    : []
+  // The confirm's tag and vendor lines (issue #715): each list with the
+  // names, in the form order. A row deleted since Update shows no name.
+  const linkLines = pending
+    ? (
+        [
+          ['addTagIds', 'pantry.bulkEdit.addTags', access.tags],
+          ['removeTagIds', 'pantry.bulkEdit.removeTags', access.tags],
+          ['addVendorIds', 'pantry.bulkEdit.addVendors', access.vendors],
+          ['removeVendorIds', 'pantry.bulkEdit.removeVendors', access.vendors],
+        ] as const
+      ).flatMap(([field, labelKey, rows]) => {
+        const ids = pending.changes[field] ?? []
+        if (ids.length === 0) return []
+        const names = ids.flatMap((id) => {
+          const row = (rows ?? []).find((r) => r.id === id)
+          return row ? [{ id, name: displayName(row) }] : []
+        })
+        return [{ field, labelKey, names, isVendor: field.includes('Vendor') }]
+      })
     : []
   // The confirm names the items Update took (review M2)
   const confirmItems = pending?.items ?? items
@@ -881,6 +1027,60 @@ export function BulkEditDialog({
               </section>
             )}
 
+            {/* Tags and vendors (issue #715): one compact row each, the
+                summary and a button that opens the tick list in its own
+                dialog (owner review round 1 of PR #755). Catalog data, so
+                only for an owner or a manager, like the two sections above. */}
+            {catalog && tagGroups.length > 0 && (
+              <section className="space-y-2">
+                <SectionHeading>
+                  {t('common.headingEveryLocation', {
+                    heading: t('pantry.bulkEdit.tagsField'),
+                  })}
+                </SectionHeading>
+                <div className="flex items-start gap-2">
+                  {linkSummary('tags', tagGroups, `${ids}-tags-summary`)}
+                  <Button
+                    ref={tagsButtonRef}
+                    type="button"
+                    variant="neutral-outline"
+                    size="sm"
+                    aria-describedby={`${ids}-tags-summary`}
+                    onClick={() => openLinkDialog('tags')}
+                  >
+                    {t('pantry.bulkEdit.editTags')}
+                  </Button>
+                </div>
+              </section>
+            )}
+
+            {catalog && vendorGroups.length > 0 && (
+              <section className="space-y-2">
+                <SectionHeading>
+                  {t('common.headingEveryLocation', {
+                    heading: t('pantry.bulkEdit.vendorsField'),
+                  })}
+                </SectionHeading>
+                <div className="flex items-start gap-2">
+                  {linkSummary(
+                    'vendors',
+                    vendorGroups,
+                    `${ids}-vendors-summary`,
+                  )}
+                  <Button
+                    ref={vendorsButtonRef}
+                    type="button"
+                    variant="neutral-outline"
+                    size="sm"
+                    aria-describedby={`${ids}-vendors-summary`}
+                    onClick={() => openLinkDialog('vendors')}
+                  >
+                    {t('pantry.bulkEdit.editVendors')}
+                  </Button>
+                </div>
+              </section>
+            )}
+
             {/* The fresh read of the stock rows has not answered yet (main
                 session review L3 of tasks B.7 and B.8) */}
             {!readsReady && !access.readsFailed && (
@@ -917,6 +1117,29 @@ export function BulkEditDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* The tag or vendor tick list, in its own dialog. A sibling of the
+        bulk edit dialog, not inside it: a key press in it must not reach
+        the bulk edit dialog's Enter rule. Esc closes only this one. */}
+      <BulkLinkDialog
+        open={isOpen && linkOpen}
+        title={t(
+          linkKind === 'vendors'
+            ? 'pantry.bulkEdit.editVendors'
+            : 'pantry.bulkEdit.editTags',
+        )}
+        groups={linkKind === 'vendors' ? vendorGroups : tagGroups}
+        choices={linkChoices[linkKind]}
+        capitalize={linkKind !== 'vendors'}
+        onDone={(choices) => {
+          setLinkChoices((current) => ({ ...current, [linkKind]: choices }))
+          setLinkOpen(false)
+        }}
+        onCancel={() => setLinkOpen(false)}
+        returnFocusTo={
+          linkKind === 'vendors' ? vendorsButtonRef : tagsButtonRef
+        }
+      />
 
       {/* The converted amounts step (B14), then the confirm (B15). One
         alert dialog; `pending.step` picks the content. */}
@@ -1056,7 +1279,7 @@ export function BulkEditDialog({
                     location (owner text, 2026-12-06: "Changes for every
                     location" / 「在所有據點的變更」). The fields keep the
                     form order: Stock Settings, then Advanced. */}
-                  {catalogGroups.length > 0 && (
+                  {(catalogGroups.length > 0 || linkLines.length > 0) && (
                     <div>
                       <SectionHeading
                         lineAbove={atLocationChanged.length > 0}
@@ -1070,6 +1293,23 @@ export function BulkEditDialog({
                             <li key={key}>{t(key)}</li>
                           )),
                         )}
+                        {linkLines.map((line) => (
+                          <li key={line.field}>
+                            {t(line.labelKey)}
+                            <ul className="list-[circle] pl-5">
+                              {line.names.map(({ id, name }) => (
+                                <li
+                                  key={id}
+                                  className={
+                                    line.isVendor ? 'normal-case' : 'capitalize'
+                                  }
+                                >
+                                  {name}
+                                </li>
+                              ))}
+                            </ul>
+                          </li>
+                        ))}
                       </ul>
                     </div>
                   )}
