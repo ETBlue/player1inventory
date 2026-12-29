@@ -674,3 +674,62 @@ describe('location page — Parent location (local mode, sub-locations PR W1b)',
     )
   })
 })
+
+// The warning switches (sub-locations plan PR W3, task W3.3; design 4.7).
+describe('location page — warnings (local mode)', () => {
+  it('user can turn on warnings and set the days with the top bar Save', async () => {
+    // Given a location with every switch off (the default, N9)
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const notChecked = await within(await main()).findByRole(
+      'switch',
+      { name: 'Not checked for a while' },
+      APP_LOAD_WAIT,
+    )
+    expect(notChecked).not.toBeChecked()
+
+    // When the user turns on "Not checked" and "Low stock", sets 30 days
+    // and presses Save
+    const user = userEvent.setup()
+    await user.click(notChecked)
+    await user.click(screen.getByRole('switch', { name: 'Low stock' }))
+    const days = screen.getByRole('textbox', { name: 'Days without a check' })
+    await user.clear(days)
+    await user.type(days, '30')
+    await user.click(await saveButton())
+
+    // Then the location stores them, and Save is off again
+    await waitFor(async () =>
+      expect(await db.locations.get(office.id)).toMatchObject({
+        warnExpiring: false,
+        warnNotChecked: true,
+        notCheckedDays: 30,
+        warnLowStock: true,
+        name: 'Office',
+      }),
+    )
+    await waitFor(async () => expect(await saveButton()).toBeDisabled())
+    expect(screen.getByRole('switch', { name: 'Low stock' })).toBeChecked()
+  })
+
+  it('user cannot save days out of range, and sees why', async () => {
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const user = userEvent.setup()
+    await user.click(
+      await within(await main()).findByRole(
+        'switch',
+        { name: 'Not checked for a while' },
+        APP_LOAD_WAIT,
+      ),
+    )
+    const days = screen.getByRole('textbox', { name: 'Days without a check' })
+    await user.clear(days)
+    await user.type(days, '400')
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Enter a whole number from 1 to 365.',
+    )
+    expect(await saveButton()).toBeDisabled()
+  })
+})

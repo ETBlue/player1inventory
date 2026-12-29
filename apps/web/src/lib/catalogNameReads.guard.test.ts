@@ -256,9 +256,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
       'location name (the heading); the switcher rows come from `locationSwitcherEntries`',
   },
   'routes/settings/household/locations/$id/index.tsx': {
-    name: 19,
+    name: 20,
     reason:
-      'location names (the name field, the danger zone, the no-access line, Delete and its confirm, the parent field and its move confirm, the people of a bag)',
+      'location names (the name field, the danger zone, the no-access line, Delete and its confirm, the parent field and its move confirm, the people of a bag, the warnings section)',
   },
   'routes/settings/household/locations/$id/items.tsx': {
     name: 1,
