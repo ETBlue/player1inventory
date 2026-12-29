@@ -594,6 +594,7 @@ test expects a third order. 7 tests:
 |---|---|
 | 1 | Mia (owner) and Bea (member), two browsers: Mia drags her own order; Bea's list keeps the shared order |
 | 2 | stock changed at Cellar, then at Dock (last by name and by shared order) gives Dock, Cellar, Attic under **Last updated** |
+| 2b | (2026-12-30) the same stock, but the pantry is opened first and the test waits for `BootstrapCarts`: Dock still comes first. Opening Cellar made its empty carts, which moved its date until the [fix](../../features/locations/2026-12-30-bug-last-updated-order.md). Test 2 was flaky on Neon for this reason |
 | 3 | the location picked last on the pantry comes first under **Last visited**, read after a new page load |
 | 4 | **Name** sorts the list and the switcher |
 | 5 | the sort chosen in one browser shows in a second browser of the same person; the test polls `myLocationSort` on the server |
