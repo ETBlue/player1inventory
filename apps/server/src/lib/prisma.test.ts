@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveDatasourceUrl } from './prisma.js'
+import { clientDatasourceUrl, resolveDatasourceUrl } from './prisma.js'
 
 // resolveDatasourceUrl is a pure function — it reads an env object passed in, not
 // process.env — so these tests exercise the E2E switch directly with plain objects.
@@ -221,4 +221,40 @@ describe('resolveDatasourceUrl', () => {
       expect(message).not.toContain(value)
     },
   )
+})
+
+// Bug doc: docs/global/bugs/2026-12-29-bug-server-db-drop-recovery.md
+// The server's client must get `socket_timeout`, in production AND in E2E, so a
+// query on a silent connection fails instead of hanging for ever.
+describe('clientDatasourceUrl', () => {
+  const PROD = 'postgresql://u:p@db-pooler.example.invalid/app?sslmode=require'
+
+  it('adds socket_timeout to DATABASE_URL outside E2E (production on Railway)', () => {
+    const url = clientDatasourceUrl({ DATABASE_URL: PROD })
+    expect(url).toBeDefined()
+    const parsed = new URL(url as string)
+    expect(parsed.host).toBe('db-pooler.example.invalid')
+    expect(parsed.searchParams.get('sslmode')).toBe('require')
+    expect(parsed.searchParams.get('socket_timeout')).toBe('30')
+  })
+
+  it('adds socket_timeout to the local E2E database too', () => {
+    const url = clientDatasourceUrl({
+      E2E_TEST_MODE: 'true',
+      E2E_LOCAL_DATABASE_URL: LOCAL,
+      DATABASE_URL: PROD,
+    })
+    const parsed = new URL(url as string)
+    expect(parsed.host).toBe('localhost:5432')
+    expect(parsed.searchParams.get('socket_timeout')).toBe('30')
+  })
+
+  it('keeps a socket_timeout already set in DATABASE_URL', () => {
+    const url = clientDatasourceUrl({ DATABASE_URL: `${PROD}&socket_timeout=90` })
+    expect(new URL(url as string).searchParams.getAll('socket_timeout')).toEqual(['90'])
+  })
+
+  it('is undefined when DATABASE_URL is unset outside E2E, so Prisma gives its own error', () => {
+    expect(clientDatasourceUrl({})).toBeUndefined()
+  })
 })
