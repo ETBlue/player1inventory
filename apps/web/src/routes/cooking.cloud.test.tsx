@@ -47,6 +47,13 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/generated/graphql')>()
   return {
     ...original,
+    // The location `!` marks (sub-locations PR W3): this factory replaces
+    // `src/test/setup.ts`'s, so they are stubbed here too.
+    useLocationWarningsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     // `PostLoginMigrationDialog` in `__root.tsx` offers the copy into another
     // household (households H7 task L.5), so in cloud mode it calls these.
     // This factory replaces `src/test/setup.ts`'s, so they are stubbed here

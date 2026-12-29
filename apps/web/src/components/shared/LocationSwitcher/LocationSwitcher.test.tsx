@@ -7,15 +7,17 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
+import { createItem } from '@/db/operations'
 import {
   ACTIVE_LOCATION_STORAGE_KEY,
   ActiveLocationProvider,
   activeLocationStorageKey,
 } from '@/hooks/useActiveLocation'
+import { writeSubLocationView } from '@/lib/subLocationView'
 import { noopApolloClient } from '@/test/apolloStub'
 import { DEFAULT_LOCATION_ID } from '@/types'
 import { LocationSwitcher } from './LocationSwitcher'
@@ -344,5 +346,69 @@ describe('LocationSwitcher — the sort in local mode', () => {
     localStorage.setItem('location-sort', 'lastVisited')
     renderSwitcher({ variant: 'full' })
     expect(await menuNames()).toEqual(['My Home', 'Office', 'Attic'])
+  })
+})
+
+// The warning mark (sub-locations plan PR W3, task W3.4; design 4.7, N14).
+// My Home holds Go bag. Go bag has "Not checked" on and holds Flour, which
+// nobody checked; My Home's own switches are off. So any mark on My Home
+// comes from Go bag, and only with the person's choice.
+describe('LocationSwitcher warning mark', () => {
+  beforeEach(async () => {
+    await seedLocations()
+    clearStoredActiveLocationIds()
+    localStorage.removeItem('sub-location-view')
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.locations.put({
+      id: 'loc-bag',
+      name: 'Go bag',
+      order: 2,
+      parentId: DEFAULT_LOCATION_ID,
+      warnNotChecked: true,
+      notCheckedDays: 180,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await createItem({ name: 'Flour', tagIds: [] }, 'loc-bag', {
+      counted: false,
+    })
+  })
+
+  async function openMenu() {
+    // Go bag is active, so the My Home branch is open and Go bag shows
+    localStorage.setItem(activeLocationStorageKey('local'), 'loc-bag')
+    const user = userEvent.setup()
+    renderSwitcher()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /switch location/i }),
+      ).toHaveTextContent('G'),
+    )
+    await user.click(screen.getByRole('button', { name: /switch location/i }))
+    return screen.findByRole('menuitem', { name: /^My Home/ })
+  }
+
+  it('user sees a ! on a parent with the counts of its sub-location', async () => {
+    const row = await openMenu()
+    expect(
+      await within(row).findByRole('img', {
+        name: 'Needs attention: 1 not checked',
+      }),
+    ).toHaveTextContent('!')
+  })
+
+  it('user sees no ! on a parent viewed as "{name} only"', async () => {
+    // Given the person chose "My Home only"
+    writeSubLocationView(DEFAULT_LOCATION_ID, { includeSubLocations: false })
+    const row = await openMenu()
+    // Go bag's own mark shows (the counts have loaded) …
+    expect(
+      await within(
+        screen.getByRole('menuitem', { name: /^Go bag/ }),
+      ).findByRole('img', { name: 'Needs attention: 1 not checked' }),
+    ).toBeInTheDocument()
+    // … and My Home has none
+    expect(within(row).queryByRole('img')).not.toBeInTheDocument()
   })
 })

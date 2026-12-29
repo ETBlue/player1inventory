@@ -36,6 +36,7 @@ import {
   withLinksUpdate,
 } from '@/lib/linkWrites'
 import { readLocalLocationDepth } from '@/lib/locationDepth'
+import { hasWarningSwitch, locationSwitchesOf } from '@/lib/locationWarnings'
 import { MOVE_REASONS, MoveStockError } from '@/lib/moveStock'
 import { getPackedTotal } from '@/lib/quantityUtils'
 import { NotConsumableError } from '@/lib/recipeConsumables'
@@ -72,6 +73,9 @@ import {
   DEFAULT_LOCATION_ID,
   inferExpirationMode,
   isConsumable,
+  isValidNotCheckedDays,
+  type LocationWarningCounts,
+  locationWarningCounts,
   MOVE_LOG_KEY,
   movedStockDate,
   NoteChangedError,
@@ -282,6 +286,48 @@ export async function markStockCheckedLocal(
     await db.itemStocks.bulkPut(marked)
     return marked
   })
+}
+
+// Every local location's OWN warning counts (sub-locations plan PR W3, task
+// W3.4; design 4.7): the local twin of the server's `locationWarnings`, with
+// the same shared rule (`locationWarningCounts`). Only locations with a
+// switch on are read; the others count nothing and are left out. "Days from
+// purchase" items count from the newest purchase in the location's log.
+// Local mode has no interchangeable groups yet, so no group counts.
+export async function getLocalLocationWarnings(
+  now: Date = new Date(),
+): Promise<Map<string, LocationWarningCounts>> {
+  const locations = (await db.locations.toArray()).filter(hasWarningSwitch)
+  const result = new Map<string, LocationWarningCounts>()
+  if (locations.length === 0) return result
+  const items = await db.items.toArray()
+  for (const location of locations) {
+    const stocks = await getItemStocksByLocation(location.id)
+    const logs = await db.inventoryLogs
+      .where('locationId')
+      .equals(location.id)
+      .toArray()
+    const logsByItem = new Map<string, InventoryLog[]>()
+    for (const log of logs) {
+      logsByItem.set(log.itemId, [...(logsByItem.get(log.itemId) ?? []), log])
+    }
+    const lastPurchaseDates = new Map<string, Date>()
+    for (const [itemId, itemLogs] of logsByItem) {
+      const date = newestPurchaseDate(itemLogs)
+      if (date) lastPurchaseDates.set(itemId, date)
+    }
+    result.set(
+      location.id,
+      locationWarningCounts(
+        stocks,
+        items,
+        locationSwitchesOf(location),
+        now,
+        lastPurchaseDates,
+      ),
+    )
+  }
+  return result
 }
 
 // Copy-on-add: stock an existing item in a location, inheriting the per-location
@@ -3063,6 +3109,14 @@ export async function updateLocation(
     updatedAt: new Date(),
   } as Partial<Location>
   if (typeof patch.name === 'string') patch.name = patch.name.trim()
+  // The "Not checked" days: 1 to 365, the server's rule (reason
+  // NOT_CHECKED_DAYS_RANGE). The location page never sends another value.
+  if (
+    patch.notCheckedDays !== undefined &&
+    !isValidNotCheckedDays(patch.notCheckedDays)
+  ) {
+    throw new Error('NOT_CHECKED_DAYS_RANGE')
+  }
   // Only the tree operations write the tree (`createLocation`,
   // `moveLocation`, `deleteLocation`, the import): sub-locations design 2.3.
   delete patch.parentId

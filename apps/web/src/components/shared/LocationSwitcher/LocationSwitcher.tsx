@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LocationWarningMark } from '@/components/location/LocationWarningMark'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { badgeVariants } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,7 @@ import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useLocationSort } from '@/hooks/useLocationSort'
 import { useLocations } from '@/hooks/useLocations'
 import { useLocationTreeRows } from '@/hooks/useLocationTreeRows'
+import { useLocationWarnings } from '@/hooks/useLocationWarnings'
 import { usePermissions } from '@/hooks/usePermissions'
 import { hasSubLocations, searchLocationTreeRows } from '@/lib/locationTreeRows'
 import { cn } from '@/lib/utils'
@@ -95,6 +97,12 @@ interface LocationSwitcherProps {
  * box has the focus a mouse over a row does not take the focus away. The
  * search is empty each time the menu opens.
  *
+ * **Warnings (sub-locations plan PR W3, N14).** A row whose location has
+ * something to look at shows the `!` mark (`LocationWarningMark`) after its
+ * name, with the counts in its name and tooltip. The `full` trigger shows
+ * the active location's mark after the name; the `compact` one at its
+ * corner.
+ *
  * Vendor-name display rule applies: location names render as-stored (no forced
  * casing), in the menu and in the `full` trigger alike. The `compact`
  * single-letter trigger uppercases the first character so it reads naturally as
@@ -110,6 +118,7 @@ export function LocationSwitcher({
   const { activeLocationId, setActiveLocationId, activeLocation } =
     useActiveLocation()
   const { roleAt } = usePermissions()
+  const { countsOf } = useLocationWarnings()
   const isViewOnly = (locationId: string) => roleAt(locationId) === 'viewer'
 
   const activeName = activeLocation?.name ?? ''
@@ -175,6 +184,9 @@ export function LocationSwitcher({
             <span className="flex-1 min-w-0 truncate text-left">
               {activeName}
             </span>
+            {activeLocation && (
+              <LocationWarningMark counts={countsOf(activeLocation.id)} />
+            )}
             {activeViewOnly && <ViewOnlyBadge />}
             <ChevronDown aria-hidden="true" />
           </Button>
@@ -188,6 +200,12 @@ export function LocationSwitcher({
             <span aria-hidden="true" className="text-sm font-medium">
               {initial}
             </span>
+            {activeLocation && (
+              <LocationWarningMark
+                counts={countsOf(activeLocation.id)}
+                className="absolute -top-1 -right-1 text-xs"
+              />
+            )}
             {activeViewOnly && (
               <Eye
                 aria-hidden="true"
@@ -276,6 +294,14 @@ export function LocationSwitcher({
                 >
                   {location.name}
                 </span>
+                {/* The warning mark (PR W3, N14). The space keeps the name
+                  "Go bag Needs attention: …". */}
+                {countsOf(location.id) && (
+                  <>
+                    {' '}
+                    <LocationWarningMark counts={countsOf(location.id)} />
+                  </>
+                )}
                 {/* The space keeps the row's accessible name "Kitchen View only",
                   not "KitchenView only". A flex row does not render it. */}
                 {isViewOnly(location.id) && (

@@ -170,14 +170,16 @@ describe('QUERIES_BY_KIND', () => {
     ])
   })
 
-  it('STOCK refetches the three stock queries and the activity log', () => {
+  it('STOCK refetches the three stock queries, the activity log and the warning counts', () => {
     // `AllItemStocks` since bulk edit items task B.5: the bulk edit dialog
-    // watches it while open, so its converted amounts follow another tab
+    // watches it while open, so its converted amounts follow another tab.
+    // `LocationWarnings` since sub-locations plan PR W3: the `!` mark.
     expect(QUERIES_BY_KIND.STOCK).toEqual([
       'PantryData',
       'ItemStocksForItem',
       'AllItemStocks',
       'HouseholdActivity',
+      'LocationWarnings',
     ])
   })
 
@@ -237,6 +239,8 @@ describe('QUERIES_BY_KIND', () => {
         'RejectedNameProposals',
         // Vendor links plan PR V2b: every link suggestion write publishes CATALOG
         'LinkSuggestions',
+        // Sub-locations plan PR W3: the warning counts read item settings
+        'LocationWarnings',
         'ItemCountByRecipe',
         'ItemCountByTag',
         'ItemCountsByTag',

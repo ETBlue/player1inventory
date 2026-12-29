@@ -387,6 +387,11 @@
       "inPlaces": "在 {{places}}",
       "places": "存放處",
       "placeAmount": "{{place}}：{{amount}}"
+    },
+    "markChecked": {
+      "action": "標記為已檢查",
+      "done_one": "已將 {{name}} 的 {{count}} 項標記為已檢查。",
+      "done_other": "已將 {{name}} 的 {{count}} 項標記為已檢查。"
     }
   },
   "navigation": {
@@ -1217,6 +1222,16 @@
         "none": "無（最上層的據點）",
         "inside": "{{name}} 不能放進自己或它的子據點裡",
         "notOrganizer": "只有 {{top}} 的據點王可以把據點放進去"
+      },
+      "warnings": {
+        "heading": "提醒",
+        "hint": "當 {{name}} 的物品需要留意時，在 {{name}} 旁顯示「!」。看得到 {{name}} 的人都會看到。",
+        "expiring": "快到期",
+        "notChecked": "久未檢查",
+        "days": "幾天沒檢查算久",
+        "daysError": "請輸入 {{min}} 到 {{max}} 的整數。",
+        "low": "庫存不足",
+        "readOnly": "只有 {{name}} 的據點王可以變更提醒。"
       }
     },
     "shelves": {
@@ -2253,5 +2268,12 @@
     "waiting_one": "{{count}} 個建議連結等待審核。",
     "waiting_other": "{{count}} 個建議連結等待審核。",
     "review": "查看"
+  },
+  "locationWarnings": {
+    "label": "需要留意：{{parts}}",
+    "expiring": "{{n}} 項快到期",
+    "notChecked": "{{n}} 項久未檢查",
+    "low": "{{n}} 項庫存不足",
+    "separator": "、"
   }
 }

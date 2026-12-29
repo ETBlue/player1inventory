@@ -16,6 +16,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import type { LocationWarningCounts } from '@p1i/types'
 import { Link } from '@tanstack/react-router'
 import {
   ChevronDown,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LocationWarningMark } from '@/components/location/LocationWarningMark'
 import { DescriptionLine } from '@/components/shared/DescriptionLine'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
@@ -73,6 +75,11 @@ interface LocationListProps {
    */
   canOpen?: (location: LocationListItem) => boolean
   /**
+   * The counts of each row's warning mark (sub-locations plan PR W3;
+   * `useLocationWarnings().countsOf`). Default: no row shows a mark.
+   */
+  warningsOf?: (locationId: string) => LocationWarningCounts | undefined
+  /**
    * The location whose branch is open by default (the active location).
    * Sub-locations (sub-locations plan PR W1a; design 4.6): the rows are a
    * tree, folded by default, with the fold states shared with the
@@ -92,6 +99,8 @@ interface LocationRowProps {
   canReorder: boolean
   showRoles: boolean
   canOpen: boolean
+  /** The warning mark's counts (PR W3); `undefined` shows no mark. */
+  warnings: LocationWarningCounts | undefined
   /** The row's level in the tree (0 = a top location) */
   depth: number
   /**
@@ -107,6 +116,7 @@ function LocationRow({
   canReorder,
   showRoles,
   canOpen,
+  warnings,
   depth,
   fold,
 }: LocationRowProps) {
@@ -195,6 +205,7 @@ function LocationRow({
             ) : (
               <span className="font-medium truncate">{location.name}</span>
             )}
+            <LocationWarningMark counts={warnings} />
             {isDefault && (
               <span className="text-xs font-normal text-foreground-muted">
                 {t('settings.locations.defaultHint')}
@@ -262,6 +273,7 @@ export function LocationList({
   showRoles = false,
   canOpen = () => false,
   activeId: activeLocationId = null,
+  warningsOf = () => undefined,
 }: LocationListProps) {
   const { t } = useTranslation()
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -344,6 +356,7 @@ export function LocationList({
               canReorder={canReorder}
               showRoles={showRoles}
               canOpen={canOpen(location)}
+              warnings={warningsOf(location.id)}
             />
           ))}
         </ul>

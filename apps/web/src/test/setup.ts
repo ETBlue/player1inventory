@@ -520,6 +520,13 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       loading: false,
       error: undefined,
     }),
+    // The location warning mark (sub-locations plan PR W3,
+    // `useLocationWarnings`): called in both modes.
+    useLocationWarningsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     useSetLocationViewPreferenceMutation: () => [
       vi.fn().mockResolvedValue({ data: undefined }),
       {},

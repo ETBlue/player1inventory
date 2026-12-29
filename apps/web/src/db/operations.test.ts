@@ -67,6 +67,7 @@ import {
   getItemStocks,
   getLastPurchaseDate,
   getLastPurchasedByVendor,
+  getLocalLocationWarnings,
   getLocations,
   getRecipe,
   getRecipes,
@@ -5571,5 +5572,61 @@ describe('lastCheckedAt, local', () => {
     expect(await getItemStock(salt.id)).toBeUndefined()
     // And Cabin's row is not marked
     expect(await checkedAt(flour.id, cabin.id)).toBeUndefined()
+  })
+})
+
+describe('getLocalLocationWarnings (sub-locations plan PR W3)', () => {
+  it('user sees each location count only its own rows, for the switches that are on', async () => {
+    // Given My Home with "Not checked" and "Low stock" on, Cabin with every
+    // switch off, and Flour low and never checked at both
+    const cabin = await createLocation('Cabin')
+    await updateLocation(DEFAULT_LOCATION_ID, {
+      warnNotChecked: true,
+      warnLowStock: true,
+    })
+    const flour = await createItem({
+      name: 'Flour',
+      tagIds: [],
+      targetUnit: 'package',
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      targetQuantity: 4,
+      refillThreshold: 1,
+    })
+    // And Salt checked now and above its refill level
+    await createItem({
+      name: 'Salt',
+      tagIds: [],
+      targetUnit: 'package',
+      packedQuantity: 3,
+      unpackedQuantity: 0,
+      targetQuantity: 4,
+      refillThreshold: 1,
+    })
+    await addItemToLocation(flour.id, cabin.id)
+    await db.itemStocks
+      .where('itemId')
+      .equals(flour.id)
+      .modify((row) => {
+        delete row.lastCheckedAt
+      })
+
+    // When the counts are read
+    const counts = await getLocalLocationWarnings()
+
+    // Then My Home counts Flour once for each switch that is on
+    expect(counts.get(DEFAULT_LOCATION_ID)).toEqual({
+      expiring: 0,
+      notChecked: 1,
+      low: 1,
+    })
+    // And Cabin, with every switch off, is not read at all
+    expect(counts.has(cabin.id)).toBe(false)
+  })
+
+  it('refuses "Not checked" days out of range, as the server does', async () => {
+    await expect(
+      updateLocation(DEFAULT_LOCATION_ID, { notCheckedDays: 0 }),
+    ).rejects.toThrow('NOT_CHECKED_DAYS_RANGE')
   })
 })

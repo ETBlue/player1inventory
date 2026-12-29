@@ -220,3 +220,14 @@ mutation MoveStock($input: MoveStockInput!) {
     }
   }
 }
+
+# Mark as checked (sub-locations plan PR W3, design N10): "the stock of these
+# items at this location was checked now", with no number changed. Location
+# role `participant`; 1 to 200 ids per call; an item with no row there is
+# skipped. Publishes STOCK, so the other tabs' warning marks follow.
+mutation MarkStockChecked($locationId: ID!, $itemIds: [ID!]!) {
+  markStockChecked(locationId: $locationId, itemIds: $itemIds) {
+    id
+    lastCheckedAt
+  }
+}

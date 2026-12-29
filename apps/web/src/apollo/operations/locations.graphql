@@ -270,3 +270,16 @@ mutation SetLocationViewPreference(
     includeSubLocationWarnings
   }
 }
+
+# Every location's OWN warning counts (sub-locations plan PR W3, design 4.7):
+# one row per location where the caller holds a role. The web adds a
+# location's sub-locations itself, by the person's view choice
+# (`useLocationWarnings`). In `QUERIES_BY_KIND` under STOCK and CATALOG.
+query LocationWarnings {
+  locationWarnings {
+    locationId
+    expiring
+    notChecked
+    low
+  }
+}
