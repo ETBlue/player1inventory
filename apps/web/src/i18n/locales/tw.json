@@ -673,7 +673,10 @@
         "purchase": "購買",
         "cookingIn": "用於 {{recipes}}",
         "cooking": "烹飪使用",
-        "stockCount": "盤點"
+        "stockCount": "盤點",
+        "move": "移動",
+        "moveTo": "移到{{location}}",
+        "moveFrom": "從{{location}}移來"
       },
       "listSeparator": "、",
       "when": "{{date}}（{{weekday}}）{{time}}",

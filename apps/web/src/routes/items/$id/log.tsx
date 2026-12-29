@@ -6,6 +6,7 @@ import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { Card, CardContent } from '@/components/ui/card'
 import { useItem, useItemLogs, useVendors } from '@/hooks'
 import { useDisplayName, useUnitName } from '@/hooks/useDisplayName'
+import { useLocations } from '@/hooks/useLocations'
 import { useRecipes } from '@/hooks/useRecipes'
 import { rowUnitNames } from '@/lib/catalogNameRows'
 import {
@@ -50,6 +51,7 @@ function ItemHistory() {
   const { data: logs = [], isLoading } = useItemLogs(id)
   const { data: vendors } = useVendors()
   const { data: recipes } = useRecipes()
+  const { data: locations } = useLocations()
   const language = convertDetectedLanguage(i18n.language)
   const { unit, packageUnit } = useUnitName()
   // The item's units in the app language (catalog names, plan task D.5)
@@ -58,8 +60,10 @@ function ItemHistory() {
     measurementLabel: item ? unit(rowUnitNames(item, 'measurementUnit')) : '',
   }
 
-  // Current names, so a renamed vendor or recipe shows its new name. A
-  // deleted one falls back to the name the row stored.
+  // Current names, so a renamed vendor, recipe or location (move rows)
+  // shows its new name. A deleted one falls back to the name the row stored.
+  // A location's own name, as stored: never `capitalize` (the label is
+  // `normal-case`).
   const names = useMemo<LogNameLookup>(() => {
     const vendorById = new Map(
       (vendors ?? []).map((v) => [v.id, displayName(v)]),
@@ -67,11 +71,13 @@ function ItemHistory() {
     const recipeById = new Map(
       (recipes ?? []).map((r) => [r.id, displayName(r)]),
     )
+    const locationById = new Map((locations ?? []).map((l) => [l.id, l.name]))
     return {
       vendorName: (vendorId) => vendorById.get(vendorId),
       recipeName: (recipeId) => recipeById.get(recipeId),
+      locationName: (locationId) => locationById.get(locationId),
     }
-  }, [vendors, recipes, displayName])
+  }, [vendors, recipes, locations, displayName])
 
   // Older purchase rows of the no-vendor cart stored the translated text
   // "No vendor" as the vendor name, in the language of the day.

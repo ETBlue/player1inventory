@@ -673,7 +673,10 @@
         "purchase": "Bought",
         "cookingIn": "Used in {{recipes}}",
         "cooking": "Used in cooking",
-        "stockCount": "Stock count"
+        "stockCount": "Stock count",
+        "move": "Moved",
+        "moveTo": "Moved to {{location}}",
+        "moveFrom": "Moved from {{location}}"
       },
       "listSeparator": ", ",
       "when": "{{weekday}}, {{date}} · {{time}}",
