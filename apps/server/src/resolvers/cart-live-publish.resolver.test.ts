@@ -509,6 +509,39 @@ describe('bootstrapCarts', () => {
     expect(res.errors).toBeUndefined()
     expect(events()).toEqual([])
   })
+
+  // Bug 2026-12-30 (docs/features/locations/2026-12-30-bug-last-updated-order.md):
+  // the app calls `bootstrapCarts` when a location becomes active, so the
+  // empty carts it makes are a visit, not a change a person made. They must
+  // not move the location up in the "Last updated" sort.
+  it('does not move Location.dataUpdatedAt when it makes empty carts', async () => {
+    // Given LOC_SECOND has a known date, and no cart for ven_2
+    const before = new Date('2026-01-01T00:00:00.000Z')
+    await prisma.location.updateMany({ where: { id: LOC_SECOND }, data: { dataUpdatedAt: before } })
+
+    // When ALICE's tab bootstraps the carts there
+    const res = await run(BOOTSTRAP, { l: LOC_SECOND }, ALICE)
+
+    // Then a cart was made and CART went out, but the date did not move
+    expect(res.errors).toBeUndefined()
+    expect(events()).toEqual([cart(LOC_SECOND, 'hh_second')])
+    const row = await prisma.location.findUnique({ where: { id: LOC_SECOND } })
+    expect(row?.dataUpdatedAt).toEqual(before)
+  })
+
+  it('a cart row added by a person still moves Location.dataUpdatedAt (control)', async () => {
+    // Given LOC_HOME has a known date
+    const before = new Date('2026-01-01T00:00:00.000Z')
+    await prisma.location.updateMany({ where: { id: LOC_HOME }, data: { dataUpdatedAt: before } })
+
+    // When ALICE adds milk to the home cart
+    const res = await run(ADD, { c: HOME_CART, i: 'item_milk', q: 1 }, ALICE)
+
+    // Then the date moved
+    expect(res.errors).toBeUndefined()
+    const row = await prisma.location.findUnique({ where: { id: LOC_HOME } })
+    expect(row?.dataUpdatedAt?.getTime()).toBeGreaterThan(before.getTime())
+  })
 })
 
 // ─── deleteVendor ────────────────────────────────────────────────────────────

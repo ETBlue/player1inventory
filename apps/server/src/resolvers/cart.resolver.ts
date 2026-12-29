@@ -20,6 +20,7 @@ import { descriptionForWrite } from '../lib/longText.js'
 import { prisma } from '../lib/prisma.js'
 import { ensureStockAtLocation, writeStock } from '../lib/itemStockWrite.js'
 import { publishChange } from '../lib/publishChange.js'
+import { liveEvents } from '../lib/liveEvents.js'
 import { type Context, requireAuth } from '../context.js'
 import type { Link } from '@p1i/types'
 import type { Cart, CartItem, Resolvers } from '../generated/graphql.js'
@@ -699,7 +700,15 @@ export const cartResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Cart' | 'Car
         })
         // Only when this call really made a cart. `count` is 0 when a
         // parallel `vendorCart` made every missing one first.
-        if (count > 0) await publishChange(ctx, ['CART'], [{ locationId, householdId }])
+        // `marksDataUpdated: false`: the web calls this when a location
+        // becomes active, so these empty carts are a visit, not a change a
+        // person made. They must not move the location up in "Last updated"
+        // (bug 2026-12-30, docs/features/locations/2026-12-30-bug-last-updated-order.md).
+        if (count > 0) {
+          await publishChange(ctx, ['CART'], [{ locationId, householdId }], liveEvents, {
+            marksDataUpdated: false,
+          })
+        }
       }
 
       // Scoped by `locationId`, so the caller gets this location's carts only —

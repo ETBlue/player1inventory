@@ -169,6 +169,24 @@ describe('createVendor pre-creates the cart at ONE location', () => {
     })
   })
 
+  // Bug 2026-12-30 (docs/features/locations/2026-12-30-bug-last-updated-order.md):
+  // an empty cart is not a change to the location's data, so it must not
+  // move the location up in the "Last updated" sort.
+  it('the empty vendor cart does not move Location.dataUpdatedAt', async () => {
+    // Given the Garage has a known date
+    const before = new Date('2026-01-01T00:00:00.000Z')
+    await prisma.location.updateMany({ where: { id: LOC_OTHER }, data: { dataUpdatedAt: before } })
+
+    // When the caller creates a vendor while looking at the Garage
+    const result = await execOp(CREATE_VENDOR, { name: 'Costco', locationId: LOC_OTHER })
+
+    // Then the cart is there, and the date did not move
+    expect(result?.errors).toBeUndefined()
+    expect(cartIds()).toHaveLength(1)
+    const row = await prisma.location.findUnique({ where: { id: LOC_OTHER } })
+    expect(row?.dataUpdatedAt).toEqual(before)
+  })
+
   it('omitting locationId writes no cart anywhere — the default-location fallback is still gone', async () => {
     // Given no locationId is sent. Until PR 3b Task 4 the server fell back to
     // the caller's DEFAULT location, so a vendor created while viewing the

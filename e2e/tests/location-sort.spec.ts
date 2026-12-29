@@ -213,6 +213,51 @@ test('user sees the location they just stocked first under last updated', async 
   await mia.expectOrder(['Dock', 'Cellar', 'Attic'])
 })
 
+test('user sees that opening a location does not count as an update under last updated', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000)
+  const gql = makeGql(request)
+
+  // Given three locations, and a stock change at Cellar, then one at Dock
+  const ids = await seedLocations(gql)
+  const { createItem } = await gql<{ createItem: { id: string } }>(
+    CREATE_ITEM,
+    { input: { name: 'Milk' } },
+  )
+  for (const name of ['Cellar', 'Dock']) {
+    await gql(UPSERT_STOCK, {
+      itemId: createItem.id,
+      locationId: ids[name],
+      input: {
+        targetQuantity: 2,
+        refillThreshold: 1,
+        packedQuantity: 1,
+        unpackedQuantity: 0,
+      },
+    })
+  }
+
+  // When Mia opens the app. Cellar, the first in the list, becomes the
+  // active location, and the app makes its empty shopping carts. The test
+  // waits until the server has answered that.
+  const bootstrap = operationResponse(page, 'BootstrapCarts', 15_000)
+  const mia = new LocationsPage(page)
+  await mia.openPantry()
+  await bootstrap
+
+  // And then opens the locations page and sorts by Last updated. It is a new
+  // page load, so the dates come from the server.
+  await mia.navigateTo()
+  await mia.expectOrder(SHARED_ORDER)
+  await mia.chooseSort('Last updated')
+
+  // Then Dock, with the newest stock change, is still first. Making empty
+  // carts is not a change a person made.
+  await mia.expectOrder(['Dock', 'Cellar', 'Attic'])
+})
+
 test('user sees the location they visited last first under last visited', async ({
   page,
   request,

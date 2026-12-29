@@ -16,6 +16,7 @@ import { prisma } from '../lib/prisma.js'
 import { setCatalogItems } from '../lib/setCatalogItems.js'
 import { locationsWithNotesOf } from '../lib/noteLocations.js'
 import { type ChangedLocation, publishChange, publishHouseholdChange } from '../lib/publishChange.js'
+import { liveEvents } from '../lib/liveEvents.js'
 import { requireAuth } from '../context.js'
 import type { Resolvers, Vendor } from '../generated/graphql.js'
 
@@ -144,7 +145,14 @@ export const vendorResolvers: Pick<Resolvers, 'Query' | 'Mutation' | 'Vendor'> =
       // `householdId`, because `requireLocationInHousehold` above refuses any
       // other.
       await publishHouseholdChange(ctx, ['CATALOG'], householdId)
-      if (cartLocationId !== null) await publishChange(ctx, ['CART'], [{ locationId: cartLocationId }])
+      // `marksDataUpdated: false`: an empty cart is not a change to the
+      // location's data, the same as `bootstrapCarts` (bug 2026-12-30,
+      // docs/features/locations/2026-12-30-bug-last-updated-order.md).
+      if (cartLocationId !== null) {
+        await publishChange(ctx, ['CART'], [{ locationId: cartLocationId }], liveEvents, {
+          marksDataUpdated: false,
+        })
+      }
       return vendor as unknown as Vendor
     },
     // The row is checked by `requireOwnRowOrUnclaimed` (lib/authz.ts), which
