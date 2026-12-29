@@ -706,7 +706,7 @@
       "from": "從",
       "to": "移到",
       "toPlaceholder": "選擇據點",
-      "all": "全部移動",
+      "all": "移動全部",
       "move": "移動",
       "dateResult": "{{location}}的日期會是 {{date}}。",
       "dateAsk": "{{location}}已經有{{item}}，日期不同。要用哪個日期？",
