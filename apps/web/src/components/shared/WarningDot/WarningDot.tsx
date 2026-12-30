@@ -22,7 +22,7 @@ export function WarningDot({ className }: WarningDotProps) {
       aria-hidden="true"
       data-testid="warning-dot"
       className={cn(
-        'pointer-events-none absolute top-1 right-1 size-2.5 rounded-full bg-status-warning-background ring-2 ring-background-surface',
+        'pointer-events-none absolute top-0.5 right-0.5 size-2.5 rounded-full bg-status-warning-background ring-2 ring-background-surface',
         className,
       )}
     />

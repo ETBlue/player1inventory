@@ -53,7 +53,7 @@ more detail.** Never put the dot on a button that does not lead to the warning.
 | Rule | Detail |
 |---|---|
 | size | 10 px (`size-2.5`), a circle (`rounded-full`) |
-| position | the top-right corner, INSIDE the button's box (`absolute top-1 right-1`, the button is `relative`). Never outside the box: a parent that hides overflow would cut it off |
+| position | the top-right corner, INSIDE the button's box (`absolute top-0.5 right-0.5`, the button is `relative`). Never outside the box: a parent that hides overflow would cut it off |
 | colour | the warning token, `bg-status-warning-background`, with a 2 px ring in the surface colour (`ring-2 ring-background-surface`) so it stands apart from the icon. Never a custom colour ([Colors](/tokens/colors/)) |
 | with the "new" dot | the notes button's "new" dot ([Notes › The notes button](/patterns/notes/#the-notes-button)) moves to the top-left corner while the warning dot shows, so the two never cover each other |
 | name | the dot is `aria-hidden`. The button's name ends in ", needs attention" (TW Mandarin 「，需要留意」): "Notes, needs attention", "Notes, new, needs attention", "Switch location (current: House), needs attention" |
