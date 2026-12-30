@@ -698,8 +698,9 @@ of each file.
   test checks a bag's People read only.
 - The switcher search box is a `textbox` (`SearchInput`), not a `searchbox`.
 - **Warnings (PR W3).** Local: "Not checked" on Go bag gives Go bag's page a warning button
-  whose panel ("Warnings for Go bag") lists Water; House gets the warning icon (trigger and
-  row), and its notes panel lists "Water in Go bag"; Car none; Mark as checked on House's total view clears it and writes `lastCheckedAt` on
+  whose panel ("Warnings for Go bag") lists Water; House gets the warning icon (sidebar trigger and
+  row), the warning dot on the compact switcher and the notes button (names end in ", needs
+  attention"), and its notes panel lists "Water in Go bag"; Car none; Mark as checked on House's total view clears it and writes `lastCheckedAt` on
   Go bag's row only. Cloud: OWNER's API stock write in Go bag (Low stock on) makes CLEO's
   open House tab show "Needs attention: 1 low" with no navigation (the `CATALOG` warm-up
   first). Locators: `LocationsPage.warningSwitch(name)`, `LocationsPage.warningMark(scope,

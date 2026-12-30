@@ -368,6 +368,12 @@ On the own view and inside a bag, everything works as it does today.
   Design guide: *Patterns › Notes*, *Warnings in the notes panel* and *The warning panel*.
 - The location page title no longer has the icon after its name: the top bar button
   replaced it (same review).
+- **Top bar icon buttons get a warning dot (owner, 2026-12-30, review of #763 round 3).**
+  The compact location switcher button and the Pantry notes button show a small solid
+  circle in the warning colour at their corner, not the icon. Pressing a button with the
+  dot shows the warning in more detail: the switcher list (the row with the icon) or the
+  notes panel (its warnings section). Their names end in "needs attention". The icon
+  stays beside names and rows. Design guide: *Components › Icons*, *The warning dot*.
 - On a parent: its own items always count. Bag items count only with "Include
   sub-locations" AND "Show warnings from sub-locations" (Q56, Q66). With "{name} only" they
   never count.

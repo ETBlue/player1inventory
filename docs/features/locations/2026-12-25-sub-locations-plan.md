@@ -801,11 +801,18 @@ Branch `feature/sub-locations-w3-warnings`. Web only: no server change, no Dexie
 | the location page: an icon in the top bar that opens a warning panel | a button left of Save, only while the location has a warning; the overlay `NotesPanel` with only the warnings; the icon after the page title is gone. Design guide *Patterns › Notes*, *The warning panel* |
 | the panel content | one section per warning that is on, item links, an item in a sub-location named by its place. A new cloud document `LocationWarningStock`; `stockWarningFlags` in `@p1i/types` judges each row as the counts do |
 
+**Owner review of #763 (2026-12-30), round 3:**
+
+| Owner asked | As built |
+|---|---|
+| a solid warning-colour dot, not the icon, on the switcher button and the notes button | `WarningDot` (10 px, `bg-status-warning-background`, top-right corner inside the button). The compact switcher shows it while `countsOf(active)` is set; the notes button while the panel's warnings section has items. Both names end in ", needs attention". The notes "new" dot moves to the top-left corner then |
+| a rule in the design guide: a button with the dot shows the warning in more detail | *Components › Icons*, *The warning dot* (the rule, the dot or the icon, the look), linked from *Patterns › Notes* |
+
 Known gaps:
 
 - A low interchangeable group counts in the icon (cloud) but is not listed in the panel.
-- The compact switcher trigger (the icon only) shows the warning icon, but its own name does
-  not say the counts; the icon inside it has them.
+- The compact switcher button and the notes button say "needs attention" in their names,
+  but not the counts. The counts are on the switcher rows and in the panel.
 - In cloud `markStockChecked` also moves the row's `updatedAt` (Prisma `@updatedAt`); the local
   write keeps `updatedAt`.
 

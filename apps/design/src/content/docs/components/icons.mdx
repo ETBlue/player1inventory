@@ -1,6 +1,6 @@
 ---
 title: Icons
-description: Which icon means what. Since 2026-12-30 it holds the warning icon.
+description: Which icon means what. Since 2026-12-30 it holds the warning icon and the warning dot.
 ---
 
 Icons come from `lucide-react`. Each icon below has one meaning in the whole app: do not
@@ -19,8 +19,45 @@ replaced the plain bold `!` of design decision N14.
 | colour | on a location: the warning token, `text-status-warning-foreground`. On the item card's expiry line it takes the line's colour (`text-status-error-foreground`). Never a custom colour ([Colors](/tokens/colors/)) |
 | name | the icon itself is `aria-hidden`. The element around it carries the name. On a location: `role="img"` with `aria-label` and the same `title` (the tooltip), with the counts: "Needs attention: 2 expiring, 1 not checked". Only the kinds above 0 |
 | when, on a location | the location has one of its three warning switches on (the location page, **Warnings**, set by an organizer) and at least one item counts. A parent adds the counts of its sub-locations only when the person's choice for it is "Include sub-locations" AND "Show warnings from sub-locations" |
-| where, on a location | after the name in the location switcher (each row and the trigger), the location page's title list and Settings › Locations. On the location page itself it is a button in the top bar: see [Notes › The warning panel](/patterns/notes/#the-warning-panel) |
+| where, on a location | after the name in the location switcher (each row and the full trigger in the sidebar), the location page's title list and Settings › Locations. The compact switcher button in the Pantry top bar shows the [warning dot](#the-warning-dot) instead. On the location page itself it is a button in the top bar: see [Notes › The warning panel](/patterns/notes/#the-warning-panel) |
 | a tap | on a name, nothing new: the tap goes to the row (N15). Only the location page's top bar button opens something |
 
 In code: `LocationWarningMark` (`apps/web/src/components/location/`) and
 `useLocationWarningPanel` (the top bar button).
+
+## The warning dot
+
+**A small solid circle in the warning colour at the top-right corner of a top bar icon
+button** (owner review of #763 round 3, 2026-12-30). It means: "pressing this button shows
+a warning in more detail".
+
+### The rule
+
+**When a top bar icon button has a warning dot, pressing that button shows the warning in
+more detail.** Never put the dot on a button that does not lead to the warning.
+
+| Button | What pressing it shows |
+|---|---|
+| the compact location switcher (the letter button, "H" for House) | the switcher list. The row of the location, or of the sub-location, that has the warning shows the [warning icon](#the-warning-icon) with its counts |
+| the notes button on the Pantry pages | the notes panel, with its warnings section ([Notes › Warnings in the notes panel](/patterns/notes/#warnings-in-the-notes-panel)) |
+
+### The dot or the icon
+
+| Use | Where |
+|---|---|
+| **the dot** | a small icon button in a top bar: the button has no room for the icon, and the icon would change what the button is |
+| **the [warning icon](#the-warning-icon)** | next to a name or in a row: the switcher rows, the location page's title list, Settings › Locations, and the location page's own warning button in its top bar (there the icon IS the button) |
+
+### The look
+
+| Rule | Detail |
+|---|---|
+| size | 10 px (`size-2.5`), a circle (`rounded-full`) |
+| position | the top-right corner, INSIDE the button's box (`absolute top-1 right-1`, the button is `relative`). Never outside the box: a parent that hides overflow would cut it off |
+| colour | the warning token, `bg-status-warning-background`, with a 2 px ring in the surface colour (`ring-2 ring-background-surface`) so it stands apart from the icon. Never a custom colour ([Colors](/tokens/colors/)) |
+| with the "new" dot | the notes button's "new" dot ([Notes › The notes button](/patterns/notes/#the-notes-button)) moves to the top-left corner while the warning dot shows, so the two never cover each other |
+| name | the dot is `aria-hidden`. The button's name ends in ", needs attention" (TW Mandarin 「，需要留意」): "Notes, needs attention", "Notes, new, needs attention", "Switch location (current: House), needs attention" |
+| when, on the switcher | the active location has a warning: the same counts as its warning icon. Sub-location warnings count only with "Include sub-locations" AND "Show warnings from sub-locations" |
+| when, on the notes button | the panel's warnings section lists at least one item (the same counts) |
+
+In code: `WarningDot` (`apps/web/src/components/shared/WarningDot/`).

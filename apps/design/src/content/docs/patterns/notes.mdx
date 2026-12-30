@@ -37,6 +37,12 @@ settings link stays the last control of the row.
   filled icon: it says "new", the fill says "has a note". It is hidden from screen
   readers; the button's name says "new" instead. It is per device (`localStorage`,
   `notes-seen`). A note the person wrote never shows the dot.
+- **The warning dot** (Pantry pages, since 2026-12-30): while the panel's warnings section
+  lists at least one item, the button also shows the
+  [warning dot](/components/icons/#the-warning-dot) at its top-right corner, and its name
+  ends in ", needs attention". The "new" dot then moves to the top-left corner. Pressing a
+  button with the warning dot shows the warning in more detail: here, the warnings section
+  of the panel.
 - `aria-expanded` says whether the panel is open; `aria-controls` names it while it is.
 - **The button toggles.** Pressing it again closes the panel. There is no separate close
   button.
@@ -110,6 +116,8 @@ owner review of #763, 2026-12-30). There is no extra top bar button.
 - It shows only while the location has a warning (the same counts as its
   [warning icon](/components/icons/#the-warning-icon)). Then a viewer also gets the notes
   button, as for a description.
+- While it shows, the notes button has the
+  [warning dot](/components/icons/#the-warning-dot) and says "needs attention" in its name.
 - The content is the same as in the warning panel below.
 
 ## The warning panel

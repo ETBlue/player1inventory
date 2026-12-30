@@ -71,6 +71,7 @@ Do not write a second copy of these:
 | a delete with a confirm | `DeleteButton` |
 | "Unsaved changes" | `UnsavedChangesDialog`; for a note draft `NoteDraftGuard` |
 | a search field; a search with no result | `SearchInput`; `SearchNoMatch` |
+| a warning on a top bar icon button | `WarningDot` (beside a name: `LocationWarningMark`) |
 | a read-only value to copy, or a secret to show and copy | `CopyField` |
 | a list under a text field (combobox) | `useSuggestionCombobox` (`shared/SuggestionList`) |
 | the header of an item list | `ListHeaderRows` with `ItemListToolbar variant="row2"`. Add `sticky` when the page does not own the scroll area |
