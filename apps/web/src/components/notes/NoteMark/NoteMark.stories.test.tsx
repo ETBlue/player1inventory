@@ -15,8 +15,10 @@ describe('NoteMark stories smoke tests', () => {
     )
   })
 
-  it('Default shows the filled icon, the same as a notes button with a note', () => {
+  it('Default shows the outline icon, the same graphic as the notes button', () => {
     const { container } = render(<Default />)
-    expect(container.querySelector('svg')).toHaveClass('fill-current')
+    const icon = container.querySelector('svg')
+    expect(icon).toHaveClass('lucide-sticky-note')
+    expect(icon).not.toHaveClass('fill-current')
   })
 })
