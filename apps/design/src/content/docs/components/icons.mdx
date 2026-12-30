@@ -1,0 +1,26 @@
+---
+title: Icons
+description: Which icon means what. Since 2026-12-30 it holds the warning icon.
+---
+
+Icons come from `lucide-react`. Each icon below has one meaning in the whole app: do not
+use it for anything else, and do not use another icon for that meaning.
+
+## The warning icon
+
+**`TriangleAlert`, 16 px (`h-4 w-4`).** It means "something here needs attention". The
+item card shows it next to an expiry date that is close (since 2026-11). Since sub-locations
+PR W3 (owner review of #763, 2026-12-30) the location warning mark uses the same icon. It
+replaced the plain bold `!` of design decision N14.
+
+| Rule | Detail |
+|---|---|
+| icon | `TriangleAlert` from `lucide-react`, 16 px. Never a text `!`, never another alert icon |
+| colour | on a location: the warning token, `text-status-warning-foreground`. On the item card's expiry line it takes the line's colour (`text-status-error-foreground`). Never a custom colour ([Colors](/tokens/colors/)) |
+| name | the icon itself is `aria-hidden`. The element around it carries the name. On a location: `role="img"` with `aria-label` and the same `title` (the tooltip), with the counts: "Needs attention: 2 expiring, 1 not checked". Only the kinds above 0 |
+| when, on a location | the location has one of its three warning switches on (the location page, **Warnings**, set by an organizer) and at least one item counts. A parent adds the counts of its sub-locations only when the person's choice for it is "Include sub-locations" AND "Show warnings from sub-locations" |
+| where, on a location | after the name in the location switcher (each row and the trigger), the location page's title list and Settings › Locations. On the location page itself it is a button in the top bar: see [Notes › The warning panel](/patterns/notes/#the-warning-panel) |
+| a tap | on a name, nothing new: the tap goes to the row (N15). Only the location page's top bar button opens something |
+
+In code: `LocationWarningMark` (`apps/web/src/components/location/`) and
+`useLocationWarningPanel` (the top bar button).

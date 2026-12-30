@@ -9,7 +9,8 @@ Decisions this design builds on (all answered by the owner on 2026-12-11, not as
 
 - [Emergency supplies addendum](../../global/catalog-templates/2026-12-10-emergency-supplies-addendum.md),
   section 8 (Q42 to Q47, Q51, Q52 to Q61, Q63 to Q66) and section 4.5 (the three warning
-  switches and the `!`, called "the warning icon" here: a plain `!` mark, N14).
+  switches and the `!`, called "the warning icon" here: `TriangleAlert` since the owner's
+  change of 2026-12-30, first a plain `!` mark, N14).
 - [Brainstorming log](../../global/catalog-templates/2026-12-10-brainstorming-catalog-templates.md),
   *Sixth round* to *Ninth round*.
 
@@ -354,9 +355,19 @@ On the own view and inside a bag, everything works as it does today.
   location sees the warning icon.
 - The warning icon shows beside the location name in: the location switcher, Settings › Locations,
   and the location page title. It uses a warning design token, never a custom colour.
-- The icon (N14, owner 2026-12-25): a plain `!` mark beside the location name, in the
-  warning colour token. Not `TriangleAlert`. Its accessible name gives the counts, for
-  example "Needs attention: 2 expiring, 1 low".
+- The icon (N14): **`TriangleAlert`**, the item card's warning icon, 16 px, beside the
+  location name, in the warning colour token. Its accessible name gives the counts, for
+  example "Needs attention: 2 expiring, 1 low". **Changed by the owner on 2026-12-30**
+  (review of #763): N14 first said a plain `!` mark, not `TriangleAlert`. The spec is in the
+  design guide, *Components › Icons*, *The warning icon*.
+- **The list behind the icon (owner, 2026-12-30, review of #763).** The Pantry pages show
+  the location's warnings in the notes panel, after *About {location}*, with no new top bar
+  button. The location page has the icon as a top bar button, left of Save, that opens a
+  warning panel like the notes panel. Both list one section per warning that is on, each
+  item a link to its item page, an item in a sub-location with that location's name.
+  Design guide: *Patterns › Notes*, *Warnings in the notes panel* and *The warning panel*.
+- The location page title no longer has the icon after its name: the top bar button
+  replaced it (same review).
 - On a parent: its own items always count. Bag items count only with "Include
   sub-locations" AND "Show warnings from sub-locations" (Q56, Q66). With "{name} only" they
   never count.
@@ -560,7 +571,7 @@ Only questions the owner answers of 2026-12-11 did not decide. The owner answere
 | N11 | May the local default "My Home" (`isDefault`) go inside another location? | **No.** It stays a top location (it is the fallback when the active location is gone). It may hold sub-locations | As recommended |
 | N12 | A backup's tree is deeper than the household's depth setting. What does the import do? | **Refuse the import, with a message that names the tree and its depth,** so the person raises the setting and tries again. Nothing is moved silently | As recommended |
 | N13 | Should a go bag pack create one sub-location per category bag (power, first aid, …), as 8.4 says it "could"? | **Not in the first version.** One run makes one location or sub-location (Q31). The person runs the pack again, or adds bags by hand. Revisit after the owner uses it | As recommended |
-| N14 | The design guide says the entity switcher shows "names only, no counts and no icons". The owner wants the warning icon in the location switcher | **Allow the warning icon as the one exception, for locations only,** because it is a status the person acts on, not decoration. Update *Patterns › Entity Switcher* | **Decided:** a plain `!` mark (not `TriangleAlert`), in the warning colour token, with an accessible name that gives the counts. It is the one exception to the entity switcher's "no icons" rule, for locations only; the design guide page records it when it is built |
+| N14 | The design guide says the entity switcher shows "names only, no counts and no icons". The owner wants the warning icon in the location switcher | **Allow the warning icon as the one exception, for locations only,** because it is a status the person acts on, not decoration. Update *Patterns › Entity Switcher* | **Decided:** a plain `!` mark (not `TriangleAlert`), in the warning colour token, with an accessible name that gives the counts. It is the one exception to the entity switcher's "no icons" rule, for locations only; the design guide page records it when it is built. **Changed by the owner on 2026-12-30** (review of #763): the icon is `TriangleAlert`, the same warning icon as the item card, still in the warning colour token with the counts as its name |
 | N15 | What happens when a person taps the warning icon? | **Nothing new in the first version:** its name and tooltip give the counts ("2 expiring, 1 not checked"). A tap on the row opens the location as before. A filtered "needs a look" list is a later idea | As recommended |
 
 ---

@@ -42,7 +42,7 @@ export interface LocationWarningSettingsProps {
 
 /**
  * "Warnings" on the location page (sub-locations plan PR W3, task W3.3;
- * design 4.7, Q35, Q64, Q65): three switches that turn on the `!` mark of
+ * design 4.7, Q35, Q64, Q65): three switches that turn on the warning icon of
  * the location (`LocationWarningMark`), and the days after which an item
  * counts as "not checked" (default 180, 1 to 365; shown only while that
  * switch is on). Off by default (N9).

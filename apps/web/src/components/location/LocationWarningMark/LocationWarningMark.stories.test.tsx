@@ -12,12 +12,13 @@ describe('LocationWarningMark stories', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
-  it('user sees a ! named with the one kind that counts', () => {
+  it('user sees the warning icon named with the one kind that counts', () => {
     render(<OneKind />)
     const mark = screen.getByRole('img', {
       name: 'Needs attention: 2 expiring',
     })
-    expect(mark).toHaveTextContent('!')
+    // The item card's warning icon, not a text mark (owner review of #763)
+    expect(mark.querySelector('svg.lucide-triangle-alert')).not.toBeNull()
     // Its own name, not only the tooltip: a screen reader on a phone may
     // not read `title`. The same text is its tooltip (N15)
     expect(mark).toHaveAttribute('aria-label', 'Needs attention: 2 expiring')

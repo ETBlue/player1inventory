@@ -98,7 +98,7 @@ interface LocationSwitcherProps {
  * search is empty each time the menu opens.
  *
  * **Warnings (sub-locations plan PR W3, N14).** A row whose location has
- * something to look at shows the `!` mark (`LocationWarningMark`) after its
+ * something to look at shows the warning icon (`LocationWarningMark`) after its
  * name, with the counts in its name and tooltip. The `full` trigger shows
  * the active location's mark after the name; the `compact` one at its
  * corner.

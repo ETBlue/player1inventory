@@ -389,13 +389,12 @@ describe('LocationSwitcher warning mark', () => {
     return screen.findByRole('menuitem', { name: /^My Home/ })
   }
 
-  it('user sees a ! on a parent with the counts of its sub-location', async () => {
+  it('user sees the warning icon on a parent with the counts of its sub-location', async () => {
     const row = await openMenu()
-    expect(
-      await within(row).findByRole('img', {
-        name: 'Needs attention: 1 not checked',
-      }),
-    ).toHaveTextContent('!')
+    const mark = await within(row).findByRole('img', {
+      name: 'Needs attention: 1 not checked',
+    })
+    expect(mark.querySelector('svg.lucide-triangle-alert')).not.toBeNull()
   })
 
   it('user sees no ! on a parent viewed as "{name} only"', async () => {

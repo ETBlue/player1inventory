@@ -1,4 +1,5 @@
 import type { LocationWarningCounts } from '@p1i/types'
+import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { warningLabel, warningTotal } from '@/lib/locationWarnings'
 import { cn } from '@/lib/utils'
@@ -12,8 +13,10 @@ export interface LocationWarningMarkProps {
 
 /**
  * The location warning mark (sub-locations plan PR W3, task W3.4; design
- * 4.7, owner answers N14 and N15): a plain `!` beside a location name, in
- * the warning colour token. Never `TriangleAlert`, never a custom colour.
+ * 4.7, N15; the icon by the owner's review of #763, 2026-12-30, which
+ * replaced N14's plain `!`): the warning icon (`TriangleAlert`, 16 px, the
+ * one the item card shows) beside a location name, in the warning colour
+ * token. The look: design guide *Components › Icons*, *The warning icon*.
  * Its accessible name and its tooltip give the counts ("Needs attention: 2
  * expiring, 1 not checked"). It has no action of its own (N15): a tap goes to
  * the row or the button it sits in. Shown in the location switcher, the
@@ -35,11 +38,11 @@ export function LocationWarningMark({
       title={label}
       data-testid="location-warning-mark"
       className={cn(
-        'inline-flex shrink-0 items-center px-0.5 font-bold leading-none text-status-warning-foreground',
+        'inline-flex shrink-0 items-center text-status-warning-foreground',
         className,
       )}
     >
-      <span aria-hidden="true">!</span>
+      <TriangleAlert aria-hidden="true" className="h-4 w-4" />
     </span>
   )
 }
