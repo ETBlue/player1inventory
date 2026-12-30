@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { templateItems } from '.'
 
 // "jar" became a unit of its own on 2026-12-31 (owner request): 罐 is a can
-// AND a jar. Each template item that used `can` was checked by hand. The two
+// AND a jar. "jar" is the shape: a wide mouth with a screw or push lid, in
+// any material. "can" is a sealed metal container or a tin. Each template
+// item that used `can` was checked by hand (owner review of #766, round 1). The two
 // lists below pin the result, so an item that moves back to `can` (or a new
 // item on either unit) fails here and must be checked again.
 // Docs: docs/global/catalog-templates/2026-12-19-emergency-batch-sources.md,
@@ -24,8 +26,9 @@ describe('template items on the can and jar units', () => {
         'chicken-powder',
         'chili-bean-paste',
         'face-cream',
+        'gochujang',
+        'lard',
         'fermented-tofu',
-        'fish-floss',
         'fried-shallot-oil',
         'hair-mask',
         'hair-wax',
@@ -36,9 +39,9 @@ describe('template items on the can and jar units', () => {
         'peanut-butter',
         'pesto',
         'petroleum-jelly',
+        'pickled-cucumbers',
         'pickled-chili-peppers',
         'pickled-cordia',
-        'pork-floss',
         'seaweed-crisp',
         'sesame-paste',
         'sweet-bean-sauce',
@@ -67,11 +70,11 @@ describe('template items on the can and jar units', () => {
         'insecticide-spray',
         'lubricant-spray',
         'shaving-foam',
-        // Unclear: sold in a tin and in a jar or a tub, so kept
+        // Metal containers (owner review of #766, 2026-12-31)
+        'fish-floss',
+        'pork-floss',
+        // Unclear: sold in a tin and in a jar, so kept
         'baking-powder',
-        'gochujang',
-        'lard',
-        'pickled-cucumbers',
         'shacha-sauce',
       ].sort(),
     )

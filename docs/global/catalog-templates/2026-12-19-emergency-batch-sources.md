@@ -46,18 +46,21 @@ owner asked for "jar" as a unit of its own: when the owner typed 罐 in a unit f
 - Typing 罐 shows "罐 · can" and "罐 · jar". Typing "jar" finds the jar row.
 - The Missing names page proposes both "can" and "jar" for a household unit 罐. The field
   starts empty, and the person picks one. The same rule now holds for 把 ("bunch" and
-  "piece"), which got no proposal before. EN "jar" and EN "can" both propose 罐.
+  "piece"), which got no proposal before (owner approved, review of #766). EN "jar" and EN "can" both propose 罐.
 - The one-time fill does not change: it reads its frozen copy (`FILL_UNITS`, 44 rows, no
   jar), and 罐 there is still one row.
-- 23 template items moved from `can` to `jar`; 19 stay `can` (14 real cans, tins and spray
-  cans, and 5 that are sold both ways). `data/template/jarUnit.test.ts` pins both lists.
-  The rule is in the content guideline, design 6.3.1, rule 12.
+- 24 template items moved from `can` to `jar`; 18 stay `can` (16 sealed metal containers,
+  tins and spray cans, and 2 that are sold both ways). "jar" is the shape (a wide mouth
+  with a screw or push lid), in any material. Owner review of #766, round 1: 肉鬆 and 魚鬆
+  back to `can` (metal containers); 花瓜, 韓式辣椒醬 and 豬油 to `jar`.
+  `data/template/jarUnit.test.ts` pins both lists. The rule is in the content guideline,
+  design 6.3.1, rule 12.
 
 | Unit | Items |
 |---|---|
-| `jar` (23) | 肉鬆, 魚鬆, 海苔酥, 紅蔥酥油, 花生醬, 豆瓣醬, 芝麻醬, 豆腐乳, 即溶咖啡, 甜麵醬, 香椿醬, 義大利麵醬（番茄）, 青醬, 白醬, 破布子, 剝皮辣椒, 雞粉, 香菇粉, 曼秀雷敦, 護髮膜, 髮蠟, 面霜, 凡士林 |
-| `can`, real cans (14) | 罐頭, 鮪魚罐頭, 麵筋, 狗罐頭, 貓罐頭, 番茄汁（無加鹽）, 番茄糊, 奶粉, 成長奶粉, 嬰兒奶粉, 卡式瓦斯罐, 殺蟲劑, 刮鬍泡, WD-40 |
-| `can`, unclear (5) | 沙茶醬, 花瓜, 泡打粉, 韓式辣椒醬, 豬油 |
+| `jar` (24) | 海苔酥, 紅蔥酥油, 花生醬, 豆瓣醬, 芝麻醬, 豆腐乳, 即溶咖啡, 花瓜, 甜麵醬, 香椿醬, 義大利麵醬（番茄）, 青醬, 白醬, 韓式辣椒醬, 破布子, 剝皮辣椒, 豬油, 雞粉, 香菇粉, 曼秀雷敦, 護髮膜, 髮蠟, 面霜, 凡士林 |
+| `can`, sealed metal containers, tins and spray cans (16) | 罐頭, 鮪魚罐頭, 麵筋, 狗罐頭, 貓罐頭, 番茄汁（無加鹽）, 番茄糊, 奶粉, 成長奶粉, 嬰兒奶粉, 肉鬆, 魚鬆, 卡式瓦斯罐, 殺蟲劑, 刮鬍泡, WD-40 |
+| `can`, unclear (2) | 沙茶醬, 泡打粉 |
 
 The batch tables below show the units as they were on 2026-12-19.
 

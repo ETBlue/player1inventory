@@ -490,11 +490,13 @@ Every new, changed or kept template row follows these rules:
     track a printed date. Printer ink and toner are general entries with a description,
     because the cartridge depends on the printer. Rows and sources:
     [stationery and home tools batch doc](2026-12-24-stationery-tools-batch-sources.md).
-12. **Can or jar** (owner request, 2026-12-31): 罐 is two units. `can` (罐, can) is a metal
-    can or tin: canned food, canned drinks, formula and milk powder tins, spray cans, gas
-    canisters. `jar` (罐, jar) is a glass or plastic jar with a lid: sauces, pastes, 豆腐乳,
-    pickles, pork floss, instant coffee, creams and ointments. A product sold both ways
-    (沙茶醬, 花瓜) stays `can`. The list of the rows moved on 2026-12-31 is in the
+12. **Can or jar** (owner request, 2026-12-31; owner review of #766, round 1): 罐 is two
+    units. `jar` (罐, jar) is the shape: a wide-mouth container with a screw or push lid, in
+    any material (glass, plastic or metal): sauces, pastes, 豆腐乳, pickles, instant coffee,
+    creams and ointments. `can` (罐, can) is a sealed metal container or a tin: canned food,
+    canned drinks, formula and milk powder tins, spray cans, gas canisters, and 肉鬆 and 魚鬆
+    in their metal containers. A product sold both ways (沙茶醬, 泡打粉) stays `can`. The
+    list of the rows moved is in the
     [emergency batch doc](2026-12-19-emergency-batch-sources.md), *Units: "jar" is its own
     unit*.
 
