@@ -18,7 +18,7 @@ A detail page with tabs (an item, or a tag, vendor, recipe or shelf in Settings)
 | Row 1 | page controls: the location switcher (phone only), Back, the title, the view toggle, Add | `Toolbar` default: surface background (`bg-background-surface`), a 2px line under it (`border-b-2 border-accessory-default`) |
 | Note | optional, between row 1 and row 2: the "view only" note a location viewer sees on the cart page and on Cooking | no line of its own; one 1px line under it (`SubrowLine`). See [The note between row 1 and row 2](#the-note-between-row-1-and-row-2) |
 | Row 2 | list controls, in four groups: sort, filter (search last), other view options, actions on the right. See [The groups of row 2](#the-groups-of-row-2) | no background, no border (`ItemListToolbar variant="row2"`) |
-| Select all | Select mode only: the **Select all shown** checkbox | no background, no border (`SelectAllCheckbox`) |
+| Select all | the **Select all shown** checkbox: always in Select mode, else only while the list is filtered ([The select-all checkbox](#the-select-all-checkbox)) | no background, no border (`SelectAllCheckbox`) |
 | Subrows | under row 2: the filter row (with its status row), the search row, and in Select mode the select-all row | each starts with one 1px line above it (`SubrowLine`). See [Subrows](#subrows) |
 | Line | ends the header | one 1px line (`h-px bg-accessory-default`), after row 2, its filter and search rows, and the select-all row |
 
@@ -68,7 +68,7 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 | Pantry list (`/`) | location switcher, view toggle, Notes, Add | sort, direction, filters, search, relations, Sub-locations (only on a location with sub-locations) … Select |
 | shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), Notes, settings link | sort, direction, search, relations, Sub-locations (only on a location with sub-locations) … Select |
 | shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, Notes, settings link (not on the "No vendor" cart) | sort, direction, filters, search, Sub-locations (only on a location with sub-locations) |
-| Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort, direction, filters, search |
+| Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort, direction, filters, search. A recipe adds **Checked only** ([Checked only](#checked-only)) |
 | Cooking | location switcher, serving count, Cancel, Done, Notes, settings link (to the recipe list) | sort, direction, search, expand all, Sub-locations (only on a location with sub-locations) (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
 | Settings › Locations (not an item list; since 2026-12-07, owner request) | Back (phone only), title, Add | **Sort by** (`LocationSortSelect` in `<Toolbar variant="row2">`), in `ListHeaderRows` |
 
@@ -100,7 +100,7 @@ Use it for any list with more than one sort order: an item list, or a settings l
 |---|---|---|
 | 1. Sort | sort, sort direction | always first ([Sort by in the second row](#sort-by-in-the-second-row)) |
 | 2. Filter | filters, then search | **search is always the last control of the filter group**. A list whose search field is always open treats the field as this last control |
-| 3. Other view options | relations, Sub-locations, Cooking's expand or collapse all | change what the list shows, not which rows |
+| 3. Other view options | relations, Sub-locations, Cooking's expand or collapse all, **Checked only** (a recipe's Items tab) | change what the list shows |
 | 4. Actions | Select, **Select all shown** (Add from template, items) | **aligned to the right edge**, with an empty space before them |
 
 | Row 2 of | Order |
@@ -108,7 +108,8 @@ Use it for any list with more than one sort order: an item list, or a settings l
 | Pantry list | sort, direction, filters, search, relations, Sub-locations … Select |
 | shelf, vendor and recipe views | sort, direction, search, relations, Sub-locations … Select |
 | a cart | sort, direction, filters, search, Sub-locations |
-| Settings item tabs (tags, vendors, recipes, shelves, a location's Items) | sort, direction, filters, search |
+| Settings item tabs (tags, vendors, shelves, a location's Items) | sort, direction, filters, search |
+| Settings › a recipe › Items | sort, direction, filters, search, Checked only |
 | Cooking | sort, direction, search, expand all, Sub-locations |
 | Add from template, items | filters, search … Select all shown |
 | Add from template, stores | the search field … Select all |
@@ -130,6 +131,7 @@ rule, 2026-12-30, review of #763 round 8). Off is `neutral-outline` or `neutral-
 |---|---|
 | list or grid (`ViewToggle`), shelf / vendor / recipe (`GroupByToggle`) | it is the current view |
 | filters, search, relations (`ItemListToolbar`, `CookingControlBar`, Add from template) | its row is open (`aria-pressed`) |
+| **Checked only** (a recipe's Items tab) | the view is on (`aria-pressed`) |
 | a filter dropdown in the filter row (consumable, tracking unit, vendor, recipe, effect) | a filter is chosen. A chosen filter shapes the list the person sees, so it is part of the current view (owner decision, 2026-12-30, round 9) |
 | the location switcher (the compact letter button and the sidebar button) | its list is open (`aria-expanded`, set by the menu). Closed it is `neutral-outline` (owner decision, round 9) |
 | Select (`SelectModeButton`) | Select mode is on |
@@ -138,6 +140,23 @@ rule, 2026-12-30, review of #763 round 8). Off is `neutral-outline` or `neutral-
 
 A button that opens a panel says so with `aria-expanded`. A button that shows or hides a
 row of the toolbar uses `aria-pressed`. Never use both on one button.
+
+### Checked only
+
+**A recipe's Items tab has a "Checked only" view: it shows only the items that are ticked, so
+the person does not scroll the whole list to find them.** (Owner request, 2026-12-31.)
+
+| Rule | Detail |
+|---|---|
+| where | row 2, in the other view options group, after search |
+| look | an icon button, `SquareCheck`, with the text "Checked only" from `lg` up. Inverted while on, with `aria-pressed` ([Inverted means active](#inverted-means-active)) |
+| name | "Show checked items only" (TW Mandarin 「只顯示已勾選的品項」), and the same text as a tooltip (`title`) with "also the ones not saved yet" |
+| "checked" | what the person sees ticked NOW: the saved ticks and the ticks not saved yet |
+| a row the person unticks | stays on screen, unticked, until the view is turned off. So a tick taken off by mistake can go back on |
+| with a search or a filter | both apply: the rows that match AND are ticked |
+| nothing ticked | the line "No item is checked." |
+| Select all | the view counts as a filter, so **Select all shown** shows ([The select-all checkbox](#the-select-all-checkbox)) |
+| the order | as without the view: the saved items first. A new tick moves up only after Save, so a row never jumps under the finger |
 
 ### The settings button is always the right-most control
 
@@ -289,6 +308,32 @@ A hint under **Take from** says: "The earliest date is used first. Untick a plac
 
 One checkbox, **Select all shown**, in its own row under row 2. It is part of the header, so it stays on screen while the list scrolls. It is a subrow, so one 1px line sits above it, like the filter and search rows (see [Subrows](#subrows)). `ListHeaderRows` draws that line.
 
+**When Select all shown appears** (owner rule, 2026-12-31). It holds for EVERY list with a
+Select all checkbox:
+
+| Where | Select all shown |
+|---|---|
+| in Select mode (the Pantry list, the shelf, vendor and recipe views, and any other list with a Select mode) | **always**, filtered or not |
+| every other list (the Settings Items tabs: location, tag, vendor, recipe, shelf) | **only while the list is filtered** |
+
+"Filtered" means one of these is on:
+
+- a search (text other than spaces);
+- any filter in the filter row (tags, vendors, recipes, Consumable, Unit, Effects);
+- a view that hides rows, such as [Checked only](#checked-only).
+
+Why:
+
+- **Select mode** exists for bulk actions, such as **Edit** and **Mark as checked**. Picking
+  everything must not need a filter first. A pick changes nothing until the person presses an
+  action, and the bar shows the count.
+- **Outside Select mode** a tick is a change in the list's draft. On a whole list, one tap
+  could tick or untick hundreds of rows. A person who filters first sees what Select all will
+  change. With no filter on, the row is not there, and its line is not drawn.
+
+In code: `isListFiltered` (`apps/web/src/lib/listFiltered.ts`) for the lists outside Select
+mode. Select mode passes its checkbox to `ListHeaderRows` whenever the mode is on.
+
 | State | When | A click |
 |---|---|---|
 | unchecked | no shown item is picked | picks every shown item |
@@ -300,7 +345,7 @@ One checkbox, **Select all shown**, in its own row under row 2. It is part of th
 - Picks that are not shown stay in every case.
 - The checkbox lines up with the item checkboxes: 16 px from the list edge, and the label starts where the card text starts (`px-4`, `gap-6`).
 - It can pick more than 200 items. Edit is then off, with a note.
-- The Settings Items tabs (location, tag, vendor, recipe, shelf) show the same checkbox above their list, always, not only in Select mode. There it ticks or unticks the shown rows in the tab's draft; the top bar Save writes them. A row the person may not change stays as it is. A person who may not change the list sees no checkbox.
+- The Settings Items tabs (location, tag, vendor, recipe, shelf) show the same checkbox above their list, not only in Select mode, while the list is filtered. There it ticks or unticks the shown rows in the tab's draft; the top bar Save writes them. A row the person may not change stays as it is. A person who may not change the list sees no checkbox.
 
 ### Esc
 
