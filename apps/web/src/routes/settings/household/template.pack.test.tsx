@@ -280,7 +280,7 @@ describe('Add from template page: emergency packs', () => {
   )
 
   it(
-    'user can add a go bag as a new sub-location of Car, and it gets the warnings',
+    'user can add a go bag as a new location inside Car, and it gets the warnings',
     APP_TEST_TIMEOUT,
     async () => {
       // Given a location "Car" next to My Home (local mode: always allowed)
@@ -288,7 +288,8 @@ describe('Add from template page: emergency packs', () => {
       renderAt('/settings/household/template')
       const user = userEvent.setup()
 
-      // When the user starts the go bag and picks "A new sub-location"
+      // When the user starts the go bag; the new location's parent starts
+      // at "None (top location)", and the user picks Car
       await user.click(
         await screen.findByRole(
           'button',
@@ -297,12 +298,10 @@ describe('Add from template page: emergency packs', () => {
         ),
       )
       await user.click(await screen.findByRole('button', { name: 'Go bag' }))
-      await user.click(
-        await screen.findByRole('button', { name: 'A new sub-location' }),
-      )
-      // The parent starts at the active location, My Home; the user picks Car
-      const parent = screen.getByRole('combobox', { name: 'Parent location' })
-      expect(parent).toHaveTextContent('My Home')
+      const parent = await screen.findByRole('combobox', {
+        name: 'Parent location',
+      })
+      expect(parent).toHaveTextContent('None (top location)')
       await user.click(parent)
       await user.click(await screen.findByRole('option', { name: /^Car/ }))
       await user.click(screen.getByRole('button', { name: 'Next' }))

@@ -3,7 +3,6 @@ import { templateItems } from '@/data/template'
 import type { TemplateItem } from '@/data/template/types'
 import {
   canMakePackSubLocation,
-  defaultPackParent,
   PACK_LOCATION_WARNINGS,
   type PackSettings,
   packItems,
@@ -223,26 +222,6 @@ describe('canMakePackSubLocation (sub-locations plan W4.1)', () => {
   it('cloud: an organizer role on a sub-location row alone does not count', () => {
     // The role of a sub-location is its top's role: only a top row is asked
     expect(canMakePackSubLocation(rows, (id) => id === 'kitchen')).toBe(false)
-  })
-})
-
-describe('defaultPackParent', () => {
-  const targets = [
-    { id: 'home', status: 'ok' as const },
-    { id: 'kitchen', status: 'notOrganizer' as const },
-    { id: 'office', status: 'ok' as const },
-  ]
-
-  it('picks the active location when it can take the new location', () => {
-    expect(defaultPackParent(targets, 'office')).toBe('office')
-  })
-
-  it('else the first location that can take it', () => {
-    expect(defaultPackParent(targets, 'kitchen')).toBe('home')
-  })
-
-  it('null when no location can take it', () => {
-    expect(defaultPackParent([{ id: 'a', status: 'tooDeep' }], 'a')).toBeNull()
   })
 })
 

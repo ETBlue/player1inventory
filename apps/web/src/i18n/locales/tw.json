@@ -1810,8 +1810,6 @@
       },
       "where": "品項要放在哪裡",
       "whereNew": "新的據點",
-      "whereInside": "新的子據點",
-      "parentNeeded": "請選擇要放進哪個據點。",
       "locationName": "據點名稱",
       "locationExists": "{{location}} 已經存在，品項會放在那裡。",
       "people": "人數",

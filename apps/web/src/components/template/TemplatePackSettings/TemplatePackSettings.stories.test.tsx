@@ -9,8 +9,8 @@ const {
   GoBag,
   HomeStockpile,
   ExistingName,
-  GoBagInside,
-  HomeStockpileThreeChoices,
+  GoBagWithParent,
+  HomeStockpileWithParent,
 } = composeStories(stories)
 
 describe('TemplatePackSettings stories', () => {
@@ -81,36 +81,46 @@ describe('TemplatePackSettings stories', () => {
     ).toBeInTheDocument()
   })
 
-  it('user can put a go bag in a new sub-location of Car, and Next gives the parent', async () => {
+  it('user sees the parent field start at None, and Next gives no parent', async () => {
     const onNext = fn()
-    render(<GoBagInside onNext={onNext} />)
-    // A go bag now has a choice of place: a new location or a new sub-location
-    const group = screen.getByRole('group', { name: 'Where to put the items' })
-    expect(group).toBeInTheDocument()
+    render(<GoBagWithParent onNext={onNext} />)
+    // A go bag still has no choice of place: always a new location
     expect(
-      screen.getByRole('button', { name: 'A new sub-location' }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    // The parent field starts at Car; the sub-location still gets a name
-    const parent = screen.getByRole('combobox', { name: 'Parent location' })
-    expect(parent).toHaveTextContent('Car')
-    expect(screen.getByLabelText('Name of the location')).toHaveValue('Go bag')
+      screen.queryByRole('group', { name: 'Where to put the items' }),
+    ).toBeNull()
+    expect(
+      screen.getByRole('combobox', { name: 'Parent location' }),
+    ).toHaveTextContent('None (top location)')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(onNext).toHaveBeenCalledWith(
+      expect.objectContaining({ where: 'new', parentId: null }),
+    )
+  })
+
+  it('user can put a go bag inside Car, and Next gives the parent', async () => {
+    const onNext = fn()
+    render(<GoBagWithParent onNext={onNext} />)
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Parent location' }),
+    )
+    await userEvent.click(screen.getByRole('option', { name: /^Car/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(onNext).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: 'inside',
+        where: 'new',
         parentId: 'car',
         locationName: 'Go bag',
       }),
     )
   })
 
-  it('user sees Office turned off with why, and no "None (top location)"', async () => {
-    render(<GoBagInside />)
+  it('user sees Office turned off with why, and None first', async () => {
+    render(<GoBagWithParent />)
     await userEvent.click(
       screen.getByRole('combobox', { name: 'Parent location' }),
     )
     const names = screen.getAllByRole('option').map((o) => o.textContent ?? '')
-    expect(names.some((n) => n.startsWith('None'))).toBe(false)
+    expect(names[0]).toBe('None (top location)')
     const office = screen.getByRole('option', { name: /^Office/ })
     expect(office).toHaveAttribute('aria-disabled', 'true')
     expect(office).toHaveTextContent(
@@ -118,37 +128,30 @@ describe('TemplatePackSettings stories', () => {
     )
   })
 
-  it('user sees the parent field only for a new sub-location', async () => {
+  it('user sees two choices, and the parent field only for a new location', async () => {
     const onNext = fn()
-    render(<HomeStockpileThreeChoices onNext={onNext} />)
-    // Three choices, in order: new, sub-location, the active location
+    render(<HomeStockpileWithParent onNext={onNext} />)
     const group = screen.getByRole('group', { name: 'Where to put the items' })
     expect(
       Array.from(group.querySelectorAll('button')).map((b) => b.textContent),
-    ).toEqual(['A new location', 'A new sub-location', 'My Home'])
+    ).toEqual(['A new location', 'My Home'])
+    expect(
+      screen.getByRole('combobox', { name: 'Parent location' }),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'My Home' }))
     expect(
       screen.queryByRole('combobox', { name: 'Parent location' }),
     ).toBeNull()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'A new sub-location' }),
-    )
-    expect(
-      screen.getByRole('combobox', { name: 'Parent location' }),
-    ).toHaveTextContent('My Home')
-    // A new location sends no parent
-    await userEvent.click(
-      screen.getByRole('button', { name: 'A new location' }),
-    )
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(onNext).toHaveBeenCalledWith(
-      expect.objectContaining({ where: 'new', parentId: null }),
+      expect.objectContaining({ where: 'active', parentId: null }),
     )
   })
 
-  it('user without the parent choices sees no sub-location button', () => {
+  it('user without the parent choices sees no parent field', () => {
     render(<HomeStockpile />)
     expect(
-      screen.queryByRole('button', { name: 'A new sub-location' }),
+      screen.queryByRole('combobox', { name: 'Parent location' }),
     ).toBeNull()
   })
 })

@@ -1810,8 +1810,6 @@
       },
       "where": "Where to put the items",
       "whereNew": "A new location",
-      "whereInside": "A new sub-location",
-      "parentNeeded": "Pick a location to put the sub-location in.",
       "locationName": "Name of the location",
       "locationExists": "{{location}} already exists. The items are stocked there.",
       "people": "Number of people",

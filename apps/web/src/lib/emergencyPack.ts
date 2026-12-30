@@ -225,9 +225,9 @@ export interface PackLocationCandidate {
  * (trimmed, case ignored) that the person may stock is reused, so a second
  * run with the same name creates no second location. Else a new location.
  *
- * With `parentId` (the "A new sub-location" choice, sub-locations plan
- * W4.1) only a location with that name INSIDE the parent is reused, and a
- * new one is made inside the parent.
+ * With `parentId` (a new location with a parent, sub-locations plan W4)
+ * only a location with that name INSIDE the parent is reused, and a new
+ * one is made inside the parent.
  */
 export function packLocationTarget(
   name: string,
@@ -263,8 +263,9 @@ export const PACK_LOCATION_WARNINGS = {
 } as const
 
 /**
- * True when the "A new sub-location" choice may show (sub-locations design
- * 6; plan W4.1): the person may create a sub-location somewhere. Cloud:
+ * True when a new pack location may get a parent, so the form shows its
+ * "Parent location" field (sub-locations design 6; plan W4): the person
+ * may create a sub-location somewhere. Cloud:
  * an organizer of a top location (the server's rule for `createLocation`
  * with a parent, owner answer N1). Local mode passes no `isOrganizerAt`:
  * one person, every right, so any location will do.
@@ -277,19 +278,4 @@ export function canMakePackSubLocation(
   return rows.some(
     (row) => topOf(rows, row.id) === row.id && isOrganizerAt(row.id),
   )
-}
-
-/**
- * The parent the choice starts with: the active location when it can take
- * one more level, else the first that can, else `null` (none can).
- */
-export function defaultPackParent(
-  targets: readonly { id: string | null; status: string }[],
-  activeId: string | undefined,
-): string | null {
-  const ok = targets.filter(
-    (target): target is { id: string; status: string } =>
-      target.id !== null && target.status === 'ok',
-  )
-  return (ok.find((target) => target.id === activeId) ?? ok[0])?.id ?? null
 }

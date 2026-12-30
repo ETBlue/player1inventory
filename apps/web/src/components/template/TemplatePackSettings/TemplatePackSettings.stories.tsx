@@ -12,9 +12,7 @@ const ROWS = [
   { id: 'office', name: 'Office', order: 3, parentId: null },
 ]
 const parentsOf = (isOrganizerAt?: (top: string) => boolean) =>
-  newLocationParents(ROWS, 4, isOrganizerAt).filter(
-    (target) => target.id !== null,
-  )
+  newLocationParents(ROWS, 4, isOrganizerAt)
 
 const meta = {
   title: 'Template/TemplatePackSettings',
@@ -76,14 +74,14 @@ export const ExistingName: Story = {
   },
 }
 
-/** A go bag with "A new sub-location" (sub-locations plan W4.1): cloud,
- *  where the person is not an organizer of Office */
-export const GoBagInside: Story = {
+/** A go bag with the optional "Parent location" field (sub-locations plan
+ *  W4): cloud, where the person is not an organizer of Office */
+export const GoBagWithParent: Story = {
   args: {
     initial: {
       pack: 'go-bag',
-      where: 'inside',
-      parentId: 'car',
+      where: 'new',
+      parentId: null,
       locationName: 'Go bag',
       people: 1,
       days: 7,
@@ -95,13 +93,13 @@ export const GoBagInside: Story = {
   },
 }
 
-/** The home stockpile with all three choices */
-export const HomeStockpileThreeChoices: Story = {
+/** The home stockpile: two choices, and the Parent field for a new location */
+export const HomeStockpileWithParent: Story = {
   args: {
     initial: {
       pack: 'home-stockpile',
       where: 'new',
-      parentId: 'home',
+      parentId: null,
       locationName: 'Emergency stockpile',
       people: 4,
       days: 7,
