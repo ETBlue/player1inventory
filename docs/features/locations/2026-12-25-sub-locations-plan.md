@@ -812,6 +812,8 @@ Branch `feature/sub-locations-w3-warnings`. Web only: no server change, no Dexie
 
 **Round 5:** a new note and a warning share ONE dot, split in half (left "new", right warning). The notes button is an outline button, inverted only when a note shows; a warning alone does not invert it. The filled icon stays.
 
+**Round 6:** the notes button keeps the OUTLINE icon when inverted (has a note): the same graphic in both states, drawn in the inverted colour, like the view toggle. The filled icon is gone from the button.
+
 Known gaps:
 
 - A low interchangeable group counts in the icon (cloud) but is not listed in the panel.

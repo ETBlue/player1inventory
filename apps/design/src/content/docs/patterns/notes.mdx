@@ -25,23 +25,24 @@ settings link stays the last control of the row.
   last opened it, or **Notes, empty** when no note shows in its panel. On a Cooking
   recipe card it is a small button named **Notes for (recipe name)** (and **Notes for
   (recipe name), empty**).
-- **Empty and filled look different** (since 2026-12-10). With no note in its panel the
-  icon is an **outline** sticky note; with at least one note it is a **filled** sticky
-  note (`fill-current`: the same colour as the outline, never a new one). The difference
-  is the shape, not a colour, and the name says it too ("empty"). The top bar button
+- **Empty and "has a note" look different** (since 2026-12-10). The icon is the same
+  **outline** sticky note in both states (since owner review of #763 round 6,
+  2026-12-30; before, a note filled the icon). A note inverts the button (next point),
+  and the name says "empty" when no note shows. The top bar button
   counts every note its panel shows (the location note, plus the vendor, shelf or recipe
   note of the page); a recipe card button counts that recipe's note. Only notes of the
-  active location count. **A description or a link is not a note**: alone, it keeps the
-  icon an outline, the name "empty", and adds no dot (owner decision 2026-12-12).
+  active location count. **A description or a link is not a note**: alone, it does not
+  invert the button, keeps the name "empty", and adds no dot (owner decision 2026-12-12).
 - **An outline button, inverted for a note** (owner review of #763 round 5, 2026-12-30).
   The button has a visible border, like the list/grid toggle next to the location
   switcher: `neutral-outline` with no note, `neutral` (filled, like the toggle's "on"
   side) when at least one note shows. **A warning alone does not invert it**: a warning
-  shows only the dot. A description or a link alone does not invert it either. The
-  filled icon stays on the inverted button, so "has a note" is told by shape and by the
-  name ("empty"), not by colour alone.
+  shows only the dot. A description or a link alone does not invert it either. The icon
+  stays the same outline graphic, drawn in the inverted colour, as on the toggle's "on"
+  side (round 6). "Has a note" is told by the button's fill, and by its name ("empty"
+  when there is none), not by colour alone.
 - **The dot** is a 10 px filled circle centred on the button's top-right corner (half
-  outside the button, since 2026-12-30), separate from the filled icon: it says "new", the fill says "has a note". It is hidden from screen
+  outside the button, since 2026-12-30), separate from the button's fill: the dot says "new", the fill says "has a note". It is hidden from screen
   readers; the button's name says "new" instead. It is per device (`localStorage`,
   `notes-seen`). A note the person wrote never shows the dot.
 - **The warning dot** (Pantry pages, since 2026-12-30): while the panel's warnings section
@@ -210,7 +211,8 @@ A group card (Pantry group views) or a cart card (Shopping list) whose place has
 **at this location** shows a small note icon. A screen reader hears "Has a note": on a
 group card in the card's description, after the counts; on a cart card in its name. The
 "none" cards (No vendor, Unsorted, Not added to recipe) get it too. The mark is the
-**filled** sticky note, the same as a notes button with a note. A card with no note shows
+**filled** sticky note (a notes button with a note shows an outline icon on a filled
+button since 2026-12-30). A card with no note shows
 no mark at all: the mark is not a button, so an outline mark on every card would only add
 noise.
 
