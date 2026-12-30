@@ -355,29 +355,30 @@ test('user can adjust default amount for an assigned item', async ({
   // When: navigate to Items tab
   await detail.navigateToItems(recipeId)
 
-  // Then: Flour is assigned (Remove checkbox visible) and amount display shows 2
+  // Then: Flour is assigned (Remove checkbox visible) and the amount shows
+  // "2 pack": the amount and its unit (no package unit: the default "pack")
   await expect(detail.getAssignedItemCheckbox('Flour')).toBeVisible()
-  await expect(detail.getAmountDisplay('Flour')).toHaveText('2')
+  await expect(detail.getAmountDisplay('Flour')).toHaveText('2 pack')
 
   // When: click + (increase)
   await detail.clickIncreaseAmount('Flour')
 
   // Then: amount is 3 (step = consumeAmount = 1)
-  await expect(detail.getAmountDisplay('Flour')).toHaveText('3')
+  await expect(detail.getAmountDisplay('Flour')).toHaveText('3 pack')
 
   // When: click − twice
   await detail.clickDecreaseAmount('Flour')
   await detail.clickDecreaseAmount('Flour')
 
   // Then: amount is 1
-  await expect(detail.getAmountDisplay('Flour')).toHaveText('1')
+  await expect(detail.getAmountDisplay('Flour')).toHaveText('1 pack')
 
   // When: the user presses Save (an amount changes only the draft)
   await detail.saveItems()
 
   // Then: after a reload the amount is still 1
   await page.reload()
-  await expect(detail.getAmountDisplay('Flour')).toHaveText('1')
+  await expect(detail.getAmountDisplay('Flour')).toHaveText('1 pack')
 })
 
 test.describe('recipe creation dialog from item recipes tab', () => {

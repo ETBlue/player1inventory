@@ -88,7 +88,8 @@ export class RecipeDetailPage {
   }
 
   getAmountDisplay(name: string): Locator {
-    // The <span> showing controlAmount between ±buttons, scoped to the item row
+    // The <span> showing controlAmount and its unit ("2 pack") between the
+    // ± buttons (src/components/item/ItemCard/ItemCard.tsx), scoped to the row
     return this.page
       .getByRole('button', { name: `Decrease quantity of ${name}` })
       .locator('xpath=following-sibling::span[1]')
