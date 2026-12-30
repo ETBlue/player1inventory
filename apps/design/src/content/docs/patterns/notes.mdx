@@ -33,14 +33,22 @@ settings link stays the last control of the row.
   note of the page); a recipe card button counts that recipe's note. Only notes of the
   active location count. **A description or a link is not a note**: alone, it keeps the
   icon an outline, the name "empty", and adds no dot (owner decision 2026-12-12).
-- **The dot** is a 10 px filled circle centred on the button's top-right corner (half outside the button, since 2026-12-30), separate from the
-  filled icon: it says "new", the fill says "has a note". It is hidden from screen
+- **An outline button, inverted for a note** (owner review of #763 round 5, 2026-12-30).
+  The button has a visible border, like the list/grid toggle next to the location
+  switcher: `neutral-outline` with no note, `neutral` (filled, like the toggle's "on"
+  side) when at least one note shows. **A warning alone does not invert it**: a warning
+  shows only the dot. A description or a link alone does not invert it either. The
+  filled icon stays on the inverted button, so "has a note" is told by shape and by the
+  name ("empty"), not by colour alone.
+- **The dot** is a 10 px filled circle centred on the button's top-right corner (half
+  outside the button, since 2026-12-30), separate from the filled icon: it says "new", the fill says "has a note". It is hidden from screen
   readers; the button's name says "new" instead. It is per device (`localStorage`,
   `notes-seen`). A note the person wrote never shows the dot.
 - **The warning dot** (Pantry pages, since 2026-12-30): while the panel's warnings section
   lists at least one item, the button also shows the
   [warning dot](/components/icons/#the-warning-dot) on its top-right corner, and its name
-  ends in ", needs attention". The "new" dot then moves to the top-left corner. Pressing a
+  ends in ", needs attention". With a new note too, the two share ONE dot, split in half:
+  left half "new", right half warning (round 5). Pressing a
   button with the warning dot shows the warning in more detail: here, the warnings section
   of the panel.
 - `aria-expanded` says whether the panel is open; `aria-controls` names it while it is.

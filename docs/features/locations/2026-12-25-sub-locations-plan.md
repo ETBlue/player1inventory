@@ -810,6 +810,8 @@ Branch `feature/sub-locations-w3-warnings`. Web only: no server change, no Dexie
 
 **Round 4:** the dot still covered the switcher's letter. Both dots (warning and "new note") are now centred ON the button's corner, half outside the button (`translate-x-1/2 -translate-y-1/2`), 10 px each.
 
+**Round 5:** a new note and a warning share ONE dot, split in half (left "new", right warning). The notes button is an outline button, inverted only when a note shows; a warning alone does not invert it. The filled icon stays.
+
 Known gaps:
 
 - A low interchangeable group counts in the icon (cloud) but is not listed in the panel.
