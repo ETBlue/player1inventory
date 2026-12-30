@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './NotesButton.stories'
 
@@ -12,6 +12,7 @@ const {
   RecipeCard,
   WithWarning,
   NewNoteWithWarning,
+  WarningNoNote,
 } = composeStories(stories)
 
 describe('NotesButton stories smoke tests', () => {
@@ -68,13 +69,53 @@ describe('NotesButton stories smoke tests', () => {
     expect(button).toContainElement(screen.getByTestId('warning-dot'))
   })
 
-  it('NewNoteWithWarning keeps both dots apart', () => {
+  it('NewNoteWithWarning shows ONE dot, split in half', () => {
     render(<NewNoteWithWarning />)
-    expect(
-      screen.getByRole('button', { name: 'Notes, new, needs attention' }),
-    ).toBeInTheDocument()
-    expect(screen.getByTestId('notes-new-dot')).toHaveClass('left-0')
-    expect(screen.getByTestId('warning-dot')).toBeInTheDocument()
+    const button = screen.getByRole('button', {
+      name: 'Notes, new, needs attention',
+    })
+    // One dot: the split warning dot, never a second "new" dot
+    const dot = within(button).getByTestId('warning-dot')
+    expect(dot).toHaveAttribute('data-split', 'true')
+    expect(dot).toHaveClass(
+      'from-importance-primary-background',
+      'to-status-warning-background',
+    )
+    expect(within(button).queryByTestId('notes-new-dot')).toBeNull()
+  })
+
+  it('NewNote alone shows a full "new" dot, not split', () => {
+    render(<NewNote />)
+    expect(screen.getByTestId('notes-new-dot')).toHaveClass(
+      'bg-importance-primary-background',
+    )
+    expect(screen.queryByTestId('warning-dot')).toBeNull()
+  })
+
+  it('the button is inverted only when a note shows', () => {
+    // A note: inverted (the filled `neutral` variant)
+    const { unmount } = render(<WithNote />)
+    expect(screen.getByRole('button', { name: 'Notes' })).toHaveClass(
+      'bg-importance-neutral-background',
+    )
+    unmount()
+  })
+
+  it('a warning alone keeps the outline button', () => {
+    render(<WarningNoNote />)
+    const button = screen.getByRole('button', {
+      name: 'Notes, empty, needs attention',
+    })
+    expect(within(button).getByTestId('warning-dot')).toBeInTheDocument()
+    expect(button).not.toHaveClass('bg-importance-neutral-background')
+    expect(button).toHaveClass('border-importance-neutral-background')
+  })
+
+  it('no note keeps the outline button', () => {
+    render(<NoNoteParticipant />)
+    const button = screen.getByRole('button', { name: 'Notes, empty' })
+    expect(button).not.toHaveClass('bg-importance-neutral-background')
+    expect(button).toHaveClass('border-importance-neutral-background')
   })
 
   it('WithNote shows no warning dot', () => {

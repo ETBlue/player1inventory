@@ -52,7 +52,12 @@ export const WithWarning: Story = {
   args: { hasNote: true, hasWarning: true },
 }
 
-// A new note and a warning: the "new" dot moves to the other corner.
+// A new note and a warning: one dot, split in half (left "new", right warning).
 export const NewNoteWithWarning: Story = {
   args: { hasNote: true, isNew: true, hasWarning: true },
+}
+
+// A warning and no note: the outline button with the warning dot only.
+export const WarningNoNote: Story = {
+  args: { hasWarning: true },
 }

@@ -1,6 +1,13 @@
 import { cn } from '@/lib/utils'
 
 export interface WarningDotProps {
+  /**
+   * The button has a second state with its own dot (the notes button's "new
+   * note", owner review round 5): the two share ONE dot, split in half. The
+   * LEFT half is the other state's colour (`bg-importance-primary-background`,
+   * "new"), the RIGHT half is the warning colour. Always in that order.
+   */
+  withNew?: boolean
   className?: string
 }
 
@@ -18,13 +25,17 @@ export interface WarningDotProps {
  * never covers the button's text or icon. So no parent of the button may
  * hide its overflow.
  */
-export function WarningDot({ className }: WarningDotProps) {
+export function WarningDot({ withNew = false, className }: WarningDotProps) {
   return (
     <span
       aria-hidden="true"
       data-testid="warning-dot"
+      data-split={withNew ? 'true' : undefined}
       className={cn(
-        'pointer-events-none absolute top-0 right-0 size-2.5 translate-x-1/2 -translate-y-1/2 rounded-full bg-status-warning-background ring-2 ring-background-surface',
+        'pointer-events-none absolute top-0 right-0 size-2.5 translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background-surface',
+        withNew
+          ? 'bg-linear-to-r from-importance-primary-background from-50% to-status-warning-background to-50%'
+          : 'bg-status-warning-background',
         className,
       )}
     />

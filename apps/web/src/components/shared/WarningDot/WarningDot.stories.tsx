@@ -46,3 +46,18 @@ export const OnSwitcherButton: Story = {
     </Button>
   ),
 }
+
+/** A new note AND a warning: one dot, left half "new", right half warning. */
+export const SplitWithNew: Story = {
+  render: () => (
+    <Button
+      variant="neutral"
+      size="icon"
+      className="relative"
+      aria-label="Notes, new, needs attention"
+    >
+      <StickyNote className="fill-current" />
+      <WarningDot withNew />
+    </Button>
+  ),
+}

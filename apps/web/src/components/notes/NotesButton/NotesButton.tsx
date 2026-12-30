@@ -56,11 +56,16 @@ export interface NotesButtonProps {
  * name says it too. The "new" dot is a separate mark on the corner.
  *
  * Warning (owner review of #763 round 3, 2026-12-30): with `hasWarning` the
- * warning dot (`WarningDot`) takes the top-right corner and the name ends in
- * "needs attention" ("Notes, new, needs attention"). The "new" dot then moves
- * to the top-left corner, so the two never cover each other. Both dots are
- * 10 px and centred ON the corner (owner review round 4), half outside the
- * button, so they never cover the icon.
+ * warning dot (`WarningDot`) shows on the top-right corner and the name ends
+ * in "needs attention" ("Notes, new, needs attention"). Both dots are 10 px
+ * and centred ON the corner (round 4), half outside the button. A new note
+ * AND a warning share ONE split dot (round 5): left half "new", right half
+ * warning.
+ *
+ * The button (round 5): an outline button (`neutral-outline`), inverted
+ * (`neutral`, like the view toggle's "on" side) ONLY when a note shows. A
+ * warning alone does not invert it. The filled icon stays: with the name's
+ * "empty", it says "has a note" by shape, not by colour alone.
  */
 export function NotesButton({
   canEdit,
@@ -91,7 +96,9 @@ export function NotesButton({
     <Button
       ref={ref}
       type="button"
-      variant="neutral-ghost"
+      // Outline; inverted (filled) only when a note shows (owner review of
+      // #763 round 5). A warning alone shows only the dot
+      variant={hasNote ? 'neutral' : 'neutral-outline'}
       size={size === 'sm' ? 'icon-sm' : 'icon'}
       // Only a vertical negative margin on a card: a horizontal one would
       // overlap the expand button next to it (axe target-size)
@@ -104,17 +111,14 @@ export function NotesButton({
       onClick={onClick}
     >
       <StickyNote className={cn(hasNote && 'fill-current')} />
-      {isNew && (
+      {isNew && !hasWarning && (
         <span
           aria-hidden="true"
           data-testid="notes-new-dot"
-          className={cn(
-            'pointer-events-none absolute top-0 size-2.5 -translate-y-1/2 rounded-full bg-importance-primary-background ring-2 ring-background-surface',
-            hasWarning ? 'left-0 -translate-x-1/2' : 'right-0 translate-x-1/2',
-          )}
+          className="pointer-events-none absolute top-0 right-0 size-2.5 translate-x-1/2 -translate-y-1/2 rounded-full bg-importance-primary-background ring-2 ring-background-surface"
         />
       )}
-      {hasWarning && <WarningDot />}
+      {hasWarning && <WarningDot withNew={isNew} />}
     </Button>
   )
 }
