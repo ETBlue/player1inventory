@@ -814,6 +814,8 @@ Branch `feature/sub-locations-w3-warnings`. Web only: no server change, no Dexie
 
 **Round 6:** the notes button keeps the OUTLINE icon when inverted (has a note): the same graphic in both states, drawn in the inverted colour, like the view toggle. The filled icon is gone from the button.
 
+**Round 7:** the card note mark (`NoteMark`, on group cards and cart cards) uses the outline icon too. No place uses the filled note icon any more.
+
 Known gaps:
 
 - A low interchangeable group counts in the icon (cloud) but is not listed in the panel.
