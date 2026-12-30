@@ -193,14 +193,19 @@ describe('location Items tab — local mode', () => {
     expect(await saveButton()).toBeEnabled()
   })
 
-  it('user can select all shown items and save them at once', async () => {
+  it('user can select all shown items while searching, and save them at once', async () => {
     const { cabin, milk, rice } = await seed()
     renderAt(`/settings/household/locations/${cabin.id}/items`)
     const user = userEvent.setup()
     await screen.findByLabelText('Add Milk', {}, APP_LOAD_WAIT)
 
-    // When the user ticks "Select all shown" and saves
-    await user.click(screen.getByLabelText('Select all shown'))
+    // Then there is no Select all while the list is not filtered
+    expect(screen.queryByLabelText('Select all shown')).toBeNull()
+
+    // When the user searches "i" (Milk and Rice), ticks "Select all shown" and saves
+    await user.click(screen.getByRole('button', { name: /toggle search/i }))
+    await user.type(screen.getByPlaceholderText(/search items/i), 'i')
+    await user.click(await screen.findByLabelText('Select all shown'))
     expect(screen.getByLabelText('Remove Milk')).toBeChecked()
     await user.click(await saveButton())
 

@@ -37,6 +37,7 @@ import {
   filterItemsByRecipes,
   filterItemsByVendors,
 } from '@/lib/filterUtils'
+import { isListFiltered } from '@/lib/listFiltered'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
@@ -230,6 +231,15 @@ function ShelfItemsTab() {
   // Not applicable for non-selection shelves
   // Above the early return: a hook runs on every render
   const effect = useEffectFilter()
+  const listFiltered = isListFiltered({
+    search,
+    filterState,
+    selectedVendorIds,
+    selectedRecipeIds,
+    consumableFilter,
+    trackingUnitFilter,
+    effectActive: effect.active,
+  })
 
   if (shelf && !isSelection) {
     return (
@@ -333,7 +343,9 @@ function ShelfItemsTab() {
             />
           }
           selectAll={
-            canEdit ? (
+            // Only while the list is filtered (design guide *Patterns ›
+            // List Toolbars*, *The select-all checkbox*)
+            canEdit && listFiltered ? (
               <SelectAllCheckbox
                 checked={selectAllChecked}
                 disabled={shownIds.length === 0 || saving}

@@ -37,6 +37,7 @@ import {
   filterItemsByRecipes,
   filterItemsByVendors,
 } from '@/lib/filterUtils'
+import { isListFiltered } from '@/lib/listFiltered'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
@@ -236,6 +237,15 @@ function TagItemsTab() {
   // The Effects axis is the last step of Branch B: one list, in the normal
   // assigned-first order (owner review of PR #707, round 2)
   const effect = useEffectFilter()
+  const listFiltered = isListFiltered({
+    search,
+    filterState,
+    selectedVendorIds,
+    selectedRecipeIds,
+    consumableFilter,
+    trackingUnitFilter,
+    effectActive: effect.active,
+  })
   const sortedItems = sortItems(
     search.trim() ? searchedItems : effect.filter(recipeFiltered), // trim guards whitespace-only input
     allQuantities ?? new Map(),
@@ -310,7 +320,9 @@ function TagItemsTab() {
             />
           }
           selectAll={
-            canEditCatalog ? (
+            // Only while the list is filtered (design guide *Patterns ›
+            // List Toolbars*, *The select-all checkbox*)
+            canEditCatalog && listFiltered ? (
               <SelectAllCheckbox
                 checked={selectAllChecked}
                 disabled={shownIds.length === 0 || saving}

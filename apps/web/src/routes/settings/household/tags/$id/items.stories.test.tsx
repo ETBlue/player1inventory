@@ -16,9 +16,15 @@ describe('Settings tags $id items stories smoke tests', () => {
     expect(await screen.findByText(/hot cocoa/i)).toBeInTheDocument()
   })
 
-  it('WithItems shows Select all and a top bar Save that is off until a tick', async () => {
+  it('WithItems shows no Select all on a list that is not filtered, and a top bar Save that is off until a tick', async () => {
     render(<WithItems />)
-    expect(await screen.findByLabelText('Select all shown')).toBeInTheDocument()
+    // The rows are drawn, but Select all is not: the list is not filtered
+    // (design guide *Patterns › List Toolbars*, *The select-all checkbox*)
+    expect(
+      (await screen.findAllByRole('checkbox', { name: /^(Add|Remove) / }))
+        .length,
+    ).toBeGreaterThan(0)
+    expect(screen.queryByLabelText('Select all shown')).not.toBeInTheDocument()
     const save = await within(await screen.findByRole('main')).findByRole(
       'button',
       { name: 'Save' },

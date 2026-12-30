@@ -50,6 +50,7 @@ import {
   filterItemsByRecipes,
   filterItemsByVendors,
 } from '@/lib/filterUtils'
+import { isListFiltered } from '@/lib/listFiltered'
 import { isStockedHere } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
@@ -273,6 +274,15 @@ function LocationItemsList({ locationId }: { locationId: string }) {
   // The Effects axis is the last step of Branch B: one list, in the normal
   // stocked-first order (owner review of PR #707, round 2)
   const effect = useEffectFilter()
+  const listFiltered = isListFiltered({
+    search,
+    filterState,
+    selectedVendorIds,
+    selectedRecipeIds,
+    consumableFilter,
+    trackingUnitFilter,
+    effectActive: effect.active,
+  })
   const sortedItems = sortItems(
     search.trim() ? searchedItems : effect.filter(filtered),
     allQuantities ?? new Map(),
@@ -377,7 +387,9 @@ function LocationItemsList({ locationId }: { locationId: string }) {
             />
           }
           selectAll={
-            canEdit ? (
+            // Only while the list is filtered (design guide *Patterns ›
+            // List Toolbars*, *The select-all checkbox*)
+            canEdit && listFiltered ? (
               <SelectAllCheckbox
                 checked={selectAllChecked}
                 disabled={pressable.length === 0 || saving}

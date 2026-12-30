@@ -195,25 +195,33 @@ describe('Vendor Detail - Items Tab', () => {
     expect(order()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
   })
 
-  it('user can select all shown items and save them at once', async () => {
+  it('user can select all shown items while searching, and save them at once', async () => {
     // Given a vendor and two items without it
     const owner = await createVendor('Costco')
     const milk = await makeItem('Milk')
+    const oatMilk = await makeItem('Oat Milk')
     const eggs = await makeItem('Eggs')
     renderItemsTab(owner.id)
     const user = userEvent.setup()
     await screen.findByLabelText('Add Milk')
 
-    // When the user ticks "Select all shown" and saves
-    await user.click(screen.getByLabelText('Select all shown'))
-    expect(screen.getByLabelText('Remove Eggs')).toBeChecked()
+    // Then there is no Select all while the list is not filtered
+    expect(screen.queryByLabelText('Select all shown')).toBeNull()
+
+    // When the user searches "milk", ticks "Select all shown" and saves
+    await user.click(screen.getByRole('button', { name: /toggle search/i }))
+    await user.type(screen.getByPlaceholderText(/search items/i), 'milk')
+    await user.click(await screen.findByLabelText('Select all shown'))
+    expect(screen.getByLabelText('Remove Oat Milk')).toBeChecked()
     await user.click(await saveButton())
 
-    // Then both items have the vendor
+    // Then both shown items have the vendor
     await waitFor(async () =>
       expect((await db.items.get(milk.id))?.vendorIds).toEqual([owner.id]),
     )
-    expect((await db.items.get(eggs.id))?.vendorIds).toEqual([owner.id])
+    expect((await db.items.get(oatMilk.id))?.vendorIds).toEqual([owner.id])
+    // And the item the search did not show is left as it was
+    expect((await db.items.get(eggs.id))?.vendorIds).toEqual([])
   })
 
   it('user who leaves with ticks not saved is asked first', async () => {

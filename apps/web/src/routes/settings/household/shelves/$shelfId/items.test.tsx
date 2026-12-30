@@ -127,23 +127,29 @@ describe('Shelf Detail - Items Tab', () => {
     )
   })
 
-  it('user can select all shown items and save them at once', async () => {
+  it('user can select all shown items while searching, and save them at once', async () => {
     const shelf = await makeShelf()
     const milk = await makeItem('Milk')
-    const eggs = await makeItem('Eggs')
+    const oatMilk = await makeItem('Oat Milk')
+    await makeItem('Eggs')
     renderItemsTab(shelf.id)
     const user = userEvent.setup()
     await screen.findByLabelText('Add Milk')
 
-    // When the user ticks "Select all shown" and saves
-    await user.click(screen.getByLabelText('Select all shown'))
+    // Then there is no Select all while the list is not filtered
+    expect(screen.queryByLabelText('Select all shown')).toBeNull()
+
+    // When the user searches "milk", ticks "Select all shown" and saves
+    await user.click(screen.getByRole('button', { name: /toggle search/i }))
+    await user.type(screen.getByPlaceholderText(/search items/i), 'milk')
+    await user.click(await screen.findByLabelText('Select all shown'))
     await user.click(await saveButton())
 
-    // Then both items are on the shelf
+    // Then the two shown items are on the shelf, and Eggs is not
     await waitFor(async () =>
       expect(
         [...((await db.shelves.get(shelf.id))?.itemIds ?? [])].sort(),
-      ).toEqual([milk.id, eggs.id].sort()),
+      ).toEqual([milk.id, oatMilk.id].sort()),
     )
   })
 
