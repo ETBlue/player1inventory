@@ -818,6 +818,8 @@ Branch `feature/sub-locations-w3-warnings`. Web only: no server change, no Dexie
 
 **Round 8:** in a top bar, inverted means "active" (the current view or an open panel). The notes button and the location page's warning button are inverted only while their panel is open. The note icon is lucide `StickyNote` with no note and `Sticker` with one or more, on the button and on `NoteMark`. Rules in the design guide: *List toolbars › Inverted means active* and *Notes*.
 
+**Round 9:** both location switcher triggers (compact and sidebar) are outline while closed and inverted while the list is open. The filter dropdowns stay inverted while a filter is chosen: the owner counts a chosen filter as part of the current view. Both written in *List toolbars › Inverted means active*.
+
 Known gaps:
 
 - A low interchangeable group counts in the icon (cloud) but is not listed in the panel.
