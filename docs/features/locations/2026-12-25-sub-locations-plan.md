@@ -792,10 +792,20 @@ Branch `feature/sub-locations-w3-warnings`. Web only: no server change, no Dexie
 | W3.4 "the location page title" | also the rows of the title switcher (`EntitySwitcher` got an `after` slot for location rows) |
 | W3.1 (not said) | a new item counts as a stock check; Add from template does not (it passes `counted: false`) |
 
+**Owner review of #763 (2026-12-30), round 2:**
+
+| Owner asked | As built |
+|---|---|
+| the item card's warning icon instead of the plain `!` | `TriangleAlert`, 16 px, still the warning token; N14 updated in the design doc; spec in the design guide, *Components › Icons* |
+| the Pantry pages: the warnings in the notes panel, no new top bar icon | a section after *About {location}* in the notes panel of the seven Pantry views (`useNotesPanel(…, { warnings: true })`) |
+| the location page: an icon in the top bar that opens a warning panel | a button left of Save, only while the location has a warning; the overlay `NotesPanel` with only the warnings; the icon after the page title is gone. Design guide *Patterns › Notes*, *The warning panel* |
+| the panel content | one section per warning that is on, item links, an item in a sub-location named by its place. A new cloud document `LocationWarningStock`; `stockWarningFlags` in `@p1i/types` judges each row as the counts do |
+
 Known gaps:
 
-- The compact switcher trigger (the icon only) shows the `!`, but its own name does not say
-  the counts; the mark inside it has them.
+- A low interchangeable group counts in the icon (cloud) but is not listed in the panel.
+- The compact switcher trigger (the icon only) shows the warning icon, but its own name does
+  not say the counts; the icon inside it has them.
 - In cloud `markStockChecked` also moves the row's `updatedAt` (Prisma `@updatedAt`); the local
   write keeps `updatedAt`.
 
