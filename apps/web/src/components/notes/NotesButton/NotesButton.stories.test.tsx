@@ -73,7 +73,7 @@ describe('NotesButton stories smoke tests', () => {
     expect(
       screen.getByRole('button', { name: 'Notes, new, needs attention' }),
     ).toBeInTheDocument()
-    expect(screen.getByTestId('notes-new-dot')).toHaveClass('left-1')
+    expect(screen.getByTestId('notes-new-dot')).toHaveClass('left-0')
     expect(screen.getByTestId('warning-dot')).toBeInTheDocument()
   })
 

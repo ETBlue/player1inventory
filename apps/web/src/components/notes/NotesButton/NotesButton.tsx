@@ -58,7 +58,9 @@ export interface NotesButtonProps {
  * Warning (owner review of #763 round 3, 2026-12-30): with `hasWarning` the
  * warning dot (`WarningDot`) takes the top-right corner and the name ends in
  * "needs attention" ("Notes, new, needs attention"). The "new" dot then moves
- * to the top-left corner, so the two never cover each other.
+ * to the top-left corner, so the two never cover each other. Both dots are
+ * 10 px and centred ON the corner (owner review round 4), half outside the
+ * button, so they never cover the icon.
  */
 export function NotesButton({
   canEdit,
@@ -107,8 +109,8 @@ export function NotesButton({
           aria-hidden="true"
           data-testid="notes-new-dot"
           className={cn(
-            'absolute top-1 size-2 rounded-full bg-importance-primary-background ring-2 ring-background-surface',
-            hasWarning ? 'left-1' : 'right-1',
+            'pointer-events-none absolute top-0 size-2.5 -translate-y-1/2 rounded-full bg-importance-primary-background ring-2 ring-background-surface',
+            hasWarning ? 'left-0 -translate-x-1/2' : 'right-0 translate-x-1/2',
           )}
         />
       )}
