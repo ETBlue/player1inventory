@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react'
-import { StickyNote } from 'lucide-react'
+import { Sticker, StickyNote } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WarningDot } from './WarningDot'
 
@@ -19,7 +19,7 @@ type Story = StoryObj<typeof meta>
 export const OnNotesButton: Story = {
   render: () => (
     <Button
-      variant="neutral-ghost"
+      variant="neutral-outline"
       size="icon"
       className="relative"
       aria-label="Notes, needs attention"
@@ -51,12 +51,12 @@ export const OnSwitcherButton: Story = {
 export const SplitWithNew: Story = {
   render: () => (
     <Button
-      variant="neutral"
+      variant="neutral-outline"
       size="icon"
       className="relative"
       aria-label="Notes, new, needs attention"
     >
-      <StickyNote />
+      <Sticker />
       <WarningDot withNew />
     </Button>
   ),

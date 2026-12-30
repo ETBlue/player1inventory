@@ -5,6 +5,7 @@ import { LocationWarningSection } from '@/components/location/LocationWarningLis
 import { NotesPanel } from '@/components/notes/NotesPanel'
 import { Button } from '@/components/ui/button'
 import { warningLabel } from '@/lib/locationWarnings'
+import { cn } from '@/lib/utils'
 import { useLocationWarnings } from './useLocationWarnings'
 
 /**
@@ -33,7 +34,9 @@ export function useLocationWarningPanel(
   const button = (
     <Button
       ref={buttonRef}
-      variant="neutral-ghost"
+      // Inverted while its panel is open (owner review of #763 round 8: in a
+      // top bar, inverted means "active": the current view or an open panel)
+      variant={open ? 'neutral' : 'neutral-ghost'}
       size="icon"
       aria-label={label}
       title={label}
@@ -43,7 +46,7 @@ export function useLocationWarningPanel(
     >
       <TriangleAlert
         aria-hidden="true"
-        className="h-4 w-4 text-status-warning-foreground"
+        className={cn('h-4 w-4', !open && 'text-status-warning-foreground')}
       />
     </Button>
   )

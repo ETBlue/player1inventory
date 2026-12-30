@@ -13,6 +13,7 @@ const {
   WithWarning,
   NewNoteWithWarning,
   WarningNoNote,
+  OpenWithNote,
 } = composeStories(stories)
 
 describe('NotesButton stories smoke tests', () => {
@@ -23,7 +24,7 @@ describe('NotesButton stories smoke tests', () => {
     expect(button).toHaveAttribute('data-note-state', 'empty')
   })
 
-  it('WithNote shows the filled Notes button', () => {
+  it('WithNote shows the Notes button with a note', () => {
     render(<WithNote />)
     expect(screen.getByRole('button', { name: 'Notes' })).toHaveAttribute(
       'data-note-state',
@@ -92,13 +93,18 @@ describe('NotesButton stories smoke tests', () => {
     expect(screen.queryByTestId('warning-dot')).toBeNull()
   })
 
-  it('the button is inverted only when a note shows', () => {
-    // A note: inverted (the filled `neutral` variant)
-    const { unmount } = render(<WithNote />)
-    expect(screen.getByRole('button', { name: 'Notes' })).toHaveClass(
-      'bg-importance-neutral-background',
-    )
-    unmount()
+  it('the button is inverted only while its panel is open', () => {
+    render(<OpenWithNote />)
+    const button = screen.getByRole('button', { name: 'Notes' })
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(button).toHaveClass('bg-importance-neutral-background')
+  })
+
+  it('a note alone keeps the closed button outline', () => {
+    render(<WithNote />)
+    const button = screen.getByRole('button', { name: 'Notes' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).not.toHaveClass('bg-importance-neutral-background')
   })
 
   it('a warning alone keeps the outline button', () => {

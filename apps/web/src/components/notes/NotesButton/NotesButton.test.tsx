@@ -39,22 +39,22 @@ describe('NotesButton', () => {
     ).toBeInTheDocument()
   })
 
-  // Empty and "has a note" (owner review of #763 round 6, 2026-12-30): the
-  // SAME outline icon in both states. A note inverts the button (its fill),
-  // and the name says "empty" when no note shows.
-  it('user sees an outline icon and "empty" in the name when there is no note', () => {
+  // The icon by note state (owner review of #763 round 8, 2026-12-30):
+  // `StickyNote` with no note, `Sticker` with one or more. The name says
+  // "empty" when no note shows. A note never inverts the button.
+  it('user sees the sticky-note icon and "empty" in the name when there is no note', () => {
     renderButton({ canEdit: true, hasNote: false })
     const button = screen.getByRole('button', { name: 'Notes, empty' })
     expect(button).toHaveAttribute('data-note-state', 'empty')
-    expect(button.querySelector('svg')).not.toHaveClass('fill-current')
+    expect(button.querySelector('svg')).toHaveClass('lucide-sticky-note')
   })
 
-  it('user sees the same outline icon on an inverted button and no "empty" in the name when there is a note', () => {
+  it('user sees the sticker icon on a closed, outline button when there is a note', () => {
     renderButton({ canEdit: true, hasNote: true })
     const button = screen.getByRole('button', { name: 'Notes' })
     expect(button).toHaveAttribute('data-note-state', 'filled')
-    expect(button).toHaveClass('bg-importance-neutral-background')
-    expect(button.querySelector('svg')).not.toHaveClass('fill-current')
+    expect(button.querySelector('svg')).toHaveClass('lucide-sticker')
+    expect(button).not.toHaveClass('bg-importance-neutral-background')
   })
 
   it('user sees "empty" in the name of a recipe card button with no note', () => {
@@ -73,7 +73,7 @@ describe('NotesButton', () => {
     const button = screen.getByRole('button', {
       name: 'Notes for Curry, empty',
     })
-    expect(button.querySelector('svg')).not.toHaveClass('fill-current')
+    expect(button.querySelector('svg')).toHaveClass('lucide-sticky-note')
   })
 
   it('names the panel in aria-controls only while it is open', () => {
@@ -115,10 +115,10 @@ describe('NotesButton', () => {
         onClick={vi.fn()}
       />,
     )
-    // Then the button shows, and it still says "empty": the filled icon
-    // means a note (owner, Q4)
+    // Then the button shows, and it still says "empty": only a note gets the
+    // sticker icon (owner, Q4)
     const button = screen.getByRole('button', { name: 'Notes, empty' })
     expect(button).toHaveAttribute('data-note-state', 'empty')
-    expect(button.querySelector('svg')).not.toHaveClass('fill-current')
+    expect(button.querySelector('svg')).toHaveClass('lucide-sticky-note')
   })
 })

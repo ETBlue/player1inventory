@@ -771,6 +771,8 @@ describe('location page — warning panel (local mode)', () => {
       { name: 'Needs attention: 1 not checked' },
       APP_LOAD_WAIT,
     )
+    // A closed panel: the button is not inverted (round 8)
+    expect(button).not.toHaveClass('bg-importance-neutral-background')
     await user.click(button)
 
     // Then the warning panel lists Milk under "Not checked", as a link
@@ -778,6 +780,8 @@ describe('location page — warning panel (local mode)', () => {
       name: 'Warnings for Office',
     })
     expect(button).toHaveAttribute('aria-expanded', 'true')
+    // An open panel inverts the button: inverted means "active" (round 8)
+    expect(button).toHaveClass('bg-importance-neutral-background')
     expect(
       within(panel).getByRole('heading', { name: 'Needs attention at Office' }),
     ).toBeInTheDocument()
@@ -791,6 +795,7 @@ describe('location page — warning panel (local mode)', () => {
       screen.queryByRole('region', { name: 'Warnings for Office' }),
     ).toBeNull()
     expect(button).toHaveFocus()
+    expect(button).not.toHaveClass('bg-importance-neutral-background')
   })
 
   it('user sees no warning button on a location with nothing to warn about', async () => {

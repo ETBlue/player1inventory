@@ -1,4 +1,4 @@
-import { StickyNote } from 'lucide-react'
+import { Sticker, StickyNote } from 'lucide-react'
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WarningDot } from '@/components/shared/WarningDot'
@@ -46,14 +46,14 @@ export interface NotesButtonProps {
  * the first note; a viewer only when a note, a description or a link shows in
  * the panel (`hasAbout`, since notes descriptions PR B). So it renders nothing
  * for a viewer with nothing to read. A description alone keeps the icon
- * empty ("Notes, empty"): only a note inverts the button (owner, Q4; the icon itself no longer changes since round 6). The dot says a shown note is new on this device; the
+ * empty ("Notes, empty") and the `StickyNote` icon (owner, Q4; round 8). The dot says a shown note is new on this device; the
  * label says it too ("Notes, new"), and the dot itself is hidden from screen
  * readers.
  *
- * Empty and "has a note": with no note in the panel the name adds "empty"
- * ("Notes, empty"). Until round 6 of the #763 review a note also filled the
- * icon; now the button's inverted fill shows it (below). The "new" dot is a
- * separate mark on the corner.
+ * Empty and "has a note" (owner review of #763 round 8, 2026-12-30): the
+ * icon is lucide `StickyNote` with no note in the panel, and `Sticker` with
+ * one or more. The name adds "empty" ("Notes, empty") with no note. The
+ * "new" dot is a separate mark on the corner.
  *
  * Warning (owner review of #763 round 3, 2026-12-30): with `hasWarning` the
  * warning dot (`WarningDot`) shows on the top-right corner and the name ends
@@ -62,12 +62,10 @@ export interface NotesButtonProps {
  * AND a warning share ONE split dot (round 5): left half "new", right half
  * warning.
  *
- * The button (round 5): an outline button (`neutral-outline`), inverted
- * (`neutral`, like the view toggle's "on" side) ONLY when a note shows. A
- * warning alone does not invert it. The icon is the same outline in both
- * states (round 6), drawn in the button's text colour: the inverted fill
- * says "has a note", as on the view toggle's "on" side, and the name says
- * "empty" when no note shows.
+ * The button (round 8): an outline button (`neutral-outline`), inverted
+ * (`neutral`) ONLY while its panel is open (`expanded`, also `aria-expanded`).
+ * A note or a warning never inverts it. Design guide *Patterns › Toolbars*
+ * (inverted means active) and *Patterns › Notes*.
  */
 export function NotesButton({
   canEdit,
@@ -98,9 +96,10 @@ export function NotesButton({
     <Button
       ref={ref}
       type="button"
-      // Outline; inverted (filled) only when a note shows (owner review of
-      // #763 round 5). A warning alone shows only the dot
-      variant={hasNote ? 'neutral' : 'neutral-outline'}
+      // Outline; inverted while its panel is open (owner review of #763
+      // round 8: in a top bar, inverted means "active", the current view or
+      // an open panel). A note or a warning never inverts it
+      variant={expanded ? 'neutral' : 'neutral-outline'}
       size={size === 'sm' ? 'icon-sm' : 'icon'}
       // Only a vertical negative margin on a card: a horizontal one would
       // overlap the expand button next to it (axe target-size)
@@ -112,7 +111,11 @@ export function NotesButton({
       data-note-state={hasNote ? 'filled' : 'empty'}
       onClick={onClick}
     >
-      <StickyNote />
+      {hasNote ? (
+        <Sticker data-testid="notes-icon-has-note" />
+      ) : (
+        <StickyNote data-testid="notes-icon-empty" />
+      )}
       {isNew && !hasWarning && (
         <span
           aria-hidden="true"

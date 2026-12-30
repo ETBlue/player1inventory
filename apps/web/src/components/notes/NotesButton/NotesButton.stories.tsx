@@ -61,3 +61,8 @@ export const NewNoteWithWarning: Story = {
 export const WarningNoNote: Story = {
   args: { hasWarning: true },
 }
+
+// A note, panel open: the only state that inverts the button.
+export const OpenWithNote: Story = {
+  args: { hasNote: true, expanded: true },
+}
