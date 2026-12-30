@@ -408,8 +408,8 @@ describe('ensureHousehold — which household, for a person in several (decision
 })
 
 describe('ensureHousehold — names in the app language', () => {
-  it('names a tw household and its location in Traditional Chinese', async () => {
-    // Given a new user whose app is in Traditional Chinese
+  it('names a tw household and its location in Taiwanese Mandarin', async () => {
+    // Given a new user whose app is in Taiwanese Mandarin
     world.users.reset([userRow({ id: 'user-tw', displayName: '小明' })])
 
     // When the first request arrives with language tw
