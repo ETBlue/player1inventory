@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { LocationWarningSection } from '@/components/location/LocationWarningList'
 import {
   NoteDraftGuard,
   useUnsavedDrafts,
@@ -30,6 +31,7 @@ import {
   useLocationNotes,
   useSetLocationNote,
 } from './useLocationNotes'
+import { useLocationWarnings } from './useLocationWarnings'
 
 /** One place a page shows a note for (notes design 10.3). */
 export interface NotesPlace {
@@ -60,6 +62,16 @@ export interface NotesPanelOptions {
    * See `NotesPanel`.
    */
   placement?: 'overlay' | 'inline'
+  /**
+   * Show the active location's warnings in the panel, after its description
+   * (sub-locations plan PR W3, owner review of #763): the Pantry pages. Only
+   * while the location has a warning (`useLocationWarnings().countsOf`); a
+   * viewer then also sees the button, and the button shows the warning dot
+   * (owner review round 3). `countsOf` and the panel's list follow the same
+   * rule (`stockWarningFlags`, `warningPlaceIds`), so the dot shows exactly
+   * when the warnings section lists at least one item.
+   */
+  warnings?: boolean
 }
 
 export interface NotesPanelParts {
@@ -142,6 +154,9 @@ export function useNotesPanel(
   const [, seenChanged] = useReducer((n: number) => n + 1, 0)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
+  const { countsOf } = useLocationWarnings()
+  const hasWarnings =
+    options.warnings === true && countsOf(activeLocationId) !== undefined
 
   const entries = places.map((place) => {
     const key = noteTargetKey(place.target)
@@ -195,7 +210,8 @@ export function useNotesPanel(
       ref={buttonRef}
       canEdit={canEditHere}
       hasNote={shown.length > 0}
-      hasAbout={hasAbout}
+      hasAbout={hasAbout || hasWarnings}
+      hasWarning={hasWarnings}
       isNew={isNew && !open}
       expanded={open}
       controlsId={panelId}
@@ -223,6 +239,16 @@ export function useNotesPanel(
           onDirtyChange={drafts.report}
           {...(options.title !== undefined ? { title: options.title } : {})}
           {...(options.placement ? { placement: options.placement } : {})}
+          {...(hasWarnings
+            ? {
+                warnings: (
+                  <LocationWarningSection
+                    locationId={openAt}
+                    locationName={activeLocation?.name ?? ''}
+                  />
+                ),
+              }
+            : {})}
           entries={entries.map((e) => ({
             key: e.key,
             heading: e.place.heading,

@@ -1,5 +1,11 @@
 import { Check, ChevronDown, ChevronLeft, Search } from 'lucide-react'
-import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { useSuggestionCombobox } from '@/components/shared/SuggestionList'
@@ -73,6 +79,12 @@ export interface EntitySwitcherEntry {
    * visible (design 4.1).
    */
   path?: string
+  /**
+   * Only for location rows: shown after the name. The location warning mark
+   * (sub-locations plan PR W3, owner answer N14), the one exception to "names
+   * only, no icons" (design guide, *Patterns › Entity Switcher*).
+   */
+  after?: ReactNode
 }
 
 export interface EntitySwitcherGroup {
@@ -330,6 +342,7 @@ function SwitcherPanel({
               )}
             </span>
           )}
+          {row.entry.after && <> {row.entry.after}</>}
           {isCurrent && (
             <>
               <span className="sr-only"> {t('entitySwitcher.current')}</span>

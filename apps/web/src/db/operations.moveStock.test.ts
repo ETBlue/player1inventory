@@ -98,6 +98,9 @@ describe('moveStock (local)', () => {
     expect(to.targetQuantity).toBe(3)
     expect(to.refillThreshold).toBe(1)
     expect(to.isActive).toBe(true)
+    // And both rows count as checked (MQ7; sub-locations plan PR W3)
+    expect(from.lastCheckedAt).toBeInstanceOf(Date)
+    expect(to.lastCheckedAt).toBeInstanceOf(Date)
     // And the third place did not change
     expect(await getItemStock(item.id, car.id)).toEqual(carBefore)
   })

@@ -886,6 +886,37 @@ describe('importLocalData', () => {
     expect(stored?.dueDate?.toISOString()).toBe('2026-06-01T00:00:00.000Z')
   })
 
+  it('user can import a stock check time as a Date (sub-locations plan PR W3)', async () => {
+    // Given a v15 payload whose stock row carries lastCheckedAt as text
+    const payload = emptyPayload({
+      items: [makeItem('item-1', 'Milk')],
+      itemStocks: [
+        {
+          id: 'stock-1',
+          itemId: 'item-1',
+          locationId: 'local',
+          targetQuantity: 1,
+          refillThreshold: 0,
+          packedQuantity: 1,
+          unpackedQuantity: 0,
+          lastCheckedAt: '2026-06-01T00:00:00.000Z',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    })
+
+    // When importing
+    await importLocalData(payload, 'skip')
+
+    // Then the check time is a Date, so the "Not checked" warning can read it
+    const stored = await localStockOf('item-1')
+    expect(stored?.lastCheckedAt).toBeInstanceOf(Date)
+    expect(stored?.lastCheckedAt?.toISOString()).toBe(
+      '2026-06-01T00:00:00.000Z',
+    )
+  })
+
   it('user can import item with dueDate: null — stored as undefined, not epoch', async () => {
     // Given a payload where dueDate is null (as produced by JSON.parse of an exported item)
     const item = {

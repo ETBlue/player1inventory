@@ -744,17 +744,17 @@ Known gap: the cook's expiry order uses only a stored `dueDate`. The owner is as
 
 Design 2.2 (local `lastCheckedAt`), 4.7, N9, N10, N14, N15.
 
-- [ ] **W3.1 Local `lastCheckedAt`.** Local stock writes set `lastCheckedAt` with the cloud
+- [x] **W3.1 Local `lastCheckedAt`.** Local stock writes set `lastCheckedAt` with the cloud
   rule M1 (a count sets it, a conversion does not). A web guard test like the server's
   `lastCheckedWriters.guard.test.ts` lists every local `itemStocks` write. Test in
   `db/operations.test.ts`. Mutation: a conversion sets it → red.
-- [ ] **W3.2 Mark as checked.** In the Pantry of a location whose "Not checked" switch is on
+- [x] **W3.2 Mark as checked.** In the Pantry of a location whose "Not checked" switch is on
   (selected items, or all; design N10 names a bag, but a top location can have the switch too):
   `participant` or higher. Cloud: a new document for `markStockChecked`; local: a Dexie
   write. Test per mode. Mutation: a `viewer` sees the action → red.
-- [ ] **W3.3 The switches.** The location page: three switches and the "Not checked" days
+- [x] **W3.3 The switches.** The location page: three switches and the "Not checked" days
   (default 180, 1 to 365) for an organizer, read only for others.
-- [ ] **W3.4 The `!` mark.** New component `components/location/LocationWarningMark`: a
+- [x] **W3.4 The `!` mark.** New component `components/location/LocationWarningMark`: a
   plain `!` in the warning colour token (never `TriangleAlert`, never a custom colour),
   with an accessible name and a tooltip that give the counts ("Needs attention: 2
   expiring, 1 not checked"); a tap does nothing new (N15). Shown in the switchers,
@@ -767,7 +767,7 @@ Design 2.2 (local `lastCheckedAt`), 4.7, N9, N10, N14, N15.
   Mutations: add bag counts with "{name} only" → red; add them with the warnings switch
   off → red; drop `aria-label` → red; leave `LocationWarnings` out of `QUERIES_BY_KIND` →
   the live updates test is red.
-- [ ] **W3.5 Design guide and docs.** *Patterns › Entity Switcher*: **record the one
+- [x] **W3.5 Design guide and docs.** *Patterns › Entity Switcher*: **record the one
   exception** to "names only, no counts and no icons": the location `!` mark (N14), with
   why. Code reference entries.
 - E2E: `e2e/tests/sub-locations.spec.ts` (local: turn a switch on, the `!` shows with its
@@ -776,6 +776,57 @@ Design 2.2 (local `lastCheckedAt`), 4.7, N9, N10, N14, N15.
   `item-stock-input.spec.ts`, `a11y.spec.ts` (local).
 - Before and after screenshots at 390 px: the switcher with a `!`, the switches.
 - Gate: focused (`pnpm gate`).
+
+### As built (PR W3)
+
+Branch `feature/sub-locations-w3-warnings`. Web only: no server change, no Dexie version, no
+`CLIENT_API_LEVEL` change. Two new web documents, `LocationWarnings` and `MarkStockChecked`.
+
+| Plan said | As built |
+|---|---|
+| W3.2 "selected items, or all" | **Mark as checked** is a button in the Select mode bar, before Edit. "All" is the select-all checkbox, then the button. It shows only for a person who may change stock at the active location, and only when a place on screen has "Not checked" on |
+| W3.2 (not said) the total view | on the total view the picked items are marked at EVERY place on screen (the parent and its sub-locations), one `markStockChecked` per place |
+| W3.4 "`ItemCard` moves to `isExpiringSoon`" | nothing to do: `ItemCard` already used `isExpiringSoon` from `@p1i/types` |
+| W3.4 "drop `aria-label` → red" | it was NOT red at first: the `title` alone gives the mark an accessible name in jsdom. The story test now checks the `aria-label` attribute too |
+| W3.4 "local computes the same from Dexie" | local reads with a Dexie `liveQuery`, so every local write shows at once. Local mode has no interchangeable groups, so a group never counts there |
+| W3.4 "the location page title" | also the rows of the title switcher (`EntitySwitcher` got an `after` slot for location rows) |
+| W3.1 (not said) | a new item counts as a stock check; Add from template does not (it passes `counted: false`) |
+
+**Owner review of #763 (2026-12-30), round 2:**
+
+| Owner asked | As built |
+|---|---|
+| the item card's warning icon instead of the plain `!` | `TriangleAlert`, 16 px, still the warning token; N14 updated in the design doc; spec in the design guide, *Components › Icons* |
+| the Pantry pages: the warnings in the notes panel, no new top bar icon | a section after *About {location}* in the notes panel of the seven Pantry views (`useNotesPanel(…, { warnings: true })`) |
+| the location page: an icon in the top bar that opens a warning panel | a button left of Save, only while the location has a warning; the overlay `NotesPanel` with only the warnings; the icon after the page title is gone. Design guide *Patterns › Notes*, *The warning panel* |
+| the panel content | one section per warning that is on, item links, an item in a sub-location named by its place. A new cloud document `LocationWarningStock`; `stockWarningFlags` in `@p1i/types` judges each row as the counts do |
+
+**Owner review of #763 (2026-12-30), round 3:**
+
+| Owner asked | As built |
+|---|---|
+| a solid warning-colour dot, not the icon, on the switcher button and the notes button | `WarningDot` (10 px, `bg-status-warning-background`, top-right corner inside the button). The compact switcher shows it while `countsOf(active)` is set; the notes button while the panel's warnings section has items. Both names end in ", needs attention". The notes "new" dot moves to the top-left corner then |
+| a rule in the design guide: a button with the dot shows the warning in more detail | *Components › Icons*, *The warning dot* (the rule, the dot or the icon, the look), linked from *Patterns › Notes* |
+
+**Round 4:** the dot still covered the switcher's letter. Both dots (warning and "new note") are now centred ON the button's corner, half outside the button (`translate-x-1/2 -translate-y-1/2`), 10 px each.
+
+**Round 5:** a new note and a warning share ONE dot, split in half (left "new", right warning). The notes button is an outline button, inverted only when a note shows; a warning alone does not invert it. The filled icon stays.
+
+**Round 6:** the notes button keeps the OUTLINE icon when inverted (has a note): the same graphic in both states, drawn in the inverted colour, like the view toggle. The filled icon is gone from the button.
+
+**Round 7:** the card note mark (`NoteMark`, on group cards and cart cards) uses the outline icon too. No place uses the filled note icon any more.
+
+**Round 8:** in a top bar, inverted means "active" (the current view or an open panel). The notes button and the location page's warning button are inverted only while their panel is open. The note icon is lucide `StickyNote` with no note and `Sticker` with one or more, on the button and on `NoteMark`. Rules in the design guide: *List toolbars › Inverted means active* and *Notes*.
+
+**Round 9:** both location switcher triggers (compact and sidebar) are outline while closed and inverted while the list is open. The filter dropdowns stay inverted while a filter is chosen: the owner counts a chosen filter as part of the current view. Both written in *List toolbars › Inverted means active*.
+
+Known gaps:
+
+- A low interchangeable group counts in the icon (cloud) but is not listed in the panel.
+- The compact switcher button and the notes button say "needs attention" in their names,
+  but not the counts. The counts are on the switcher rows and in the panel.
+- In cloud `markStockChecked` also moves the row's `updatedAt` (Prisma `@updatedAt`); the local
+  write keeps `updatedAt`.
 
 ## PR W4 — the T4 third choice, web (release R3)
 

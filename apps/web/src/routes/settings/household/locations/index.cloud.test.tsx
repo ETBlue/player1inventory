@@ -65,6 +65,18 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/generated/graphql')>()
   return {
     ...original,
+    // The location `!` marks (sub-locations PR W3): this factory replaces
+    // `src/test/setup.ts`'s, so they are stubbed here too.
+    useLocationWarningsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useLocationViewPreferencesQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     // The ownership offer banner in `__root.tsx` (households H6b, task K.6)
     // calls these in cloud mode. This factory replaces `src/test/setup.ts`'s,
     // so they are stubbed here too: the real hooks need an ApolloProvider.

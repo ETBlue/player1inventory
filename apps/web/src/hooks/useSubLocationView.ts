@@ -55,7 +55,8 @@ function placesOf(
   }
 }
 
-function subscribe(onChange: () => void) {
+/** Calls `onChange` when the stored local choices change (this tab or another). */
+export function subscribeLocalViewChoices(onChange: () => void) {
   const onStorage = (event: StorageEvent) => {
     if (event.key === SUB_LOCATION_VIEW_KEY) onChange()
   }
@@ -67,7 +68,8 @@ function subscribe(onChange: () => void) {
   }
 }
 
-function readLocalText(): string {
+/** The stored local choices as text: the change signal for `useSyncExternalStore`. */
+export function readLocalViewChoicesText(): string {
   try {
     return localStorage.getItem(SUB_LOCATION_VIEW_KEY) ?? ''
   } catch {
@@ -104,7 +106,11 @@ export function useSubLocationView(): SubLocationView {
   const hasSubLocations = places.out.length > 1
 
   // Local: re-read when the stored text changes (this tab or another one)
-  const localText = useSyncExternalStore(subscribe, readLocalText, () => '')
+  const localText = useSyncExternalStore(
+    subscribeLocalViewChoices,
+    readLocalViewChoicesText,
+    () => '',
+  )
   // biome-ignore lint/correctness/useExhaustiveDependencies: `localText` is the change signal for the stored choice
   const localChoice = useMemo(
     () => readSubLocationView(activeLocationId),

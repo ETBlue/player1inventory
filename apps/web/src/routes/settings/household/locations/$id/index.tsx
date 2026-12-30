@@ -11,6 +11,7 @@ import {
   LocationPeopleList,
   type LocationPersonRow,
 } from '@/components/location/LocationPeopleList'
+import { LocationWarningSettings } from '@/components/location/LocationWarningSettings'
 import {
   type MoveConfirmAnswer,
   MoveLocationConfirm,
@@ -49,10 +50,12 @@ import {
   useMaxLocationDepth,
   useUpdateLocation,
 } from '@/hooks/useLocations'
+import { useLocationWarningDraft } from '@/hooks/useLocationWarningDraft'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useRegisterSaveControl } from '@/hooks/useSaveControl'
 import { hasGraphQLErrorReason } from '@/lib/graphqlErrorCode'
 import { moveTargets } from '@/lib/locationMove'
+import { locationSwitchesOf } from '@/lib/locationWarnings'
 import { showSaveError } from '@/lib/saveError'
 import { normalizeText, subtreeIds, topOf } from '@/types'
 
@@ -249,6 +252,11 @@ interface TreeRow {
   parentId?: string | null
   order: number
   isDefault?: boolean
+  // The warning switches (sub-locations plan PR W3)
+  warnExpiring?: boolean
+  warnNotChecked?: boolean
+  notCheckedDays?: number
+  warnLowStock?: boolean
 }
 
 /**
@@ -372,6 +380,13 @@ function LocationInfoFields({
   const canMove = editable && tree !== undefined && !isDefault
   const parentChanged =
     canMove && parentDraft !== undefined && parentDraft !== baseParent
+  // The warning switches (sub-locations plan PR W3, task W3.3): part of the
+  // same draft and the same Save. An organizer changes them; anyone else
+  // sees them read only.
+  const warnings = useLocationWarningDraft(
+    tree ? locationSwitchesOf(tree.location) : undefined,
+    editable,
+  )
   const [confirm, setConfirm] = useState<
     | (Extract<MovePlan, { kind: 'confirm' }> & {
         parentId: string | null
@@ -381,10 +396,12 @@ function LocationInfoFields({
     | null
   >(null)
 
-  const isDirty = nameChanged || descriptionChanged || parentChanged
+  const isDirty =
+    nameChanged || descriptionChanged || parentChanged || warnings.changed
   const canSave =
     isDirty &&
     !nameError &&
+    !(warnings.changed && warnings.invalid) &&
     !descriptionTooLong(descriptionValue) &&
     !updateLocation.isPending &&
     !lock.locked
@@ -435,7 +452,7 @@ function LocationInfoFields({
   const writeAll = async (
     answer: MoveConfirmAnswer,
   ): Promise<'saved' | 'failed' | 'changed'> => {
-    if (nameChanged || descriptionChanged) {
+    if (nameChanged || descriptionChanged || warnings.changed) {
       if (!(await writeFields())) return 'failed'
     }
     if (parentChanged && parentDraft !== undefined) {
@@ -453,10 +470,12 @@ function LocationInfoFields({
         updates: {
           name: trimmed,
           ...(descriptionChanged ? { description: descriptionValue } : {}),
+          ...(warnings.changed ? warnings.updates() : {}),
         },
       })
       setSavedName(trimmed)
       setDraft(null)
+      if (warnings.changed) warnings.markSaved()
       if (descriptionChanged) {
         // What the stored text will be: the cleaned one (`cleanText`)
         setSavedDescription(normalizeText(descriptionValue) ?? '')
@@ -610,6 +629,16 @@ function LocationInfoFields({
               readOnly
             />
           )
+        )}
+        {showFields && baseName !== undefined && warnings.value && (
+          <LocationWarningSettings
+            id={`location-warnings-${locationId}`}
+            locationName={tree?.location.name ?? baseName}
+            value={warnings.value}
+            onChange={warnings.set}
+            readOnly={!editable}
+            disabled={lock.locked}
+          />
         )}
       </FormLockProvider>
       {confirm && tree && (

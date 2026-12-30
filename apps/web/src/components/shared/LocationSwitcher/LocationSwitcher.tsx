@@ -10,7 +10,9 @@ import {
 } from 'lucide-react'
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LocationWarningMark } from '@/components/location/LocationWarningMark'
 import { SearchInput } from '@/components/shared/SearchInput'
+import { WarningDot } from '@/components/shared/WarningDot'
 import { badgeVariants } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,6 +26,7 @@ import { useActiveLocation } from '@/hooks/useActiveLocation'
 import { useLocationSort } from '@/hooks/useLocationSort'
 import { useLocations } from '@/hooks/useLocations'
 import { useLocationTreeRows } from '@/hooks/useLocationTreeRows'
+import { useLocationWarnings } from '@/hooks/useLocationWarnings'
 import { usePermissions } from '@/hooks/usePermissions'
 import { hasSubLocations, searchLocationTreeRows } from '@/lib/locationTreeRows'
 import { cn } from '@/lib/utils'
@@ -95,6 +98,17 @@ interface LocationSwitcherProps {
  * box has the focus a mouse over a row does not take the focus away. The
  * search is empty each time the menu opens.
  *
+ * **Warnings (sub-locations plan PR W3, N14).** A row whose location has
+ * something to look at shows the warning icon (`LocationWarningMark`) after its
+ * name, with the counts in its name and tooltip. The `full` trigger shows
+ * the active location's mark after the name. The `compact` one shows the
+ * warning dot (`WarningDot`) at its top-right corner instead (owner review
+ * of #763 round 3, 2026-12-30): opening the menu shows which row has the
+ * icon. Both triggers end their name in "needs attention" then, because the
+ * button's `aria-label` hides the mark's own name. The counts follow
+ * `countsOf`: sub-location warnings count only with "Include sub-locations"
+ * AND "Show warnings from sub-locations".
+ *
  * Vendor-name display rule applies: location names render as-stored (no forced
  * casing), in the menu and in the `full` trigger alike. The `compact`
  * single-letter trigger uppercases the first character so it reads naturally as
@@ -110,6 +124,7 @@ export function LocationSwitcher({
   const { activeLocationId, setActiveLocationId, activeLocation } =
     useActiveLocation()
   const { roleAt } = usePermissions()
+  const { countsOf } = useLocationWarnings()
   const isViewOnly = (locationId: string) => roleAt(locationId) === 'viewer'
 
   const activeName = activeLocation?.name ?? ''
@@ -118,6 +133,13 @@ export function LocationSwitcher({
   const triggerLabel = activeViewOnly
     ? t('locationSwitcher.triggerLabelViewOnly', { name: activeName })
     : t('locationSwitcher.triggerLabel', { name: activeName })
+  const activeCounts = activeLocation ? countsOf(activeLocation.id) : undefined
+  // `countsOf` is `undefined` when there is nothing to show
+  const activeHasWarning = activeCounts !== undefined
+  // The button's own name: the menu keeps `triggerLabel`
+  const buttonLabel = activeHasWarning
+    ? `${triggerLabel}${t('locationWarnings.attention')}`
+    : triggerLabel
 
   // The person's own sort, the same as Settings › Locations (households H7b,
   // owner decision O53-A). Custom is the default (O52-A).
@@ -129,6 +151,12 @@ export function LocationSwitcher({
   )
   const isTree = hasSubLocations(locations)
   const [query, setQuery] = useState('')
+  // Both triggers are inverted only while the list is open (owner review of
+  // #763 round 9): in a top bar, inverted means "active", the current view
+  // or an open panel (design guide *List toolbars › Inverted means active*).
+  // Radix sets `aria-expanded` on the trigger.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const triggerVariant = menuOpen ? 'neutral' : 'neutral-outline'
   const searching = query.trim() !== ''
   const showSearch = locations.length > 1
   const rows = searching
@@ -161,33 +189,36 @@ export function LocationSwitcher({
   return (
     <DropdownMenu
       onOpenChange={(open) => {
+        setMenuOpen(open)
         if (!open) setQuery('')
       }}
     >
       <DropdownMenuTrigger asChild>
         {variant === 'full' ? (
           <Button
-            variant="neutral"
+            variant={triggerVariant}
             className={cn('w-full justify-between px-3', className)}
-            aria-label={triggerLabel}
+            aria-label={buttonLabel}
           >
             <MapPin aria-hidden="true" />
             <span className="flex-1 min-w-0 truncate text-left">
               {activeName}
             </span>
+            <LocationWarningMark counts={activeCounts} />
             {activeViewOnly && <ViewOnlyBadge />}
             <ChevronDown aria-hidden="true" />
           </Button>
         ) : (
           <Button
             size="icon"
-            variant="neutral"
+            variant={triggerVariant}
             className={cn('relative flex-shrink-0', className)}
-            aria-label={triggerLabel}
+            aria-label={buttonLabel}
           >
             <span aria-hidden="true" className="text-sm font-medium">
               {initial}
             </span>
+            {activeHasWarning && <WarningDot />}
             {activeViewOnly && (
               <Eye
                 aria-hidden="true"
@@ -276,6 +307,14 @@ export function LocationSwitcher({
                 >
                   {location.name}
                 </span>
+                {/* The warning mark (PR W3, N14). The space keeps the name
+                  "Go bag Needs attention: …". */}
+                {countsOf(location.id) && (
+                  <>
+                    {' '}
+                    <LocationWarningMark counts={countsOf(location.id)} />
+                  </>
+                )}
                 {/* The space keeps the row's accessible name "Kitchen View only",
                   not "KitchenView only". A flex row does not render it. */}
                 {isViewOnly(location.id) && (

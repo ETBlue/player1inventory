@@ -42,7 +42,7 @@ export function RecipeGroupView() {
   // panel under it. A card shows the note mark when its recipe has a note at
   // THIS location (T17), the "none" card too (L3).
   const locationPlace = useLocationNotesPlace()
-  const notes = useNotesPanel([locationPlace])
+  const notes = useNotesPanel([locationPlace], { warnings: true })
   const hasNote = useNotedTargets()
   const markFor = (groupId: string) =>
     hasNote(noteTargetOfGroup('recipe', groupId)) ? <NoteMark /> : undefined

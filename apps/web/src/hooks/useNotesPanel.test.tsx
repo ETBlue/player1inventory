@@ -73,6 +73,15 @@ vi.mock('./useActiveLocationRights', () => ({
     isViewerHere: state.isViewerHere,
   }),
 }))
+// The warnings section (PR W3) is not this file's subject: no location has
+// a warning, and the hook reads no location list.
+vi.mock('./useLocationWarnings', () => ({
+  useLocationWarnings: () => ({
+    countsOf: () => undefined,
+    placesOf: (id: string) => [id],
+  }),
+}))
+
 vi.mock('./useLocationNotes', () => ({
   useLocationNotes: () => ({ data: state.notes }),
   useSetLocationNote: () => ({ setNote: vi.fn() }),

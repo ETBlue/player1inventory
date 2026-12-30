@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import type { BulkUpdateItemsBatchInput } from '@/db/operations'
+import { showSaveError } from '@/lib/saveError'
 import { isComposingKey } from '@/lib/submitShortcut'
 import type { PantryItem } from '@/types'
 import { useActiveLocation } from './useActiveLocation'
+import { useActiveLocationName } from './useActiveLocationName'
 import { useActiveLocationRights } from './useActiveLocationRights'
 import { useBulkItemEdit } from './useBulkItemEdit'
+import { useLocations } from './useLocations'
+import { useMarkStockChecked } from './useMarkStockChecked'
 import { selectAllState, useSelectMode } from './useSelectMode'
+import { useSubLocationView } from './useSubLocationView'
 
 /**
  * Select mode and the bulk edit dialog of one pantry list (bulk edit items,
@@ -70,6 +77,22 @@ export function usePantryBulkEdit(pickable: readonly PantryItem[]) {
     enabled: dialogOpen,
   })
 
+  // Mark as checked (sub-locations plan PR W3, task W3.2; design N10): only
+  // where a place on screen has the "Not checked" switch on, and only for a
+  // person who may change stock here (`participant` or higher; a viewer
+  // never gets it). It marks the picked items at every place on screen: the
+  // active location, and on the total view its sub-locations too.
+  const { placeIds } = useSubLocationView()
+  const { data: locations } = useLocations()
+  const notCheckedOn = (locations ?? []).some(
+    (location) =>
+      location.warnNotChecked === true && placeIds.includes(location.id),
+  )
+  const canMarkChecked = canEditHere && notCheckedOn
+  const markStockChecked = useMarkStockChecked()
+  const { t } = useTranslation()
+  const locationName = useActiveLocationName()
+
   const { end, toggle, isPicked, selectAllShown, deselectShown } = select
   // B19: after Update the dialog closes and Select mode ends. A failed save
   // rejects, so the dialog stays open and says so.
@@ -128,9 +151,27 @@ export function usePantryBulkEdit(pickable: readonly PantryItem[]) {
     [active, isPicked, toggle],
   )
 
+  const { mark } = markStockChecked
+  const markChecked = useCallback(async () => {
+    const count = select.pickedIds.length
+    try {
+      await mark(select.pickedIds, placeIds)
+    } catch (err) {
+      // Select mode stays, so the person can try again
+      showSaveError(err)
+      return
+    }
+    toast.success(t('pantry.markChecked.done', { count, name: locationName }))
+    end()
+  }, [mark, select.pickedIds, placeIds, end, t, locationName])
+
   return {
     ...select,
     active,
+    /** Mark the picked items as checked, then end Select mode. `undefined`
+     * when the action does not show (see `canMarkChecked`). */
+    markChecked: canMarkChecked ? markChecked : undefined,
+    isMarkingChecked: markStockChecked.isPending,
     pickedItems,
     dialogOpen: dialogOpen && canEditHere,
     openDialog: useCallback(() => setDialogOpen(true), []),

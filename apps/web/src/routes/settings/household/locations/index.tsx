@@ -27,6 +27,7 @@ import {
   useReorderLocations,
   useSetMaxLocationDepth,
 } from '@/hooks/useLocations'
+import { useLocationWarnings } from '@/hooks/useLocationWarnings'
 import { usePermissions } from '@/hooks/usePermissions'
 import { hasGraphQLErrorCode } from '@/lib/graphqlErrorCode'
 import { newLocationParents } from '@/lib/locationMove'
@@ -69,6 +70,8 @@ export function LocationSettingsPage() {
   const locations = useMemo(() => sorted(unsorted), [sorted, unsorted])
   // The branch with the active location is open (sub-locations design 4.2).
   const { activeLocationId } = useActiveLocation()
+  // The `!` mark of each row (sub-locations plan PR W3, N14)
+  const { countsOf } = useLocationWarnings()
   const createLocation = useCreateLocation()
   const reorderLocations = useReorderLocations()
 
@@ -227,6 +230,7 @@ export function LocationSettingsPage() {
             // `canOpenLocationPage` is `true` for every row in local mode.
             canOpen={(location) => canOpenLocationPage(location.id)}
             activeId={activeLocationId}
+            warningsOf={countsOf}
           />
         )}
         {!isLoading && locations.length > 0 && (

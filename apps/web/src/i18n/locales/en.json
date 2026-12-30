@@ -387,6 +387,11 @@
       "inPlaces": "In {{places}}",
       "places": "Places",
       "placeAmount": "{{place}}: {{amount}}"
+    },
+    "markChecked": {
+      "action": "Mark as checked",
+      "done_one": "Marked {{count}} item as checked at {{name}}.",
+      "done_other": "Marked {{count}} items as checked at {{name}}."
     }
   },
   "navigation": {
@@ -1217,6 +1222,16 @@
         "none": "None (top location)",
         "inside": "{{name}} cannot go inside itself or its sub-locations",
         "notOrganizer": "Only an organizer of {{top}} can put a location in it"
+      },
+      "warnings": {
+        "heading": "Warnings",
+        "hint": "Show a warning icon next to {{name}} when its items need attention. Everyone who can see {{name}} sees it.",
+        "expiring": "Expiring soon",
+        "notChecked": "Not checked for a while",
+        "days": "Days without a check",
+        "daysError": "Enter a whole number from {{min}} to {{max}}.",
+        "low": "Low stock",
+        "readOnly": "Only an organizer of {{name}} can change the warnings."
       }
     },
     "shelves": {
@@ -2253,5 +2268,20 @@
     "waiting_one": "{{count}} suggested link waits for review.",
     "waiting_other": "{{count}} suggested links wait for review.",
     "review": "Review"
+  },
+  "locationWarnings": {
+    "label": "Needs attention: {{parts}}",
+    "expiring": "{{n}} expiring",
+    "notChecked": "{{n}} not checked",
+    "low": "{{n}} low",
+    "separator": ", ",
+    "attention": ", needs attention",
+    "panel": {
+      "heading": "Needs attention at {{name}}",
+      "section": "{{label}} ({{count}})",
+      "none": "Nothing at {{name}}.",
+      "inPlace": "in {{name}}",
+      "title": "Warnings for {{name}}"
+    }
   }
 }

@@ -217,6 +217,8 @@ The location list hooks are in `useLocations.ts`. The item hooks are in `useItem
 | `useStockedItems` | only items stocked at the active location: the pantry's source. On the total view, one line per item of the whole tree (`TreePantryItem`) |
 | `useItemsInView` | the catalog as Shopping and Cooking see it: on the total view an item stocked anywhere in the tree is its tree line. Same one cloud request |
 | `useSubLocationView` | the person's "Include sub-locations" choice for the active location, the tree's place ids and labels |
+| `useLocationWarnings`, `useLocationWarningDraft`, `useMarkStockChecked` | the counts of each location's warning icon (with the view choice); the location page's warnings draft; Mark as checked, both modes |
+| `useLocationWarningItems`, `useLocationWarningPanel` (`.tsx`) | the items behind a location's warnings, read only while a panel is open; the location page's warning button and panel |
 | `useQuickUpdatePlace` | which place of a total view line the quick edit dialog changes |
 | `useItemStocks` | one item's stock rows at every location |
 | `useMoveStock`, `useMovePurchaseDates` (`useMoveStock.ts`) | move an amount between two locations, both modes; a refusal is `MoveStockError`, and `STOCK_CHANGED` reads the rows again first |

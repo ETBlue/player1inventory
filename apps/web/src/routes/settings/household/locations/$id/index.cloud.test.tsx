@@ -614,6 +614,15 @@ describe('location people page — who sees what', () => {
     ).toHaveAttribute('readonly')
     expect(within(page).queryByRole('button', { name: 'Save' })).toBeNull()
     expect(within(page).queryByText(/already has a role at/)).toBeNull()
+    // And the warning switches show, turned off, with the note (PR W3)
+    expect(
+      within(page).getByRole('switch', { name: 'Expiring soon' }),
+    ).toBeDisabled()
+    expect(
+      within(page).getByText(
+        'Only an organizer of my Kitchen can change the warnings.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('location organizer sees only participant and viewer as choices', async () => {
@@ -1219,6 +1228,42 @@ describe('location people page — review fixes', () => {
 // shows the button where it must not.
 // Since 2026-12-07 (owner request) the name is edited on this page, with Save
 // in the top bar, not in a Rename dialog.
+describe('location page — warnings (PR W3)', () => {
+  it('location organizer can turn on a warning, and only the switches are sent with the name', async () => {
+    // Given Ola, an organizer of the Kitchen
+    server.me = 'u-ola'
+    renderPage(KITCHEN)
+    const page = await main()
+    const expiring = await within(page).findByRole(
+      'switch',
+      { name: 'Expiring soon' },
+      APP_LOAD_WAIT,
+    )
+    expect(expiring).toBeEnabled()
+
+    // When she turns on "Expiring soon" and presses Save
+    const user = userEvent.setup()
+    await user.click(expiring)
+    await user.click(within(page).getByRole('button', { name: 'Save' }))
+
+    // Then the server gets the switches, with the stored days
+    await waitFor(() =>
+      expect(server.updateCalls).toEqual([
+        {
+          id: KITCHEN,
+          input: {
+            name: 'my Kitchen',
+            warnExpiring: true,
+            warnNotChecked: false,
+            notCheckedDays: 180,
+            warnLowStock: false,
+          },
+        },
+      ]),
+    )
+  })
+})
+
 describe('location page — the name', () => {
   it('location organizer can rename the location, and the name is saved trimmed', async () => {
     // Given Ola, an organizer of the Kitchen

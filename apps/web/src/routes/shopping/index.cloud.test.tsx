@@ -143,6 +143,12 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       vi.fn().mockResolvedValue({ data: undefined }),
       {},
     ],
+    // The location `!` marks (sub-locations PR W3).
+    useLocationWarningsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     // The total view's choice (sub-locations PR W2), read by `useItems`.
     useLocationViewPreferencesQuery: () => ({
       data: undefined,
