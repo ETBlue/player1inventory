@@ -250,6 +250,52 @@ describe('Tag Detail - Items Tab', () => {
     expect((await db.items.get(eggs.id))?.tagIds).toEqual([])
   })
 
+  it('user can show only the checked items, also the ones not saved yet', async () => {
+    // Given a tag and two items without it
+    const tagType = await createTagType({
+      name: 'Category',
+      color: TagColor.blue,
+    })
+    const owner = await createTag({ name: 'Dairy', typeId: tagType.id })
+    await makeItem('Milk')
+    await makeItem('Eggs')
+    renderItemsTab(owner.id)
+    const user = userEvent.setup()
+    await screen.findByLabelText('Add Milk')
+
+    // When the user ticks Milk (not saved yet) and turns on "Checked only"
+    await user.click(screen.getByLabelText('Add Milk'))
+    const toggle = screen.getByRole('button', {
+      name: 'Show checked items only',
+    })
+    await user.click(toggle)
+
+    // Then the view is on, and only the ticked item shows
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Remove Milk')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Add Eggs')).toBeNull()
+
+    // When the user unticks Milk, it stays on screen, unticked
+    await user.click(screen.getByLabelText('Remove Milk'))
+    expect(screen.getByLabelText('Add Milk')).toBeInTheDocument()
+
+    // When the view is turned off and on again, nothing is ticked
+    await user.click(toggle)
+    expect(screen.getByLabelText('Add Eggs')).toBeInTheDocument()
+    await user.click(toggle)
+
+    // Then the list says nothing is checked, naming the tag
+    expect(screen.queryByLabelText('Add Milk')).toBeNull()
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === 'P' &&
+          el.textContent ===
+            'Nothing is checked yet. Tick an item to add it to Dairy.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('user who leaves with ticks not saved is asked first', async () => {
     const tagType = await createTagType({
       name: 'Category',

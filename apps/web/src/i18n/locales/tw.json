@@ -83,7 +83,13 @@
     "descriptionReadOnly": "只有能修改名稱的人可以修改這段說明。",
     "textCount": "{{count}} / 1000",
     "textTooLong": "最多 1000 個字，請縮短後再儲存。",
-    "currentLocation": "你目前的據點"
+    "currentLocation": "你目前的據點",
+    "checkedOnly": {
+      "text": "只看已勾選",
+      "label": "只顯示已勾選的品項",
+      "tooltip": "只顯示已勾選的品項，包含還沒儲存的勾選",
+      "empty": "還沒有勾選任何品項。勾選品項即可加入「<name>{{name}}</name>」。"
+    }
   },
   "shopping": {
     "title": "購物",
@@ -1316,13 +1322,7 @@
           "title": "尚未建立物資清單",
           "description": "可以透過搜尋功能新增可套用此食譜的品項喔"
         },
-        "notUsedInCooking": "不用於烹飪：這不是消耗品。",
-        "checkedOnly": {
-          "text": "只看已勾選",
-          "label": "只顯示已勾選的品項",
-          "tooltip": "只顯示已勾選的品項，包含還沒儲存的勾選",
-          "empty": "沒有勾選任何品項。"
-        }
+        "notUsedInCooking": "不用於烹飪：這不是消耗品。"
       },
       "tabsLabel": "食譜分頁",
       "tabs": {

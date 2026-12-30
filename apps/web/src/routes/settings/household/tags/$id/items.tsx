@@ -9,6 +9,10 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
+import {
+  CheckedOnlyEmpty,
+  CheckedOnlyToggle,
+} from '@/components/shared/CheckedOnlyToggle'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
@@ -16,6 +20,7 @@ import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useItems, useTagTypes } from '@/hooks'
+import { useCheckedOnlyView } from '@/hooks/useCheckedOnlyView'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSortData } from '@/hooks/useItemSortData'
@@ -237,16 +242,9 @@ function TagItemsTab() {
   // The Effects axis is the last step of Branch B: one list, in the normal
   // assigned-first order (owner review of PR #707, round 2)
   const effect = useEffectFilter()
-  const listFiltered = isListFiltered({
-    search,
-    filterState,
-    selectedVendorIds,
-    selectedRecipeIds,
-    consumableFilter,
-    trackingUnitFilter,
-    effectActive: effect.active,
-  })
-  const sortedItems = sortItems(
+  // "Checked only" (design guide *Patterns › List Toolbars*, *Checked only*)
+  const checkedOnly = useCheckedOnlyView(draft.shown, draft.isTicked)
+  const narrowedItems = sortItems(
     search.trim() ? searchedItems : effect.filter(recipeFiltered), // trim guards whitespace-only input
     allQuantities ?? new Map(),
     allExpiryDates ?? new Map(),
@@ -255,6 +253,17 @@ function TagItemsTab() {
     sortDirection,
     language,
   )
+  const sortedItems = checkedOnly.filter(narrowedItems)
+  const listFiltered = isListFiltered({
+    search,
+    filterState,
+    selectedVendorIds,
+    selectedRecipeIds,
+    consumableFilter,
+    trackingUnitFilter,
+    effectActive: effect.active,
+    viewActive: checkedOnly.on,
+  })
   // Two-bucket ordering: assigned before unassigned, each keeping the sort
   // order. The buckets follow the SAVED list, not the draft, so a row does
   // not jump to the other group under the finger (design section 3). There is deliberately no active/inactive split — "inactive" is
@@ -298,6 +307,12 @@ function TagItemsTab() {
           row2={
             <ItemListToolbar
               variant="row2"
+              viewMenu={
+                <CheckedOnlyToggle
+                  pressed={checkedOnly.on}
+                  onToggle={checkedOnly.toggle}
+                />
+              }
               sortBy={sortBy}
               sortDirection={sortDirection}
               onSortChange={(field, direction) => {
@@ -405,6 +420,12 @@ function TagItemsTab() {
           </Fragment>
         ))}
         {filteredItems.length === 0 &&
+          checkedOnly.on &&
+          narrowedItems.length > 0 &&
+          !search.trim() && (
+            <CheckedOnlyEmpty name={tag ? displayName(tag) : ''} capitalize />
+          )}
+        {narrowedItems.length === 0 &&
           (Object.values(filterState).some((ids) => ids.length > 0) ||
             selectedVendorIds.length > 0 ||
             selectedRecipeIds.length > 0 ||

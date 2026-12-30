@@ -217,6 +217,34 @@ describe('location Items tab — local mode', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
+  it('user can show only the checked items, also the ones not saved yet', async () => {
+    // Given Rice stocked at Beach Cabin and Milk not
+    const { cabin } = await seed()
+    renderAt(`/settings/household/locations/${cabin.id}/items`)
+    const user = userEvent.setup()
+    await screen.findByLabelText('Add Milk', {}, APP_LOAD_WAIT)
+
+    // When the user turns on "Checked only"
+    const toggle = screen.getByRole('button', {
+      name: 'Show checked items only',
+    })
+    await user.click(toggle)
+
+    // Then only the ticked item shows
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Remove Rice')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Add Milk')).toBeNull()
+
+    // When the view is turned off, the user ticks Milk and turns it on again
+    await user.click(toggle)
+    await user.click(screen.getByLabelText('Add Milk'))
+    await user.click(toggle)
+
+    // Then the tick not saved yet shows too
+    expect(screen.getByLabelText('Remove Milk')).toBeInTheDocument()
+    expect(screen.getByLabelText('Remove Rice')).toBeInTheDocument()
+  })
+
   it('user keeps the draft when the save fails', async () => {
     // Given Milk ticked at the cabin, and the stock write fails
     const { cabin, milk } = await seed()

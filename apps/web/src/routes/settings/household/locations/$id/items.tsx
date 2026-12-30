@@ -14,6 +14,10 @@ import {
   sortRemoveRows,
 } from '@/components/location/RemoveLocationItemsDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
+import {
+  CheckedOnlyEmpty,
+  CheckedOnlyToggle,
+} from '@/components/shared/CheckedOnlyToggle'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
@@ -21,6 +25,7 @@ import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useTagTypes } from '@/hooks'
+import { useCheckedOnlyView } from '@/hooks/useCheckedOnlyView'
 import {
   useAppLanguage,
   useDisplayName,
@@ -274,16 +279,9 @@ function LocationItemsList({ locationId }: { locationId: string }) {
   // The Effects axis is the last step of Branch B: one list, in the normal
   // stocked-first order (owner review of PR #707, round 2)
   const effect = useEffectFilter()
-  const listFiltered = isListFiltered({
-    search,
-    filterState,
-    selectedVendorIds,
-    selectedRecipeIds,
-    consumableFilter,
-    trackingUnitFilter,
-    effectActive: effect.active,
-  })
-  const sortedItems = sortItems(
+  // "Checked only" (design guide *Patterns › List Toolbars*, *Checked only*)
+  const checkedOnly = useCheckedOnlyView(draft.shown, draft.isTicked)
+  const narrowedItems = sortItems(
     search.trim() ? searchedItems : effect.filter(filtered),
     allQuantities ?? new Map(),
     allExpiryDates ?? new Map(),
@@ -292,6 +290,17 @@ function LocationItemsList({ locationId }: { locationId: string }) {
     sortDirection,
     language,
   )
+  const sortedItems = checkedOnly.filter(narrowedItems)
+  const listFiltered = isListFiltered({
+    search,
+    filterState,
+    selectedVendorIds,
+    selectedRecipeIds,
+    consumableFilter,
+    trackingUnitFilter,
+    effectActive: effect.active,
+    viewActive: checkedOnly.on,
+  })
   // Groups follow the SAVED list, not the draft, so a row does not jump to
   // the other group under the finger (design section 3, *Row order*)
   const savedSet = new Set(saved)
@@ -362,6 +371,12 @@ function LocationItemsList({ locationId }: { locationId: string }) {
           row2={
             <ItemListToolbar
               variant="row2"
+              viewMenu={
+                <CheckedOnlyToggle
+                  pressed={checkedOnly.on}
+                  onToggle={checkedOnly.toggle}
+                />
+              }
               sortBy={sortBy}
               sortDirection={sortDirection}
               onSortChange={(field, direction) => {
@@ -463,7 +478,11 @@ function LocationItemsList({ locationId }: { locationId: string }) {
             </div>
           </Fragment>
         ))}
-        {sortedItems.length === 0 && items.length > 0 && !search.trim() && (
+        {sortedItems.length === 0 &&
+          checkedOnly.on &&
+          narrowedItems.length > 0 &&
+          !search.trim() && <CheckedOnlyEmpty name={locationName} />}
+        {narrowedItems.length === 0 && items.length > 0 && !search.trim() && (
           <p className="text-sm text-foreground-muted py-4 px-1">
             {t('settings.locations.items.emptyFiltered')}
           </p>

@@ -83,7 +83,13 @@
     "descriptionReadOnly": "Only the people who can change the name can change this.",
     "textCount": "{{count}} / 1000",
     "textTooLong": "At most 1000 characters. Please shorten it to save.",
-    "currentLocation": "your current location"
+    "currentLocation": "your current location",
+    "checkedOnly": {
+      "text": "Checked only",
+      "label": "Show checked items only",
+      "tooltip": "Show only the ticked items, also the ones not saved yet",
+      "empty": "Nothing is checked yet. Tick an item to add it to <name>{{name}}</name>."
+    }
   },
   "shopping": {
     "title": "Shopping",
@@ -1316,13 +1322,7 @@
           "title": "No items yet",
           "description": "Use search to add items linked to this recipe"
         },
-        "notUsedInCooking": "Not used in cooking: this item is not consumable.",
-        "checkedOnly": {
-          "text": "Checked only",
-          "label": "Show checked items only",
-          "tooltip": "Show only the ticked items, also the ones not saved yet",
-          "empty": "No item is checked."
-        }
+        "notUsedInCooking": "Not used in cooking: this item is not consumable."
       },
       "tabsLabel": "Recipe sections",
       "tabs": {
