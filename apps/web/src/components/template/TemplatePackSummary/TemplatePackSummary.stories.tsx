@@ -40,3 +40,14 @@ export const HomeAtActiveLocation: Story = {
     totalCount: 52,
   },
 }
+
+/** A go bag into a new sub-location of Car (sub-locations plan W4.1) */
+export const GoBagInside: Story = {
+  args: {
+    pack: 'go-bag',
+    people: 2,
+    location: { name: 'Go bag', isNew: true, parentName: 'Car' },
+    pickedCount: 20,
+    totalCount: 20,
+  },
+}

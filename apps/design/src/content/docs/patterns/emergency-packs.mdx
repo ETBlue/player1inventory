@@ -7,7 +7,8 @@ Settings › Add from template can start from an **emergency pack**: a go bag
 (緊急避難包) or a home stockpile (日常居家儲備). A pack is the list of emergency
 supplies of the national guides, with an amount per person where a guide gives
 one. Design: `docs/global/catalog-templates/2026-12-10-emergency-supplies-addendum.md`,
-sections 4.3 and 4.4 (plan PR T4).
+sections 4.3 and 4.4 (plan PR T4). The sub-location choice and the warnings:
+`docs/features/locations/2026-12-25-sub-locations-design.md`, section 6 (plan PR W4).
 
 Packs are only in Settings, never in onboarding: a pack makes a location, which a
 new person may not expect (owner answer Q38).
@@ -21,7 +22,7 @@ new person may not expect (owner answer Q38).
 | 3. The pack box | the Emergency packs view shows the **pack box**: the pack name, the people (and days), and where the items go, with **Change** and **Stop using the pack**. The pack's rows are ticked in the item picker; the person can untick any row or pick more. On the overview the row says the pack and the people ("Go bag, 2 people"), and the stock box is gone |
 | 4. Stores | as before |
 | 5. Preview | as before, plus the location line, the items the household has that are stocked there too, and the targets in two groups (below) |
-| 6. Add | the location is created first, then the items, then the stock rows. The summary says how many items are stocked at the location |
+| 6. Add | the location is created first (with its warnings on, below), then the items, then the stock rows. The summary says how many items are stocked at the location |
 
 ## Where the items go
 
@@ -36,8 +37,38 @@ new person may not expect (owner answer Q38).
   running the same pack twice creates nothing twice.
 - Every text names the location. None says "here"
   ([Copy Guidelines](/voice-tone/copy-guidelines/)).
-- **No sub-location choice yet.** The addendum's third choice, a bag inside a
-  location, comes with the sub-locations feature.
+
+### The new location's parent
+
+The new location's form has an optional **Parent location** field, under the name
+(sub-locations design 6, Q30; owner review round 1 of PR #764). It puts the pack in a
+new sub-location, for example a go bag inside **Car**. There is no separate choice
+button for a sub-location.
+
+- **The field.** The same field as the Add location dialog of Settings › Locations:
+  **None (top location)** first, then the location tree. **None** is the default, so
+  a person who leaves the field alone gets a top location, as before.
+- **Who sees it.** Only a person who may create a sub-location somewhere: in cloud,
+  an organizer of a top location; in local mode, always. Others see no Parent field.
+- **Disabled rows.** A row that cannot be picked stays in the list, off, with its
+  reason on a second line: too deep for the household's "Levels inside a location",
+  or (cloud) a tree where the person is not an organizer
+  ([Permissions](/patterns/permissions/)). It is never hidden.
+- **The same name.** With a parent, only a location with the same name INSIDE that
+  parent is reused, so running the pack twice creates nothing twice. A location with
+  that name somewhere else is not.
+- With a parent, the pack box says "Stocked at a new sub-location, **Go bag**, inside
+  **Car**", and the preview says "A new sub-location, **Go bag**, will be created
+  inside **Car**."
+
+### A location the pack makes shows its warnings
+
+A location a pack creates, new or sub-location, turns its three warning switches on:
+**Expiring soon**, **Not checked for a while** (180 days) and **Low stock**
+(sub-locations design, decision N9). The preview says so under the location line:
+"**Go bag** will show its three warnings: expiring soon, not checked for 180 days, and
+low stock. You can change them on the page of **Go bag**." A location the pack only
+reuses (the same name, or the active location) keeps its own switches.
 
 ## The pack's rows are picked like items
 
@@ -94,12 +125,11 @@ screen reader reads the group name with the list. No mark (such as *) is needed.
 - The home water bottle size (default 2 L) is the new item's amount per package.
   An item the household has keeps its own units. When its units cannot take the
   guide's amount (another measurement unit), it gets the "1 per person" rule.
-- No pack sets a warning before the printed date (owner answers Q35 and Q63): the
-  person sets it on the item.
+- No pack sets an item's warning before the printed date (owner answers Q35 and
+  Q63): the person sets it on the item. The location's warnings are another thing
+  (above).
 
 ## What a pack does not do (later ideas)
 
-- The warning marks beside a location name (expiring, not checked, low stock,
-  Q35) come with the sub-locations feature.
 - A "check every 6 months" reminder and "move to another location" (Q39) are their
   own later designs.

@@ -40,7 +40,9 @@
 //   (`packStockTarget`). The normal picks (`itemKeys`) still go to `stockAt`
 //   as without a pack (owner decision 2026-12-25). With `newLocationName`
 //   the pack location does not exist yet: the plan stocks at
-//   `NEW_LOCATION_ID`, and the writer creates the location first.
+//   `NEW_LOCATION_ID`, and the writer creates the location first (inside
+//   `newLocationParentId` for a sub-location, sub-locations plan W4.1), then
+//   turns its three warning switches on (`warningsAt`, decision N9).
 import type { ApolloClient } from '@apollo/client'
 import type {
   ShoppingKind,
@@ -58,6 +60,7 @@ import {
   createTagType,
   createVendor,
   getItemStock,
+  updateLocation,
   updateVendor,
   upsertItemStock,
 } from '@/db/operations'
@@ -70,6 +73,7 @@ import {
   CreateLocationDocument,
   type CreateLocationMutation,
   type CreateLocationMutationVariables,
+  UpdateLocationDocument,
   UpdateVendorDocument,
 } from '@/generated/graphql'
 import {
@@ -81,6 +85,7 @@ import {
 import { type NamedRow, rowNames } from './catalogNameRows'
 import {
   type ItemUnits,
+  PACK_LOCATION_WARNINGS,
   type PackSettings,
   type PackTarget,
   packStockTarget,
@@ -237,6 +242,10 @@ export interface TemplateAddInput {
   packAt?: string | undefined
   /** The pack location does not exist yet: the writer creates it first */
   newLocationName?: string | undefined
+  /** The new pack location goes inside this location (a sub-location) */
+  newLocationParentId?: string | undefined
+  /** The parent's name, for the preview line */
+  newLocationParentName?: string | undefined
   /** Household item ids already stocked at the pack location: no second row */
   alreadyStocked?: ReadonlySet<string> | undefined
   /** The language of each new row's mirror `name` */
@@ -340,7 +349,13 @@ export interface TemplatePlan {
   /** Where the pack rows are stocked (`NEW_LOCATION_ID` until it exists) */
   packAt?: string
   /** Set when the writer must create the pack location first */
-  newLocation?: { name: string }
+  newLocation?: { name: string; parentId?: string; parentName?: string }
+  /**
+   * The pack location the writer made: its three warning switches still
+   * go on (decision N9). Kept in the plan, so a second Add after a failure
+   * sends them again and creates no second location.
+   */
+  warningsAt?: string
 }
 
 /** The stand-in id of a pack location that the writer creates first */
@@ -719,7 +734,17 @@ export function planTemplateAdd(
     stockAt,
     ...(packAt !== undefined ? { packAt } : {}),
     ...(input.newLocationName !== undefined && packAt !== undefined
-      ? { newLocation: { name: input.newLocationName.trim() } }
+      ? {
+          newLocation: {
+            name: input.newLocationName.trim(),
+            ...(input.newLocationParentId !== undefined
+              ? {
+                  parentId: input.newLocationParentId,
+                  parentName: input.newLocationParentName ?? '',
+                }
+              : {}),
+          },
+        }
       : {}),
   }
 }
@@ -763,10 +788,12 @@ export function planAtLocation(
   plan: TemplatePlan,
   locationId: string,
 ): TemplatePlan {
-  const { newLocation: _newLocation, ...rest } = plan
+  const { newLocation, ...rest } = plan
   return {
     ...rest,
     packAt: locationId,
+    // The location the writer just made gets its switches (decision N9)
+    ...(newLocation ? { warningsAt: locationId } : {}),
     stocks: plan.stocks.map((stock) =>
       stock.locationId === NEW_LOCATION_ID ? { ...stock, locationId } : stock,
     ),
@@ -866,6 +893,7 @@ export async function runTemplatePlanLocal(
   )
   const total =
     (givenPlan.newLocation ? 1 : 0) +
+    (givenPlan.newLocation || givenPlan.warningsAt ? 1 : 0) +
     givenPlan.tagTypes.length +
     givenPlan.tags.length +
     givenPlan.vendors.length +
@@ -880,9 +908,18 @@ export async function runTemplatePlanLocal(
   // The pack location first (addendum 4.3, step 6)
   let plan = givenPlan
   if (givenPlan.newLocation) {
-    const made = await createLocation(givenPlan.newLocation.name)
+    const parentId = givenPlan.newLocation.parentId
+    const made = await createLocation(
+      givenPlan.newLocation.name,
+      parentId !== undefined ? { parentId } : {},
+    )
     plan = planAtLocation(givenPlan, made.id)
     onLocationCreated?.(made.id)
+    step()
+  }
+  // A location a pack makes turns its three warning switches on (N9)
+  if (plan.warningsAt !== undefined) {
+    await updateLocation(plan.warningsAt, { ...PACK_LOCATION_WARNINGS })
     step()
   }
   const firstStockByItemId = new Map(
@@ -1013,7 +1050,12 @@ export async function runTemplatePlanCloud(
       CreateLocationMutationVariables
     >({
       mutation: CreateLocationDocument,
-      variables: { name: givenPlan.newLocation.name },
+      variables: {
+        name: givenPlan.newLocation.name,
+        ...(givenPlan.newLocation.parentId !== undefined
+          ? { parentId: givenPlan.newLocation.parentId }
+          : {}),
+      },
     })
     const id = result.data?.createLocation.id
     if (!id) throw new Error('createLocation gave no location')
@@ -1022,6 +1064,18 @@ export async function runTemplatePlanCloud(
     done++
   }
   const calls: (() => Promise<unknown>)[] = []
+  // A location a pack makes turns its three warning switches on (N9). The
+  // creator is its organizer (or, for a sub-location, an organizer of its
+  // top), which `updateLocation` asks
+  const warningsAt = plan.warningsAt
+  if (warningsAt !== undefined) {
+    calls.push(() =>
+      client.mutate({
+        mutation: UpdateLocationDocument,
+        variables: { id: warningsAt, input: { ...PACK_LOCATION_WARNINGS } },
+      }),
+    )
+  }
   for (const batch of chunk(plan.tagTypes)) {
     calls.push(() =>
       client.mutate({

@@ -185,6 +185,10 @@ links.
 Since catalog templates plan PR T4 it also runs a go bag pack: the `createLocation` mutation
 from the web, then `bulkCreateItemStocks` at the new location's server id, read back with
 `readLocations` and `readStocksForItem` (water target 1200 mL at the new location only).
+Since sub-locations PR W4 it also runs the go bag as a new location with My Home picked in its Parent location field: the
+`createLocation` mutation with `parentId`, then `updateLocation` with the three warning
+switches. It reads the locations back with its own query (`parentId` and the switches;
+`readLocations` reads only `id` and `name`), or `readRows` in local.
 `a11y.spec.ts` scans the pack settings, the pack box and the pack preview, light and dark.
 
 The `local` project is 40 spec files: 74 files under `e2e/tests/` minus the 34 in its

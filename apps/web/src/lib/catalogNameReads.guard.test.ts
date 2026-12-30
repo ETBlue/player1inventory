@@ -119,14 +119,14 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'household name',
   },
   'components/template/TemplatePackSummary/TemplatePackSummary.tsx': {
-    name: 2,
-    reason: 'the pack location name',
+    name: 3,
+    reason: 'the pack location name (twice since PR W4: a new sub-location)',
   },
   'components/template/TemplatePreview/TemplatePreview.tsx': {
-    name: 3,
+    name: 5,
     unit: 3,
     reason:
-      'the new location name; a pack line holds `displayName(row)` (shown in two groups); the unit mirror is the fallback argument of `useUnitName().unit`',
+      'the new location name (three times since PR W4: a sub-location line and the warnings line); a pack line holds `displayName(row)` (shown in two groups); the unit mirror is the fallback argument of `useUnitName().unit`',
   },
   'components/item/LocationPager/LocationPager.tsx': {
     name: 4,
@@ -255,9 +255,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'location names (the pager shows the path)',
   },
   'routes/settings/household/template.tsx': {
-    name: 10,
+    name: 11,
     reason:
-      'location names: the pack location (also on the done screen) and the made location',
+      'location names: the pack location (also on the done screen), the made location, and the parent of a new sub-location (PR W4)',
   },
   'routes/settings/household/locations/$id.tsx': {
     name: 1,

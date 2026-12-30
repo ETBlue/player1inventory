@@ -5,7 +5,7 @@ import { fn } from 'storybook/test'
 import { describe, expect, it } from 'vitest'
 import * as stories from './TemplatePackSummary.stories'
 
-const { GoBag, HomeAtActiveLocation } = composeStories(stories)
+const { GoBag, HomeAtActiveLocation, GoBagInside } = composeStories(stories)
 
 describe('TemplatePackSummary stories', () => {
   it('user sees the go bag, its people and its new location, and can change or stop it', async () => {
@@ -36,5 +36,12 @@ describe('TemplatePackSummary stories', () => {
     expect(row).toHaveTextContent('18 of 20 items')
     await userEvent.click(row)
     expect(onEditItems).toHaveBeenCalledTimes(1)
+  })
+
+  it('user sees a new sub-location named with its parent', () => {
+    render(<GoBagInside />)
+    expect(
+      screen.getByText('Stocked at a new sub-location, Go bag, inside Car'),
+    ).toBeInTheDocument()
   })
 })

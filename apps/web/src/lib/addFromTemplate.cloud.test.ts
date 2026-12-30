@@ -220,6 +220,65 @@ describe('runTemplatePlanCloud', () => {
     expect(water.refillThreshold).toBe(3600)
   })
 
+  it('user can add a go bag in cloud as a sub-location: the parent is sent, then the three switches', async () => {
+    // Given the go bag pack goes into a new sub-location of "loc-car"
+    const plan = planTemplateAdd(template, household, {
+      itemKeys: [],
+      packItemKeys: ['flashlight'],
+      vendorKeys: [],
+      newLocationName: 'Go bag',
+      newLocationParentId: 'loc-car',
+      newLocationParentName: 'Car',
+      pack: { pack: 'go-bag', people: 1, days: 7, care: [], bottleLitres: 2 },
+      language: 'en',
+    })
+    expect(plan.newLocation).toEqual({
+      name: 'Go bag',
+      parentId: 'loc-car',
+      parentName: 'Car',
+    })
+    const { client, mutate } = fakeClient()
+    mutate.mockResolvedValueOnce({
+      data: { createLocation: { id: 'loc-bag' } },
+    } as never)
+
+    // When the plan runs
+    await runTemplatePlanCloud(client, plan)
+
+    // Then the location is created inside the parent
+    const calls = callsOf(mutate)
+    expect(must(calls[0]).name).toBe('CreateLocation')
+    expect(must(calls[0]).variables).toEqual({
+      name: 'Go bag',
+      parentId: 'loc-car',
+    })
+    // And its three switches go on next, with 180 days (decision N9)
+    expect(must(calls[1]).name).toBe('UpdateLocation')
+    expect(must(calls[1]).variables).toEqual({
+      id: 'loc-bag',
+      input: {
+        warnExpiring: true,
+        warnNotChecked: true,
+        notCheckedDays: 180,
+        warnLowStock: true,
+      },
+    })
+  })
+
+  it('sends no switches for a location the pack only reuses', async () => {
+    const plan = planTemplateAdd(template, household, {
+      itemKeys: [],
+      packItemKeys: ['flashlight'],
+      vendorKeys: [],
+      packAt: 'loc-existing',
+      pack: { pack: 'go-bag', people: 1, days: 7, care: [], bottleLitres: 2 },
+      language: 'en',
+    })
+    const { client, mutate } = fakeClient()
+    await runTemplatePlanCloud(client, plan)
+    expect(callsOf(mutate).map((c) => c.name)).not.toContain('UpdateLocation')
+  })
+
   it('keeps the new location when a later import fails, and says so through the callback', async () => {
     const plan = planTemplateAdd(template, household, {
       itemKeys: [],
