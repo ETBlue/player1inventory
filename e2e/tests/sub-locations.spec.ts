@@ -22,7 +22,7 @@ import { LocationsPage } from '../pages/settings/LocationsPage'
 // | 9 | the Pantry total view (PR W2) | House shows the total of House and Go bag, never Car; "House only" shows House's own; quick edit writes the picked place only |
 // | 10 | Shopping on the total view (PR W2b) | House's cart lists a Go bag item; the checkout puts Water in House, never in Go bag |
 // | 11 | Cooking on the total view (PR W2b) | the person leaves House out, so the cook takes from Go bag; never Car |
-// | 12 | warnings (PR W3) | "Not checked" on Go bag gives Go bag's page a warning button whose panel lists Water; House gets the warning icon with its name (the bag's count, default choice) and its notes panel lists Water "in Go bag"; Mark as checked on House's total view clears it and stores the check |
+// | 12 | warnings (PR W3) | "Not checked" on Go bag gives Go bag's page a warning button whose panel lists Water; House gets the warning icon with its name (the bag's count, default choice), its notes button and compact switcher get the warning dot, and its notes panel lists Water "in Go bag"; Mark as checked on House's total view clears it and stores the check |
 //
 // ── THE FIXTURE ──────────────────────────────────────────────────────────────
 //
@@ -658,6 +658,18 @@ test('user can turn on a warning for a sub-location, see the ! on its parent, an
   await page.goto('/')
   const pantry = new PantryPage(page)
   await expect(page.getByRole('main').getByText('Water')).toBeVisible()
+  // The notes button and the compact switcher show the warning dot and say
+  // "needs attention" in their names (owner review of #763 round 3)
+  const notesButton = new NotesPanel(page).button()
+  await expect(notesButton).toHaveAccessibleName(/, needs attention$/)
+  await expect(notesButton.getByTestId('warning-dot')).toBeVisible()
+  const compactSwitcher = page
+    .getByRole('main')
+    .getByRole('button', { name: /^Switch location/ })
+  await expect(compactSwitcher).toHaveAccessibleName(
+    'Switch location (current: House), needs attention',
+  )
+  await expect(compactSwitcher.getByTestId('warning-dot')).toBeVisible()
   // The notes panel lists Water under House's warnings, naming the bag
   const notes = await new NotesPanel(page).open()
   const warnings = notes.getByRole('region', {
@@ -698,6 +710,8 @@ test('user can turn on a warning for a sub-location, see the ! on its parent, an
     page.getByText('Marked 1 item as checked at House.'),
   ).toBeVisible()
   await expect(locations.warningMark(locations.switcher())).toHaveCount(0)
+  await expect(compactSwitcher.getByTestId('warning-dot')).toHaveCount(0)
+  await expect(notesButton.getByTestId('warning-dot')).toHaveCount(0)
   const rows = await readRows(page, 'itemStocks')
   expect(rows.find((r) => r.id === 'water@bag')?.lastCheckedAt).toBeInstanceOf(
     Date,
