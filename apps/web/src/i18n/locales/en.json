@@ -63,7 +63,7 @@
     "otherLanguages": "Other languages",
     "nameLanguages": {
       "en": "English",
-      "tw": "Traditional Chinese"
+      "tw": "Taiwanese Mandarin"
     },
     "nameInLanguage": "{{label}} ({{language}})",
     "templateFill": {

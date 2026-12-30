@@ -220,7 +220,7 @@ describe('LocalizedNameField proposals', () => {
     // The EN name is filled: its input is a plain text box
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Milk')
     const fold = screen.getByRole('combobox', {
-      name: 'Name (Traditional Chinese)',
+      name: 'Name (Taiwanese Mandarin)',
     })
     await user.click(fold)
     await user.click(screen.getByRole('option', { name: /鮮奶/ }))

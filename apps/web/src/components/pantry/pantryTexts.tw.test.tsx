@@ -48,7 +48,7 @@ describe('pantry views in a TW app', () => {
     await i18n.changeLanguage('en')
   })
 
-  it('user sees the no vendor page title and Go back in Chinese', async () => {
+  it('user sees the no vendor page title and Go back in TW Mandarin', async () => {
     await createMilk()
     await renderWithRouter(<VendorDetailView vendorId="unsorted" />)
     expect(
@@ -59,7 +59,7 @@ describe('pantry views in a TW app', () => {
     ).toBeGreaterThan(0)
   })
 
-  it('user sees the no recipe page title in Chinese', async () => {
+  it('user sees the no recipe page title in TW Mandarin', async () => {
     await createMilk()
     await renderWithRouter(<RecipeDetailView recipeId="unsorted" />)
     expect(
@@ -67,7 +67,7 @@ describe('pantry views in a TW app', () => {
     ).toBeInTheDocument()
   })
 
-  it('user sees the unsorted shelf page title in Chinese', async () => {
+  it('user sees the unsorted shelf page title in TW Mandarin', async () => {
     await createMilk()
     await renderWithRouter(<ShelfDetailView shelfId="unsorted" />)
     expect(
@@ -75,7 +75,7 @@ describe('pantry views in a TW app', () => {
     ).toBeInTheDocument()
   })
 
-  it('user sees the no vendor group card in Chinese', async () => {
+  it('user sees the no vendor group card in TW Mandarin', async () => {
     await createMilk()
     await renderWithRouter(<VendorGroupView />)
     expect(await screen.findByText('未指定供應商')).toBeInTheDocument()

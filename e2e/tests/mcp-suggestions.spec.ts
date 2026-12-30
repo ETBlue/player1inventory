@@ -301,7 +301,7 @@ test('user can pick an AI suggestion from the dropdown on an item Info tab, and 
   await page.goto(`/items/${s.milk}`)
   await page.getByText('Other languages').first().click()
   const tw = page.getByRole('combobox', {
-    name: 'Name (Traditional Chinese)',
+    name: 'Name (Taiwanese Mandarin)',
   })
   await expect(tw).toHaveValue('')
   await expect.poll(() => connects(page), { timeout: 15_000 }).toBe(1)
@@ -406,7 +406,7 @@ for (const dark of [false, true]) {
     await expectTheme(page, dark)
     await page.getByText('Other languages').first().click()
     await page
-      .getByRole('combobox', { name: 'Name (Traditional Chinese)' })
+      .getByRole('combobox', { name: 'Name (Taiwanese Mandarin)' })
       .click()
     await expect(page.getByRole('option', { name: /鮮奶/ })).toBeVisible()
     await injectAxe(page)

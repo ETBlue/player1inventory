@@ -484,12 +484,12 @@ test('user can type a name in the other language', async ({
   await expect(page.locator('#name')).toHaveValue('Tofu')
 
   // When the user opens "Other languages" under the name, types 豆腐 in the
-  // Traditional Chinese field, and saves
+  // Taiwanese Mandarin field, and saves
   await openFold(page, 'name')
   // A combobox since catalog templates plan PR M2c: the empty TW name has a
   // template proposal (豆腐) in a dropdown. Typing works as before
   await page
-    .getByRole('combobox', { name: 'Name (Traditional Chinese)', exact: true })
+    .getByRole('combobox', { name: 'Name (Taiwanese Mandarin)', exact: true })
     .fill('豆腐')
   await new ItemPage(page).saveExisting()
 

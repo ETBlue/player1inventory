@@ -144,11 +144,11 @@ describe('name proposals on the Info tabs (cloud)', APP_TEST_TIMEOUT, () => {
     // The empty TW name has the template proposal, once the rejected
     // proposals have loaded (plan PR M2b: none show before that)
     const tw = await screen.findByRole('combobox', {
-      name: 'Name (Traditional Chinese)',
+      name: 'Name (Taiwanese Mandarin)',
     })
     await user.click(tw)
     const list = await screen.findByRole('listbox', {
-      name: 'Proposals for the Traditional Chinese name',
+      name: 'Proposals for the Taiwanese Mandarin name',
     })
     expect(within(list).getByRole('option')).toHaveTextContent(
       '好市多 Template',
@@ -160,12 +160,12 @@ describe('name proposals on the Info tabs (cloud)', APP_TEST_TIMEOUT, () => {
     renderPage('/items/item-names-milk')
     const tw = await screen.findByRole(
       'combobox',
-      { name: 'Name (Traditional Chinese)' },
+      { name: 'Name (Taiwanese Mandarin)' },
       APP_LOAD_WAIT,
     )
     await user.click(tw)
     const list = await screen.findByRole('listbox', {
-      name: 'Proposals for the Traditional Chinese name',
+      name: 'Proposals for the Taiwanese Mandarin name',
     })
     await waitFor(() =>
       expect(
@@ -194,12 +194,12 @@ describe('name proposals on the Info tabs (cloud)', APP_TEST_TIMEOUT, () => {
     })
     const tw = await screen.findByRole(
       'combobox',
-      { name: 'Name (Traditional Chinese)' },
+      { name: 'Name (Taiwanese Mandarin)' },
       APP_LOAD_WAIT,
     )
     await user.click(tw)
     const list = await screen.findByRole('listbox', {
-      name: 'Proposals for the Traditional Chinese name',
+      name: 'Proposals for the Taiwanese Mandarin name',
     })
 
     // Then only the AI suggestion is offered (plan PR M2b; a gap of #639)
@@ -229,12 +229,12 @@ describe('name proposals on the Info tabs (cloud)', APP_TEST_TIMEOUT, () => {
     })
     const tw = await screen.findByRole(
       'combobox',
-      { name: 'Name (Traditional Chinese)' },
+      { name: 'Name (Taiwanese Mandarin)' },
       APP_LOAD_WAIT,
     )
     await user.click(tw)
     const list = await screen.findByRole('listbox', {
-      name: 'Proposals for the Traditional Chinese name',
+      name: 'Proposals for the Taiwanese Mandarin name',
     })
     await waitFor(() =>
       expect(

@@ -204,7 +204,7 @@ test('user gets units and amounts from a template item', async ({
   request,
   baseURL,
 }) => {
-  // Given the user is on the onboarding page and picks Traditional Chinese
+  // Given the user is on the onboarding page and picks Taiwanese Mandarin
   // The language buttons (src/components/onboarding/OnboardingWelcome/OnboardingWelcome.tsx)
   // use t('settings.language.languages.tw') = "Taiwanese Mandarin" in English.
   const onboarding = new OnboardingPage(page)
@@ -244,7 +244,7 @@ test('user gets units and amounts from a template item', async ({
     )?.id ?? ''
   await page.goto(`/items/${itemId}`)
 
-  // Then the units and the amount come from the template, in Chinese
+  // Then the units and the amount come from the template, in TW Mandarin
   // (src/components/item/ItemForm/ItemForm.tsx: #packageUnit, #measurementUnit,
   // #amountPerPackage)
   await expect(page.locator('#packageUnit')).toHaveValue('瓶')

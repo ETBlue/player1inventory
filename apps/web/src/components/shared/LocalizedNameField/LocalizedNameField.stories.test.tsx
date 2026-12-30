@@ -101,7 +101,7 @@ describe('LocalizedNameField proposal stories (plan PR M2c)', () => {
     const user = userEvent.setup()
     render(<FoldInputWithProposal />)
     await user.click(
-      screen.getByRole('combobox', { name: 'Name (Traditional Chinese)' }),
+      screen.getByRole('combobox', { name: 'Name (Taiwanese Mandarin)' }),
     )
     expect(screen.getByRole('option')).toHaveTextContent(
       '牛奶 AI: Bea · Template',

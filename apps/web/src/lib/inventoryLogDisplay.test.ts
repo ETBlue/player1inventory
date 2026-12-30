@@ -237,11 +237,11 @@ describe('the label of a log row, in English', () => {
   })
 })
 
-describe('the label of a log row, in Traditional Chinese', () => {
+describe('the label of a log row, in Taiwanese Mandarin', () => {
   const label = (log: Parameters<typeof logLabelOf>[0]) =>
     logLabelOf(log, tw, NAMES, NO_VENDOR, 'tw')
 
-  it('user reads every kind in Chinese', () => {
+  it('user reads every kind in TW Mandarin', () => {
     expect(
       label({
         logKey: 'purchase',
@@ -271,7 +271,7 @@ describe('the label of a log row, in Traditional Chinese', () => {
     expect(label({ logKey: 'stockCount' })).toBe('盤點')
   })
 
-  it('an English old row is read in Chinese too, because the row stores data', () => {
+  it('an English old row is read in TW Mandarin too, because the row stores data', () => {
     expect(
       label({
         logKey: 'shopping.log.purchasedAt',
@@ -372,7 +372,7 @@ describe('the date, weekday and time of a log row', () => {
     expect(formatLogTime(when, 'en', en)).toBe('Wed, Nov 25, 2026 · 14:30')
   })
 
-  it('Traditional Chinese: 2026/11/25（週三）14:30', () => {
+  it('Taiwanese Mandarin: 2026/11/25（週三）14:30', () => {
     expect(formatLogTime(when, 'tw', tw)).toBe('2026/11/25（週三）14:30')
   })
 })

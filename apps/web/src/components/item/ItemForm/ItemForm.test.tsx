@@ -182,7 +182,7 @@ describe('ItemForm — the section headings say their scope', () => {
   })
 
   it('user reads the TW scope words in the headings', async () => {
-    // Given the app in Traditional Chinese
+    // Given the app in Taiwanese Mandarin
     await i18n.changeLanguage('tw')
     render(<ItemForm onSubmit={vi.fn()} sections={['info']} />)
 

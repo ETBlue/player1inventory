@@ -51,7 +51,7 @@ describe('TagTypeInfoForm stories smoke tests', () => {
   it('CreateAfterTemplatePick shows the TW name in the open fold', async () => {
     const { container } = render(<CreateAfterTemplatePick />)
     await CreateAfterTemplatePick.play?.({ canvasElement: container } as never)
-    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+    expect(screen.getByLabelText('Name (Taiwanese Mandarin)')).toHaveValue(
       '保存方式',
     )
     expect(container.querySelector('details')).toHaveAttribute('open')

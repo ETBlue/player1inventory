@@ -3,7 +3,8 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import * as stories from './LocationNameField.stories'
 
-const { StoredName, EmptyName, ChineseName, ReadOnly } = composeStories(stories)
+const { StoredName, EmptyName, TaiwaneseName, ReadOnly } =
+  composeStories(stories)
 
 describe('LocationNameField stories smoke tests', () => {
   it('StoredName shows the name as stored, with no capitalize', () => {
@@ -20,8 +21,8 @@ describe('LocationNameField stories smoke tests', () => {
     expect(field).toHaveAccessibleDescription('This field is required.')
   })
 
-  it('ChineseName shows the name', () => {
-    render(<ChineseName />)
+  it('TaiwaneseName shows the name', () => {
+    render(<TaiwaneseName />)
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
       '老家倉庫',
     )

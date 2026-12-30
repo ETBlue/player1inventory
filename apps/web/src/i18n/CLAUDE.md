@@ -1,6 +1,6 @@
 # Internationalization (i18n)
 
-Supported languages: **EN** (English) and **TW** (Traditional Chinese / 繁體中文). JP is deferred.
+Supported languages: **EN** (English) and **TW** (Taiwanese Mandarin, in Traditional characters / 繁體中文). JP is deferred.
 
 **Library:** `react-i18next` + `i18next` + `i18next-browser-languagedetector`
 
@@ -11,7 +11,7 @@ src/
     index.ts              # i18next initialization (import as first import in main.tsx)
     locales/
       en.json             # English strings
-      tw.json             # Traditional Chinese strings
+      tw.json             # Taiwanese Mandarin strings
       locales.test.ts     # Key parity test (CI guard — en.json ≡ tw.json keys)
   lib/
     language.ts           # LanguagePreference type, Language type, LANGUAGE_STORAGE_KEY,
@@ -157,7 +157,7 @@ Rules from the sweep:
   此據點 / 這個據點 (the follow-up PR after #574 named the location in all of them).
 - **Old log rows keep the old text.** A purchase row of the no-vendor cart saved before the change stores 未指定廠商 as its vendor name. `noVendorNamesOf` (`lib/inventoryLogDisplay.ts`) lists it next to today's two texts, so such a row still shows "Bought", not "Bought at 未指定廠商". Do not remove it while old logs exist.
 - **Every new TW text is a draft** until the owner reviews it.
-- **TW tests.** Each converted area has a test that renders in TW and checks a Chinese text, so a return to English fails: `components/shared/sharedTexts.tw.test.tsx`, `components/item/ItemCard/ItemCard.tw.test.tsx`, `components/pantry/pantryTexts.tw.test.tsx`, `routes/cooking.tw.test.tsx`, `components/onboarding/templateRows.tw.test.tsx`, `routes/settings/household/settingsTexts.tw.test.tsx`, and the AddShelfDialog TW case in `components/catalogNames.create.test.tsx`.
+- **TW tests.** Each converted area has a test that renders in TW and checks a TW Mandarin text, so a return to English fails: `components/shared/sharedTexts.tw.test.tsx`, `components/item/ItemCard/ItemCard.tw.test.tsx`, `components/pantry/pantryTexts.tw.test.tsx`, `routes/cooking.tw.test.tsx`, `components/onboarding/templateRows.tw.test.tsx`, `routes/settings/household/settingsTexts.tw.test.tsx`, and the AddShelfDialog TW case in `components/catalogNames.create.test.tsx`.
 
 **`hardcodedText.guard.test.ts`** parses every `.tsx` source file under `src/` (not tests, stories, `test/` or `generated/`) with the TypeScript compiler. It fails on JSX text with a word in it and on a plain string in a text prop (`aria-label`, `title`, `placeholder`, `alt`, `label`, `description`, `dialogTitle`, `dialogDescription`, `buttonAriaLabel`, `confirmLabel`, `trigger`, `text`, `name`, …). A text that may stay goes in `ALLOWED` with a reason; an entry that is no longer in the source fails too. It takes about 1 second. **It cannot see** a string in a JSX expression (`{'Add'}`, `{x ? 'A' : 'B'}`, a template string), a string kept in a variable or object first, a string passed to a function (`toast('…')`), a `.ts` file, or a prop not in its list. The sweep found those with wider one-off scans; a review still has to look for them.
 
@@ -181,7 +181,7 @@ Rules from the sweep:
 Four things to keep in mind when editing these:
 
 - **The empty-group state and the no-match state are different states, and their titles must stay different strings.** `noItems` is `"No items"` and `noMatch.title` is `"No matching items"`. Several tests assert one is absent while the other is present, using exact string matching, so making them equal would make those assertions meaningless.
-- **A `noMatch.*` sentence and its empty-group partner are a matched pair. They must differ only by the qualifier, and the qualifier goes on the subject.** Revised 2026-10-13. The relationship clause stays the same in both, so `vendor.noneAssigned` is `"No items are assigned to this vendor"` and `noMatch.vendor` is `"No item matching your search is assigned to this vendor"`. Traditional Chinese follows the same shape: 沒有 + qualifier + 品項 + relationship clause, with 任何 for the empty case and 符合搜尋條件的 / 符合篩選條件的 for the no-match case. The real-shelf key uses "is on this shelf" to match TW's 放上 verb and `shelf.searchToAdd` (`"Search to add items to this shelf"`). **The four `*Unsorted` keys pair with their view's `allAssigned` value instead**, because the `unsorted` page lists the items in no group at all. So they say "is without a {group}" and, in TW, insert the qualifier into that value's own shape with 且, keeping that view's own verb:
+- **A `noMatch.*` sentence and its empty-group partner are a matched pair. They must differ only by the qualifier, and the qualifier goes on the subject.** Revised 2026-10-13. The relationship clause stays the same in both, so `vendor.noneAssigned` is `"No items are assigned to this vendor"` and `noMatch.vendor` is `"No item matching your search is assigned to this vendor"`. TW Mandarin follows the same shape: 沒有 + qualifier + 品項 + relationship clause, with 任何 for the empty case and 符合搜尋條件的 / 符合篩選條件的 for the no-match case. The real-shelf key uses "is on this shelf" to match TW's 放上 verb and `shelf.searchToAdd` (`"Search to add items to this shelf"`). **The four `*Unsorted` keys pair with their view's `allAssigned` value instead**, because the `unsorted` page lists the items in no group at all. So they say "is without a {group}" and, in TW, insert the qualifier into that value's own shape with 且, keeping that view's own verb:
 
   | `*Unsorted` key | Partner | English | TW |
   |---|---|---|---|
@@ -219,7 +219,7 @@ Three things to keep in mind when editing these:
 
 - **They are `pantry.empty.*`'s sibling, not part of `pantry.detail.*`.** `pantry.empty.*` is the state for a pantry with no items at all; this is the state for a pantry that HAS items which the current filters exclude. The two render from one ternary chain in `PantryListView.tsx`, `items.length === 0` first. The naming copies `shopping.empty.*` / `shopping.emptyFiltered.*`, which is the same pair on the cart page. `pantry.detail.*` belongs to the three group detail views and is a different block.
 - **The English dropped its two full stops when it moved into these keys.** It was `"No items match the current filters."` and `"Try adjusting or clearing your filters."` in the source. The same sentence already existed in two other keys without a stop — `shopping.emptyFiltered.title` and `settings.tags.items.emptyFiltered` — and so do all 16 `pantry.detail.*` values and `pantry.empty.title`, so keeping it would have made one key differ from its twins by one character.
-- **Both TW values are drafts.** No test asserts a TW string, and the owner rewrote this branch's Chinese four times, so treat them as unreviewed. `title` reuses `settings.tags.items.emptyFiltered`'s existing value word for word. `description` is new copy — there was no Chinese for it anywhere, because `shopping.emptyFiltered.description` is an empty string.
+- **Both TW values are drafts.** No test asserts a TW string, and the owner rewrote this branch's TW Mandarin text four times, so treat them as unreviewed. `title` reuses `settings.tags.items.emptyFiltered`'s existing value word for word. `description` is new copy — there was no TW Mandarin text for it anywhere, because `shopping.emptyFiltered.description` is an empty string.
 
 **`common.searchNoMatch.*` keys** (since 2026-12-10, `SearchNoMatch`; design guide
 *Patterns › Search*, *When nothing matches*). 3 keys in `en.json` and `tw.json`. They

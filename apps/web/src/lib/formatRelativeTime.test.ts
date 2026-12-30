@@ -38,21 +38,21 @@ describe('formatRelativeTime', () => {
     expect(result).toMatch(/2 weeks? ago/)
   })
 
-  it('formats yesterday in Traditional Chinese', () => {
+  it('formats yesterday in Taiwanese Mandarin', () => {
     // Given a date 1 day ago
-    // When formatted in Traditional Chinese
+    // When formatted in Taiwanese Mandarin
     const result = formatRelativeTime(daysAgo(1), 'tw')
 
-    // Then it returns the Chinese equivalent of "yesterday"
+    // Then it returns the TW Mandarin equivalent of "yesterday"
     expect(result).toMatch(/昨天/)
   })
 
-  it('formats 3 days ago in Traditional Chinese', () => {
+  it('formats 3 days ago in Taiwanese Mandarin', () => {
     // Given a date 3 days ago
-    // When formatted in Traditional Chinese
+    // When formatted in Taiwanese Mandarin
     const result = formatRelativeTime(daysAgo(3), 'tw')
 
-    // Then it returns the Chinese equivalent
+    // Then it returns the TW Mandarin equivalent
     expect(result).toMatch(/3 天前/)
   })
 
@@ -91,12 +91,12 @@ describe('formatRelativeTimeWithHours', () => {
     expect(result).toMatch(/2 hours? ago/)
   })
 
-  it('formats hours in Traditional Chinese', () => {
+  it('formats hours in Taiwanese Mandarin', () => {
     // Given a date 2 hours ago
-    // When formatted in Traditional Chinese
+    // When formatted in Taiwanese Mandarin
     const result = formatRelativeTimeWithHours(minutesAgo(120), 'tw')
 
-    // Then the text is Chinese. 'tw' alone is the Twi subtag and would
+    // Then the text is TW Mandarin. 'tw' alone is the Twi subtag and would
     // silently give English, so the LANGUAGE_LOCALE mapping is what is
     // being checked here.
     expect(result).toMatch(/2 小時前/)

@@ -189,7 +189,7 @@ describe('VendorInfoForm template fill (F.6)', () => {
     // The TW name stays in the fold, so clear it there too
     await user.clear(box)
     await user.type(box, 'Big store')
-    await user.clear(screen.getByLabelText('Name (Traditional Chinese)'))
+    await user.clear(screen.getByLabelText('Name (Taiwanese Mandarin)'))
 
     expect(screen.queryByText(/^Was:/)).toBeNull()
   })
@@ -235,7 +235,7 @@ describe('VendorInfoForm template fill (F.6)', () => {
     await pick(user, 'cos', 'Costco · 好市多')
 
     expect(fold).toHaveAttribute('open')
-    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+    expect(screen.getByLabelText('Name (Taiwanese Mandarin)')).toHaveValue(
       '好市多',
     )
   })

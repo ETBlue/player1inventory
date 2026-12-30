@@ -131,7 +131,7 @@ describe('TagTypeInfoForm template fill (F.6)', () => {
 
     expect(box).toHaveValue('Preservation')
     expect(container.querySelector('details')).toHaveAttribute('open')
-    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+    expect(screen.getByLabelText('Name (Taiwanese Mandarin)')).toHaveValue(
       '保存方式',
     )
     expect(screen.queryByText(/^Was:/)).toBeNull()

@@ -534,7 +534,7 @@ describe('catalog names from GraphQL', () => {
   })
 
   it('keeps the pairs, not the old name, when both are there', () => {
-    // The old name is Chinese and the pairs have only `en`, so a merge of the
+    // The old name is TW Mandarin and the pairs have only `en`, so a merge of the
     // two would add a `tw` key and fail here.
     expect(
       deserializeTag({

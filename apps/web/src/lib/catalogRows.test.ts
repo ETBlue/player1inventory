@@ -23,7 +23,7 @@ describe('withNames', () => {
 
   it('keeps a stored map, also when the old name says something else', () => {
     // A row written after PR 3 holds both. The map wins: `name` is a mirror.
-    // The old name is Chinese and the map has only `en`, so a merge of the
+    // The old name is TW Mandarin and the map has only `en`, so a merge of the
     // two would add a `tw` key and fail here.
     const tag: Tag = {
       id: 't1',

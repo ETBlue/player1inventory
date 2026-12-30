@@ -298,7 +298,7 @@ describe('useUnitSuggestions', () => {
     // When the user opens the fold and types a TW unit
     await user.click(screen.getByText(/^other languages/i))
     await user.type(
-      screen.getByRole('textbox', { name: /unit \(traditional chinese\)/i }),
+      screen.getByRole('textbox', { name: /unit \(taiwanese mandarin\)/i }),
       '瓶',
     )
 

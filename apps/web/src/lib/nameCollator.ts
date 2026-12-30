@@ -10,7 +10,7 @@
 //
 // Both use `sensitivity: 'base'` ("milk" and "Milk" compare equal) and
 // `numeric: true` ("2 eggs" before "10 eggs"). In a tw app, Latin names
-// (an English fallback) come after the Chinese names.
+// (an English fallback) come after the TW Mandarin names.
 import type { Language } from '@/lib/language'
 
 const COLLATOR_LOCALE: Record<Language, string> = {
