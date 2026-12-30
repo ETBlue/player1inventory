@@ -1,6 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { fn } from 'storybook/test'
+import { newLocationParents } from '@/lib/locationMove'
 import { TemplatePackSettings } from './TemplatePackSettings'
+
+// A household with two trees: Car (an organizer there) and Office (the
+// person is not an organizer of Office in cloud)
+const ROWS = [
+  { id: 'home', name: 'My Home', order: 0, parentId: null },
+  { id: 'car', name: 'Car', order: 1, parentId: null },
+  { id: 'trunk', name: 'Trunk box', order: 2, parentId: 'car' },
+  { id: 'office', name: 'Office', order: 3, parentId: null },
+]
+const parentsOf = (isOrganizerAt?: (top: string) => boolean) =>
+  newLocationParents(ROWS, 4, isOrganizerAt).filter(
+    (target) => target.id !== null,
+  )
 
 const meta = {
   title: 'Template/TemplatePackSettings',
@@ -17,6 +31,7 @@ export const GoBag: Story = {
     initial: {
       pack: 'go-bag',
       where: 'new',
+      parentId: null,
       locationName: 'Go bag',
       people: 1,
       days: 7,
@@ -32,6 +47,7 @@ export const HomeStockpile: Story = {
     initial: {
       pack: 'home-stockpile',
       where: 'new',
+      parentId: null,
       locationName: 'Emergency stockpile',
       people: 4,
       days: 7,
@@ -48,6 +64,7 @@ export const ExistingName: Story = {
     initial: {
       pack: 'go-bag',
       where: 'new',
+      parentId: null,
       locationName: 'Go bag',
       people: 1,
       days: 7,
@@ -56,5 +73,43 @@ export const ExistingName: Story = {
     },
     existingLocationName: (name: string) =>
       name.trim().toLowerCase() === 'go bag' ? 'Go bag' : undefined,
+  },
+}
+
+/** A go bag with "A new sub-location" (sub-locations plan W4.1): cloud,
+ *  where the person is not an organizer of Office */
+export const GoBagInside: Story = {
+  args: {
+    initial: {
+      pack: 'go-bag',
+      where: 'inside',
+      parentId: 'car',
+      locationName: 'Go bag',
+      people: 1,
+      days: 7,
+      bottleLitres: 2,
+      care: [],
+    },
+    parentTargets: parentsOf((top) => top !== 'office'),
+    maxDepth: 4,
+  },
+}
+
+/** The home stockpile with all three choices */
+export const HomeStockpileThreeChoices: Story = {
+  args: {
+    initial: {
+      pack: 'home-stockpile',
+      where: 'new',
+      parentId: 'home',
+      locationName: 'Emergency stockpile',
+      people: 4,
+      days: 7,
+      bottleLitres: 2,
+      care: [],
+    },
+    activeLocationName: 'My Home',
+    parentTargets: parentsOf(),
+    maxDepth: 4,
   },
 }

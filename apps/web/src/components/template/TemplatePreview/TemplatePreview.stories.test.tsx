@@ -14,6 +14,7 @@ const {
   GoBagPack,
   HomeStockpilePack,
   PicksAndGoBag,
+  GoBagInside,
 } = composeStories(stories)
 
 describe('TemplatePreview stories smoke tests', () => {
@@ -81,6 +82,12 @@ describe('TemplatePreview stories smoke tests', () => {
     render(<GoBagPack />)
     expect(screen.getByTestId('preview-new-location')).toHaveTextContent(
       'A new location, Go bag, will be created.',
+    )
+    // The new location turns its warnings on (decision N9)
+    expect(
+      screen.getByTestId('preview-new-location-warnings'),
+    ).toHaveTextContent(
+      'Go bag will show its three warnings: expiring soon, not checked for 180 days, and low stock.',
     )
     // 3 new items and the household's flashlight, all at the go bag
     expect(
@@ -154,5 +161,18 @@ describe('TemplatePreview stories smoke tests', () => {
         '1 item the household has will be stocked at Go bag too.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('user sees the new sub-location named with its parent', () => {
+    render(<GoBagInside />)
+    expect(screen.getByTestId('preview-new-location')).toHaveTextContent(
+      'A new sub-location, Go bag, will be created inside Car.',
+    )
+  })
+
+  it('user sees no warnings line when the pack uses a location the household has', () => {
+    render(<HomeStockpilePack />)
+    expect(screen.getByText(/Targets at My Home/)).toBeInTheDocument()
+    expect(screen.queryByTestId('preview-new-location-warnings')).toBeNull()
   })
 })

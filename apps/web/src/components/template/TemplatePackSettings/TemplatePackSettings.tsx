@@ -1,18 +1,29 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ParentLocationField } from '@/components/location/ParentLocationField'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { CareGroup, EmergencyPack } from '@/data/template/types'
 import { CARE_GROUPS } from '@/lib/emergencyPack'
+import type { MoveTarget } from '@/lib/locationMove'
+import { cn } from '@/lib/utils'
+
+/** Where the pack puts its items (Q30; sub-locations design 6) */
+export type PackWhere = 'new' | 'inside' | 'active'
 
 /** What the pack settings give back on Next */
 export interface PackForm {
   pack: EmergencyPack
-  /** A new location, or the active location (home stockpile only, Q30) */
-  where: 'new' | 'active'
+  /**
+   * A new location, a new sub-location inside `parentId` (sub-locations
+   * plan W4.1), or the active location (home stockpile only, Q30)
+   */
+  where: PackWhere
+  /** The parent of a new sub-location (`where: 'inside'`) */
+  parentId: string | null
   locationName: string
   people: number
   days: number
@@ -28,26 +39,45 @@ interface TemplatePackSettingsProps {
    * home stockpile offers it; without it the pack always makes a location.
    */
   activeLocationName?: string | undefined
-  /** The name of a visible location the typed name matches, if any */
-  existingLocationName?: ((name: string) => string | undefined) | undefined
+  /**
+   * The parents a new sub-location may go inside, from `newLocationParents`
+   * (`lib/locationMove.ts`), without "None (top location)". Given only when
+   * the person may create a sub-location somewhere (cloud: an organizer of
+   * a top location; local: always); without it there is no such choice.
+   */
+  parentTargets?: readonly MoveTarget[] | undefined
+  /** The household's "Levels inside a location" (the `tooDeep` reason) */
+  maxDepth?: number | undefined
+  /**
+   * The name of a visible location the typed name matches, if any; with a
+   * parent, only a location inside that parent
+   */
+  existingLocationName?:
+    | ((name: string, parentId?: string) => string | undefined)
+    | undefined
   onBack: () => void
   onNext: (form: PackForm) => void
 }
 
 type Errors = Partial<
-  Record<'locationName' | 'people' | 'days' | 'bottleLitres', string>
+  Record<'locationName' | 'people' | 'days' | 'bottleLitres' | 'parent', string>
 >
 
 /**
  * Step 2 of an emergency pack (emergency supplies addendum 4.3; plan PR T4):
  * where the items go, the number of people, and for the home stockpile the
  * days and the water bottle size; then "Also for" (Q36, all off). The texts
- * name the location; they never say "here". Sub-locations are not offered:
- * the app has none yet (addendum 8.4).
+ * name the location; they never say "here". "A new sub-location" (plan
+ * W4.1) shows with `parentTargets` and adds the "Parent location" field,
+ * the same field and disabled rows as the Add location dialog. The choices
+ * are a group of buttons (design guide *Emergency Packs › Where the items
+ * go*).
  */
 export function TemplatePackSettings({
   initial,
   activeLocationName,
+  parentTargets,
+  maxDepth,
   existingLocationName,
   onBack,
   onNext,
@@ -56,9 +86,20 @@ export function TemplatePackSettings({
   const id = useId()
   const home = initial.pack === 'home-stockpile'
   const canUseActive = home && activeLocationName !== undefined
-  const [where, setWhere] = useState<'new' | 'active'>(
-    canUseActive ? initial.where : 'new',
+  const canUseInside = parentTargets !== undefined && maxDepth !== undefined
+  const allowed = (choice: PackWhere) =>
+    choice === 'new' ||
+    (choice === 'active' && canUseActive) ||
+    (choice === 'inside' && canUseInside)
+  const [where, setWhere] = useState<PackWhere>(
+    allowed(initial.where) ? initial.where : 'new',
   )
+  const [parentId, setParentId] = useState<string | null>(initial.parentId)
+  const parentOk =
+    parentId !== null &&
+    (parentTargets ?? []).some(
+      (target) => target.id === parentId && target.status === 'ok',
+    )
   const [locationName, setLocationName] = useState(initial.locationName)
   const [people, setPeople] = useState(String(initial.people))
   const [days, setDays] = useState(String(initial.days))
@@ -87,8 +128,11 @@ export function TemplatePackSettings({
     if (home && !(bottle.trim() !== '' && bottleValue > 0)) {
       found.bottleLitres = t('addFromTemplate.pack.positiveNumber')
     }
-    if (where === 'new' && locationName.trim() === '') {
+    if (where !== 'active' && locationName.trim() === '') {
       found.locationName = t('addFromTemplate.pack.nameNeeded')
+    }
+    if (where === 'inside' && !parentOk) {
+      found.parent = t('addFromTemplate.pack.parentNeeded')
     }
     setErrors(found)
     if (
@@ -101,6 +145,7 @@ export function TemplatePackSettings({
     onNext({
       pack: initial.pack,
       where,
+      parentId: where === 'inside' ? parentId : null,
       locationName: locationName.trim(),
       people: peopleValue,
       days: daysValue,
@@ -112,7 +157,34 @@ export function TemplatePackSettings({
   const existing =
     where === 'new' && locationName.trim() !== ''
       ? existingLocationName?.(locationName)
-      : undefined
+      : where === 'inside' &&
+          parentId !== null &&
+          parentOk &&
+          locationName.trim() !== ''
+        ? existingLocationName?.(locationName, parentId)
+        : undefined
+
+  // The choices, in the order of design 6: new, inside, the active location
+  const choices: { key: PackWhere; label: string; ownCasing?: boolean }[] = [
+    { key: 'new', label: t('addFromTemplate.pack.whereNew') },
+    ...(canUseInside
+      ? [
+          {
+            key: 'inside' as const,
+            label: t('addFromTemplate.pack.whereInside'),
+          },
+        ]
+      : []),
+    ...(canUseActive
+      ? [
+          {
+            key: 'active' as const,
+            label: activeLocationName ?? '',
+            ownCasing: true,
+          },
+        ]
+      : []),
+  ]
 
   const field = (
     key: keyof Errors,
@@ -175,40 +247,49 @@ export function TemplatePackSettings({
           {t(`addFromTemplate.pack.settingsIntro.${initial.pack}`)}
         </p>
 
-        {canUseActive && (
+        {choices.length > 1 && (
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium mb-2">
               {t('addFromTemplate.pack.where')}
             </legend>
-            {/* Two options: a group of buttons (design guide, Forms › A
-                choice of 2 or 3 options); the fieldset is the group */}
+            {/* Two or three options: a group of buttons (design guide, Forms
+                › A choice of 2 or 3 options); the fieldset is the group */}
             <div className="flex items-center">
-              <Button
-                type="button"
-                aria-pressed={where === 'new'}
-                variant={where === 'new' ? 'neutral' : 'neutral-outline'}
-                onClick={() => setWhere('new')}
-                className="flex-1 min-w-0 rounded-tr-none rounded-br-none"
-              >
-                <span className="truncate">
-                  {t('addFromTemplate.pack.whereNew')}
-                </span>
-              </Button>
-              {/* A location name keeps its own casing (root CLAUDE.md) */}
-              <Button
-                type="button"
-                aria-pressed={where === 'active'}
-                variant={where === 'active' ? 'neutral' : 'neutral-outline'}
-                onClick={() => setWhere('active')}
-                className="flex-1 min-w-0 -ml-px rounded-tl-none rounded-bl-none normal-case"
-              >
-                <span className="truncate">{activeLocationName}</span>
-              </Button>
+              {choices.map((choice, index) => (
+                <Button
+                  key={choice.key}
+                  type="button"
+                  aria-pressed={where === choice.key}
+                  variant={where === choice.key ? 'neutral' : 'neutral-outline'}
+                  onClick={() => setWhere(choice.key)}
+                  className={cn(
+                    'flex-1 min-w-0',
+                    index > 0 && '-ml-px rounded-tl-none rounded-bl-none',
+                    index < choices.length - 1 &&
+                      'rounded-tr-none rounded-br-none',
+                    // A location name keeps its own casing (root CLAUDE.md)
+                    choice.ownCasing && 'normal-case',
+                  )}
+                >
+                  <span className="truncate">{choice.label}</span>
+                </Button>
+              ))}
             </div>
           </fieldset>
         )}
 
-        {where === 'new' &&
+        {where === 'inside' && parentTargets && maxDepth !== undefined && (
+          <ParentLocationField
+            id={`${id}-parent`}
+            targets={parentTargets}
+            maxDepth={maxDepth}
+            value={parentId}
+            onChange={setParentId}
+            {...(errors.parent ? { note: errors.parent } : {})}
+          />
+        )}
+
+        {where !== 'active' &&
           field(
             'locationName',
             t('addFromTemplate.pack.locationName'),

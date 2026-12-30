@@ -24,7 +24,7 @@ import type {
   EmergencySourceKey,
   TemplateItem,
 } from '@/data/template/types'
-import { topOf } from '@/types'
+import { type LocationTreeRow, topOf } from '@/types'
 
 /** What the person typed in the pack settings */
 export interface PackSettings {
@@ -270,7 +270,7 @@ export const PACK_LOCATION_WARNINGS = {
  * one person, every right, so any location will do.
  */
 export function canMakePackSubLocation(
-  rows: readonly { id: string; parentId?: string | null | undefined }[],
+  rows: readonly LocationTreeRow[],
   isOrganizerAt?: (topId: string) => boolean,
 ): boolean {
   if (!isOrganizerAt) return rows.length > 0

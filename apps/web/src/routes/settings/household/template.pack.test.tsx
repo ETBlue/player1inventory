@@ -278,4 +278,82 @@ describe('Add from template page: emergency packs', () => {
       expect(await placesOf('Bottled Water (Small)')).toEqual([bag?.id])
     },
   )
+
+  it(
+    'user can add a go bag as a new sub-location of Car, and it gets the warnings',
+    APP_TEST_TIMEOUT,
+    async () => {
+      // Given a location "Car" next to My Home (local mode: always allowed)
+      const car = await createLocation('Car')
+      renderAt('/settings/household/template')
+      const user = userEvent.setup()
+
+      // When the user starts the go bag and picks "A new sub-location"
+      await user.click(
+        await screen.findByRole(
+          'button',
+          { name: /^Emergency packs/ },
+          APP_LOAD_WAIT,
+        ),
+      )
+      await user.click(await screen.findByRole('button', { name: 'Go bag' }))
+      await user.click(
+        await screen.findByRole('button', { name: 'A new sub-location' }),
+      )
+      // The parent starts at the active location, My Home; the user picks Car
+      const parent = screen.getByRole('combobox', { name: 'Parent location' })
+      expect(parent).toHaveTextContent('My Home')
+      await user.click(parent)
+      await user.click(await screen.findByRole('option', { name: /^Car/ }))
+      await user.click(screen.getByRole('button', { name: 'Next' }))
+
+      // Then the pack box names the sub-location and its parent
+      const summary = await screen.findByRole('region', { name: 'Go bag' })
+      expect(
+        within(summary).getByText(
+          'Stocked at a new sub-location, Go bag, inside Car',
+        ),
+      ).toBeInTheDocument()
+
+      // And the preview says so, and that the warnings go on
+      await user.click(screen.getByRole('button', { name: 'Back' }))
+      await user.click(screen.getByRole('button', { name: /preview/i }))
+      expect(
+        await screen.findByTestId('preview-new-location'),
+      ).toHaveTextContent(
+        'A new sub-location, Go bag, will be created inside Car.',
+      )
+      expect(
+        screen.getByTestId('preview-new-location-warnings'),
+      ).toBeInTheDocument()
+
+      // When the user presses Add
+      await user.click(screen.getByRole('button', { name: 'Add' }))
+      await screen.findByRole(
+        'heading',
+        { name: 'Added from the template' },
+        APP_LOAD_WAIT,
+      )
+
+      // Then "Go bag" is inside Car, its three switches are on with 180
+      // days, and the pack stock is at the go bag, none at Car
+      const bag = (await getLocations()).find((l) => l.name === 'Go bag')
+      expect(bag).toMatchObject({
+        parentId: car.id,
+        warnExpiring: true,
+        warnNotChecked: true,
+        notCheckedDays: 180,
+        warnLowStock: true,
+      })
+      expect(
+        await db.itemStocks
+          .where('locationId')
+          .equals(bag?.id ?? '')
+          .count(),
+      ).toBeGreaterThan(10)
+      expect(
+        await db.itemStocks.where('locationId').equals(car.id).count(),
+      ).toBe(0)
+    },
+  )
 })

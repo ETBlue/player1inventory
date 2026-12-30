@@ -8,8 +8,11 @@ interface TemplatePackSummaryProps {
   people: number
   /** Home stockpile only */
   days?: number | undefined
-  /** Where the items go, and whether the pack creates that location */
-  location: { name: string; isNew: boolean }
+  /**
+   * Where the items go, and whether the pack creates that location; with
+   * `parentName` a new sub-location inside it (sub-locations plan W4.1)
+   */
+  location: { name: string; isNew: boolean; parentName?: string | undefined }
   /** The ticked pack rows, and all of them (owner decision 2026-12-25) */
   pickedCount: number
   totalCount: number
@@ -58,9 +61,14 @@ export function TemplatePackSummary({
       </h2>
       <p className="text-sm">{facts.join(' · ')}</p>
       <p className="text-sm">
-        {location.isNew
-          ? t('addFromTemplate.pack.summaryNew', { location: location.name })
-          : t('addFromTemplate.pack.summaryAt', { location: location.name })}
+        {location.isNew && location.parentName !== undefined
+          ? t('addFromTemplate.pack.summaryInside', {
+              location: location.name,
+              parent: location.parentName,
+            })
+          : location.isNew
+            ? t('addFromTemplate.pack.summaryNew', { location: location.name })
+            : t('addFromTemplate.pack.summaryAt', { location: location.name })}
       </p>
       <Button
         type="button"

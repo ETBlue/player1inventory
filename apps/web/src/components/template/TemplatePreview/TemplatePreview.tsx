@@ -190,7 +190,20 @@ export function TemplatePreview({
         )}
         {plan.newLocation && (
           <p className="font-medium" data-testid="preview-new-location">
-            {t('addFromTemplate.pack.newLocationLine', {
+            {plan.newLocation.parentId !== undefined
+              ? t('addFromTemplate.pack.newSubLocationLine', {
+                  location: plan.newLocation.name,
+                  parent: plan.newLocation.parentName ?? '',
+                })
+              : t('addFromTemplate.pack.newLocationLine', {
+                  location: plan.newLocation.name,
+                })}
+          </p>
+        )}
+        {/* A location the pack makes turns its warnings on (decision N9) */}
+        {plan.newLocation && (
+          <p data-testid="preview-new-location-warnings">
+            {t('addFromTemplate.pack.warningsLine', {
               location: plan.newLocation.name,
             })}
           </p>
