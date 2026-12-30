@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { templateItems } from '@/data/template'
 import type { TemplateItem } from '@/data/template/types'
 import {
+  canMakePackSubLocation,
+  defaultPackParent,
+  PACK_LOCATION_WARNINGS,
   type PackSettings,
   packItems,
   packLocationTarget,
@@ -171,5 +174,85 @@ describe('packLocationTarget', () => {
 
   it('never reuses a location the person may not stock', () => {
     expect(packLocationTarget('Office bag', locations).kind).toBe('new')
+  })
+})
+
+describe('packLocationTarget inside a parent (sub-locations plan W4.1)', () => {
+  const locations = [
+    { id: 'home', name: 'My Home', canStock: true, parentId: null },
+    { id: 'bag', name: 'Go bag', canStock: true, parentId: null },
+    { id: 'home-bag', name: 'Go bag', canStock: true, parentId: 'home' },
+  ]
+
+  it('reuses only a location with the same name inside the picked parent', () => {
+    expect(packLocationTarget('go bag', locations, 'home')).toEqual({
+      kind: 'existing',
+      id: 'home-bag',
+      name: 'Go bag',
+    })
+  })
+
+  it('makes a new sub-location when the parent has no location with that name', () => {
+    expect(packLocationTarget('Go bag', locations, 'bag')).toEqual({
+      kind: 'new',
+      name: 'Go bag',
+      parentId: 'bag',
+    })
+  })
+})
+
+describe('canMakePackSubLocation (sub-locations plan W4.1)', () => {
+  const rows = [
+    { id: 'home', parentId: null },
+    { id: 'kitchen', parentId: 'home' },
+    { id: 'office', parentId: null },
+  ]
+
+  it('local mode: always, when there is a location', () => {
+    expect(canMakePackSubLocation(rows)).toBe(true)
+  })
+
+  it('cloud: true for an organizer of a top location', () => {
+    expect(canMakePackSubLocation(rows, (top) => top === 'office')).toBe(true)
+  })
+
+  it('cloud: false for a person who is an organizer nowhere', () => {
+    expect(canMakePackSubLocation(rows, () => false)).toBe(false)
+  })
+
+  it('cloud: an organizer role on a sub-location row alone does not count', () => {
+    // The role of a sub-location is its top's role: only a top row is asked
+    expect(canMakePackSubLocation(rows, (id) => id === 'kitchen')).toBe(false)
+  })
+})
+
+describe('defaultPackParent', () => {
+  const targets = [
+    { id: 'home', status: 'ok' as const },
+    { id: 'kitchen', status: 'notOrganizer' as const },
+    { id: 'office', status: 'ok' as const },
+  ]
+
+  it('picks the active location when it can take the new location', () => {
+    expect(defaultPackParent(targets, 'office')).toBe('office')
+  })
+
+  it('else the first location that can take it', () => {
+    expect(defaultPackParent(targets, 'kitchen')).toBe('home')
+  })
+
+  it('null when no location can take it', () => {
+    expect(defaultPackParent([{ id: 'a', status: 'tooDeep' }], 'a')).toBeNull()
+  })
+})
+
+describe('PACK_LOCATION_WARNINGS (decision N9)', () => {
+  it('turns the three switches on and keeps 180 days', () => {
+    expect(PACK_LOCATION_WARNINGS).toEqual({
+      warnExpiring: true,
+      warnNotChecked: true,
+      notCheckedDays: 180,
+      warnLowStock: true,
+    })
   })
 })

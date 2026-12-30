@@ -602,13 +602,20 @@ describe('runTemplatePlanLocal with an emergency pack', () => {
     await db.locations.where('id').notEqual(DEFAULT_LOCATION_ID).delete()
   })
 
-  async function runPack(packAt: string | undefined, name?: string) {
+  async function runPack(
+    packAt: string | undefined,
+    name?: string,
+    parentId?: string,
+  ) {
     const plan = planTemplateAdd(template, await householdNow(), {
       itemKeys: [],
       packItemKeys: ['drinking-water-small', 'flashlight'],
       vendorKeys: [],
       packAt,
       ...(name !== undefined ? { newLocationName: name } : {}),
+      ...(parentId !== undefined
+        ? { newLocationParentId: parentId, newLocationParentName: 'Home' }
+        : {}),
       pack: goBag,
       language: 'en',
     })
@@ -694,6 +701,58 @@ describe('runTemplatePlanLocal with an emergency pack', () => {
     expect(created).toEqual([])
     expect(await getLocations()).toHaveLength(locationsBefore.length)
     expect(await db.itemStocks.count()).toBe(rowsBefore)
+  })
+
+  it('user gets the three warning switches on a location the pack makes, with 180 days', async () => {
+    // When the user runs the go bag pack into a new location
+    await runPack(undefined, 'Go bag')
+
+    // Then the new location has all three switches on (decision N9)
+    const bag = must((await getLocations()).find((l) => l.name === 'Go bag'))
+    expect(bag).toMatchObject({
+      warnExpiring: true,
+      warnNotChecked: true,
+      notCheckedDays: 180,
+      warnLowStock: true,
+    })
+    // And My Home, which the pack did not make, keeps its switches off
+    const home = must(
+      (await getLocations()).find((l) => l.id === DEFAULT_LOCATION_ID),
+    )
+    expect(home.warnExpiring ?? false).toBe(false)
+  })
+
+  it('user can add a go bag as a new sub-location inside a location', async () => {
+    // Given a location "Car"
+    const car = await createLocation('Car')
+
+    // When the user runs the go bag pack into a new sub-location of Car
+    const { created } = await runPack(undefined, 'Go bag', car.id)
+
+    // Then "Go bag" is inside Car, with the switches on, and the stock is there
+    const bag = must((await getLocations()).find((l) => l.name === 'Go bag'))
+    expect(created).toEqual([bag.id])
+    expect(bag.parentId).toBe(car.id)
+    expect(bag.warnLowStock).toBe(true)
+    expect(await db.itemStocks.where('locationId').equals(bag.id).count()).toBe(
+      2,
+    )
+    expect(await db.itemStocks.where('locationId').equals(car.id).count()).toBe(
+      0,
+    )
+  })
+
+  it('a location the pack only reuses keeps its own switches', async () => {
+    // Given a location "Go bag" the household made, switches off
+    const bag = await createLocation('Go bag')
+
+    // When the pack stocks there
+    await runPack(bag.id)
+
+    // Then its switches stay off
+    const after = must((await getLocations()).find((l) => l.id === bag.id))
+    expect(after.warnExpiring ?? false).toBe(false)
+    expect(after.warnNotChecked ?? false).toBe(false)
   })
 })
 
