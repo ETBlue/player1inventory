@@ -43,6 +43,7 @@ import {
   filterItemsByVendors,
 } from '@/lib/filterUtils'
 import { isListFiltered } from '@/lib/listFiltered'
+import { splitBySaved } from '@/lib/savedFirst'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
@@ -272,8 +273,11 @@ function TagItemsTab() {
   // item stocked only elsewhere arrives zeroed and a bare isInactive() would
   // sink it (the stockId trap in lib/quantityUtils.ts).
   const savedSet = new Set(saved)
-  const assignedItems = sortedItems.filter((item) => savedSet.has(item.id))
-  const unassignedItems = sortedItems.filter((item) => !savedSet.has(item.id))
+  // Saved first; a tick not saved yet never moves a row (\`splitBySaved\`)
+  const { saved: assignedItems, others: unassignedItems } = splitBySaved(
+    sortedItems,
+    savedSet,
+  )
   const filteredItems = [...assignedItems, ...unassignedItems]
   const shownIds = filteredItems.map((item) => item.id)
 

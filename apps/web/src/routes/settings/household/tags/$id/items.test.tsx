@@ -250,6 +250,42 @@ describe('Tag Detail - Items Tab', () => {
     expect((await db.items.get(eggs.id))?.tagIds).toEqual([])
   })
 
+  it('user sees saved items first, and a tick moves a row only after Save', async () => {
+    // Given Bread with the tag, and Apple and Cheese without it
+    const tagType = await createTagType({
+      name: 'Category',
+      color: TagColor.blue,
+    })
+    const owner = await createTag({ name: 'Dairy', typeId: tagType.id })
+    await makeItem('Bread', [owner.id])
+    await makeItem('Apple')
+    await makeItem('Cheese')
+    renderItemsTab(owner.id)
+    const user = userEvent.setup()
+    const rowOrder = () =>
+      screen
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+        .map((box) => box.getAttribute('aria-label'))
+
+    // Then the saved item comes first, then the rest in name order
+    await screen.findByLabelText('Add Cheese')
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Add Cheese'])
+
+    // When the user ticks Cheese, it stays in its place
+    await user.click(screen.getByLabelText('Add Cheese'))
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
+
+    // When the user saves, Cheese moves up to the saved items
+    await user.click(await saveButton())
+    await waitFor(() =>
+      expect(rowOrder()).toEqual([
+        'Remove Bread',
+        'Remove Cheese',
+        'Add Apple',
+      ]),
+    )
+  })
+
   it('user can show only the checked items, also the ones not saved yet', async () => {
     // Given a tag and two items without it
     const tagType = await createTagType({

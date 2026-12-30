@@ -153,6 +153,43 @@ describe('Shelf Detail - Items Tab', () => {
     )
   })
 
+  it('user sees saved items first, and a tick moves a row only after Save', async () => {
+    // Given Bread on the shelf, and Apple and Cheese not on it
+    const bread = await makeItem('Bread')
+    await makeItem('Apple')
+    await makeItem('Cheese')
+    const shelf = await createShelf({
+      name: 'Breakfast',
+      type: 'selection',
+      order: 0,
+      itemIds: [bread.id],
+    })
+    renderItemsTab(shelf.id)
+    const user = userEvent.setup()
+    const rowOrder = () =>
+      screen
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+        .map((box) => box.getAttribute('aria-label'))
+
+    // Then the saved item comes first, then the rest in name order
+    await screen.findByLabelText('Add Cheese')
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Add Cheese'])
+
+    // When the user ticks Cheese, it stays in its place
+    await user.click(screen.getByLabelText('Add Cheese'))
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
+
+    // When the user saves, Cheese moves up to the saved items
+    await user.click(await saveButton())
+    await waitFor(() =>
+      expect(rowOrder()).toEqual([
+        'Remove Bread',
+        'Remove Cheese',
+        'Add Apple',
+      ]),
+    )
+  })
+
   it('user can show only the checked items, also the ones not saved yet', async () => {
     // Given a shelf and two items not on it
     const shelf = await makeShelf()

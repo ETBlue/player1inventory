@@ -57,6 +57,7 @@ import {
 } from '@/lib/filterUtils'
 import { isListFiltered } from '@/lib/listFiltered'
 import { isStockedHere } from '@/lib/quantityUtils'
+import { splitBySaved } from '@/lib/savedFirst'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
@@ -304,8 +305,11 @@ function LocationItemsList({ locationId }: { locationId: string }) {
   // Groups follow the SAVED list, not the draft, so a row does not jump to
   // the other group under the finger (design section 3, *Row order*)
   const savedSet = new Set(saved)
-  const stockedItems = sortedItems.filter((item) => savedSet.has(item.id))
-  const otherItems = sortedItems.filter((item) => !savedSet.has(item.id))
+  // Saved first; a tick not saved yet never moves a row (\`splitBySaved\`)
+  const { saved: stockedItems, others: otherItems } = splitBySaved(
+    sortedItems,
+    savedSet,
+  )
   const shownIds = sortedItems.map((item) => item.id)
 
   // Select all shown: tri-state over the rows the person may change

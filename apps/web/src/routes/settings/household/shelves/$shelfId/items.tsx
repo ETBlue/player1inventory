@@ -43,6 +43,7 @@ import {
   filterItemsByVendors,
 } from '@/lib/filterUtils'
 import { isListFiltered } from '@/lib/listFiltered'
+import { splitBySaved } from '@/lib/savedFirst'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
@@ -298,8 +299,11 @@ function ShelfItemsTab() {
   // The groups follow the SAVED list, not the draft, so a row does not jump
   // to the other group under the finger (design section 3).
   const savedSet = new Set(saved)
-  const assignedItems = sortedItems.filter((item) => savedSet.has(item.id))
-  const unassignedItems = sortedItems.filter((item) => !savedSet.has(item.id))
+  // Saved first; a tick not saved yet never moves a row (\`splitBySaved\`)
+  const { saved: assignedItems, others: unassignedItems } = splitBySaved(
+    sortedItems,
+    savedSet,
+  )
   const filteredItems = [...assignedItems, ...unassignedItems]
   const shownIds = filteredItems.map((item) => item.id)
 

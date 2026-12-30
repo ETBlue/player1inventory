@@ -217,6 +217,38 @@ describe('location Items tab — local mode', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
+  it('user sees saved items first, and a tick moves a row only after Save', async () => {
+    // Given Bread stocked at Beach Cabin, and Apple and Cheese only at My Home
+    const cabin = await createLocation('Beach Cabin')
+    await createItem({ name: 'Bread', tagIds: [] }, cabin.id)
+    await createItem({ name: 'Apple', tagIds: [] })
+    await createItem({ name: 'Cheese', tagIds: [] })
+    renderAt(`/settings/household/locations/${cabin.id}/items`)
+    const user = userEvent.setup()
+    const rowOrder = () =>
+      screen
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+        .map((box) => box.getAttribute('aria-label'))
+
+    // Then the saved item comes first, then the rest in name order
+    await screen.findByLabelText('Add Cheese', {}, APP_LOAD_WAIT)
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Add Cheese'])
+
+    // When the user ticks Cheese, it stays in its place
+    await user.click(screen.getByLabelText('Add Cheese'))
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
+
+    // When the user saves, Cheese moves up to the saved items
+    await user.click(await saveButton())
+    await waitFor(() =>
+      expect(rowOrder()).toEqual([
+        'Remove Bread',
+        'Remove Cheese',
+        'Add Apple',
+      ]),
+    )
+  })
+
   it('user can show only the checked items, also the ones not saved yet', async () => {
     // Given Rice stocked at Beach Cabin and Milk not
     const { cabin } = await seed()

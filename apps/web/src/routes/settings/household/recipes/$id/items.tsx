@@ -41,6 +41,7 @@ import {
 } from '@/lib/filterUtils'
 import { isListFiltered } from '@/lib/listFiltered'
 import { roundToStep } from '@/lib/quantityUtils'
+import { splitBySaved } from '@/lib/savedFirst'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
 import { filterItemsByTrackingUnit } from '@/lib/trackingUnitFilter'
@@ -270,8 +271,11 @@ function RecipeItemsTab() {
   // a row does not jump to the other group under the finger (design
   // section 3).
   const savedSet = savedIdSet
-  const assignedItems = displayItems.filter((item) => savedSet.has(item.id))
-  const unassignedItems = displayItems.filter((item) => !savedSet.has(item.id))
+  // Saved first; a tick not saved yet never moves a row (\`splitBySaved\`)
+  const { saved: assignedItems, others: unassignedItems } = splitBySaved(
+    displayItems,
+    savedSet,
+  )
 
   const sortedAssigned = sortItems(
     assignedItems,
