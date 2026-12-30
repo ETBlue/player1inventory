@@ -663,6 +663,12 @@ test('user can turn on a warning for a sub-location, see the ! on its parent, an
   const notesButton = new NotesPanel(page).button()
   await expect(notesButton).toHaveAccessibleName(/, needs attention$/)
   await expect(notesButton.getByTestId('warning-dot')).toBeVisible()
+  await expect(locations.switcher()).toHaveAccessibleName(
+    'Switch location (current: House), needs attention',
+  )
+  // The compact switcher shows only below the lg width, as on a phone
+  const desktopSize = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
   const compactSwitcher = page
     .getByRole('main')
     .getByRole('button', { name: /^Switch location/ })
@@ -670,6 +676,7 @@ test('user can turn on a warning for a sub-location, see the ! on its parent, an
     'Switch location (current: House), needs attention',
   )
   await expect(compactSwitcher.getByTestId('warning-dot')).toBeVisible()
+  if (desktopSize) await page.setViewportSize(desktopSize)
   // The notes panel lists Water under House's warnings, naming the bag
   const notes = await new NotesPanel(page).open()
   const warnings = notes.getByRole('region', {
@@ -710,7 +717,10 @@ test('user can turn on a warning for a sub-location, see the ! on its parent, an
     page.getByText('Marked 1 item as checked at House.'),
   ).toBeVisible()
   await expect(locations.warningMark(locations.switcher())).toHaveCount(0)
-  await expect(compactSwitcher.getByTestId('warning-dot')).toHaveCount(0)
+  await expect(locations.switcher()).toHaveAccessibleName(
+    'Switch location (current: House)',
+  )
+  await expect(notesButton).toBeVisible()
   await expect(notesButton.getByTestId('warning-dot')).toHaveCount(0)
   const rows = await readRows(page, 'itemStocks')
   expect(rows.find((r) => r.id === 'water@bag')?.lastCheckedAt).toBeInstanceOf(
