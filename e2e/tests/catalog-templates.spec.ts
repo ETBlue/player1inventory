@@ -375,3 +375,83 @@ test('user can add a go bag into a new location, with the water target', async (
     ),
   ).toEqual([locations['My Home']])
 })
+
+// Sub-locations plan PR W4: the pack's "A new sub-location" choice. The go
+// bag goes inside My Home: the new location has My Home as its parent, its
+// three warning switches are on with 180 days (decision N9), and the water
+// row is stocked at the bag. What lets it fail: a run that drops the parent
+// makes a top location; a run that skips the switches leaves them off.
+test('user can add a go bag as a new sub-location, with its warnings on', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await seed(page, request, baseURL)
+  const template = new AddFromTemplatePage(page)
+  await template.navigateTo()
+
+  // When the user starts the go bag and picks "A new sub-location"; the
+  // parent starts at the active location, My Home
+  await template.openEmergencyPacks()
+  await page.getByRole('button', { name: 'Go bag' }).click()
+  await page.getByRole('button', { name: 'A new sub-location' }).click()
+  await expect(
+    page.getByRole('combobox', { name: 'Parent location' }),
+  ).toContainText('My Home')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(
+    page.getByText('Stocked at a new sub-location, Go bag, inside My Home'),
+  ).toBeVisible()
+  await template.back()
+  await page.getByRole('button', { name: 'Preview' }).click()
+  await expect(
+    page.getByText(
+      'A new sub-location, Go bag, will be created inside My Home.',
+    ),
+  ).toBeVisible()
+  await template.addAndWaitUntilDone()
+
+  // Then "Go bag" is inside My Home, with its three switches on
+  type Place = {
+    id: string
+    name: string
+    parentId?: string | null
+    warnExpiring?: boolean
+    warnNotChecked?: boolean
+    notCheckedDays?: number
+    warnLowStock?: boolean
+  }
+  const readPlaces = async (): Promise<Place[]> =>
+    isCloud(baseURL)
+      ? (
+          await makeGql(request)<{ locations: Place[] }>(
+            'query { locations { id name parentId warnExpiring warnNotChecked notCheckedDays warnLowStock } }',
+          )
+        ).locations
+      : ((await readRows(page, 'locations')) as unknown as Place[])
+  await expect
+    .poll(async () => (await readPlaces()).some((p) => p.name === 'Go bag'))
+    .toBe(true)
+  const places = await readPlaces()
+  const home = places.find((p) => p.name === 'My Home')
+  const bag = places.find((p) => p.name === 'Go bag')
+  expect(bag).toMatchObject({
+    parentId: home?.id,
+    warnExpiring: true,
+    warnNotChecked: true,
+    notCheckedDays: 180,
+    warnLowStock: true,
+  })
+
+  // And the water is stocked at the bag only
+  const water = (await readBack(page, request, baseURL)).items.find(
+    (item) => item.name === 'Bottled Water (Small)',
+  )
+  await expect
+    .poll(async () =>
+      (await readStocksForItem(page, request, baseURL, water?.id ?? '')).map(
+        (row) => row.locationId,
+      ),
+    )
+    .toEqual([bag?.id])
+})
