@@ -1622,6 +1622,7 @@
     "use": "Use",
     "useAiLabel": "Use the AI suggestion for the {{language}} name of {{name}}",
     "useTemplateLabel": "Use the template proposal for the {{language}} name of {{name}}",
+    "useTemplateTextLabel": "Use “{{text}}” for the {{language}} name of {{name}}",
     "fromTemplate": "From the template",
     "rejectedByOn": "rejected by {{name}} on {{date}}",
     "restoreProposalLabel": "Restore the template proposal for the {{language}} name of {{name}}",

@@ -1622,6 +1622,7 @@
     "use": "使用",
     "useAiLabel": "使用 AI 提供的{{name}}的{{language}}建議用詞",
     "useTemplateLabel": "使用模版提供的{{name}}的{{language}}候選詞",
+    "useTemplateTextLabel": "使用「{{text}}」作為{{name}}的{{language}}名稱",
     "fromTemplate": "模版提供",
     "rejectedByOn": "{{name}} 於 {{date}} 駁回",
     "restoreProposalLabel": "還原模版提供的{{name}}的{{language}}候選詞",

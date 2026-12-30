@@ -18,7 +18,10 @@
 //   template rows match with different names, there is no proposal.
 // - Units use the unit table with the rule of the one-time fill
 //   (`lib/catalogNameFill.ts`): TW to EN always; EN to TW only for an EN
-//   name of ONE unit, so "piece" and "bunch" get no proposal.
+//   name of ONE unit, so "piece" and "bunch" get no proposal. A TW name of
+//   two rows (罐: can, jar; 把: bunch, piece) gets BOTH EN names: the line
+//   holds `proposal` and `moreProposals`, and the person picks one (owner
+//   request of 2026-12-31). Read them with `templateProposals`.
 // - A proposal only ever fills an EMPTY language.
 // - A copy is not a translation: a proposal equal to the existing name is
 //   dropped, except for vendors, whose names are often the same in both
@@ -32,6 +35,7 @@
 //   the row, field, language and the TRIMMED text: a rejection of one text
 //   does not hide another.
 
+import { templateUnits } from '@/data/units'
 import { type FillPair, unitNamePairs } from '@/lib/catalogNameFill'
 import { namesOrLegacy } from '@/lib/catalogRows'
 import type { Template } from '@/lib/templateLoader'
@@ -80,6 +84,11 @@ export interface MissingName {
   ownerNames?: LocalizedNames
   /** The proposed name, if the template knows one. */
   proposal?: string
+  /**
+   * More template proposals, after `proposal`. Only a unit line with a TW
+   * name of two rows has them (罐: "can", then "jar"). Never an empty list.
+   */
+  moreProposals?: string[]
   /** Where the proposal came from: the template (phase 1). */
   source?: 'template'
   /** A stored AI suggestion waiting for review (phase 2, design 9.6). */
@@ -251,9 +260,23 @@ export function withoutRejectedProposals(
   return lines.map((line) => {
     if (line.proposal === undefined) return line
     const slot = slotKey(line.kind, line.rowId, line.field, line.missing)
-    if (!rejected.has(rejectionKey(slot, line.proposal))) return line
-    const { proposal: _proposal, source: _source, ...rest } = line
-    return rest
+    const all = templateProposals(line)
+    const kept = all.filter((text) => !rejected.has(rejectionKey(slot, text)))
+    if (kept.length === all.length) return line
+    const {
+      proposal: _proposal,
+      moreProposals: _more,
+      source: _source,
+      ...rest
+    } = line
+    const [first, ...more] = kept
+    if (first === undefined) return rest
+    return {
+      ...rest,
+      proposal: first,
+      ...(more.length > 0 && { moreProposals: more }),
+      source: 'template' as const,
+    }
   })
 }
 
@@ -349,29 +372,45 @@ function templateProposal(
 let unitPairs: { twToEn: FillPair[]; enToTw: FillPair[] } | undefined
 
 /**
- * The unit proposal: the rule of the one-time fill (D20). A TW unit is one
- * row, so TW to EN always works; EN to TW only from an EN name of one row.
+ * The unit proposals: the rule of the one-time fill (D20). EN to TW only
+ * from an EN name of one row. TW to EN gives the EN name of every row with
+ * that TW name: one for most, two for 罐 (can, jar) and 把 (bunch, piece),
+ * in table order.
  */
-function unitProposal(
-  existing: string,
-  missing: NameLanguage,
-): string | undefined {
+function unitProposals(existing: string, missing: NameLanguage): string[] {
   if (!unitPairs) {
     unitPairs = unitNamePairs()
   }
   const from: NameLanguage = missing === 'tw' ? 'en' : 'tw'
   const pairs = missing === 'tw' ? unitPairs.enToTw : unitPairs.twToEn
   const wanted = existing.trim().toLowerCase()
-  const matches = pairs.filter(
-    (pair) => pair[from].trim().toLowerCase() === wanted,
+  const texts = pairs
+    .filter((pair) => pair[from].trim().toLowerCase() === wanted)
+    .map((pair) => pair[missing])
+  if (missing === 'tw' && texts.length !== 1) return []
+  // `twToEn` is sorted by EN; put the texts back in table order
+  return [...new Set(texts)].sort(
+    (a, b) => unitTableIndex(a) - unitTableIndex(b),
   )
-  const [only] = matches
-  return matches.length === 1 && only ? only[missing] : undefined
+}
+
+/** The index of the first table row with this EN name. */
+function unitTableIndex(en: string): number {
+  return templateUnits.findIndex((unit) => unit.names.en === en)
+}
+
+/** Every template proposal of a line: `proposal`, then `moreProposals`. */
+export function templateProposals(line: MissingName): string[] {
+  if (line.proposal === undefined) return []
+  return [line.proposal, ...(line.moreProposals ?? [])]
 }
 
 function sameText(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase()
 }
+
+/** The template proposals for one empty language: none, one, or (a unit) two. */
+type Propose = (existing: string, missing: NameLanguage) => string[]
 
 /** The lines of one map: one per empty language, when another one is set. */
 function linesOf(
@@ -379,7 +418,7 @@ function linesOf(
   rowId: string,
   field: MissingNameField,
   names: LocalizedNames,
-  propose: (existing: string, missing: NameLanguage) => string | undefined,
+  propose: Propose,
   ownerNames?: LocalizedNames,
 ): MissingName[] {
   const set = NAME_LANGUAGES.filter((lang) => names[lang] !== undefined)
@@ -389,11 +428,10 @@ function linesOf(
   for (const missing of NAME_LANGUAGES) {
     if (names[missing] !== undefined) continue
     const existing = names[firstSet] ?? ''
-    let proposal = propose(existing, missing)
     // A copy is not a translation, except for a store name
-    if (proposal !== undefined && kind !== 'vendor') {
-      if (sameText(proposal, existing)) proposal = undefined
-    }
+    const [proposal, ...moreProposals] = propose(existing, missing).filter(
+      (text) => kind === 'vendor' || !sameText(text, existing),
+    )
     lines.push({
       key: missingNameKey(kind, rowId, field),
       kind,
@@ -403,7 +441,9 @@ function linesOf(
       existing,
       missing,
       ...(ownerNames && { ownerNames }),
-      ...(proposal !== undefined && { proposal, source: 'template' as const }),
+      ...(proposal !== undefined && { proposal }),
+      ...(moreProposals.length > 0 && { moreProposals }),
+      ...(proposal !== undefined && { source: 'template' as const }),
     })
   }
   return lines
@@ -427,15 +467,17 @@ export function missingNames(
   catalog: MissingNameCatalog,
   template?: MissingNameTemplate,
 ): MissingName[] {
-  const none = () => undefined
+  const none: Propose = () => []
   const from =
-    (rows: readonly TemplateNames[] | undefined) =>
-    (existing: string, missing: NameLanguage) =>
-      rows ? templateProposal(existing, missing, rows) : undefined
+    (rows: readonly TemplateNames[] | undefined): Propose =>
+    (existing, missing) => {
+      const text = rows ? templateProposal(existing, missing, rows) : undefined
+      return text === undefined ? [] : [text]
+    }
   const named = (
     kind: MissingNameKind,
     rows: readonly NamedRow[],
-    propose: (existing: string, missing: NameLanguage) => string | undefined,
+    propose: Propose,
   ) =>
     rows.flatMap((row) =>
       linesOf(
@@ -450,7 +492,7 @@ export function missingNames(
   const items = named('item', catalog.items, from(template?.templateItems))
   // The unit table is not the template, but the page shows a unit proposal
   // only where it shows the others: with the template passed
-  const unitPropose = template ? unitProposal : none
+  const unitPropose: Propose = template ? unitProposals : none
   const units = catalog.items.flatMap((item) => {
     const owner = namesOrLegacy(item.names, item.name)
     return [

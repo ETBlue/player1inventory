@@ -41,6 +41,7 @@ import {
   type RejectedSuggestion,
   rejectedProposals,
   rejectedSuggestions,
+  templateProposals,
   withoutRejectedProposals,
   withSuggestions,
 } from '@/lib/missingNames'
@@ -60,7 +61,11 @@ import type { NameLanguage } from '@/types'
 // - Reject stores the rejected TEMPLATE proposal (plan PR M2b: cloud
 //   `rejectNameProposals`, local Dexie v27) and, in cloud, rejects the
 //   stored AI suggestion (`rejectNameSuggestions`). A stored rejection
-//   hides that text until someone restores it.
+//   hides that text until someone restores it. A unit with two template
+//   texts (罐: "can", "jar") stores both.
+// - A unit with two template texts starts with an empty field, so
+//   "Approve all shown" skips it until the person picks one (owner request
+//   of 2026-12-31: see both, pick one).
 // - "Approve all shown" saves the shown lines that have a text: every line
 //   in local mode, at most `CLOUD_BULK_LIMIT` (500, one `applyNames`) per
 //   click in cloud. Fills that someone else made first are counted.
@@ -157,9 +162,15 @@ export function MissingNamesPage() {
   }, [catalogLines, rejectedList.data, rejections.data])
   const rejectedError = rejectedList.isError || rejections.isError
 
+  // The field starts with the AI text, else the template text. A unit with
+  // two template texts (罐: "can", "jar") starts empty: the person picks one
+  const startText = (line: MissingName) => {
+    if (line.suggestion) return line.suggestion.text
+    const texts = templateProposals(line)
+    return texts.length === 1 ? (texts[0] ?? '') : ''
+  }
   const textOf = (line: MissingName) =>
-    drafts[line.key] ??
-    (hidden.has(line.key) ? '' : (line.suggestion?.text ?? line.proposal ?? ''))
+    drafts[line.key] ?? (hidden.has(line.key) ? '' : startText(line))
 
   const shown = useMemo(
     () =>
@@ -256,18 +267,17 @@ export function MissingNamesPage() {
     const ids = lines.flatMap((line) =>
       line.suggestion ? [line.suggestion.id] : [],
     )
+    // Every template text of the line: two for a unit like 罐 (can, jar)
     const proposals = lines.flatMap((line) =>
-      line.proposal !== undefined && !hidden.has(line.key)
-        ? [
-            {
-              kind: catalogKindOfLine(line) as NameProposalToReject['kind'],
-              targetId: line.rowId,
-              field: line.field,
-              lang: line.missing,
-              text: line.proposal,
-            },
-          ]
-        : [],
+      hidden.has(line.key)
+        ? []
+        : templateProposals(line).map((text) => ({
+            kind: catalogKindOfLine(line) as NameProposalToReject['kind'],
+            targetId: line.rowId,
+            field: line.field,
+            lang: line.missing,
+            text,
+          })),
     )
     const proposalKeys = lines
       .filter((line) => line.proposal !== undefined)

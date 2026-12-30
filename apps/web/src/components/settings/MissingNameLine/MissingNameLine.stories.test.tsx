@@ -9,6 +9,7 @@ const {
   WithProposal,
   NoProposal,
   Unit,
+  UnitTwoProposals,
   VendorSameName,
   ReadOnly,
   Rejected,
@@ -63,6 +64,35 @@ describe('MissingNameLine stories smoke tests', () => {
       screen.getByRole('button', { name: 'Approve the EN name of 咖哩飯' }),
     ).toBeDisabled()
     expect(screen.queryByRole('button', { name: /reject/i })).toBeNull()
+  })
+
+  it('user sees both "can" and "jar" for the TW unit 罐, and can pick "jar"', async () => {
+    // Given a unit line 罐 with two template proposals and an empty field
+    const user = userEvent.setup()
+    render(<UnitTwoProposals />)
+    expect(
+      screen.getByLabelText('EN name of 罐, the package unit of Jam', {
+        selector: 'input',
+      }),
+    ).toHaveValue('')
+
+    // Then both proposals show, each with its own Use button
+    const lines = [...document.querySelectorAll('[data-proposal-line]')]
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'Proposal: can · Template',
+      'Proposal: jar · Template',
+    ])
+    const useCan = screen.getByRole('button', {
+      name: 'Use “can” for the EN name of 罐, the package unit of Jam',
+    })
+    const useJar = screen.getByRole('button', {
+      name: 'Use “jar” for the EN name of 罐, the package unit of Jam',
+    })
+    expect(useCan).toBeInTheDocument()
+
+    // When the person presses Use on "jar", the field gets "jar"
+    await user.click(useJar)
+    expect(UnitTwoProposals.args.onChange).toHaveBeenLastCalledWith('jar')
   })
 
   it('Unit names the item of the unit', () => {

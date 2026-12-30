@@ -4,7 +4,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/i18n'
 import type { NameFieldProposals } from '@/lib/nameProposals'
 import type { LocalizedNames } from '@/types'
@@ -73,6 +73,40 @@ describe('LocalizedNameField proposals', () => {
       '{"en":"Milk","tw":"牛奶"}',
     )
     expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  // A unit like 罐 has two template proposals (can, jar) since 2026-12-31.
+  // Each option needs its own key and id, or the keys pick the wrong one.
+  it('user can pick the second of two template proposals with the arrow keys', async () => {
+    // Given two template proposals for the TW name
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = userEvent.setup()
+    render(
+      <Field
+        proposals={{
+          tw: [
+            { source: 'template', text: '牛奶' },
+            { source: 'template', text: '鮮奶' },
+          ],
+        }}
+      />,
+    )
+    const field = screen.getByRole('combobox', { name: 'Name' })
+
+    // When the person opens the list and picks the second option
+    await user.click(field)
+    expect(
+      within(screen.getByRole('listbox')).getAllByRole('option'),
+    ).toHaveLength(2)
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+
+    // Then the field holds the second text, and React saw no repeated key
+    expect(field).toHaveValue('鮮奶')
+    const repeatedKey = errors.mock.calls.filter((call) =>
+      String(call[0]).includes('two children with the same key'),
+    )
+    errors.mockRestore()
+    expect(repeatedKey).toEqual([])
   })
 
   it('user can pick a proposal with the arrow keys and Enter', async () => {

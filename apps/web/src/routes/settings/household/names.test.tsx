@@ -242,6 +242,80 @@ describe('the Missing names page', APP_TEST_TIMEOUT, () => {
     expect(screen.queryByText('好市多')).toBeNull()
   })
 
+  // 罐 is the TW name of two units since 2026-12-31 (owner request): can
+  // and jar. The page shows both, the field starts empty, and the person
+  // picks one.
+  it('user sees both "can" and "jar" for the TW unit 罐, picks "jar", and only EN is written', async () => {
+    // Given an item with the TW package unit 罐
+    const jam = await createItem({
+      names: { en: 'Jam', tw: '果醬' },
+      tagIds: [],
+      packageUnitNames: { tw: '罐' },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    const field = await findField('EN name of 罐, the package unit of Jam')
+
+    // Then the field is empty, and each proposal has its own Use button
+    expect(field).toHaveValue('')
+    const approve = screen.getByRole('button', {
+      name: 'Approve the EN name of 罐, the package unit of Jam',
+    })
+    expect(approve).toBeDisabled()
+    expect(
+      screen.getByRole('button', {
+        name: 'Use “can” for the EN name of 罐, the package unit of Jam',
+      }),
+    ).toBeInTheDocument()
+
+    // When the user picks "jar" and approves
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Use “jar” for the EN name of 罐, the package unit of Jam',
+      }),
+    )
+    expect(field).toHaveValue('jar')
+    await user.click(approve)
+
+    // Then the unit is the jar row's names, and the item names stay
+    await waitFor(async () => {
+      const row = await db.items.get(jam.id)
+      expect(row?.packageUnitNames).toEqual({ en: 'jar', tw: '罐' })
+      expect(row?.names).toEqual({ en: 'Jam', tw: '果醬' })
+    })
+  })
+
+  it('user can reject both proposals of the TW unit 罐, and both are stored', async () => {
+    // Given an item with the TW package unit 罐
+    const jam = await createItem({
+      names: { en: 'Jam', tw: '果醬' },
+      tagIds: [],
+      packageUnitNames: { tw: '罐' },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await findField('EN name of 罐, the package unit of Jam')
+
+    // When the user rejects the proposals of the line
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Reject the proposal for the EN name of 罐, the package unit of Jam',
+      }),
+    )
+
+    // Then a rejection of "can" and one of "jar" are stored
+    await waitFor(async () =>
+      expect(
+        (await db.nameProposalRejections.toArray())
+          .map((r) => [r.targetId, r.field, r.lang, r.text])
+          .sort(),
+      ).toEqual([
+        [jam.id, 'packageUnitNames', 'en', 'can'],
+        [jam.id, 'packageUnitNames', 'en', 'jar'],
+      ]),
+    )
+  })
+
   it('user can restore a rejected template proposal from the Rejected list', async () => {
     // Given the Costco proposal was rejected before
     await rejectNameProposalsLocal([
