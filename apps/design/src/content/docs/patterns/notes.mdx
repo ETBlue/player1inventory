@@ -33,13 +33,13 @@ settings link stays the last control of the row.
   note of the page); a recipe card button counts that recipe's note. Only notes of the
   active location count. **A description or a link is not a note**: alone, it keeps the
   icon an outline, the name "empty", and adds no dot (owner decision 2026-12-12).
-- **The dot** is a small filled circle on the button's corner, separate from the
+- **The dot** is a 10 px filled circle centred on the button's top-right corner (half outside the button, since 2026-12-30), separate from the
   filled icon: it says "new", the fill says "has a note". It is hidden from screen
   readers; the button's name says "new" instead. It is per device (`localStorage`,
   `notes-seen`). A note the person wrote never shows the dot.
 - **The warning dot** (Pantry pages, since 2026-12-30): while the panel's warnings section
   lists at least one item, the button also shows the
-  [warning dot](/components/icons/#the-warning-dot) at its top-right corner, and its name
+  [warning dot](/components/icons/#the-warning-dot) on its top-right corner, and its name
   ends in ", needs attention". The "new" dot then moves to the top-left corner. Pressing a
   button with the warning dot shows the warning in more detail: here, the warnings section
   of the panel.

@@ -374,6 +374,8 @@ On the own view and inside a bag, everything works as it does today.
   dot shows the warning in more detail: the switcher list (the row with the icon) or the
   notes panel (its warnings section). Their names end in "needs attention". The icon
   stays beside names and rows. Design guide: *Components › Icons*, *The warning dot*.
+  Round 4 (same day): the dot's centre sits on the button's top-right corner, half
+  outside the button, so it never covers the button's text or icon.
 - On a parent: its own items always count. Bag items count only with "Include
   sub-locations" AND "Show warnings from sub-locations" (Q56, Q66). With "{name} only" they
   never count.

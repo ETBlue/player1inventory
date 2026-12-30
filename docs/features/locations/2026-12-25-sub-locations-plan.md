@@ -808,6 +808,8 @@ Branch `feature/sub-locations-w3-warnings`. Web only: no server change, no Dexie
 | a solid warning-colour dot, not the icon, on the switcher button and the notes button | `WarningDot` (10 px, `bg-status-warning-background`, top-right corner inside the button). The compact switcher shows it while `countsOf(active)` is set; the notes button while the panel's warnings section has items. Both names end in ", needs attention". The notes "new" dot moves to the top-left corner then |
 | a rule in the design guide: a button with the dot shows the warning in more detail | *Components › Icons*, *The warning dot* (the rule, the dot or the icon, the look), linked from *Patterns › Notes* |
 
+**Round 4:** the dot still covered the switcher's letter. Both dots (warning and "new note") are now centred ON the button's corner, half outside the button (`translate-x-1/2 -translate-y-1/2`), 10 px each.
+
 Known gaps:
 
 - A low interchangeable group counts in the icon (cloud) but is not listed in the panel.

@@ -27,8 +27,8 @@ In code: `LocationWarningMark` (`apps/web/src/components/location/`) and
 
 ## The warning dot
 
-**A small solid circle in the warning colour at the top-right corner of a top bar icon
-button** (owner review of #763 round 3, 2026-12-30). It means: "pressing this button shows
+**A small solid circle in the warning colour, centred on the top-right corner of a top bar
+icon button** (owner review of #763 round 3, 2026-12-30). It means: "pressing this button shows
 a warning in more detail".
 
 ### The rule
@@ -52,10 +52,10 @@ more detail.** Never put the dot on a button that does not lead to the warning.
 
 | Rule | Detail |
 |---|---|
-| size | 10 px (`size-2.5`), a circle (`rounded-full`) |
-| position | the top-right corner, INSIDE the button's box (`absolute top-0.5 right-0.5`, the button is `relative`). Never outside the box: a parent that hides overflow would cut it off |
+| size | 10 px (`size-2.5`), a circle (`rounded-full`). The notes button's "new" dot has the same size and the same corner rule |
+| position | the centre of the dot sits ON the button's top-right corner, on the border line (`absolute top-0 right-0 translate-x-1/2 -translate-y-1/2`, the button is `relative`). Half of the dot is outside the button, so it never covers the button's text or icon. No parent of the button may hide its overflow. The dot reaches 5 px past the button, less than the gap to the next button, so it never covers that button |
 | colour | the warning token, `bg-status-warning-background`, with a 2 px ring in the surface colour (`ring-2 ring-background-surface`) so it stands apart from the icon. Never a custom colour ([Colors](/tokens/colors/)) |
-| with the "new" dot | the notes button's "new" dot ([Notes › The notes button](/patterns/notes/#the-notes-button)) moves to the top-left corner while the warning dot shows, so the two never cover each other |
+| with the "new" dot | the notes button's "new" dot ([Notes › The notes button](/patterns/notes/#the-notes-button)) moves to the top-left corner (its centre on that corner) while the warning dot shows, so the two never cover each other |
 | name | the dot is `aria-hidden`. The button's name ends in ", needs attention" (TW Mandarin 「，需要留意」): "Notes, needs attention", "Notes, new, needs attention", "Switch location (current: House), needs attention" |
 | when, on the switcher | the active location has a warning: the same counts as its warning icon. Sub-location warnings count only with "Include sub-locations" AND "Show warnings from sub-locations" |
 | when, on the notes button | the panel's warnings section lists at least one item (the same counts) |
