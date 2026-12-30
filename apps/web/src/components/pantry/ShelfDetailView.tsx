@@ -626,23 +626,28 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
   // the same note as the No vendor cart's.
   const narrowTarget = noteTargetOfGroup('shelf', shelfId)
   const locationPlace = useLocationNotesPlace()
-  const notes = useNotesPanel([
-    locationPlace,
-    {
-      target: narrowTarget,
-      heading: (
-        <NoteHeading
-          target={narrowTarget}
-          name={
-            shelf ? displayName(shelf) : t('pantry.detail.fallbackTitle.shelf')
-          }
-        />
-      ),
-      // None for "Unsorted" (P4)
-      about:
-        shelf && !isUnsorted ? aboutOf(shelf, displayName(shelf)) : undefined,
-    },
-  ])
+  const notes = useNotesPanel(
+    [
+      locationPlace,
+      {
+        target: narrowTarget,
+        heading: (
+          <NoteHeading
+            target={narrowTarget}
+            name={
+              shelf
+                ? displayName(shelf)
+                : t('pantry.detail.fallbackTitle.shelf')
+            }
+          />
+        ),
+        // None for "Unsorted" (P4)
+        about:
+          shelf && !isUnsorted ? aboutOf(shelf, displayName(shelf)) : undefined,
+      },
+    ],
+    { warnings: true },
+  )
 
   if (isLoading) {
     return <LoadingSpinner />

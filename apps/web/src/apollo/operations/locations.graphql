@@ -283,3 +283,40 @@ query LocationWarnings {
     low
   }
 }
+
+# The stock rows behind the warning panel (sub-locations plan PR W3, owner
+# review of #763): the items' expiry and unit settings, and the rows of the
+# location (and its sub-locations) with their check time. The web runs
+# `stockWarningFlags` on them, the rule of `locationWarnings`.
+query LocationWarningStock($locationId: ID!, $includeSubLocations: Boolean) {
+  items {
+    id
+    name
+    names {
+      lang
+      value
+    }
+    targetUnit
+    measurementUnit
+    amountPerPackage
+    consumable
+    expirationMode
+    estimatedDueDays
+    expirationThreshold
+  }
+  itemStocks(
+    locationId: $locationId
+    includeSubLocations: $includeSubLocations
+  ) {
+    id
+    itemId
+    locationId
+    targetQuantity
+    refillThreshold
+    packedQuantity
+    unpackedQuantity
+    dueDate
+    isActive
+    lastCheckedAt
+  }
+}

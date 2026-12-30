@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shownLocationWarnings } from './locationWarnings'
+import { shownLocationWarnings, warningPlaceIds } from './locationWarnings'
 
 // House › Go bag › Power, and Car with its own counts. Car is a separate
 // tree, so its counts must never reach House.
@@ -52,5 +52,30 @@ describe('shownLocationWarnings', () => {
       () => both,
     )
     expect(shown.get('empty')).toEqual({ expiring: 0, notChecked: 0, low: 0 })
+  })
+})
+
+describe('warningPlaceIds (the warning panel)', () => {
+  it('user sees the location and every place below it with both choices on, never another tree', () => {
+    expect(warningPlaceIds(rows, 'house', () => both)).toEqual([
+      'house',
+      'bag',
+      'power',
+    ])
+  })
+
+  it('user sees the location alone with "{name} only" or the warnings choice off', () => {
+    expect(
+      warningPlaceIds(rows, 'house', () => ({
+        includeSubLocations: false,
+        includeSubLocationWarnings: true,
+      })),
+    ).toEqual(['house'])
+    expect(
+      warningPlaceIds(rows, 'house', () => ({
+        includeSubLocations: true,
+        includeSubLocationWarnings: false,
+      })),
+    ).toEqual(['house'])
   })
 })

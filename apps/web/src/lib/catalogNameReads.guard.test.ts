@@ -144,6 +144,15 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     unit: 1,
     reason: 'the element id `ids.packageUnit`, not a unit value',
   },
+  'components/location/LocationWarningList/LocationWarningList.tsx': {
+    name: 1,
+    reason: 'the name of a sub-location, as stored, after an item in it',
+  },
+  'hooks/useLocationWarningItems.ts': {
+    name: 2,
+    reason:
+      'the cloud item row turned into a NamedRow: the mirror goes with the names map to `useDisplayName`, never shown alone',
+  },
   'components/location/LocationList/LocationList.tsx': {
     name: 6,
     reason: 'location names (the fold button too)',
@@ -217,9 +226,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   'hooks/useItemSearchTailWiring.tsx': { name: 2, reason: 'location names' },
   'hooks/useNotesPanel.tsx': {
-    name: 2,
+    name: 3,
     reason:
-      'the active location name, as stored: the location card about block, and the unsaved note dialog (gap G4)',
+      'the active location name, as stored: the location card about block, the unsaved note dialog (gap G4), and the warnings section heading (PR W3)',
   },
   'hooks/useLocations.ts': {
     name: 6,

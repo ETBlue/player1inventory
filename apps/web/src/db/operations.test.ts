@@ -68,6 +68,7 @@ import {
   getLastPurchaseDate,
   getLastPurchasedByVendor,
   getLocalLocationWarnings,
+  getLocalStockWarningRows,
   getLocations,
   getRecipe,
   getRecipes,
@@ -5631,6 +5632,47 @@ describe('getLocalLocationWarnings (sub-locations plan PR W3)', () => {
     })
     // And Cabin, with every switch off, is not read at all
     expect(counts.has(cabin.id)).toBe(false)
+  })
+
+  it('user sees the warning rows of each place judged by its own switches', async () => {
+    // Given My Home with "Low stock" on and Cabin with "Not checked" on;
+    // Flour is low and never checked at both
+    const cabin = await createLocation('Cabin')
+    await updateLocation(DEFAULT_LOCATION_ID, { warnLowStock: true })
+    await updateLocation(cabin.id, { warnNotChecked: true })
+    const flour = await createItem({
+      name: 'Flour',
+      tagIds: [],
+      targetUnit: 'package',
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      targetQuantity: 4,
+      refillThreshold: 1,
+    })
+    await addItemToLocation(flour.id, cabin.id)
+    await db.itemStocks
+      .where('itemId')
+      .equals(flour.id)
+      .modify((row) => {
+        delete row.lastCheckedAt
+      })
+
+    // When the rows of both places are read
+    const rows = await getLocalStockWarningRows([DEFAULT_LOCATION_ID, cabin.id])
+
+    // Then My Home's row is low only, and Cabin's is not checked only
+    expect(
+      rows.map((row) => [row.locationId, row.item.name, row.flags]),
+    ).toEqual([
+      [
+        DEFAULT_LOCATION_ID,
+        'Flour',
+        { expiring: false, notChecked: false, low: true },
+      ],
+      [cabin.id, 'Flour', { expiring: false, notChecked: true, low: false }],
+    ])
+    // And a place not asked for gives nothing
+    expect(await getLocalStockWarningRows([cabin.id])).toHaveLength(1)
   })
 
   it('refuses "Not checked" days out of range, as the server does', async () => {

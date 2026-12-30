@@ -85,9 +85,11 @@ import {
   noteTargetOfCart,
   parseCartId,
   STOCK_COUNT_LOG_KEY,
+  type StockWarningFlags,
   sameTrackingUnit,
   setItemsProblem,
   stockCountChange,
+  stockWarningFlags,
   subtreeIds,
   TagColor,
   topOf,
@@ -303,19 +305,7 @@ export async function getLocalLocationWarnings(
   const items = await db.items.toArray()
   for (const location of locations) {
     const stocks = await getItemStocksByLocation(location.id)
-    const logs = await db.inventoryLogs
-      .where('locationId')
-      .equals(location.id)
-      .toArray()
-    const logsByItem = new Map<string, InventoryLog[]>()
-    for (const log of logs) {
-      logsByItem.set(log.itemId, [...(logsByItem.get(log.itemId) ?? []), log])
-    }
-    const lastPurchaseDates = new Map<string, Date>()
-    for (const [itemId, itemLogs] of logsByItem) {
-      const date = newestPurchaseDate(itemLogs)
-      if (date) lastPurchaseDates.set(itemId, date)
-    }
+    const lastPurchaseDates = await localLastPurchaseDates(location.id)
     result.set(
       location.id,
       locationWarningCounts(
@@ -326,6 +316,79 @@ export async function getLocalLocationWarnings(
         lastPurchaseDates,
       ),
     )
+  }
+  return result
+}
+
+/** The newest purchase date of each item at one location (local logs). */
+async function localLastPurchaseDates(
+  locationId: string,
+): Promise<Map<string, Date>> {
+  const logs = await db.inventoryLogs
+    .where('locationId')
+    .equals(locationId)
+    .toArray()
+  const logsByItem = new Map<string, InventoryLog[]>()
+  for (const log of logs) {
+    logsByItem.set(log.itemId, [...(logsByItem.get(log.itemId) ?? []), log])
+  }
+  const lastPurchaseDates = new Map<string, Date>()
+  for (const [itemId, itemLogs] of logsByItem) {
+    const date = newestPurchaseDate(itemLogs)
+    if (date) lastPurchaseDates.set(itemId, date)
+  }
+  return lastPurchaseDates
+}
+
+/** One stock row that raises a warning, for the warning panel (PR W3). */
+export interface LocalStockWarningRow {
+  locationId: string
+  itemId: string
+  /** The item, with its names (`withItemNames`). */
+  item: Item
+  flags: StockWarningFlags
+}
+
+/**
+ * The stock rows of `locationIds` that raise a warning, each by its OWN
+ * location's switches (`stockWarningFlags`, the rules of the counts), in the
+ * order of `locationIds`. A location with no switch on gives no row. The
+ * local source of the warning panel (sub-locations plan PR W3, owner review
+ * of #763).
+ */
+export async function getLocalStockWarningRows(
+  locationIds: readonly string[],
+  now: Date = new Date(),
+): Promise<LocalStockWarningRow[]> {
+  const locations = (await db.locations.bulkGet([...locationIds])).filter(
+    (location): location is Location =>
+      location !== undefined && hasWarningSwitch(location),
+  )
+  if (locations.length === 0) return []
+  const items = new Map((await db.items.toArray()).map((i) => [i.id, i]))
+  const result: LocalStockWarningRow[] = []
+  for (const location of locations) {
+    const switches = locationSwitchesOf(location)
+    const stocks = await getItemStocksByLocation(location.id)
+    const lastPurchaseDates = await localLastPurchaseDates(location.id)
+    for (const row of stocks) {
+      const item = items.get(row.itemId)
+      if (!item) continue
+      const flags = stockWarningFlags(
+        row,
+        item,
+        switches,
+        now,
+        lastPurchaseDates.get(row.itemId),
+      )
+      if (flags.expiring || flags.notChecked || flags.low)
+        result.push({
+          locationId: location.id,
+          itemId: row.itemId,
+          item: withItemNames(item),
+          flags,
+        })
+    }
   }
   return result
 }

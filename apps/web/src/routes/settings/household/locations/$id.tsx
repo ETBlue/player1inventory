@@ -24,6 +24,7 @@ import {
 import { useLocationSort } from '@/hooks/useLocationSort'
 import { useHouseholdLocations } from '@/hooks/useLocations'
 import { useLocationTreeRows } from '@/hooks/useLocationTreeRows'
+import { useLocationWarningPanel } from '@/hooks/useLocationWarningPanel'
 import { useLocationWarnings } from '@/hooks/useLocationWarnings'
 import { usePermissions } from '@/hooks/usePermissions'
 import { locationSwitcherEntries } from '@/lib/entitySwitcherGroups'
@@ -67,6 +68,7 @@ function LocationDetailLayoutInner() {
   const { sorted } = useLocationSort()
   const { canOpenLocationPage, roleAt } = usePermissions()
   const { countsOf } = useLocationWarnings()
+  const warningPanel = useLocationWarningPanel(id, baseName ?? '')
   // The Items tab shows which items are stocked at the location. A household
   // owner or manager with no role there ("No access") may not read that
   // (owner decision O24-A), so they get no Items tab (design section 4, Q4).
@@ -118,7 +120,6 @@ function LocationDetailLayoutInner() {
           {/* As stored: no `capitalize` (Name Display Convention). A switcher
             only while the page knows the name and the location is one of
             the switcher's rows; else plain text (the no-access screen). */}
-          {/* The warning mark after the name (sub-locations plan PR W3) */}
           <h1 className="flex min-w-0 flex-1 items-center gap-1 truncate">
             {baseName !== undefined &&
             switchable.some((location) => location.id === id) ? (
@@ -158,8 +159,11 @@ function LocationDetailLayoutInner() {
                 {baseName ?? t('settings.locations.people.unnamed')}
               </span>
             )}
-            <LocationWarningMark counts={countsOf(id)} />
           </h1>
+          {/* The warning button, left of Save, only while the location has
+            a warning (owner review of #763; design guide *Patterns ›
+            Warning panel*) */}
+          {warningPanel.button}
           {/* The Info tab portals its Save here (`TopBarSaveButton` with
             `saveSlot`). `contents`, so an empty slot adds no flex gap. */}
           <div ref={setSaveSlot} className="contents" />
@@ -190,6 +194,7 @@ function LocationDetailLayoutInner() {
             />
           </DetailTabs>
         )}
+        {warningPanel.panel}
       </div>
 
       <div className="overflow-y-auto [container-type:size] space-y-4 pb-4">

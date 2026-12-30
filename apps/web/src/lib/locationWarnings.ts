@@ -109,6 +109,43 @@ export function shownLocationWarnings(
 }
 
 /**
+ * The locations whose warnings feed one location's mark and its warning
+ * panel, by the rule of `shownLocationWarnings`: the location first, then
+ * (only with "Include sub-locations" AND "Show warnings from sub-locations")
+ * every location below it, depth first in list order.
+ */
+export function warningPlaceIds(
+  rows: readonly Pick<Location, 'id' | 'parentId'>[],
+  locationId: string,
+  choiceOf: (locationId: string) => SubLocationViewChoice,
+): string[] {
+  const choice = choiceOf(locationId)
+  if (!(choice.includeSubLocations && choice.includeSubLocationWarnings))
+    return [locationId]
+  const ids = new Set(rows.map((row) => row.id))
+  const children = new Map<string, string[]>()
+  for (const row of rows) {
+    const parent = row.parentId
+    if (parent && ids.has(parent)) {
+      children.set(parent, [...(children.get(parent) ?? []), row.id])
+    }
+  }
+  const result = [locationId]
+  const seen = new Set(result)
+  const walk = (id: string) => {
+    for (const child of children.get(id) ?? []) {
+      // A loop cannot be stored, but a broken list must not hang the page
+      if (seen.has(child)) continue
+      seen.add(child)
+      result.push(child)
+      walk(child)
+    }
+  }
+  walk(locationId)
+  return result
+}
+
+/**
  * The mark's accessible name and tooltip, for example "Needs attention: 2
  * expiring, 1 not checked" (design 4.7, N15). Only the kinds above 0.
  */

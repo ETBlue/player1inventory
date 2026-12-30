@@ -70,7 +70,7 @@ export function PantryListView() {
   // The location note (notes design 10.3): the button in row 1, the panel in
   // the header's note slot
   const locationPlace = useLocationNotesPlace()
-  const notes = useNotesPanel([locationPlace])
+  const notes = useNotesPanel([locationPlace], { warnings: true })
   const { data: tags = [], isLoading: isTagsLoading } = useTags()
   const { data: tagTypes = [], isLoading: isTagTypesLoading } = useTagTypes()
   const { data: vendors = [], isLoading: isVendorsLoading } = useVendors()

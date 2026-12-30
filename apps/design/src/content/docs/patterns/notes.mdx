@@ -98,6 +98,46 @@ settings link stays the last control of the row.
   the field and Save say it. The field keeps its name ("Add a note", "Edit note") for
   screen readers only, and has no placeholder.
 
+### Warnings in the notes panel
+
+**On the Pantry pages** (the list, and the vendor, shelf and recipe views and their group
+lists) the notes panel also shows **the active location's warnings** (sub-locations PR W3,
+owner review of #763, 2026-12-30). There is no extra top bar button.
+
+- The section comes right AFTER **About My Home** (row 4 in the table above), before the
+  vendor's, shelf's or recipe's description. With no location description it comes first
+  after the line.
+- It shows only while the location has a warning (the same counts as its
+  [warning icon](/components/icons/#the-warning-icon)). Then a viewer also gets the notes
+  button, as for a description.
+- The content is the same as in the warning panel below.
+
+## The warning panel
+
+**The location page (Settings › Locations › a location) has a warning button in its top
+bar**, to the left of **Save**, only while the location has a warning. The button is the
+[warning icon](/components/icons/#the-warning-icon) as a ghost icon button, named with the
+counts ("Needs attention: 1 not checked"), with `aria-expanded`.
+
+- **It works like the notes button and panel.** The panel lies over the page under the
+  top bar, full width, and dims the page under it. The button, Escape, or a click on the
+  dimmed page closes it. Focus goes to the panel when it opens and back to the button when
+  it closes. Closed when a page opens, and when the person switches to another location.
+- The panel is a region named "Warnings for Go bag". Nobody edits anything in it.
+
+**The content (owner approved, 2026-12-30), the same in the notes panel:**
+
+| Part | Shows |
+|---|---|
+| heading | the warning icon and "Needs attention at Go bag". Name the location; never "here" |
+| one section per warning that is on | "Expiring soon (2)", "Not checked for a while (1)", "Low stock (0)", in that order. A warning that is on at a sub-location the location includes counts as on |
+| each item | its name as a link to its item page |
+| an item in a sub-location | after the name, "in Power" (the sub-location's name). Sub-location items show only with "Include sub-locations" AND "Show warnings from sub-locations" for the location |
+| an empty section | "Nothing at Go bag." |
+
+Each stock row is judged by the switches of ITS OWN location, the same rule as the
+counts. An interchangeable group that is low counts in the icon (cloud) but is not listed.
+
 ### The wording in TW Mandarin
 
 One format for a note and for a cart description (owner decision 2026-12-15): first the

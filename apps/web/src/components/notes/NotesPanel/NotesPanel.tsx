@@ -74,6 +74,13 @@ export interface NotesPanelProps {
    * `useNotesPanel` uses it to ask before the panel closes (gap G4).
    */
   onDirtyChange?: (key: string, dirty: boolean) => void
+  /**
+   * The location's warnings (`LocationWarningList`; sub-locations plan PR
+   * W3, owner review of #763): shown right after the location's description
+   * block (the `location` entry's), before the vendor's, shelf's or recipe's.
+   * The location page's warning panel passes only this, with no entries.
+   */
+  warnings?: ReactNode
   className?: string
 }
 
@@ -108,6 +115,7 @@ export function NotesPanel({
   title,
   placement = 'overlay',
   onDirtyChange,
+  warnings,
   className,
 }: NotesPanelProps) {
   const { t } = useTranslation()
@@ -211,14 +219,28 @@ export function NotesPanel({
       {showReadOnlyNote && showsNote && (
         <ReadOnlyNote text={t('notes.readOnly')} className="px-0 py-0" />
       )}
-      {shownNotes.length > 0 && shownAbouts.length > 0 && <NotesSeparator />}
-      {shownAbouts.map((entry) => (
-        <NoteAbout
-          key={`about:${entry.key}`}
-          about={entry.about}
-          kind={entry.kind ?? 'location'}
-        />
-      ))}
+      {shownNotes.length > 0 && (shownAbouts.length > 0 || warnings) && (
+        <NotesSeparator />
+      )}
+      {shownAbouts
+        .filter((entry) => entry.kind === 'location')
+        .map((entry) => (
+          <NoteAbout
+            key={`about:${entry.key}`}
+            about={entry.about}
+            kind="location"
+          />
+        ))}
+      {warnings}
+      {shownAbouts
+        .filter((entry) => entry.kind !== 'location')
+        .map((entry) => (
+          <NoteAbout
+            key={`about:${entry.key}`}
+            about={entry.about}
+            kind={entry.kind ?? 'location'}
+          />
+        ))}
     </section>
   )
 

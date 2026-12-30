@@ -311,24 +311,27 @@ export function VendorDetailView({ vendorId }: VendorDetailViewProps) {
   // the same note as the No vendor cart's.
   const narrowTarget = noteTargetOfGroup('vendor', vendorId)
   const locationPlace = useLocationNotesPlace()
-  const notes = useNotesPanel([
-    locationPlace,
-    {
-      target: narrowTarget,
-      heading: (
-        <NoteHeading
-          target={narrowTarget}
-          name={
-            vendor
-              ? displayName(vendor)
-              : t('pantry.detail.fallbackTitle.vendor')
-          }
-        />
-      ),
-      // The vendor's description and links; none for "No vendor" (P4)
-      about: vendor ? aboutOf(vendor, displayName(vendor)) : undefined,
-    },
-  ])
+  const notes = useNotesPanel(
+    [
+      locationPlace,
+      {
+        target: narrowTarget,
+        heading: (
+          <NoteHeading
+            target={narrowTarget}
+            name={
+              vendor
+                ? displayName(vendor)
+                : t('pantry.detail.fallbackTitle.vendor')
+            }
+          />
+        ),
+        // The vendor's description and links; none for "No vendor" (P4)
+        about: vendor ? aboutOf(vendor, displayName(vendor)) : undefined,
+      },
+    ],
+    { warnings: true },
+  )
 
   if (isLoading) {
     return <LoadingSpinner />

@@ -527,6 +527,11 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
       loading: false,
       error: undefined,
     }),
+    useLocationWarningStockQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     useSetLocationViewPreferenceMutation: () => [
       vi.fn().mockResolvedValue({ data: undefined }),
       {},

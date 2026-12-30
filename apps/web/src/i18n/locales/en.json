@@ -1225,7 +1225,7 @@
       },
       "warnings": {
         "heading": "Warnings",
-        "hint": "Show a ! next to {{name}} when its items need attention. Everyone who can see {{name}} sees it.",
+        "hint": "Show a warning icon next to {{name}} when its items need attention. Everyone who can see {{name}} sees it.",
         "expiring": "Expiring soon",
         "notChecked": "Not checked for a while",
         "days": "Days without a check",
@@ -2274,6 +2274,13 @@
     "expiring": "{{n}} expiring",
     "notChecked": "{{n}} not checked",
     "low": "{{n}} low",
-    "separator": ", "
+    "separator": ", ",
+    "panel": {
+      "heading": "Needs attention at {{name}}",
+      "section": "{{label}} ({{count}})",
+      "none": "Nothing at {{name}}.",
+      "inPlace": "in {{name}}",
+      "title": "Warnings for {{name}}"
+    }
   }
 }

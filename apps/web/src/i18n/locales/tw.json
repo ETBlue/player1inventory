@@ -1225,7 +1225,7 @@
       },
       "warnings": {
         "heading": "提醒",
-        "hint": "當 {{name}} 的物品需要留意時，在 {{name}} 旁顯示「!」。看得到 {{name}} 的人都會看到。",
+        "hint": "當 {{name}} 的物品需要留意時，在 {{name}} 旁顯示提醒圖示。看得到 {{name}} 的人都會看到。",
         "expiring": "快到期",
         "notChecked": "久未檢查",
         "days": "幾天沒檢查算久",
@@ -2274,6 +2274,13 @@
     "expiring": "{{n}} 項快到期",
     "notChecked": "{{n}} 項久未檢查",
     "low": "{{n}} 項庫存不足",
-    "separator": "、"
+    "separator": "、",
+    "panel": {
+      "heading": "{{name}} 需要留意",
+      "section": "{{label}}（{{count}}）",
+      "none": "{{name}} 沒有這類物品。",
+      "inPlace": "在 {{name}}",
+      "title": "{{name}} 的提醒"
+    }
   }
 }

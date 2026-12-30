@@ -15,6 +15,7 @@ import {
 import {
   hasWarningSwitch,
   shownLocationWarnings,
+  warningPlaceIds,
   warningTotal,
 } from '@/lib/locationWarnings'
 import {
@@ -51,6 +52,9 @@ const EMPTY = new Map<string, LocationWarningCounts>()
  */
 export function useLocationWarnings(): {
   countsOf: (locationId: string) => LocationWarningCounts | undefined
+  /** The locations whose warnings feed `locationId`'s mark, itself first
+   * (`warningPlaceIds`): the warning panel lists their items. */
+  placesOf: (locationId: string) => string[]
 } {
   const { mode } = useDataMode()
   const isCloud = mode === 'cloud'
@@ -115,7 +119,11 @@ export function useLocationWarnings(): {
     },
     [shown],
   )
-  return { countsOf }
+  const placesOf = useCallback(
+    (locationId: string) => warningPlaceIds(rows, locationId, choiceOf),
+    [rows, choiceOf],
+  )
+  return { countsOf, placesOf }
 }
 
 /** The local own counts, kept up to date by a Dexie `liveQuery`. */

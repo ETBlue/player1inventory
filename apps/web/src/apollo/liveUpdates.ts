@@ -83,6 +83,7 @@ export const LIVE_BATCH_MS = 300
  * | `NameSuggestions`      | the stored name suggestions, pending and rejected (the Missing names page, plan PR M2) | CATALOG |
  * | `RejectedNameProposals` | the rejected template name proposals (the Missing names page and the Info tab name lists, plan PR M2b) | CATALOG |
  * | `LocationWarnings`     | every location's own warning counts, read from its stock rows and items (sub-locations plan PR W3) | STOCK, CATALOG |
+ * | `LocationWarningStock` | the stock rows and item settings behind the warning panel (PR W3, owner review of #763) | STOCK, CATALOG |
  * | `LinkSuggestions`      | the stored vendor link suggestions, pending and rejected (the Suggested links page, its sidebar count and the vendor Info tab line, vendor links plan PR V2b) | CATALOG |
  *
  * Descriptions add no row: each is read by the query of its row
@@ -188,6 +189,8 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     // The location warning mark (sub-locations plan PR W3): a stock write in
     // a sub-location changes its parent's mark too
     'LocationWarnings',
+    // The rows behind the warning panel (owner review of #763)
+    'LocationWarningStock',
   ],
   LOG: ['ItemLogs', 'InventoryLogCountByItem', 'LastPurchaseDates'],
   LOCATION: 'all',
@@ -232,6 +235,7 @@ export const QUERIES_BY_KIND: Record<ChangeKind, readonly string[] | 'all'> = {
     'LinkSuggestions',
     // The warning counts read item settings (expiry, units, Consumable)
     'LocationWarnings',
+    'LocationWarningStock',
   ],
   // The location notes (notes plan PR 2 added the kind, PR 5 the query).
   // Only the notes queries: a note does not touch carts, stock or the
