@@ -1316,8 +1316,13 @@
           "title": "No items yet",
           "description": "Use search to add items linked to this recipe"
         },
-        "notConsumable": "Not consumable. Only consumable items can be in a recipe.",
-        "notUsedInCooking": "Not used in cooking: this item is not consumable."
+        "notUsedInCooking": "Not used in cooking: this item is not consumable.",
+        "checkedOnly": {
+          "text": "Checked only",
+          "label": "Show checked items only",
+          "tooltip": "Show only the ticked items, also the ones not saved yet",
+          "empty": "No item is checked."
+        }
       },
       "tabsLabel": "Recipe sections",
       "tabs": {

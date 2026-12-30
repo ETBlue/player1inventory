@@ -70,8 +70,10 @@ interface ItemCardProps {
   // `mode`, so the cooking page and the recipe items tab keep `− n +` with
   // no change. When both are passed, this one wins.
   onAmountEdit?: () => void
-  // The unit word in the amount button's accessible name, for example
-  // "pack" or "bottle". It is not shown on the button.
+  // The unit word of the amount, for example "pack" or "bottle". With
+  // `onAmountEdit` (the cart) it is in the button's accessible name only.
+  // With the `− n +` group (the recipe Items tab) it is shown after the
+  // number, and the group is wider.
   amountUnit?: string
   onQuickUpdate?: () => void
   disabled?: boolean // disables checkbox and amount buttons (e.g. while saving)
@@ -220,7 +222,15 @@ export function ItemCard({
         // 3rem wide at `-right-14`, so it needs 4rem: 0.5rem on each side of it.
         // The `− n +` group (cooking, recipe items) is 6rem wide and keeps
         // its 7rem.
-        isAmountControllable ? (onAmountEdit ? 'mr-16' : 'mr-28') : '',
+        // With a unit shown in the group (`amountUnit`), the group is 8rem
+        // wide and needs 9rem.
+        isAmountControllable
+          ? onAmountEdit
+            ? 'mr-16'
+            : amountUnit
+              ? 'mr-36'
+              : 'mr-28'
+          : '',
       )}
     >
       {/* Select mode shows no spinner: no list saves one card at a time
@@ -274,7 +284,12 @@ export function ItemCard({
         </Button>
       )}
       {isChecked && isAmountControllable && !onAmountEdit && (
-        <div className="flex items-stretch absolute -right-26 top-1.5">
+        <div
+          className={cn(
+            'flex items-stretch absolute top-1.5',
+            amountUnit ? '-right-34' : '-right-26',
+          )}
+        >
           <Button
             variant="neutral-outline"
             size="icon"
@@ -296,8 +311,19 @@ export function ItemCard({
               <Minus className="h-4 w-4" />
             )}
           </Button>
-          <span className="flex items-center justify-center text-sm text-center w-[2rem] border-b border-t border-accessory-emphasized">
+          <span
+            className={cn(
+              'flex items-center justify-center text-sm text-center border-b border-t border-accessory-emphasized',
+              amountUnit ? 'w-16 gap-1 px-1 whitespace-nowrap' : 'w-[2rem]',
+            )}
+          >
             {controlAmount}
+            {amountUnit && ' '}
+            {amountUnit && (
+              <span className="truncate text-xs text-foreground-muted">
+                {amountUnit}
+              </span>
+            )}
           </span>
           <Button
             variant="neutral-outline"
@@ -320,7 +346,7 @@ export function ItemCard({
           </Button>
           {/* Screen reader announcement for quantity changes */}
           <span className="sr-only" aria-live="polite" aria-atomic="true">
-            {itemName}: {controlAmount}
+            {`${itemName}: ${controlAmount}${amountUnit ? ` ${amountUnit}` : ''}`}
           </span>
         </div>
       )}

@@ -47,7 +47,7 @@ export function ItemStockSummary({
 }: ItemStockSummaryProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
-  const { unit, packageUnit } = useUnitName()
+  const { unit, packageUnit, amountUnit } = useUnitName()
   // The units in the app language (catalog names, plan task D.5). With no
   // package unit: the translated default ("pack" / 包).
   const shownPackageUnit = packageUnit(item)
@@ -59,10 +59,8 @@ export function ItemStockSummary({
       ? item.packedQuantity * item.amountPerPackage
       : item.packedQuantity
 
-  const unitLabel =
-    item.targetUnit === 'measurement' && shownMeasurementUnit
-      ? shownMeasurementUnit
-      : shownPackageUnit
+  // The same unit the recipe Items tab shows next to an amount
+  const unitLabel = amountUnit(item)
 
   // A non-consumable item (cups, slippers) counts whole pieces in the package
   // unit: one square per piece (`ItemCountBar`), no opened packs, no expiry.

@@ -122,22 +122,28 @@ function WithItemsStory({
         packedQuantity: 1,
         unpackedQuantity: 0,
         consumeAmount: 1,
+        packageUnit: 'pack',
       })
+      // Measured in grams: the amount shows "200 g"
       const broccoli = await createItem({
         name: 'Broccoli',
         tagIds: [],
         vendorIds: [],
-        targetUnit: 'package',
-        targetQuantity: 2,
-        refillThreshold: 1,
+        targetUnit: 'measurement',
+        measurementUnit: 'g',
+        amountPerPackage: 500,
+        packageUnit: 'head',
+        targetQuantity: 1000,
+        refillThreshold: 500,
         packedQuantity: 1,
         unpackedQuantity: 0,
-        consumeAmount: 1,
+        consumeAmount: 100,
       })
 
       // The non-consumable variant: the recipe also links a Wok (old data,
-      // "Not used in cooking"), and a Plate is listed but cannot be added
-      // (owner decision 2026-11-26: only consumable items can be in a recipe)
+      // "Not used in cooking"), and a Plate is not listed at all (owner
+      // decisions 2026-11-26 and 2026-12-31: only consumable items can be in
+      // a recipe, and only they are listed)
       const extra = nonConsumable
         ? await createItem({
             name: 'Wok',
@@ -172,7 +178,7 @@ function WithItemsStory({
       await db.recipes.update(storedRecipeId, {
         items: [
           { itemId: chicken.id, defaultAmount: 1 },
-          { itemId: broccoli.id, defaultAmount: 1 },
+          { itemId: broccoli.id, defaultAmount: 200 },
           ...(extra ? [{ itemId: extra.id, defaultAmount: 1 }] : []),
         ],
       })

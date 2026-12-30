@@ -80,6 +80,9 @@ interface ItemListToolbarProps {
   recipes?: Recipe[]
   hideVendorFilter?: boolean
   hideRecipeFilter?: boolean
+  // When true: no Consumable filter (a list of consumable items only, the
+  // recipe Items tab)
+  hideConsumableFilter?: boolean
   // When true: hides the Filters toggle button (caller renders filters externally)
   hideFiltersToggle?: boolean
   isCreating?: boolean
@@ -108,6 +111,7 @@ export function ItemListToolbar({
   recipes,
   hideVendorFilter,
   hideRecipeFilter,
+  hideConsumableFilter,
   hideFiltersToggle,
   isCreating,
   showSort = true,
@@ -128,7 +132,7 @@ export function ItemListToolbar({
     filterState,
     selectedVendorIds,
     selectedRecipeIds,
-    consumableFilter,
+    consumableFilter: urlConsumableFilter,
     trackingUnitFilter,
     isFiltersVisible,
     isTagsVisible,
@@ -139,6 +143,8 @@ export function ItemListToolbar({
     effectPicks,
   } = useUrlSearchAndFilters()
   const effect = useEffectFilter()
+  // With no Consumable filter on screen, a value left in the URL does not count
+  const consumableFilter = hideConsumableFilter ? 'all' : urlConsumableFilter
 
   // searchVisible is internal state, initialized to true when q is non-empty.
   // The effect ensures the search row opens when navigating back to a URL with ?q=
@@ -348,6 +354,7 @@ export function ItemListToolbar({
           recipes={recipes ?? []}
           hideVendorFilter={hideVendorFilter ?? false}
           hideRecipeFilter={hideRecipeFilter ?? false}
+          hideConsumableFilter={hideConsumableFilter ?? false}
         />
       )}
 

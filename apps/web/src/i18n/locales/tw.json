@@ -1316,8 +1316,13 @@
           "title": "尚未建立物資清單",
           "description": "可以透過搜尋功能新增可套用此食譜的品項喔"
         },
-        "notConsumable": "非消耗品，不能加入食譜。",
-        "notUsedInCooking": "不用於烹飪：這不是消耗品。"
+        "notUsedInCooking": "不用於烹飪：這不是消耗品。",
+        "checkedOnly": {
+          "text": "只看已勾選",
+          "label": "只顯示已勾選的品項",
+          "tooltip": "只顯示已勾選的品項，包含還沒儲存的勾選",
+          "empty": "沒有勾選任何品項。"
+        }
       },
       "tabsLabel": "食譜分頁",
       "tabs": {

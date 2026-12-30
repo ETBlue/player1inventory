@@ -14,6 +14,7 @@
 // `withItemNames` in `lib/catalogRows.ts`).
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { rowUnitNames, type UnitRow } from '@/lib/catalogNameRows'
 import { namesOrLegacy } from '@/lib/catalogRows'
 import { convertDetectedLanguage, type Language } from '@/lib/language'
 import { displayName, type LocalizedNames, namesFromLegacyName } from '@/types'
@@ -69,6 +70,13 @@ export interface UnitNameHelpers {
    * `DEFAULT_PACKAGE_UNIT` does not change.
    */
   packageUnit: (item: PackageUnitRow) => string
+  /**
+   * The unit an item's amounts are counted in: its stock line, and the
+   * amount a recipe uses (cooking takes that amount in this unit). The
+   * measurement unit when the item is tracked by measurement and has one,
+   * else the package unit (with its default).
+   */
+  amountUnit: (item: UnitRow & { targetUnit?: string | null }) => string
   /** The translated default package unit alone (for group totals). */
   defaultPackageUnit: string
 }
@@ -81,10 +89,18 @@ export function useUnitName(): UnitNameHelpers {
   return useMemo(() => {
     const unit: UnitNameHelpers['unit'] = (names, legacy) =>
       displayName(names ?? namesFromLegacyName(legacy), language)
+    const packageUnit: UnitNameHelpers['packageUnit'] = (item) =>
+      unit(item.packageUnitNames, item.packageUnit) || defaultPackageUnit
     return {
       unit,
-      packageUnit: (item) =>
-        unit(item.packageUnitNames, item.packageUnit) || defaultPackageUnit,
+      packageUnit,
+      amountUnit: (item) => {
+        const measurement =
+          item.targetUnit === 'measurement'
+            ? unit(rowUnitNames(item, 'measurementUnit'))
+            : ''
+        return measurement || packageUnit(item)
+      },
       defaultPackageUnit,
     }
   }, [language, defaultPackageUnit])

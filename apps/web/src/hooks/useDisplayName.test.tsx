@@ -131,4 +131,33 @@ describe('useUnitName', () => {
     expect(result.current.unit({}, '')).toBe('')
     expect(result.current.unit(undefined, undefined)).toBe('')
   })
+
+  it('gives the unit an amount is counted in', async () => {
+    await i18n.changeLanguage('en')
+    const { result } = renderHook(() => useUnitName())
+    // Tracked by package: the package unit, or the default one
+    expect(
+      result.current.amountUnit({
+        targetUnit: 'package',
+        packageUnit: 'bottle',
+      }),
+    ).toBe('bottle')
+    expect(result.current.amountUnit({ targetUnit: 'package' })).toBe('pack')
+    // Tracked by measurement: the measurement unit
+    expect(
+      result.current.amountUnit({
+        targetUnit: 'measurement',
+        packageUnit: 'bag',
+        measurementUnitNames: { en: 'g', tw: '公克' },
+      }),
+    ).toBe('g')
+    // Tracked by measurement with no measurement unit: the package unit
+    expect(
+      result.current.amountUnit({
+        targetUnit: 'measurement',
+        packageUnit: 'bag',
+        measurementUnitNames: {},
+      }),
+    ).toBe('bag')
+  })
 })

@@ -1,5 +1,13 @@
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
-import { Fragment, useCallback, useEffect, useMemo, useRef } from 'react'
+import { SquareCheck } from 'lucide-react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ItemCard } from '@/components/item/ItemCard'
@@ -15,8 +23,13 @@ import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
+import { Button } from '@/components/ui/button'
 import { useItems, useTags, useTagTypes } from '@/hooks'
-import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
+import {
+  useAppLanguage,
+  useDisplayName,
+  useUnitName,
+} from '@/hooks/useDisplayName'
 import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemTickDraft } from '@/hooks/useItemTickDraft'
@@ -31,10 +44,10 @@ import { useVendors } from '@/hooks/useVendors'
 import { rowNameEquals, rowNameIncludes } from '@/lib/catalogNameRows'
 import {
   filterItems,
-  filterItemsByConsumable,
   filterItemsByRecipes,
   filterItemsByVendors,
 } from '@/lib/filterUtils'
+import { isListFiltered } from '@/lib/listFiltered'
 import { roundToStep } from '@/lib/quantityUtils'
 import { showSaveError } from '@/lib/saveError'
 import { sortItems } from '@/lib/sortUtils'
@@ -54,6 +67,7 @@ function RecipeItemsTab() {
   const { t } = useTranslation()
   const language = useAppLanguage()
   const displayName = useDisplayName()
+  const { amountUnit } = useUnitName()
   const { id: recipeId } = Route.useParams()
   const { data: items = [], isLoading } = useItems()
   // The rows wait for the recipe: it decides which rows are assigned. Rows
@@ -198,7 +212,6 @@ function RecipeItemsTab() {
     setFilterState,
     selectedVendorIds,
     selectedRecipeIds,
-    consumableFilter,
     trackingUnitFilter,
     toggleVendorId,
     toggleRecipeId,
@@ -217,6 +230,26 @@ function RecipeItemsTab() {
     if (!isLoading) restoreScroll()
   }, [isLoading, restoreScroll])
 
+  // Only consumable items are listed (owner request 2026-12-31): cooking
+  // uses only those. An old link to an item that is not consumable (made
+  // before 2026-11-26) still shows, with its note, so it never goes away
+  // without a trace and the person can take it off.
+  const savedIdSet = useMemo(() => new Set(saved), [saved])
+  const listItems = useMemo(
+    () => items.filter((item) => isConsumable(item) || savedIdSet.has(item.id)),
+    [items, savedIdSet],
+  )
+
+  // "Checked only" (design guide *Patterns › List Toolbars*, *Checked
+  // only*): the rows ticked on screen now, saved or not. `null` = off. The
+  // set holds the rows ticked when the view was turned on, so a row the
+  // person unticks stays on screen until the view is turned off.
+  const [checkedOnlyKeep, setCheckedOnlyKeep] =
+    useState<ReadonlySet<string> | null>(null)
+  const checkedOnly = checkedOnlyKeep !== null
+  const toggleCheckedOnly = () =>
+    setCheckedOnlyKeep(checkedOnly ? null : new Set(draft.shown))
+
   const {
     quantities: allQuantities,
     expiryDates: allExpiryDates,
@@ -224,34 +257,39 @@ function RecipeItemsTab() {
   } = useItemSortData(items)
 
   // Branch A: search only
-  const searchedItems = items.filter((item) => rowNameIncludes(item, search))
-  const hasExactMatch = searchedItems.some((item) =>
-    rowNameEquals(item, search),
+  const searchedItems = listItems.filter((item) =>
+    rowNameIncludes(item, search),
   )
+  // The WHOLE catalog (#245): a non-consumable item with this name exists,
+  // so Create would make a second one
+  const hasExactMatch = items.some((item) => rowNameEquals(item, search))
 
   // Branch B: all filters
   // Pass tags to enable descendant expansion (selecting a parent tag matches its children too)
-  const tagFiltered = filterItems(items, filterState, tags)
+  const tagFiltered = filterItems(listItems, filterState, tags)
   const vendorFiltered = filterItemsByVendors(tagFiltered, selectedVendorIds)
+  // No Consumable filter on this page: every row is consumable
   const recipeFiltered = filterItemsByTrackingUnit(
-    filterItemsByConsumable(
-      filterItemsByRecipes(vendorFiltered, selectedRecipeIds, allRecipes),
-      consumableFilter,
-    ),
+    filterItemsByRecipes(vendorFiltered, selectedRecipeIds, allRecipes),
     trackingUnitFilter,
   )
 
   // The Effects axis is the last step of Branch B: one list, in the normal
   // assigned-first order (owner review of PR #707, round 2)
   const effect = useEffectFilter()
-  const displayItems = search.trim()
+  const narrowedItems = search.trim()
     ? searchedItems
     : effect.filter(recipeFiltered) // trim guards whitespace-only input
+  const displayItems = checkedOnlyKeep
+    ? narrowedItems.filter(
+        (item) => draft.isTicked(item.id) || checkedOnlyKeep.has(item.id),
+      )
+    : narrowedItems
 
   // Assigned-first sort. The groups follow the SAVED list, not the draft, so
   // a row does not jump to the other group under the finger (design
   // section 3).
-  const savedSet = new Set(saved)
+  const savedSet = savedIdSet
   const assignedItems = displayItems.filter((item) => savedSet.has(item.id))
   const unassignedItems = displayItems.filter((item) => !savedSet.has(item.id))
 
@@ -283,8 +321,19 @@ function RecipeItemsTab() {
   const filteredItems = [...assignedItems, ...unassignedItems]
   const shownIds = recipeLoading ? [] : filteredItems.map((item) => item.id)
 
-  // Select all shown: tri-state over the rows on screen. A row that may not
-  // be ticked (not consumable) does not count.
+  // Select all shown shows only while the list is filtered (design guide
+  // *Patterns › List Toolbars*, *The select-all checkbox*). It is a
+  // tri-state over the rows on screen. A row that may not be ticked (an old
+  // non-consumable link taken off) does not count.
+  const filtered = isListFiltered({
+    search,
+    filterState,
+    selectedVendorIds,
+    selectedRecipeIds,
+    trackingUnitFilter,
+    effectActive: effect.active,
+    viewActive: checkedOnly,
+  })
   const selectableIds = shownIds.filter(
     (id) => draft.isTicked(id) || canAddId(id),
   )
@@ -376,7 +425,24 @@ function RecipeItemsTab() {
                 setSortBy(field)
                 setSortDirection(direction)
               }}
-              items={items}
+              items={listItems}
+              hideConsumableFilter
+              viewMenu={
+                <Button
+                  size="icon"
+                  variant={checkedOnly ? 'neutral' : 'neutral-ghost'}
+                  onClick={toggleCheckedOnly}
+                  aria-label={t('settings.recipes.items.checkedOnly.label')}
+                  title={t('settings.recipes.items.checkedOnly.tooltip')}
+                  aria-pressed={checkedOnly}
+                  className="lg:w-auto lg:px-3 flex-shrink-0"
+                >
+                  <SquareCheck />
+                  <span className="hidden lg:inline">
+                    {t('settings.recipes.items.checkedOnly.text')}
+                  </span>
+                </Button>
+              }
               vendors={vendors}
               recipes={allRecipes}
               onCreateFromSearch={
@@ -392,7 +458,7 @@ function RecipeItemsTab() {
             />
           }
           selectAll={
-            canEditCatalog ? (
+            canEditCatalog && filtered ? (
               <SelectAllCheckbox
                 checked={selectAllChecked}
                 disabled={selectableIds.length === 0 || saving}
@@ -403,7 +469,7 @@ function RecipeItemsTab() {
           }
         />
 
-        {items.length === 0 && !search.trim() && (
+        {listItems.length === 0 && !search.trim() && (
           <EmptyState
             title={t('settings.recipes.items.empty.title')}
             description={t('settings.recipes.items.empty.description')}
@@ -423,11 +489,10 @@ function RecipeItemsTab() {
                 )}
               <div className="space-y-px">
                 {items.map((item) => {
-                  const assigned = savedSet.has(item.id)
                   const ticked = draft.isTicked(item.id)
-                  // A non-consumable item shows a note under its row: why it
-                  // cannot be added, or, for a link made before the rule, that
-                  // cooking does not use it. The checkbox names the note.
+                  // A non-consumable item is listed only when the recipe holds
+                  // it (a link made before the rule). Its note says cooking
+                  // does not use it. The checkbox names the note.
                   const consumable = isConsumable(item)
                   const noteId = consumable
                     ? undefined
@@ -473,6 +538,8 @@ function RecipeItemsTab() {
                         {...(ticked
                           ? { controlAmount: amountOf(item.id) }
                           : {})}
+                        // The unit cooking takes the amount in
+                        amountUnit={amountUnit(item)}
                         minControlAmount={0}
                         onAmountChange={(delta) =>
                           handleAdjustDefaultAmount(item.id, delta)
@@ -485,9 +552,7 @@ function RecipeItemsTab() {
                           id={noteId}
                           className="ml-10 px-3 pb-1 text-xs text-foreground-muted"
                         >
-                          {assigned
-                            ? t('settings.recipes.items.notUsedInCooking')
-                            : t('settings.recipes.items.notConsumable')}
+                          {t('settings.recipes.items.notUsedInCooking')}
                         </p>
                       )}
                     </div>
@@ -497,10 +562,17 @@ function RecipeItemsTab() {
             </Fragment>
           ))}
         {filteredItems.length === 0 &&
+          checkedOnly &&
+          narrowedItems.length > 0 &&
+          !search.trim() && (
+            <p className="text-sm text-foreground-muted py-4 px-1">
+              {t('settings.recipes.items.checkedOnly.empty')}
+            </p>
+          )}
+        {narrowedItems.length === 0 &&
           (Object.values(filterState).some((ids) => ids.length > 0) ||
             selectedVendorIds.length > 0 ||
             selectedRecipeIds.length > 0 ||
-            consumableFilter !== 'all' ||
             trackingUnitFilter.kind !== 'all' ||
             effect.active) &&
           !search.trim() && (
