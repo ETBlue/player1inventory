@@ -1,6 +1,7 @@
 import { StickyNote } from 'lucide-react'
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
+import { WarningDot } from '@/components/shared/WarningDot'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -15,6 +16,12 @@ export interface NotesButtonProps {
    * the dot still follow `hasNote` (P8).
    */
   hasAbout?: boolean
+  /**
+   * The panel's warnings section lists at least one item (sub-locations PR
+   * W3, owner review of #763 round 3). Shows the warning dot and adds
+   * "needs attention" to the name.
+   */
+  hasWarning?: boolean
   /** A shown note changed since this device last opened it (`lib/noteSeen.ts`). */
   isNew: boolean
   expanded: boolean
@@ -47,11 +54,17 @@ export interface NotesButtonProps {
  * icon is an outline and the name adds "empty" ("Notes, empty"); with a note
  * the icon is filled. The difference is the shape, not a colour, and the
  * name says it too. The "new" dot is a separate mark on the corner.
+ *
+ * Warning (owner review of #763 round 3, 2026-12-30): with `hasWarning` the
+ * warning dot (`WarningDot`) takes the top-right corner and the name ends in
+ * "needs attention" ("Notes, new, needs attention"). The "new" dot then moves
+ * to the top-left corner, so the two never cover each other.
  */
 export function NotesButton({
   canEdit,
   hasNote,
   hasAbout = false,
+  hasWarning = false,
   isNew,
   expanded,
   controlsId,
@@ -65,10 +78,13 @@ export function NotesButton({
   if (!canEdit && !hasNote && !hasAbout) return null
   // `isNew` needs a shown note, so "empty" and "new" never meet
   const state = !hasNote ? 'Empty' : isNew ? 'New' : ''
-  const label =
+  const baseLabel =
     placeName !== undefined
       ? t(`notes.buttonFor${state}`, { name: placeName })
       : t(`notes.button${state}`)
+  const label = hasWarning
+    ? `${baseLabel}${t('locationWarnings.attention')}`
+    : baseLabel
   return (
     <Button
       ref={ref}
@@ -90,9 +106,13 @@ export function NotesButton({
         <span
           aria-hidden="true"
           data-testid="notes-new-dot"
-          className="absolute top-1 right-1 size-2 rounded-full bg-importance-primary-background ring-2 ring-background-surface"
+          className={cn(
+            'absolute top-1 size-2 rounded-full bg-importance-primary-background ring-2 ring-background-surface',
+            hasWarning ? 'left-1' : 'right-1',
+          )}
         />
       )}
+      {hasWarning && <WarningDot />}
     </Button>
   )
 }

@@ -46,3 +46,13 @@ export const RecipeCardEmpty: Story = {
 export const RecipeCard: Story = {
   args: { size: 'sm', placeName: 'Curry', hasNote: true, isNew: true },
 }
+
+// The panel lists warnings: the warning dot and "needs attention" in the name.
+export const WithWarning: Story = {
+  args: { hasNote: true, hasWarning: true },
+}
+
+// A new note and a warning: the "new" dot moves to the other corner.
+export const NewNoteWithWarning: Story = {
+  args: { hasNote: true, isNew: true, hasWarning: true },
+}

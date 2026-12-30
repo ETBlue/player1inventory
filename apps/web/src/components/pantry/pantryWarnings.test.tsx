@@ -14,6 +14,7 @@ import { writeSubLocationView } from '@/lib/subLocationView'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
 import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
+import { elementAt } from '@/test/narrow'
 import { DEFAULT_LOCATION_ID } from '@/types'
 
 // The warnings section of the Pantry's notes panel (sub-locations plan PR
@@ -129,6 +130,13 @@ describe('the warnings in the Pantry notes panel', APP_TEST_TIMEOUT, () => {
       within(section).getByRole('link', { name: 'Water' }).closest('li'),
     ).toHaveTextContent('Water in Go bag')
     expect(within(section).queryByRole('link', { name: 'Flour' })).toBeNull()
+    // And the notes button shows the warning dot and says so in its name
+    // (owner review of #763 round 3)
+    const button = screen.getByRole('button', { name: /^Notes/ })
+    expect(button).toHaveAccessibleName(
+      expect.stringMatching(/, needs attention$/),
+    )
+    expect(within(button).getByTestId('warning-dot')).toBeInTheDocument()
   })
 
   it('user who chose "My Home only" sees no Go bag item', async () => {
@@ -150,5 +158,40 @@ describe('the warnings in the Pantry notes panel', APP_TEST_TIMEOUT, () => {
     expect(
       within(section).queryByRole('heading', { name: /^Low stock/ }),
     ).toBeNull()
+  })
+  it('user sees no warning dot on the notes button when only another location has a warning', async () => {
+    // Given Milk is checked and the Go bag's warnings are off for My Home;
+    // only Car (not under My Home) still warns
+    await seed()
+    await db.itemStocks
+      .where('locationId')
+      .equals(DEFAULT_LOCATION_ID)
+      .modify((row) => {
+        row.lastCheckedAt = new Date()
+      })
+    writeSubLocationView(DEFAULT_LOCATION_ID, {
+      includeSubLocationWarnings: false,
+    })
+    const panel = await openNotes()
+    // Then the notes panel lists no warnings
+    expect(
+      within(panel).queryByRole('region', { name: /^Needs attention/ }),
+    ).toBeNull()
+    // Car's row in the switcher shows its icon, so the counts have loaded
+    const user = userEvent.setup()
+    await user.keyboard('{Escape}')
+    await user.click(
+      elementAt(screen.getAllByRole('button', { name: /switch location/i }), 0),
+    )
+    expect(
+      await within(
+        await screen.findByRole('menuitem', { name: /^Car/ }),
+      ).findByRole('img', { name: /^Needs attention/ }),
+    ).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    // And the notes button has no dot
+    const button = screen.getByRole('button', { name: /^Notes/ })
+    expect(button).not.toHaveAccessibleName(/needs attention/)
+    expect(within(button).queryByTestId('warning-dot')).toBeNull()
   })
 })

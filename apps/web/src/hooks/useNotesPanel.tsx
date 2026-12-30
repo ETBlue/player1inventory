@@ -66,7 +66,10 @@ export interface NotesPanelOptions {
    * Show the active location's warnings in the panel, after its description
    * (sub-locations plan PR W3, owner review of #763): the Pantry pages. Only
    * while the location has a warning (`useLocationWarnings().countsOf`); a
-   * viewer then also sees the button.
+   * viewer then also sees the button, and the button shows the warning dot
+   * (owner review round 3). `countsOf` and the panel's list follow the same
+   * rule (`stockWarningFlags`, `warningPlaceIds`), so the dot shows exactly
+   * when the warnings section lists at least one item.
    */
   warnings?: boolean
 }
@@ -208,6 +211,7 @@ export function useNotesPanel(
       canEdit={canEditHere}
       hasNote={shown.length > 0}
       hasAbout={hasAbout || hasWarnings}
+      hasWarning={hasWarnings}
       isNew={isNew && !open}
       expanded={open}
       controlsId={panelId}

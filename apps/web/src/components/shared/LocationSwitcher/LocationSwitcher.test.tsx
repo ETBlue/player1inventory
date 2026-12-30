@@ -410,4 +410,48 @@ describe('LocationSwitcher warning mark', () => {
     // … and My Home has none
     expect(within(row).queryByRole('img')).not.toBeInTheDocument()
   })
+  // The compact button shows a dot, not the icon (owner review of #763
+  // round 3). Wait for Go bag's row icon first, so the counts have loaded
+  // before any "no dot" check.
+  async function renderAt(locationId: string) {
+    localStorage.setItem(activeLocationStorageKey('local'), locationId)
+    const user = userEvent.setup()
+    renderSwitcher()
+    const button = await screen.findByRole('button', {
+      name: /switch location/i,
+    })
+    await user.click(button)
+    // Open the My Home branch when it is closed, so Go bag shows
+    const toggle = await screen.findByRole('menuitem', {
+      name: 'Sub-locations of My Home',
+    })
+    if (toggle.getAttribute('aria-expanded') !== 'true') {
+      await user.click(toggle)
+    }
+    await within(
+      await screen.findByRole('menuitem', { name: /^Go bag/ }),
+    ).findByRole('img', { name: 'Needs attention: 1 not checked' })
+    await user.keyboard('{Escape}')
+    return button
+  }
+
+  it('user sees the warning dot on the switcher button of a parent with a warning in its sub-location', async () => {
+    // Given My Home is active and its view includes Go bag's warnings
+    const button = await renderAt(DEFAULT_LOCATION_ID)
+    // Then the button shows the dot and says so in its name
+    expect(button).toHaveAccessibleName(
+      'Switch location (current: My Home), needs attention',
+    )
+    expect(within(button).getByTestId('warning-dot')).toBeInTheDocument()
+    expect(within(button).queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('user sees no warning dot when the parent is viewed as "{name} only"', async () => {
+    // Given the person chose "My Home only"
+    writeSubLocationView(DEFAULT_LOCATION_ID, { includeSubLocations: false })
+    const button = await renderAt(DEFAULT_LOCATION_ID)
+    // Then the button has no dot and a plain name
+    expect(button).toHaveAccessibleName('Switch location (current: My Home)')
+    expect(within(button).queryByTestId('warning-dot')).not.toBeInTheDocument()
+  })
 })

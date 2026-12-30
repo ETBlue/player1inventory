@@ -2275,6 +2275,7 @@
     "notChecked": "{{n}} 項久未檢查",
     "low": "{{n}} 項庫存不足",
     "separator": "、",
+    "attention": "，需要留意",
     "panel": {
       "heading": "{{name}} 需要留意",
       "section": "{{label}}（{{count}}）",

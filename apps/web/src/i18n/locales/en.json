@@ -2275,6 +2275,7 @@
     "notChecked": "{{n}} not checked",
     "low": "{{n}} low",
     "separator": ", ",
+    "attention": ", needs attention",
     "panel": {
       "heading": "Needs attention at {{name}}",
       "section": "{{label}} ({{count}})",

@@ -12,6 +12,7 @@ import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LocationWarningMark } from '@/components/location/LocationWarningMark'
 import { SearchInput } from '@/components/shared/SearchInput'
+import { WarningDot } from '@/components/shared/WarningDot'
 import { badgeVariants } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -100,8 +101,13 @@ interface LocationSwitcherProps {
  * **Warnings (sub-locations plan PR W3, N14).** A row whose location has
  * something to look at shows the warning icon (`LocationWarningMark`) after its
  * name, with the counts in its name and tooltip. The `full` trigger shows
- * the active location's mark after the name; the `compact` one at its
- * corner.
+ * the active location's mark after the name. The `compact` one shows the
+ * warning dot (`WarningDot`) at its top-right corner instead (owner review
+ * of #763 round 3, 2026-12-30): opening the menu shows which row has the
+ * icon. Both triggers end their name in "needs attention" then, because the
+ * button's `aria-label` hides the mark's own name. The counts follow
+ * `countsOf`: sub-location warnings count only with "Include sub-locations"
+ * AND "Show warnings from sub-locations".
  *
  * Vendor-name display rule applies: location names render as-stored (no forced
  * casing), in the menu and in the `full` trigger alike. The `compact`
@@ -127,6 +133,13 @@ export function LocationSwitcher({
   const triggerLabel = activeViewOnly
     ? t('locationSwitcher.triggerLabelViewOnly', { name: activeName })
     : t('locationSwitcher.triggerLabel', { name: activeName })
+  const activeCounts = activeLocation ? countsOf(activeLocation.id) : undefined
+  // `countsOf` is `undefined` when there is nothing to show
+  const activeHasWarning = activeCounts !== undefined
+  // The button's own name: the menu keeps `triggerLabel`
+  const buttonLabel = activeHasWarning
+    ? `${triggerLabel}${t('locationWarnings.attention')}`
+    : triggerLabel
 
   // The person's own sort, the same as Settings › Locations (households H7b,
   // owner decision O53-A). Custom is the default (O52-A).
@@ -178,15 +191,13 @@ export function LocationSwitcher({
           <Button
             variant="neutral"
             className={cn('w-full justify-between px-3', className)}
-            aria-label={triggerLabel}
+            aria-label={buttonLabel}
           >
             <MapPin aria-hidden="true" />
             <span className="flex-1 min-w-0 truncate text-left">
               {activeName}
             </span>
-            {activeLocation && (
-              <LocationWarningMark counts={countsOf(activeLocation.id)} />
-            )}
+            <LocationWarningMark counts={activeCounts} />
             {activeViewOnly && <ViewOnlyBadge />}
             <ChevronDown aria-hidden="true" />
           </Button>
@@ -195,17 +206,12 @@ export function LocationSwitcher({
             size="icon"
             variant="neutral"
             className={cn('relative flex-shrink-0', className)}
-            aria-label={triggerLabel}
+            aria-label={buttonLabel}
           >
             <span aria-hidden="true" className="text-sm font-medium">
               {initial}
             </span>
-            {activeLocation && (
-              <LocationWarningMark
-                counts={countsOf(activeLocation.id)}
-                className="absolute -top-1 -right-1 text-xs"
-              />
-            )}
+            {activeHasWarning && <WarningDot />}
             {activeViewOnly && (
               <Eye
                 aria-hidden="true"

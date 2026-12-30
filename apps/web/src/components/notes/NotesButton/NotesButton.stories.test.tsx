@@ -10,6 +10,8 @@ const {
   ViewerWithNote,
   RecipeCardEmpty,
   RecipeCard,
+  WithWarning,
+  NewNoteWithWarning,
 } = composeStories(stories)
 
 describe('NotesButton stories smoke tests', () => {
@@ -56,5 +58,27 @@ describe('NotesButton stories smoke tests', () => {
     expect(
       screen.getByRole('button', { name: 'Notes for Curry, new' }),
     ).toBeInTheDocument()
+  })
+
+  it('WithWarning shows the warning dot and says "needs attention"', () => {
+    render(<WithWarning />)
+    const button = screen.getByRole('button', {
+      name: 'Notes, needs attention',
+    })
+    expect(button).toContainElement(screen.getByTestId('warning-dot'))
+  })
+
+  it('NewNoteWithWarning keeps both dots apart', () => {
+    render(<NewNoteWithWarning />)
+    expect(
+      screen.getByRole('button', { name: 'Notes, new, needs attention' }),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('notes-new-dot')).toHaveClass('left-1')
+    expect(screen.getByTestId('warning-dot')).toBeInTheDocument()
+  })
+
+  it('WithNote shows no warning dot', () => {
+    render(<WithNote />)
+    expect(screen.queryByTestId('warning-dot')).not.toBeInTheDocument()
   })
 })
