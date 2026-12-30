@@ -28,15 +28,8 @@ new person may not expect (owner answer Q38).
 
 | Pack | Choices | Default |
 |---|---|---|
-| Go bag | a new location, or a new sub-location (one bag for each person: run the pack again for the next bag, Q31) | a new location, **Go bag** / **緊急避難包** |
-| Home stockpile | a new location, a new sub-location, or the active location, by its name (Q30). The active location is offered only when the person may stock there | a new location, **Emergency stockpile** / **防災儲備** |
-
-The choices are a group of two or three buttons, in this order: **A new location**,
-**A new sub-location**, the active location
-([Forms › A choice of 2 or 3 options](/patterns/forms/#a-choice-of-2-or-3-options)).
-With one choice only (a go bag for a person who may not make a sub-location) the
-group is not shown. A long label wraps to a second line instead of being cut, so all
-three fit a 390 px screen.
+| Go bag | always its own location (one bag for each person: run the pack again for the next bag, Q31) | a new location, **Go bag** / **緊急避難包** |
+| Home stockpile | a new location, or the active location, by its name (Q30). The two choices are a group of two buttons ([Forms › A choice of 2 or 3 options](/patterns/forms/#a-choice-of-2-or-3-options)). The active location is offered only when the person may stock there | a new location, **Emergency stockpile** / **防災儲備** |
 
 - The name field is editable. When the typed name is a location the household
   has, and the person may stock there, a line says "**Go bag** already exists. The
@@ -45,27 +38,28 @@ three fit a 390 px screen.
 - Every text names the location. None says "here"
   ([Copy Guidelines](/voice-tone/copy-guidelines/)).
 
-### A new sub-location
+### The new location's parent
 
-**A new sub-location** puts the pack in a new location inside a location the
-household has, for example a go bag inside **Car** (sub-locations design 6, Q30).
+The new location's form has an optional **Parent location** field, under the name
+(sub-locations design 6, Q30; owner review round 1 of PR #764). It puts the pack in a
+new sub-location, for example a go bag inside **Car**. There is no separate choice
+button for a sub-location.
 
+- **The field.** The same field as the Add location dialog of Settings › Locations:
+  **None (top location)** first, then the location tree. **None** is the default, so
+  a person who leaves the field alone gets a top location, as before.
 - **Who sees it.** Only a person who may create a sub-location somewhere: in cloud,
-  an organizer of a top location; in local mode, always. Others see the other
-  choices only.
-- **The parent.** The choice adds the **Parent location** field, the same field as
-  the Add location dialog of Settings › Locations. It lists the location tree, without
-  "None (top location)": that is **A new location**. It starts at the active
-  location, or at the first location that can take one more level.
+  an organizer of a top location; in local mode, always. Others see no Parent field.
 - **Disabled rows.** A row that cannot be picked stays in the list, off, with its
   reason on a second line: too deep for the household's "Levels inside a location",
   or (cloud) a tree where the person is not an organizer
   ([Permissions](/patterns/permissions/)). It is never hidden.
-- **The name.** The name field stays. A location with the same name INSIDE the picked
+- **The same name.** With a parent, only a location with the same name INSIDE that
   parent is reused, so running the pack twice creates nothing twice. A location with
   that name somewhere else is not.
-- The pack box says "Stocked at a new sub-location, **Go bag**, inside **Car**", and
-  the preview says "A new sub-location, **Go bag**, will be created inside **Car**."
+- With a parent, the pack box says "Stocked at a new sub-location, **Go bag**, inside
+  **Car**", and the preview says "A new sub-location, **Go bag**, will be created
+  inside **Car**."
 
 ### A location the pack makes shows its warnings
 

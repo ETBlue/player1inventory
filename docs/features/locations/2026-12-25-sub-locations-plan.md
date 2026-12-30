@@ -858,9 +858,8 @@ Packs*, *A new sub-location* and *A location the pack makes shows its warnings*.
 
 | Plan said | As built |
 |---|---|
-| the button "Inside {location}" | the button says **A new sub-location** (TW 新的子據點); the parent is picked in the **Parent location** field under it. The pack box and the preview name both: "Stocked at a new sub-location, Go bag, inside Car" |
-| the picker reuses `moveTargets` | `moveTargets` is for a location that exists (it needs its id). A new location uses `newLocationParents` (same file, added by W1b round 2 for the Add location dialog), without "None (top location)": that is the "A new location" choice |
-| the third choice for the home stockpile | the go bag gets it too (Q30 lists it for both). A go bag then shows two choices; with one choice only the group is not shown |
+| the third choice "Inside {location}" | **no third choice** (owner review round 1 of #764). The new location's form has an optional **Parent location** field, "None (top location)" by default, for both packs. The home stockpile keeps its two choices; the go bag keeps none. The pack box and the preview name the parent: "Stocked at a new sub-location, Go bag, inside Car". (The first version of #764 had a third button, **A new sub-location**.) |
+| the picker reuses `moveTargets` | `moveTargets` is for a location that exists (it needs its id). A new location uses `newLocationParents` (same file, added by W1b round 2 for the Add location dialog), with its "None (top location)" row |
 | `createLocation(name, description, parentId)` | the pack sends no description, as T4 did |
 | (not said) the switches on a pack location | they go on for EVERY location a pack creates, the T4 "A new location" choice too (N9). `createLocation` takes no switches, so the writers send them right after it (local `updateLocation`, cloud `UpdateLocation`). The plan keeps `warningsAt`, so a second Add after a failure sends them again and creates no second location. A location the pack only reuses keeps its own switches |
 | (not said) the same name twice | with a parent, only a location with the same name inside that parent is reused |
@@ -903,7 +902,7 @@ Packs*, *A new sub-location* and *A location the pack makes shows its warnings*.
 | 2.1 the switch fields in S2 | S1 adds every column, so S2 has no migration | P4: one migration for the feature (fewer clashes with the VC migrations) |
 | 9 one W1 | about 2000 lines | split into W1a (display) and W1b (writes and dialogs) |
 | 9 S2 "server `markStockChecked` reuse" | it exists and needs no change | nothing in S2; W3 adds the web document |
-| 6 "The picker is the Move to… picker" (W4.1 says `moveTargets`) | `moveTargets` needs the id of a location that exists | W4 uses `newLocationParents`, the Add location dialog's list |
+| 6 "The picker is the Move to… picker" (W4.1 says `moveTargets`) | `moveTargets` needs the id of a location that exists | W4 uses `newLocationParents`, the Add location dialog's list. And no third choice: a Parent field in the new location's form (owner review of #764) |
 | N10 "a bag's Pantry gets Mark as checked" | a top location can have the "Not checked" switch too | Mark as checked shows on every location whose switch is on (W3.2) |
 | 2.2 "v28 today; T4 may take one first" | T4 adds no Dexie version; VC4 adds one | order rule 5 |
 

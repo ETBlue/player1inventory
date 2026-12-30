@@ -376,12 +376,13 @@ test('user can add a go bag into a new location, with the water target', async (
   ).toEqual([locations['My Home']])
 })
 
-// Sub-locations plan PR W4: the pack's "A new sub-location" choice. The go
-// bag goes inside My Home: the new location has My Home as its parent, its
-// three warning switches are on with 180 days (decision N9), and the water
-// row is stocked at the bag. What lets it fail: a run that drops the parent
-// makes a top location; a run that skips the switches leaves them off.
-test('user can add a go bag as a new sub-location, with its warnings on', async ({
+// Sub-locations plan PR W4 (owner review round 1 of #764): the new pack
+// location's optional "Parent location" field. The go bag goes inside My
+// Home: the new location has My Home as its parent, its three warning
+// switches are on with 180 days (decision N9), and the water row is stocked
+// at the bag. What lets it fail: a run that drops the parent makes a top
+// location; a run that skips the switches leaves them off.
+test('user can add a go bag as a new location inside My Home, with its warnings on', async ({
   page,
   request,
   baseURL,
@@ -390,14 +391,14 @@ test('user can add a go bag as a new sub-location, with its warnings on', async 
   const template = new AddFromTemplatePage(page)
   await template.navigateTo()
 
-  // When the user starts the go bag and picks "A new sub-location"; the
-  // parent starts at the active location, My Home
+  // When the user starts the go bag; the parent starts at "None (top
+  // location)", and the user picks My Home
   await template.openEmergencyPacks()
   await page.getByRole('button', { name: 'Go bag' }).click()
-  await page.getByRole('button', { name: 'A new sub-location' }).click()
-  await expect(
-    page.getByRole('combobox', { name: 'Parent location' }),
-  ).toContainText('My Home')
+  const parent = page.getByRole('combobox', { name: 'Parent location' })
+  await expect(parent).toContainText('None (top location)')
+  await parent.click()
+  await page.getByRole('option', { name: /^My Home/ }).click()
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(
     page.getByText('Stocked at a new sub-location, Go bag, inside My Home'),
