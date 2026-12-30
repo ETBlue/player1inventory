@@ -120,6 +120,23 @@ In code, `ItemListToolbar` renders the first three groups in one cell and its `c
 
 On a 320 px phone, row 2 holds at most six icon buttons, so every button stays inside the screen.
 
+### Inverted means active
+
+**In a top bar or a toolbar, an inverted icon button (`neutral`, filled) means "active": the
+current view, or a panel that is open.** Never use inversion for any other state (owner
+rule, 2026-12-30, review of #763 round 8). Off is `neutral-outline` or `neutral-ghost`.
+
+| Button | Inverted while |
+|---|---|
+| list or grid (`ViewToggle`), shelf / vendor / recipe (`GroupByToggle`) | it is the current view |
+| filters, search, relations (`ItemListToolbar`, `CookingControlBar`, Add from template) | its row is open (`aria-pressed`) |
+| Select (`SelectModeButton`) | Select mode is on |
+| the notes button ([Notes › The notes button](/patterns/notes/#the-notes-button)) | its panel is open (`aria-expanded`). A note or a warning never inverts it: a note changes the icon, a warning shows the [warning dot](/components/icons/#the-warning-dot) |
+| the location page's warning button ([Notes › The warning panel](/patterns/notes/#the-warning-panel)) | its panel is open (`aria-expanded`) |
+
+A button that opens a panel says so with `aria-expanded`. A button that shows or hides a
+row of the toolbar uses `aria-pressed`. Never use both on one button.
+
 ### The settings button is always the right-most control
 
 **A settings button in a top bar is always the right-most control of row 1.** It comes after Cancel, Done, Add, Save and every other action. So a person finds it in the same place on every page, and Tab reaches it last. Where Save itself goes: [Forms › Save in the top bar](/patterns/forms/#save-in-the-top-bar).

@@ -377,8 +377,9 @@ On the own view and inside a bag, everything works as it does today.
   Round 4 (same day): the dot's centre sits on the button's top-right corner, half
   outside the button, so it never covers the button's text or icon. Round 5: a new note
   and a warning share one dot, split in half (left "new", right warning); the notes
-  button is an outline button, inverted only when a note shows. Round 6: the icon stays
-  the same outline graphic in both states.
+  button is an outline button, inverted only when a note shows. Round 8 replaced rounds 5 to 7:
+  the notes button and the warning button are inverted only while their panel is open,
+  and the note icon is `StickyNote` with no note, `Sticker` with one or more.
 - On a parent: its own items always count. Bag items count only with "Include
   sub-locations" AND "Show warnings from sub-locations" (Q56, Q66). With "{name} only" they
   never count.

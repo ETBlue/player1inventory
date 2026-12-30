@@ -25,24 +25,23 @@ settings link stays the last control of the row.
   last opened it, or **Notes, empty** when no note shows in its panel. On a Cooking
   recipe card it is a small button named **Notes for (recipe name)** (and **Notes for
   (recipe name), empty**).
-- **Empty and "has a note" look different** (since 2026-12-10). The icon is the same
-  **outline** sticky note in both states (since owner review of #763 round 6,
-  2026-12-30; before, a note filled the icon). A note inverts the button (next point),
-  and the name says "empty" when no note shows. The top bar button
-  counts every note its panel shows (the location note, plus the vendor, shelf or recipe
-  note of the page); a recipe card button counts that recipe's note. Only notes of the
-  active location count. **A description or a link is not a note**: alone, it does not
-  invert the button, keeps the name "empty", and adds no dot (owner decision 2026-12-12).
-- **An outline button, inverted for a note** (owner review of #763 round 5, 2026-12-30).
-  The button has a visible border, like the list/grid toggle next to the location
-  switcher: `neutral-outline` with no note, `neutral` (filled, like the toggle's "on"
-  side) when at least one note shows. **A warning alone does not invert it**: a warning
-  shows only the dot. A description or a link alone does not invert it either. The icon
-  stays the same outline graphic, drawn in the inverted colour, as on the toggle's "on"
-  side (round 6). "Has a note" is told by the button's fill, and by its name ("empty"
-  when there is none), not by colour alone.
+- **The icon tells whether there is a note** (owner rule, 2026-12-30, review of #763
+  round 8). lucide **`StickyNote`** when no note shows in its panel; lucide **`Sticker`**
+  when one or more notes show. The same rule holds wherever the note icon appears: the
+  notes button in the top bar, the small button on a Cooking recipe card, and the
+  [card mark](#the-card-mark) (which shows only with a note, so it is always `Sticker`).
+  The name says it too: "Notes, empty" with no note. The top bar button counts every
+  note its panel shows (the location note, plus the vendor, shelf or recipe note of the
+  page); a recipe card button counts that recipe's note. Only notes of the active
+  location count. **A description or a link is not a note**: alone, it keeps
+  `StickyNote`, the name "empty", and adds no dot (owner decision 2026-12-12).
+- **An outline button, inverted while its panel is open** (round 8). The button has a
+  visible border (`neutral-outline`). It is inverted (`neutral`) only while its panel is
+  open, as every top bar button is inverted only when it is active
+  ([List toolbars › Inverted means active](/patterns/list-toolbars/#inverted-means-active)).
+  A note or a warning never inverts it.
 - **The dot** is a 10 px filled circle centred on the button's top-right corner (half
-  outside the button, since 2026-12-30), separate from the button's fill: the dot says "new", the fill says "has a note". It is hidden from screen
+  outside the button, since 2026-12-30), separate from the icon: the dot says "new", the `Sticker` icon says "has a note". It is hidden from screen
   readers; the button's name says "new" instead. It is per device (`localStorage`,
   `notes-seen`). A note the person wrote never shows the dot.
 - **The warning dot** (Pantry pages, since 2026-12-30): while the panel's warnings section
@@ -134,7 +133,9 @@ owner review of #763, 2026-12-30). There is no extra top bar button.
 **The location page (Settings › Locations › a location) has a warning button in its top
 bar**, to the left of **Save**, only while the location has a warning. The button is the
 [warning icon](/components/icons/#the-warning-icon) as a ghost icon button, named with the
-counts ("Needs attention: 1 not checked"), with `aria-expanded`.
+counts ("Needs attention: 1 not checked"), with `aria-expanded`. It is inverted while its
+panel is open, and only then (round 8;
+[List toolbars › Inverted means active](/patterns/list-toolbars/#inverted-means-active)).
 
 - **It works like the notes button and panel.** The panel lies over the page under the
   top bar, full width, and dims the page under it. The button, Escape, or a click on the
@@ -211,8 +212,8 @@ A group card (Pantry group views) or a cart card (Shopping list) whose place has
 **at this location** shows a small note icon. A screen reader hears "Has a note": on a
 group card in the card's description, after the counts; on a cart card in its name. The
 "none" cards (No vendor, Unsorted, Not added to recipe) get it too. The mark is the
-**outline** sticky note, the same graphic as the notes button (owner review of #763
-round 7, 2026-12-30; it was filled before). A card with no note shows
+lucide **`Sticker`**, the "one or more notes" icon of the notes button (owner review of
+#763 round 8, 2026-12-30). A card with no note shows
 no mark at all: the mark is not a button, so an outline mark on every card would only add
 noise.
 
@@ -271,7 +272,7 @@ A shop has branches, and each branch has an address. The description of **one ve
 location** (the cart) holds that: a short text and links, for example which Costco to use and
 where it is. Design: `docs/global/notes/2026-12-14-cart-description-design.md`.
 
-- **It is not a note.** It lasts. It has no "new" dot, never fills the notes icon, is not in the
+- **It is not a note.** It lasts. It has no "new" dot, never turns the notes icon into `Sticker`, is not in the
   checkout confirm, and checkout never clears it.
 - **On Shopping** it shows in the notes panel of the cart, right after the vendor's own
   description, under the heading "About Costco at My Home". The "No vendor" cart has none.

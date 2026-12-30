@@ -816,6 +816,8 @@ Branch `feature/sub-locations-w3-warnings`. Web only: no server change, no Dexie
 
 **Round 7:** the card note mark (`NoteMark`, on group cards and cart cards) uses the outline icon too. No place uses the filled note icon any more.
 
+**Round 8:** in a top bar, inverted means "active" (the current view or an open panel). The notes button and the location page's warning button are inverted only while their panel is open. The note icon is lucide `StickyNote` with no note and `Sticker` with one or more, on the button and on `NoteMark`. Rules in the design guide: *List toolbars › Inverted means active* and *Notes*.
+
 Known gaps:
 
 - A low interchangeable group counts in the icon (cloud) but is not listed in the panel.
