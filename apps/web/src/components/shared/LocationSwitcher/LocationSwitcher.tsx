@@ -151,6 +151,12 @@ export function LocationSwitcher({
   )
   const isTree = hasSubLocations(locations)
   const [query, setQuery] = useState('')
+  // Both triggers are inverted only while the list is open (owner review of
+  // #763 round 9): in a top bar, inverted means "active", the current view
+  // or an open panel (design guide *List toolbars › Inverted means active*).
+  // Radix sets `aria-expanded` on the trigger.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const triggerVariant = menuOpen ? 'neutral' : 'neutral-outline'
   const searching = query.trim() !== ''
   const showSearch = locations.length > 1
   const rows = searching
@@ -183,13 +189,14 @@ export function LocationSwitcher({
   return (
     <DropdownMenu
       onOpenChange={(open) => {
+        setMenuOpen(open)
         if (!open) setQuery('')
       }}
     >
       <DropdownMenuTrigger asChild>
         {variant === 'full' ? (
           <Button
-            variant="neutral"
+            variant={triggerVariant}
             className={cn('w-full justify-between px-3', className)}
             aria-label={buttonLabel}
           >
@@ -204,7 +211,7 @@ export function LocationSwitcher({
         ) : (
           <Button
             size="icon"
-            variant="neutral"
+            variant={triggerVariant}
             className={cn('relative flex-shrink-0', className)}
             aria-label={buttonLabel}
           >

@@ -107,6 +107,34 @@ describe('LocationSwitcher', () => {
     })
   })
 
+  // In a top bar, inverted means "active" (owner review of #763 round 9):
+  // both triggers are outline while the list is closed, inverted while open
+  it.each([
+    'compact',
+    'full',
+  ] as const)('user sees the %s trigger inverted only while the list is open', async (variant) => {
+    renderSwitcher({ variant })
+    const user = userEvent.setup()
+    const trigger = await screen.findByRole('button', {
+      name: /switch location/i,
+    })
+    // Closed: outline
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).not.toHaveClass('bg-importance-neutral-background')
+    expect(trigger).toHaveClass('border-importance-neutral-background')
+    // Open: inverted
+    await user.click(trigger)
+    await screen.findByRole('menuitem', { name: /^My Home/ })
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(trigger).toHaveClass('bg-importance-neutral-background')
+    // Closed again: outline
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+    )
+    expect(trigger).not.toHaveClass('bg-importance-neutral-background')
+  })
+
   it('defaults to the local location when nothing is stored', async () => {
     // Given no stored active location
     renderSwitcher()
