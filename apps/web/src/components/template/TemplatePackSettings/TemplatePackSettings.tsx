@@ -254,7 +254,7 @@ export function TemplatePackSettings({
             </legend>
             {/* Two or three options: a group of buttons (design guide, Forms
                 › A choice of 2 or 3 options); the fieldset is the group */}
-            <div className="flex items-center">
+            <div className="flex items-stretch">
               {choices.map((choice, index) => (
                 <Button
                   key={choice.key}
@@ -263,7 +263,9 @@ export function TemplatePackSettings({
                   variant={where === choice.key ? 'neutral' : 'neutral-outline'}
                   onClick={() => setWhere(choice.key)}
                   className={cn(
-                    'flex-1 min-w-0',
+                    // A long label wraps to a second line, so three
+                    // choices fit a 390 px screen without cutting a word
+                    'flex-1 min-w-0 h-auto min-h-9 py-1.5 whitespace-normal leading-tight',
                     index > 0 && '-ml-px rounded-tl-none rounded-bl-none',
                     index < choices.length - 1 &&
                       'rounded-tr-none rounded-br-none',
@@ -271,7 +273,7 @@ export function TemplatePackSettings({
                     choice.ownCasing && 'normal-case',
                   )}
                 >
-                  <span className="truncate">{choice.label}</span>
+                  <span className="break-words">{choice.label}</span>
                 </Button>
               ))}
             </div>
