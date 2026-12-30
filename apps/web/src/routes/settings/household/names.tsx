@@ -53,6 +53,7 @@ import type { NameLanguage } from '@/types'
 // The "Missing names" page (catalog templates design 8; plan PR T3, task
 // T3.2). Both modes. It lists every catalog row with a name in one language
 // only, in both directions, with the template's proposal for the empty one.
+// What people see and why: design guide `patterns/ai-suggestions.mdx`.
 //
 // - Approve writes the typed text (the AI suggestion or the proposal at
 //   first) into the EMPTY language only (`useApproveMissingNames`): local

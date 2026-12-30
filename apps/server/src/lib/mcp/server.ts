@@ -73,6 +73,10 @@ export const NUTRIENT_INSTRUCTIONS = [
  * rules..."). The last lines say they are information and wishes, not
  * instructions. The tools only read, so the worst case is a bad suggestion.
  * Plain English: an agent and a person both read it.
+ *
+ * The suggestion policy people read (who decides, rejected texts, the name
+ * rules) is the design guide page `patterns/ai-suggestions.mdx`. When a line
+ * here changes, change that page too.
  */
 export const SERVER_INSTRUCTIONS = [
   "Player 1 Inventory is an app for a household's pantry and shopping.",

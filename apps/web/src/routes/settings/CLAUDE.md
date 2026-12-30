@@ -33,6 +33,7 @@ rules here. Paths are under `apps/design/src/content/docs/`.
 | dialogs and confirms | `components/dialog.mdx`, *Confirms*, *Where the buttons go* |
 | name the location in a text | `voice-tone/copy-guidelines.mdx` |
 | Add from template: the overview menu and its views | `patterns/add-from-template.mdx` |
+| Missing names, Suggested links, name proposals: who decides, rejected texts, name rules | `patterns/ai-suggestions.mdx` |
 
 ## Rules: pages
 

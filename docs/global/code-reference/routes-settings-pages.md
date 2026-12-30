@@ -163,6 +163,9 @@ Deleting a tag, tag type, vendor, recipe, shelf or location also cleans up what 
 Design `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, section 8;
 plan PR T3 and its *As built (PR T3)*. Both modes.
 
+What people see and why (who decides, rejected texts, the name rules): design guide
+`patterns/ai-suggestions.mdx`. This section holds the code rules only.
+
 | Part | Rule |
 |---|---|
 | The list | `missingNames` (`lib/missingNames.ts`): items, each item's two units, tags, tag types, vendors, recipes, shelves (not the system shelf). Both directions, whatever the app language |
