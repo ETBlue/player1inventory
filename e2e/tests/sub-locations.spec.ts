@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { readRows, seedRows } from '../helpers/locationSeed'
 import { expectSaveDone } from '../helpers/saveDone'
+import { NotesPanel } from '../pages/NotesPanel'
 import { PantryPage } from '../pages/PantryPage'
 import { LocationsPage } from '../pages/settings/LocationsPage'
 
@@ -21,7 +22,7 @@ import { LocationsPage } from '../pages/settings/LocationsPage'
 // | 9 | the Pantry total view (PR W2) | House shows the total of House and Go bag, never Car; "House only" shows House's own; quick edit writes the picked place only |
 // | 10 | Shopping on the total view (PR W2b) | House's cart lists a Go bag item; the checkout puts Water in House, never in Go bag |
 // | 11 | Cooking on the total view (PR W2b) | the person leaves House out, so the cook takes from Go bag; never Car |
-// | 12 | warnings (PR W3) | "Not checked" on Go bag gives House a `!` with its name (the bag's count, default choice); Mark as checked on House's total view clears it and stores the check |
+// | 12 | warnings (PR W3) | "Not checked" on Go bag gives Go bag's page a warning button whose panel lists Water; House gets the warning icon with its name (the bag's count, default choice) and its notes panel lists Water "in Go bag"; Mark as checked on House's total view clears it and stores the check |
 //
 // ── THE FIXTURE ──────────────────────────────────────────────────────────────
 //
@@ -639,13 +640,17 @@ test('user can turn on a warning for a sub-location, see the ! on its parent, an
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expectSaveDone(page)
 
-  // Then Go bag's title has the mark, with the count in its name
+  // Then the top bar has the warning button, named with the count (owner
+  // review of #763), and it opens the warning panel with Water as a link
+  await locations.warningButton('Needs attention: 1 not checked').click()
+  const warningPanel = page.getByRole('region', {
+    name: 'Warnings for Go bag',
+  })
   await expect(
-    locations.warningMark(
-      page.getByRole('main'),
-      'Needs attention: 1 not checked',
-    ),
+    warningPanel.getByRole('link', { name: 'Water', exact: true }),
   ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(warningPanel).toHaveCount(0)
 
   // And in the Pantry the switcher shows the mark on House (it includes
   // its sub-locations by default), on the trigger and on House's row;
@@ -653,6 +658,16 @@ test('user can turn on a warning for a sub-location, see the ! on its parent, an
   await page.goto('/')
   const pantry = new PantryPage(page)
   await expect(page.getByRole('main').getByText('Water')).toBeVisible()
+  // The notes panel lists Water under House's warnings, naming the bag
+  const notes = await new NotesPanel(page).open()
+  const warnings = notes.getByRole('region', {
+    name: 'Needs attention at House',
+  })
+  await expect(
+    warnings.getByRole('listitem').filter({ hasText: 'Water' }),
+  ).toHaveText('Water in Go bag')
+  await page.keyboard.press('Escape')
+  await expect(notes).toHaveCount(0)
   await expect(
     locations.warningMark(
       locations.switcher(),
