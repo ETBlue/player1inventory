@@ -2,6 +2,8 @@
 
 Status: **in review** (written 2026-12-25). Owner answers to N1 to N15 recorded on 2026-12-25
 (section 10). No question is open.
+Built so far (web): W1a, W1b, W2, W3 merged; W4 (the pack's "A new sub-location" choice,
+section 6) in review. A location a pack makes turns its warnings on (N9) since W4.
 
 Plan: [`2026-12-25-sub-locations-plan.md`](2026-12-25-sub-locations-plan.md) (approved 2026-12-25).
 

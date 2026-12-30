@@ -832,7 +832,7 @@ Known gaps:
 
 Design 6. Starts after T4 is merged (order rule 7).
 
-- [ ] **W4.1 "Inside {location}".** The pack's "where" step gets the third choice; it shows
+- [x] **W4.1 "Inside {location}".** The pack's "where" step gets the third choice; it shows
   only when the person may create a sub-location somewhere (cloud: organizer of a top
   location; local: always). The choice of the parent reuses `moveTargets`
   (`lib/locationMove.ts`) and `ParentLocationField` (W1b) with the same disabled rows. The run: `createLocation(name, description, parentId)`, then
@@ -841,13 +841,30 @@ Design 6. Starts after T4 is merged (order rule 7).
   (`routes/settings/household/template.pack.test.tsx`, `lib/emergencyPack.test.ts`).
   Mutations: show the choice to a person who is organizer nowhere → red; leave the
   switches off on a pack location → red.
-- [ ] **W4.2 Docs.** The emergency packs design guide page (from T4): the third choice. The
+- [x] **W4.2 Docs.** The emergency packs design guide page (from T4): the third choice. The
   addendum's Q30 row: built. This plan; the design status line; `docs/INDEX.md` (✅ when
   R3 is merged).
 - E2E: `e2e/tests/catalog-templates.spec.ts` (local and cloud where listed),
   `a11y.spec.ts` (local).
 - Before and after screenshots at 390 px: the "where" step.
 - Gate: focused (`pnpm gate`).
+
+### As built (PR W4)
+
+Branch `feature/sub-locations-w4-pack-inside-web`. Web only: no server change, no Dexie
+version, no new web document (it reuses `CreateLocation` with `parentId`, and
+`UpdateLocation` for the switches). What people see: design guide *Patterns › Emergency
+Packs*, *A new sub-location* and *A location the pack makes shows its warnings*.
+
+| Plan said | As built |
+|---|---|
+| the button "Inside {location}" | the button says **A new sub-location** (TW 新的子據點); the parent is picked in the **Parent location** field under it. The pack box and the preview name both: "Stocked at a new sub-location, Go bag, inside Car" |
+| the picker reuses `moveTargets` | `moveTargets` is for a location that exists (it needs its id). A new location uses `newLocationParents` (same file, added by W1b round 2 for the Add location dialog), without "None (top location)": that is the "A new location" choice |
+| the third choice for the home stockpile | the go bag gets it too (Q30 lists it for both). A go bag then shows two choices; with one choice only the group is not shown |
+| `createLocation(name, description, parentId)` | the pack sends no description, as T4 did |
+| (not said) the switches on a pack location | they go on for EVERY location a pack creates, the T4 "A new location" choice too (N9). `createLocation` takes no switches, so the writers send them right after it (local `updateLocation`, cloud `UpdateLocation`). The plan keeps `warningsAt`, so a second Add after a failure sends them again and creates no second location. A location the pack only reuses keeps its own switches |
+| (not said) the same name twice | with a parent, only a location with the same name inside that parent is reused |
+| (not said) the TW texts | the pack texts said 地點 for location; they now say 據點, like the rest of the app |
 
 ---
 
@@ -886,6 +903,7 @@ Design 6. Starts after T4 is merged (order rule 7).
 | 2.1 the switch fields in S2 | S1 adds every column, so S2 has no migration | P4: one migration for the feature (fewer clashes with the VC migrations) |
 | 9 one W1 | about 2000 lines | split into W1a (display) and W1b (writes and dialogs) |
 | 9 S2 "server `markStockChecked` reuse" | it exists and needs no change | nothing in S2; W3 adds the web document |
+| 6 "The picker is the Move to… picker" (W4.1 says `moveTargets`) | `moveTargets` needs the id of a location that exists | W4 uses `newLocationParents`, the Add location dialog's list |
 | N10 "a bag's Pantry gets Mark as checked" | a top location can have the "Not checked" switch too | Mark as checked shows on every location whose switch is on (W3.2) |
 | 2.2 "v28 today; T4 may take one first" | T4 adds no Dexie version; VC4 adds one | order rule 5 |
 
