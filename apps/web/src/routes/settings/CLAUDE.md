@@ -166,6 +166,9 @@ The four `…/$id/items` tabs must not read or write the stock of a location.
    draft (`draft.shown`). Design: `docs/features/locations/2026-12-18-location-items-tab-design.md`,
    section 3.
 
+5. **Select all shown only while the list is filtered** (`isListFiltered`, `lib/listFiltered.ts`).
+   Rule: design guide *Patterns › List Toolbars*, *The select-all checkbox*.
+
 On the recipe tab a new link gets `defaultAmount: consumeAmount || 1`. An amount of 0 means "optional"
 in cooking.
 
