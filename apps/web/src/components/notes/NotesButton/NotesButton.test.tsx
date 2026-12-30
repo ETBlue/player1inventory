@@ -39,9 +39,9 @@ describe('NotesButton', () => {
     ).toBeInTheDocument()
   })
 
-  // Empty and filled look different by SHAPE, not by colour alone (owner
-  // request 2026-12-10): an outline icon when no note shows in the panel,
-  // a filled icon when one does. The name says it too.
+  // Empty and "has a note" (owner review of #763 round 6, 2026-12-30): the
+  // SAME outline icon in both states. A note inverts the button (its fill),
+  // and the name says "empty" when no note shows.
   it('user sees an outline icon and "empty" in the name when there is no note', () => {
     renderButton({ canEdit: true, hasNote: false })
     const button = screen.getByRole('button', { name: 'Notes, empty' })
@@ -49,11 +49,12 @@ describe('NotesButton', () => {
     expect(button.querySelector('svg')).not.toHaveClass('fill-current')
   })
 
-  it('user sees a filled icon and no "empty" in the name when there is a note', () => {
+  it('user sees the same outline icon on an inverted button and no "empty" in the name when there is a note', () => {
     renderButton({ canEdit: true, hasNote: true })
     const button = screen.getByRole('button', { name: 'Notes' })
     expect(button).toHaveAttribute('data-note-state', 'filled')
-    expect(button.querySelector('svg')).toHaveClass('fill-current')
+    expect(button).toHaveClass('bg-importance-neutral-background')
+    expect(button.querySelector('svg')).not.toHaveClass('fill-current')
   })
 
   it('user sees "empty" in the name of a recipe card button with no note', () => {

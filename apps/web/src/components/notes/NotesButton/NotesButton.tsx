@@ -46,14 +46,14 @@ export interface NotesButtonProps {
  * the first note; a viewer only when a note, a description or a link shows in
  * the panel (`hasAbout`, since notes descriptions PR B). So it renders nothing
  * for a viewer with nothing to read. A description alone keeps the icon
- * empty ("Notes, empty"): the filled icon means a note (owner, Q4). The dot says a shown note is new on this device; the
+ * empty ("Notes, empty"): only a note inverts the button (owner, Q4; the icon itself no longer changes since round 6). The dot says a shown note is new on this device; the
  * label says it too ("Notes, new"), and the dot itself is hidden from screen
  * readers.
  *
- * Empty and filled (owner request 2026-12-10): with no note in the panel the
- * icon is an outline and the name adds "empty" ("Notes, empty"); with a note
- * the icon is filled. The difference is the shape, not a colour, and the
- * name says it too. The "new" dot is a separate mark on the corner.
+ * Empty and "has a note": with no note in the panel the name adds "empty"
+ * ("Notes, empty"). Until round 6 of the #763 review a note also filled the
+ * icon; now the button's inverted fill shows it (below). The "new" dot is a
+ * separate mark on the corner.
  *
  * Warning (owner review of #763 round 3, 2026-12-30): with `hasWarning` the
  * warning dot (`WarningDot`) shows on the top-right corner and the name ends
@@ -64,8 +64,10 @@ export interface NotesButtonProps {
  *
  * The button (round 5): an outline button (`neutral-outline`), inverted
  * (`neutral`, like the view toggle's "on" side) ONLY when a note shows. A
- * warning alone does not invert it. The filled icon stays: with the name's
- * "empty", it says "has a note" by shape, not by colour alone.
+ * warning alone does not invert it. The icon is the same outline in both
+ * states (round 6), drawn in the button's text colour: the inverted fill
+ * says "has a note", as on the view toggle's "on" side, and the name says
+ * "empty" when no note shows.
  */
 export function NotesButton({
   canEdit,
@@ -110,7 +112,7 @@ export function NotesButton({
       data-note-state={hasNote ? 'filled' : 'empty'}
       onClick={onClick}
     >
-      <StickyNote className={cn(hasNote && 'fill-current')} />
+      <StickyNote />
       {isNew && !hasWarning && (
         <span
           aria-hidden="true"

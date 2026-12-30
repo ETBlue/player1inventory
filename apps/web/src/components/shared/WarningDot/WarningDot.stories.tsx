@@ -56,7 +56,7 @@ export const SplitWithNew: Story = {
       className="relative"
       aria-label="Notes, new, needs attention"
     >
-      <StickyNote className="fill-current" />
+      <StickyNote />
       <WarningDot withNew />
     </Button>
   ),
