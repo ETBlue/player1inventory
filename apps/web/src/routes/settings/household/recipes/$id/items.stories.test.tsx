@@ -39,9 +39,13 @@ describe('Settings recipe detail items tab stories smoke tests', () => {
     expect(screen.queryByText('Plate')).not.toBeInTheDocument()
   })
 
-  it('WithItems shows each amount with its unit, no Select all, and a top bar Save that is off until a change', async () => {
+  it('WithItems shows the unit of each item in its card, no Select all, and a top bar Save that is off until a change', async () => {
     render(<WithItems />)
-    expect(await screen.findByText('Broccoli: 200 g')).toBeInTheDocument()
+    expect(
+      within(await screen.findByRole('link', { name: /broccoli/i })).getByText(
+        'g',
+      ),
+    ).toBeInTheDocument()
     // The list is not filtered, so there is no Select all
     expect(screen.queryByLabelText('Select all shown')).not.toBeInTheDocument()
     const save = await within(await screen.findByRole('main')).findByRole(

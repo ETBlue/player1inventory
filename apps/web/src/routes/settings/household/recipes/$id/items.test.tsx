@@ -204,7 +204,7 @@ describe('Recipe Detail - Items Tab', () => {
     await user.click(plus)
 
     // Then the row shows 3, Save is on, and nothing is written yet
-    expect(await screen.findByText('Noodles: 3 pack')).toBeInTheDocument()
+    expect(await screen.findByText('Noodles: 3')).toBeInTheDocument()
     expect(await saveButton()).toBeEnabled()
     expect((await db.recipes.get(recipe.id))?.items[0]?.defaultAmount).toBe(1)
 
@@ -956,7 +956,7 @@ describe('Recipe Detail - Items Tab', () => {
         await screen.findByText('Could not save the change. Please try again.'),
       ).toBeInTheDocument()
       await waitFor(async () => expect(await saveButton()).toBeEnabled())
-      expect(screen.getByText('Noodles: 2 pack')).toBeInTheDocument()
+      expect(screen.getByText('Noodles: 2')).toBeInTheDocument()
       expect((await db.recipes.get(recipe.id))?.items[0]?.defaultAmount).toBe(1)
       await rejections.settle()
       expect(rejections.list).toEqual([])
@@ -1270,7 +1270,7 @@ describe('Recipe Detail - Items Tab', () => {
       expect(screen.getByLabelText('Select all shown')).toBeChecked()
     })
 
-    it('user sees the unit next to each amount', async () => {
+    it('user sees the unit of each item in its card', async () => {
       // Given Milk counted in bottles and Flour measured in grams
       const milk = await makeUnitItem('Milk', { packageUnit: 'bottle' })
       const flour = await makeUnitItem('Flour', {
@@ -1286,17 +1286,18 @@ describe('Recipe Detail - Items Tab', () => {
       ])
       renderItemsTab(recipe.id)
 
-      // Then each amount shows the unit cooking uses for it, on screen (not
-      // only in the screen reader text)
-      const shownAmount = (text: string) =>
-        screen.findByText(
-          (_, el) =>
-            el?.tagName === 'SPAN' &&
-            !el.classList.contains('sr-only') &&
-            el.textContent === text,
-        )
-      expect(await shownAmount('2 bottle')).toBeVisible()
-      expect(await shownAmount('200 g')).toBeVisible()
+      // Then each card shows its unit where Cooking shows "x / y unit"
+      const milkCard = await screen.findByRole('link', { name: /milk/i })
+      expect(within(milkCard).getByText('bottle')).toBeInTheDocument()
+      expect(
+        within(screen.getByRole('link', { name: /flour/i })).getByText('g'),
+      ).toBeInTheDocument()
+      // And the amount control shows the number only, as on Cooking
+      const amountOf = (name: string) =>
+        screen.getByRole('button', { name: `Decrease quantity of ${name}` })
+          .nextElementSibling?.textContent
+      expect(amountOf('Milk')).toBe('2')
+      expect(amountOf('Flour')).toBe('200')
     })
   })
 })

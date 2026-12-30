@@ -1,13 +1,5 @@
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
-import { SquareCheck } from 'lucide-react'
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ItemCard } from '@/components/item/ItemCard'
@@ -17,19 +9,19 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
+import {
+  CheckedOnlyEmpty,
+  CheckedOnlyToggle,
+} from '@/components/shared/CheckedOnlyToggle'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
-import { Button } from '@/components/ui/button'
 import { useItems, useTags, useTagTypes } from '@/hooks'
-import {
-  useAppLanguage,
-  useDisplayName,
-  useUnitName,
-} from '@/hooks/useDisplayName'
+import { useCheckedOnlyView } from '@/hooks/useCheckedOnlyView'
+import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
 import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useItemSortData } from '@/hooks/useItemSortData'
 import { useItemTickDraft } from '@/hooks/useItemTickDraft'
@@ -67,7 +59,6 @@ function RecipeItemsTab() {
   const { t } = useTranslation()
   const language = useAppLanguage()
   const displayName = useDisplayName()
-  const { amountUnit } = useUnitName()
   const { id: recipeId } = Route.useParams()
   const { data: items = [], isLoading } = useItems()
   // The rows wait for the recipe: it decides which rows are assigned. Rows
@@ -240,15 +231,8 @@ function RecipeItemsTab() {
     [items, savedIdSet],
   )
 
-  // "Checked only" (design guide *Patterns › List Toolbars*, *Checked
-  // only*): the rows ticked on screen now, saved or not. `null` = off. The
-  // set holds the rows ticked when the view was turned on, so a row the
-  // person unticks stays on screen until the view is turned off.
-  const [checkedOnlyKeep, setCheckedOnlyKeep] =
-    useState<ReadonlySet<string> | null>(null)
-  const checkedOnly = checkedOnlyKeep !== null
-  const toggleCheckedOnly = () =>
-    setCheckedOnlyKeep(checkedOnly ? null : new Set(draft.shown))
+  // "Checked only" (design guide *Patterns › List Toolbars*, *Checked only*)
+  const checkedOnly = useCheckedOnlyView(draft.shown, draft.isTicked)
 
   const {
     quantities: allQuantities,
@@ -280,11 +264,7 @@ function RecipeItemsTab() {
   const narrowedItems = search.trim()
     ? searchedItems
     : effect.filter(recipeFiltered) // trim guards whitespace-only input
-  const displayItems = checkedOnlyKeep
-    ? narrowedItems.filter(
-        (item) => draft.isTicked(item.id) || checkedOnlyKeep.has(item.id),
-      )
-    : narrowedItems
+  const displayItems = checkedOnly.filter(narrowedItems)
 
   // Assigned-first sort. The groups follow the SAVED list, not the draft, so
   // a row does not jump to the other group under the finger (design
@@ -332,7 +312,7 @@ function RecipeItemsTab() {
     selectedRecipeIds,
     trackingUnitFilter,
     effectActive: effect.active,
-    viewActive: checkedOnly,
+    viewActive: checkedOnly.on,
   })
   const selectableIds = shownIds.filter(
     (id) => draft.isTicked(id) || canAddId(id),
@@ -428,20 +408,10 @@ function RecipeItemsTab() {
               items={listItems}
               hideConsumableFilter
               viewMenu={
-                <Button
-                  size="icon"
-                  variant={checkedOnly ? 'neutral' : 'neutral-ghost'}
-                  onClick={toggleCheckedOnly}
-                  aria-label={t('settings.recipes.items.checkedOnly.label')}
-                  title={t('settings.recipes.items.checkedOnly.tooltip')}
-                  aria-pressed={checkedOnly}
-                  className="lg:w-auto lg:px-3 flex-shrink-0"
-                >
-                  <SquareCheck />
-                  <span className="hidden lg:inline">
-                    {t('settings.recipes.items.checkedOnly.text')}
-                  </span>
-                </Button>
+                <CheckedOnlyToggle
+                  pressed={checkedOnly.on}
+                  onToggle={checkedOnly.toggle}
+                />
               }
               vendors={vendors}
               recipes={allRecipes}
@@ -538,8 +508,9 @@ function RecipeItemsTab() {
                         {...(ticked
                           ? { controlAmount: amountOf(item.id) }
                           : {})}
-                        // The unit cooking takes the amount in
-                        amountUnit={amountUnit(item)}
+                        // The unit the amount is counted in, where Cooking
+                        // shows its "x / y unit" (stock stays hidden)
+                        showUnit
                         minControlAmount={0}
                         onAmountChange={(delta) =>
                           handleAdjustDefaultAmount(item.id, delta)
@@ -562,12 +533,13 @@ function RecipeItemsTab() {
             </Fragment>
           ))}
         {filteredItems.length === 0 &&
-          checkedOnly &&
+          checkedOnly.on &&
           narrowedItems.length > 0 &&
           !search.trim() && (
-            <p className="text-sm text-foreground-muted py-4 px-1">
-              {t('settings.recipes.items.checkedOnly.empty')}
-            </p>
+            <CheckedOnlyEmpty
+              name={recipe ? displayName(recipe) : ''}
+              capitalize
+            />
           )}
         {narrowedItems.length === 0 &&
           (Object.values(filterState).some((ids) => ids.length > 0) ||

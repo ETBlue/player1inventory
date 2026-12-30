@@ -21,6 +21,9 @@ export interface ItemStockSummaryProps {
   // false: only the name. No quantity text, no bar, no "Inactive" word.
   // `ItemCard` passes false on the Settings assignment tabs.
   showStock?: boolean
+  // With `showStock={false}`: the unit alone, where the "x / y unit" text
+  // would be, in the same look (the recipe Items tab)
+  showUnit?: boolean
   // Shown in place of the item's name, for example the name with the search
   // match marked.
   name?: React.ReactNode
@@ -42,6 +45,7 @@ export interface ItemStockSummaryProps {
 export function ItemStockSummary({
   item,
   showStock = true,
+  showUnit = false,
   name,
   nameAs = 'h3',
 }: ItemStockSummaryProps) {
@@ -105,6 +109,11 @@ export function ItemStockSummary({
               : item.unpackedQuantity > 0
                 ? `${displayPacked} (+${item.unpackedQuantity}) / ${item.targetQuantity} ${unitLabel}`
                 : `${currentQuantity} / ${item.targetQuantity} ${unitLabel}`}
+          </span>
+        )}
+        {!showStock && showUnit && (
+          <span className="text-xs font-normal text-foreground-muted whitespace-nowrap">
+            {unitLabel}
           </span>
         )}
       </CardTitle>
