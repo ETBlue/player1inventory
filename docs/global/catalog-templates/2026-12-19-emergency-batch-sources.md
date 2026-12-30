@@ -22,7 +22,7 @@ Medicines 藥品. Then: 止痛藥, 止瀉藥, 胃藥 and 軟便劑 added from Re
 | Older items that gain an `emergency` entry | 11 | their own area files (`food.ts`, `personalCare.ts`, `household.ts`) |
 | New tags | 7: Emergency Supplies 防災用品 and 6 child tags | `tags.ts` |
 | New stores | 2: Showba 小北百貨 (home-goods), DECATHLON 迪卡儂 (a new kind, sports-outdoor) | `vendors.ts` |
-| New units | 14 (58 in all), and "jar" as a second EN word of 罐 | `data/units.ts` |
+| New units | 14 (58 in all), and "jar" as a second EN word of 罐 (a unit of its own since 2026-12-31: see *Units* below) | `data/units.ts` |
 | New item kind for "Pick your stores" | `outdoor` (Outdoor gear 戶外用品) | `lib/addFromTemplate.ts` |
 | Older items renamed to the name rule | 6 | `food.ts`, `household.ts` |
 | Template items after the batch | 276 (177 + 99) | |
@@ -33,6 +33,33 @@ became 14 rows. 防災食品 is a category: it is broken into the real foods of 
 (owner decision 2026-12-19, over Q41). So the batch has 99 new rows. The addendum counted 10 older rows; since
 then the template got `instant-rice` and `unsalted-mixed-nuts` (PR #643), so the batch links
 those two instead of adding a copy.
+
+## Units: "jar" is its own unit (owner request, 2026-12-31)
+
+This batch added "jar" as a second EN word (an alias) of the can row 罐. On 2026-12-31 the
+owner asked for "jar" as a unit of its own: when the owner typed 罐 in a unit field, only
+"can" showed.
+
+- `data/units.ts` has a new row `jar`, `{ en: 'jar', tw: '罐' }`, right after `can`. The
+  table has 60 rows. The can row has no alias now. The alias feature stays in the code,
+  unused (owner decision, 2026-12-31).
+- Typing 罐 shows "罐 · can" and "罐 · jar". Typing "jar" finds the jar row.
+- The Missing names page proposes both "can" and "jar" for a household unit 罐. The field
+  starts empty, and the person picks one. The same rule now holds for 把 ("bunch" and
+  "piece"), which got no proposal before. EN "jar" and EN "can" both propose 罐.
+- The one-time fill does not change: it reads its frozen copy (`FILL_UNITS`, 44 rows, no
+  jar), and 罐 there is still one row.
+- 23 template items moved from `can` to `jar`; 19 stay `can` (14 real cans, tins and spray
+  cans, and 5 that are sold both ways). `data/template/jarUnit.test.ts` pins both lists.
+  The rule is in the content guideline, design 6.3.1, rule 12.
+
+| Unit | Items |
+|---|---|
+| `jar` (23) | 肉鬆, 魚鬆, 海苔酥, 紅蔥酥油, 花生醬, 豆瓣醬, 芝麻醬, 豆腐乳, 即溶咖啡, 甜麵醬, 香椿醬, 義大利麵醬（番茄）, 青醬, 白醬, 破布子, 剝皮辣椒, 雞粉, 香菇粉, 曼秀雷敦, 護髮膜, 髮蠟, 面霜, 凡士林 |
+| `can`, real cans (14) | 罐頭, 鮪魚罐頭, 麵筋, 狗罐頭, 貓罐頭, 番茄汁（無加鹽）, 番茄糊, 奶粉, 成長奶粉, 嬰兒奶粉, 卡式瓦斯罐, 殺蟲劑, 刮鬍泡, WD-40 |
+| `can`, unclear (5) | 沙茶醬, 花瓜, 泡打粉, 韓式辣椒醬, 豬油 |
+
+The batch tables below show the units as they were on 2026-12-19.
 
 ## Sources, checked again on 2026-12-19
 
