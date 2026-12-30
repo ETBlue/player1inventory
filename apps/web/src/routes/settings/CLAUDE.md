@@ -160,7 +160,7 @@ The four `…/$id/items` tabs must not read or write the stock of a location.
    Do not pass a `consumeAmount`.
 
 4. **Every Items tab (and the location tab) saves with the top bar Save.** A tick (a recipe amount
-   too) changes only a `useItemTickDraft` draft; the groups follow the SAVED list; `useLayoutTabSave`
+   too) changes only a `useItemTickDraft` draft; the groups follow the SAVED list (`splitBySaved`, `lib/savedFirst.ts`: saved first, a tick moves no row until Save); `useLayoutTabSave`
    connects the tab to its layout (leave guard, dialog Save). The recipe and shelf tabs send ONE
    `updateRecipe` / `updateShelf` with the whole list, built from the latest saved list plus the
    draft (`draft.shown`). Design: `docs/features/locations/2026-12-18-location-items-tab-design.md`,
@@ -168,6 +168,9 @@ The four `…/$id/items` tabs must not read or write the stock of a location.
 
 5. **Select all shown only while the list is filtered** (`isListFiltered`, `lib/listFiltered.ts`).
    Rule: design guide *Patterns › List Toolbars*, *The select-all checkbox*.
+
+6. **Every Items tab has "Checked only"** (`CheckedOnlyToggle` + `useCheckedOnlyView`), and so do
+   the Add from template pickers. Rule: design guide *Patterns › List Toolbars*, *Checked only*.
 
 On the recipe tab a new link gets `defaultAmount: consumeAmount || 1`. An amount of 0 means "optional"
 in cooking.

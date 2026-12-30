@@ -101,7 +101,7 @@ Use it for any list with more than one sort order: an item list, or a settings l
 | 1. Sort | sort, sort direction | always first ([Sort by in the second row](#sort-by-in-the-second-row)) |
 | 2. Filter | filters, then search | **search is always the last control of the filter group**. A list whose search field is always open treats the field as this last control |
 | 3. Other view options | relations, Sub-locations, Cooking's expand or collapse all, **Checked only** (the Settings Items tabs) | change what the list shows |
-| 4. Actions | Select, **Select all shown** (Add from template, items) | **aligned to the right edge**, with an empty space before them |
+| 4. Actions | Select, **Select all visible** (Add from template; only while filtered) | **aligned to the right edge**, with an empty space before them |
 
 | Row 2 of | Order |
 |---|---|
@@ -110,8 +110,8 @@ Use it for any list with more than one sort order: an item list, or a settings l
 | a cart | sort, direction, filters, search, Sub-locations |
 | Settings Items tabs (a recipe, vendor, tag, shelf or location) | sort, direction, filters, search, Checked only |
 | Cooking | sort, direction, search, expand all, Sub-locations |
-| Add from template, items | filters, search … Select all shown |
-| Add from template, stores | the search field … Select all |
+| Add from template, items | filters, search, Checked only … Select all visible (only while filtered) |
+| Add from template, stores | the search field, Checked only, Select all visible (only while filtered) |
 | Settings › Locations | sort |
 
 These groups are for row 2 only. Row 1 keeps its own rules, such as [the settings button is always the right-most control](#the-settings-button-is-always-the-right-most-control).
@@ -146,9 +146,10 @@ row of the toolbar uses `aria-pressed`. Never use both on one button.
 rows**, so the person does not scroll the whole list to find them. (Owner request,
 2026-12-31.)
 
-Every Settings Items tab with ticks has the view: a recipe, a vendor, a tag, a shelf and a
-location. The same button, in the same place, with the same rules
-(`CheckedOnlyToggle` and `useCheckedOnlyView`).
+Every list with ticks has the view: the Settings Items tabs (a recipe, a vendor, a tag, a
+shelf and a location) and the Add from template pickers (items and stores). The same
+button, in the same place, with the same rules (`CheckedOnlyToggle` and
+`useCheckedOnlyView`).
 
 | Rule | Detail |
 |---|---|
@@ -159,9 +160,10 @@ location. The same button, in the same place, with the same rules
 | a tick | never moves a row. The row stays where it is, ticked or not |
 | a row the person unticks | stays on screen, unticked, until the view is turned off. So a tick taken off by mistake can go back on |
 | with a search or a filter | both apply: the rows that match AND are ticked |
-| nothing ticked | a line that names what is empty: "Nothing is checked yet. Tick an item to add it to *name*." (the recipe, vendor, tag, shelf or location) |
+| nothing ticked | a line that names what is empty: "Nothing is checked yet. Tick an item to add it to *name*." (the recipe, vendor, tag, shelf or location). The pickers say "No sample item is checked yet." and "No sample vendor is checked yet." |
 | Select all | the view counts as a filter, so **Select all shown** shows ([The select-all checkbox](#the-select-all-checkbox)) |
-| the saved order | the saved items first, as without the view. A new tick moves up only after Save. How this fits the rule above is still open (owner question, 2026-12-31) |
+| the order on a Settings Items tab | **saved items stay on top. Unsaved changes stay in place** (owner answer, 2026-12-31). When the tab opens and after Save, the saved items come first, then the rest, each in the list's sort order. A tick or an untick that is not saved yet never moves a row; the rows move only after Save (`splitBySaved`, `lib/savedFirst.ts`) |
+| the order in the Add from template pickers | the list's own order. A pick has no saved state, so a tick never moves a row |
 
 ### The settings button is always the right-most control
 
@@ -319,7 +321,7 @@ Select all checkbox:
 | Where | Select all shown |
 |---|---|
 | in Select mode (the Pantry list, the shelf, vendor and recipe views, and any other list with a Select mode) | **always**, filtered or not |
-| every other list (the Settings Items tabs: location, tag, vendor, recipe, shelf) | **only while the list is filtered** |
+| every other list (the Settings Items tabs: location, tag, vendor, recipe, shelf; and the Add from template pickers, where it is a **Select all visible** button) | **only while the list is filtered** |
 
 "Filtered" means one of these is on:
 
