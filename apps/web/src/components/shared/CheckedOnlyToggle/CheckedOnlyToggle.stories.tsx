@@ -30,6 +30,11 @@ export const Interactive: Story = {
   },
 }
 
+// A picker's own line, where a tick adds to nothing named
+export const EmptyWithText: Story = {
+  render: () => <CheckedOnlyEmpty text="No sample item is checked yet." />,
+}
+
 // The line under an empty "Checked only" list
 export const Empty: Story = {
   render: () => <CheckedOnlyEmpty name="pancakes" capitalize />,

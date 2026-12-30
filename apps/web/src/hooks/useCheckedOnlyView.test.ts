@@ -25,6 +25,7 @@ describe('useCheckedOnlyView', () => {
     act(() => result.current.toggle())
     expect(result.current.on).toBe(true)
     expect(result.current.filter(rows).map((r) => r.id)).toEqual(['a', 'b'])
+    expect(result.current.shows('c')).toBe(false)
 
     // When b is unticked, it stays; when c is ticked, it shows too
     ticked = ['a', 'c']

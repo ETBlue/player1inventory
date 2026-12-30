@@ -1,11 +1,16 @@
 import { ArrowLeft, Check, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import {
+  CheckedOnlyEmpty,
+  CheckedOnlyToggle,
+} from '@/components/shared/CheckedOnlyToggle'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import type { TemplateVendor } from '@/data/template/types'
+import { useCheckedOnlyView } from '@/hooks/useCheckedOnlyView'
 import { convertDetectedLanguage } from '@/lib/language'
 import { useTemplate } from '@/lib/templateLoader'
 import { namesInclude } from '@/types'
@@ -55,12 +60,22 @@ export function TemplateVendorsBrowser({
   // ---------------------------------------------------------------------------
   // Filtering
   // ---------------------------------------------------------------------------
-  const visibleVendors = useMemo(() => {
+  // "Checked only" (design guide *Patterns › List Toolbars*, *Checked only*).
+  // A pick has no saved state here, so a tick never moves a row.
+  const checkedOnly = useCheckedOnlyView(
+    useMemo(() => [...selectedKeys], [selectedKeys]),
+    useCallback((key: string) => selectedKeys.has(key), [selectedKeys]),
+  )
+
+  const matchedVendors = useMemo(() => {
     const q = search.trim()
     if (!q) return templateVendors
     // Both languages, so "costco" finds 好市多 in a TW onboarding.
     return templateVendors.filter((vendor) => namesInclude(vendor.names, q))
   }, [templateVendors, search])
+  const visibleVendors = matchedVendors.filter((vendor) =>
+    checkedOnly.shows(vendor.key),
+  )
 
   // ---------------------------------------------------------------------------
   // Selection handlers
@@ -82,6 +97,10 @@ export function TemplateVendorsBrowser({
   }
 
   const isFiltered = search.trim().length > 0
+  // "Select all visible" only while the list is filtered, "Checked only"
+  // included (design guide *Patterns › List Toolbars*, *The select-all
+  // checkbox*)
+  const showSelectAll = isFiltered || checkedOnly.on
 
   // ---------------------------------------------------------------------------
   // Render
@@ -141,14 +160,20 @@ export function TemplateVendorsBrowser({
           onValueChange={setSearch}
           className="flex-1 -my-2"
         />
-        <Button
-          type="button"
-          variant="neutral-outline"
-          onClick={handleSelectAllVisible}
-        >
-          <Check />
-          {t('onboarding.vendorsBrowser.selectAll')}
-        </Button>
+        <CheckedOnlyToggle
+          pressed={checkedOnly.on}
+          onToggle={checkedOnly.toggle}
+        />
+        {showSelectAll && (
+          <Button
+            type="button"
+            variant="neutral-outline"
+            onClick={handleSelectAllVisible}
+          >
+            <Check />
+            {t('onboarding.vendorsBrowser.selectAll')}
+          </Button>
+        )}
       </Toolbar>
 
       {/* Filter status (conditional): the only subrow here, because the
@@ -160,7 +185,7 @@ export function TemplateVendorsBrowser({
           <div className="flex items-center justify-between gap-2 h-6 py-1 pl-3">
             <span className="text-xs text-foreground-muted">
               {t('onboarding.vendorsBrowser.showing', {
-                count: visibleVendors.length,
+                count: matchedVendors.length,
                 total: templateVendors.length,
               })}
             </span>
@@ -205,6 +230,11 @@ export function TemplateVendorsBrowser({
             />
           )
         })}
+        {checkedOnly.on && visibleVendors.length === 0 && (
+          <CheckedOnlyEmpty
+            text={t('onboarding.vendorsBrowser.checkedOnlyEmpty')}
+          />
+        )}
       </div>
     </div>
   )

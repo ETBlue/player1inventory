@@ -1667,7 +1667,8 @@
       "showing": "Showing {{count}} of {{total}} items",
       "clearFilter": "Clear filter",
       "preservationFilter": "Preservation",
-      "categoryFilter": "Category"
+      "categoryFilter": "Category",
+      "checkedOnlyEmpty": "No sample item is checked yet."
     },
     "vendorsBrowser": {
       "title": "Sample Vendors",
@@ -1677,7 +1678,8 @@
       "showing": "Showing {{count}} of {{total}} vendors",
       "clearFilter": "Clear filter",
       "selected_one": "{{count}} vendor selected",
-      "selected_other": "{{count}} vendors selected"
+      "selected_other": "{{count}} vendors selected",
+      "checkedOnlyEmpty": "No sample vendor is checked yet."
     },
     "templateManagersOnly": "Only a household owner or manager can add items from the template.",
     "continue": "Continue"

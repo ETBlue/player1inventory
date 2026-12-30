@@ -1,13 +1,18 @@
 import { ArrowLeft, Check, Filter, Search, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemFilters } from '@/components/item/ItemFilters'
+import {
+  CheckedOnlyEmpty,
+  CheckedOnlyToggle,
+} from '@/components/shared/CheckedOnlyToggle'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { templateTags, templateTagTypes } from '@/data/template/tags'
 import type { TemplateItem, TemplateTag } from '@/data/template/types'
+import { useCheckedOnlyView } from '@/hooks/useCheckedOnlyView'
 import { convertDetectedLanguage } from '@/lib/language'
 import { buildDepthFirstTagList } from '@/lib/tagUtils'
 import { useTemplate } from '@/lib/templateLoader'
@@ -152,10 +157,17 @@ export function TemplateItemsBrowser({
     [templateItems],
   )
 
+  // "Checked only" (design guide *Patterns › List Toolbars*, *Checked only*).
+  // A pick has no saved state here, so a tick never moves a row.
+  const checkedOnly = useCheckedOnlyView(
+    useMemo(() => [...selectedKeys], [selectedKeys]),
+    useCallback((key: string) => selectedKeys.has(key), [selectedKeys]),
+  )
+
   // ---------------------------------------------------------------------------
   // Filtering
   // ---------------------------------------------------------------------------
-  const visibleItems = useMemo(() => {
+  const matchedItems = useMemo(() => {
     const q = search.trim()
 
     return templateItems.filter((item) => {
@@ -183,6 +195,9 @@ export function TemplateItemsBrowser({
       return true
     })
   }, [templateItems, search, filterState])
+  const visibleItems = matchedItems.filter((item) =>
+    checkedOnly.shows(item.key),
+  )
 
   // ---------------------------------------------------------------------------
   // Selection handlers
@@ -206,6 +221,10 @@ export function TemplateItemsBrowser({
 
   const isFiltered =
     Object.values(filterState).some((ids) => ids.length > 0) || !!search.trim()
+  // "Select all visible" only while the list is filtered, "Checked only"
+  // included (design guide *Patterns › List Toolbars*, *The select-all
+  // checkbox*)
+  const showSelectAll = isFiltered || checkedOnly.on
 
   // ---------------------------------------------------------------------------
   // Render
@@ -286,16 +305,23 @@ export function TemplateItemsBrowser({
           <span className="hidden lg:inline">{t('common.search')}</span>
         </Button>
 
+        <CheckedOnlyToggle
+          pressed={checkedOnly.on}
+          onToggle={checkedOnly.toggle}
+        />
+
         <span className="flex-1" />
 
-        <Button
-          type="button"
-          variant="neutral-outline"
-          onClick={handleSelectAllVisible}
-        >
-          <Check />
-          {t('onboarding.itemsBrowser.selectAll')}
-        </Button>
+        {showSelectAll && (
+          <Button
+            type="button"
+            variant="neutral-outline"
+            onClick={handleSelectAllVisible}
+          >
+            <Check />
+            {t('onboarding.itemsBrowser.selectAll')}
+          </Button>
+        )}
       </Toolbar>
 
       {/* Subrows under row 2, in the same order and with the same lines as
@@ -325,7 +351,7 @@ export function TemplateItemsBrowser({
         <div className="flex items-center justify-between gap-2 h-6 py-1 pl-3">
           <span className="text-xs text-foreground-muted">
             {t('onboarding.itemsBrowser.showing', {
-              count: visibleItems.length,
+              count: matchedItems.length,
               total: templateItems.length,
             })}
           </span>
@@ -391,6 +417,11 @@ export function TemplateItemsBrowser({
             />
           )
         })}
+        {checkedOnly.on && visibleItems.length === 0 && (
+          <CheckedOnlyEmpty
+            text={t('onboarding.itemsBrowser.checkedOnlyEmpty')}
+          />
+        )}
       </div>
     </div>
   )

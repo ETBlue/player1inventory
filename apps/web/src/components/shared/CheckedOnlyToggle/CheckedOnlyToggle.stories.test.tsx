@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import * as stories from './CheckedOnlyToggle.stories'
 
-const { Off, On, Interactive, Empty } = composeStories(stories)
+const { Off, On, Interactive, Empty, EmptyWithText } = composeStories(stories)
 
 describe('CheckedOnlyToggle stories', () => {
   it('Off is a button that is not pressed, with a tooltip', () => {
@@ -32,6 +32,13 @@ describe('CheckedOnlyToggle stories', () => {
     expect(button).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(button)
     expect(button).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('EmptyWithText shows the picker text', () => {
+    render(<EmptyWithText />)
+    expect(
+      screen.getByText('No sample item is checked yet.'),
+    ).toBeInTheDocument()
   })
 
   it('Empty names what a tick adds the item to', () => {

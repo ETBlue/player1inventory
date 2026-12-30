@@ -30,6 +30,75 @@ describe(
     // kitchen batch). Under a full-suite run on a loaded machine the language
     // switch and the filter tests went past the 5 s default, in every one of
     // four gate runs; alone they take under 3 s.
+    describe('Checked only', { timeout: 15_000 }, () => {
+      it('user sees picked rows stay in the list order, never moved to the top', () => {
+        const names = () =>
+          screen
+            .getAllByRole('checkbox')
+            .map((box) =>
+              (box.getAttribute('aria-label') ?? '').replace(
+                /^(Add|Remove) /,
+                '',
+              ),
+            )
+        // Given the order with nothing picked
+        const { unmount } = render(<AllItems />)
+        const order = names()
+        unmount()
+
+        // When some rows are picked, the order is the same
+        render(<WithSelections />)
+        expect(names()).toEqual(order)
+      })
+
+      it('user can show only the picked items, and they never move', async () => {
+        // Given some items picked
+        render(<WithSelections />)
+        const user = userEvent.setup()
+        const rowNames = () =>
+          screen
+            .getAllByRole('checkbox')
+            .map((box) => box.getAttribute('aria-label'))
+        const before = rowNames()
+        const picked = screen
+          .getAllByRole('checkbox')
+          .filter(
+            (box) =>
+              (box as HTMLInputElement).checked ||
+              box.getAttribute('aria-checked') === 'true',
+          ).length
+        expect(picked).toBeGreaterThan(1)
+
+        // When the user turns on "Checked only"
+        const toggle = screen.getByRole('button', {
+          name: 'Show checked items only',
+        })
+        await user.click(toggle)
+
+        // Then only the five picked rows show, in the same order as before
+        expect(toggle).toHaveAttribute('aria-pressed', 'true')
+        const shown = rowNames()
+        expect(shown).toHaveLength(picked)
+        expect(before.filter((name) => shown.includes(name))).toEqual(shown)
+        // And Select all shows, because the view is a filter
+        expect(
+          screen.getByRole('button', { name: /select all/i }),
+        ).toBeInTheDocument()
+      })
+
+      it('user sees a line when nothing is picked', async () => {
+        render(<AllItems />)
+        const user = userEvent.setup()
+        await user.click(
+          screen.getByRole('button', { name: 'Show checked items only' }),
+        )
+        expect(
+          screen.getByText('No sample item is checked yet.'),
+        ).toBeInTheDocument()
+        expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+      })
+    })
+
     describe('AllItems', { timeout: 15_000 }, () => {
       it('user sees the template item names in English', () => {
         // Given the app language is English (the test default)
@@ -126,15 +195,26 @@ describe(
         ).toBeInTheDocument()
       })
 
-      it('user sees Filters then Search, and Select all last on the right', () => {
+      it('user sees Filters, Search, then Checked only, and Select all last on the right only while filtered', async () => {
         render(<AllItems />)
+        const user = userEvent.setup()
         const search = screen.getByRole('button', { name: 'Search' })
         const row = search.parentElement as HTMLElement
-        const buttons = within(row).getAllByRole('button')
         // The groups of row 2 (design guide, List Toolbars): the filter group
-        // (search last), then the action
+        // (search last), the view options, then the action
+        let buttons = within(row).getAllByRole('button')
         expect(buttons[0]).toHaveAccessibleName('Filters')
         expect(buttons[1]).toBe(search)
+        expect(buttons[2]).toHaveAccessibleName('Show checked items only')
+        // No Select all while the list is not filtered
+        expect(
+          within(row).queryByRole('button', { name: /select all/i }),
+        ).toBeNull()
+
+        // When the user searches, Select all shows, last
+        await user.click(search)
+        await user.type(screen.getByRole('textbox'), 'milk')
+        buttons = within(row).getAllByRole('button')
         expect(buttons[buttons.length - 1]).toHaveTextContent('Select all')
       })
 

@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
@@ -15,6 +15,81 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
     // removing the key before it would write 'en' back.
     await i18n.changeLanguage('en')
     localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+  })
+
+  describe('Checked only and Select all', () => {
+    it('user sees picked rows stay in the list order, never moved to the top', () => {
+      const names = () =>
+        screen
+          .getAllByRole('checkbox')
+          .map((box) =>
+            (box.getAttribute('aria-label') ?? '').replace(
+              /^(Add|Remove) /,
+              '',
+            ),
+          )
+      // Given the order with nothing picked
+      const { unmount } = render(<AllVendors />)
+      const order = names()
+      unmount()
+
+      // When some rows are picked, the order is the same
+      render(<WithSelections />)
+      expect(names()).toEqual(order)
+    })
+
+    it('user sees Select all only while the list is filtered', async () => {
+      render(<AllVendors />)
+      expect(screen.queryByRole('button', { name: /select all/i })).toBeNull()
+      await userEvent.type(screen.getByRole('textbox'), 'costco')
+      expect(
+        screen.getByRole('button', { name: /select all/i }),
+      ).toBeInTheDocument()
+    })
+
+    it('user can show only the picked vendors, and they never move', async () => {
+      // Given some vendors picked
+      render(<WithSelections />)
+      const rowNames = () =>
+        screen
+          .getAllByRole('checkbox')
+          .map((box) => box.getAttribute('aria-label'))
+      const before = rowNames()
+      const picked = screen
+        .getAllByRole('checkbox')
+        .filter(
+          (box) =>
+            (box as HTMLInputElement).checked ||
+            box.getAttribute('aria-checked') === 'true',
+        ).length
+      expect(picked).toBeGreaterThan(1)
+
+      // When the user turns on "Checked only"
+      const toggle = screen.getByRole('button', {
+        name: 'Show checked items only',
+      })
+      await userEvent.click(toggle)
+
+      // Then only the four picked rows show, in the same order, and Select all
+      expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      const shown = rowNames()
+      expect(shown).toHaveLength(picked)
+      expect(before.filter((name) => shown.includes(name))).toEqual(shown)
+      const row = toggle.parentElement as HTMLElement
+      expect(
+        within(row).getByRole('button', { name: /select all/i }),
+      ).toBeInTheDocument()
+    })
+
+    it('user sees a line when nothing is picked', async () => {
+      render(<AllVendors />)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Show checked items only' }),
+      )
+      expect(
+        screen.getByText('No sample vendor is checked yet.'),
+      ).toBeInTheDocument()
+    })
   })
 
   describe('AllVendors', () => {

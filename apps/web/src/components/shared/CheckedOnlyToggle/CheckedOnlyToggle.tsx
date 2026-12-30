@@ -37,7 +37,12 @@ export function CheckedOnlyToggle({
 
 interface CheckedOnlyEmptyProps {
   /** The name of what a tick adds the item to: a recipe, vendor, tag, shelf or location. */
-  name: string
+  name?: string
+  /**
+   * The whole line, for a list where a tick adds to nothing named (the Add
+   * from template pickers). Used in place of the `name` text.
+   */
+  text?: string
   /**
    * Title case the name (a recipe, tag or shelf). Vendor and location names
    * keep their own casing, so they leave this off.
@@ -46,7 +51,14 @@ interface CheckedOnlyEmptyProps {
 }
 
 /** The line a list shows when "Checked only" is on and no row is ticked. */
-export function CheckedOnlyEmpty({ name, capitalize }: CheckedOnlyEmptyProps) {
+export function CheckedOnlyEmpty({
+  name = '',
+  text,
+  capitalize,
+}: CheckedOnlyEmptyProps) {
+  if (text !== undefined) {
+    return <p className="text-sm text-foreground-muted py-4 px-3">{text}</p>
+  }
   return (
     <p className="text-sm text-foreground-muted py-4 px-1">
       <Trans
