@@ -160,7 +160,7 @@ test('user sees catalog names in the app language', async ({
   await expect(cardHeading(page, 'Milk')).toBeVisible()
 
   // When the user switches the app to Taiwanese Mandarin
-  await settings.chooseLanguage(sidebar, '正體中文')
+  await settings.chooseLanguage(sidebar, '台灣華語')
 
   // Then the card shows the TW name
   await expect(cardHeading(page, '牛奶')).toBeVisible()
@@ -214,7 +214,7 @@ test('user sees a name with one language in both apps', async ({
   await expect(cardHeading(page, 'Rice')).toBeVisible()
 
   // When the user switches the app to Taiwanese Mandarin
-  await settings.chooseLanguage(sidebar, '正體中文')
+  await settings.chooseLanguage(sidebar, '台灣華語')
 
   // Then both still show their one name (Milk shows 牛奶, so the switch
   // has happened)
@@ -505,7 +505,7 @@ test('user can type a name in the other language', async ({
   const settings = new SettingsPage(page)
   const sidebar = await settings.openPreferencesSidebar()
   await expect(cardHeading(page, 'Tofu')).toBeVisible()
-  await settings.chooseLanguage(sidebar, '正體中文')
+  await settings.chooseLanguage(sidebar, '台灣華語')
   await expect(cardHeading(page, '豆腐')).toBeVisible()
   await expect(cardHeading(page, 'Tofu')).toHaveCount(0)
 })

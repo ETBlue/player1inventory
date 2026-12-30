@@ -28,7 +28,7 @@ describe('MissingNameLine stories smoke tests', () => {
     await i18n.changeLanguage('tw')
     render(<WithProposal />)
     expect(
-      screen.getByLabelText('Milk的中文名稱', { selector: 'input' }),
+      screen.getByLabelText('Milk的華語名稱', { selector: 'input' }),
     ).toHaveValue('牛奶')
     expect(screen.getByText('候選詞：')).toBeInTheDocument()
     expect(screen.getByText('模版提供')).toBeInTheDocument()

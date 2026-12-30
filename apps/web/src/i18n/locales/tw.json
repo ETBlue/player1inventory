@@ -63,7 +63,7 @@
     "otherLanguages": "其他語言",
     "nameLanguages": {
       "en": "英文",
-      "tw": "繁體中文"
+      "tw": "台灣華語"
     },
     "nameInLanguage": "{{label}}（{{language}}）",
     "templateFill": {
@@ -1334,11 +1334,11 @@
       "autoDetected": "自動偵測：{{language}}",
       "nativeNames": {
         "en": "English",
-        "tw": "正體中文"
+        "tw": "台灣華語"
       },
       "languages": {
         "en": "English",
-        "tw": "正體中文"
+        "tw": "台灣華語"
       }
     },
     "dataMode": {
@@ -1544,7 +1544,7 @@
     "description": "只寫了一種語言的名稱",
     "language": {
       "en": "英文",
-      "tw": "中文"
+      "tw": "華語"
     },
     "missing": "缺少{{language}}",
     "fieldLabel": "{{name}}的{{language}}名稱",
@@ -1576,7 +1576,7 @@
       "language": "語言",
       "all": "全部",
       "missingEn": "缺少英文",
-      "missingTw": "缺少中文",
+      "missingTw": "缺少華語",
       "state": "顯示",
       "waiting": "等待中",
       "rejected": "已駁回"

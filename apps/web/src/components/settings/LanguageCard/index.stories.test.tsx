@@ -11,7 +11,7 @@ describe('LanguageCard stories smoke tests', () => {
     const group = screen.getByRole('group', { name: 'Language' })
     expect(within(group).getAllByRole('button')).toHaveLength(3)
     expect(
-      within(group).getByRole('button', { name: '正體中文' }),
+      within(group).getByRole('button', { name: '台灣華語' }),
     ).toBeInTheDocument()
   })
 

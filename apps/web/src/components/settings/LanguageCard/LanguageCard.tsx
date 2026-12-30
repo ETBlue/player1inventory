@@ -22,7 +22,7 @@ interface LanguageCardProps {
 
 /**
  * The language choices, in button order. Each language is named in its own
- * language ("English", "正體中文"), so a person who cannot read the app's
+ * language ("English", "台灣華語"), so a person who cannot read the app's
  * language can still find theirs.
  *
  * **A choice between 2 or 3 common options is a group of buttons** (owner
