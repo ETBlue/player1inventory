@@ -59,3 +59,10 @@ text lines tall (32 px). Measured at 390 px: the row is 32 px with and without
 the line, in EN (the line takes two lines) and TW (one line), in the quick
 edit and on the Stock tab. Rule: design guide *Components › Dialog*, *The move
 stock dialog*.
+
+## Owner review round 2 (2027-01-01): shorter EN text
+
+The owner shortened the EN line to "Save or discard changes first." The TW
+line did not change. Both now fit on one line next to the button, so the
+fixed two-line row (`min-h-8`) is gone. The row keeps the button's height
+with and without the line.
