@@ -101,7 +101,7 @@ Use it for any list with more than one sort order: an item list, or a settings l
 | 1. Sort | sort, sort direction | always first ([Sort by in the second row](#sort-by-in-the-second-row)) |
 | 2. Filter | filters, then search | **search is always the last control of the filter group**. A list whose search field is always open treats the field as this last control |
 | 3. Other view options | relations, Sub-locations, Cooking's expand or collapse all, **Checked only** (the Settings Items tabs) | change what the list shows |
-| 4. Actions | Select, **Select all visible** (Add from template; only while filtered) | **aligned to the right edge**, with an empty space before them |
+| 4. Actions | Select | **aligned to the right edge**, with an empty space before them |
 
 | Row 2 of | Order |
 |---|---|
@@ -110,8 +110,8 @@ Use it for any list with more than one sort order: an item list, or a settings l
 | a cart | sort, direction, filters, search, Sub-locations |
 | Settings Items tabs (a recipe, vendor, tag, shelf or location) | sort, direction, filters, search, Checked only |
 | Cooking | sort, direction, search, expand all, Sub-locations |
-| Add from template, items | filters, search, Checked only … Select all visible (only while filtered) |
-| Add from template, stores | the search field, Checked only, Select all visible (only while filtered) |
+| Add from template, items | filters, search, Checked only |
+| Add from template, stores | the search field, Checked only |
 | Settings › Locations | sort |
 
 These groups are for row 2 only. Row 1 keeps its own rules, such as [the settings button is always the right-most control](#the-settings-button-is-always-the-right-most-control).
@@ -315,13 +315,20 @@ A hint under **Take from** says: "The earliest date is used first. Untick a plac
 
 One checkbox, **Select all shown**, in its own row under row 2. It is part of the header, so it stays on screen while the list scrolls. It is a subrow, so one 1px line sits above it, like the filter and search rows (see [Subrows](#subrows)). `ListHeaderRows` draws that line.
 
+**Select all is always this checkbox** (owner rule, 2026-12-31). Every list that can pick
+all its shown rows uses the shared **Select all shown** checkbox (`SelectAllCheckbox`), in
+its own row under row 2, with the same words. It is never a button, and never "Select all
+visible" or other words. This holds for the Add from template pickers too. A button that
+acts on the shown rows at once, such as **Approve all shown** on Missing names or **Add all
+shown** on Suggested links, is an action, not a pick, so it stays a button.
+
 **When Select all shown appears** (owner rule, 2026-12-31). It holds for EVERY list with a
 Select all checkbox:
 
 | Where | Select all shown |
 |---|---|
 | in Select mode (the Pantry list, the shelf, vendor and recipe views, and any other list with a Select mode) | **always**, filtered or not |
-| every other list (the Settings Items tabs: location, tag, vendor, recipe, shelf; and the Add from template pickers, where it is a **Select all visible** button) | **only while the list is filtered** |
+| every other list (the Settings Items tabs: location, tag, vendor, recipe, shelf; and the Add from template pickers) | **only while the list is filtered** |
 
 "Filtered" means one of these is on:
 
