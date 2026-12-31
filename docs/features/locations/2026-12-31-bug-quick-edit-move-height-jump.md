@@ -49,3 +49,13 @@ after the read. That is rare and correct.
   and turns on after the read.
 - Mutations: reading the rows only (no fallback to the item's row) makes the
   test fail; leaving the button on while loading makes it fail too.
+
+## Owner review round 1 (2027-01-01): the hint
+
+The "save first" line ("Save or discard your changes before you move stock.")
+sat below the button. It made the dialog 20 px taller when the person edited a
+field. It now sits to the right of the button, in one row that is always two
+text lines tall (32 px). Measured at 390 px: the row is 32 px with and without
+the line, in EN (the line takes two lines) and TW (one line), in the quick
+edit and on the Stock tab. Rule: design guide *Components › Dialog*, *The move
+stock dialog*.
