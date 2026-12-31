@@ -170,7 +170,8 @@ The four `…/$id/items` tabs must not read or write the stock of a location.
    Rule: design guide *Patterns › List Toolbars*, *The select-all checkbox*.
 
 6. **Every Items tab has "Checked only"** (`CheckedOnlyToggle` + `useCheckedOnlyView`), and so do
-   the Add from template pickers. Rule: design guide *Patterns › List Toolbars*, *Checked only*.
+   the Add from template pickers. It is a filter (it hides rows): its button sits just before
+   search, it counts in "Showing X of Y", and Clear filter turns it off. Rule: design guide *Patterns › List Toolbars*, *Checked only*.
 
 On the recipe tab a new link gets `defaultAmount: consumeAmount || 1`. An amount of 0 means "optional"
 in cooking.

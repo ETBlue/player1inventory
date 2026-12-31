@@ -68,7 +68,7 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 | Pantry list (`/`) | location switcher, view toggle, Notes, Add | sort, direction, filters, search, relations, Sub-locations (only on a location with sub-locations) … Select |
 | shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), Notes, settings link | sort, direction, search, relations, Sub-locations (only on a location with sub-locations) … Select |
 | shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, Notes, settings link (not on the "No vendor" cart) | sort, direction, filters, search, Sub-locations (only on a location with sub-locations) |
-| Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort, direction, filters, search, **Checked only** ([Checked only](#checked-only)). A location's Items tab has the same row 2 |
+| Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort, direction, filters, **Checked only** ([Checked only](#checked-only)), search. A location's Items tab has the same row 2 |
 | Cooking | location switcher, serving count, Cancel, Done, Notes, settings link (to the recipe list) | sort, direction, search, expand all, Sub-locations (only on a location with sub-locations) (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
 | Settings › Locations (not an item list; since 2026-12-07, owner request) | Back (phone only), title, Add | **Sort by** (`LocationSortSelect` in `<Toolbar variant="row2">`), in `ListHeaderRows` |
 
@@ -99,8 +99,8 @@ Use it for any list with more than one sort order: an item list, or a settings l
 | Group | Controls | Rule |
 |---|---|---|
 | 1. Sort | sort, sort direction | always first ([Sort by in the second row](#sort-by-in-the-second-row)) |
-| 2. Filter | filters, then search | **search is always the last control of the filter group**. A list whose search field is always open treats the field as this last control |
-| 3. Other view options | relations, Sub-locations, Cooking's expand or collapse all, **Checked only** (the Settings Items tabs) | change what the list shows |
+| 2. Filter | filters, **Checked only** (a list with ticks), then search | **search is always the last control of the filter group**. A list whose search field is always open treats the field as this last control. Checked only hides rows, so it is a filter, not a view option (owner rule, 2027-01-01) |
+| 3. Other view options | relations, Sub-locations, Cooking's expand or collapse all | change what the list shows |
 | 4. Actions | Select | **aligned to the right edge**, with an empty space before them |
 
 | Row 2 of | Order |
@@ -108,15 +108,15 @@ Use it for any list with more than one sort order: an item list, or a settings l
 | Pantry list | sort, direction, filters, search, relations, Sub-locations … Select |
 | shelf, vendor and recipe views | sort, direction, search, relations, Sub-locations … Select |
 | a cart | sort, direction, filters, search, Sub-locations |
-| Settings Items tabs (a recipe, vendor, tag, shelf or location) | sort, direction, filters, search, Checked only |
+| Settings Items tabs (a recipe, vendor, tag, shelf or location) | sort, direction, filters, Checked only, search |
 | Cooking | sort, direction, search, expand all, Sub-locations |
-| Add from template, items | filters, search, Checked only |
-| Add from template, stores | the search field, Checked only |
+| Add from template, items | filters, Checked only, search |
+| Add from template, stores | Checked only, the search field |
 | Settings › Locations | sort |
 
 These groups are for row 2 only. Row 1 keeps its own rules, such as [the settings button is always the right-most control](#the-settings-button-is-always-the-right-most-control).
 
-In code, `ItemListToolbar` renders the first three groups in one cell and its `children` (the actions) in a cell on the right; `viewMenu` goes after relations. `CookingControlBar` has no actions.
+In code, `ItemListToolbar` renders the first three groups in one cell and its `children` (the actions) in a cell on the right; `checkedOnly` puts Checked only just before search, and `viewMenu` goes after relations. `CookingControlBar` has no actions.
 
 On a 320 px phone, row 2 holds at most six icon buttons, so every button stays inside the screen.
 
@@ -130,7 +130,7 @@ rule, 2026-12-30, review of #763 round 8). Off is `neutral-outline` or `neutral-
 |---|---|
 | list or grid (`ViewToggle`), shelf / vendor / recipe (`GroupByToggle`) | it is the current view |
 | filters, search, relations (`ItemListToolbar`, `CookingControlBar`, Add from template) | its row is open (`aria-pressed`) |
-| **Checked only** (the Settings Items tabs) | the view is on (`aria-pressed`) |
+| **Checked only** (the Settings Items tabs, Add from template) | the filter is on (`aria-pressed`) |
 | a filter dropdown in the filter row (consumable, tracking unit, vendor, recipe, effect) | a filter is chosen. A chosen filter shapes the list the person sees, so it is part of the current view (owner decision, 2026-12-30, round 9) |
 | the location switcher (the compact letter button and the sidebar button) | its list is open (`aria-expanded`, set by the menu). Closed it is `neutral-outline` (owner decision, round 9) |
 | Select (`SelectModeButton`) | Select mode is on |
@@ -142,26 +142,29 @@ row of the toolbar uses `aria-pressed`. Never use both on one button.
 
 ### Checked only
 
-**On a list with ticks, a tick never moves a row. The "Checked only" view finds the ticked
+**On a list with ticks, a tick never moves a row. The "Checked only" filter finds the ticked
 rows**, so the person does not scroll the whole list to find them. (Owner request,
 2026-12-31.)
 
-Every list with ticks has the view: the Settings Items tabs (a recipe, a vendor, a tag, a
+Every list with ticks has the filter: the Settings Items tabs (a recipe, a vendor, a tag, a
 shelf and a location) and the Add from template pickers (items and stores). The same
 button, in the same place, with the same rules (`CheckedOnlyToggle` and
 `useCheckedOnlyView`).
 
 | Rule | Detail |
 |---|---|
-| where | row 2, in the other view options group, after search |
+| where | row 2, in the filter group, just before search. It hides rows, so it is a filter |
 | look | an icon button, `SquareCheck`, with the text "Checked only" from `lg` up. Inverted while on, with `aria-pressed` ([Inverted means active](#inverted-means-active)) |
 | name | "Show checked items only" (TW Mandarin 「只顯示已勾選的品項」), and the same text as a tooltip (`title`) with "also the ones not saved yet" |
 | "checked" | what the person sees ticked NOW: the saved ticks and the ticks not saved yet |
 | a tick | never moves a row. The row stays where it is, ticked or not |
-| a row the person unticks | stays on screen, unticked, until the view is turned off. So a tick taken off by mistake can go back on |
-| with a search or a filter | both apply: the rows that match AND are ticked |
+| a row the person unticks | stays on screen, unticked, until the filter is turned off. So a tick taken off by mistake can go back on |
+| with a search or another filter | all apply: the rows that match AND are ticked |
+| filtered status | it counts as a filter: the "Showing X of Y" row shows while it is on, and counts only the rows on screen |
+| Clear filter | turns it off too, with the other filters and the search |
+| the Filters button | gets no mark for it. No filter marks the Filters button; the "Showing X of Y" row is the sign that a filter is on |
 | nothing ticked | a line that names what is empty: "Nothing is checked yet. Tick an item to add it to *name*." (the recipe, vendor, tag, shelf or location). The pickers say "No sample item is checked yet." and "No sample vendor is checked yet." |
-| Select all | the view counts as a filter, so **Select all shown** shows ([The select-all checkbox](#the-select-all-checkbox)) |
+| Select all | it is a filter, so **Select all shown** shows ([The select-all checkbox](#the-select-all-checkbox)) |
 | the order on a Settings Items tab | **saved items stay on top. Unsaved changes stay in place** (owner answer, 2026-12-31). When the tab opens and after Save, the saved items come first, then the rest, each in the list's sort order. A tick or an untick that is not saved yet never moves a row; the rows move only after Save (`splitBySaved`, `lib/savedFirst.ts`) |
 | the order in the Add from template pickers | the list's own order. A pick has no saved state, so a tick never moves a row |
 
@@ -334,7 +337,7 @@ Select all checkbox:
 
 - a search (text other than spaces);
 - any filter in the filter row (tags, vendors, recipes, Consumable, Unit, Effects);
-- a view that hides rows, such as [Checked only](#checked-only).
+- [Checked only](#checked-only).
 
 Why:
 

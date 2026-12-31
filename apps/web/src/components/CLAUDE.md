@@ -240,7 +240,7 @@ Reference: [components-shared-layout.md](../../../../docs/global/code-reference/
 | `CopyField` | a read-only field with Show (a secret) and Copy joined to it. Copy always copies the real text |
 | `ListHeaderRows` | the header of an item list: row 1, row 2, select-all, one line |
 | `SubrowLine` | the line above a subrow. The shared toolbars draw it; never draw one in a page |
-| `CheckedOnlyToggle`, `CheckedOnlyEmpty` | the **Checked only** view button of a list with ticks, and its empty line. Wire it with `useCheckedOnlyView` |
+| `CheckedOnlyToggle`, `CheckedOnlyEmpty` | the **Checked only** filter button of a list with ticks, and its empty line. Wire it with `useCheckedOnlyView` |
 | `EntitySwitcher` | the top bar title as a switcher to pages of the same kind |
 | `HouseholdPageTitle` (`settings/`) | the title of a household settings page: a switcher on a phone, text on desktop |
 | `SectionHeading` | a form section heading. The first one passes `lineAbove={false}` |
