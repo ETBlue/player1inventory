@@ -731,7 +731,7 @@
       "inactiveHint": "While it is not active, {{location}} shows no expiry or low stock warning for it.",
       "changed": "Someone changed the stock of {{item}}. Check it and move again.",
       "failed": "Could not move the stock. Please try again.",
-      "saveFirst": "Save or discard your changes before you move stock."
+      "saveFirst": "Save or discard changes first."
     }
   },
   "itemFilters": {

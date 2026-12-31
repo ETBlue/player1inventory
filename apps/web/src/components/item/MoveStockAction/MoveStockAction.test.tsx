@@ -9,6 +9,7 @@ import {
   createLocation,
   getItem,
   getItemStock,
+  getLocations,
   upsertItemStock,
 } from '@/db/operations'
 import type { PantryItem } from '@/types'
@@ -99,6 +100,34 @@ describe('MoveStockAction (local)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('user sees the Move button in the first frame, before the stock rows load', async () => {
+    // Given the page already read the locations (a pantry view does), but
+    // not this item's rows at every location (bug 2026-12-31: the button
+    // came in late and the quick edit dialog grew under the person's eyes)
+    const { house, item } = await setup()
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    queryClient.setQueryData(['locations'], await getLocations())
+
+    // When the button mounts
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MoveStockAction item={item} sourceLocationId={house.id} />
+      </QueryClientProvider>,
+    )
+
+    // Then it is there at once, with no wait for a read
+    const button = screen.getByRole('button', {
+      name: 'Move Water from House',
+    })
+    // And it stays off until the rows are read: the move needs them
+    expect(button).toBeDisabled()
+    // And it turns on once the rows are read, with no hint under it
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(button).not.toHaveAttribute('aria-describedby')
+  })
+
   it('user sees no Move button where the source holds nothing', async () => {
     // Given water at House with 0 bottles, and 3 at Car
     const { house, car, item } = await setup()
@@ -135,7 +164,7 @@ describe('MoveStockAction (local)', () => {
           item={item}
           sourceLocationId={house.id}
           disabled
-          disabledHint="Save or discard your changes before you move stock."
+          disabledHint="Save or discard changes first."
         />,
       ),
     )
@@ -145,8 +174,14 @@ describe('MoveStockAction (local)', () => {
       name: 'Move Water from House',
     })
     expect(button).toBeDisabled()
-    expect(button).toHaveAccessibleDescription(
-      'Save or discard your changes before you move stock.',
-    )
+    expect(button).toHaveAccessibleDescription('Save or discard changes first.')
+    // And the reason sits to the right of the button, in the same row, on
+    // one line, so the dialog keeps its height when the reason comes and
+    // goes (owner review of #768)
+    const hint = screen.getByText('Save or discard changes first.')
+    const row = button.parentElement as HTMLElement
+    expect(hint.parentElement).toBe(row)
+    expect(row).toHaveClass('flex', 'items-center')
+    expect(hint).toHaveClass('leading-4')
   })
 })
