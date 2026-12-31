@@ -1668,7 +1668,7 @@
       "clearFilter": "清除篩選條件",
       "preservationFilter": "保存方式",
       "categoryFilter": "分類",
-      "checkedOnlyEmpty": "還沒有勾選任何模版品項。"
+      "checkedOnlyEmpty": "還沒有勾選任何來自模版的品項。"
     },
     "vendorsBrowser": {
       "title": "來自模版的供應商",
@@ -1679,7 +1679,7 @@
       "clearFilter": "清除篩選條件",
       "selected_one": "已選擇 {{count}} 個供應商",
       "selected_other": "已選擇 {{count}} 個供應商",
-      "checkedOnlyEmpty": "還沒有勾選任何模版供應商。"
+      "checkedOnlyEmpty": "還沒有勾選任何來自模版的供應商。"
     },
     "templateManagersOnly": "只有家庭擁有者或管理者可以從模版加入品項。",
     "continue": "繼續"
