@@ -127,7 +127,7 @@ describe('NewItemDialog stories smoke tests', () => {
     expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
       'Soy Milk',
     )
-    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+    expect(screen.getByLabelText('Name (Taiwanese Mandarin)')).toHaveValue(
       '豆漿',
     )
     expect(screen.getByLabelText(/^amount per package/i)).toHaveValue(2000)

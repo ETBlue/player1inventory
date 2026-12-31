@@ -2,7 +2,7 @@
 // design decision D20 and Appendix A).
 //
 // While the person types a unit in the app language, a list shows the rows
-// of the built-in unit table (`templateUnits`, 59 rows) whose names contain
+// of the built-in unit table (`templateUnits`, 60 rows) whose names contain
 // the text, in either language (`namesInclude`). Each row reads
 // "app name · other name", for example "piece · 顆". A pick sets the field's
 // WHOLE map to the row's names, so both languages are filled at once.
@@ -43,7 +43,8 @@ import {
 } from '@/types'
 
 /**
- * The table rows whose names, or EN aliases ("jar" for 罐), contain `text`,
+ * The table rows whose names, or EN aliases (none now: "jar" became a row
+ * of its own on 2026-12-31), contain `text`,
  * in table order.
  */
 export function matchUnits(text: string): TemplateUnit[] {

@@ -66,6 +66,16 @@ export const TaiwaneseBottle: Story = {
   },
 }
 
+// TW app: 罐 lists two rows, "罐 · can" and "罐 · jar" (jar is a unit of
+// its own since 2026-12-31).
+export const TaiwaneseCanOrJar: Story = {
+  args: {},
+  globals: { locale: 'tw' },
+  play: async () => {
+    await typeInField('罐')
+  },
+}
+
 // After a pick: both languages are set; the fold names the other one.
 export const Picked: Story = {
   args: { initial: { en: 'piece', tw: '顆' } },

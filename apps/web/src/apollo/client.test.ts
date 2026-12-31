@@ -518,7 +518,7 @@ describe('both Apollo clients send the app language', () => {
     ['production', () => createApolloClient(async () => null)],
     ['e2e', () => createApolloClientForE2E('e2e-user')],
   ])('%s client sends x-app-language from the current language', async (_name, makeClient) => {
-    // Given the app is in Traditional Chinese
+    // Given the app is in Taiwanese Mandarin
     const before = i18n.language
     await i18n.changeLanguage('tw')
     const fetchMock = vi.fn(

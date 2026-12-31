@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import * as stories from './UnitSuggestions.stories'
 
-const { EnglishPiece, TaiwaneseBottle, Picked, ReadOnly } =
+const { EnglishPiece, TaiwaneseBottle, TaiwaneseCanOrJar, Picked, ReadOnly } =
   composeStories(stories)
 
 afterEach(async () => {
@@ -30,6 +30,14 @@ describe('UnitSuggestions stories smoke tests', () => {
     await TaiwaneseBottle.play?.({ canvasElement: container } as never)
     const options = await screen.findAllByRole('option')
     expect(options.map((o) => o.textContent)).toEqual(['瓶 · bottle'])
+  })
+
+  it('TaiwaneseCanOrJar lists "罐 · can" and "罐 · jar"', async () => {
+    await i18n.changeLanguage('tw')
+    const { container } = render(<TaiwaneseCanOrJar />)
+    await TaiwaneseCanOrJar.play?.({ canvasElement: container } as never)
+    const options = await screen.findAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['罐 · can', '罐 · jar'])
   })
 
   it('Picked shows the EN unit and the TW unit in the fold summary', () => {

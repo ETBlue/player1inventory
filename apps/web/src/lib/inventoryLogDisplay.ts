@@ -295,7 +295,7 @@ export function logLabelOf(
 
 /**
  * Row 2: date, weekday and time in the app language, through `Intl`.
- * English `Wed, Nov 25, 2026 · 14:30`; Traditional Chinese
+ * English `Wed, Nov 25, 2026 · 14:30`; Taiwanese Mandarin
  * `2026/11/25（週三）14:30`. The order and the punctuation come from the
  * `items.history.when` string of each language.
  */

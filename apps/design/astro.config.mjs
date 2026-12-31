@@ -61,6 +61,7 @@ export default defineConfig({
               label: 'Nutrients and Effects',
               slug: 'patterns/nutrients-and-effects',
             },
+            { label: 'AI Suggestions', slug: 'patterns/ai-suggestions' },
             {
               label: 'Permissions and Read-only',
               slug: 'patterns/permissions',

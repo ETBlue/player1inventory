@@ -67,10 +67,10 @@ export class SettingsPage {
    * until it shows as pressed. The buttons are one `group` named
    * t('settings.language.label') ("Language" / "語言"). Each language is
    * named in its own language, the same in both apps: "Auto" / "自動"
-   * (t('settings.language.autoShort')), "English", "正體中文"
+   * (t('settings.language.autoShort')), "English", "台灣華語"
    * (t('settings.language.nativeNames.*')). A select until 2026-12-10.
    */
-  async chooseLanguage(sidebar: Locator, name: 'English' | '正體中文') {
+  async chooseLanguage(sidebar: Locator, name: 'English' | '台灣華語') {
     const button = sidebar
       .getByRole('group', { name: /^(Language|語言)$/ })
       .getByRole('button', { name, exact: true })

@@ -310,7 +310,7 @@ describe('TagInfoForm template fill (F.6)', () => {
     // languages (so the name is the saved one again)
     const box = await pickFrozen(user)
     expect(container.querySelector('details')).toHaveAttribute('open')
-    await user.clear(screen.getByLabelText('Name (Traditional Chinese)'))
+    await user.clear(screen.getByLabelText('Name (Taiwanese Mandarin)'))
     await user.clear(box)
     await user.type(box, 'Cold')
     expect(screen.queryByText(/^Was:/)).toBeNull()
@@ -352,7 +352,7 @@ describe('TagInfoForm template fill (F.6)', () => {
 
     // Then the fold is on and open, with the TW name, and no "Was" line
     expect(container.querySelector('details')).toHaveAttribute('open')
-    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+    expect(screen.getByLabelText('Name (Taiwanese Mandarin)')).toHaveValue(
       '冷凍',
     )
     expect(screen.queryByText(/^Was:/)).toBeNull()

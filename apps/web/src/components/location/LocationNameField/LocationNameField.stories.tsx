@@ -30,8 +30,8 @@ export const EmptyName: Story = {
   args: { value: '', error: 'This field is required.' },
 }
 
-/** A Chinese name. */
-export const ChineseName: Story = {
+/** A TW Mandarin name. */
+export const TaiwaneseName: Story = {
   args: { value: '老家倉庫' },
 }
 

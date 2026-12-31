@@ -15,7 +15,7 @@ afterEach(async () => {
 })
 
 describe('onboarding template rows in a TW app', () => {
-  it('user sees the template row checkboxes named in Chinese', () => {
+  it('user sees the template row checkboxes named in TW Mandarin', () => {
     render(
       <>
         <TemplateItemRow

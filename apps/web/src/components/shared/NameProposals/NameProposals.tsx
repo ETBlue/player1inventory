@@ -219,7 +219,8 @@ export function useProposalCombobox<T = never>({
     label: hasProposals ? proposalsLabel : (search?.label ?? proposalsLabel),
     rowKey: (row) =>
       row.type === 'proposal'
-        ? `proposal:${row.proposal.source}`
+        ? // Two template proposals (罐: can, jar) share a source
+          `proposal:${row.proposal.source}:${row.proposal.text}`
         : `search:${search?.rowKey(row.row) ?? ''}`,
     renderRow: (row) =>
       row.type === 'proposal' ? (

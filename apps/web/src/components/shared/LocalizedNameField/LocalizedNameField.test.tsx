@@ -233,7 +233,7 @@ describe('LocalizedNameField: the "Other languages" fold (D3)', () => {
     // When the user opens the fold and types the TW name
     await user.click(foldSummary())
     await user.type(
-      screen.getByRole('textbox', { name: '名稱 (Traditional Chinese)' }),
+      screen.getByRole('textbox', { name: '名稱 (Taiwanese Mandarin)' }),
       '牛奶',
     )
 

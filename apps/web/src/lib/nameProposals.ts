@@ -30,6 +30,7 @@ import {
   missingNames,
   type NameProposalRejectionView,
   type NameSuggestionView,
+  templateProposals,
   withoutRejectedProposals,
   withSuggestions,
 } from '@/lib/missingNames'
@@ -103,25 +104,31 @@ export function missingNamesOfRow(
   return missingNames(catalog, template)
 }
 
-/** The proposals of one line: AI first, then the template, or one `both`. */
+/**
+ * The proposals of one line: AI first, then the template, or one `both`. A
+ * unit with a TW name of two rows has two template proposals (罐: "can",
+ * then "jar"); the one the AI also sent becomes the `both` row.
+ */
 export function proposalsOfLine(line: MissingName): NameProposal[] {
   const ai = line.suggestion
-  const template = line.proposal
+  const templates = templateProposals(line)
   const list: NameProposal[] = []
   const same =
-    ai !== undefined && template !== undefined && sameText(ai.text, template)
+    ai === undefined
+      ? -1
+      : templates.findIndex((text) => sameText(ai.text, text))
   if (ai) {
     list.push({
-      source: same ? 'both' : 'ai',
+      source: same >= 0 ? 'both' : 'ai',
       text: ai.text,
       by: ai.by,
       suggestionId: ai.id,
       suggestionKey: `${ai.id}:${ai.text}`,
     })
   }
-  if (template !== undefined && !same) {
-    list.push({ source: 'template', text: template })
-  }
+  templates.forEach((text, index) => {
+    if (index !== same) list.push({ source: 'template', text })
+  })
   return list
 }
 

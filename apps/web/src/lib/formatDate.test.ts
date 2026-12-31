@@ -15,9 +15,9 @@ describe('formatDate', () => {
     expect(result).toMatch(/Mar|March/)
   })
 
-  it('formats date in Traditional Chinese', () => {
+  it('formats date in Taiwanese Mandarin', () => {
     // Given a date
-    // When formatted in Traditional Chinese
+    // When formatted in Taiwanese Mandarin
     const result = formatDate(date, 'tw')
 
     // Then it uses CJK date format with 年月日 characters
@@ -46,7 +46,7 @@ describe('formatDateTime', () => {
     expect(result).toMatch(/:05/)
   })
 
-  it('formats the date and the time in Traditional Chinese', () => {
+  it('formats the date and the time in Taiwanese Mandarin', () => {
     const result = formatDateTime(date, 'tw')
     expect(result).toMatch(/2026年/)
     expect(result).toMatch(/:05/)

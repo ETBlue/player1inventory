@@ -25,12 +25,12 @@ describe('Item Info tab cloud story', APP_TEST_TIMEOUT, () => {
     render(<CloudNameProposals />)
     const tw = await screen.findByRole(
       'combobox',
-      { name: 'Name (Traditional Chinese)' },
+      { name: 'Name (Taiwanese Mandarin)' },
       APP_LOAD_WAIT,
     )
     await user.click(tw)
     const list = await screen.findByRole('listbox', {
-      name: 'Proposals for the Traditional Chinese name',
+      name: 'Proposals for the Taiwanese Mandarin name',
     })
     expect(await within(list).findByText('鮮奶')).toBeInTheDocument()
     expect(within(list).getByText('牛奶')).toBeInTheDocument()

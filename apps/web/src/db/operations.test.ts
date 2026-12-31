@@ -2272,7 +2272,7 @@ describe('seedDefaultData', () => {
   it('user can see TW default tag types seeded on first launch', async () => {
     // Given an empty database
 
-    // When seeding with Traditional Chinese
+    // When seeding with Taiwanese Mandarin
     await seedDefaultData('tw')
 
     // Then TW tag types exist
@@ -3664,7 +3664,7 @@ describe('setItemRecipesBatch', () => {
 // Catalog names plan task W.1: the read boundary. A row with no `names` map
 // (written before Dexie v23, or by an E2E seed) is read with a map built from
 // its old `name`. Each row here is written straight to Dexie, with no map, and
-// each name is Chinese, so a map built the wrong way (or not at all) fails.
+// each name is TW Mandarin, so a map built the wrong way (or not at all) fails.
 describe('local reads fill the names map of a row that has none', () => {
   const now = new Date(0)
 
@@ -3766,7 +3766,7 @@ describe('local reads fill the names map of a row that has none', () => {
 
   it('a stored map is read as it is, not rebuilt from the old name', async () => {
     // Given a tag whose map and mirror disagree (the map always wins)
-    // The old name is Chinese and the map has only `en`, so a merge of the
+    // The old name is TW Mandarin and the map has only `en`, so a merge of the
     // two would add a `tw` key and fail here.
     await db.tags.put({
       id: 'tag-1',

@@ -18,7 +18,7 @@ describe('nameCollator', () => {
     expect(sortTw(['雞蛋', '牛奶', '米'])).toEqual(['米', '牛奶', '雞蛋'])
   })
 
-  it('puts Latin names after Chinese names in a tw app', () => {
+  it('puts Latin names after TW Mandarin names in a tw app', () => {
     expect(sortTw(['Milk', '牛奶', 'apple', '米'])).toEqual([
       '米',
       '牛奶',

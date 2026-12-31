@@ -378,7 +378,7 @@ describe('household manager: a template pick fills each form (P.3, F.6 to F.8)',
     const dialog = await screen.findByRole('dialog')
     // The fold turned on and opened with the TW name (T12)
     expect(
-      within(dialog).getByLabelText('Name (Traditional Chinese)'),
+      within(dialog).getByLabelText('Name (Taiwanese Mandarin)'),
     ).toHaveValue('保存方式')
     await user.click(
       within(dialog).getByRole('button', { name: /^(add|save|create)/i }),
@@ -398,7 +398,7 @@ describe('household manager: a template pick fills each form (P.3, F.6 to F.8)',
     await pickRow(await dialogNameField(), '冷凍', 'Frozen · 冷凍')
     const dialog = await screen.findByRole('dialog')
     expect(
-      within(dialog).getByLabelText('Name (Traditional Chinese)'),
+      within(dialog).getByLabelText('Name (Taiwanese Mandarin)'),
     ).toHaveValue('冷凍')
     await user.click(within(dialog).getByRole('button', { name: /^save/i }))
     await waitFor(async () =>
@@ -418,7 +418,7 @@ describe('household manager: a template pick fills each form (P.3, F.6 to F.8)',
     const dialog = await screen.findByRole('dialog')
     // The fold turned on and opened with the TW name (T12)
     expect(
-      within(dialog).getByLabelText('Name (Traditional Chinese)'),
+      within(dialog).getByLabelText('Name (Taiwanese Mandarin)'),
     ).toHaveValue('冷凍')
     await user.click(within(dialog).getByRole('button', { name: 'Add Tag' }))
     await waitFor(async () =>

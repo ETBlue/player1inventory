@@ -57,7 +57,7 @@ export const E2E_SECOND_USER_ID = 'e2e-test-user-2'
  * Cloud has had no default location since households H3a: "Home" is only the
  * household's first location, at `order` 0, and it can be renamed or deleted
  * like any other (the server refuses only the household's LAST location).
- * The E2E browser runs in English, so the Chinese name "住家" never appears.
+ * The E2E browser runs in English, so the TW Mandarin name "住家" never appears.
  */
 export const LOCAL_HOME_LOCATION_NAME = 'My Home'
 export const CLOUD_HOME_LOCATION_NAME = 'Home'

@@ -354,7 +354,7 @@ describe('clearAllData clears the household', () => {
     ).toEqual([expect.objectContaining({ userId: 'caller', role: 'organizer' })])
   })
 
-  it('household owner who uses the app in Chinese gets the Chinese name for Home', async () => {
+  it('household owner who uses the app in TW Mandarin gets the TW Mandarin name for Home', async () => {
     await run(CLEAR, 'caller', 'tw')
 
     const hh1 = world.stock.state.locations.filter((l) => l.householdId === 'hh-1')

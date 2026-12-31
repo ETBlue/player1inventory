@@ -120,7 +120,7 @@ test('user keeps the other language when an item is renamed with name only', asy
     },
   })
 
-  // When an old bundle renames it with `name` only, in Chinese
+  // When an old bundle renames it with `name` only, in TW Mandarin
   await gql(UPDATE_ITEM, { id: createItem.id, input: { name: '鮮奶' } })
 
   // Then only the `tw` name changed, and the English name stays. The mirror
@@ -215,7 +215,7 @@ test('user sees the names of a tag created with name only', async ({
   const gql = makeGql(request)
   const typeId = await createTagType(gql)
 
-  // Given a tag created by an old bundle, with `name` only, in Chinese
+  // Given a tag created by an old bundle, with `name` only, in TW Mandarin
   const { createTag } = await gql<{ createTag: Named }>(CREATE_TAG, {
     name: '乳製品',
     typeId,
@@ -244,7 +244,7 @@ test('user can rename a tag with names only, and the name follows', async ({
     typeId,
   })
 
-  // When the tag is updated with `names` only, in Chinese only
+  // When the tag is updated with `names` only, in TW Mandarin only
   await gql(UPDATE_TAG, {
     id: createTag.id,
     names: [{ lang: 'tw', value: '乳製品' }],
@@ -282,7 +282,7 @@ test('user keeps the other language when a backup replaces a tag with name only'
     tags: [{ id: createTag.id, name: 'Milk products', typeId }],
   })
 
-  // Then the English name changed and the Chinese name stays. This needs the
+  // Then the English name changed and the TW Mandarin name stays. This needs the
   // stored map, read with `select: { id, names }` before the write
   const { tags } = await gql<{ tags: Named[] }>(GET_TAGS)
   expect(tags).toEqual([

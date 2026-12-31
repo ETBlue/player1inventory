@@ -41,15 +41,15 @@ function enCount(en: string): number {
 }
 
 describe('templateUnits', () => {
-  it('has 59 rows', () => {
-    expect(templateUnits).toHaveLength(59)
+  it('has 60 rows', () => {
+    expect(templateUnits).toHaveLength(60)
   })
 
   it('has the right number of rows in each group', () => {
     const counts: Record<string, number> = {}
     for (const u of templateUnits) counts[u.group] = (counts[u.group] ?? 0) + 1
     expect(counts).toEqual({
-      container: 11,
+      container: 12,
       group: 9,
       weight: 6,
       volume: 4,
@@ -64,15 +64,19 @@ describe('templateUnits', () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
-  // One exception (owner review of #701, 2026-12-23): 把 is a bunch
-  // (一把菠菜) and a tool with a handle (一把菜刀), two rows with two EN names
-  it('has a unique TW name on every row, except 把', () => {
+  // Two exceptions. 把 is a bunch (一把菠菜) and a tool with a handle
+  // (一把菜刀): owner review of #701, 2026-12-23. 罐 is a can and a jar:
+  // owner request of 2026-12-31. Each pair has two EN names.
+  it('has a unique TW name on every row, except 把 and 罐', () => {
     const tw = templateUnits.map((u) => u.names.tw)
     const repeated = tw.filter((name, i) => tw.indexOf(name) !== i)
-    expect(repeated).toEqual(['把'])
+    expect([...repeated].sort()).toEqual(['把', '罐'])
     expect(
       templateUnits.filter((u) => u.names.tw === '把').map((u) => u.key),
     ).toEqual(['bunch-ba', 'piece-ba'])
+    expect(
+      templateUnits.filter((u) => u.names.tw === '罐').map((u) => u.key),
+    ).toEqual(['can', 'jar'])
   })
 
   it('has a non-blank EN and TW name on every row', () => {
@@ -99,9 +103,9 @@ describe('templateUnits', () => {
     }
   })
 
-  it('gives 31 rows an EN name of their own', () => {
+  it('gives 32 rows an EN name of their own', () => {
     expect(templateUnits.filter((u) => enCount(u.names.en) === 1)).toHaveLength(
-      31,
+      32,
     )
   })
 
@@ -116,13 +120,26 @@ describe('templateUnits', () => {
     })
   })
 
-  // Owner answer on #693 (2026-12-19): "jar" is 罐 too, as a second EN word
-  it('knows "jar" as a second EN word of 罐, and of no other row', () => {
-    const withJar = templateUnits.filter((u) =>
-      ((u as TemplateUnit).aliases?.en ?? []).includes('jar'),
+  // Owner request of 2026-12-31: "jar" is a unit of its own, right after
+  // "can". Until then it was an EN alias of the can row (owner answer on
+  // #693, 2026-12-19).
+  it('has a jar row of its own, right after can, with the TW name 罐', () => {
+    const keys = templateUnits.map((u) => u.key)
+    expect(keys.indexOf('jar')).toBe(keys.indexOf('can') + 1)
+    expect(templateUnits.find((u) => u.key === 'jar')).toEqual({
+      key: 'jar',
+      group: 'container',
+      names: { en: 'jar', tw: '罐' },
+    })
+  })
+
+  // The alias feature stays in the code (owner decision, 2026-12-31), but
+  // no row uses it now
+  it('gives no row an EN alias, and an alias never clashes with an EN name', () => {
+    const withAliases = templateUnits.filter(
+      (u) => ((u as TemplateUnit).aliases?.en ?? []).length > 0,
     )
-    expect(withJar.map((u) => u.names)).toEqual([{ en: 'can', tw: '罐' }])
-    // An alias is never the EN name of another row
+    expect(withAliases).toEqual([])
     const names = new Set<string>(templateUnits.map((u) => u.names.en))
     const clash = templateUnits.flatMap((u) =>
       ((u as TemplateUnit).aliases?.en ?? []).filter((a) => names.has(a)),

@@ -48,7 +48,7 @@ describe('AddNameDialog stories smoke tests', () => {
     expect(screen.getByRole('combobox', { name: /^name$/i })).toHaveValue(
       'Frozen',
     )
-    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+    expect(screen.getByLabelText('Name (Taiwanese Mandarin)')).toHaveValue(
       '冷凍',
     )
   })

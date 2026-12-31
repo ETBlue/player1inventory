@@ -63,7 +63,7 @@
     "otherLanguages": "Other languages",
     "nameLanguages": {
       "en": "English",
-      "tw": "Traditional Chinese"
+      "tw": "Taiwanese Mandarin"
     },
     "nameInLanguage": "{{label}} ({{language}})",
     "templateFill": {
@@ -1334,7 +1334,7 @@
       "autoDetected": "Auto-detected: {{language}}",
       "nativeNames": {
         "en": "English",
-        "tw": "正體中文"
+        "tw": "台灣華語"
       },
       "languages": {
         "en": "English",
@@ -1622,6 +1622,7 @@
     "use": "Use",
     "useAiLabel": "Use the AI suggestion for the {{language}} name of {{name}}",
     "useTemplateLabel": "Use the template proposal for the {{language}} name of {{name}}",
+    "useTemplateTextLabel": "Use “{{text}}” for the {{language}} name of {{name}}",
     "fromTemplate": "From the template",
     "rejectedByOn": "rejected by {{name}} on {{date}}",
     "restoreProposalLabel": "Restore the template proposal for the {{language}} name of {{name}}",

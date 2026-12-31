@@ -75,7 +75,7 @@ describe('NewVendorDialog template list', () => {
     expect(box).toHaveValue('Costco')
     expect(box).toHaveFocus()
     expect(dialog.querySelector('details')).toHaveAttribute('open')
-    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+    expect(screen.getByLabelText('Name (Taiwanese Mandarin)')).toHaveValue(
       '好市多',
     )
   })
@@ -104,7 +104,7 @@ describe('NewVendorDialog template list', () => {
     // The person changes the app-language name (T23)
     await user.clear(box)
     await user.type(box, 'Costco Hsinchu')
-    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+    expect(screen.getByLabelText('Name (Taiwanese Mandarin)')).toHaveValue(
       '好市多',
     )
 

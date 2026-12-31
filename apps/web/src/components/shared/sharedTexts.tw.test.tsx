@@ -25,7 +25,7 @@ afterEach(async () => {
 })
 
 describe('shared components in a TW app', () => {
-  it('user sees the group and view toggles named in Chinese', () => {
+  it('user sees the group and view toggles named in TW Mandarin', () => {
     render(
       <>
         <GroupByToggle current="shelf" onChange={vi.fn()} />
@@ -39,7 +39,7 @@ describe('shared components in a TW app', () => {
     expect(screen.getByRole('button', { name: '分組檢視' })).toBeVisible()
   })
 
-  it('user sees the group card counts in Chinese', () => {
+  it('user sees the group card counts in TW Mandarin', () => {
     render(
       <GroupCard
         name="Pasta"
@@ -55,7 +55,7 @@ describe('shared components in a TW app', () => {
     expect(screen.getByText('3 項偏低')).toBeInTheDocument()
   })
 
-  it('user sees the dialog close button named in Chinese', () => {
+  it('user sees the dialog close button named in TW Mandarin', () => {
     render(
       <Dialog open>
         <DialogContent>
@@ -68,7 +68,7 @@ describe('shared components in a TW app', () => {
     expect(screen.getByRole('button', { name: '關閉' })).toBeInTheDocument()
   })
 
-  it('user sees the default delete question in Chinese', async () => {
+  it('user sees the default delete question in TW Mandarin', async () => {
     const user = userEvent.setup()
     render(<DeleteButton trigger="刪除" onDelete={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: '刪除' }))

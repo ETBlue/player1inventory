@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { badgeVariants } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { MissingName } from '@/lib/missingNames'
+import { type MissingName, templateProposals } from '@/lib/missingNames'
 import { cn } from '@/lib/utils'
 
 /** One proposal of a line: the AI suggestion, the template, or both. */
@@ -17,7 +17,10 @@ interface MissingNameLineProps {
   line: MissingName
   /** A unit line: the shown name of its item (`useDisplayName`). */
   ownerName?: string | undefined
-  /** The text field. Starts as the AI text, else the template text. */
+  /**
+   * The text field. Starts as the AI text, else the ONE template text
+   * (empty when the template has two: the person picks).
+   */
   value: string
   onChange: (value: string) => void
   onApprove: () => void
@@ -52,7 +55,10 @@ function sameText(a: string, b: string): boolean {
  * read at a glance with no extra click per entry. The field starts with the
  * AI text, else the template text. A proposal whose text is not in the field
  * has a **Use** button that puts it there (also the way back after typing).
- * With the same text, one line names both sources. A dropdown is for the
+ * With the same text, one line names both sources. A unit with a TW name
+ * of two rows (罐: can, jar) shows two template lines, each with its own
+ * **Use**, and its field starts empty, so the person picks one (owner
+ * request of 2026-12-31). A dropdown is for the
  * single name fields elsewhere (plan PR M2c), not for this page.
  *
  * Every control is named after the row AND the language ("TW name of
@@ -92,19 +98,35 @@ export function MissingNameLine({
   const fieldLabel = t('missingNames.fieldLabel', { language, name })
   const nameClass = line.kind === 'vendor' ? 'normal-case' : 'capitalize'
 
-  const templateText = rejected ? undefined : line.proposal
+  // Most lines have one template proposal; a unit with a TW name of two
+  // rows has two (罐: "can", then "jar")
+  const templateTexts = rejected ? [] : templateProposals(line)
   const aiText = line.suggestion?.text
   const same =
-    aiText !== undefined &&
-    templateText !== undefined &&
-    sameText(aiText, templateText)
+    aiText === undefined
+      ? -1
+      : templateTexts.findIndex((text) => sameText(aiText, text))
   const proposals: Proposal[] = []
   if (aiText !== undefined) {
-    proposals.push({ source: same ? 'both' : 'ai', text: aiText })
+    proposals.push({ source: same >= 0 ? 'both' : 'ai', text: aiText })
   }
-  if (templateText !== undefined && !same) {
-    proposals.push({ source: 'template', text: templateText })
-  }
+  templateTexts.forEach((text, index) => {
+    if (index !== same) proposals.push({ source: 'template', text })
+  })
+  const isAi = (proposal: Proposal) => proposal.source !== 'template'
+  // Two template Use buttons need two names: each names its text
+  const manyTemplates =
+    proposals.filter((proposal) => proposal.source === 'template').length > 1
+  const labelOfUse = (proposal: Proposal) =>
+    isAi(proposal)
+      ? t('missingNames.useAiLabel', { language, name })
+      : manyTemplates
+        ? t('missingNames.useTemplateTextLabel', {
+            language,
+            name,
+            text: proposal.text,
+          })
+        : t('missingNames.useTemplateLabel', { language, name })
 
   const aiSource = line.suggestion?.by
     ? t('missingNames.source.ai', { name: line.suggestion.by })
@@ -116,7 +138,6 @@ export function MissingNameLine({
       : source === 'template'
         ? templateSource
         : `${aiSource} · ${templateSource}`
-  const isAi = (proposal: Proposal) => proposal.source !== 'template'
   const proposalLabel = t('missingNames.proposal').trimEnd()
   const labelSpace = proposalLabel.endsWith('：') ? '' : ' '
   const showNew = newSuggestion && aiText !== undefined
@@ -139,7 +160,7 @@ export function MissingNameLine({
       {proposals.length > 0
         ? proposals.map((proposal) => (
             <div
-              key={proposal.source}
+              key={`${proposal.source}:${proposal.text}`}
               className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
             >
               <p
@@ -180,12 +201,7 @@ export function MissingNameLine({
                 <Button
                   size="xs"
                   variant="neutral-outline"
-                  aria-label={t(
-                    isAi(proposal)
-                      ? 'missingNames.useAiLabel'
-                      : 'missingNames.useTemplateLabel',
-                    { language, name },
-                  )}
+                  aria-label={labelOfUse(proposal)}
                   onClick={() => onChange(proposal.text)}
                 >
                   {t('missingNames.use')}

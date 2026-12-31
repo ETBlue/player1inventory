@@ -199,6 +199,27 @@ describe('rowNameProposals', () => {
 })
 
 describe('proposalsOfLine', () => {
+  // 罐 is the TW name of two units since 2026-12-31: can and jar
+  it('gives one template proposal per text of a unit with two', () => {
+    expect(
+      proposalsOfLine({
+        key: 'k',
+        kind: 'unit',
+        rowId: 'i',
+        field: 'packageUnitNames',
+        names: { tw: '罐' },
+        existing: '罐',
+        missing: 'en',
+        proposal: 'can',
+        moreProposals: ['jar'],
+        source: 'template',
+      }),
+    ).toEqual([
+      { source: 'template', text: 'can' },
+      { source: 'template', text: 'jar' },
+    ])
+  })
+
   it('gives nothing for a line with no proposal', () => {
     expect(
       proposalsOfLine({
