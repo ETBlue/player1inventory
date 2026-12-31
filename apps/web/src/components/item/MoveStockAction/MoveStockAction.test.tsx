@@ -164,7 +164,7 @@ describe('MoveStockAction (local)', () => {
           item={item}
           sourceLocationId={house.id}
           disabled
-          disabledHint="Save or discard your changes before you move stock."
+          disabledHint="Save or discard changes first."
         />,
       ),
     )
@@ -174,18 +174,14 @@ describe('MoveStockAction (local)', () => {
       name: 'Move Water from House',
     })
     expect(button).toBeDisabled()
-    expect(button).toHaveAccessibleDescription(
-      'Save or discard your changes before you move stock.',
-    )
-    // And the reason sits to the right of the button, in one row that is
-    // always two text lines tall, so the dialog keeps its height when the
-    // reason comes and goes (owner review of #768)
-    const hint = screen.getByText(
-      'Save or discard your changes before you move stock.',
-    )
+    expect(button).toHaveAccessibleDescription('Save or discard changes first.')
+    // And the reason sits to the right of the button, in the same row, on
+    // one line, so the dialog keeps its height when the reason comes and
+    // goes (owner review of #768)
+    const hint = screen.getByText('Save or discard changes first.')
     const row = button.parentElement as HTMLElement
     expect(hint.parentElement).toBe(row)
-    expect(row).toHaveClass('flex', 'items-center', 'min-h-8')
+    expect(row).toHaveClass('flex', 'items-center')
     expect(hint).toHaveClass('leading-4')
   })
 })

@@ -157,10 +157,10 @@ export function MoveStockAction({
   return (
     <div className={className}>
       {/* The button and the "why it is off" line share one row, the line to
-        the right (owner review of #768). The row is always two text lines
-        tall (`min-h-8`), so the dialog keeps its height when the line comes
-        and goes. */}
-      <div className="flex min-h-8 items-center gap-2">
+        the right, on one line (owner review of #768). The line (16 px) is
+        shorter than the button (28 px), so the row keeps the button's
+        height and the dialog does not grow when the line comes and goes. */}
+      <div className="flex items-center gap-2">
         <Button
           type="button"
           variant="neutral-outline"

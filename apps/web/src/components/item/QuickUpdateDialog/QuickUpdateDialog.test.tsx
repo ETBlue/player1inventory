@@ -2621,7 +2621,7 @@ describe('QuickUpdateDialog — the Move button (move stock M2.5)', () => {
     expect(screen.getByRole('button', { name: 'Move…' })).toBeDisabled()
     expect(moveAction).toHaveBeenLastCalledWith({
       disabled: true,
-      disabledHint: 'Save or discard your changes before you move stock.',
+      disabledHint: 'Save or discard changes first.',
     })
   })
 })
