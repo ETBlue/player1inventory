@@ -21,6 +21,9 @@ export interface ItemStockSummaryProps {
   // false: only the name. No quantity text, no bar, no "Inactive" word.
   // `ItemCard` passes false on the Settings assignment tabs.
   showStock?: boolean
+  // With `showStock={false}`: the unit alone, where the "x / y unit" text
+  // would be, in the same look (the recipe Items tab)
+  showUnit?: boolean
   // Shown in place of the item's name, for example the name with the search
   // match marked.
   name?: React.ReactNode
@@ -42,12 +45,13 @@ export interface ItemStockSummaryProps {
 export function ItemStockSummary({
   item,
   showStock = true,
+  showUnit = false,
   name,
   nameAs = 'h3',
 }: ItemStockSummaryProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
-  const { unit, packageUnit } = useUnitName()
+  const { unit, packageUnit, amountUnit } = useUnitName()
   // The units in the app language (catalog names, plan task D.5). With no
   // package unit: the translated default ("pack" / 包).
   const shownPackageUnit = packageUnit(item)
@@ -59,10 +63,8 @@ export function ItemStockSummary({
       ? item.packedQuantity * item.amountPerPackage
       : item.packedQuantity
 
-  const unitLabel =
-    item.targetUnit === 'measurement' && shownMeasurementUnit
-      ? shownMeasurementUnit
-      : shownPackageUnit
+  // The same unit the recipe Items tab shows next to an amount
+  const unitLabel = amountUnit(item)
 
   // A non-consumable item (cups, slippers) counts whole pieces in the package
   // unit: one square per piece (`ItemCountBar`), no opened packs, no expiry.
@@ -107,6 +109,11 @@ export function ItemStockSummary({
               : item.unpackedQuantity > 0
                 ? `${displayPacked} (+${item.unpackedQuantity}) / ${item.targetQuantity} ${unitLabel}`
                 : `${currentQuantity} / ${item.targetQuantity} ${unitLabel}`}
+          </span>
+        )}
+        {!showStock && showUnit && (
+          <span className="text-xs font-normal text-foreground-muted whitespace-nowrap">
+            {unitLabel}
           </span>
         )}
       </CardTitle>

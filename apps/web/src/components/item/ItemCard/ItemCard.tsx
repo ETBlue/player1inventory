@@ -96,6 +96,10 @@ interface ItemCardProps {
   // show one location's state on a global page. The last two are styling
   // rather than content, and are exactly the ones a partial gate misses.
   showStock?: boolean
+  // With `showStock={false}`: still show the unit the item's amounts are
+  // counted in, where the stock text would be (the recipe Items tab, so the
+  // amount next to the card reads like Cooking's "x / y unit")
+  showUnit?: boolean
   highlightedName?: React.ReactNode
   // The item's description as a muted line under the name (notes plan PR 6,
   // design D7, owner Q5). Only the four Settings Items tabs pass it; Pantry,
@@ -141,6 +145,7 @@ export function ItemCard({
   showExpiration = true,
   showTagSummary = true,
   showStock = true,
+  showUnit = false,
   highlightedName,
   showDescription = false,
   selectMode = false,
@@ -337,6 +342,7 @@ export function ItemCard({
             <ItemStockSummary
               item={item}
               showStock={showStock}
+              showUnit={showUnit}
               name={highlightedName}
             />
           </div>
@@ -349,6 +355,7 @@ export function ItemCard({
             <ItemStockSummary
               item={item}
               showStock={showStock}
+              showUnit={showUnit}
               name={highlightedName}
             />
           </Link>

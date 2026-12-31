@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useCheckedOnlyView } from '@/hooks/useCheckedOnlyView'
 import type { SortDirection, SortField } from '@/lib/sortUtils'
 import { noopApolloClient } from '@/test/apolloStub'
 import type { Item, Recipe, Vendor } from '@/types'
@@ -336,4 +337,19 @@ export const FilterStatusOnly: Story = {
       recipes={mockRecipes}
     />
   ),
+}
+
+// A list with ticks: "Checked only" is a filter, between Filters and Search.
+// Milk is ticked; turning the filter on shows "Showing 1 of 2 items", and
+// "Clear filter" turns it off.
+function WithTicks() {
+  const ticked = ['item-1']
+  const checkedOnly = useCheckedOnlyView(ticked, (id) => ticked.includes(id))
+  return (
+    <Controlled variant="row2" items={mockItems} checkedOnly={checkedOnly} />
+  )
+}
+
+export const WithCheckedOnly: Story = {
+  render: () => <WithTicks />,
 }

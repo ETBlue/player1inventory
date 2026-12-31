@@ -20,6 +20,7 @@ const {
   CreateReadOnlyNote,
   FiltersAndSearchOpen,
   FilterStatusOnly,
+  WithCheckedOnly,
 } = composeStories(stories)
 
 const isSubrowLine = (el: Element | null) =>
@@ -201,6 +202,42 @@ describe('ItemListToolbar stories smoke tests', () => {
       const { container } = render(<Row2Variant />)
       await screen.findByRole('button', { name: /sort by criteria/i })
       expect(container.querySelectorAll('[data-subrow-line]')).toHaveLength(0)
+    })
+  })
+  describe('Checked only is a filter', () => {
+    it('user sees Filters, Checked only, then Search last in the filter group', async () => {
+      render(<WithCheckedOnly />)
+      const filters = await screen.findByRole('button', {
+        name: /toggle filters/i,
+      })
+      const checkedOnly = screen.getByRole('button', {
+        name: 'Show checked items only',
+      })
+      const search = screen.getByRole('button', { name: /toggle search/i })
+      expect(filters.nextElementSibling).toBe(checkedOnly)
+      expect(checkedOnly.nextElementSibling).toBe(search)
+    })
+
+    it('user sees the Showing row count it, and Clear filter turn it off', async () => {
+      // Given a list of two items with Milk ticked
+      const user = userEvent.setup()
+      render(<WithCheckedOnly />)
+      const checkedOnly = await screen.findByRole('button', {
+        name: 'Show checked items only',
+      })
+      expect(screen.queryByText(/showing \d+ of \d+ items/i)).toBeNull()
+
+      // When the user turns on Checked only
+      await user.click(checkedOnly)
+
+      // Then it counts as a filter: the Showing row shows 1 of 2
+      expect(checkedOnly).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByText(/showing 1 of 2 items/i)).toBeInTheDocument()
+
+      // When the user presses Clear filter, Checked only goes off too
+      await user.click(screen.getByRole('button', { name: /clear/i }))
+      expect(checkedOnly).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.queryByText(/showing \d+ of \d+ items/i)).toBeNull()
     })
   })
 })

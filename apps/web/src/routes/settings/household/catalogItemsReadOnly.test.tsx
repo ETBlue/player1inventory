@@ -186,19 +186,15 @@ describe.each(people)('$who on the catalog Items tabs', (person) => {
     if (person.canEdit) expect(box).not.toBeDisabled()
     else expect(box).toBeDisabled()
 
-    // And a tab that saves with the top bar Save shows Save and Select all
-    // to a manager only (location items tab plan, task W3.2)
+    // And a tab that saves with the top bar Save shows Save to a manager
+    // only (location items tab plan, task W3.2). Select all shows only on
+    // a filtered list, so no one sees it yet.
     if (draft) {
       const main = screen.getByRole('main')
       const save = within(main).queryByRole('button', { name: 'Save' })
-      const selectAll = screen.queryByLabelText('Select all shown')
-      if (person.canEdit) {
-        expect(save).toBeInTheDocument()
-        expect(selectAll).toBeInTheDocument()
-      } else {
-        expect(save).toBeNull()
-        expect(selectAll).toBeNull()
-      }
+      if (person.canEdit) expect(save).toBeInTheDocument()
+      else expect(save).toBeNull()
+      expect(screen.queryByLabelText('Select all shown')).toBeNull()
     }
 
     // And "Create item" from search follows the household role
@@ -207,6 +203,12 @@ describe.each(people)('$who on the catalog Items tabs', (person) => {
     const createNote = screen.queryByText(
       'Only a household owner or manager can create a new item.',
     )
+    // And with the search on, Select all shows to a manager only
+    if (draft) {
+      const selectAll = screen.queryByLabelText('Select all shown')
+      if (person.canEdit) expect(selectAll).toBeInTheDocument()
+      else expect(selectAll).toBeNull()
+    }
     if (person.canEdit) {
       expect(create).toBeInTheDocument()
       expect(createNote).toBeNull()

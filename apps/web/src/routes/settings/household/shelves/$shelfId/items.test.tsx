@@ -127,24 +127,109 @@ describe('Shelf Detail - Items Tab', () => {
     )
   })
 
-  it('user can select all shown items and save them at once', async () => {
+  it('user can select all shown items while searching, and save them at once', async () => {
     const shelf = await makeShelf()
     const milk = await makeItem('Milk')
-    const eggs = await makeItem('Eggs')
+    const oatMilk = await makeItem('Oat Milk')
+    await makeItem('Eggs')
     renderItemsTab(shelf.id)
     const user = userEvent.setup()
     await screen.findByLabelText('Add Milk')
 
-    // When the user ticks "Select all shown" and saves
-    await user.click(screen.getByLabelText('Select all shown'))
+    // Then there is no Select all while the list is not filtered
+    expect(screen.queryByLabelText('Select all shown')).toBeNull()
+
+    // When the user searches "milk", ticks "Select all shown" and saves
+    await user.click(screen.getByRole('button', { name: /toggle search/i }))
+    await user.type(screen.getByPlaceholderText(/search items/i), 'milk')
+    await user.click(await screen.findByLabelText('Select all shown'))
     await user.click(await saveButton())
 
-    // Then both items are on the shelf
+    // Then the two shown items are on the shelf, and Eggs is not
     await waitFor(async () =>
       expect(
         [...((await db.shelves.get(shelf.id))?.itemIds ?? [])].sort(),
-      ).toEqual([milk.id, eggs.id].sort()),
+      ).toEqual([milk.id, oatMilk.id].sort()),
     )
+  })
+
+  it('user sees saved items first, and a tick moves a row only after Save', async () => {
+    // Given Bread on the shelf, and Apple and Cheese not on it
+    const bread = await makeItem('Bread')
+    await makeItem('Apple')
+    await makeItem('Cheese')
+    const shelf = await createShelf({
+      name: 'Breakfast',
+      type: 'selection',
+      order: 0,
+      itemIds: [bread.id],
+    })
+    renderItemsTab(shelf.id)
+    const user = userEvent.setup()
+    const rowOrder = () =>
+      screen
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+        .map((box) => box.getAttribute('aria-label'))
+
+    // Then the saved item comes first, then the rest in name order
+    await screen.findByLabelText('Add Cheese')
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Add Cheese'])
+
+    // When the user ticks Cheese, it stays in its place
+    await user.click(screen.getByLabelText('Add Cheese'))
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
+
+    // When the user saves, Cheese moves up to the saved items
+    await user.click(await saveButton())
+    await waitFor(() =>
+      expect(rowOrder()).toEqual([
+        'Remove Bread',
+        'Remove Cheese',
+        'Add Apple',
+      ]),
+    )
+  })
+
+  it('user can show only the checked items, also the ones not saved yet', async () => {
+    // Given a shelf and two items not on it
+    const shelf = await makeShelf()
+    await makeItem('Milk')
+    await makeItem('Eggs')
+    renderItemsTab(shelf.id)
+    const user = userEvent.setup()
+    await screen.findByLabelText('Add Milk')
+
+    // When the user ticks Milk (not saved yet) and turns on "Checked only"
+    await user.click(screen.getByLabelText('Add Milk'))
+    const toggle = screen.getByRole('button', {
+      name: 'Show checked items only',
+    })
+    await user.click(toggle)
+
+    // Then the view is on, and only the ticked item shows
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Remove Milk')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Add Eggs')).toBeNull()
+
+    // When the user unticks Milk, it stays on screen, unticked
+    await user.click(screen.getByLabelText('Remove Milk'))
+    expect(screen.getByLabelText('Add Milk')).toBeInTheDocument()
+
+    // When the view is turned off and on again, nothing is ticked
+    await user.click(toggle)
+    expect(screen.getByLabelText('Add Eggs')).toBeInTheDocument()
+    await user.click(toggle)
+
+    // Then the list says nothing is checked, naming the shelf
+    expect(screen.queryByLabelText('Add Milk')).toBeNull()
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === 'P' &&
+          el.textContent ===
+            'Nothing is checked yet. Tick an item to add it to Test Shelf.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('user sees a ticked row stay in its group until Save', async () => {

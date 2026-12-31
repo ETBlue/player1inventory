@@ -1026,54 +1026,37 @@ describe('Recipe Detail - Items Tab', () => {
         vendorIds: [],
       })
 
-    it('user cannot add a non-consumable item to a recipe and sees why', async () => {
+    it('user sees only consumable items in the list', async () => {
       // Given a recipe, a consumable item and a non-consumable item
       const recipe = await makeRecipe('Tea')
       await makeItem('Tea Leaves')
-      const cup = await makeCup()
+      await makeCup()
 
       renderItemsTab(recipe.id)
-      const user = userEvent.setup()
 
-      // Then the non-consumable item is listed, disabled, with the reason
-      const cupBox = await screen.findByLabelText('Add Cup')
-      expect(cupBox).toBeDisabled()
-      const noteId = cupBox.getAttribute('aria-describedby')
-      expect(noteId).toBeTruthy()
-      expect(document.getElementById(noteId as string)).toHaveTextContent(
-        /not consumable/i,
-      )
-      // And the consumable item can still be added
-      expect(screen.getByLabelText('Add Tea Leaves')).toBeEnabled()
-
-      // When the user presses the disabled box anyway
-      await user.click(cupBox)
-
-      // Then the recipe stays without it
-      const stored = await db.recipes.get(recipe.id)
-      expect(stored?.items.map((ri) => ri.itemId)).not.toContain(cup.id)
+      // Then the consumable item is listed
+      expect(await screen.findByLabelText('Add Tea Leaves')).toBeEnabled()
+      // And the non-consumable item is not listed at all
+      expect(screen.queryByText('Cup')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Add Cup')).not.toBeInTheDocument()
     })
 
-    it('user can select all shown items, and a non-consumable item is left out', async () => {
-      // Given a recipe, a consumable item and a non-consumable item
+    it('user does not find a non-consumable item by search either', async () => {
+      // Given a recipe and a non-consumable item
       const recipe = await makeRecipe('Tea')
-      const leaves = await makeItem('Tea Leaves')
+      await makeItem('Tea Leaves')
       await makeCup()
       renderItemsTab(recipe.id)
       const user = userEvent.setup()
-      await screen.findByLabelText('Add Cup')
+      await screen.findByLabelText('Add Tea Leaves')
 
-      // When the user ticks "Select all shown" and saves
-      await user.click(screen.getByLabelText('Select all shown'))
-      expect(screen.getByLabelText('Add Cup')).not.toBeChecked()
-      await user.click(await saveButton())
+      // When the user searches for it
+      await user.click(screen.getByRole('button', { name: /toggle search/i }))
+      await user.type(screen.getByPlaceholderText(/search items/i), 'cup')
 
-      // Then only the consumable item is in the recipe
-      await waitFor(async () =>
-        expect(
-          (await db.recipes.get(recipe.id))?.items.map((ri) => ri.itemId),
-        ).toEqual([leaves.id]),
-      )
+      // Then no row shows it
+      expect(await screen.findByText(/nothing matches/i)).toBeInTheDocument()
+      expect(screen.queryByLabelText('Add Cup')).not.toBeInTheDocument()
     })
 
     it('user sees a linked non-consumable item marked as not used in cooking and can remove it', async () => {
@@ -1106,6 +1089,215 @@ describe('Recipe Detail - Items Tab', () => {
         const stored = await db.recipes.get(recipe.id)
         expect(stored?.items).toHaveLength(0)
       })
+    })
+  })
+
+  // Owner request 2026-12-31: checked items on top after Save, a "checked
+  // only" view, Select all only while the list is filtered, and the unit of
+  // each amount (design guide *Patterns › List Toolbars*, *Checked only*)
+  describe('checked only, Select all and units', () => {
+    const makeUnitItem = (
+      name: string,
+      units: {
+        packageUnit?: string
+        measurementUnit?: string
+        targetUnit?: 'package' | 'measurement'
+        amountPerPackage?: number
+        consumeAmount?: number
+      },
+    ) =>
+      createItem({
+        name,
+        targetUnit: units.targetUnit ?? 'package',
+        targetQuantity: 2,
+        refillThreshold: 1,
+        packedQuantity: 0,
+        unpackedQuantity: 0,
+        consumeAmount: units.consumeAmount ?? 1,
+        tagIds: [],
+        vendorIds: [],
+        ...(units.packageUnit ? { packageUnit: units.packageUnit } : {}),
+        ...(units.measurementUnit
+          ? { measurementUnit: units.measurementUnit }
+          : {}),
+        ...(units.amountPerPackage
+          ? { amountPerPackage: units.amountPerPackage }
+          : {}),
+      })
+
+    const checkedOnlyButton = () =>
+      screen.findByRole('button', { name: 'Show checked items only' })
+
+    const rowOrder = () =>
+      screen
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+        .map((box) => box.getAttribute('aria-label'))
+
+    it('user sees a ticked row move to the top only after Save', async () => {
+      // Given Bread in the recipe, and Apple and Cheese not in it
+      const bread = await makeItem('Bread')
+      await makeItem('Apple')
+      await makeItem('Cheese')
+      const recipe = await makeRecipe('Toast', [
+        { itemId: bread.id, defaultAmount: 1 },
+      ])
+      renderItemsTab(recipe.id)
+      const user = userEvent.setup()
+
+      // When the user ticks Cheese, it stays in its place
+      await user.click(await screen.findByLabelText('Add Cheese'))
+      expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
+
+      // When the user saves
+      await user.click(await saveButton())
+
+      // Then Cheese moves up to the checked group
+      await waitFor(() =>
+        expect(rowOrder()).toEqual([
+          'Remove Bread',
+          'Remove Cheese',
+          'Add Apple',
+        ]),
+      )
+    })
+
+    it('user can show only the checked items, with a tick not yet saved', async () => {
+      // Given Bread in the recipe, and Apple and Cheese not in it
+      const bread = await makeItem('Bread')
+      await makeItem('Apple')
+      await makeItem('Cheese')
+      const recipe = await makeRecipe('Toast', [
+        { itemId: bread.id, defaultAmount: 1 },
+      ])
+      renderItemsTab(recipe.id)
+      const user = userEvent.setup()
+
+      // When the user ticks Apple (not saved) and turns on "checked only"
+      await user.click(await screen.findByLabelText('Add Apple'))
+      const toggle = await checkedOnlyButton()
+      expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      await user.click(toggle)
+
+      // Then the toggle is on, and only Bread and Apple show
+      expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      expect(rowOrder()).toEqual(['Remove Bread', 'Remove Apple'])
+      expect(screen.queryByLabelText('Add Cheese')).not.toBeInTheDocument()
+
+      // When the user turns it off again, every row shows
+      await user.click(toggle)
+      expect(rowOrder()).toEqual(['Remove Bread', 'Remove Apple', 'Add Cheese'])
+    })
+
+    it('user sees a row they untick stay while "checked only" is on', async () => {
+      // Given Bread and Cheese in the recipe
+      const bread = await makeItem('Bread')
+      const cheese = await makeItem('Cheese')
+      await makeItem('Apple')
+      const recipe = await makeRecipe('Toast', [
+        { itemId: bread.id, defaultAmount: 1 },
+        { itemId: cheese.id, defaultAmount: 1 },
+      ])
+      renderItemsTab(recipe.id)
+      const user = userEvent.setup()
+      await screen.findByLabelText('Remove Cheese')
+
+      // When "checked only" is on and the user unticks Cheese
+      await user.click(await checkedOnlyButton())
+      await user.click(screen.getByLabelText('Remove Cheese'))
+
+      // Then Cheese stays on screen, unticked, so it can be ticked again
+      expect(rowOrder()).toEqual(['Remove Bread', 'Add Cheese'])
+    })
+
+    it('user does not see Select all while the list is not filtered', async () => {
+      // Given a recipe and two items
+      const recipe = await makeRecipe('Pasta')
+      await makeItem('Noodles')
+      await makeItem('Tomato Sauce')
+      renderItemsTab(recipe.id)
+
+      // Then the rows show, but Select all does not
+      expect(await screen.findByLabelText('Add Noodles')).toBeInTheDocument()
+      expect(
+        screen.queryByLabelText('Select all shown'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('user can select all shown items while searching', async () => {
+      // Given a recipe and three items
+      const recipe = await makeRecipe('Pasta')
+      const noodles = await makeItem('Noodles')
+      const rice = await makeItem('Rice Noodles')
+      await makeItem('Tomato Sauce')
+      renderItemsTab(recipe.id)
+      const user = userEvent.setup()
+      await screen.findByLabelText('Add Noodles')
+
+      // When the user searches "noodles"
+      await user.click(screen.getByRole('button', { name: /toggle search/i }))
+      await user.type(screen.getByPlaceholderText(/search items/i), 'noodles')
+
+      // Then Select all shows, and it ticks the two shown rows only
+      await user.click(await screen.findByLabelText('Select all shown'))
+      await user.click(await saveButton())
+      await waitFor(async () =>
+        expect(
+          (await db.recipes.get(recipe.id))?.items
+            .map((ri) => ri.itemId)
+            .sort(),
+        ).toEqual([noodles.id, rice.id].sort()),
+      )
+    })
+
+    it('user sees Select all while "checked only" is on', async () => {
+      // Given Bread in the recipe
+      const bread = await makeItem('Bread')
+      await makeItem('Apple')
+      const recipe = await makeRecipe('Toast', [
+        { itemId: bread.id, defaultAmount: 1 },
+      ])
+      renderItemsTab(recipe.id)
+      const user = userEvent.setup()
+      await screen.findByLabelText('Remove Bread')
+      expect(
+        screen.queryByLabelText('Select all shown'),
+      ).not.toBeInTheDocument()
+
+      // When the user turns on "checked only"
+      await user.click(await checkedOnlyButton())
+
+      // Then Select all shows, checked: every shown row is ticked
+      expect(screen.getByLabelText('Select all shown')).toBeChecked()
+    })
+
+    it('user sees the unit of each item in its card', async () => {
+      // Given Milk counted in bottles and Flour measured in grams
+      const milk = await makeUnitItem('Milk', { packageUnit: 'bottle' })
+      const flour = await makeUnitItem('Flour', {
+        packageUnit: 'bag',
+        measurementUnit: 'g',
+        targetUnit: 'measurement',
+        amountPerPackage: 1000,
+        consumeAmount: 100,
+      })
+      const recipe = await makeRecipe('Pancakes', [
+        { itemId: milk.id, defaultAmount: 2 },
+        { itemId: flour.id, defaultAmount: 200 },
+      ])
+      renderItemsTab(recipe.id)
+
+      // Then each card shows its unit where Cooking shows "x / y unit"
+      const milkCard = await screen.findByRole('link', { name: /milk/i })
+      expect(within(milkCard).getByText('bottle')).toBeInTheDocument()
+      expect(
+        within(screen.getByRole('link', { name: /flour/i })).getByText('g'),
+      ).toBeInTheDocument()
+      // And the amount control shows the number only, as on Cooking
+      const amountOf = (name: string) =>
+        screen.getByRole('button', { name: `Decrease quantity of ${name}` })
+          .nextElementSibling?.textContent
+      expect(amountOf('Milk')).toBe('2')
+      expect(amountOf('Flour')).toBe('200')
     })
   })
 })

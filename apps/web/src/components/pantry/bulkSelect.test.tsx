@@ -281,6 +281,27 @@ describe.each(views)('$name Select mode', (view) => {
     ).toBeInTheDocument()
   })
 
+  // Owner rule 2026-12-31 (design guide *Patterns › List Toolbars*, *The
+  // select-all checkbox*): outside Select mode Select all shows only on a
+  // filtered list, but in Select mode it shows always, so a bulk action can
+  // pick everything with no filter first.
+  it('user sees Select all shown in Select mode with no search and no filter', async () => {
+    // Given two items and no search or filter
+    await makeItem('Milk')
+    await makeItem('Bread')
+    const user = userEvent.setup()
+    renderAt(await view.path())
+
+    // When the user turns on Select mode
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+
+    // Then Select all shown is there, and it picks both items
+    const all = screen.getByRole('checkbox', { name: 'Select all shown' })
+    await user.click(all)
+    expect(screen.getByRole('checkbox', { name: 'Select Milk' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Select Bread' })).toBeChecked()
+  })
+
   it('user sees the select-all checkbox unchecked, mixed, then checked', async () => {
     await makeItem('Milk')
     await makeItem('Bread')

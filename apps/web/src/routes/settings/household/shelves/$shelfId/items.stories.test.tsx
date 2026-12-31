@@ -24,9 +24,15 @@ describe('ShelfItemsTab stories smoke tests', () => {
     expect(await screen.findByText(/milk/i)).toBeInTheDocument()
   })
 
-  it('SelectionShelfWithItems shows Select all and a top bar Save that is off until a change', async () => {
+  it('SelectionShelfWithItems shows no Select all on a list that is not filtered, and a top bar Save that is off until a change', async () => {
     render(<SelectionShelfWithItems />)
-    expect(await screen.findByLabelText('Select all shown')).toBeInTheDocument()
+    // The rows are drawn, but Select all is not: the list is not filtered
+    // (design guide *Patterns › List Toolbars*, *The select-all checkbox*)
+    expect(
+      (await screen.findAllByRole('checkbox', { name: /^(Add|Remove) / }))
+        .length,
+    ).toBeGreaterThan(0)
+    expect(screen.queryByLabelText('Select all shown')).not.toBeInTheDocument()
     const save = await within(await screen.findByRole('main')).findByRole(
       'button',
       { name: 'Save' },
