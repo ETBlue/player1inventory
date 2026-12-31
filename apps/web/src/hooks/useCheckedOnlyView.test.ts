@@ -36,6 +36,12 @@ describe('useCheckedOnlyView', () => {
       'c',
     ])
 
+    // "Clear filter" turns it off: every row shows
+    act(() => result.current.off())
+    expect(result.current.on).toBe(false)
+    expect(result.current.filter(rows)).toHaveLength(3)
+    act(() => result.current.toggle())
+
     // Turned off and on again: only the rows ticked now
     act(() => result.current.toggle())
     act(() => result.current.toggle())

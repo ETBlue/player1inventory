@@ -90,6 +90,35 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
       ).toBeChecked()
     })
 
+    it('user sees Checked only before the search field, counted in Showing, and cleared by Clear filter', async () => {
+      // Given some vendors picked
+      render(<WithSelections />)
+      const toggle = screen.getByRole('button', {
+        name: 'Show checked items only',
+      })
+      // Checked only comes before the search field: search is last
+      expect(
+        toggle.compareDocumentPosition(screen.getByRole('textbox')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+
+      // When the user turns it on, the Showing row counts it
+      await userEvent.click(toggle)
+      const picked = screen.getAllByRole('checkbox', {
+        name: /^(Add|Remove) /,
+      }).length
+      expect(
+        screen.getByText(new RegExp(`^Showing ${picked} of \\d+ vendors$`)),
+      ).toBeInTheDocument()
+
+      // When the user presses Clear filter, Checked only goes off
+      await userEvent.click(
+        screen.getByRole('button', { name: /clear filter/i }),
+      )
+      expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.queryByText(/^Showing \d+ of \d+ vendors$/)).toBeNull()
+    })
+
     it('user sees a line when nothing is picked', async () => {
       render(<AllVendors />)
       await userEvent.click(

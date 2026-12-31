@@ -103,15 +103,17 @@ export function TemplateVendorsBrowser({
     onSelectionChange(new Set())
   }
 
+  // "Clear filter" clears every filter, "Checked only" included
   const handleClearFilter = () => {
     setSearch('')
+    checkedOnly.off()
   }
 
-  const isFiltered = search.trim().length > 0
-  // "Select all shown" only while the list is filtered, "Checked only"
-  // included (design guide *Patterns › List Toolbars*, *The select-all
-  // checkbox*)
-  const showSelectAll = isFiltered || checkedOnly.on
+  // "Checked only" hides rows, so it is a filter: it counts here, in the
+  // "Showing" row and for "Select all shown" (design guide *Patterns › List
+  // Toolbars*, *Checked only* and *The select-all checkbox*)
+  const isFiltered = search.trim().length > 0 || checkedOnly.on
+  const showSelectAll = isFiltered
 
   // ---------------------------------------------------------------------------
   // Render
@@ -161,8 +163,12 @@ export function TemplateVendorsBrowser({
         </Button>
       </Toolbar>
 
-      {/* Row 2: Search input + Select All */}
+      {/* Row 2, the filter group: Checked only, then the search field last */}
       <Toolbar className="bg-transparent border-none">
+        <CheckedOnlyToggle
+          pressed={checkedOnly.on}
+          onToggle={checkedOnly.toggle}
+        />
         {/* Escape clears the text, × clears, and an IME key is the IME's
             (`SearchInput`, design guide *Patterns › Search*) */}
         <SearchInput
@@ -170,10 +176,6 @@ export function TemplateVendorsBrowser({
           value={search}
           onValueChange={setSearch}
           className="flex-1 -my-2"
-        />
-        <CheckedOnlyToggle
-          pressed={checkedOnly.on}
-          onToggle={checkedOnly.toggle}
         />
       </Toolbar>
 
@@ -186,7 +188,7 @@ export function TemplateVendorsBrowser({
           <div className="flex items-center justify-between gap-2 h-6 py-1 pl-3">
             <span className="text-xs text-foreground-muted">
               {t('onboarding.vendorsBrowser.showing', {
-                count: matchedVendors.length,
+                count: visibleVendors.length,
                 total: templateVendors.length,
               })}
             </span>

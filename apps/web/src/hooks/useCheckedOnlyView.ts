@@ -10,6 +10,8 @@ export interface CheckedOnlyView {
   on: boolean
   /** Turns the view on (keeping the rows ticked now) or off. */
   toggle: () => void
+  /** Turns the view off ("Clear filter"). */
+  off: () => void
   /** The view shows this id: always when off. */
   shows: (id: string) => boolean
   /** The rows the view shows: every row when off. */
@@ -29,6 +31,7 @@ export function useCheckedOnlyView(
     () => setKept((current) => (current ? null : new Set(ticked))),
     [ticked],
   )
+  const off = useCallback(() => setKept(null), [])
   const shows = useCallback(
     (id: string) => !kept || isTicked(id) || kept.has(id),
     [kept, isTicked],
@@ -40,5 +43,5 @@ export function useCheckedOnlyView(
         : [...rows],
     [kept, isTicked],
   )
-  return { on: kept !== null, toggle, shows, filter }
+  return { on: kept !== null, toggle, off, shows, filter }
 }

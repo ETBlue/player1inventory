@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemFilters } from '@/components/item/ItemFilters'
+import { CheckedOnlyToggle } from '@/components/shared/CheckedOnlyToggle'
 import { FilterStatus } from '@/components/shared/FilterStatus'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
@@ -23,6 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import type { CheckedOnlyView } from '@/hooks/useCheckedOnlyView'
 import { useEffectFilter } from '@/hooks/useEffectFilter'
 import { useTags } from '@/hooks/useTags'
 import { useUrlSearchAndFilters } from '@/hooks/useUrlSearchAndFilters'
@@ -66,6 +68,13 @@ interface ItemListToolbarProps {
    * sub-locations.
    */
   viewMenu?: ReactNode
+  /**
+   * The "Checked only" filter of a list with ticks (`useCheckedOnlyView`).
+   * It hides rows, so it is a filter: its button goes in the filter group,
+   * just before search; it counts in "Showing X of Y"; and "Clear filter"
+   * turns it off (design guide *Patterns › List Toolbars*, *Checked only*).
+   */
+  checkedOnly?: CheckedOnlyView
 
   // Search/create callbacks — triggered when search has no exact name match
   onSearchSubmit?: (query: string) => void
@@ -103,6 +112,7 @@ export function ItemListToolbar({
   leading,
   children,
   viewMenu,
+  checkedOnly,
   onSearchSubmit,
   onCreateFromSearch,
   createReadOnlyNote,
@@ -160,7 +170,8 @@ export function ItemListToolbar({
     selectedRecipeIds.length > 0 ||
     consumableFilter !== 'all' ||
     trackingUnitFilter.kind !== 'all' ||
-    effectPicks.length > 0
+    effectPicks.length > 0 ||
+    (checkedOnly?.on ?? false)
 
   // Pass tags to enable descendant expansion (selecting a parent tag matches its children too)
   const tagFiltered = filterItems(items, filterState, tags)
@@ -177,9 +188,10 @@ export function ItemListToolbar({
   // and recipe views) does not filter by effect, even with `f_effects` in
   // its URL.
   const effectOn = effect.active && !hideFiltersToggle
-  const filteredCount = effectOn
-    ? effect.filter(otherFiltered).length
-    : otherFiltered.length
+  const axesFiltered = effectOn ? effect.filter(otherFiltered) : otherFiltered
+  const filteredCount = checkedOnly
+    ? checkedOnly.filter(axesFiltered).length
+    : axesFiltered.length
   const totalCount = items.length
 
   const handleCriteriaChange = (field: SortField) => {
@@ -281,7 +293,8 @@ export function ItemListToolbar({
             </div>
           )}
 
-          {/* Filter group: filters, then search, always the last of the group */}
+          {/* Filter group: filters, Checked only, then search, always the
+              last of the group */}
           {!hideFiltersToggle && (
             <Button
               size="icon"
@@ -294,6 +307,13 @@ export function ItemListToolbar({
               <Filter />
               <span className="hidden lg:inline">{t('common.filters')}</span>
             </Button>
+          )}
+
+          {checkedOnly && (
+            <CheckedOnlyToggle
+              pressed={checkedOnly.on}
+              onToggle={checkedOnly.toggle}
+            />
           )}
 
           {showSearch && (
@@ -364,7 +384,10 @@ export function ItemListToolbar({
           filteredCount={filteredCount}
           totalCount={totalCount}
           hasActiveFilters={hasActiveFilters}
-          onClearAll={clearAllFilters}
+          onClearAll={() => {
+            clearAllFilters()
+            checkedOnly?.off()
+          }}
           disabled={!!search}
         />
       )}

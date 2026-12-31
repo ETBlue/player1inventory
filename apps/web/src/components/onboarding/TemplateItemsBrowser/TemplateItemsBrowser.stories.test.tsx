@@ -87,6 +87,25 @@ describe(
         ).toBeChecked()
       })
 
+      it('user sees Checked only counted in Showing, and cleared by Clear filter', async () => {
+        render(<WithSelections />)
+        const user = userEvent.setup()
+        const toggle = screen.getByRole('button', {
+          name: 'Show checked items only',
+        })
+        await user.click(toggle)
+        const picked = screen.getAllByRole('checkbox', {
+          name: /^(Add|Remove) /,
+        }).length
+        expect(
+          screen.getByText(new RegExp(`^Showing ${picked} of \\d+ items$`)),
+        ).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: /clear filter/i }))
+        expect(toggle).toHaveAttribute('aria-pressed', 'false')
+        expect(screen.queryByText(/^Showing \d+ of \d+ items$/)).toBeNull()
+      })
+
       it('user sees a line when nothing is picked', async () => {
         render(<AllItems />)
         const user = userEvent.setup()
@@ -198,17 +217,18 @@ describe(
         ).toBeInTheDocument()
       })
 
-      it('user sees Filters, Search, then Checked only, and the Select all shown checkbox only while filtered', async () => {
+      it('user sees Filters, Checked only, then Search last, and the Select all shown checkbox only while filtered', async () => {
         render(<Interactive />)
         const user = userEvent.setup()
         const search = screen.getByRole('button', { name: 'Search' })
         const row = search.parentElement as HTMLElement
-        // The groups of row 2 (design guide, List Toolbars): the filter group
-        // (search last), then the view options
+        // The filter group of row 2 (design guide, List Toolbars): Filters,
+        // Checked only (a filter: it hides rows), then Search last
         const buttons = within(row).getAllByRole('button')
         expect(buttons[0]).toHaveAccessibleName('Filters')
-        expect(buttons[1]).toBe(search)
-        expect(buttons[2]).toHaveAccessibleName('Show checked items only')
+        expect(buttons[1]).toHaveAccessibleName('Show checked items only')
+        expect(buttons[2]).toBe(search)
+        expect(buttons).toHaveLength(3)
         // No Select all while the list is not filtered, and never a button
         expect(
           screen.queryByRole('checkbox', { name: 'Select all shown' }),

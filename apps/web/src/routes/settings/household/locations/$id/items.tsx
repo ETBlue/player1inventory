@@ -14,10 +14,7 @@ import {
   sortRemoveRows,
 } from '@/components/location/RemoveLocationItemsDialog'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
-import {
-  CheckedOnlyEmpty,
-  CheckedOnlyToggle,
-} from '@/components/shared/CheckedOnlyToggle'
+import { CheckedOnlyEmpty } from '@/components/shared/CheckedOnlyToggle'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
@@ -375,12 +372,7 @@ function LocationItemsList({ locationId }: { locationId: string }) {
           row2={
             <ItemListToolbar
               variant="row2"
-              viewMenu={
-                <CheckedOnlyToggle
-                  pressed={checkedOnly.on}
-                  onToggle={checkedOnly.toggle}
-                />
-              }
+              checkedOnly={checkedOnly}
               sortBy={sortBy}
               sortDirection={sortDirection}
               onSortChange={(field, direction) => {

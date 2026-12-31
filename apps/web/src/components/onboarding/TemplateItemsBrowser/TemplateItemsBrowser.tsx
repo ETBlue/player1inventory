@@ -227,17 +227,21 @@ export function TemplateItemsBrowser({
     onSelectionChange(new Set())
   }
 
+  // "Clear filter" clears every filter, "Checked only" included
   const handleClearFilters = () => {
     setFilterState({})
     setSearch('')
+    checkedOnly.off()
   }
 
+  // "Checked only" hides rows, so it is a filter: it counts here, in the
+  // "Showing" row and for "Select all shown" (design guide *Patterns › List
+  // Toolbars*, *Checked only* and *The select-all checkbox*)
   const isFiltered =
-    Object.values(filterState).some((ids) => ids.length > 0) || !!search.trim()
-  // "Select all shown" only while the list is filtered, "Checked only"
-  // included (design guide *Patterns › List Toolbars*, *The select-all
-  // checkbox*)
-  const showSelectAll = isFiltered || checkedOnly.on
+    Object.values(filterState).some((ids) => ids.length > 0) ||
+    !!search.trim() ||
+    checkedOnly.on
+  const showSelectAll = isFiltered
 
   // ---------------------------------------------------------------------------
   // Render
@@ -288,8 +292,8 @@ export function TemplateItemsBrowser({
       </Toolbar>
 
       {/* Row 2 in groups (design guide *Patterns › List Toolbars*, *The groups
-          of row 2*): the filter group (Filters, then Search last), then the
-          action Select All, aligned right */}
+          of row 2*): the filter group: Filters, Checked only, then Search
+          last */}
       <Toolbar className="bg-transparent border-none">
         <Button
           size="icon"
@@ -302,6 +306,11 @@ export function TemplateItemsBrowser({
           <Filter />
           <span className="hidden lg:inline">{t('common.filters')}</span>
         </Button>
+
+        <CheckedOnlyToggle
+          pressed={checkedOnly.on}
+          onToggle={checkedOnly.toggle}
+        />
 
         <Button
           size="icon"
@@ -317,11 +326,6 @@ export function TemplateItemsBrowser({
           <Search />
           <span className="hidden lg:inline">{t('common.search')}</span>
         </Button>
-
-        <CheckedOnlyToggle
-          pressed={checkedOnly.on}
-          onToggle={checkedOnly.toggle}
-        />
 
         <span className="flex-1" />
       </Toolbar>
@@ -353,7 +357,7 @@ export function TemplateItemsBrowser({
         <div className="flex items-center justify-between gap-2 h-6 py-1 pl-3">
           <span className="text-xs text-foreground-muted">
             {t('onboarding.itemsBrowser.showing', {
-              count: matchedItems.length,
+              count: visibleItems.length,
               total: templateItems.length,
             })}
           </span>
