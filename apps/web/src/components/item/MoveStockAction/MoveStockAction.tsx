@@ -156,29 +156,39 @@ export function MoveStockAction({
 
   return (
     <div className={className}>
-      <Button
-        type="button"
-        variant="neutral-outline"
-        size="sm"
-        icon={<ArrowRightLeft />}
-        disabled={disabled || stocksLoading}
-        aria-label={t('items.moveStock.buttonLabel', {
-          item: displayName(item),
-          location: sourceLocation.name,
-        })}
-        {...(disabled && disabledHint ? { 'aria-describedby': hintId } : {})}
-        onClick={() => {
-          setTargetId(null)
-          setOpen(true)
-        }}
-      >
-        {t('items.moveStock.button')}
-      </Button>
-      {disabled && disabledHint && (
-        <p id={hintId} className="mt-1 text-xs text-foreground-muted">
-          {disabledHint}
-        </p>
-      )}
+      {/* The button and the "why it is off" line share one row, the line to
+        the right (owner review of #768). The row is always two text lines
+        tall (`min-h-8`), so the dialog keeps its height when the line comes
+        and goes. */}
+      <div className="flex min-h-8 items-center gap-2">
+        <Button
+          type="button"
+          variant="neutral-outline"
+          size="sm"
+          className="shrink-0"
+          icon={<ArrowRightLeft />}
+          disabled={disabled || stocksLoading}
+          aria-label={t('items.moveStock.buttonLabel', {
+            item: displayName(item),
+            location: sourceLocation.name,
+          })}
+          {...(disabled && disabledHint ? { 'aria-describedby': hintId } : {})}
+          onClick={() => {
+            setTargetId(null)
+            setOpen(true)
+          }}
+        >
+          {t('items.moveStock.button')}
+        </Button>
+        {disabled && disabledHint && (
+          <p
+            id={hintId}
+            className="min-w-0 text-xs leading-4 text-foreground-muted"
+          >
+            {disabledHint}
+          </p>
+        )}
+      </div>
       {open && source && (
         <MoveStockDialog
           item={item}

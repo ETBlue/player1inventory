@@ -177,5 +177,15 @@ describe('MoveStockAction (local)', () => {
     expect(button).toHaveAccessibleDescription(
       'Save or discard your changes before you move stock.',
     )
+    // And the reason sits to the right of the button, in one row that is
+    // always two text lines tall, so the dialog keeps its height when the
+    // reason comes and goes (owner review of #768)
+    const hint = screen.getByText(
+      'Save or discard your changes before you move stock.',
+    )
+    const row = button.parentElement as HTMLElement
+    expect(hint.parentElement).toBe(row)
+    expect(row).toHaveClass('flex', 'items-center', 'min-h-8')
+    expect(hint).toHaveClass('leading-4')
   })
 })
