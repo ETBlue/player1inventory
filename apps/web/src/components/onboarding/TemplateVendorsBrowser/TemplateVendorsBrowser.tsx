@@ -1,6 +1,7 @@
-import { ArrowLeft, Check, X } from 'lucide-react'
+import { ArrowLeft, X } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import {
   CheckedOnlyEmpty,
   CheckedOnlyToggle,
@@ -80,10 +81,20 @@ export function TemplateVendorsBrowser({
   // ---------------------------------------------------------------------------
   // Selection handlers
   // ---------------------------------------------------------------------------
-  const handleSelectAllVisible = () => {
+  // The rows "Select all shown" changes: the shown rows that can be picked
+  const shownKeys = visibleVendors.map((vendor) => vendor.key)
+  const pickedShown = shownKeys.filter((key) => selectedKeys.has(key)).length
+  const selectAllChecked: boolean | 'indeterminate' =
+    shownKeys.length > 0 && pickedShown === shownKeys.length
+      ? true
+      : pickedShown > 0
+        ? 'indeterminate'
+        : false
+  const setShown = (on: boolean) => {
     const next = new Set(selectedKeys)
-    for (const vendor of visibleVendors) {
-      next.add(vendor.key)
+    for (const key of shownKeys) {
+      if (on) next.add(key)
+      else next.delete(key)
     }
     onSelectionChange(next)
   }
@@ -97,7 +108,7 @@ export function TemplateVendorsBrowser({
   }
 
   const isFiltered = search.trim().length > 0
-  // "Select all visible" only while the list is filtered, "Checked only"
+  // "Select all shown" only while the list is filtered, "Checked only"
   // included (design guide *Patterns › List Toolbars*, *The select-all
   // checkbox*)
   const showSelectAll = isFiltered || checkedOnly.on
@@ -164,16 +175,6 @@ export function TemplateVendorsBrowser({
           pressed={checkedOnly.on}
           onToggle={checkedOnly.toggle}
         />
-        {showSelectAll && (
-          <Button
-            type="button"
-            variant="neutral-outline"
-            onClick={handleSelectAllVisible}
-          >
-            <Check />
-            {t('onboarding.vendorsBrowser.selectAll')}
-          </Button>
-        )}
       </Toolbar>
 
       {/* Filter status (conditional): the only subrow here, because the
@@ -200,6 +201,21 @@ export function TemplateVendorsBrowser({
               {t('onboarding.vendorsBrowser.clearFilter')}
             </Button>
           </div>
+        </>
+      )}
+
+      {/* The shared "Select all shown" row, as on every list with ticks
+          (design guide *Patterns › List Toolbars*, *The select-all
+          checkbox*): a subrow with one line above it */}
+      {showSelectAll && (
+        <>
+          <SubrowLine />
+          <SelectAllCheckbox
+            checked={selectAllChecked}
+            disabled={shownKeys.length === 0}
+            onSelectShown={() => setShown(true)}
+            onDeselectShown={() => setShown(false)}
+          />
         </>
       )}
 

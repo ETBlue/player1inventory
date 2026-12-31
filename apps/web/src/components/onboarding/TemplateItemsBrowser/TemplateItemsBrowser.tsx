@@ -1,7 +1,8 @@
-import { ArrowLeft, Check, Filter, Search, X } from 'lucide-react'
+import { ArrowLeft, Filter, Search, X } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemFilters } from '@/components/item/ItemFilters'
+import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import {
   CheckedOnlyEmpty,
   CheckedOnlyToggle,
@@ -202,10 +203,22 @@ export function TemplateItemsBrowser({
   // ---------------------------------------------------------------------------
   // Selection handlers
   // ---------------------------------------------------------------------------
-  const handleSelectAllVisible = () => {
+  // The rows "Select all shown" changes: the shown rows that can be picked
+  const shownKeys = visibleItems
+    .filter((item) => !addedKeys.has(item.key))
+    .map((item) => item.key)
+  const pickedShown = shownKeys.filter((key) => selectedKeys.has(key)).length
+  const selectAllChecked: boolean | 'indeterminate' =
+    shownKeys.length > 0 && pickedShown === shownKeys.length
+      ? true
+      : pickedShown > 0
+        ? 'indeterminate'
+        : false
+  const setShown = (on: boolean) => {
     const next = new Set(selectedKeys)
-    for (const item of visibleItems) {
-      if (!addedKeys.has(item.key)) next.add(item.key)
+    for (const key of shownKeys) {
+      if (on) next.add(key)
+      else next.delete(key)
     }
     onSelectionChange(next)
   }
@@ -221,7 +234,7 @@ export function TemplateItemsBrowser({
 
   const isFiltered =
     Object.values(filterState).some((ids) => ids.length > 0) || !!search.trim()
-  // "Select all visible" only while the list is filtered, "Checked only"
+  // "Select all shown" only while the list is filtered, "Checked only"
   // included (design guide *Patterns › List Toolbars*, *The select-all
   // checkbox*)
   const showSelectAll = isFiltered || checkedOnly.on
@@ -311,17 +324,6 @@ export function TemplateItemsBrowser({
         />
 
         <span className="flex-1" />
-
-        {showSelectAll && (
-          <Button
-            type="button"
-            variant="neutral-outline"
-            onClick={handleSelectAllVisible}
-          >
-            <Check />
-            {t('onboarding.itemsBrowser.selectAll')}
-          </Button>
-        )}
       </Toolbar>
 
       {/* Subrows under row 2, in the same order and with the same lines as
@@ -382,6 +384,21 @@ export function TemplateItemsBrowser({
               autoFocus
             />
           </div>
+        </>
+      )}
+
+      {/* The shared "Select all shown" row, as on every list with ticks
+          (design guide *Patterns › List Toolbars*, *The select-all
+          checkbox*): a subrow with one line above it */}
+      {showSelectAll && (
+        <>
+          <SubrowLine />
+          <SelectAllCheckbox
+            checked={selectAllChecked}
+            disabled={shownKeys.length === 0}
+            onSelectShown={() => setShown(true)}
+            onDeselectShown={() => setShown(false)}
+          />
         </>
       )}
 

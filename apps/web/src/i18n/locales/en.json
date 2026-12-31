@@ -1662,7 +1662,6 @@
       "searchPlaceholder": "Search items...",
       "selected_one": "{{count}} item selected",
       "selected_other": "{{count}} items selected",
-      "selectAll": "Select all visible",
       "clearSelection": "Clear",
       "showing": "Showing {{count}} of {{total}} items",
       "clearFilter": "Clear filter",
@@ -1673,7 +1672,6 @@
     "vendorsBrowser": {
       "title": "Sample Vendors",
       "searchPlaceholder": "Search vendors...",
-      "selectAll": "Select all visible",
       "clearSelection": "Clear",
       "showing": "Showing {{count}} of {{total}} vendors",
       "clearFilter": "Clear filter",

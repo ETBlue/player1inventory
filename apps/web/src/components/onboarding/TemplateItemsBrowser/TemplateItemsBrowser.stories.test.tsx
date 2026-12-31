@@ -8,7 +8,8 @@ import { defined } from '@/test/narrow'
 import { expectTopBarIconButton } from '@/test/topBarButton'
 import * as stories from './TemplateItemsBrowser.stories'
 
-const { AllItems, WithSelections, PackRows } = composeStories(stories)
+const { AllItems, WithSelections, PackRows, Interactive } =
+  composeStories(stories)
 
 // AllItems renders every template row (788 since the stationery and home
 // tools batch). Tests outside the AllItems block render it too, so
@@ -34,7 +35,7 @@ describe(
       it('user sees picked rows stay in the list order, never moved to the top', () => {
         const names = () =>
           screen
-            .getAllByRole('checkbox')
+            .getAllByRole('checkbox', { name: /^(Add|Remove) / })
             .map((box) =>
               (box.getAttribute('aria-label') ?? '').replace(
                 /^(Add|Remove) /,
@@ -57,11 +58,11 @@ describe(
         const user = userEvent.setup()
         const rowNames = () =>
           screen
-            .getAllByRole('checkbox')
+            .getAllByRole('checkbox', { name: /^(Add|Remove) / })
             .map((box) => box.getAttribute('aria-label'))
         const before = rowNames()
         const picked = screen
-          .getAllByRole('checkbox')
+          .getAllByRole('checkbox', { name: /^(Add|Remove) / })
           .filter(
             (box) =>
               (box as HTMLInputElement).checked ||
@@ -80,10 +81,10 @@ describe(
         const shown = rowNames()
         expect(shown).toHaveLength(picked)
         expect(before.filter((name) => shown.includes(name))).toEqual(shown)
-        // And Select all shows, because the view is a filter
+        // And Select all shown shows, checked, because the view is a filter
         expect(
-          screen.getByRole('button', { name: /select all/i }),
-        ).toBeInTheDocument()
+          screen.getByRole('checkbox', { name: 'Select all shown' }),
+        ).toBeChecked()
       })
 
       it('user sees a line when nothing is picked', async () => {
@@ -95,7 +96,9 @@ describe(
         expect(
           screen.getByText('No sample item is checked yet.'),
         ).toBeInTheDocument()
-        expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+        expect(
+          screen.queryAllByRole('checkbox', { name: /^(Add|Remove) / }),
+        ).toHaveLength(0)
       })
     })
 
@@ -195,27 +198,34 @@ describe(
         ).toBeInTheDocument()
       })
 
-      it('user sees Filters, Search, then Checked only, and Select all last on the right only while filtered', async () => {
-        render(<AllItems />)
+      it('user sees Filters, Search, then Checked only, and the Select all shown checkbox only while filtered', async () => {
+        render(<Interactive />)
         const user = userEvent.setup()
         const search = screen.getByRole('button', { name: 'Search' })
         const row = search.parentElement as HTMLElement
         // The groups of row 2 (design guide, List Toolbars): the filter group
-        // (search last), the view options, then the action
-        let buttons = within(row).getAllByRole('button')
+        // (search last), then the view options
+        const buttons = within(row).getAllByRole('button')
         expect(buttons[0]).toHaveAccessibleName('Filters')
         expect(buttons[1]).toBe(search)
         expect(buttons[2]).toHaveAccessibleName('Show checked items only')
-        // No Select all while the list is not filtered
+        // No Select all while the list is not filtered, and never a button
         expect(
-          within(row).queryByRole('button', { name: /select all/i }),
+          screen.queryByRole('checkbox', { name: 'Select all shown' }),
         ).toBeNull()
+        expect(screen.queryByRole('button', { name: /select all/i })).toBeNull()
 
-        // When the user searches, Select all shows, last
+        // When the user searches "milk" and ticks Select all shown
         await user.click(search)
         await user.type(screen.getByRole('textbox'), 'milk')
-        buttons = within(row).getAllByRole('button')
-        expect(buttons[buttons.length - 1]).toHaveTextContent('Select all')
+        const all = screen.getByRole('checkbox', { name: 'Select all shown' })
+        expect(all).not.toBeChecked()
+        await user.click(all)
+
+        // Then every shown row is picked, and the box is checked
+        expect(all).toBeChecked()
+        expect(screen.queryAllByRole('checkbox', { name: /^Add / })).toEqual([])
+        expect(screen.queryByRole('button', { name: /select all/i })).toBeNull()
       })
 
       it('user can see tag filter buttons with non-zero counts when filters are opened', async () => {
@@ -325,9 +335,17 @@ describe(
       expect(searchRow.previousElementSibling?.previousElementSibling).toBe(
         status,
       )
-      // The header's own line follows the search row
-      expect(isLine(searchRow.nextElementSibling ?? undefined)).toBe(true)
-      expect(searchRow.nextElementSibling).not.toHaveAttribute(
+      // Then the Select all shown row, with one subrow line above it (the
+      // list is filtered), and the header's own line under it
+      const selectAllRow = screen
+        .getByRole('checkbox', { name: 'Select all shown' })
+        .closest('div') as HTMLElement
+      expect(searchRow.nextElementSibling).toHaveAttribute('data-subrow-line')
+      expect(searchRow.nextElementSibling?.nextElementSibling).toBe(
+        selectAllRow,
+      )
+      expect(isLine(selectAllRow.nextElementSibling ?? undefined)).toBe(true)
+      expect(selectAllRow.nextElementSibling).not.toHaveAttribute(
         'data-subrow-line',
       )
       // No line follows another line

@@ -1,5 +1,5 @@
 import { composeStories } from '@storybook/react'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
@@ -7,7 +7,7 @@ import { LANGUAGE_STORAGE_KEY } from '@/lib/language'
 import { expectTopBarIconButton } from '@/test/topBarButton'
 import * as stories from './TemplateVendorsBrowser.stories'
 
-const { AllVendors, WithSelections } = composeStories(stories)
+const { AllVendors, WithSelections, Interactive } = composeStories(stories)
 
 describe('TemplateVendorsBrowser stories smoke tests', () => {
   afterEach(async () => {
@@ -21,7 +21,7 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
     it('user sees picked rows stay in the list order, never moved to the top', () => {
       const names = () =>
         screen
-          .getAllByRole('checkbox')
+          .getAllByRole('checkbox', { name: /^(Add|Remove) / })
           .map((box) =>
             (box.getAttribute('aria-label') ?? '').replace(
               /^(Add|Remove) /,
@@ -39,12 +39,22 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
     })
 
     it('user sees Select all only while the list is filtered', async () => {
-      render(<AllVendors />)
+      render(<Interactive />)
+      expect(
+        screen.queryByRole('checkbox', { name: 'Select all shown' }),
+      ).toBeNull()
       expect(screen.queryByRole('button', { name: /select all/i })).toBeNull()
       await userEvent.type(screen.getByRole('textbox'), 'costco')
-      expect(
-        screen.getByRole('button', { name: /select all/i }),
-      ).toBeInTheDocument()
+      const all = screen.getByRole('checkbox', { name: 'Select all shown' })
+      expect(screen.queryByRole('button', { name: /select all/i })).toBeNull()
+
+      // When the user ticks it, the shown row is picked; again, it is unpicked
+      await userEvent.click(all)
+      expect(all).toBeChecked()
+      expect(screen.getByRole('checkbox', { name: /^Remove / })).toBeChecked()
+      await userEvent.click(all)
+      expect(all).not.toBeChecked()
+      expect(screen.getByRole('checkbox', { name: /^Add / })).not.toBeChecked()
     })
 
     it('user can show only the picked vendors, and they never move', async () => {
@@ -52,11 +62,11 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
       render(<WithSelections />)
       const rowNames = () =>
         screen
-          .getAllByRole('checkbox')
+          .getAllByRole('checkbox', { name: /^(Add|Remove) / })
           .map((box) => box.getAttribute('aria-label'))
       const before = rowNames()
       const picked = screen
-        .getAllByRole('checkbox')
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
         .filter(
           (box) =>
             (box as HTMLInputElement).checked ||
@@ -70,15 +80,14 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
       })
       await userEvent.click(toggle)
 
-      // Then only the four picked rows show, in the same order, and Select all
+      // Then only the picked rows show, in the same order, and Select all shown
       expect(toggle).toHaveAttribute('aria-pressed', 'true')
       const shown = rowNames()
       expect(shown).toHaveLength(picked)
       expect(before.filter((name) => shown.includes(name))).toEqual(shown)
-      const row = toggle.parentElement as HTMLElement
       expect(
-        within(row).getByRole('button', { name: /select all/i }),
-      ).toBeInTheDocument()
+        screen.getByRole('checkbox', { name: 'Select all shown' }),
+      ).toBeChecked()
     })
 
     it('user sees a line when nothing is picked', async () => {
@@ -200,8 +209,17 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
     const status = screen.getByText(/^Showing \d+ of \d+ vendors$/)
       .parentElement as HTMLElement
     expect(status.previousElementSibling).toHaveAttribute('data-subrow-line')
-    expect(status.nextElementSibling).toHaveClass('h-px')
-    expect(status.nextElementSibling).not.toHaveAttribute('data-subrow-line')
+    // Then the Select all shown row, with one subrow line above it, and the
+    // header's own line under it
+    const selectAllRow = screen
+      .getByRole('checkbox', { name: 'Select all shown' })
+      .closest('div') as HTMLElement
+    expect(status.nextElementSibling).toHaveAttribute('data-subrow-line')
+    expect(status.nextElementSibling?.nextElementSibling).toBe(selectAllRow)
+    expect(selectAllRow.nextElementSibling).toHaveClass('h-px')
+    expect(selectAllRow.nextElementSibling).not.toHaveAttribute(
+      'data-subrow-line',
+    )
     const children = Array.from(status.parentElement?.children ?? [])
     const isLine = (el: Element | undefined) =>
       el?.classList.contains('h-px') ?? false

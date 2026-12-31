@@ -1662,7 +1662,6 @@
       "searchPlaceholder": "搜尋品項...",
       "selected_one": "已選擇 {{count}} 個品項",
       "selected_other": "已選擇 {{count}} 個品項",
-      "selectAll": "選擇全部可見項目",
       "clearSelection": "清除選擇項目",
       "showing": "顯示 {{count}} / {{total}} 個品項",
       "clearFilter": "清除篩選條件",
@@ -1673,7 +1672,6 @@
     "vendorsBrowser": {
       "title": "來自模版的供應商",
       "searchPlaceholder": "搜尋供應商...",
-      "selectAll": "選擇全部可見項目",
       "clearSelection": "清除選擇項目",
       "showing": "顯示 {{count}} / {{total}} 個供應商",
       "clearFilter": "清除篩選條件",
