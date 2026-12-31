@@ -9,6 +9,7 @@ import {
   createLocation,
   getItem,
   getItemStock,
+  getLocations,
   upsertItemStock,
 } from '@/db/operations'
 import type { PantryItem } from '@/types'
@@ -97,6 +98,34 @@ describe('MoveStockAction (local)', () => {
     expect((await getItemStock(item.id, bag.id))?.packedQuantity).toBe(2)
     expect((await getItemStock(item.id, car.id))?.packedQuantity).toBe(3)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('user sees the Move button in the first frame, before the stock rows load', async () => {
+    // Given the page already read the locations (a pantry view does), but
+    // not this item's rows at every location (bug 2026-12-31: the button
+    // came in late and the quick edit dialog grew under the person's eyes)
+    const { house, item } = await setup()
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    queryClient.setQueryData(['locations'], await getLocations())
+
+    // When the button mounts
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MoveStockAction item={item} sourceLocationId={house.id} />
+      </QueryClientProvider>,
+    )
+
+    // Then it is there at once, with no wait for a read
+    const button = screen.getByRole('button', {
+      name: 'Move Water from House',
+    })
+    // And it stays off until the rows are read: the move needs them
+    expect(button).toBeDisabled()
+    // And it turns on once the rows are read, with no hint under it
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(button).not.toHaveAttribute('aria-describedby')
   })
 
   it('user sees no Move button where the source holds nothing', async () => {

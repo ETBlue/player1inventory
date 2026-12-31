@@ -102,22 +102,37 @@ export function MoveStockAction({
     open && daysMode,
   )
 
+  // Until the rows at every location are read, the item's own row tells
+  // whether the source holds stock, when it is the source's row (the quick
+  // edit passes that row). So the button shows in the first frame and the
+  // dialog around it does not grow a moment later (bug 2026-12-31,
+  // `docs/features/locations/2026-12-31-bug-quick-edit-move-height-jump.md`).
+  // The button stays off until the rows are read: the move needs their
+  // `updatedAt`.
+  const stocksLoading = stocks === undefined
+  const sourceHolds = stocksLoading
+    ? item.locationId === sourceLocationId &&
+      (item.packedQuantity > 0 || item.unpackedQuantity > 0)
+    : holds(sourceStock)
+
   if (
     !sourceLocation ||
-    !holds(sourceStock) ||
+    !sourceHolds ||
     !canEditLocation(sourceLocationId) ||
     targets.length === 0
   ) {
     return null
   }
 
-  const source = {
-    locationId: sourceLocationId,
-    label: pathOf(sourceLocationId) || sourceLocation.name,
-    name: sourceLocation.name,
-    stock: sourceStock,
-    purchaseDate: purchaseDates.get(sourceLocationId),
-  }
+  const source = sourceStock
+    ? {
+        locationId: sourceLocationId,
+        label: pathOf(sourceLocationId) || sourceLocation.name,
+        name: sourceLocation.name,
+        stock: sourceStock,
+        purchaseDate: purchaseDates.get(sourceLocationId),
+      }
+    : null
   const shownTargets = targets.map((place) =>
     place.locationId === targetId
       ? { ...place, purchaseDate: purchaseDates.get(place.locationId) }
@@ -125,6 +140,8 @@ export function MoveStockAction({
   )
 
   const handleMove = async (request: MoveStockRequest) => {
+    // The button is off until the rows are read, so this does not happen.
+    if (!sourceStock) return
     const target = targets.find((p) => p.locationId === request.toLocationId)
     await move.mutateAsync({
       itemId: item.id,
@@ -144,7 +161,7 @@ export function MoveStockAction({
         variant="neutral-outline"
         size="sm"
         icon={<ArrowRightLeft />}
-        disabled={disabled}
+        disabled={disabled || stocksLoading}
         aria-label={t('items.moveStock.buttonLabel', {
           item: displayName(item),
           location: sourceLocation.name,
@@ -162,7 +179,7 @@ export function MoveStockAction({
           {disabledHint}
         </p>
       )}
-      {open && (
+      {open && source && (
         <MoveStockDialog
           item={item}
           source={source}
