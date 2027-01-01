@@ -47,22 +47,22 @@
   --status-ok-foreground: oklch(40% 70% 120);
   --status-warning-foreground: oklch(40% 50% 90);
   --status-error-foreground: oklch(40% 30% 20);
-  --status-inactive-foreground: oklch(40% 10% 85);
+  --status-inactive-foreground: oklch(30% 10% 85);
 
   --status-ok-background: oklch(60% 70% 120);
   --status-warning-background: oklch(60% 50% 90);
   --status-error-background: oklch(60% 30% 20);
-  --status-inactive-background: oklch(60% 10% 85);
+  --status-inactive-background: oklch(50% 10% 85);
 
   --status-ok-accessory-emphasized: oklch(70% 70% 120);
   --status-warning-accessory-emphasized: oklch(70% 50% 90);
   --status-error-accessory-emphasized: oklch(70% 30% 20);
-  --status-inactive-accessory-emphasized: oklch(70% 10% 85);
+  --status-inactive-accessory-emphasized: oklch(60% 10% 85);
 
   --status-ok-accessory: oklch(80% 35% 120);
   --status-warning-accessory: oklch(80% 25% 90);
   --status-error-accessory: oklch(80% 15% 20);
-  --status-inactive-accessory: oklch(80% 5% 85);
+  --status-inactive-accessory: oklch(75% 5% 85);
 
   --status-ok-accessory-muted: oklch(85% 25% 120);
   --status-warning-accessory-muted: oklch(85% 15% 90);
@@ -177,22 +177,22 @@
   --status-ok-accessory-emphasized: oklch(65% 70% 120);
   --status-warning-accessory-emphasized: oklch(65% 50% 90);
   --status-error-accessory-emphasized: oklch(65% 30% 20);
-  --status-inactive-accessory-emphasized: oklch(65% 10% 85);
+  --status-inactive-accessory-emphasized: oklch(75% 10% 85);
 
   --status-ok-accessory: oklch(60% 35% 120);
   --status-warning-accessory: oklch(60% 25% 90);
   --status-error-accessory: oklch(60% 15% 20);
-  --status-inactive-accessory: oklch(60% 5% 85);
+  --status-inactive-accessory: oklch(65% 5% 85);
 
-  --status-ok-accessory-muted: oklch(55% 25% 120);
-  --status-warning-accessory-muted: oklch(55% 15% 90);
-  --status-error-accessory-muted: oklch(55% 5% 20);
-  --status-inactive-accessory-muted: oklch(55% 2% 85);
+  --status-ok-accessory-muted: oklch(50% 35% 120);
+  --status-warning-accessory-muted: oklch(50% 25% 90);
+  --status-error-accessory-muted: oklch(50% 10% 20);
+  --status-inactive-accessory-muted: oklch(50% 5% 85);
 
-  --status-ok-background-inverse: oklch(35% 25% 120);
-  --status-warning-background-inverse: oklch(35% 15% 90);
-  --status-error-background-inverse: oklch(35% 5% 20);
-  --status-inactive-background-inverse: oklch(35% 2% 85);
+  --status-ok-background-inverse: oklch(30% 25% 120);
+  --status-warning-background-inverse: oklch(30% 15% 90);
+  --status-error-background-inverse: oklch(30% 5% 20);
+  --status-inactive-background-inverse: oklch(30% 2% 85);
 
   /* Tag colors — dark mode */
   /* All normalized to L=75% for perceptual balance and WCAG AA on dark background (4.5:1 minimum) */

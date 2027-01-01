@@ -164,9 +164,9 @@ Four status levels, each with six sub-variants:
 
 Levels: `ok`, `warning`, `error`, `inactive`. The `inactive` level is a warm grey.
 
-Light mode steps the lightness 40% (foreground), 60% (background), 70% (accessory-emphasized),
-80% (accessory), 85% (accessory-muted), 97% (background-inverse). Dark mode: 85%, 75%, 65%,
-60%, 55%, 35%. Until 2027-01-01 there was a `-background-muted` variant; the owner's retune
+Lightness, in the order foreground, background, accessory-emphasized, accessory,
+accessory-muted, background-inverse: light 40/60/70/80/85/97% (inactive 30/50/60/75/85/97%);
+dark 85/75/65/60/50/30% (inactive 85/75/75/65/50/30%). Until 2027-01-01 there was a `-background-muted` variant; the owner's retune
 replaced it with `-accessory-emphasized`. Design guide: *Tokens › Colors*, *Stock bar colors*.
 
 Tailwind classes: `bg-status-ok-background`, `bg-status-ok-accessory-emphasized`, `text-status-ok-foreground`, `bg-status-ok-background-inverse`, etc.

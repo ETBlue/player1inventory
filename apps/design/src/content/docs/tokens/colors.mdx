@@ -77,8 +77,15 @@ Tokens are consumed through Tailwind utility classes via `@theme inline` mapping
 - Accessory muted — the unpacked part of a stock bar, and a subtle status-colored border
 - Background inverse — tinted section background for status-aware card layouts
 
-The `inactive` level is a warm grey. Lightness steps: light mode 40%, 60%, 70%, 80%, 85%,
-97%; dark mode 85%, 75%, 65%, 60%, 55%, 35% (same order as the list).
+The `inactive` level is a warm grey. Lightness steps, in the order of the list:
+
+| Mode | ok, warning, error | inactive |
+|---|---|---|
+| Light | 40%, 60%, 70%, 80%, 85%, 97% | 30%, 50%, 60%, 75%, 85%, 97% |
+| Dark | 85%, 75%, 65%, 60%, 50%, 30% | 85%, 75%, 75%, 65%, 50%, 30% |
+
+The inactive grey steps further in light mode, and its emphasized and accessory steps swap
+order in dark mode, so the grey stock bar keeps a clear step between packed and unpacked.
 
 **Tag group** — exclusively for tag badge colors. Ten hues cover the full spectrum so each tag type can have a distinct color. Four sub-variants per hue:
 - Background — solid fill for active or selected badges
@@ -158,9 +165,11 @@ active item and for an item that is inactive at the location.
 
   | | Light | Dark |
   |---|---|---|
-  | packed against unpacked | 1.6 to 1.8:1 | 1.4 to 1.6:1 |
-  | packed against the card | 2.4 to 2.7:1 | 4.0 to 4.5:1 |
-  | unpacked against the card | 1.5:1 | 2.8 to 2.9:1 |
+  | packed against unpacked: ok, warning, error | 1.6 to 1.8:1 | 1.8 to 1.9:1 |
+  | packed against unpacked: inactive | 2.5:1 | 2.7:1 |
+  | packed against the card: ok, warning, error | 2.4 to 2.7:1 | 4.0 to 4.5:1 |
+  | packed against the card: inactive | 3.7:1 | 6.1:1 |
+  | unpacked against the card | 1.5:1 | 2.2 to 2.4:1 |
 
   The bar is not the only way to read the stock: the numbers next to it ("2 (+0.5) / 4
   bag") carry the same value as text.
