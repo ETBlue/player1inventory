@@ -147,7 +147,7 @@ active item and for an item that is inactive at the location.
 | Item status | Packed stock | Unpacked stock |
 |---|---|---|
 | ok, warning, error | `bg-status-<level>-background-muted` (the status color) | `bg-status-<level>-accessory-muted` (a grey with a hint of that color) |
-| inactive | `bg-status-inactive-background` (a darker grey in light mode, a lighter grey in dark mode) | `bg-status-inactive-accessory-muted` (a lighter grey) |
+| inactive | `bg-status-inactive-background-emphasized` (a dark grey in light mode, a near-white grey in dark mode) | `bg-status-inactive-accessory-muted` (a middle grey) |
 | no status | `bg-accessory-emphasized` | `bg-accessory-muted` |
 
 - **Packed stock is the stronger color.** It stands out more from the card than
@@ -155,9 +155,19 @@ active item and for an item that is inactive at the location.
   color, so it does this with lightness.
 - **The inactive packed color stays grey,** so an inactive bar still looks inactive
   next to an active one.
-- **Contrast** against the card (`background-elevated`): the inactive packed color is
-  3.7:1 in light mode and 6.1:1 in dark mode, above the 3:1 that WCAG AA asks for a
-  graphic. The inactive unpacked color is 2.5:1 in light mode and 4.2:1 in dark mode.
+- **Contrast** (owner review, 2027-01-01: the two greys must differ clearly).
+
+  | | Light | Dark |
+  |---|---|---|
+  | packed against unpacked | 3.5:1 | 2.4:1 |
+  | packed against the card (`background-elevated`) | 8.7:1 | 10.1:1 |
+  | unpacked against the card | 2.5:1 | 4.2:1 |
+
+  WCAG AA asks 3:1 for a graphic. In dark mode no grey reaches 3:1 against the unpacked
+  grey (white gives 3.3:1), so 90% lightness is the step that still looks grey.
+- **The token** `--status-inactive-background-emphasized` exists only for the inactive
+  level, and only for this use. The active levels do not need it: their packed part
+  differs from the unpacked part by color.
 - **A bar with no target** is drawn full. With unpacked stock it is split too: packed
   stock first, then unpacked stock, by their share of the stock. Many inactive items
   have no target.
