@@ -16,6 +16,7 @@ const {
   WithQuickUpdatePending,
   Selectable,
   Selected,
+  AllStatuses,
 } = composeStories(stories)
 
 describe('ItemCard pantry stories smoke tests', () => {
@@ -110,5 +111,17 @@ describe('ItemCard pantry stories smoke tests', () => {
     expect(
       await screen.findByRole('checkbox', { name: 'Select Yogurt (plain)' }),
     ).toBeChecked()
+  })
+
+  it('AllStatuses shows each status color on the packed part', async () => {
+    const { container } = render(<AllStatuses />)
+    await waitFor(() =>
+      expect(screen.getByText('Brown rice')).toBeInTheDocument(),
+    )
+    for (const level of ['ok', 'warning', 'error', 'inactive']) {
+      expect(
+        container.querySelector(`.bg-status-${level}-accessory-emphasized`),
+      ).toBeInTheDocument()
+    }
   })
 })
