@@ -69,13 +69,16 @@ Tokens are consumed through Tailwind utility classes via `@theme inline` mapping
 - Foreground (`importance-*-foreground`) — colored text on a neutral page background, e.g. a section label
 - Accessory (`importance-*-accessory`) — border color for outline-style buttons and badges
 
-**Status group** — six sub-variants covering fills, text, and borders at two intensities each:
-- Background — bold fill for icons, compact indicators, and badge fills
-- Background muted — softened fill for progress bar tracks and subtle highlights
-- Background inverse — tinted section background for status-aware card layouts
+**Status group** — six sub-variants, from the strongest to the softest:
 - Foreground — colored status text on a neutral background
-- Accessory — status-colored border at normal intensity
-- Accessory muted — subtle status-colored border (e.g. a low-key warning outline)
+- Background — bold fill for icons, compact indicators, and badge fills
+- Accessory emphasized — the packed part of a stock bar, and count squares
+- Accessory — status-colored border at normal intensity, and the edge stripe of a status card
+- Accessory muted — the unpacked part of a stock bar, and a subtle status-colored border
+- Background inverse — tinted section background for status-aware card layouts
+
+The `inactive` level is a warm grey. Lightness steps: light mode 40%, 60%, 70%, 80%, 85%,
+97%; dark mode 85%, 75%, 65%, 60%, 55%, 35% (same order as the list).
 
 **Tag group** — exclusively for tag badge colors. Ten hues cover the full spectrum so each tag type can have a distinct color. Four sub-variants per hue:
 - Background — solid fill for active or selected badges
@@ -146,31 +149,24 @@ active item and for an item that is inactive at the location.
 
 | Item status | Packed stock | Unpacked stock |
 |---|---|---|
-| ok, warning, error | `bg-status-<level>-background-muted` (the status color) | `bg-status-<level>-accessory-muted` (a grey with a hint of that color) |
-| inactive | `bg-status-inactive-background-emphasized` (a dark grey in light mode, a near-white grey in dark mode) | `bg-status-inactive-accessory-muted` (a middle grey) |
+| ok, warning, error, inactive | `bg-status-<level>-accessory-emphasized` | `bg-status-<level>-accessory-muted` |
 | no status | `bg-accessory-emphasized` | `bg-accessory-muted` |
 
-- **Packed stock is the stronger color.** It stands out more from the card than
-  unpacked stock does. An active item does this with color; an inactive item has no
-  color, so it does this with lightness.
-- **The inactive packed color stays grey,** so an inactive bar still looks inactive
-  next to an active one.
-- **Contrast** (owner review, 2027-01-01: the two greys must differ clearly).
+- **Packed stock is the stronger color.** `accessory-emphasized` is further from the card
+  than `accessory-muted` in both modes (darker in light mode, lighter in dark mode).
+- **Contrast** (approximate, against the card `background-elevated`):
 
   | | Light | Dark |
   |---|---|---|
-  | packed against unpacked | 3.5:1 | 2.4:1 |
-  | packed against the card (`background-elevated`) | 8.7:1 | 10.1:1 |
-  | unpacked against the card | 2.5:1 | 4.2:1 |
+  | packed against unpacked | 1.6 to 1.8:1 | 1.4 to 1.6:1 |
+  | packed against the card | 2.4 to 2.7:1 | 4.0 to 4.5:1 |
+  | unpacked against the card | 1.5:1 | 2.8 to 2.9:1 |
 
-  WCAG AA asks 3:1 for a graphic. In dark mode no grey reaches 3:1 against the unpacked
-  grey (white gives 3.3:1), so 90% lightness is the step that still looks grey.
-- **The token** `--status-inactive-background-emphasized` exists only for the inactive
-  level, and only for this use. The active levels do not need it: their packed part
-  differs from the unpacked part by color.
+  The bar is not the only way to read the stock: the numbers next to it ("2 (+0.5) / 4
+  bag") carry the same value as text.
 - **A bar with no target** is drawn full. With unpacked stock it is split too: packed
-  stock first, then unpacked stock, by their share of the stock. Many inactive items
-  have no target.
+  stock first, then unpacked stock, by their share of the stock. This holds for every
+  status (owner review, 2027-01-01).
 - **The squares of a non-consumable item** count packed pieces only, so they use the
   packed color.
 
