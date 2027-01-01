@@ -135,6 +135,8 @@ Used by the Info tab's converted amounts dialog (`routes/items/$id/index.tsx`), 
 
 **`ItemProgressBar`** (`src/components/item/ItemProgressBar/ItemProgressBar.tsx`) — the stock bar behind `ItemCard`, `StockProgressRow` and `GroupCard`. It draws a **segmented** bar (one segment per package) when the package target is 30 or less, and a **continuous** bar otherwise, or when a measurement item has no `amountPerPackage`. For a measurement item with `amountPerPackage`, the segmented bar divides `target`, `current`, `packed` and `unpacked` by `amountPerPackage`. The package target is rounded to 6 decimal places first, because in JavaScript `0.6 / 0.1` is `5.999999999999999`.
 
+**Colors** (2027-01-01). The rule is in the design guide, `tokens/colors.mdx`, *Stock bar colors*. In code: `PACKED_COLOR`, `UNPACKED_COLOR` and `PROGRESS_FILL` (the same packed colors with the `[&>div]:` prefix for the `Progress` fill, spelled out in full so Tailwind finds them), read through `packedColorOf` / `unpackedColorOf`. A part with no unpacked stock is all packed stock, so it uses the packed color. The `target === 0` full bar splits packed and unpacked by their share (`data-testid="bar-packed"`, `bar-unpacked`). Tests: *ItemProgressBar inactive packed and unpacked colors* in `ItemProgressBar.test.tsx`. Story: `ItemCard` *Variants › Active and inactive, packed and unpacked*.
+
 **`refillThreshold?: number`** draws a thin tick behind the bar at the refill threshold (added 2026-09-23 — see `docs/features/items/2026-09-23-refill-threshold-marker-design.md`).
 
 - **Unit:** the same unit as `target`. The component converts it to packages on a segmented bar, the same way it converts `target`.
