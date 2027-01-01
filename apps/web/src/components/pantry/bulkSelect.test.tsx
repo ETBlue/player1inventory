@@ -115,6 +115,15 @@ function makeItem(
 }
 
 const selectButton = () => screen.queryByRole('button', { name: 'Select' })
+
+// Each test mounts the real route (`routeTree`). Alone the page shows in
+// under 0.5 s, but under a full pre-push run on a loaded machine the mount
+// went past the 1 s default of `findBy*`, in a different test each run
+// ("Unable to find role=button name Select"). Only this first wait, for the
+// page mount, gets 5 s; every later assertion keeps the default wait.
+const MOUNT_TIMEOUT = 5000
+const findSelectAfterMount = () =>
+  screen.findByRole('button', { name: 'Select' }, { timeout: MOUNT_TIMEOUT })
 const selectBar = () => screen.queryByRole('region', { name: 'Selected items' })
 
 async function search(user: ReturnType<typeof userEvent.setup>, query: string) {
@@ -185,8 +194,10 @@ describe.each(views)('$name Select mode', (view) => {
     asLocationRole('viewer')
     renderAt(await view.path())
 
-    // When the list has rendered
-    expect(await screen.findByText('Milk')).toBeInTheDocument()
+    // When the list has rendered (the page mount: no Select to wait for)
+    expect(
+      await screen.findByText('Milk', {}, { timeout: MOUNT_TIMEOUT }),
+    ).toBeInTheDocument()
 
     // Then there is no Select button (B3)
     expect(selectButton()).toBeNull()
@@ -199,7 +210,7 @@ describe.each(views)('$name Select mode', (view) => {
     renderAt(await view.path())
 
     // Then Select shows
-    expect(await screen.findByRole('button', { name: 'Select' })).toBeVisible()
+    expect(await findSelectAfterMount()).toBeVisible()
   })
 
   it('user can pick items by tapping the cards, and Cancel ends Select mode', async () => {
@@ -209,7 +220,7 @@ describe.each(views)('$name Select mode', (view) => {
     renderAt(await view.path())
 
     // When Select is pressed and the Milk card is tapped
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     await user.click(screen.getByText('Milk'))
 
     // Then Milk is picked and the bar counts 1
@@ -236,7 +247,7 @@ describe.each(views)('$name Select mode', (view) => {
     renderAt(await view.path())
 
     // When Select mode is on and the search matches both
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     await search(user, 'mi')
 
     // Then the tail row Mints shows (present first), with no checkbox (B4)
@@ -253,7 +264,7 @@ describe.each(views)('$name Select mode', (view) => {
     renderAt(await view.path())
 
     // Given Bread picked
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     await user.click(screen.getByRole('checkbox', { name: 'Select Bread' }))
 
     // When a search shows only Milk, and Select all shown is pressed
@@ -293,7 +304,7 @@ describe.each(views)('$name Select mode', (view) => {
     renderAt(await view.path())
 
     // When the user turns on Select mode
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
 
     // Then Select all shown is there, and it picks both items
     const all = screen.getByRole('checkbox', { name: 'Select all shown' })
@@ -307,7 +318,7 @@ describe.each(views)('$name Select mode', (view) => {
     await makeItem('Bread')
     const user = userEvent.setup()
     renderAt(await view.path())
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     const all = screen.getByRole('checkbox', { name: 'Select all shown' })
 
     // Given nothing picked: unchecked
@@ -328,7 +339,7 @@ describe.each(views)('$name Select mode', (view) => {
     renderAt(await view.path())
 
     // Given all three picked
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     const all = screen.getByRole('checkbox', { name: 'Select all shown' })
     await user.click(all)
     expect(
@@ -361,7 +372,7 @@ describe.each(views)('$name Select mode', (view) => {
     await makeItem('Milk')
     const user = userEvent.setup()
     renderAt(await view.path())
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     const all = screen.getByRole('checkbox', { name: 'Select all shown' })
     expect(all).toBeEnabled()
 
@@ -396,7 +407,7 @@ describe.each(views)('$name Select mode', (view) => {
     renderAt(await view.path())
 
     // And Milk picked
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     await user.click(screen.getByRole('checkbox', { name: 'Select Milk' }))
     expect(
       within(selectBar() as HTMLElement).getByText('1 selected'),
@@ -434,7 +445,7 @@ describe.each(views)('$name Select mode', (view) => {
     asLocationRole('participant')
     const user = userEvent.setup()
     renderAt(await view.path())
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     await user.click(screen.getByRole('checkbox', { name: 'Select Milk' }))
     expect(selectBar()).not.toBeNull()
 
@@ -452,7 +463,7 @@ describe.each(views)('$name Select mode', (view) => {
   // not only the bar. The confirm keeps what Update took, so without the
   // close it would still offer Apply.
   async function openConfirmForMilk(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     await user.click(screen.getByRole('checkbox', { name: 'Select Milk' }))
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit 1 item' })
@@ -552,7 +563,7 @@ describe.each(views)('$name Select mode', (view) => {
     renderAt(await view.path())
 
     // When Select all shown is pressed
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     await user.click(screen.getByRole('checkbox', { name: 'Select all shown' }))
 
     // Then both are picked, the inactive row too (design B4)
@@ -570,7 +581,7 @@ describe.each(views)('$name Select mode', (view) => {
     renderAt(await view.path())
 
     // Given Milk picked
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     await user.click(screen.getByRole('checkbox', { name: 'Select Milk' }))
 
     // When Edit opens the dialog, Refill is set to 4, and Update, Apply
@@ -621,7 +632,7 @@ describe.each(views)('$name header rows', (view) => {
   it('user sees row 2 in groups: sort, filters then search, view options, and Select last', async () => {
     await makeItem('Milk')
     renderAt(await view.path())
-    const select = await screen.findByRole('button', { name: 'Select' })
+    const select = await findSelectAfterMount()
     const row2 = row2Of()
     expect(row2).toContainElement(select)
     const names = within(row2)
@@ -650,7 +661,7 @@ describe.each(views)('$name header rows', (view) => {
     await makeItem('Bread')
     const user = userEvent.setup()
     renderAt(await view.path())
-    const select = await screen.findByRole('button', { name: 'Select' })
+    const select = await findSelectAfterMount()
     const header = headerOf()
     const row1 = header.firstElementChild as HTMLElement
     expect(row1).toHaveClass('bg-background-surface', 'border-b-2')
@@ -695,7 +706,7 @@ describe.each(views)('$name header rows', (view) => {
     await makeItem('Milk')
     const user = userEvent.setup()
     renderAt(await view.path())
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     const bar = selectBar() as HTMLElement
 
     // No bar with the old top line at the bottom of the page
@@ -725,7 +736,7 @@ describe.each(detailViews)('$name page title and Esc', (view) => {
     renderAt(await view.path())
     const titles = () =>
       screen.queryAllByRole('heading', { level: 1, name: view.title })
-    await screen.findByRole('button', { name: 'Select' })
+    await findSelectAfterMount()
     expect(titles()).toHaveLength(1)
 
     // When Select mode is on (the bar replaces row 1)
@@ -740,7 +751,7 @@ describe.each(detailViews)('$name page title and Esc', (view) => {
     await makeItem('Milk')
     const user = userEvent.setup()
     renderAt(await view.path())
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     await user.click(screen.getByText('Milk'))
     screen.getByRole('checkbox', { name: 'Select Milk' }).focus()
 
@@ -758,7 +769,7 @@ describe('Pantry list page heading', () => {
     await makeItem('Milk')
     const user = userEvent.setup()
     renderAt('/')
-    await screen.findByRole('button', { name: 'Select' })
+    await findSelectAfterMount()
     const names = () =>
       screen
         .queryAllByRole('heading', { level: 1 })
@@ -778,7 +789,7 @@ describe('shelf view header line', () => {
     await makeItem('Milk')
     await makeItem('Bread')
     renderAt(await views[1].path())
-    await screen.findByRole('button', { name: 'Select' })
+    await findSelectAfterMount()
     const line = headerOf().lastElementChild as HTMLElement
     expect(line).toHaveClass('h-px')
     // The scroll area is the element that holds the cards
@@ -834,7 +845,7 @@ describe.each(groupViews)('$name Select all shown', (view) => {
     renderAt(await view.path([milk.id]))
 
     // When the Select all shown checkbox is pressed
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     expect(screen.getByRole('checkbox', { name: 'Select Milk' })).toBeVisible()
     await user.click(screen.getByRole('checkbox', { name: 'Select all shown' }))
 
@@ -858,7 +869,7 @@ describe('Pantry list card taps in Select mode', () => {
     renderAt('/')
 
     // When Select mode is on and "1 vendor" is tapped
-    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await findSelectAfterMount())
     await user.click(await screen.findByText('1 vendor'))
 
     // Then Milk is picked
@@ -876,7 +887,7 @@ describe('Pantry list toolbar Tab order', () => {
   it('user tabs to Add before the sort buttons, and to Select after Search', async () => {
     await makeItem('Milk')
     renderAt('/')
-    const select = await screen.findByRole('button', { name: 'Select' })
+    const select = await findSelectAfterMount()
     const add = screen.getByRole('button', { name: 'Add item' })
     const sort = screen.getByRole('button', { name: 'Sort by criteria' })
     const search = screen.getByRole('button', { name: 'Toggle search' })

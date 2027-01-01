@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
 import { activeLocationStorageKey } from '@/hooks/useActiveLocation'
 import { SUB_LOCATION_VIEW_KEY } from '@/lib/subLocationView'
@@ -58,6 +58,28 @@ const packedAt = async (itemId: string, locationId: string) =>
 
 describe('Cooking on the total view', () => {
   let queryClient: QueryClient
+
+  // Warm-up: the first mount of the route in a file costs about twice a later
+  // one (about 0.3 s against 0.15 s alone). Under a full pre-push run on a
+  // loaded machine that first test went past its limit. Mount the page once
+  // here, with no data, so no test pays that one-time cost.
+  beforeAll(async () => {
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ['/cooking'] }),
+    })
+    const { unmount } = render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    await screen.findByRole('heading', { level: 1 }, { timeout: 10_000 })
+    unmount()
+  }, 20_000)
 
   beforeEach(async () => {
     await Promise.all(db.tables.map((table) => table.clear()))
