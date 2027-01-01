@@ -11,11 +11,18 @@ export class MoveStockDialogPage {
     withSteps(this)
   }
 
-  getMoveButton(itemName: string, fromLocation: string): Locator {
-    // aria-label "Move {item} from {location}" (`items.moveStock.buttonLabel`,
+  getMoveButton(itemName: string, location: string): Locator {
+    // aria-label "Move {item} from {location}", "Move {item} into
+    // {location}" or "Move {item} into or out of {location}", by the
+    // directions that are possible (`items.moveStock.buttonLabel`,
+    // `buttonLabelInto`, `buttonLabelBoth`,
     // apps/web/src/components/item/MoveStockAction/MoveStockAction.tsx)
+    const literal = (text: string) =>
+      text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     return this.page.getByRole('button', {
-      name: `Move ${itemName} from ${fromLocation}`,
+      name: new RegExp(
+        `^Move ${literal(itemName)} (from|into|into or out of) ${literal(location)}$`,
+      ),
     })
   }
 
@@ -23,6 +30,23 @@ export class MoveStockDialogPage {
     // The dialog titled "Move {item}" (`items.moveStock.title`,
     // apps/web/src/components/item/MoveStockDialog/MoveStockDialog.tsx)
     return this.page.getByRole('dialog', { name: /^Move / })
+  }
+
+  async pickDirectionInto(location: string) {
+    // The "Into {location}" button of the direction group, shown when both
+    // directions are possible (`items.moveStock.directionIn`,
+    // MoveStockDialog.tsx)
+    await this.getDialog()
+      .getByRole('button', { name: `Into ${location}`, exact: true })
+      .click()
+  }
+
+  async pickSource(label: string) {
+    // The "Move from" Select of the "into" direction; options are the
+    // location paths that hold the item (MoveStockDialog.tsx,
+    // `items.moveStock.fromSelect`)
+    await this.getDialog().getByRole('combobox', { name: 'Move from' }).click()
+    await this.page.getByRole('option', { name: label, exact: true }).click()
   }
 
   async pickTarget(label: string) {
