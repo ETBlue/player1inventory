@@ -715,6 +715,8 @@
       "direction": "移動方向",
       "directionOut": "從{{location}}移出",
       "directionIn": "移進{{location}}",
+      "outNotPossible": "{{location}}沒有{{item}}可以移出。",
+      "inNotPossible": "你可以修改的其他據點都沒有{{item}}。",
       "button": "移動…",
       "buttonLabel": "把{{item}}從{{location}}移走",
       "buttonLabelInto": "把{{item}}移進{{location}}",

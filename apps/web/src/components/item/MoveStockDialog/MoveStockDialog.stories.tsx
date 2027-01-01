@@ -147,14 +147,14 @@ export const IntoPlace: Story = {
 }
 
 /**
- * House holds none: only "into" is possible, so no direction buttons. The
- * dialog opens with "Move from" to pick.
+ * House holds none: only "into" is possible. "Out of House" shows, off, with
+ * a line that says why. The dialog opens with "Move from" to pick.
  */
 export const OnlyInto: Story = {
   args: { place: HOUSE_EMPTY, direction: 'in', directions: ['in'] },
 }
 
-/** Only "out of" is possible (no other place holds water): no buttons. */
+/** Only "out of" is possible (no other place holds water): "Into" is off. */
 export const OnlyOut: Story = {
   args: { directions: ['out'], sources: [] },
 }

@@ -96,7 +96,7 @@ export interface MoveStockDialogProps {
    */
   place: MovePlace
   direction: MoveDirection
-  /** The directions that are possible. With both, the direction buttons show. */
+  /** The directions that are possible. The button of any other is off, with a line that says why. */
   directions: readonly MoveDirection[]
   onDirectionChange: (direction: MoveDirection) => void
   /** "Move to" (out): every place the person may change, the picked one left out. */
@@ -259,22 +259,32 @@ export function MoveStockDialog({
     })
   }
 
-  // A place and what it holds now, as an item card shows it. A location
-  // path: never `capitalize`.
-  const placeCard = (shown: MovePlace | null) => {
+  // What a place holds now, as an item card shows it (its path, the
+  // numbers and the bar). A location path: never `capitalize`. `null` for a
+  // place that never held the item.
+  const placeSummary = (shown: MovePlace | null) => {
     const row = shown ? withStock(item, shown.stock) : null
     if (!shown || !row) return null
     return (
+      <ItemStockSummary
+        item={row}
+        nameAs="span"
+        name={<span className="normal-case">{shown.label}</span>}
+      />
+    )
+  }
+  const placeCard = (shown: MovePlace | null) => {
+    const summary = placeSummary(shown)
+    if (!summary) return null
+    return (
       <div className="rounded-md border border-accessory-default px-3 py-2">
-        <ItemStockSummary
-          item={row}
-          nameAs="span"
-          name={<span className="normal-case">{shown.label}</span>}
-        />
+        {summary}
       </div>
     )
   }
-  // The place of this direction's list: a select, then the picked place
+  // The place of this direction's list: a select whose trigger shows the
+  // picked place as its card, so its name shows once (owner review of #774,
+  // round 2). A place that never held the item shows its path only.
   const otherSelect = (id: string, label: string) => (
     <>
       <Label htmlFor={id}>{label}</Label>
@@ -283,8 +293,21 @@ export function MoveStockDialog({
         onValueChange={onOtherChange}
         disabled={locked}
       >
-        <SelectTrigger id={id} className="normal-case">
-          <SelectValue placeholder={t('items.moveStock.toPlaceholder')} />
+        <SelectTrigger
+          id={id}
+          className={cn(
+            'normal-case',
+            other &&
+              'h-auto items-start gap-2 py-2 text-left [&>span]:line-clamp-none [&>span]:min-w-0 [&>span]:flex-1',
+          )}
+        >
+          <SelectValue placeholder={t('items.moveStock.toPlaceholder')}>
+            {other ? (
+              <span className="block min-w-0">
+                {placeSummary(other) ?? other.label}
+              </span>
+            ) : undefined}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {others.map((p) => (
@@ -298,16 +321,27 @@ export function MoveStockDialog({
           ))}
         </SelectContent>
       </Select>
-      {placeCard(other)}
     </>
   )
+  // A direction that is not possible stays on screen, off, and names the
+  // line that says why (design guide *Patterns › Permissions*,
+  // *Accessibility*)
+  const directionOff = (value: MoveDirection) => !directions.includes(value)
+  const offReason = directionOff('out')
+    ? t('items.moveStock.outNotPossible', { item: name, location: place.name })
+    : directionOff('in')
+      ? t('items.moveStock.inNotPossible', { item: name })
+      : null
   const directionButton = (value: MoveDirection, key: string) => (
     <Button
       type="button"
       size="sm"
       aria-pressed={direction === value}
       variant={direction === value ? 'neutral' : 'neutral-outline'}
-      disabled={locked}
+      disabled={locked || directionOff(value)}
+      {...(directionOff(value)
+        ? { 'aria-describedby': 'moveStockDirectionOff' }
+        : {})}
       onClick={() => direction !== value && onDirectionChange(value)}
       className={cn(
         'min-w-0 flex-1',
@@ -340,10 +374,11 @@ export function MoveStockDialog({
             className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1 space-y-4"
             onKeyDown={pressOnEnter(moveButtonRef)}
           >
-            {/* Out of the picked place, or into it: two buttons, shown only
-              when both are possible (design guide *Components › Dialog*,
-              *The move stock dialog*) */}
-            {directions.length > 1 && (
+            {/* Out of the picked place, or into it: two buttons, always
+              shown; one that is not possible is off, with a line that says
+              why (design guide *Components › Dialog*, *The move stock
+              dialog*) */}
+            <div className="space-y-1">
               <fieldset
                 aria-label={t('items.moveStock.direction')}
                 className="flex min-w-0 items-center"
@@ -351,7 +386,15 @@ export function MoveStockDialog({
                 {directionButton('out', 'items.moveStock.directionOut')}
                 {directionButton('in', 'items.moveStock.directionIn')}
               </fieldset>
-            )}
+              {offReason && (
+                <p
+                  id="moveStockDirectionOff"
+                  className="text-xs text-foreground-muted"
+                >
+                  {offReason}
+                </p>
+              )}
+            </div>
 
             {/* From: the picked place (out), or a select of the places that
               hold the item (in) */}

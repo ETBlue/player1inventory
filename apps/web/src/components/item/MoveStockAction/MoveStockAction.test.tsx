@@ -153,10 +153,13 @@ describe('MoveStockAction (local)', () => {
     )
     const dialog = await screen.findByRole('dialog')
 
-    // And the dialog opens on "into", with no direction buttons
+    // And the dialog opens on "into"; "Out of House" shows, off
     expect(
-      within(dialog).queryByRole('group', { name: 'Direction' }),
-    ).not.toBeInTheDocument()
+      within(dialog).getByRole('button', { name: 'Out of House' }),
+    ).toBeDisabled()
+    expect(
+      within(dialog).getByRole('button', { name: 'Into House' }),
+    ).toHaveAttribute('aria-pressed', 'true')
     // And "Move from" offers only Car (Go bag holds none)
     await user.click(
       within(dialog).getByRole('combobox', { name: 'Move from' }),

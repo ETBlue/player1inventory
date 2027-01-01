@@ -715,6 +715,8 @@
       "direction": "Direction",
       "directionOut": "Out of {{location}}",
       "directionIn": "Into {{location}}",
+      "outNotPossible": "{{location}} has no {{item}} to move out.",
+      "inNotPossible": "No other location you can change has {{item}}.",
       "button": "Move…",
       "buttonLabel": "Move {{item}} from {{location}}",
       "buttonLabelInto": "Move {{item}} into {{location}}",

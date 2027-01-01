@@ -190,6 +190,21 @@ describe('MoveStockDialog', () => {
   })
 
   describe('the direction (owner request 2027-01-01)', () => {
+    it('user sees the picked target as a card in the "Move to" trigger, not twice', () => {
+      // Given "Out of House" with Go bag picked (it holds 1 bottle)
+      render(<SameDate />)
+
+      // Then the trigger shows Go bag's path and numbers, once
+      const to = screen.getByRole('combobox', { name: 'Move to' })
+      expect(within(to).getByText('House › Go bag (Dad)')).toBeInTheDocument()
+      expect(within(to).getByText('1 / 2 bottle')).toBeInTheDocument()
+      expect(screen.getAllByText('1 / 2 bottle')).toHaveLength(1)
+      // And no line says a direction is off
+      expect(
+        screen.queryByText(/to move out|you can change has/),
+      ).not.toBeInTheDocument()
+    })
+
     it('user sees "Out of House" picked first, with both directions named', () => {
       // Given a place that holds water, and other places that hold some
       render(<Default />)
@@ -217,10 +232,12 @@ describe('MoveStockDialog', () => {
       const onMove = vi.fn(async () => {})
       render(<IntoPlace onMove={onMove} />)
 
-      // Then "Move from" is the select and "Move to" is gone
-      expect(
-        screen.getByRole('combobox', { name: 'Move from' }),
-      ).toHaveTextContent('Car')
+      // Then "Move from" is the select, and its trigger shows Car as a card
+      // (name, numbers and bar), so Car's numbers show once, in the trigger
+      const from = screen.getByRole('combobox', { name: 'Move from' })
+      expect(within(from).getByText('Car')).toBeInTheDocument()
+      expect(within(from).getByText('2 / 2 bottle')).toBeInTheDocument()
+      expect(screen.getAllByText('2 / 2 bottle')).toHaveLength(1)
       expect(
         screen.queryByRole('combobox', { name: 'Move to' }),
       ).not.toBeInTheDocument()
@@ -265,13 +282,21 @@ describe('MoveStockDialog', () => {
       ])
     })
 
-    it('user sees no direction buttons when only "into" is possible, and Move stays off until a source is picked', async () => {
+    it('user sees "Out of House" off, with why, when House holds none, and Move stays off until a source is picked', async () => {
       // Given House holds no water
       const user = userEvent.setup()
       render(<OnlyInto />)
 
-      // Then no direction buttons show, and "Move from" asks for a pick
-      expect(directionGroup()).not.toBeInTheDocument()
+      // Then both direction buttons show: "Into House" picked, "Out of
+      // House" off and named by the line that says why
+      const group = directionGroup() as HTMLElement
+      const out = within(group).getByRole('button', { name: 'Out of House' })
+      expect(out).toBeDisabled()
+      expect(out).toHaveAccessibleDescription('House has no water to move out.')
+      expect(
+        within(group).getByRole('button', { name: 'Into House' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      // And "Move from" asks for a pick
       expect(
         screen.getByRole('combobox', { name: 'Move from' }),
       ).toBeInTheDocument()
@@ -290,12 +315,21 @@ describe('MoveStockDialog', () => {
       expect(moveButton()).toBeEnabled()
     })
 
-    it('user sees no direction buttons when only "out of" is possible', () => {
+    it('user sees "Into House" off, with why, when no other place holds the item', () => {
       // Given no other place holds water
       render(<OnlyOut />)
 
-      // Then no direction buttons show; "Move to" is the select
-      expect(directionGroup()).not.toBeInTheDocument()
+      // Then "Into House" is off and says why; "Out of House" is picked
+      const group = directionGroup() as HTMLElement
+      const into = within(group).getByRole('button', { name: 'Into House' })
+      expect(into).toBeDisabled()
+      expect(into).toHaveAccessibleDescription(
+        'No other location you can change has water.',
+      )
+      expect(
+        within(group).getByRole('button', { name: 'Out of House' }),
+      ).toBeEnabled()
+      // And "Move to" is the select
       expect(
         screen.getByRole('combobox', { name: 'Move to' }),
       ).toBeInTheDocument()

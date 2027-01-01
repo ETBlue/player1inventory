@@ -64,9 +64,9 @@ const HELPER_FILES: Record<string, string> = {
 /** Reads that are not a catalog row's name for display. */
 const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   'components/item/MoveStockDialog/MoveStockDialog.tsx': {
-    name: 8,
+    name: 9,
     reason:
-      'the target location name in the texts, and the picked place in the direction buttons (a location, as stored)',
+      'the target location name in the texts, and the picked place in the direction buttons and their "why off" line (a location, as stored)',
   },
   'components/item/MoveStockAction/MoveStockAction.tsx': {
     name: 5,
