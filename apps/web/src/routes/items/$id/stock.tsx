@@ -471,7 +471,7 @@ function StockTab({ itemId }: { itemId: string }) {
                     this location holds nothing */}
                 <MoveStockAction
                   item={withLocationStock(item, stock)}
-                  sourceLocationId={viewed.id}
+                  locationId={viewed.id}
                   disabled={isDirty}
                   disabledHint={
                     isDirty ? t('items.moveStock.saveFirst') : undefined

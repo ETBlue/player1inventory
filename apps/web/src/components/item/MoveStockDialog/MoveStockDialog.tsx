@@ -37,6 +37,7 @@ import { joinItemStock, stripStockFields } from '@/lib/itemStock'
 import { isStockChangedError, moveDatePreview } from '@/lib/moveStock'
 import { roundToStep } from '@/lib/quantityUtils'
 import { pressOnEnter } from '@/lib/submitShortcut'
+import { cn } from '@/lib/utils'
 import {
   type ItemStock,
   inferExpirationMode,
@@ -50,11 +51,18 @@ import {
 // `docs/features/locations/2026-12-28-move-stock-design.md`, 5.2; design guide
 // *Components › Dialog*, *The move stock dialog*). It shows; the caller
 // (`MoveStockAction`) reads the rows and sends the move.
+//
+// Two directions (owner request 2027-01-01): out of the picked place (the
+// other place is the target) or into it (the other place is the source).
+// Every other rule is the same, with source and target swapped.
 
-/** One place of the dialog: the source, or a location in the To list. */
+/** Out of the picked place, or into it. */
+export type MoveDirection = 'out' | 'in'
+
+/** One place of the dialog: the picked place, or a location in a list. */
 export interface MovePlace {
   locationId: string
-  /** The path, "House › Go bag": the To list and the From row. */
+  /** The path, "House › Go bag": the lists and the fixed row. */
   label: string
   /** The location's own name, as stored: for a sentence. */
   name: string
@@ -69,6 +77,7 @@ export interface MovePlace {
 
 /** What Move hands over. The caller adds the item and the base times. */
 export interface MoveStockRequest {
+  fromLocationId: string
   toLocationId: string
   packedQuantity: number
   unpackedQuantity: number
@@ -81,13 +90,22 @@ export interface MoveStockRequest {
 export interface MoveStockDialogProps {
   /** The item; its units and expiry settings. */
   item: PantryItem
-  /** The source. Its `stock` is required: a place with no row has nothing to move. */
-  source: MovePlace & { stock: ItemStock }
-  /** Every place the person may move to, the source left out. */
+  /**
+   * The picked place (the quick edit's place, the Stock tab's page). The
+   * source when moving out, the target when moving in.
+   */
+  place: MovePlace
+  direction: MoveDirection
+  /** The directions that are possible. With both, the direction buttons show. */
+  directions: readonly MoveDirection[]
+  onDirectionChange: (direction: MoveDirection) => void
+  /** "Move to" (out): every place the person may change, the picked one left out. */
   targets: MovePlace[]
-  /** The picked target, or `null` before a pick. */
-  targetId: string | null
-  onTargetChange: (locationId: string) => void
+  /** "Move from" (in): the places in `targets` that hold some of the item. */
+  sources: MovePlace[]
+  /** The picked place of the list of this direction, or `null` before a pick. */
+  otherId: string | null
+  onOtherChange: (locationId: string) => void
   isOpen: boolean
   onClose: () => void
   /** Rejects when the move is refused. The dialog stays open then. */
@@ -101,10 +119,14 @@ function withStock(item: PantryItem, stock: ItemStock | undefined) {
 
 export function MoveStockDialog({
   item,
-  source,
+  place,
+  direction,
+  directions,
+  onDirectionChange,
   targets,
-  targetId,
-  onTargetChange,
+  sources,
+  otherId,
+  onOtherChange,
   isOpen,
   onClose,
   onMove,
@@ -125,20 +147,30 @@ export function MoveStockDialog({
   const [makeActive, setMakeActive] = useState(false)
   const [error, setError] = useState<'changed' | 'failed' | null>(null)
 
-  // Fresh values each time the dialog opens, and when the target changes:
-  // the date choice and the new-row fields belong to one target.
+  const moveOut = direction === 'out'
+  const others = moveOut ? targets : sources
+  const other = others.find((p) => p.locationId === otherId) ?? null
+  const source = moveOut ? place : other
+  const target = moveOut ? other : place
+  const sourceStock = source?.stock
+
+  // Fresh values each time the dialog opens. The amounts also start again
+  // when the source changes (they are capped by it); the date choice and
+  // the new-row fields when the target changes (they belong to one target).
+  const sourceKey = `${direction}:${source?.locationId ?? ''}`
+  const targetKey = `${direction}:${target?.locationId ?? ''}`
   const [wasOpen, setWasOpen] = useState(isOpen)
-  const [seededTarget, setSeededTarget] = useState(targetId)
-  if (isOpen !== wasOpen) {
-    setWasOpen(isOpen)
-    if (isOpen) {
-      setPacked(0)
-      setUnpacked(0)
-      setError(null)
-    }
+  const [seededSource, setSeededSource] = useState(sourceKey)
+  const [seededTarget, setSeededTarget] = useState(targetKey)
+  if ((isOpen && !wasOpen) || sourceKey !== seededSource) {
+    setSeededSource(sourceKey)
+    setPacked(0)
+    setUnpacked(0)
+    setError(null)
   }
-  if (isOpen !== wasOpen || targetId !== seededTarget) {
-    setSeededTarget(targetId)
+  if (isOpen !== wasOpen || targetKey !== seededTarget) {
+    setWasOpen(isOpen)
+    setSeededTarget(targetKey)
     setChoice('EARLIEST')
     setNewTarget(0)
     setNewRefill(0)
@@ -147,7 +179,6 @@ export function MoveStockDialog({
 
   const name = displayName(item)
   const consumable = isConsumable(item)
-  const target = targets.find((p) => p.locationId === targetId) ?? null
 
   // The units, as quick edit shows them
   const packedUnit = packageUnit(item) || defaultPackageUnit
@@ -157,9 +188,10 @@ export function MoveStockDialog({
       ? measurementUnit || packedUnit
       : packedUnit
   const step = item.consumeAmount > 0 ? item.consumeAmount : 1
-  const maxPacked = source.stock.packedQuantity
+  // Before a source is picked ("into"), nothing can be moved
+  const maxPacked = sourceStock?.packedQuantity ?? 0
   // A move never opens a package; a non-consumable item has no opened stock
-  const maxUnpacked = consumable ? source.stock.unpackedQuantity : 0
+  const maxUnpacked = consumable ? (sourceStock?.unpackedQuantity ?? 0) : 0
   const nothing = packed === 0 && unpacked === 0
   const tooMuch = packed > maxPacked || unpacked > maxUnpacked
 
@@ -169,17 +201,17 @@ export function MoveStockDialog({
     ...(item.estimatedDueDays != null
       ? { estimatedDueDays: item.estimatedDueDays }
       : {}),
-    ...(source.stock.dueDate ? { dueDate: source.stock.dueDate } : {}),
+    ...(sourceStock?.dueDate ? { dueDate: sourceStock.dueDate } : {}),
   })
   const targetHolds =
     !!target?.stock &&
     (target.stock.packedQuantity > 0 || target.stock.unpackedQuantity > 0)
   const datesKnown =
     mode !== 'days from purchase' ||
-    (source.purchaseDate !== undefined &&
+    (source?.purchaseDate !== undefined &&
       (target?.stock === undefined || target.purchaseDate !== undefined))
   const preview =
-    target && consumable && datesKnown
+    source && target && consumable && datesKnown
       ? moveDatePreview({
           mode,
           estimatedDueDays: item.estimatedDueDays,
@@ -190,7 +222,7 @@ export function MoveStockDialog({
               : (target.purchaseDate ?? null),
           movedDate:
             mode === 'date'
-              ? (source.stock.dueDate ?? null)
+              ? (sourceStock?.dueDate ?? null)
               : (source.purchaseDate ?? null),
         })
       : { kind: 'none' as const }
@@ -201,14 +233,15 @@ export function MoveStockDialog({
 
   const isNew = !!target && !target.stock
   const isInactive = !!target?.stock && !isStockActive(target.stock)
-  const canMove = !!target && !nothing && !tooMuch && !locked
+  const canMove = !!source && !!target && !nothing && !tooMuch && !locked
 
   async function handleMove() {
-    if (!target || !canMove) return
+    if (!source || !target || !canMove) return
     setError(null)
     await lock.run(async () => {
       try {
         await onMove({
+          fromLocationId: source.locationId,
           toLocationId: target.locationId,
           packedQuantity: packed,
           unpackedQuantity: unpacked,
@@ -226,8 +259,69 @@ export function MoveStockDialog({
     })
   }
 
-  const sourceRow = withStock(item, source.stock)
-  const targetRow = target ? withStock(item, target.stock) : null
+  // A place and what it holds now, as an item card shows it. A location
+  // path: never `capitalize`.
+  const placeCard = (shown: MovePlace | null) => {
+    const row = shown ? withStock(item, shown.stock) : null
+    if (!shown || !row) return null
+    return (
+      <div className="rounded-md border border-accessory-default px-3 py-2">
+        <ItemStockSummary
+          item={row}
+          nameAs="span"
+          name={<span className="normal-case">{shown.label}</span>}
+        />
+      </div>
+    )
+  }
+  // The place of this direction's list: a select, then the picked place
+  const otherSelect = (id: string, label: string) => (
+    <>
+      <Label htmlFor={id}>{label}</Label>
+      <Select
+        value={otherId ?? ''}
+        onValueChange={onOtherChange}
+        disabled={locked}
+      >
+        <SelectTrigger id={id} className="normal-case">
+          <SelectValue placeholder={t('items.moveStock.toPlaceholder')} />
+        </SelectTrigger>
+        <SelectContent>
+          {others.map((p) => (
+            <SelectItem
+              key={p.locationId}
+              value={p.locationId}
+              className="normal-case"
+            >
+              {p.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {placeCard(other)}
+    </>
+  )
+  const directionButton = (value: MoveDirection, key: string) => (
+    <Button
+      type="button"
+      size="sm"
+      aria-pressed={direction === value}
+      variant={direction === value ? 'neutral' : 'neutral-outline'}
+      disabled={locked}
+      onClick={() => direction !== value && onDirectionChange(value)}
+      className={cn(
+        'min-w-0 flex-1',
+        value === 'out'
+          ? 'rounded-tr-none rounded-br-none'
+          : 'rounded-tl-none rounded-bl-none -ml-px',
+      )}
+    >
+      {/* A location name: never `capitalize` */}
+      <span className="truncate normal-case">
+        {t(key, { location: place.name })}
+      </span>
+    </Button>
+  )
 
   return (
     <FormLockProvider lock={lock}>
@@ -246,54 +340,46 @@ export function MoveStockDialog({
             className="m-0 px-4 py-3 overflow-y-auto min-h-0 flex-1 space-y-4"
             onKeyDown={pressOnEnter(moveButtonRef)}
           >
-            {/* From: the source and what it holds now */}
+            {/* Out of the picked place, or into it: two buttons, shown only
+              when both are possible (design guide *Components › Dialog*,
+              *The move stock dialog*) */}
+            {directions.length > 1 && (
+              <fieldset
+                aria-label={t('items.moveStock.direction')}
+                className="flex min-w-0 items-center"
+              >
+                {directionButton('out', 'items.moveStock.directionOut')}
+                {directionButton('in', 'items.moveStock.directionIn')}
+              </fieldset>
+            )}
+
+            {/* From: the picked place (out), or a select of the places that
+              hold the item (in) */}
             <section className="space-y-1">
-              <p className="text-sm font-medium">{t('items.moveStock.from')}</p>
-              {sourceRow && (
-                <div className="rounded-md border border-accessory-default px-3 py-2">
-                  <ItemStockSummary
-                    item={sourceRow}
-                    nameAs="span"
-                    // A location path: never `capitalize`
-                    name={<span className="normal-case">{source.label}</span>}
-                  />
-                </div>
+              {moveOut ? (
+                <>
+                  <p className="text-sm font-medium">
+                    {t('items.moveStock.from')}
+                  </p>
+                  {placeCard(place)}
+                </>
+              ) : (
+                otherSelect('moveStockFrom', t('items.moveStock.fromSelect'))
               )}
             </section>
 
-            {/* To: every place the person may change, as paths */}
+            {/* To: a select of every place the person may change (out), or
+              the picked place (in) */}
             <section className="space-y-1">
-              <Label htmlFor="moveStockTo">{t('items.moveStock.to')}</Label>
-              <Select
-                value={targetId ?? ''}
-                onValueChange={onTargetChange}
-                disabled={locked}
-              >
-                <SelectTrigger id="moveStockTo" className="normal-case">
-                  <SelectValue
-                    placeholder={t('items.moveStock.toPlaceholder')}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {targets.map((place) => (
-                    <SelectItem
-                      key={place.locationId}
-                      value={place.locationId}
-                      className="normal-case"
-                    >
-                      {place.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {targetRow && (
-                <div className="rounded-md border border-accessory-default px-3 py-2">
-                  <ItemStockSummary
-                    item={targetRow}
-                    nameAs="span"
-                    name={<span className="normal-case">{target?.label}</span>}
-                  />
-                </div>
+              {moveOut ? (
+                otherSelect('moveStockTo', t('items.moveStock.to'))
+              ) : (
+                <>
+                  <p className="text-sm font-medium">
+                    {t('items.moveStock.toFixed')}
+                  </p>
+                  {placeCard(place)}
+                </>
               )}
             </section>
 

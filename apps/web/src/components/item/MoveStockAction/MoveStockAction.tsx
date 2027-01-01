@@ -2,6 +2,7 @@ import { ArrowRightLeft } from 'lucide-react'
 import { type ReactNode, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  type MoveDirection,
   type MovePlace,
   MoveStockDialog,
   type MoveStockRequest,
@@ -24,14 +25,15 @@ import {
 // item's rows at every location, the location tree and the roles, and sends
 // the move.
 //
-// It renders nothing when the person may not change the source (a viewer),
-// when the source holds nothing, or when no other location may take the
-// stock.
+// The stock can move out of the picked place or into it (owner request
+// 2027-01-01). When the button shows, and which direction the dialog opens
+// with: design guide *Components › Dialog*, *The move stock dialog*.
+// `moveDirections` holds the rule.
 
 export interface MoveStockActionProps {
   item: PantryItem
-  /** The place the stock leaves. */
-  sourceLocationId: string
+  /** The picked place: the stock leaves it or comes into it. */
+  locationId: string
   /** Off, for example while the surrounding form has unsaved edits. */
   disabled?: boolean
   /** Why the button is off; shown under it. */
@@ -45,9 +47,33 @@ function holds(stock: ItemStock | undefined): stock is ItemStock {
   return !!stock && (stock.packedQuantity > 0 || stock.unpackedQuantity > 0)
 }
 
+/**
+ * The directions that are possible, the default first. Out: the picked
+ * place holds some and another place may take it. In: another place the
+ * person may change holds some. The person must be able to change the
+ * picked place for either.
+ */
+export function moveDirections({
+  canEditPlace,
+  placeHolds,
+  targets,
+  sources,
+}: {
+  canEditPlace: boolean
+  placeHolds: boolean
+  targets: readonly MovePlace[]
+  sources: readonly MovePlace[]
+}): MoveDirection[] {
+  if (!canEditPlace) return []
+  const out: MoveDirection[] = []
+  if (placeHolds && targets.length > 0) out.push('out')
+  if (sources.length > 0) out.push('in')
+  return out
+}
+
 export function MoveStockAction({
   item,
-  sourceLocationId,
+  locationId: placeId,
   disabled = false,
   disabledHint,
   onMoved,
@@ -61,20 +87,21 @@ export function MoveStockAction({
   const { canEditLocation } = usePermissions()
   const move = useMoveStock()
   const [open, setOpen] = useState(false)
-  const [targetId, setTargetId] = useState<string | null>(null)
+  const [direction, setDirection] = useState<MoveDirection>('out')
+  const [otherId, setOtherId] = useState<string | null>(null)
 
-  const sourceStock = stocks?.find((s) => s.locationId === sourceLocationId)
-  const sourceLocation = locations?.find((l) => l.id === sourceLocationId)
+  const placeStock = stocks?.find((s) => s.locationId === placeId)
+  const placeLocation = locations?.find((l) => l.id === placeId)
 
-  // Every location the person may change, the source left out, in tree
-  // order (a parent, then its children), named by path (design 5.2).
+  // Every location the person may change, the picked place left out, in
+  // tree order (a parent, then its children), named by path (design 5.2).
   const targets = useMemo<MovePlace[]>(() => {
     const out: MovePlace[] = []
     const walk = (nodes: readonly LocationTreeNode[]) => {
       for (const node of nodes) {
         const id = node.row.id
         const row = locations?.find((l) => l.id === id)
-        if (row && id !== sourceLocationId && canEditLocation(id)) {
+        if (row && id !== placeId && canEditLocation(id)) {
           out.push({
             locationId: id,
             label: pathOf(id) || row.name,
@@ -87,7 +114,12 @@ export function MoveStockAction({
     }
     walk(tree)
     return out
-  }, [tree, locations, stocks, sourceLocationId, canEditLocation, pathOf])
+  }, [tree, locations, stocks, placeId, canEditLocation, pathOf])
+  // "Move from": only the places that hold some of the item
+  const sources = useMemo(
+    () => targets.filter((place) => holds(place.stock)),
+    [targets],
+  )
 
   const daysMode =
     inferExpirationMode({
@@ -98,61 +130,69 @@ export function MoveStockAction({
     }) === 'days from purchase'
   const purchaseDates = useMovePurchaseDates(
     item.id,
-    targetId ? [sourceLocationId, targetId] : [sourceLocationId],
+    otherId ? [placeId, otherId] : [placeId],
     open && daysMode,
   )
 
   // Until the rows at every location are read, the item's own row tells
-  // whether the source holds stock, when it is the source's row (the quick
-  // edit passes that row). So the button shows in the first frame and the
-  // dialog around it does not grow a moment later (bug 2026-12-31,
+  // whether the picked place holds stock, when it is that place's row (the
+  // quick edit passes that row). So the button shows in the first frame and
+  // the dialog around it does not grow a moment later (bug 2026-12-31,
   // `docs/features/locations/2026-12-31-bug-quick-edit-move-height-jump.md`).
-  // The button stays off until the rows are read: the move needs their
-  // `updatedAt`.
+  // What other places hold is not known yet: a place that holds 0 shows the
+  // button only after the read ("into" needs another place that holds
+  // some). The button stays off until the rows are read: the move needs
+  // their `updatedAt`.
   const stocksLoading = stocks === undefined
-  const sourceHolds = stocksLoading
-    ? item.locationId === sourceLocationId &&
+  const placeHolds = stocksLoading
+    ? item.locationId === placeId &&
       (item.packedQuantity > 0 || item.unpackedQuantity > 0)
-    : holds(sourceStock)
+    : holds(placeStock)
+  const directions = moveDirections({
+    canEditPlace: canEditLocation(placeId),
+    placeHolds,
+    targets,
+    sources,
+  })
 
-  if (
-    !sourceLocation ||
-    !sourceHolds ||
-    !canEditLocation(sourceLocationId) ||
-    targets.length === 0
-  ) {
-    return null
-  }
+  if (!placeLocation || directions.length === 0) return null
 
-  const source = sourceStock
-    ? {
-        locationId: sourceLocationId,
-        label: pathOf(sourceLocationId) || sourceLocation.name,
-        name: sourceLocation.name,
-        stock: sourceStock,
-        purchaseDate: purchaseDates.get(sourceLocationId),
-      }
-    : null
-  const shownTargets = targets.map((place) =>
-    place.locationId === targetId
-      ? { ...place, purchaseDate: purchaseDates.get(place.locationId) }
-      : place,
-  )
+  const withDate = (p: MovePlace): MovePlace =>
+    p.locationId === placeId || p.locationId === otherId
+      ? { ...p, purchaseDate: purchaseDates.get(p.locationId) }
+      : p
+  const place = withDate({
+    locationId: placeId,
+    label: pathOf(placeId) || placeLocation.name,
+    name: placeLocation.name,
+    stock: placeStock,
+  })
 
   const handleMove = async (request: MoveStockRequest) => {
-    // The button is off until the rows are read, so this does not happen.
-    if (!sourceStock) return
-    const target = targets.find((p) => p.locationId === request.toLocationId)
+    // The guard uses the rows the dialog showed: the source's `updatedAt`
+    // (the race guard), and the target's, or null for a place that never
+    // held the item
+    const rowAt = (id: string) => stocks?.find((s) => s.locationId === id)
+    const from = rowAt(request.fromLocationId)
+    // The button is off until the rows are read, and a source holds some,
+    // so this does not happen.
+    if (!from) return
     await move.mutateAsync({
       itemId: item.id,
-      fromLocationId: sourceLocationId,
-      fromBaseUpdatedAt: sourceStock.updatedAt,
-      toBaseUpdatedAt: target?.stock?.updatedAt ?? null,
       ...request,
+      fromBaseUpdatedAt: from.updatedAt,
+      toBaseUpdatedAt: rowAt(request.toLocationId)?.updatedAt ?? null,
     })
     setOpen(false)
     onMoved?.()
   }
+
+  const labelKey =
+    directions.length > 1
+      ? 'items.moveStock.buttonLabelBoth'
+      : directions[0] === 'in'
+        ? 'items.moveStock.buttonLabelInto'
+        : 'items.moveStock.buttonLabel'
 
   return (
     <div className={className}>
@@ -168,13 +208,15 @@ export function MoveStockAction({
           className="shrink-0"
           icon={<ArrowRightLeft />}
           disabled={disabled || stocksLoading}
-          aria-label={t('items.moveStock.buttonLabel', {
+          aria-label={t(labelKey, {
             item: displayName(item),
-            location: sourceLocation.name,
+            location: placeLocation.name,
           })}
           {...(disabled && disabledHint ? { 'aria-describedby': hintId } : {})}
           onClick={() => {
-            setTargetId(null)
+            // "Out of" first when it is possible, as before 2027-01-01
+            setDirection(directions[0] ?? 'out')
+            setOtherId(null)
             setOpen(true)
           }}
         >
@@ -189,13 +231,20 @@ export function MoveStockAction({
           </p>
         )}
       </div>
-      {open && source && (
+      {open && !stocksLoading && (
         <MoveStockDialog
           item={item}
-          source={source}
-          targets={shownTargets}
-          targetId={targetId}
-          onTargetChange={setTargetId}
+          place={place}
+          direction={direction}
+          directions={directions}
+          onDirectionChange={(next) => {
+            setDirection(next)
+            setOtherId(null)
+          }}
+          targets={targets.map(withDate)}
+          sources={sources.map(withDate)}
+          otherId={otherId}
+          onOtherChange={setOtherId}
           isOpen={open}
           onClose={() => setOpen(false)}
           onMove={handleMove}
@@ -217,12 +266,12 @@ export function quickEditMoveAction(
 ):
   | ((state: { disabled: boolean; disabledHint?: string }) => ReactNode)
   | undefined {
-  const sourceLocationId = item.locationId
-  if (!sourceLocationId) return undefined
+  const locationId = item.locationId
+  if (!locationId) return undefined
   return (state) => (
     <MoveStockAction
       item={item}
-      sourceLocationId={sourceLocationId}
+      locationId={locationId}
       disabled={state.disabled}
       disabledHint={state.disabledHint}
       onMoved={onMoved}
