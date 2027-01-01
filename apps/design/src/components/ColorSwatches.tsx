@@ -124,6 +124,10 @@ const statusBackgroundSwatches: SwatchEntry[] = [
   { token: "--status-warning-background", label: "Warning background" },
   { token: "--status-error-background", label: "Error background" },
   { token: "--status-inactive-background", label: "Inactive background" },
+  {
+    token: "--status-inactive-background-emphasized",
+    label: "Inactive background emphasized",
+  },
 ];
 
 const statusBackgroundMutedSwatches: SwatchEntry[] = [

@@ -73,6 +73,10 @@
   --status-warning-background-inverse: oklch(97% 10% 90);
   --status-error-background-inverse: oklch(97% 10% 20);
   --status-inactive-background-inverse: oklch(97% 2% 85);
+  /* The packed part of an inactive item's stock bar: a clear step from
+     --status-inactive-accessory-muted (unpacked). Design guide: Tokens ›
+     Colors, Stock bar colors. */
+  --status-inactive-background-emphasized: oklch(40% 4% 85);
 
   /* Tag colors — light mode */
   /* All normalized to L=55% for perceptual balance and WCAG AA on white (4.5:1 minimum) */
@@ -193,6 +197,7 @@
   --status-warning-background-inverse: oklch(40% 10% 90);
   --status-error-background-inverse: oklch(40% 10% 20);
   --status-inactive-background-inverse: oklch(40% 2% 85);
+  --status-inactive-background-emphasized: oklch(90% 2% 85);
 
   /* Tag colors — dark mode */
   /* All normalized to L=75% for perceptual balance and WCAG AA on dark background (4.5:1 minimum) */
@@ -338,6 +343,7 @@
   --color-status-warning-background-inverse: var(--status-warning-background-inverse);
   --color-status-error-background-inverse: var(--status-error-background-inverse);
   --color-status-inactive-background-inverse: var(--status-inactive-background-inverse);
+  --color-status-inactive-background-emphasized: var(--status-inactive-background-emphasized);
 
   /* Tag color utilities */
   --color-tag-orange-background: var(--tag-orange-background);

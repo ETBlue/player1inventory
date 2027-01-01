@@ -39,7 +39,7 @@ already has. Pick an existing word before you make a new one.
 | foreground | `--foreground-<level>` | `muted`, `default`, `emphasized`, `colorless`, `colorless-inverse` |
 | accessory | `--accessory-<level>` | `muted`, `default`, `emphasized` |
 | importance | `--importance-<level>-<role>` | levels `primary`, `secondary`, `destructive`, `neutral`; roles `background`, `foreground`, `accessory` |
-| status | `--status-<level>-<role>[-muted\|-inverse]` | levels `ok`, `warning`, `error`, `inactive` |
+| status | `--status-<level>-<role>[-muted\|-inverse\|-emphasized]` | levels `ok`, `warning`, `error`, `inactive`; `-emphasized` only as `--status-inactive-background-emphasized` |
 | tag | `--tag-<hue>-<role>[-inverse]` | 10 hues |
 | opacity | `--opacity-<state>`, or `--opacity-<role>-<context>` | states `disabled`, `muted`, `dragging`; `icon-actionable` (role `icon`, context `actionable`) |
 
@@ -163,6 +163,11 @@ Four status levels, each with six sub-variants:
 - `--status-ok-background-inverse` (tinted background for status cards)
 
 Levels: `ok`, `warning`, `error`, `inactive`
+
+One more, for `inactive` only: `--status-inactive-background-emphasized` (light `oklch(40% 4% 85)`,
+dark `oklch(90% 2% 85)`), the packed part of an inactive item's stock bar. The active levels
+use `-background-muted` there; inactive has no hue, so it needs a lightness step instead.
+Design guide: *Tokens › Colors*, *Stock bar colors*.
 
 Tailwind classes: `bg-status-ok-background`, `bg-status-ok-background-muted`, `text-status-ok-foreground`, `bg-status-ok-background-inverse`, etc.
 
