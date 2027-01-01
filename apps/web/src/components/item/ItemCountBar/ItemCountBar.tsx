@@ -27,7 +27,7 @@ const FILL_BY_STATUS = {
   error: 'bg-status-error-background-muted',
   // Count squares are packed pieces, so they use the packed color (design
   // guide *Tokens › Colors*, *Stock bar colors*).
-  inactive: 'bg-status-inactive-background',
+  inactive: 'bg-status-inactive-background-emphasized',
 } as const
 
 /**

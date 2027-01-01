@@ -33,7 +33,7 @@ const PACKED_COLOR: Record<BarStatus, string> = {
   ok: 'bg-status-ok-background-muted',
   warning: 'bg-status-warning-background-muted',
   error: 'bg-status-error-background-muted',
-  inactive: 'bg-status-inactive-background',
+  inactive: 'bg-status-inactive-background-emphasized',
 }
 
 const UNPACKED_COLOR: Record<BarStatus, string> = {
@@ -49,7 +49,7 @@ const PROGRESS_FILL: Record<BarStatus, string> = {
   ok: '[&>div]:bg-status-ok-background-muted',
   warning: '[&>div]:bg-status-warning-background-muted',
   error: '[&>div]:bg-status-error-background-muted',
-  inactive: '[&>div]:bg-status-inactive-background',
+  inactive: '[&>div]:bg-status-inactive-background-emphasized',
 }
 
 function packedColorOf(status: ProgressBarProps['status']): string {

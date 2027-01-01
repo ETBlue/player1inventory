@@ -212,10 +212,10 @@ describe('ItemProgressBar with partial segments', () => {
       <ItemProgressBar current={2} target={0} status="inactive" />,
     )
 
-    // Should have an inner fill div with bg-status-inactive-background
+    // Should have an inner fill div with bg-status-inactive-background-emphasized
     const inner = container.querySelector('.flex-1 > div > div')
     expect(inner).toBeInTheDocument()
-    expect(inner).toHaveClass('bg-status-inactive-background')
+    expect(inner).toHaveClass('bg-status-inactive-background-emphasized')
   })
 
   it('renders segmented bar with inactive fill color when status is inactive', () => {
@@ -229,7 +229,7 @@ describe('ItemProgressBar with partial segments', () => {
     // First two segments should be filled — check a filled segment's child div
     const firstSegment = defined(segments[0], 'the first segment')
     const fillDiv = firstSegment.querySelector('div')
-    expect(fillDiv).toHaveClass('bg-status-inactive-background')
+    expect(fillDiv).toHaveClass('bg-status-inactive-background-emphasized')
   })
 
   it('renders continuous bar with inactive fill color when status is inactive', () => {
@@ -250,7 +250,9 @@ describe('ItemProgressBar with partial segments', () => {
     const wrapper = container.querySelector(
       '[data-testid="progress-track"] > div',
     )
-    expect(wrapper).toHaveClass('[&>div]:bg-status-inactive-background')
+    expect(wrapper).toHaveClass(
+      '[&>div]:bg-status-inactive-background-emphasized',
+    )
   })
 
   it('uses segmented mode for measurement item with amountPerPackage when package count ≤ 30', () => {
@@ -351,7 +353,7 @@ describe('ItemProgressBar with partial segments', () => {
 // Packed and unpacked stock of an inactive item get two different colors,
 // like an active item (design guide *Tokens › Colors*, *Stock bar colors*).
 describe('ItemProgressBar inactive packed and unpacked colors', () => {
-  const PACKED = 'bg-status-inactive-background'
+  const PACKED = 'bg-status-inactive-background-emphasized'
   const UNPACKED = 'bg-status-inactive-accessory-muted'
 
   it('user sees packed and unpacked stock of an inactive item in two colors (segmented)', () => {

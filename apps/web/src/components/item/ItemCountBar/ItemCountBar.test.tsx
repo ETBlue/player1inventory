@@ -89,7 +89,7 @@ describe('ItemCountBar', () => {
     // (design guide *Tokens › Colors*, *Stock bar colors*).
     render(<ItemCountBar current={2} target={5} status="inactive" />)
     const first = filled()[0]
-    expect(first).toHaveClass('bg-status-inactive-background')
+    expect(first).toHaveClass('bg-status-inactive-background-emphasized')
     expect(first).not.toHaveClass('bg-status-inactive-accessory-muted')
   })
 

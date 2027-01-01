@@ -64,7 +64,7 @@ describe('GroupCard stories smoke tests', () => {
     const { container } = render(<AllInactive />)
     expect(screen.getByText('0 / 2 active')).toBeInTheDocument()
     expect(
-      container.querySelector('.bg-status-inactive-background'),
+      container.querySelector('.bg-status-inactive-background-emphasized'),
     ).toBeInTheDocument()
   })
 

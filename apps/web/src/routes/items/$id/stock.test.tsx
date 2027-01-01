@@ -1737,7 +1737,9 @@ describe('Item stock tab', () => {
     const activeSwitch = () =>
       screen.getByRole('switch', { name: /^Active at / })
     const barIsInactive = () =>
-      document.body.querySelector('.bg-status-inactive-background') !== null
+      document.body.querySelector(
+        '.bg-status-inactive-background-emphasized',
+      ) !== null
 
     const makeMilk = () =>
       createItem({

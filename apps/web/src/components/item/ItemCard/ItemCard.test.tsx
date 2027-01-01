@@ -1569,7 +1569,7 @@ describe('ItemCard - inactive item progress bar', () => {
     // Inactive item with packedQuantity=2 > 0 renders the target=0 full-bar branch
     const fillDiv = container.querySelector('div.overflow-hidden > div')
     expect(fillDiv).toBeInTheDocument()
-    expect(fillDiv).toHaveClass('bg-status-inactive-background')
+    expect(fillDiv).toHaveClass('bg-status-inactive-background-emphasized')
   })
 
   it('renders with default (not error/warning) card styling when inactive with refillThreshold > 0', async () => {

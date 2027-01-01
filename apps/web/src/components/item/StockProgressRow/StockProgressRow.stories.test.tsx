@@ -10,7 +10,7 @@ const STATUS_CLASSES = {
   ok: 'bg-status-ok-background-muted',
   warning: 'bg-status-warning-background-muted',
   error: 'bg-status-error-background-muted',
-  inactive: 'bg-status-inactive-background',
+  inactive: 'bg-status-inactive-background-emphasized',
 } as const
 
 describe('StockProgressRow stories smoke tests', () => {

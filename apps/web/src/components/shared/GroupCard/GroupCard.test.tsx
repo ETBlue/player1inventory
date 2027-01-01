@@ -154,7 +154,7 @@ describe('GroupCard', () => {
       container.querySelector('.bg-status-ok-background-muted'),
     ).toBeInTheDocument()
     expect(
-      container.querySelector('.bg-status-inactive-background'),
+      container.querySelector('.bg-status-inactive-background-emphasized'),
     ).not.toBeInTheDocument()
   })
 
@@ -174,7 +174,7 @@ describe('GroupCard', () => {
 
     // Then the bar is grey
     expect(
-      container.querySelector('.bg-status-inactive-background'),
+      container.querySelector('.bg-status-inactive-background-emphasized'),
     ).toBeInTheDocument()
     expect(screen.getByText('0 / 2 active')).toBeInTheDocument()
   })

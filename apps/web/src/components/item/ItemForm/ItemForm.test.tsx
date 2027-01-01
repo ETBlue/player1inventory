@@ -1303,7 +1303,7 @@ describe('ItemForm — stock tab progress row previews live form state', () => {
     ok: 'bg-status-ok-background-muted',
     warning: 'bg-status-warning-background-muted',
     error: 'bg-status-error-background-muted',
-    inactive: 'bg-status-inactive-background',
+    inactive: 'bg-status-inactive-background-emphasized',
   } as const
 
   const progressStatus = (): string | null => {
