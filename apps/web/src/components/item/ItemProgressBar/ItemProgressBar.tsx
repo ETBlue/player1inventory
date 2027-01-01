@@ -30,10 +30,10 @@ type BarStatus = NonNullable<ProgressBarProps['status']>
  * A bar with no status is a neutral bar (no status colors).
  */
 const PACKED_COLOR: Record<BarStatus, string> = {
-  ok: 'bg-status-ok-background-muted',
-  warning: 'bg-status-warning-background-muted',
-  error: 'bg-status-error-background-muted',
-  inactive: 'bg-status-inactive-background-emphasized',
+  ok: 'bg-status-ok-accessory-emphasized',
+  warning: 'bg-status-warning-accessory-emphasized',
+  error: 'bg-status-error-accessory-emphasized',
+  inactive: 'bg-status-inactive-accessory-emphasized',
 }
 
 const UNPACKED_COLOR: Record<BarStatus, string> = {
@@ -46,10 +46,10 @@ const UNPACKED_COLOR: Record<BarStatus, string> = {
 // The same packed colors for the fill of the `Progress` component. Tailwind
 // only finds a class written out in full, so each one is spelled out here.
 const PROGRESS_FILL: Record<BarStatus, string> = {
-  ok: '[&>div]:bg-status-ok-background-muted',
-  warning: '[&>div]:bg-status-warning-background-muted',
-  error: '[&>div]:bg-status-error-background-muted',
-  inactive: '[&>div]:bg-status-inactive-background-emphasized',
+  ok: '[&>div]:bg-status-ok-accessory-emphasized',
+  warning: '[&>div]:bg-status-warning-accessory-emphasized',
+  error: '[&>div]:bg-status-error-accessory-emphasized',
+  inactive: '[&>div]:bg-status-inactive-accessory-emphasized',
 }
 
 function packedColorOf(status: ProgressBarProps['status']): string {

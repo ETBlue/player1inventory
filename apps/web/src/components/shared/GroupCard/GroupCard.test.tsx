@@ -151,10 +151,10 @@ describe('GroupCard', () => {
 
     // Then the bar is not grey: it shows the "ok" colour
     expect(
-      container.querySelector('.bg-status-ok-background-muted'),
+      container.querySelector('.bg-status-ok-accessory-emphasized'),
     ).toBeInTheDocument()
     expect(
-      container.querySelector('.bg-status-inactive-background-emphasized'),
+      container.querySelector('.bg-status-inactive-accessory-emphasized'),
     ).not.toBeInTheDocument()
   })
 
@@ -174,7 +174,7 @@ describe('GroupCard', () => {
 
     // Then the bar is grey
     expect(
-      container.querySelector('.bg-status-inactive-background-emphasized'),
+      container.querySelector('.bg-status-inactive-accessory-emphasized'),
     ).toBeInTheDocument()
     expect(screen.getByText('0 / 2 active')).toBeInTheDocument()
   })

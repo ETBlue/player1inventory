@@ -71,7 +71,7 @@ describe('ItemCard variants stories smoke tests', () => {
       expect(screen.getByText('Brown rice')).toBeInTheDocument(),
     )
     expect(
-      container.querySelector('.bg-status-inactive-background-emphasized'),
+      container.querySelector('.bg-status-inactive-accessory-emphasized'),
     ).toBeInTheDocument()
     expect(
       container.querySelector('.bg-status-inactive-accessory-muted'),

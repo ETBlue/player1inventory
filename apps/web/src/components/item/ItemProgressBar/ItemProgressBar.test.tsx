@@ -205,17 +205,17 @@ describe('ItemProgressBar with partial segments', () => {
     // Should have an inner fill div (not just an empty track)
     const inner = container.querySelector('.flex-1 > div > div')
     expect(inner).toBeInTheDocument()
-    expect(inner).toHaveClass('bg-status-ok-background-muted')
+    expect(inner).toHaveClass('bg-status-ok-accessory-emphasized')
   })
   it('renders fill bar with inactive color when status is inactive and current > 0', () => {
     const { container } = render(
       <ItemProgressBar current={2} target={0} status="inactive" />,
     )
 
-    // Should have an inner fill div with bg-status-inactive-background-emphasized
+    // Should have an inner fill div with bg-status-inactive-accessory-emphasized
     const inner = container.querySelector('.flex-1 > div > div')
     expect(inner).toBeInTheDocument()
-    expect(inner).toHaveClass('bg-status-inactive-background-emphasized')
+    expect(inner).toHaveClass('bg-status-inactive-accessory-emphasized')
   })
 
   it('renders segmented bar with inactive fill color when status is inactive', () => {
@@ -229,7 +229,7 @@ describe('ItemProgressBar with partial segments', () => {
     // First two segments should be filled — check a filled segment's child div
     const firstSegment = defined(segments[0], 'the first segment')
     const fillDiv = firstSegment.querySelector('div')
-    expect(fillDiv).toHaveClass('bg-status-inactive-background-emphasized')
+    expect(fillDiv).toHaveClass('bg-status-inactive-accessory-emphasized')
   })
 
   it('renders continuous bar with inactive fill color when status is inactive', () => {
@@ -251,7 +251,7 @@ describe('ItemProgressBar with partial segments', () => {
       '[data-testid="progress-track"] > div',
     )
     expect(wrapper).toHaveClass(
-      '[&>div]:bg-status-inactive-background-emphasized',
+      '[&>div]:bg-status-inactive-accessory-emphasized',
     )
   })
 
@@ -353,7 +353,7 @@ describe('ItemProgressBar with partial segments', () => {
 // Packed and unpacked stock of an inactive item get two different colors,
 // like an active item (design guide *Tokens › Colors*, *Stock bar colors*).
 describe('ItemProgressBar inactive packed and unpacked colors', () => {
-  const PACKED = 'bg-status-inactive-background-emphasized'
+  const PACKED = 'bg-status-inactive-accessory-emphasized'
   const UNPACKED = 'bg-status-inactive-accessory-muted'
 
   it('user sees packed and unpacked stock of an inactive item in two colors (segmented)', () => {
