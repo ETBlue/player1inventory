@@ -319,8 +319,10 @@ export function MoveStockDialog({
           id={id}
           className={cn(
             'normal-case',
+            // The card is taller than one line: the caret sits in the
+            // middle of it (owner review of #774, round 3)
             other &&
-              'h-auto items-start gap-2 py-2 text-left [&>span]:line-clamp-none [&>span]:min-w-0 [&>span]:flex-1',
+              'h-auto items-center gap-2 py-2 text-left [&>span]:line-clamp-none [&>span]:min-w-0 [&>span]:flex-1',
           )}
         >
           <SelectValue placeholder={t('items.moveStock.toPlaceholder')}>

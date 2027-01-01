@@ -199,6 +199,10 @@ describe('MoveStockDialog', () => {
       expect(within(to).getByText('House › Go bag (Dad)')).toBeInTheDocument()
       expect(within(to).getByText('1 / 2 bottle')).toBeInTheDocument()
       expect(screen.getAllByText('1 / 2 bottle')).toHaveLength(1)
+      // And the caret sits in the middle of the card, not at its top (jsdom
+      // has no layout, so this checks the class; the screenshots show it)
+      expect(to).toHaveClass('items-center')
+      expect(to).not.toHaveClass('items-start')
       // And no line says a direction is off
       expect(
         screen.queryByText(/to move out|you can change has/),
