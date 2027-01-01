@@ -190,11 +190,11 @@ export function orderWarningEntries<
       entry,
       index,
       rank: rank(entry),
-      name: nameOf(entry),
+      label: nameOf(entry),
     }))
     .sort(
       (a, b) =>
-        a.rank - b.rank || a.name.localeCompare(b.name) || a.index - b.index,
+        a.rank - b.rank || a.label.localeCompare(b.label) || a.index - b.index,
     )
     .map(({ entry }) => entry)
 }
