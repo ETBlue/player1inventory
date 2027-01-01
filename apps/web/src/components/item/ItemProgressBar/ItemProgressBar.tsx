@@ -21,6 +21,45 @@ interface ProgressBarProps {
 // Gap between segments in the segmented bar. Must match `gap-0.5` below.
 const SEGMENT_GAP_PX = 2
 
+type BarStatus = NonNullable<ProgressBarProps['status']>
+
+/**
+ * Stock bar colors. Packed stock and unpacked stock always get two different
+ * colors, for active AND inactive items. The rule and the reasons are in the
+ * design guide: *Tokens › Colors*, *Stock bar colors*.
+ * A bar with no status is a neutral bar (no status colors).
+ */
+const PACKED_COLOR: Record<BarStatus, string> = {
+  ok: 'bg-status-ok-background-muted',
+  warning: 'bg-status-warning-background-muted',
+  error: 'bg-status-error-background-muted',
+  inactive: 'bg-status-inactive-background',
+}
+
+const UNPACKED_COLOR: Record<BarStatus, string> = {
+  ok: 'bg-status-ok-accessory-muted',
+  warning: 'bg-status-warning-accessory-muted',
+  error: 'bg-status-error-accessory-muted',
+  inactive: 'bg-status-inactive-accessory-muted',
+}
+
+// The same packed colors for the fill of the `Progress` component. Tailwind
+// only finds a class written out in full, so each one is spelled out here.
+const PROGRESS_FILL: Record<BarStatus, string> = {
+  ok: '[&>div]:bg-status-ok-background-muted',
+  warning: '[&>div]:bg-status-warning-background-muted',
+  error: '[&>div]:bg-status-error-background-muted',
+  inactive: '[&>div]:bg-status-inactive-background',
+}
+
+function packedColorOf(status: ProgressBarProps['status']): string {
+  return status ? PACKED_COLOR[status] : 'bg-accessory-emphasized'
+}
+
+function unpackedColorOf(status: ProgressBarProps['status']): string {
+  return status ? UNPACKED_COLOR[status] : 'bg-accessory-muted'
+}
+
 /**
  * Round away floating-point noise from a division, to 6 decimal places.
  * In JavaScript `0.3 / 0.1` is `2.9999999999999996` and `0.6 / 0.1` is
@@ -165,38 +204,10 @@ function SegmentedProgressBar({
       }
     }
 
-    const fillColor =
-      status === 'ok'
-        ? 'bg-status-ok-background-muted'
-        : status === 'warning'
-          ? 'bg-status-warning-background-muted'
-          : status === 'error'
-            ? 'bg-status-error-background-muted'
-            : status === 'inactive'
-              ? 'bg-status-inactive-background-muted'
-              : 'bg-accessory-emphasized'
+    // A part with no unpacked stock is all packed stock.
+    const packedColor = packedColorOf(status)
 
-    const packedColor =
-      status === 'ok'
-        ? 'bg-status-ok-background-muted'
-        : status === 'warning'
-          ? 'bg-status-warning-background-muted'
-          : status === 'error'
-            ? 'bg-status-error-background-muted'
-            : status === 'inactive'
-              ? 'bg-status-inactive-background-muted'
-              : 'bg-accessory-emphasized'
-
-    const unpackedColor =
-      status === 'ok'
-        ? 'bg-status-ok-accessory-muted'
-        : status === 'warning'
-          ? 'bg-status-warning-accessory-muted'
-          : status === 'error'
-            ? 'bg-status-error-accessory-muted'
-            : status === 'inactive'
-              ? 'bg-status-inactive-accessory-muted'
-              : 'bg-accessory-muted'
+    const unpackedColor = unpackedColorOf(status)
 
     return (
       <div
@@ -232,7 +243,7 @@ function SegmentedProgressBar({
         ) : (
           fillPercentage > 0 && (
             <div
-              className={cn('h-full', fillColor)}
+              className={cn('h-full', packedColor)}
               style={{ width: `${fillPercentage}%` }}
             />
           )
@@ -258,27 +269,9 @@ function ContinuousProgressBar({
     const packedPercentage = Math.min((packed / target) * 100, 100)
     const totalPercentage = Math.min(((packed + unpacked) / target) * 100, 100)
 
-    const packedColor =
-      status === 'ok'
-        ? 'bg-status-ok-background-muted'
-        : status === 'warning'
-          ? 'bg-status-warning-background-muted'
-          : status === 'error'
-            ? 'bg-status-error-background-muted'
-            : status === 'inactive'
-              ? 'bg-status-inactive-background-muted'
-              : 'bg-accessory-emphasized'
+    const packedColor = packedColorOf(status)
 
-    const unpackedColor =
-      status === 'ok'
-        ? 'bg-status-ok-accessory-muted'
-        : status === 'warning'
-          ? 'bg-status-warning-accessory-muted'
-          : status === 'error'
-            ? 'bg-status-error-accessory-muted'
-            : status === 'inactive'
-              ? 'bg-status-inactive-accessory-muted'
-              : 'bg-accessory-muted'
+    const unpackedColor = unpackedColorOf(status)
 
     return (
       <div className="relative h-2 w-full overflow-hidden rounded-xs border border-accessory-default">
@@ -310,15 +303,7 @@ function ContinuousProgressBar({
       value={percentage}
       className={cn(
         'h-2 [&>div]:transition-all [&>div]:duration-300',
-        status === 'ok'
-          ? '[&>div]:bg-status-ok-background-muted'
-          : status === 'warning'
-            ? '[&>div]:bg-status-warning-background-muted'
-            : status === 'error'
-              ? '[&>div]:bg-status-error-background-muted'
-              : status === 'inactive'
-                ? '[&>div]:bg-status-inactive-background-muted'
-                : '[&>div]:bg-accessory-emphasized',
+        status ? PROGRESS_FILL[status] : '[&>div]:bg-accessory-emphasized',
       )}
     />
   )
@@ -340,22 +325,33 @@ export function ItemProgressBar({
   // Guard: target=0 means "no target". The item may be active (an active item
   // with no target) or inactive; `status` says which, and colours the bar. A
   // full bar when there is stock, an empty outlined bar when there is none.
+  // With unpacked stock the full bar is split like the other bars: packed
+  // stock first, then unpacked stock, each in its own color, by their share
+  // of the stock. Many inactive items have a target of 0, so without the
+  // split their bar would never show unpacked stock.
   if (target === 0) {
     if (current > 0) {
-      const fillColor =
-        status === 'ok'
-          ? 'bg-status-ok-background-muted'
-          : status === 'warning'
-            ? 'bg-status-warning-background-muted'
-            : status === 'error'
-              ? 'bg-status-error-background-muted'
-              : status === 'inactive'
-                ? 'bg-status-inactive-background-muted'
-                : 'bg-accessory-emphasized'
+      const stock = packed + unpacked
+      const packedShare =
+        unpacked > 0 && stock > 0 ? Math.min((packed / stock) * 100, 100) : 100
       return (
         <div className="flex-1">
-          <div className="h-2 w-full rounded-xs border border-accessory-default overflow-hidden">
-            <div className={cn('h-full w-full', fillColor)} />
+          <div className="relative h-2 w-full rounded-xs border border-accessory-default overflow-hidden">
+            <div
+              data-testid="bar-packed"
+              className={cn('h-full absolute left-0', packedColorOf(status))}
+              style={{ width: `${packedShare}%` }}
+            />
+            {packedShare < 100 && (
+              <div
+                data-testid="bar-unpacked"
+                className={cn('h-full absolute', unpackedColorOf(status))}
+                style={{
+                  left: `${packedShare}%`,
+                  width: `${100 - packedShare}%`,
+                }}
+              />
+            )}
           </div>
         </div>
       )

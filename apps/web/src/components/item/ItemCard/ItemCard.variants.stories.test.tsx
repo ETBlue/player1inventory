@@ -11,6 +11,7 @@ const {
   ActiveTagFilter,
   ActiveVendorFilter,
   NonConsumable,
+  ActiveAndInactiveStock,
 } = composeStories(stories)
 
 describe('ItemCard variants stories smoke tests', () => {
@@ -62,5 +63,18 @@ describe('ItemCard variants stories smoke tests', () => {
       expect(screen.getAllByTestId('count-square')).toHaveLength(6),
     )
     expect(screen.getByText('4 / 6 cup')).toBeInTheDocument()
+  })
+
+  it('ActiveAndInactiveStock shows the inactive packed color', async () => {
+    const { container } = render(<ActiveAndInactiveStock />)
+    await waitFor(() =>
+      expect(screen.getByText('Brown rice')).toBeInTheDocument(),
+    )
+    expect(
+      container.querySelector('.bg-status-inactive-background'),
+    ).toBeInTheDocument()
+    expect(
+      container.querySelector('.bg-status-inactive-accessory-muted'),
+    ).toBeInTheDocument()
   })
 })

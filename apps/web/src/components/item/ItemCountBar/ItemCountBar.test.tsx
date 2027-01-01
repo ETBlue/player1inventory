@@ -84,6 +84,15 @@ describe('ItemCountBar', () => {
     expect(filled()[0]?.className).toContain('bg-status-error-background-muted')
   })
 
+  it('uses the inactive packed color for the squares of an inactive item', () => {
+    // Squares are packed pieces: the packed color, not the unpacked one
+    // (design guide *Tokens › Colors*, *Stock bar colors*).
+    render(<ItemCountBar current={2} target={5} status="inactive" />)
+    const first = filled()[0]
+    expect(first).toHaveClass('bg-status-inactive-background')
+    expect(first).not.toHaveClass('bg-status-inactive-accessory-muted')
+  })
+
   it('draws nothing for an item with no target and no stock', () => {
     render(<ItemCountBar current={0} target={0} refillThreshold={0} />)
     expect(squares()).toHaveLength(0)
