@@ -22,7 +22,7 @@ Each level of the sidebar sorts by ONE rule. A level never mixes two rules (for 
 
 | Group | What goes in | Today |
 |---|---|---|
-| `Foundations` | Design tokens | `Colors` (`src/stories/Colors.stories.tsx`) |
+| `Foundations` | Design tokens | `Colors` (`src/stories/Colors.mdx`): one docs page that links to the design guide *Tokens › Colors*, the one place with the swatches (owner, 2027-01-01) |
 | `UI Library` | shadcn/ui primitives in `src/components/ui/` | 14 files |
 | `Components` | App components in `src/components/` (not `ui/`) | grouped by data |
 | `Pages` | Route stories in `src/routes/` | follow the URL |
