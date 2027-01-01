@@ -2285,10 +2285,16 @@
     "low": "{{n}} 項庫存不足",
     "separator": "、",
     "attention": "，需要留意",
+    "mark": {
+      "expiring": "快到期",
+      "notChecked": "久未檢查",
+      "low": "庫存不足"
+    },
     "panel": {
       "heading": "{{name}} 需要留意",
-      "section": "{{label}}（{{count}}）",
-      "none": "{{name}} 沒有這類物品。",
+      "count_one": "{{count}} 項：{{parts}}",
+      "count_other": "{{count}} 項：{{parts}}",
+      "none": "{{name}} 沒有需要留意的物品。",
       "inPlace": "在 {{name}}",
       "title": "{{name}} 的提醒"
     }

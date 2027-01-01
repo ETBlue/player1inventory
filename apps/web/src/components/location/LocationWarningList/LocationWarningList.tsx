@@ -2,52 +2,79 @@ import { Link } from '@tanstack/react-router'
 import { TriangleAlert } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Badge } from '@/components/ui/badge'
 import { useDisplayName } from '@/hooks/useDisplayName'
 import { useLocations } from '@/hooks/useLocations'
 import {
   useLocationWarningItems,
   type WarningKind,
-  type WarningSection,
+  type WarningListEntry,
 } from '@/hooks/useLocationWarningItems'
+import { orderWarningEntries, WARNING_KINDS } from '@/lib/locationWarnings'
 
 export interface LocationWarningListProps {
   /** The location the list is about (its name is in the heading). */
   locationId: string
   locationName: string
-  sections: WarningSection[]
+  /** The warnings that are on (they show in the count line, 0 too). */
+  kinds: WarningKind[]
+  /** One entry per stock row with at least one warning, in any order. */
+  entries: WarningListEntry[]
   isLoading?: boolean
   /** The name of a sub-location, for an item that is in one. */
   placeNameOf: (locationId: string) => string
 }
 
-const LABEL_KEY: Record<WarningKind, string> = {
-  expiring: 'settings.locations.warnings.expiring',
-  notChecked: 'settings.locations.warnings.notChecked',
-  low: 'settings.locations.warnings.low',
+const MARK_KEY: Record<WarningKind, string> = {
+  expiring: 'locationWarnings.mark.expiring',
+  notChecked: 'locationWarnings.mark.notChecked',
+  low: 'locationWarnings.mark.low',
+}
+
+const COUNT_KEY: Record<WarningKind, string> = {
+  expiring: 'locationWarnings.expiring',
+  notChecked: 'locationWarnings.notChecked',
+  low: 'locationWarnings.low',
 }
 
 /**
- * The content of a warning panel (sub-locations plan PR W3, owner review of
- * #763; design guide *Patterns › Warning panel*): a heading that names the
- * location, then one section per warning that is on, each listing its items
- * as links to their item pages. An item in a sub-location names that
- * location. Used in the notes panel of the Pantry pages and in the warning
- * panel of the location page.
+ * The content of a warning panel: a heading that names the location, a count
+ * line, then ONE list of the items that need attention. Each item shows once,
+ * with a mark for each of its warnings. The look, the order and the counts:
+ * design guide *Patterns › Notes*, *The warning panel*. Used in the notes
+ * panel of the Pantry pages and in the warning panel of the location page.
  */
 export function LocationWarningList({
   locationId,
   locationName,
-  sections,
+  kinds,
+  entries,
   isLoading = false,
   placeNameOf,
 }: LocationWarningListProps) {
   const { t } = useTranslation()
   const displayName = useDisplayName()
   const headingId = useId()
+  // Only the warnings that are on give a mark; a row with no mark left is
+  // not listed
+  const shown = entries
+    .map((entry) => ({
+      ...entry,
+      kinds: WARNING_KINDS.filter(
+        (kind) => kinds.includes(kind) && entry.kinds.includes(kind),
+      ),
+    }))
+    .filter((entry) => entry.kinds.length > 0)
+  const ordered = orderWarningEntries(shown, (entry) => displayName(entry.item))
+  const counts = kinds.map((kind) =>
+    t(COUNT_KEY[kind], {
+      n: ordered.filter((entry) => entry.kinds.includes(kind)).length,
+    }),
+  )
   return (
     <section
       aria-labelledby={headingId}
-      className="space-y-3"
+      className="space-y-2"
       data-location-warnings
     >
       <h3
@@ -64,47 +91,57 @@ export function LocationWarningList({
       </h3>
       {isLoading ? (
         <p className="text-sm text-foreground-muted">{t('common.loading')}</p>
+      ) : ordered.length === 0 ? (
+        <p className="text-sm">
+          {t('locationWarnings.panel.none', { name: locationName })}
+        </p>
       ) : (
-        sections.map((section) => (
-          <div key={section.kind} className="space-y-1">
-            <h4 className="text-sm text-foreground-muted">
-              {t('locationWarnings.panel.section', {
-                label: t(LABEL_KEY[section.kind]),
-                count: section.entries.length,
-              })}
-            </h4>
-            {section.entries.length === 0 ? (
-              <p className="text-sm">
-                {t('locationWarnings.panel.none', { name: locationName })}
-              </p>
-            ) : (
-              <ul className="space-y-1">
-                {section.entries.map((entry) => (
-                  <li
-                    key={`${entry.locationId}:${entry.itemId}`}
-                    className="text-sm"
+        <>
+          <p className="text-sm text-foreground-muted">
+            {t('locationWarnings.panel.count', {
+              count: ordered.length,
+              parts: counts.join(t('locationWarnings.separator')),
+            })}
+          </p>
+          <ul className="space-y-1.5">
+            {ordered.map((entry) => (
+              <li
+                key={`${entry.locationId}:${entry.itemId}`}
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+              >
+                <span>
+                  <Link
+                    to="/items/$id"
+                    params={{ id: entry.itemId }}
+                    className="capitalize underline underline-offset-2"
                   >
-                    <Link
-                      to="/items/$id"
-                      params={{ id: entry.itemId }}
-                      className="capitalize underline underline-offset-2"
+                    {displayName(entry.item)}
+                  </Link>
+                  {entry.locationId !== locationId && (
+                    <span className="text-foreground-muted">
+                      {' '}
+                      {t('locationWarnings.panel.inPlace', {
+                        name: placeNameOf(entry.locationId),
+                      })}
+                    </span>
+                  )}
+                </span>
+                <span className="flex flex-wrap gap-1">
+                  {entry.kinds.map((kind) => (
+                    <Badge
+                      key={kind}
+                      variant="warning-inverse"
+                      className="normal-case"
+                      data-warning-kind={kind}
                     >
-                      {displayName(entry.item)}
-                    </Link>
-                    {entry.locationId !== locationId && (
-                      <span className="text-foreground-muted">
-                        {' '}
-                        {t('locationWarnings.panel.inPlace', {
-                          name: placeNameOf(entry.locationId),
-                        })}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ))
+                      {t(MARK_KEY[kind])}
+                    </Badge>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   )
@@ -122,13 +159,17 @@ export function LocationWarningSection({
   locationId: string
   locationName: string
 }) {
-  const { sections, isLoading } = useLocationWarningItems(locationId, true)
+  const { kinds, entries, isLoading } = useLocationWarningItems(
+    locationId,
+    true,
+  )
   const { data: rows = [] } = useLocations()
   return (
     <LocationWarningList
       locationId={locationId}
       locationName={locationName}
-      sections={sections}
+      kinds={kinds}
+      entries={entries}
       isLoading={isLoading}
       placeNameOf={(id) => rows.find((row) => row.id === id)?.name ?? id}
     />

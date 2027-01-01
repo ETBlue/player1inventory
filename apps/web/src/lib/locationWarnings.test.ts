@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { shownLocationWarnings, warningPlaceIds } from './locationWarnings'
+import {
+  orderWarningEntries,
+  shownLocationWarnings,
+  type WarningKind,
+  warningPlaceIds,
+} from './locationWarnings'
 
 // House › Go bag › Power, and Car with its own counts. Car is a separate
 // tree, so its counts must never reach House.
@@ -77,5 +82,41 @@ describe('warningPlaceIds (the warning panel)', () => {
         includeSubLocationWarnings: false,
       })),
     ).toEqual(['house'])
+  })
+})
+
+describe('orderWarningEntries', () => {
+  const entry = (name: string, kinds: WarningKind[], at = 'house') => ({
+    name,
+    kinds,
+    at,
+  })
+
+  it('user sees expiring items first, then not checked, then low, by name inside each', () => {
+    const ordered = orderWarningEntries(
+      [
+        entry('Apples', ['low']),
+        entry('Rice', ['notChecked']),
+        entry('Milk', ['notChecked', 'low']),
+        entry('Yogurt', ['expiring']),
+        entry('Bread', ['expiring', 'low']),
+      ],
+      (row) => row.name,
+    )
+    expect(ordered.map((row) => row.name)).toEqual([
+      'Bread',
+      'Yogurt',
+      'Milk',
+      'Rice',
+      'Apples',
+    ])
+  })
+
+  it('keeps the input order for the same name and warning (the location first)', () => {
+    const ordered = orderWarningEntries(
+      [entry('Water', ['low'], 'house'), entry('Water', ['low'], 'bag')],
+      (row) => row.name,
+    )
+    expect(ordered.map((row) => row.at)).toEqual(['house', 'bag'])
   })
 })

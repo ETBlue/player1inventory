@@ -677,14 +677,16 @@ test('user can turn on a warning for a sub-location, see the ! on its parent, an
   )
   await expect(compactSwitcher.getByTestId('warning-dot')).toBeVisible()
   if (desktopSize) await page.setViewportSize(desktopSize)
-  // The notes panel lists Water under House's warnings, naming the bag
+  // The notes panel lists Water once under House's warnings, naming the bag,
+  // with its "Not checked" mark (one list since 2027-01-01)
   const notes = await new NotesPanel(page).open()
   const warnings = notes.getByRole('region', {
     name: 'Needs attention at House',
   })
+  await expect(warnings.getByText('1 item: 1 not checked')).toBeVisible()
   await expect(
     warnings.getByRole('listitem').filter({ hasText: 'Water' }),
-  ).toHaveText('Water in Go bag')
+  ).toHaveText(/^Water in Go bag\s*Not checked$/)
   await page.keyboard.press('Escape')
   await expect(notes).toHaveCount(0)
   await expect(

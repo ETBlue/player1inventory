@@ -21,8 +21,10 @@ import { DEFAULT_LOCATION_ID } from '@/types'
 // W3, owner review of #763), local mode, through the real Pantry route.
 //
 // Fixture: My Home ("Not checked" on) holds Milk, never checked. Go bag,
-// inside My Home ("Low stock" on), holds Water, low. Car, another top
-// location ("Low stock" on), holds Flour, low: it must never show.
+// inside My Home ("Not checked" and "Low stock" on), holds Water, never
+// checked AND low: two warnings on one row, so a list per warning would show
+// it twice. Car, another top location ("Low stock" on), holds Flour, low: it
+// must never show.
 
 let queryClient: QueryClient
 
@@ -67,16 +69,20 @@ const stock = (name: string, locationId: string, packedQuantity: number) =>
 
 async function seed() {
   const bag = await createLocation('Go bag', { parentId: DEFAULT_LOCATION_ID })
-  await db.locations.update(bag.id, { warnLowStock: true })
+  await db.locations.update(bag.id, {
+    warnLowStock: true,
+    warnNotChecked: true,
+    notCheckedDays: 180,
+  })
   const car = await createLocation('Car')
   await db.locations.update(car.id, { warnLowStock: true })
   await stock('Milk', DEFAULT_LOCATION_ID, 3)
   await stock('Water', bag.id, 1)
   await stock('Flour', car.id, 0)
-  // Milk was never checked; Water and Flour were checked now
+  // Milk and Water were never checked; Flour was checked now
   await db.itemStocks
     .where('locationId')
-    .equals(DEFAULT_LOCATION_ID)
+    .anyOf(DEFAULT_LOCATION_ID, bag.id)
     .modify((row) => {
       delete row.lastCheckedAt
     })
@@ -112,23 +118,26 @@ describe('the warnings in the Pantry notes panel', APP_TEST_TIMEOUT, () => {
     const section = within(panel).getByRole('region', {
       name: 'Needs attention at My Home',
     })
-    // And "Not checked" lists Milk, a link to its item page
+    // And the count line counts each item once, and each warning
     expect(
-      await within(section).findByRole('heading', {
-        name: 'Not checked for a while (1)',
-      }),
+      await within(section).findByText('2 items: 2 not checked, 1 low'),
     ).toBeInTheDocument()
+    // And ONE list holds Milk, then Water, each once, as links
+    expect(within(section).getAllByRole('list')).toHaveLength(1)
+    const rows = within(section).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
     expect(within(section).getByRole('link', { name: 'Milk' })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/items\//),
     )
-    // And "Low stock" lists Water, naming the Go bag; never Car's Flour
+    expect(elementAt(rows, 0)).toHaveTextContent(/^Milk\s*Not checked$/)
+    // And Water names the Go bag and has both marks; never Car's Flour
     expect(
-      within(section).getByRole('heading', { name: 'Low stock (1)' }),
-    ).toBeInTheDocument()
-    expect(
-      within(section).getByRole('link', { name: 'Water' }).closest('li'),
-    ).toHaveTextContent('Water in Go bag')
+      within(section).getAllByRole('link', { name: 'Water' }),
+    ).toHaveLength(1)
+    expect(elementAt(rows, 1)).toHaveTextContent(
+      /^Water in Go bag\s*Not checked\s*Low stock$/,
+    )
     expect(within(section).queryByRole('link', { name: 'Flour' })).toBeNull()
     // And the notes button shows the warning dot and says so in its name
     // (owner review of #763 round 3)
@@ -147,7 +156,7 @@ describe('the warnings in the Pantry notes panel', APP_TEST_TIMEOUT, () => {
     })
     const panel = await openNotes()
 
-    // Then only My Home's own warning shows, with no Low stock section
+    // Then only My Home's own warning shows: no Low stock count, no Water
     const section = within(panel).getByRole('region', {
       name: 'Needs attention at My Home',
     })
@@ -156,8 +165,8 @@ describe('the warnings in the Pantry notes panel', APP_TEST_TIMEOUT, () => {
     ).toBeInTheDocument()
     expect(within(section).queryByRole('link', { name: 'Water' })).toBeNull()
     expect(
-      within(section).queryByRole('heading', { name: /^Low stock/ }),
-    ).toBeNull()
+      within(section).getByText('1 item: 1 not checked'),
+    ).toBeInTheDocument()
   })
   it('user sees no warning dot on the notes button when only another location has a warning', async () => {
     // Given Milk is checked and the Go bag's warnings are off for My Home;

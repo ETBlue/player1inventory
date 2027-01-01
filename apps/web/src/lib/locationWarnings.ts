@@ -166,3 +166,35 @@ export function warningLabel(
     parts: parts.join(t('locationWarnings.separator')),
   })
 }
+
+/** The three warnings, in the order of their marks and of the list. */
+export const WARNING_KINDS = ['expiring', 'notChecked', 'low'] as const
+export type WarningKind = (typeof WARNING_KINDS)[number]
+
+/**
+ * The order of the warning panel's one list (design guide *Patterns ›
+ * Notes*, *The warning panel*): first the items that are expiring, then the
+ * ones not checked for a while, then the low ones, each by its FIRST warning
+ * in `WARNING_KINDS`; by name inside each group. Equal rows keep their input
+ * order (the location first, then its sub-locations).
+ */
+export function orderWarningEntries<
+  T extends { kinds: readonly WarningKind[] },
+>(entries: readonly T[], nameOf: (entry: T) => string): T[] {
+  const rank = (entry: T) => {
+    const index = WARNING_KINDS.findIndex((kind) => entry.kinds.includes(kind))
+    return index === -1 ? WARNING_KINDS.length : index
+  }
+  return entries
+    .map((entry, index) => ({
+      entry,
+      index,
+      rank: rank(entry),
+      name: nameOf(entry),
+    }))
+    .sort(
+      (a, b) =>
+        a.rank - b.rank || a.name.localeCompare(b.name) || a.index - b.index,
+    )
+    .map(({ entry }) => entry)
+}

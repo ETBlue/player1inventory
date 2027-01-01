@@ -2285,9 +2285,15 @@
     "low": "{{n}} low",
     "separator": ", ",
     "attention": ", needs attention",
+    "mark": {
+      "expiring": "Expiring",
+      "notChecked": "Not checked",
+      "low": "Low stock"
+    },
     "panel": {
       "heading": "Needs attention at {{name}}",
-      "section": "{{label}} ({{count}})",
+      "count_one": "{{count}} item: {{parts}}",
+      "count_other": "{{count}} items: {{parts}}",
       "none": "Nothing at {{name}}.",
       "inPlace": "in {{name}}",
       "title": "Warnings for {{name}}"
