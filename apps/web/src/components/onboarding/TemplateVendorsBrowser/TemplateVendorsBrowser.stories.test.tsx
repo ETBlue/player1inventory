@@ -7,7 +7,7 @@ import { LANGUAGE_STORAGE_KEY } from '@/lib/language'
 import { expectTopBarIconButton } from '@/test/topBarButton'
 import * as stories from './TemplateVendorsBrowser.stories'
 
-const { AllVendors, WithSelections } = composeStories(stories)
+const { AllVendors, WithSelections, Interactive } = composeStories(stories)
 
 describe('TemplateVendorsBrowser stories smoke tests', () => {
   afterEach(async () => {
@@ -15,6 +15,119 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
     // removing the key before it would write 'en' back.
     await i18n.changeLanguage('en')
     localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+  })
+
+  describe('Checked only and Select all', () => {
+    it('user sees picked rows stay in the list order, never moved to the top', () => {
+      const names = () =>
+        screen
+          .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+          .map((box) =>
+            (box.getAttribute('aria-label') ?? '').replace(
+              /^(Add|Remove) /,
+              '',
+            ),
+          )
+      // Given the order with nothing picked
+      const { unmount } = render(<AllVendors />)
+      const order = names()
+      unmount()
+
+      // When some rows are picked, the order is the same
+      render(<WithSelections />)
+      expect(names()).toEqual(order)
+    })
+
+    it('user sees Select all only while the list is filtered', async () => {
+      render(<Interactive />)
+      expect(
+        screen.queryByRole('checkbox', { name: 'Select all shown' }),
+      ).toBeNull()
+      expect(screen.queryByRole('button', { name: /select all/i })).toBeNull()
+      await userEvent.type(screen.getByRole('textbox'), 'costco')
+      const all = screen.getByRole('checkbox', { name: 'Select all shown' })
+      expect(screen.queryByRole('button', { name: /select all/i })).toBeNull()
+
+      // When the user ticks it, the shown row is picked; again, it is unpicked
+      await userEvent.click(all)
+      expect(all).toBeChecked()
+      expect(screen.getByRole('checkbox', { name: /^Remove / })).toBeChecked()
+      await userEvent.click(all)
+      expect(all).not.toBeChecked()
+      expect(screen.getByRole('checkbox', { name: /^Add / })).not.toBeChecked()
+    })
+
+    it('user can show only the picked vendors, and they never move', async () => {
+      // Given some vendors picked
+      render(<WithSelections />)
+      const rowNames = () =>
+        screen
+          .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+          .map((box) => box.getAttribute('aria-label'))
+      const before = rowNames()
+      const picked = screen
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+        .filter(
+          (box) =>
+            (box as HTMLInputElement).checked ||
+            box.getAttribute('aria-checked') === 'true',
+        ).length
+      expect(picked).toBeGreaterThan(1)
+
+      // When the user turns on "Checked only"
+      const toggle = screen.getByRole('button', {
+        name: 'Show checked items only',
+      })
+      await userEvent.click(toggle)
+
+      // Then only the picked rows show, in the same order, and Select all shown
+      expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      const shown = rowNames()
+      expect(shown).toHaveLength(picked)
+      expect(before.filter((name) => shown.includes(name))).toEqual(shown)
+      expect(
+        screen.getByRole('checkbox', { name: 'Select all shown' }),
+      ).toBeChecked()
+    })
+
+    it('user sees Checked only before the search field, counted in Showing, and cleared by Clear filter', async () => {
+      // Given some vendors picked
+      render(<WithSelections />)
+      const toggle = screen.getByRole('button', {
+        name: 'Show checked items only',
+      })
+      // Checked only comes before the search field: search is last
+      expect(
+        toggle.compareDocumentPosition(screen.getByRole('textbox')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+
+      // When the user turns it on, the Showing row counts it
+      await userEvent.click(toggle)
+      const picked = screen.getAllByRole('checkbox', {
+        name: /^(Add|Remove) /,
+      }).length
+      expect(
+        screen.getByText(new RegExp(`^Showing ${picked} of \\d+ vendors$`)),
+      ).toBeInTheDocument()
+
+      // When the user presses Clear filter, Checked only goes off
+      await userEvent.click(
+        screen.getByRole('button', { name: /clear filter/i }),
+      )
+      expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.queryByText(/^Showing \d+ of \d+ vendors$/)).toBeNull()
+    })
+
+    it('user sees a line when nothing is picked', async () => {
+      render(<AllVendors />)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Show checked items only' }),
+      )
+      expect(
+        screen.getByText('No sample vendor is checked yet.'),
+      ).toBeInTheDocument()
+    })
   })
 
   describe('AllVendors', () => {
@@ -125,8 +238,17 @@ describe('TemplateVendorsBrowser stories smoke tests', () => {
     const status = screen.getByText(/^Showing \d+ of \d+ vendors$/)
       .parentElement as HTMLElement
     expect(status.previousElementSibling).toHaveAttribute('data-subrow-line')
-    expect(status.nextElementSibling).toHaveClass('h-px')
-    expect(status.nextElementSibling).not.toHaveAttribute('data-subrow-line')
+    // Then the Select all shown row, with one subrow line above it, and the
+    // header's own line under it
+    const selectAllRow = screen
+      .getByRole('checkbox', { name: 'Select all shown' })
+      .closest('div') as HTMLElement
+    expect(status.nextElementSibling).toHaveAttribute('data-subrow-line')
+    expect(status.nextElementSibling?.nextElementSibling).toBe(selectAllRow)
+    expect(selectAllRow.nextElementSibling).toHaveClass('h-px')
+    expect(selectAllRow.nextElementSibling).not.toHaveAttribute(
+      'data-subrow-line',
+    )
     const children = Array.from(status.parentElement?.children ?? [])
     const isLine = (el: Element | undefined) =>
       el?.classList.contains('h-px') ?? false

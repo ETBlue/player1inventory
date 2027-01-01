@@ -79,6 +79,29 @@ export const Unit: Story = {
   },
 }
 
+// A TW unit of two rows of the unit table (罐: can, jar). Both EN names are
+// proposed, each with its own Use, and the field starts empty: the person
+// picks one.
+export const UnitTwoProposals: Story = {
+  args: {
+    line: {
+      key: 'unit:jam:packageUnitNames',
+      kind: 'unit',
+      rowId: 'jam',
+      field: 'packageUnitNames',
+      names: { tw: '罐' },
+      existing: '罐',
+      missing: 'en',
+      proposal: 'can',
+      moreProposals: ['jar'],
+      source: 'template',
+      ownerNames: { en: 'Jam', tw: '果醬' },
+    },
+    ownerName: 'Jam',
+    value: '',
+  },
+}
+
 // A vendor: the same name in both languages is a real proposal.
 export const VendorSameName: Story = {
   args: {

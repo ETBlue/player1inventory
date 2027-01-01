@@ -68,7 +68,7 @@ describe('HouseholdChangedNotice (households H7 task L.3, owner decision O51-A)'
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('user sees the Chinese text, with "another household" when the old name is unknown', async () => {
+  it('user sees the TW Mandarin text, with "another household" when the old name is unknown', async () => {
     await act(() => i18n.changeLanguage('tw'))
     store('陳家', null)
 

@@ -72,8 +72,8 @@ describe('OfflineBanner in the app', () => {
     expect(banner).not.toHaveTextContent(/2 hours ago/i)
   })
 
-  it('user reading in Traditional Chinese sees a Chinese time, not an English one', async () => {
-    // Given the app language is Traditional Chinese
+  it('user reading in Taiwanese Mandarin sees a TW Mandarin time, not an English one', async () => {
+    // Given the app language is Taiwanese Mandarin
     await act(async () => {
       await i18n.changeLanguage('tw')
     })
@@ -85,7 +85,7 @@ describe('OfflineBanner in the app', () => {
       render(<OfflineBanner />)
     })
 
-    // Then the time is written in Chinese. `i18n.language` is 'tw', which is
+    // Then the time is written in TW Mandarin. `i18n.language` is 'tw', which is
     // the subtag for Twi, so passing it to Intl gives English.
     const banner = await screen.findByRole('status')
     await waitFor(() => expect(banner).toHaveTextContent(/2 小時前/))

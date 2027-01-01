@@ -175,6 +175,59 @@ export interface WarningItemGroup {
   groupStock: ItemGroupStockRow | null | undefined
 }
 
+/** Which warnings one stock row raises (sub-locations plan PR W3). */
+export interface StockWarningFlags {
+  expiring: boolean
+  notChecked: boolean
+  low: boolean
+}
+
+/**
+ * The warnings ONE stock row raises at its location, by the rules of
+ * `locationWarningCounts` below (the counts are the sum of these flags, plus
+ * the groups). A row that is not active raises none. `lastPurchaseDate` is
+ * the date a "days from purchase" item counts from. The web lists the items
+ * of the warning panel with it (sub-locations plan PR W3, owner review of
+ * #763).
+ */
+export function stockWarningFlags(
+  row: WarningStockRow,
+  item: WarningItem,
+  switches: LocationWarningSwitches,
+  now: Date,
+  lastPurchaseDate?: Date,
+): StockWarningFlags {
+  const flags: StockWarningFlags = { expiring: false, notChecked: false, low: false }
+  if (!isStockActive(row)) return flags
+  const consumable = isConsumable(item)
+  const quantity = consumable
+    ? getCurrentQuantity({
+        ...row,
+        targetUnit: item.targetUnit,
+        measurementUnit: item.measurementUnit ?? undefined,
+        amountPerPackage: item.amountPerPackage ?? undefined,
+        consumeAmount: 1,
+      } as Stock)
+    : Math.max(0, Math.floor(row.packedQuantity))
+
+  if (switches.warnExpiring && consumable && quantity > 0) {
+    // Keys only when set: the web compiles with `exactOptionalPropertyTypes`.
+    const expiry = computeExpiryDate(
+      {
+        ...(item.expirationMode != null ? { expirationMode: item.expirationMode } : {}),
+        ...(item.estimatedDueDays != null ? { estimatedDueDays: item.estimatedDueDays } : {}),
+        ...(row.dueDate != null ? { dueDate: row.dueDate } : {}),
+      },
+      lastPurchaseDate,
+    )
+    flags.expiring = isExpiringSoon(expiry, item.expirationThreshold, now)
+  }
+  flags.notChecked =
+    switches.warnNotChecked && isStockStale(row.lastCheckedAt, switches.notCheckedDays, now)
+  flags.low = switches.warnLowStock && getStockStatus(quantity, row.refillThreshold) === 'error'
+  return flags
+}
+
 /**
  * Count one location's stock rows for its warning switches (design 4.7):
  *
@@ -213,36 +266,11 @@ export function locationWarningCounts(
   const counts: LocationWarningCounts = { expiring: 0, notChecked: 0, low: 0 }
   for (const row of stocks) {
     const item = itemById.get(row.itemId)
-    if (!item || !isStockActive(row)) continue
-    const consumable = isConsumable(item)
-    const quantity = consumable
-      ? getCurrentQuantity({
-          ...row,
-          targetUnit: item.targetUnit,
-          measurementUnit: item.measurementUnit ?? undefined,
-          amountPerPackage: item.amountPerPackage ?? undefined,
-          consumeAmount: 1,
-        } as Stock)
-      : Math.max(0, Math.floor(row.packedQuantity))
-
-    if (switches.warnExpiring && consumable && quantity > 0) {
-      // Keys only when set: the web compiles with `exactOptionalPropertyTypes`.
-      const expiry = computeExpiryDate(
-        {
-          ...(item.expirationMode != null ? { expirationMode: item.expirationMode } : {}),
-          ...(item.estimatedDueDays != null ? { estimatedDueDays: item.estimatedDueDays } : {}),
-          ...(row.dueDate != null ? { dueDate: row.dueDate } : {}),
-        },
-        lastPurchaseDates?.get(row.itemId),
-      )
-      if (isExpiringSoon(expiry, item.expirationThreshold, now)) counts.expiring += 1
-    }
-    if (switches.warnNotChecked && isStockStale(row.lastCheckedAt, switches.notCheckedDays, now)) {
-      counts.notChecked += 1
-    }
-    if (switches.warnLowStock && getStockStatus(quantity, row.refillThreshold) === 'error') {
-      counts.low += 1
-    }
+    if (!item) continue
+    const flags = stockWarningFlags(row, item, switches, now, lastPurchaseDates?.get(row.itemId))
+    if (flags.expiring) counts.expiring += 1
+    if (flags.notChecked) counts.notChecked += 1
+    if (flags.low) counts.low += 1
   }
   if (switches.warnLowStock && itemGroups && itemGroups.length > 0) {
     // The rows are all of one location, so they get one made-up location id

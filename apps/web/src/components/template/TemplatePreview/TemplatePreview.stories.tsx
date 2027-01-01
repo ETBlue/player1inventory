@@ -222,3 +222,31 @@ export const PicksAndGoBag: Story = {
     sourceNames: template.emergencySources,
   },
 }
+
+const goBagInsidePlan = planTemplateAdd(
+  template,
+  packHousehold,
+  {
+    itemKeys: [],
+    packItemKeys: ['drinking-water-small', 'flashlight'],
+    vendorKeys: [],
+    newLocationName: 'Go bag',
+    newLocationParentId: 'loc-car',
+    newLocationParentName: 'Car',
+    pack: { pack: 'go-bag', people: 1, days: 7, care: [], bottleLitres: 2 },
+    language: 'en',
+  },
+  makeId,
+)
+
+/** A go bag into a new sub-location of Car (sub-locations plan W4.1) */
+export const GoBagInside: Story = {
+  args: {
+    plan: goBagInsidePlan,
+    household: packHousehold,
+    packLocationName: 'Go bag',
+    pack: 'go-bag',
+    people: 1,
+    sourceNames: template.emergencySources,
+  },
+}

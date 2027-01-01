@@ -185,6 +185,10 @@ links.
 Since catalog templates plan PR T4 it also runs a go bag pack: the `createLocation` mutation
 from the web, then `bulkCreateItemStocks` at the new location's server id, read back with
 `readLocations` and `readStocksForItem` (water target 1200 mL at the new location only).
+Since sub-locations PR W4 it also runs the go bag as a new location with My Home picked in its Parent location field: the
+`createLocation` mutation with `parentId`, then `updateLocation` with the three warning
+switches. It reads the locations back with its own query (`parentId` and the switches;
+`readLocations` reads only `id` and `name`), or `readRows` in local.
 `a11y.spec.ts` scans the pack settings, the pack box and the pack preview, light and dark.
 
 The `local` project is 40 spec files: 74 files under `e2e/tests/` minus the 34 in its
@@ -594,6 +598,7 @@ test expects a third order. 7 tests:
 |---|---|
 | 1 | Mia (owner) and Bea (member), two browsers: Mia drags her own order; Bea's list keeps the shared order |
 | 2 | stock changed at Cellar, then at Dock (last by name and by shared order) gives Dock, Cellar, Attic under **Last updated** |
+| 2b | (2026-12-30) the same stock, but the pantry is opened first and the test waits for `BootstrapCarts`: Dock still comes first. Opening Cellar made its empty carts, which moved its date until the [fix](../../features/locations/2026-12-30-bug-last-updated-order.md). Test 2 was flaky on Neon for this reason |
 | 3 | the location picked last on the pantry comes first under **Last visited**, read after a new page load |
 | 4 | **Name** sorts the list and the switcher |
 | 5 | the sort chosen in one browser shows in a second browser of the same person; the test polls `myLocationSort` on the server |

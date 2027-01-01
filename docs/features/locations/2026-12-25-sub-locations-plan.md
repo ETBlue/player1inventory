@@ -744,17 +744,17 @@ Known gap: the cook's expiry order uses only a stored `dueDate`. The owner is as
 
 Design 2.2 (local `lastCheckedAt`), 4.7, N9, N10, N14, N15.
 
-- [ ] **W3.1 Local `lastCheckedAt`.** Local stock writes set `lastCheckedAt` with the cloud
+- [x] **W3.1 Local `lastCheckedAt`.** Local stock writes set `lastCheckedAt` with the cloud
   rule M1 (a count sets it, a conversion does not). A web guard test like the server's
   `lastCheckedWriters.guard.test.ts` lists every local `itemStocks` write. Test in
   `db/operations.test.ts`. Mutation: a conversion sets it → red.
-- [ ] **W3.2 Mark as checked.** In the Pantry of a location whose "Not checked" switch is on
+- [x] **W3.2 Mark as checked.** In the Pantry of a location whose "Not checked" switch is on
   (selected items, or all; design N10 names a bag, but a top location can have the switch too):
   `participant` or higher. Cloud: a new document for `markStockChecked`; local: a Dexie
   write. Test per mode. Mutation: a `viewer` sees the action → red.
-- [ ] **W3.3 The switches.** The location page: three switches and the "Not checked" days
+- [x] **W3.3 The switches.** The location page: three switches and the "Not checked" days
   (default 180, 1 to 365) for an organizer, read only for others.
-- [ ] **W3.4 The `!` mark.** New component `components/location/LocationWarningMark`: a
+- [x] **W3.4 The `!` mark.** New component `components/location/LocationWarningMark`: a
   plain `!` in the warning colour token (never `TriangleAlert`, never a custom colour),
   with an accessible name and a tooltip that give the counts ("Needs attention: 2
   expiring, 1 not checked"); a tap does nothing new (N15). Shown in the switchers,
@@ -767,7 +767,7 @@ Design 2.2 (local `lastCheckedAt`), 4.7, N9, N10, N14, N15.
   Mutations: add bag counts with "{name} only" → red; add them with the warnings switch
   off → red; drop `aria-label` → red; leave `LocationWarnings` out of `QUERIES_BY_KIND` →
   the live updates test is red.
-- [ ] **W3.5 Design guide and docs.** *Patterns › Entity Switcher*: **record the one
+- [x] **W3.5 Design guide and docs.** *Patterns › Entity Switcher*: **record the one
   exception** to "names only, no counts and no icons": the location `!` mark (N14), with
   why. Code reference entries.
 - E2E: `e2e/tests/sub-locations.spec.ts` (local: turn a switch on, the `!` shows with its
@@ -777,11 +777,62 @@ Design 2.2 (local `lastCheckedAt`), 4.7, N9, N10, N14, N15.
 - Before and after screenshots at 390 px: the switcher with a `!`, the switches.
 - Gate: focused (`pnpm gate`).
 
+### As built (PR W3)
+
+Branch `feature/sub-locations-w3-warnings`. Web only: no server change, no Dexie version, no
+`CLIENT_API_LEVEL` change. Two new web documents, `LocationWarnings` and `MarkStockChecked`.
+
+| Plan said | As built |
+|---|---|
+| W3.2 "selected items, or all" | **Mark as checked** is a button in the Select mode bar, before Edit. "All" is the select-all checkbox, then the button. It shows only for a person who may change stock at the active location, and only when a place on screen has "Not checked" on |
+| W3.2 (not said) the total view | on the total view the picked items are marked at EVERY place on screen (the parent and its sub-locations), one `markStockChecked` per place |
+| W3.4 "`ItemCard` moves to `isExpiringSoon`" | nothing to do: `ItemCard` already used `isExpiringSoon` from `@p1i/types` |
+| W3.4 "drop `aria-label` → red" | it was NOT red at first: the `title` alone gives the mark an accessible name in jsdom. The story test now checks the `aria-label` attribute too |
+| W3.4 "local computes the same from Dexie" | local reads with a Dexie `liveQuery`, so every local write shows at once. Local mode has no interchangeable groups, so a group never counts there |
+| W3.4 "the location page title" | also the rows of the title switcher (`EntitySwitcher` got an `after` slot for location rows) |
+| W3.1 (not said) | a new item counts as a stock check; Add from template does not (it passes `counted: false`) |
+
+**Owner review of #763 (2026-12-30), round 2:**
+
+| Owner asked | As built |
+|---|---|
+| the item card's warning icon instead of the plain `!` | `TriangleAlert`, 16 px, still the warning token; N14 updated in the design doc; spec in the design guide, *Components › Icons* |
+| the Pantry pages: the warnings in the notes panel, no new top bar icon | a section after *About {location}* in the notes panel of the seven Pantry views (`useNotesPanel(…, { warnings: true })`) |
+| the location page: an icon in the top bar that opens a warning panel | a button left of Save, only while the location has a warning; the overlay `NotesPanel` with only the warnings; the icon after the page title is gone. Design guide *Patterns › Notes*, *The warning panel* |
+| the panel content | one section per warning that is on, item links, an item in a sub-location named by its place. A new cloud document `LocationWarningStock`; `stockWarningFlags` in `@p1i/types` judges each row as the counts do |
+
+**Owner review of #763 (2026-12-30), round 3:**
+
+| Owner asked | As built |
+|---|---|
+| a solid warning-colour dot, not the icon, on the switcher button and the notes button | `WarningDot` (10 px, `bg-status-warning-background`, top-right corner inside the button). The compact switcher shows it while `countsOf(active)` is set; the notes button while the panel's warnings section has items. Both names end in ", needs attention". The notes "new" dot moves to the top-left corner then |
+| a rule in the design guide: a button with the dot shows the warning in more detail | *Components › Icons*, *The warning dot* (the rule, the dot or the icon, the look), linked from *Patterns › Notes* |
+
+**Round 4:** the dot still covered the switcher's letter. Both dots (warning and "new note") are now centred ON the button's corner, half outside the button (`translate-x-1/2 -translate-y-1/2`), 10 px each.
+
+**Round 5:** a new note and a warning share ONE dot, split in half (left "new", right warning). The notes button is an outline button, inverted only when a note shows; a warning alone does not invert it. The filled icon stays.
+
+**Round 6:** the notes button keeps the OUTLINE icon when inverted (has a note): the same graphic in both states, drawn in the inverted colour, like the view toggle. The filled icon is gone from the button.
+
+**Round 7:** the card note mark (`NoteMark`, on group cards and cart cards) uses the outline icon too. No place uses the filled note icon any more.
+
+**Round 8:** in a top bar, inverted means "active" (the current view or an open panel). The notes button and the location page's warning button are inverted only while their panel is open. The note icon is lucide `StickyNote` with no note and `Sticker` with one or more, on the button and on `NoteMark`. Rules in the design guide: *List toolbars › Inverted means active* and *Notes*.
+
+**Round 9:** both location switcher triggers (compact and sidebar) are outline while closed and inverted while the list is open. The filter dropdowns stay inverted while a filter is chosen: the owner counts a chosen filter as part of the current view. Both written in *List toolbars › Inverted means active*.
+
+Known gaps:
+
+- A low interchangeable group counts in the icon (cloud) but is not listed in the panel.
+- The compact switcher button and the notes button say "needs attention" in their names,
+  but not the counts. The counts are on the switcher rows and in the panel.
+- In cloud `markStockChecked` also moves the row's `updatedAt` (Prisma `@updatedAt`); the local
+  write keeps `updatedAt`.
+
 ## PR W4 — the T4 third choice, web (release R3)
 
 Design 6. Starts after T4 is merged (order rule 7).
 
-- [ ] **W4.1 "Inside {location}".** The pack's "where" step gets the third choice; it shows
+- [x] **W4.1 "Inside {location}".** The pack's "where" step gets the third choice; it shows
   only when the person may create a sub-location somewhere (cloud: organizer of a top
   location; local: always). The choice of the parent reuses `moveTargets`
   (`lib/locationMove.ts`) and `ParentLocationField` (W1b) with the same disabled rows. The run: `createLocation(name, description, parentId)`, then
@@ -790,13 +841,29 @@ Design 6. Starts after T4 is merged (order rule 7).
   (`routes/settings/household/template.pack.test.tsx`, `lib/emergencyPack.test.ts`).
   Mutations: show the choice to a person who is organizer nowhere → red; leave the
   switches off on a pack location → red.
-- [ ] **W4.2 Docs.** The emergency packs design guide page (from T4): the third choice. The
+- [x] **W4.2 Docs.** The emergency packs design guide page (from T4): the third choice. The
   addendum's Q30 row: built. This plan; the design status line; `docs/INDEX.md` (✅ when
   R3 is merged).
 - E2E: `e2e/tests/catalog-templates.spec.ts` (local and cloud where listed),
   `a11y.spec.ts` (local).
 - Before and after screenshots at 390 px: the "where" step.
 - Gate: focused (`pnpm gate`).
+
+### As built (PR W4)
+
+Branch `feature/sub-locations-w4-pack-inside-web`. Web only: no server change, no Dexie
+version, no new web document (it reuses `CreateLocation` with `parentId`, and
+`UpdateLocation` for the switches). What people see: design guide *Patterns › Emergency
+Packs*, *A new sub-location* and *A location the pack makes shows its warnings*.
+
+| Plan said | As built |
+|---|---|
+| the third choice "Inside {location}" | **no third choice** (owner review round 1 of #764). The new location's form has an optional **Parent location** field, "None (top location)" by default, for both packs. The home stockpile keeps its two choices; the go bag keeps none. The pack box and the preview name the parent: "Stocked at a new sub-location, Go bag, inside Car". (The first version of #764 had a third button, **A new sub-location**.) |
+| the picker reuses `moveTargets` | `moveTargets` is for a location that exists (it needs its id). A new location uses `newLocationParents` (same file, added by W1b round 2 for the Add location dialog), with its "None (top location)" row |
+| `createLocation(name, description, parentId)` | the pack sends no description, as T4 did |
+| (not said) the switches on a pack location | they go on for EVERY location a pack creates, the T4 "A new location" choice too (N9). `createLocation` takes no switches, so the writers send them right after it (local `updateLocation`, cloud `UpdateLocation`). The plan keeps `warningsAt`, so a second Add after a failure sends them again and creates no second location. A location the pack only reuses keeps its own switches |
+| (not said) the same name twice | with a parent, only a location with the same name inside that parent is reused |
+| (not said) the TW texts | the pack texts said 地點 for location; they now say 據點, like the rest of the app |
 
 ---
 
@@ -835,6 +902,7 @@ Design 6. Starts after T4 is merged (order rule 7).
 | 2.1 the switch fields in S2 | S1 adds every column, so S2 has no migration | P4: one migration for the feature (fewer clashes with the VC migrations) |
 | 9 one W1 | about 2000 lines | split into W1a (display) and W1b (writes and dialogs) |
 | 9 S2 "server `markStockChecked` reuse" | it exists and needs no change | nothing in S2; W3 adds the web document |
+| 6 "The picker is the Move to… picker" (W4.1 says `moveTargets`) | `moveTargets` needs the id of a location that exists | W4 uses `newLocationParents`, the Add location dialog's list. And no third choice: a Parent field in the new location's form (owner review of #764) |
 | N10 "a bag's Pantry gets Mark as checked" | a top location can have the "Not checked" switch too | Mark as checked shows on every location whose switch is on (W3.2) |
 | 2.2 "v28 today; T4 may take one first" | T4 adds no Dexie version; VC4 adds one | order rule 5 |
 

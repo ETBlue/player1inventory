@@ -219,6 +219,38 @@ export class LocationsPage {
     await this.page.getByRole('button', { name: 'Save', exact: true }).click()
   }
 
+  /**
+   * A switch of the location page's "Warnings" section (sub-locations PR
+   * W3): a `Switch` named by its label, `settings.locations.warnings.*`
+   * ("Expiring soon", "Not checked for a while", "Low stock";
+   * `LocationWarningSettings.tsx`).
+   */
+  warningSwitch(name: string): Locator {
+    return this.main().getByRole('switch', { name, exact: true })
+  }
+
+  /**
+   * A location's warning icon inside `scope` (PR W3): a `role="img"`
+   * whose name gives the counts, "Needs attention: 1 not checked"
+   * (`LocationWarningMark.tsx`, `locationWarnings.label`).
+   */
+  warningMark(
+    scope: Locator,
+    name: string | RegExp = /^Needs attention/,
+  ): Locator {
+    return scope.getByRole('img', { name })
+  }
+
+  /**
+   * The location page's warning button, left of Save (PR W3, owner review
+   * of #763): an icon button named with the counts, "Needs attention: 1 not
+   * checked" (`useLocationWarningPanel.tsx`). It opens the region "Warnings
+   * for {name}".
+   */
+  warningButton(name: string | RegExp = /^Needs attention/): Locator {
+    return this.page.getByRole('button', { name })
+  }
+
   /** Makes `name` the active location through the sidebar switcher. */
   async pickInSwitcher(name: string) {
     await this.switcher().click()

@@ -31,7 +31,7 @@ const baseItem: PantryItem = {
 }
 
 describe('ItemCard in a TW app', () => {
-  it('user sees the cart and amount controls named in Chinese', async () => {
+  it('user sees the cart and amount controls named in TW Mandarin', async () => {
     await renderWithRouter(
       <ItemCard
         lastPurchaseDate={null}
@@ -56,7 +56,7 @@ describe('ItemCard in a TW app', () => {
     ).toBeInTheDocument()
   })
 
-  it('user sees the expiry and the relation counts in Chinese', async () => {
+  it('user sees the expiry and the relation counts in TW Mandarin', async () => {
     const item: PantryItem = {
       ...baseItem,
       expirationMode: 'days from purchase',
@@ -87,7 +87,7 @@ describe('ItemCard in a TW app', () => {
     expect(screen.getByText('1 個供應商')).toBeInTheDocument()
   })
 
-  it('user hears an inactive item named in Chinese', async () => {
+  it('user hears an inactive item named in TW Mandarin', async () => {
     const item: PantryItem = {
       ...baseItem,
       targetQuantity: 0,

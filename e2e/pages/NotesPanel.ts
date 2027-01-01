@@ -17,14 +17,19 @@ export class NotesPanel {
 
   /** The page's notes button (the location note's button), new, empty or not. */
   button(): Locator {
-    // NotesButton.tsx: aria-label notes.button / notes.buttonNew / notes.buttonEmpty
-    return this.page.getByRole('button', { name: /^Notes(, new|, empty)?$/ })
+    // NotesButton.tsx: aria-label notes.button / notes.buttonNew / notes.buttonEmpty,
+    // plus locationWarnings.attention with the warning dot
+    return this.page.getByRole('button', {
+      name: /^Notes(, new|, empty)?(, needs attention)?$/,
+    })
   }
 
   /** A recipe card's notes button: "Notes for {name}". */
   recipeButton(name: string): Locator {
     return this.page.getByRole('button', {
-      name: new RegExp(`^Notes for ${name}(, new|, empty)?$`),
+      name: new RegExp(
+        `^Notes for ${name}(, new|, empty)?(, needs attention)?$`,
+      ),
     })
   }
 

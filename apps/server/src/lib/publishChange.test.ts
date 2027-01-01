@@ -241,6 +241,17 @@ describe('publishChange sets Location.dataUpdatedAt (households H7b, decision T7
     expect(seen).toHaveLength(4)
   })
 
+  it('marksDataUpdated: false sends the CART event but sets nothing (bug 2026-12-30)', async () => {
+    const { bus, seen } = recordingBus()
+
+    await publishChange({ userId: 'u' }, ['CART'], [{ locationId: 'a', householdId: 'h1' }], bus, {
+      marksDataUpdated: false,
+    })
+
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(seen).toHaveLength(1)
+  })
+
   it('a mix of kinds sets it only because of the data kinds', async () => {
     const { bus } = recordingBus()
 

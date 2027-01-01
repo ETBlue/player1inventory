@@ -17,9 +17,12 @@
 // - Only a missing language is set. A set language is never overwritten.
 // - A name that is the same in both languages (IKEA) is one pair like any other,
 //   so it gets the second language too (D9).
-// - Units: TW to EN always fills, because each TW unit is one row. EN to TW
-//   fills only for an EN name of ONE row. "piece" (14 rows) and "bunch" (2 rows)
-//   have no single TW name, so they are left out of `unitsEnToTw` (D20).
+// - Units: TW to EN always fills, because each TW unit of the frozen copy is
+//   one row. EN to TW fills only for an EN name of ONE row. "piece" (14 rows)
+//   and "bunch" (2 rows) have no single TW name, so they are left out of
+//   `unitsEnToTw` (D20). The LIVE table has TW names of two rows (把, and 罐
+//   since "jar" became a row on 2026-12-31). The fill never reads it, and
+//   `fillMissingName` fills nothing when two pairs match.
 
 import {
   FILL_ITEMS,
@@ -98,11 +101,16 @@ export function catalogNameFill(): CatalogNameFill {
  * The same two unit lists, from the LIVE unit table (`data/units.ts`), for
  * the unit name proposals of the Missing names page. The one-time fill keeps
  * its frozen copy (`FILL_UNITS`).
+ *
+ * `twToEn` holds two pairs for a TW name of two rows: 罐 (can, jar) and 把
+ * (bunch, piece). The page proposes both (`unitProposals` in
+ * `lib/missingNames.ts`). EN "jar" is a row's own EN name, so it is in
+ * `enToTw` and proposes 罐.
  */
 export function unitNamePairs(): { twToEn: FillPair[]; enToTw: FillPair[] } {
   const { twToEn, enToTw } = unitLists(pairsOf(templateUnits))
-  // An EN alias ("jar" for 罐) proposes the row's TW name. TW to EN keeps
-  // the row's own EN name.
+  // An EN alias proposes the row's TW name. TW to EN keeps the row's own EN
+  // name. No row has an alias now ("jar" became a row on 2026-12-31).
   const aliases: FillPair[] = templateUnits.flatMap((unit: TemplateUnit) =>
     (unit.aliases?.en ?? []).map((en) => ({ en, tw: unit.names.tw })),
   )

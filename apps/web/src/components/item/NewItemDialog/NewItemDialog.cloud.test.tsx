@@ -482,7 +482,7 @@ describe('NewItemDialog — cloud mode', () => {
     // The fold shows the TW unit the create will keep
     expect(
       screen.getByRole('textbox', {
-        name: /package unit \(traditional chinese\)/i,
+        name: /package unit \(taiwanese mandarin\)/i,
       }),
     ).toHaveValue('瓶')
     await user.click(await screen.findByRole('button', { name: /create/i }))

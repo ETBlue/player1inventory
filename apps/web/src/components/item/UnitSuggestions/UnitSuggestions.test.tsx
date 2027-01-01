@@ -75,8 +75,11 @@ describe('matchUnits', () => {
     expect(matchUnits('piece')).toEqual(pieces)
   })
 
-  it('finds 罐 by its second EN word, "jar"', () => {
-    expect(matchUnits('jar').map((u) => u.key)).toEqual(['can'])
+  // "jar" is a unit of its own since 2026-12-31 (owner request): 罐 is a
+  // can and a jar
+  it('finds the jar row by "jar", and both 罐 rows by 罐', () => {
+    expect(matchUnits('jar').map((u) => u.key)).toEqual(['jar'])
+    expect(matchUnits('罐').map((u) => u.key)).toEqual(['can', 'jar'])
   })
 
   it('matches either language, ignoring case and outer spaces', () => {
@@ -155,6 +158,23 @@ describe('useUnitSuggestions', () => {
 
     // Then one row shows, in the TW-first order
     expect(optionTexts()).toEqual(['瓶 · bottle'])
+  })
+
+  it('user typing 罐 in a TW app sees both "罐 · can" and "罐 · jar"', async () => {
+    // Given a TW app and an empty unit field
+    await i18n.changeLanguage('tw')
+    const user = userEvent.setup()
+    const { onChange } = renderField()
+
+    // When the user types 罐
+    await user.type(combobox(), '罐')
+
+    // Then both rows show, can first
+    expect(optionTexts()).toEqual(['罐 · can', '罐 · jar'])
+
+    // And a pick of the jar row sets both languages of that row
+    await user.click(screen.getByRole('option', { name: '罐 · jar' }))
+    expect(onChange).toHaveBeenLastCalledWith({ en: 'jar', tw: '罐' })
   })
 
   it('user can pick a row with the keyboard', async () => {
@@ -278,7 +298,7 @@ describe('useUnitSuggestions', () => {
     // When the user opens the fold and types a TW unit
     await user.click(screen.getByText(/^other languages/i))
     await user.type(
-      screen.getByRole('textbox', { name: /unit \(traditional chinese\)/i }),
+      screen.getByRole('textbox', { name: /unit \(taiwanese mandarin\)/i }),
       '瓶',
     )
 

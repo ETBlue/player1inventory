@@ -1,5 +1,6 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useState } from 'react'
 import { TemplateItemsBrowser } from '.'
 
 // TemplateItemRow uses TagBadge which calls useItemCountByTag — needs QueryClient.
@@ -46,5 +47,21 @@ export const PackRows: Story = {
     selectedKeys: new Set(['drinking-water-small', 'flashlight']),
     onlyKeys: new Set(['drinking-water-small', 'flashlight', 'whistle']),
     householdKeys: new Set(['flashlight']),
+  },
+}
+
+// The picks change on a click, as on the real page (the other stories keep
+// fixed picks)
+export const Interactive: Story = {
+  args: { selectedKeys: new Set() },
+  render: function Render(args) {
+    const [keys, setKeys] = useState<Set<string>>(new Set())
+    return (
+      <TemplateItemsBrowser
+        {...args}
+        selectedKeys={keys}
+        onSelectionChange={setKeys}
+      />
+    )
   },
 }

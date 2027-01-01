@@ -17,12 +17,14 @@
 //   shopping list.
 // The target is stored in the item's tracking unit (`targetUnit`): packages,
 // or the measurement unit (1,200 mL for two 600 mL bottles).
+
 import type {
   CareGroup,
   EmergencyPack,
   EmergencySourceKey,
   TemplateItem,
 } from '@/data/template/types'
+import { type LocationTreeRow, topOf } from '@/types'
 
 /** What the person typed in the pack settings */
 export interface PackSettings {
@@ -214,26 +216,66 @@ export interface PackLocationCandidate {
   name: string
   /** The person may write stock there (`participant` or above in cloud) */
   canStock: boolean
+  /** The parent location; absent or null for a top location */
+  parentId?: string | null | undefined
 }
 
 /**
  * Where the pack stocks (T4.2): an existing location with the same name
  * (trimmed, case ignored) that the person may stock is reused, so a second
  * run with the same name creates no second location. Else a new location.
+ *
+ * With `parentId` (a new location with a parent, sub-locations plan W4)
+ * only a location with that name INSIDE the parent is reused, and a new
+ * one is made inside the parent.
  */
 export function packLocationTarget(
   name: string,
   locations: readonly PackLocationCandidate[],
+  parentId?: string,
 ):
   | { kind: 'existing'; id: string; name: string }
-  | { kind: 'new'; name: string } {
+  | { kind: 'new'; name: string; parentId?: string } {
   const wanted = name.trim()
   const key = wanted.toLocaleLowerCase()
   const found = locations.find(
     (location) =>
-      location.canStock && location.name.trim().toLocaleLowerCase() === key,
+      location.canStock &&
+      (parentId === undefined || location.parentId === parentId) &&
+      location.name.trim().toLocaleLowerCase() === key,
   )
-  return found
-    ? { kind: 'existing', id: found.id, name: found.name }
-    : { kind: 'new', name: wanted }
+  if (found) return { kind: 'existing', id: found.id, name: found.name }
+  return parentId === undefined
+    ? { kind: 'new', name: wanted }
+    : { kind: 'new', name: wanted, parentId }
+}
+
+/**
+ * The three warning switches of a location a pack makes (sub-locations
+ * design, decision N9): all on, and "Not checked" keeps 180 days. A
+ * location the pack only reuses keeps its own switches.
+ */
+export const PACK_LOCATION_WARNINGS = {
+  warnExpiring: true,
+  warnNotChecked: true,
+  notCheckedDays: 180,
+  warnLowStock: true,
+} as const
+
+/**
+ * True when a new pack location may get a parent, so the form shows its
+ * "Parent location" field (sub-locations design 6; plan W4): the person
+ * may create a sub-location somewhere. Cloud:
+ * an organizer of a top location (the server's rule for `createLocation`
+ * with a parent, owner answer N1). Local mode passes no `isOrganizerAt`:
+ * one person, every right, so any location will do.
+ */
+export function canMakePackSubLocation(
+  rows: readonly LocationTreeRow[],
+  isOrganizerAt?: (topId: string) => boolean,
+): boolean {
+  if (!isOrganizerAt) return rows.length > 0
+  return rows.some(
+    (row) => topOf(rows, row.id) === row.id && isOrganizerAt(row.id),
+  )
 }

@@ -1,4 +1,4 @@
-import { Pencil, X } from 'lucide-react'
+import { CheckCheck, Pencil, X } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -22,9 +22,22 @@ export interface SelectModeBarProps {
   count: number
   onCancel: () => void
   onEdit: () => void
+  /**
+   * Mark as checked (sub-locations plan PR W3, design N10). Given only where
+   * the "Not checked" warning is on and the person may change stock
+   * (`usePantryBulkEdit().markChecked`). Off at 0 picks and while it runs.
+   */
+  onMarkChecked?: (() => void) | undefined
+  isMarkingChecked?: boolean
 }
 
-export function SelectModeBar({ count, onCancel, onEdit }: SelectModeBarProps) {
+export function SelectModeBar({
+  count,
+  onCancel,
+  onEdit,
+  onMarkChecked,
+  isMarkingChecked = false,
+}: SelectModeBarProps) {
   const { t } = useTranslation()
   const noteId = useId()
   const tooMany = count > MAX_BULK_ITEMS
@@ -47,6 +60,21 @@ export function SelectModeBar({ count, onCancel, onEdit }: SelectModeBarProps) {
       >
         <span className="hidden lg:inline">{t('common.cancel')}</span>
       </Button>
+      {onMarkChecked && (
+        <Button
+          variant="neutral-outline"
+          size="icon"
+          className="lg:w-auto lg:px-3"
+          icon={<CheckCheck />}
+          aria-label={t('pantry.markChecked.action')}
+          disabled={count === 0 || isMarkingChecked}
+          onClick={onMarkChecked}
+        >
+          <span className="hidden lg:inline">
+            {t('pantry.markChecked.action')}
+          </span>
+        </Button>
+      )}
       <Button
         size="icon"
         className="lg:w-auto lg:px-3"

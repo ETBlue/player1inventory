@@ -71,6 +71,7 @@ Do not write a second copy of these:
 | a delete with a confirm | `DeleteButton` |
 | "Unsaved changes" | `UnsavedChangesDialog`; for a note draft `NoteDraftGuard` |
 | a search field; a search with no result | `SearchInput`; `SearchNoMatch` |
+| a warning on a top bar icon button | `WarningDot` (beside a name: `LocationWarningMark`) |
 | a read-only value to copy, or a secret to show and copy | `CopyField` |
 | a list under a text field (combobox) | `useSuggestionCombobox` (`shared/SuggestionList`) |
 | the header of an item list | `ListHeaderRows` with `ItemListToolbar variant="row2"`. Add `sticky` when the page does not own the scroll area |
@@ -239,6 +240,7 @@ Reference: [components-shared-layout.md](../../../../docs/global/code-reference/
 | `CopyField` | a read-only field with Show (a secret) and Copy joined to it. Copy always copies the real text |
 | `ListHeaderRows` | the header of an item list: row 1, row 2, select-all, one line |
 | `SubrowLine` | the line above a subrow. The shared toolbars draw it; never draw one in a page |
+| `CheckedOnlyToggle`, `CheckedOnlyEmpty` | the **Checked only** filter button of a list with ticks, and its empty line. Wire it with `useCheckedOnlyView` |
 | `EntitySwitcher` | the top bar title as a switcher to pages of the same kind |
 | `HouseholdPageTitle` (`settings/`) | the title of a household settings page: a switcher on a phone, text on desktop |
 | `SectionHeading` | a form section heading. The first one passes `lineAbove={false}` |
@@ -382,6 +384,7 @@ Reference: [components-household-location.md](../../../../docs/global/code-refer
 | `LocationPeopleList`, `AddLocationPersonDialog` | people and roles of one location |
 | `LocationList`, `LocationNameField`, `LocationSortSelect` | the Locations page rows, the name field, **Sort by**. No entry here: see `routes/settings/household/locations/CLAUDE.md` |
 | `ParentLocationField`, `MoveLocationConfirm` | the location Info form's **Parent location** Select; the confirm its Save opens when access changes (mount it only while open) |
+| `LocationWarningMark`, `LocationWarningSettings`, `LocationWarningList` | the location warning icon (switchers, Settings › Locations); the location page's three warning switches; the content of a warning panel |
 | `SubLocationsDeleteChoice`, `LocationDepthSetting` | the sub-locations part of a location's delete confirm; "Levels inside a location" on Settings › Locations |
 | `SubLocationViewMenu`, `ActiveSubLocationViewMenu` | the **Sub-locations** menu in row 2 of the Pantry, cart and Cooking headers (the `viewMenu` prop; the total view); the second renders nothing on a location with no sub-locations |
 | `PlaceChoiceList` | the **Take from** place checkboxes per item in the cook confirm (the total view); renders nothing with no rows |

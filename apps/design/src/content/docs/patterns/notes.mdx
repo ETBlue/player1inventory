@@ -25,18 +25,32 @@ settings link stays the last control of the row.
   last opened it, or **Notes, empty** when no note shows in its panel. On a Cooking
   recipe card it is a small button named **Notes for (recipe name)** (and **Notes for
   (recipe name), empty**).
-- **Empty and filled look different** (since 2026-12-10). With no note in its panel the
-  icon is an **outline** sticky note; with at least one note it is a **filled** sticky
-  note (`fill-current`: the same colour as the outline, never a new one). The difference
-  is the shape, not a colour, and the name says it too ("empty"). The top bar button
-  counts every note its panel shows (the location note, plus the vendor, shelf or recipe
-  note of the page); a recipe card button counts that recipe's note. Only notes of the
-  active location count. **A description or a link is not a note**: alone, it keeps the
-  icon an outline, the name "empty", and adds no dot (owner decision 2026-12-12).
-- **The dot** is a small filled circle on the button's corner, separate from the
-  filled icon: it says "new", the fill says "has a note". It is hidden from screen
+- **The icon tells whether there is a note** (owner rule, 2026-12-30, review of #763
+  round 8). lucide **`StickyNote`** when no note shows in its panel; lucide **`Sticker`**
+  when one or more notes show. The same rule holds wherever the note icon appears: the
+  notes button in the top bar, the small button on a Cooking recipe card, and the
+  [card mark](#the-card-mark) (which shows only with a note, so it is always `Sticker`).
+  The name says it too: "Notes, empty" with no note. The top bar button counts every
+  note its panel shows (the location note, plus the vendor, shelf or recipe note of the
+  page); a recipe card button counts that recipe's note. Only notes of the active
+  location count. **A description or a link is not a note**: alone, it keeps
+  `StickyNote`, the name "empty", and adds no dot (owner decision 2026-12-12).
+- **An outline button, inverted while its panel is open** (round 8). The button has a
+  visible border (`neutral-outline`). It is inverted (`neutral`) only while its panel is
+  open, as every top bar button is inverted only when it is active
+  ([List toolbars › Inverted means active](/patterns/list-toolbars/#inverted-means-active)).
+  A note or a warning never inverts it.
+- **The dot** is a 10 px filled circle centred on the button's top-right corner (half
+  outside the button, since 2026-12-30), separate from the icon: the dot says "new", the `Sticker` icon says "has a note". It is hidden from screen
   readers; the button's name says "new" instead. It is per device (`localStorage`,
   `notes-seen`). A note the person wrote never shows the dot.
+- **The warning dot** (Pantry pages, since 2026-12-30): while the panel's warnings section
+  lists at least one item, the button also shows the
+  [warning dot](/components/icons/#the-warning-dot) on its top-right corner, and its name
+  ends in ", needs attention". With a new note too, the two share ONE dot, split in half:
+  left half "new", right half warning (round 5). Pressing a
+  button with the warning dot shows the warning in more detail: here, the warnings section
+  of the panel.
 - `aria-expanded` says whether the panel is open; `aria-controls` names it while it is.
 - **The button toggles.** Pressing it again closes the panel. There is no separate close
   button.
@@ -98,6 +112,50 @@ settings link stays the last control of the row.
   the field and Save say it. The field keeps its name ("Add a note", "Edit note") for
   screen readers only, and has no placeholder.
 
+### Warnings in the notes panel
+
+**On the Pantry pages** (the list, and the vendor, shelf and recipe views and their group
+lists) the notes panel also shows **the active location's warnings** (sub-locations PR W3,
+owner review of #763, 2026-12-30). There is no extra top bar button.
+
+- The section comes right AFTER **About My Home** (row 4 in the table above), before the
+  vendor's, shelf's or recipe's description. With no location description it comes first
+  after the line.
+- It shows only while the location has a warning (the same counts as its
+  [warning icon](/components/icons/#the-warning-icon)). Then a viewer also gets the notes
+  button, as for a description.
+- While it shows, the notes button has the
+  [warning dot](/components/icons/#the-warning-dot) and says "needs attention" in its name.
+- The content is the same as in the warning panel below.
+
+## The warning panel
+
+**The location page (Settings › Locations › a location) has a warning button in its top
+bar**, to the left of **Save**, only while the location has a warning. The button is the
+[warning icon](/components/icons/#the-warning-icon) as a ghost icon button, named with the
+counts ("Needs attention: 1 not checked"), with `aria-expanded`. It is inverted while its
+panel is open, and only then (round 8;
+[List toolbars › Inverted means active](/patterns/list-toolbars/#inverted-means-active)).
+
+- **It works like the notes button and panel.** The panel lies over the page under the
+  top bar, full width, and dims the page under it. The button, Escape, or a click on the
+  dimmed page closes it. Focus goes to the panel when it opens and back to the button when
+  it closes. Closed when a page opens, and when the person switches to another location.
+- The panel is a region named "Warnings for Go bag". Nobody edits anything in it.
+
+**The content (owner approved, 2026-12-30), the same in the notes panel:**
+
+| Part | Shows |
+|---|---|
+| heading | the warning icon and "Needs attention at Go bag". Name the location; never "here" |
+| one section per warning that is on | "Expiring soon (2)", "Not checked for a while (1)", "Low stock (0)", in that order. A warning that is on at a sub-location the location includes counts as on |
+| each item | its name as a link to its item page |
+| an item in a sub-location | after the name, "in Power" (the sub-location's name). Sub-location items show only with "Include sub-locations" AND "Show warnings from sub-locations" for the location |
+| an empty section | "Nothing at Go bag." |
+
+Each stock row is judged by the switches of ITS OWN location, the same rule as the
+counts. An interchangeable group that is low counts in the icon (cloud) but is not listed.
+
 ### The wording in TW Mandarin
 
 One format for a note and for a cart description (owner decision 2026-12-15): first the
@@ -154,7 +212,8 @@ A group card (Pantry group views) or a cart card (Shopping list) whose place has
 **at this location** shows a small note icon. A screen reader hears "Has a note": on a
 group card in the card's description, after the counts; on a cart card in its name. The
 "none" cards (No vendor, Unsorted, Not added to recipe) get it too. The mark is the
-**filled** sticky note, the same as a notes button with a note. A card with no note shows
+lucide **`Sticker`**, the "one or more notes" icon of the notes button (owner review of
+#763 round 8, 2026-12-30). A card with no note shows
 no mark at all: the mark is not a button, so an outline mark on every card would only add
 noise.
 
@@ -213,7 +272,7 @@ A shop has branches, and each branch has an address. The description of **one ve
 location** (the cart) holds that: a short text and links, for example which Costco to use and
 where it is. Design: `docs/global/notes/2026-12-14-cart-description-design.md`.
 
-- **It is not a note.** It lasts. It has no "new" dot, never fills the notes icon, is not in the
+- **It is not a note.** It lasts. It has no "new" dot, never turns the notes icon into `Sticker`, is not in the
   checkout confirm, and checkout never clears it.
 - **On Shopping** it shows in the notes panel of the cart, right after the vendor's own
   description, under the heading "About Costco at My Home". The "No vendor" cart has none.

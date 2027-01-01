@@ -119,14 +119,14 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'household name',
   },
   'components/template/TemplatePackSummary/TemplatePackSummary.tsx': {
-    name: 2,
-    reason: 'the pack location name',
+    name: 3,
+    reason: 'the pack location name (twice since PR W4: a new sub-location)',
   },
   'components/template/TemplatePreview/TemplatePreview.tsx': {
-    name: 3,
+    name: 5,
     unit: 3,
     reason:
-      'the new location name; a pack line holds `displayName(row)` (shown in two groups); the unit mirror is the fallback argument of `useUnitName().unit`',
+      'the new location name (three times since PR W4: a sub-location line and the warnings line); a pack line holds `displayName(row)` (shown in two groups); the unit mirror is the fallback argument of `useUnitName().unit`',
   },
   'components/item/LocationPager/LocationPager.tsx': {
     name: 4,
@@ -143,6 +143,15 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   'components/item/StockSettingsFields/StockSettingsFields.tsx': {
     unit: 1,
     reason: 'the element id `ids.packageUnit`, not a unit value',
+  },
+  'components/location/LocationWarningList/LocationWarningList.tsx': {
+    name: 1,
+    reason: 'the name of a sub-location, as stored, after an item in it',
+  },
+  'hooks/useLocationWarningItems.ts': {
+    name: 2,
+    reason:
+      'the cloud item row turned into a NamedRow: the mirror goes with the names map to `useDisplayName`, never shown alone',
   },
   'components/location/LocationList/LocationList.tsx': {
     name: 6,
@@ -217,9 +226,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   'hooks/useItemSearchTailWiring.tsx': { name: 2, reason: 'location names' },
   'hooks/useNotesPanel.tsx': {
-    name: 2,
+    name: 3,
     reason:
-      'the active location name, as stored: the location card about block, and the unsaved note dialog (gap G4)',
+      'the active location name, as stored: the location card about block, the unsaved note dialog (gap G4), and the warnings section heading (PR W3)',
   },
   'hooks/useLocations.ts': {
     name: 6,
@@ -246,9 +255,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     reason: 'location names (the pager shows the path)',
   },
   'routes/settings/household/template.tsx': {
-    name: 10,
+    name: 11,
     reason:
-      'location names: the pack location (also on the done screen) and the made location',
+      'location names: the pack location (also on the done screen), the made location, and the parent of a new sub-location (PR W4)',
   },
   'routes/settings/household/locations/$id.tsx': {
     name: 1,
@@ -256,9 +265,9 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
       'location name (the heading); the switcher rows come from `locationSwitcherEntries`',
   },
   'routes/settings/household/locations/$id/index.tsx': {
-    name: 19,
+    name: 20,
     reason:
-      'location names (the name field, the danger zone, the no-access line, Delete and its confirm, the parent field and its move confirm, the people of a bag)',
+      'location names (the name field, the danger zone, the no-access line, Delete and its confirm, the parent field and its move confirm, the people of a bag, the warnings section)',
   },
   'routes/settings/household/locations/$id/items.tsx': {
     name: 1,

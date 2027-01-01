@@ -227,13 +227,13 @@ describe('Item page - the settings link', APP_TEST_TIMEOUT, () => {
   })
 
   it('user in TW sees 管理標籤', async () => {
-    // Given the app language is Traditional Chinese
+    // Given the app language is Taiwanese Mandarin
     await i18n.changeLanguage('tw')
 
     // When the user opens the item's Tags tab
     renderAt(`/items/${itemId}/tags`)
 
-    // Then the link's name is in Chinese
+    // Then the link's name is in TW Mandarin
     expect(
       await screen.findByRole('link', { name: '管理標籤' }, APP_LOAD_WAIT),
     ).toHaveAttribute('href', '/settings/household/tags')

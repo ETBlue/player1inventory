@@ -47,6 +47,8 @@ interface ItemFiltersBaseProps {
   recipes?: Recipe[]
   hideVendorFilter?: boolean
   hideRecipeFilter?: boolean
+  /** When true, hides the Consumable filter (a list of consumable items only). DB variant only. */
+  hideConsumableFilter?: boolean
   /** When true, hides the "Edit Tags" link. Use in contexts without router navigation (e.g. onboarding). */
   hideEditTagsLink?: boolean
 }
@@ -299,6 +301,7 @@ function ItemFiltersDb({
   recipes = [],
   hideVendorFilter,
   hideRecipeFilter,
+  hideConsumableFilter,
   hideEditTagsLink,
 }: ItemFiltersDbProps) {
   const { data: tagTypes = [] } = useTagTypes()
@@ -367,7 +370,9 @@ function ItemFiltersDb({
       toggleRecipeId={toggleRecipeId}
       clearVendorIds={clearVendorIds}
       clearRecipeIds={clearRecipeIds}
-      consumable={{ value: consumableFilter, onChange: setConsumableFilter }}
+      {...(!hideConsumableFilter && {
+        consumable: { value: consumableFilter, onChange: setConsumableFilter },
+      })}
       trackingUnit={{
         value: trackingUnitFilter,
         onChange: setTrackingUnitFilter,

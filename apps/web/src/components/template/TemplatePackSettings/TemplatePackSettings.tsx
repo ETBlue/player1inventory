@@ -1,18 +1,29 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ParentLocationField } from '@/components/location/ParentLocationField'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { CareGroup, EmergencyPack } from '@/data/template/types'
 import { CARE_GROUPS } from '@/lib/emergencyPack'
+import type { MoveTarget } from '@/lib/locationMove'
+import { cn } from '@/lib/utils'
+
+/** Where the pack puts its items (Q30) */
+export type PackWhere = 'new' | 'active'
 
 /** What the pack settings give back on Next */
 export interface PackForm {
   pack: EmergencyPack
   /** A new location, or the active location (home stockpile only, Q30) */
-  where: 'new' | 'active'
+  where: PackWhere
+  /**
+   * The parent of the new location (`where: 'new'`); `null` is "None (top
+   * location)", the default (owner review round 1 of #764)
+   */
+  parentId: string | null
   locationName: string
   people: number
   days: number
@@ -28,8 +39,23 @@ interface TemplatePackSettingsProps {
    * home stockpile offers it; without it the pack always makes a location.
    */
   activeLocationName?: string | undefined
-  /** The name of a visible location the typed name matches, if any */
-  existingLocationName?: ((name: string) => string | undefined) | undefined
+  /**
+   * The choices of the new location's "Parent location" field, from
+   * `newLocationParents` (`lib/locationMove.ts`), "None (top location)"
+   * first. Given only when the person may create a sub-location somewhere
+   * (cloud: an organizer of a top location; local: always); without it the
+   * form has no Parent field.
+   */
+  parentTargets?: readonly MoveTarget[] | undefined
+  /** The household's "Levels inside a location" (the `tooDeep` reason) */
+  maxDepth?: number | undefined
+  /**
+   * The name of a visible location the typed name matches, if any; with a
+   * parent, only a location inside that parent
+   */
+  existingLocationName?:
+    | ((name: string, parentId?: string) => string | undefined)
+    | undefined
   onBack: () => void
   onNext: (form: PackForm) => void
 }
@@ -42,12 +68,17 @@ type Errors = Partial<
  * Step 2 of an emergency pack (emergency supplies addendum 4.3; plan PR T4):
  * where the items go, the number of people, and for the home stockpile the
  * days and the water bottle size; then "Also for" (Q36, all off). The texts
- * name the location; they never say "here". Sub-locations are not offered:
- * the app has none yet (addendum 8.4).
+ * name the location; they never say "here". With `parentTargets` the new
+ * location's form has an optional "Parent location" field (sub-locations
+ * plan W4; owner review round 1 of #764): the field and the disabled rows
+ * of the Add location dialog, "None (top location)" by default. Design
+ * guide *Emergency Packs › Where the items go*.
  */
 export function TemplatePackSettings({
   initial,
   activeLocationName,
+  parentTargets,
+  maxDepth,
   existingLocationName,
   onBack,
   onNext,
@@ -56,8 +87,18 @@ export function TemplatePackSettings({
   const id = useId()
   const home = initial.pack === 'home-stockpile'
   const canUseActive = home && activeLocationName !== undefined
-  const [where, setWhere] = useState<'new' | 'active'>(
+  const canPickParent = parentTargets !== undefined && maxDepth !== undefined
+  const [where, setWhere] = useState<PackWhere>(
     canUseActive ? initial.where : 'new',
+  )
+  // A stored parent that can no longer be picked falls back to "None"
+  const [parentId, setParentId] = useState<string | null>(
+    canPickParent &&
+      (parentTargets ?? []).some(
+        (target) => target.id === initial.parentId && target.status === 'ok',
+      )
+      ? initial.parentId
+      : null,
   )
   const [locationName, setLocationName] = useState(initial.locationName)
   const [people, setPeople] = useState(String(initial.people))
@@ -101,6 +142,7 @@ export function TemplatePackSettings({
     onNext({
       pack: initial.pack,
       where,
+      parentId: where === 'new' ? parentId : null,
       locationName: locationName.trim(),
       people: peopleValue,
       days: daysValue,
@@ -111,8 +153,22 @@ export function TemplatePackSettings({
 
   const existing =
     where === 'new' && locationName.trim() !== ''
-      ? existingLocationName?.(locationName)
+      ? existingLocationName?.(locationName, parentId ?? undefined)
       : undefined
+
+  // The choices: a new location, then the active location (home only)
+  const choices: { key: PackWhere; label: string; ownCasing?: boolean }[] = [
+    { key: 'new', label: t('addFromTemplate.pack.whereNew') },
+    ...(canUseActive
+      ? [
+          {
+            key: 'active' as const,
+            label: activeLocationName ?? '',
+            ownCasing: true,
+          },
+        ]
+      : []),
+  ]
 
   const field = (
     key: keyof Errors,
@@ -175,35 +231,35 @@ export function TemplatePackSettings({
           {t(`addFromTemplate.pack.settingsIntro.${initial.pack}`)}
         </p>
 
-        {canUseActive && (
+        {choices.length > 1 && (
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium mb-2">
               {t('addFromTemplate.pack.where')}
             </legend>
-            {/* Two options: a group of buttons (design guide, Forms › A
-                choice of 2 or 3 options); the fieldset is the group */}
-            <div className="flex items-center">
-              <Button
-                type="button"
-                aria-pressed={where === 'new'}
-                variant={where === 'new' ? 'neutral' : 'neutral-outline'}
-                onClick={() => setWhere('new')}
-                className="flex-1 min-w-0 rounded-tr-none rounded-br-none"
-              >
-                <span className="truncate">
-                  {t('addFromTemplate.pack.whereNew')}
-                </span>
-              </Button>
-              {/* A location name keeps its own casing (root CLAUDE.md) */}
-              <Button
-                type="button"
-                aria-pressed={where === 'active'}
-                variant={where === 'active' ? 'neutral' : 'neutral-outline'}
-                onClick={() => setWhere('active')}
-                className="flex-1 min-w-0 -ml-px rounded-tl-none rounded-bl-none normal-case"
-              >
-                <span className="truncate">{activeLocationName}</span>
-              </Button>
+            {/* Two or three options: a group of buttons (design guide, Forms
+                › A choice of 2 or 3 options); the fieldset is the group */}
+            <div className="flex items-stretch">
+              {choices.map((choice, index) => (
+                <Button
+                  key={choice.key}
+                  type="button"
+                  aria-pressed={where === choice.key}
+                  variant={where === choice.key ? 'neutral' : 'neutral-outline'}
+                  onClick={() => setWhere(choice.key)}
+                  className={cn(
+                    // A long label (a long location name) wraps to a
+                    // second line instead of being cut
+                    'flex-1 min-w-0 h-auto min-h-9 py-1.5 whitespace-normal leading-tight',
+                    index > 0 && '-ml-px rounded-tl-none rounded-bl-none',
+                    index < choices.length - 1 &&
+                      'rounded-tr-none rounded-br-none',
+                    // A location name keeps its own casing (root CLAUDE.md)
+                    choice.ownCasing && 'normal-case',
+                  )}
+                >
+                  <span className="break-words">{choice.label}</span>
+                </Button>
+              ))}
             </div>
           </fieldset>
         )}
@@ -219,6 +275,17 @@ export function TemplatePackSettings({
               ? t('addFromTemplate.pack.locationExists', { location: existing })
               : undefined,
           )}
+
+        {/* The new location's parent, optional: "None" makes a top location */}
+        {where === 'new' && parentTargets && maxDepth !== undefined && (
+          <ParentLocationField
+            id={`${id}-parent`}
+            targets={parentTargets}
+            maxDepth={maxDepth}
+            value={parentId}
+            onChange={setParentId}
+          />
+        )}
 
         {field(
           'people',

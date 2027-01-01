@@ -38,8 +38,10 @@ import {
   useTemplateStockTarget,
 } from '@/hooks/useAddFromTemplate'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useDataMode } from '@/hooks/useDataMode'
 import { useAppLanguage, useDisplayName } from '@/hooks/useDisplayName'
-import { useLocations } from '@/hooks/useLocations'
+import { useLocationSort } from '@/hooks/useLocationSort'
+import { useLocations, useMaxLocationDepth } from '@/hooks/useLocations'
 import {
   useAllItemNutrients,
   useConvertTags,
@@ -56,10 +58,12 @@ import {
 } from '@/lib/addFromTemplate'
 import { sortRowsByName } from '@/lib/catalogNameRows'
 import {
+  canMakePackSubLocation,
   PACK_DEFAULTS,
   packItems,
   packLocationTarget,
 } from '@/lib/emergencyPack'
+import { newLocationParents } from '@/lib/locationMove'
 import {
   type ConversionDraft,
   conversionPreview,
@@ -115,14 +119,22 @@ type Step =
  * While a pack is in use the overview has no stock box. The
  * preview and Add stock every picked item at the pack location (a new one,
  * an existing one with the same name, or the active one), with the pack's
- * targets. Sub-locations do not exist yet, so they are not offered.
+ * targets. A new pack location may get a parent (sub-locations plan W4;
+ * owner review round 1 of #764): the form's optional "Parent location"
+ * field shows only when the person may create a sub-location somewhere
+ * (`canMakePackSubLocation`). A location the pack makes turns its three
+ * warning switches on (decision N9).
  */
 export function AddFromTemplatePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { goBack } = useAppNavigation('/settings/household')
-  const { roleKnown, canEditCatalog, canEditLocation } = usePermissions()
+  const { roleKnown, canEditCatalog, canEditLocation, isOrganizerAt } =
+    usePermissions()
   const locations = useLocations()
+  const { mode } = useDataMode()
+  const { sorted } = useLocationSort()
+  const maxDepth = useMaxLocationDepth()
   const template = useTemplate()
   const { catalog } = useTemplateHousehold()
   const stockTarget = useTemplateStockTarget()
@@ -310,9 +322,24 @@ export function AddFromTemplatePage() {
         id: location.id,
         name: location.name,
         canStock: canEditLocation(location.id),
+        parentId: location.parentId ?? null,
       })),
     [locations.data, canEditLocation],
   )
+  // The "Parent location" choices of a new pack location (sub-locations
+  // plan W4): "None (top location)" first, then the tree with the same
+  // disabled rows as the Add location dialog of Settings › Locations. Only
+  // when the person may create a sub-location somewhere (cloud: an
+  // organizer of a top location; local: always).
+  const parentTargets = useMemo(() => {
+    const rows = sorted(locations.data ?? [])
+    const organizerRule = mode === 'cloud' ? isOrganizerAt : undefined
+    if (maxDepth === undefined || !canMakePackSubLocation(rows, organizerRule))
+      return undefined
+    return newLocationParents(rows, maxDepth, organizerRule)
+  }, [sorted, locations.data, mode, isOrganizerAt, maxDepth])
+  const locationNameOf = (id: string | null) =>
+    (locations.data ?? []).find((location) => location.id === id)?.name
   // Where the pack stocks: the active location, the location a failed run
   // made, an existing one with the typed name, or a new one
   const packWhere = (form: PackForm) => {
@@ -325,6 +352,13 @@ export function AddFromTemplatePage() {
     }
     if (madeLocation && madeLocation.name === form.locationName) {
       return { kind: 'existing' as const, ...madeLocation }
+    }
+    if (form.where === 'new' && form.parentId !== null) {
+      return packLocationTarget(
+        form.locationName,
+        packCandidates,
+        form.parentId,
+      )
     }
     return packLocationTarget(form.locationName, packCandidates)
   }
@@ -345,6 +379,8 @@ export function AddFromTemplatePage() {
       : {
           pack: editingPack,
           where: 'new',
+          // "None (top location)" by default (owner review round 1 of #764)
+          parentId: null,
           locationName: t(
             `addFromTemplate.pack.defaultLocation.${editingPack}`,
           ),
@@ -409,7 +445,16 @@ export function AddFromTemplatePage() {
                     packAt: packLocation.id,
                     alreadyStocked: stockedAtPack ?? new Set<string>(),
                   }
-                : { newLocationName: packLocation.name }),
+                : {
+                    newLocationName: packLocation.name,
+                    ...(packLocation.parentId !== undefined
+                      ? {
+                          newLocationParentId: packLocation.parentId,
+                          newLocationParentName:
+                            locationNameOf(packLocation.parentId) ?? '',
+                        }
+                      : {}),
+                  }),
             }
           : {}),
         language,
@@ -499,8 +544,10 @@ export function AddFromTemplatePage() {
         key={editingPack}
         initial={packInitial()}
         activeLocationName={activeLocationName}
-        existingLocationName={(name) => {
-          const found = packLocationTarget(name, packCandidates)
+        parentTargets={parentTargets}
+        maxDepth={maxDepth}
+        existingLocationName={(name, parentId) => {
+          const found = packLocationTarget(name, packCandidates, parentId)
           return found.kind === 'existing' ? found.name : undefined
         }}
         onBack={() => setStep('packs')}
@@ -522,6 +569,11 @@ export function AddFromTemplatePage() {
             location={{
               name: packLocation.name,
               isNew: packLocation.kind === 'new',
+              parentName:
+                packLocation.kind === 'new' &&
+                packLocation.parentId !== undefined
+                  ? (locationNameOf(packLocation.parentId) ?? '')
+                  : undefined,
             }}
             pickedCount={packKeys.size}
             totalCount={packRows.size}

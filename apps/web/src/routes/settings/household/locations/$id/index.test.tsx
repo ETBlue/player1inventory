@@ -15,7 +15,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
-import { createLocation } from '@/db/operations'
+import { createItem, createLocation } from '@/db/operations'
 import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
 import { APP_LOAD_WAIT } from '@/test/appLoad'
@@ -672,5 +672,146 @@ describe('location page — Parent location (local mode, sub-locations PR W1b)',
     expect(field).toHaveAccessibleDescription(
       'My Home always stays a top location.',
     )
+  })
+})
+
+// The warning switches (sub-locations plan PR W3, task W3.3; design 4.7).
+describe('location page — warnings (local mode)', () => {
+  it('user can turn on warnings and set the days with the top bar Save', async () => {
+    // Given a location with every switch off (the default, N9)
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const notChecked = await within(await main()).findByRole(
+      'switch',
+      { name: 'Not checked for a while' },
+      APP_LOAD_WAIT,
+    )
+    expect(notChecked).not.toBeChecked()
+
+    // When the user turns on "Not checked" and "Low stock", sets 30 days
+    // and presses Save
+    const user = userEvent.setup()
+    await user.click(notChecked)
+    await user.click(screen.getByRole('switch', { name: 'Low stock' }))
+    const days = screen.getByRole('textbox', { name: 'Days without a check' })
+    await user.clear(days)
+    await user.type(days, '30')
+    await user.click(await saveButton())
+
+    // Then the location stores them, and Save is off again
+    await waitFor(async () =>
+      expect(await db.locations.get(office.id)).toMatchObject({
+        warnExpiring: false,
+        warnNotChecked: true,
+        notCheckedDays: 30,
+        warnLowStock: true,
+        name: 'Office',
+      }),
+    )
+    await waitFor(async () => expect(await saveButton()).toBeDisabled())
+    expect(screen.getByRole('switch', { name: 'Low stock' })).toBeChecked()
+  })
+
+  it('user cannot save days out of range, and sees why', async () => {
+    const office = await createLocation('Office')
+    renderAt(`/settings/household/locations/${office.id}`)
+    const user = userEvent.setup()
+    await user.click(
+      await within(await main()).findByRole(
+        'switch',
+        { name: 'Not checked for a while' },
+        APP_LOAD_WAIT,
+      ),
+    )
+    const days = screen.getByRole('textbox', { name: 'Days without a check' })
+    await user.clear(days)
+    await user.type(days, '400')
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Enter a whole number from 1 to 365.',
+    )
+    expect(await saveButton()).toBeDisabled()
+  })
+})
+
+// The warning button and panel of the top bar (PR W3, owner review of #763;
+// design guide *Patterns › Warning panel*).
+describe('location page — warning panel (local mode)', () => {
+  async function seedMilkNotChecked(locationId: string) {
+    await createItem(
+      {
+        name: 'Milk',
+        targetUnit: 'package',
+        targetQuantity: 2,
+        refillThreshold: 1,
+        packedQuantity: 2,
+        unpackedQuantity: 0,
+        consumeAmount: 1,
+        tagIds: [],
+        vendorIds: [],
+      },
+      locationId,
+    )
+    await db.itemStocks.toCollection().modify((row) => {
+      delete row.lastCheckedAt
+    })
+  }
+
+  it('user can open the warning panel from the top bar and close it with Escape', async () => {
+    // Given Office with "Not checked" on, holding Milk, never checked
+    const office = await createLocation('Office')
+    await db.locations.update(office.id, { warnNotChecked: true })
+    await seedMilkNotChecked(office.id)
+    renderAt(`/settings/household/locations/${office.id}`)
+
+    // When the user presses the warning button, named with the counts
+    const user = userEvent.setup()
+    const button = await screen.findByRole(
+      'button',
+      { name: 'Needs attention: 1 not checked' },
+      APP_LOAD_WAIT,
+    )
+    // A closed panel: the button is not inverted (round 8)
+    expect(button).not.toHaveClass('bg-importance-neutral-background')
+    await user.click(button)
+
+    // Then the warning panel lists Milk under "Not checked", as a link
+    const panel = await screen.findByRole('region', {
+      name: 'Warnings for Office',
+    })
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    // An open panel inverts the button: inverted means "active" (round 8)
+    expect(button).toHaveClass('bg-importance-neutral-background')
+    expect(
+      within(panel).getByRole('heading', { name: 'Needs attention at Office' }),
+    ).toBeInTheDocument()
+    expect(
+      await within(panel).findByRole('link', { name: 'Milk' }),
+    ).toHaveAttribute('href', expect.stringMatching(/^\/items\//))
+
+    // When the user presses Escape, the panel closes and focus goes back
+    await user.keyboard('{Escape}')
+    expect(
+      screen.queryByRole('region', { name: 'Warnings for Office' }),
+    ).toBeNull()
+    expect(button).toHaveFocus()
+    expect(button).not.toHaveClass('bg-importance-neutral-background')
+  })
+
+  it('user sees no warning button on a location with nothing to warn about', async () => {
+    // Given Office with "Not checked" off, holding Milk, never checked
+    const office = await createLocation('Office')
+    await seedMilkNotChecked(office.id)
+    renderAt(`/settings/household/locations/${office.id}`)
+
+    // Then the page loads with no warning button
+    await within(await main()).findByRole(
+      'textbox',
+      { name: 'Name' },
+      APP_LOAD_WAIT,
+    )
+    expect(
+      screen.queryByRole('button', { name: /^Needs attention/ }),
+    ).toBeNull()
   })
 })

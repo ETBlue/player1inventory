@@ -217,7 +217,7 @@ describe('Tag Detail - Items Tab', () => {
     expect(order()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
   })
 
-  it('user can select all shown items and save them at once', async () => {
+  it('user can select all shown items while searching, and save them at once', async () => {
     // Given a tag and two items without it
     const tagType = await createTagType({
       name: 'Category',
@@ -225,21 +225,111 @@ describe('Tag Detail - Items Tab', () => {
     })
     const owner = await createTag({ name: 'Dairy', typeId: tagType.id })
     const milk = await makeItem('Milk')
+    const oatMilk = await makeItem('Oat Milk')
     const eggs = await makeItem('Eggs')
     renderItemsTab(owner.id)
     const user = userEvent.setup()
     await screen.findByLabelText('Add Milk')
 
-    // When the user ticks "Select all shown" and saves
-    await user.click(screen.getByLabelText('Select all shown'))
-    expect(screen.getByLabelText('Remove Eggs')).toBeChecked()
+    // Then there is no Select all while the list is not filtered
+    expect(screen.queryByLabelText('Select all shown')).toBeNull()
+
+    // When the user searches "milk", ticks "Select all shown" and saves
+    await user.click(screen.getByRole('button', { name: /toggle search/i }))
+    await user.type(screen.getByPlaceholderText(/search items/i), 'milk')
+    await user.click(await screen.findByLabelText('Select all shown'))
+    expect(screen.getByLabelText('Remove Oat Milk')).toBeChecked()
     await user.click(await saveButton())
 
-    // Then both items have the tag
+    // Then both shown items have the tag
     await waitFor(async () =>
       expect((await db.items.get(milk.id))?.tagIds).toEqual([owner.id]),
     )
-    expect((await db.items.get(eggs.id))?.tagIds).toEqual([owner.id])
+    expect((await db.items.get(oatMilk.id))?.tagIds).toEqual([owner.id])
+    // And the item the search did not show is left as it was
+    expect((await db.items.get(eggs.id))?.tagIds).toEqual([])
+  })
+
+  it('user sees saved items first, and a tick moves a row only after Save', async () => {
+    // Given Bread with the tag, and Apple and Cheese without it
+    const tagType = await createTagType({
+      name: 'Category',
+      color: TagColor.blue,
+    })
+    const owner = await createTag({ name: 'Dairy', typeId: tagType.id })
+    await makeItem('Bread', [owner.id])
+    await makeItem('Apple')
+    await makeItem('Cheese')
+    renderItemsTab(owner.id)
+    const user = userEvent.setup()
+    const rowOrder = () =>
+      screen
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+        .map((box) => box.getAttribute('aria-label'))
+
+    // Then the saved item comes first, then the rest in name order
+    await screen.findByLabelText('Add Cheese')
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Add Cheese'])
+
+    // When the user ticks Cheese, it stays in its place
+    await user.click(screen.getByLabelText('Add Cheese'))
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
+
+    // When the user saves, Cheese moves up to the saved items
+    await user.click(await saveButton())
+    await waitFor(() =>
+      expect(rowOrder()).toEqual([
+        'Remove Bread',
+        'Remove Cheese',
+        'Add Apple',
+      ]),
+    )
+  })
+
+  it('user can show only the checked items, also the ones not saved yet', async () => {
+    // Given a tag and two items without it
+    const tagType = await createTagType({
+      name: 'Category',
+      color: TagColor.blue,
+    })
+    const owner = await createTag({ name: 'Dairy', typeId: tagType.id })
+    await makeItem('Milk')
+    await makeItem('Eggs')
+    renderItemsTab(owner.id)
+    const user = userEvent.setup()
+    await screen.findByLabelText('Add Milk')
+
+    // When the user ticks Milk (not saved yet) and turns on "Checked only"
+    await user.click(screen.getByLabelText('Add Milk'))
+    const toggle = screen.getByRole('button', {
+      name: 'Show checked items only',
+    })
+    await user.click(toggle)
+
+    // Then the view is on, and only the ticked item shows
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Remove Milk')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Add Eggs')).toBeNull()
+
+    // When the user unticks Milk, it stays on screen, unticked
+    await user.click(screen.getByLabelText('Remove Milk'))
+    expect(screen.getByLabelText('Add Milk')).toBeInTheDocument()
+
+    // When the view is turned off and on again, nothing is ticked
+    await user.click(toggle)
+    expect(screen.getByLabelText('Add Eggs')).toBeInTheDocument()
+    await user.click(toggle)
+
+    // Then the list says nothing is checked, naming the tag
+    expect(screen.queryByLabelText('Add Milk')).toBeNull()
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === 'P' &&
+          el.textContent ===
+            'Nothing is checked yet. Tick an item to add it to Dairy.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('user who leaves with ticks not saved is asked first', async () => {

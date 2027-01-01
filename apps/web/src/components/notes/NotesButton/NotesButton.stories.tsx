@@ -46,3 +46,23 @@ export const RecipeCardEmpty: Story = {
 export const RecipeCard: Story = {
   args: { size: 'sm', placeName: 'Curry', hasNote: true, isNew: true },
 }
+
+// The panel lists warnings: the warning dot and "needs attention" in the name.
+export const WithWarning: Story = {
+  args: { hasNote: true, hasWarning: true },
+}
+
+// A new note and a warning: one dot, split in half (left "new", right warning).
+export const NewNoteWithWarning: Story = {
+  args: { hasNote: true, isNew: true, hasWarning: true },
+}
+
+// A warning and no note: the outline button with the warning dot only.
+export const WarningNoNote: Story = {
+  args: { hasWarning: true },
+}
+
+// A note, panel open: the only state that inverts the button.
+export const OpenWithNote: Story = {
+  args: { hasNote: true, expanded: true },
+}

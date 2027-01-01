@@ -63,7 +63,7 @@
     "otherLanguages": "其他語言",
     "nameLanguages": {
       "en": "英文",
-      "tw": "繁體中文"
+      "tw": "台灣華語"
     },
     "nameInLanguage": "{{label}}（{{language}}）",
     "templateFill": {
@@ -83,7 +83,13 @@
     "descriptionReadOnly": "只有能修改名稱的人可以修改這段說明。",
     "textCount": "{{count}} / 1000",
     "textTooLong": "最多 1000 個字，請縮短後再儲存。",
-    "currentLocation": "你目前的據點"
+    "currentLocation": "你目前的據點",
+    "checkedOnly": {
+      "text": "只看已勾選",
+      "label": "只顯示已勾選的品項",
+      "tooltip": "只顯示已勾選的品項，包含還沒儲存的勾選",
+      "empty": "還沒有勾選任何品項。勾選品項即可加入「<name>{{name}}</name>」。"
+    }
   },
   "shopping": {
     "title": "購物",
@@ -387,6 +393,11 @@
       "inPlaces": "在 {{places}}",
       "places": "存放處",
       "placeAmount": "{{place}}：{{amount}}"
+    },
+    "markChecked": {
+      "action": "標記為已檢查",
+      "done_one": "已將 {{name}} 的 {{count}} 項標記為已檢查。",
+      "done_other": "已將 {{name}} 的 {{count}} 項標記為已檢查。"
     }
   },
   "navigation": {
@@ -1217,6 +1228,16 @@
         "none": "無（最上層的據點）",
         "inside": "{{name}} 不能放進自己或它的子據點裡",
         "notOrganizer": "只有 {{top}} 的據點王可以把據點放進去"
+      },
+      "warnings": {
+        "heading": "提醒",
+        "hint": "當 {{name}} 的物品需要留意時，在 {{name}} 旁顯示提醒圖示。看得到 {{name}} 的人都會看到。",
+        "expiring": "快到期",
+        "notChecked": "久未檢查",
+        "days": "幾天沒檢查算久",
+        "daysError": "請輸入 {{min}} 到 {{max}} 的整數。",
+        "low": "庫存不足",
+        "readOnly": "只有 {{name}} 的據點王可以變更提醒。"
       }
     },
     "shelves": {
@@ -1301,7 +1322,6 @@
           "title": "尚未建立物資清單",
           "description": "可以透過搜尋功能新增可套用此食譜的品項喔"
         },
-        "notConsumable": "非消耗品，不能加入食譜。",
         "notUsedInCooking": "不用於烹飪：這不是消耗品。"
       },
       "tabsLabel": "食譜分頁",
@@ -1319,11 +1339,11 @@
       "autoDetected": "自動偵測：{{language}}",
       "nativeNames": {
         "en": "English",
-        "tw": "正體中文"
+        "tw": "台灣華語"
       },
       "languages": {
         "en": "English",
-        "tw": "正體中文"
+        "tw": "台灣華語"
       }
     },
     "dataMode": {
@@ -1529,7 +1549,7 @@
     "description": "只寫了一種語言的名稱",
     "language": {
       "en": "英文",
-      "tw": "中文"
+      "tw": "華語"
     },
     "missing": "缺少{{language}}",
     "fieldLabel": "{{name}}的{{language}}名稱",
@@ -1561,7 +1581,7 @@
       "language": "語言",
       "all": "全部",
       "missingEn": "缺少英文",
-      "missingTw": "缺少中文",
+      "missingTw": "缺少華語",
       "state": "顯示",
       "waiting": "等待中",
       "rejected": "已駁回"
@@ -1607,6 +1627,7 @@
     "use": "使用",
     "useAiLabel": "使用 AI 提供的{{name}}的{{language}}建議用詞",
     "useTemplateLabel": "使用模版提供的{{name}}的{{language}}候選詞",
+    "useTemplateTextLabel": "使用「{{text}}」作為{{name}}的{{language}}名稱",
     "fromTemplate": "模版提供",
     "rejectedByOn": "{{name}} 於 {{date}} 駁回",
     "restoreProposalLabel": "還原模版提供的{{name}}的{{language}}候選詞",
@@ -1642,22 +1663,22 @@
       "searchPlaceholder": "搜尋品項...",
       "selected_one": "已選擇 {{count}} 個品項",
       "selected_other": "已選擇 {{count}} 個品項",
-      "selectAll": "選擇全部可見項目",
       "clearSelection": "清除選擇項目",
       "showing": "顯示 {{count}} / {{total}} 個品項",
       "clearFilter": "清除篩選條件",
       "preservationFilter": "保存方式",
-      "categoryFilter": "分類"
+      "categoryFilter": "分類",
+      "checkedOnlyEmpty": "還沒有勾選任何來自模版的品項。"
     },
     "vendorsBrowser": {
       "title": "來自模版的供應商",
       "searchPlaceholder": "搜尋供應商...",
-      "selectAll": "選擇全部可見項目",
       "clearSelection": "清除選擇項目",
       "showing": "顯示 {{count}} / {{total}} 個供應商",
       "clearFilter": "清除篩選條件",
       "selected_one": "已選擇 {{count}} 個供應商",
-      "selected_other": "已選擇 {{count}} 個供應商"
+      "selected_other": "已選擇 {{count}} 個供應商",
+      "checkedOnlyEmpty": "還沒有勾選任何來自模版的供應商。"
     },
     "templateManagersOnly": "只有家庭擁有者或管理者可以從模版加入品項。",
     "continue": "繼續"
@@ -1780,7 +1801,7 @@
     "nutrientsFailed": "品項已加入，但營養素沒有儲存。請到「從模版加入」按「加入營養素」再試一次。",
     "pack": {
       "heading": "防災包",
-      "intro": "從國家指引的防災物資清單開始。品項會放在同一個地點，並依人數設定目標數量。",
+      "intro": "從國家指引的防災物資清單開始。品項會放在同一個據點，並依人數設定目標數量。",
       "names": {
         "go-bag": "緊急避難包",
         "home-stockpile": "日常居家儲備"
@@ -1794,8 +1815,8 @@
         "home-stockpile": "全家在家避難幾天所需的物資。"
       },
       "where": "品項要放在哪裡",
-      "whereNew": "新的地點",
-      "locationName": "地點名稱",
+      "whereNew": "新的據點",
+      "locationName": "據點名稱",
       "locationExists": "{{location}} 已經存在，品項會放在那裡。",
       "people": "人數",
       "days": "天數",
@@ -1810,17 +1831,20 @@
       },
       "wholeNumber": "請輸入 1 以上的整數。",
       "positiveNumber": "請輸入大於 0 的數字。",
-      "nameNeeded": "請輸入地點名稱。",
+      "nameNeeded": "請輸入據點名稱。",
       "next": "下一步",
       "summaryPeople_one": "{{count}} 人",
       "summaryPeople_other": "{{count}} 人",
       "summaryDays_one": "{{count}} 天",
       "summaryDays_other": "{{count}} 天",
-      "summaryNew": "放在新的地點：{{location}}",
+      "summaryNew": "放在新的據點：{{location}}",
       "summaryAt": "放在 {{location}}",
+      "summaryInside": "放在 {{parent}} 裡新的子據點：{{location}}",
       "change": "修改",
       "stop": "不使用防災包",
-      "newLocationLine": "會建立新的地點：{{location}}。",
+      "newLocationLine": "會建立新的據點：{{location}}。",
+      "newSubLocationLine": "會在 {{parent}} 裡建立新的子據點：{{location}}。",
+      "warningsLine": "{{location}} 會開啟三種提醒：快到期、180 天沒檢查、庫存不足。可以在 {{location}} 的頁面變更。",
       "existingStock_one": "家裡已有的 {{count}} 個品項也會放到 {{location}}。",
       "existingStock_other": "家裡已有的 {{count}} 個品項也會放到 {{location}}。",
       "targetsHeading": "{{location}} 的目標數量",
@@ -2253,5 +2277,20 @@
     "waiting_one": "{{count}} 個建議連結等待審核。",
     "waiting_other": "{{count}} 個建議連結等待審核。",
     "review": "查看"
+  },
+  "locationWarnings": {
+    "label": "需要留意：{{parts}}",
+    "expiring": "{{n}} 項快到期",
+    "notChecked": "{{n}} 項久未檢查",
+    "low": "{{n}} 項庫存不足",
+    "separator": "、",
+    "attention": "，需要留意",
+    "panel": {
+      "heading": "{{name}} 需要留意",
+      "section": "{{label}}（{{count}}）",
+      "none": "{{name}} 沒有這類物品。",
+      "inPlace": "在 {{name}}",
+      "title": "{{name}} 的提醒"
+    }
   }
 }

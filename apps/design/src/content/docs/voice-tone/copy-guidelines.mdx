@@ -1,10 +1,10 @@
 ---
 title: Copy Guidelines
-description: Rules for the words the app shows, in English and Traditional Chinese.
+description: Rules for the words the app shows, in English and Taiwanese Mandarin.
 ---
 
 The rules for the words on screen. They apply to both languages: English (`en.json`) and
-Traditional Chinese (`tw.json`).
+Taiwanese Mandarin, in Traditional characters (`tw.json`).
 
 ## Be specific: name the location; never "here" or "this location"
 
@@ -52,7 +52,7 @@ location" do not say which one. Write the location's name instead.
   `packages/types/src/locationTree.ts`). TW calls a location 據點 and a sub-location
   子據點.
 - **A test guards it.** `apps/web/src/i18n/locales/locales.test.ts` fails on an English
-  text with the word "here" or "this location", and on a Traditional Chinese text with
+  text with the word "here" or "this location", and on a TW Mandarin text with
   這裡, 此處, 這邊, 這個地點, 此據點 or 這個據點. An exception needs its own entry there,
   with a reason.
 

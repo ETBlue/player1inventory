@@ -85,6 +85,18 @@ vi.mock('@/generated/graphql', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/generated/graphql')>()
   return {
     ...original,
+    // The location `!` marks (sub-locations PR W3): this factory replaces
+    // `src/test/setup.ts`'s, so they are stubbed here too.
+    useLocationWarningsQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
+    useLocationViewPreferencesQuery: () => ({
+      data: undefined,
+      loading: false,
+      error: undefined,
+    }),
     // The switcher's list: only the locations with a role.
     useGetLocationsQuery: () => ({
       data: { locations: WITH_ROLES },

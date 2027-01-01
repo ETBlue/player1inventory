@@ -193,14 +193,19 @@ describe('location Items tab — local mode', () => {
     expect(await saveButton()).toBeEnabled()
   })
 
-  it('user can select all shown items and save them at once', async () => {
+  it('user can select all shown items while searching, and save them at once', async () => {
     const { cabin, milk, rice } = await seed()
     renderAt(`/settings/household/locations/${cabin.id}/items`)
     const user = userEvent.setup()
     await screen.findByLabelText('Add Milk', {}, APP_LOAD_WAIT)
 
-    // When the user ticks "Select all shown" and saves
-    await user.click(screen.getByLabelText('Select all shown'))
+    // Then there is no Select all while the list is not filtered
+    expect(screen.queryByLabelText('Select all shown')).toBeNull()
+
+    // When the user searches "i" (Milk and Rice), ticks "Select all shown" and saves
+    await user.click(screen.getByRole('button', { name: /toggle search/i }))
+    await user.type(screen.getByPlaceholderText(/search items/i), 'i')
+    await user.click(await screen.findByLabelText('Select all shown'))
     expect(screen.getByLabelText('Remove Milk')).toBeChecked()
     await user.click(await saveButton())
 
@@ -210,6 +215,66 @@ describe('location Items tab — local mode', () => {
     )
     expect(await getItemStock(rice.id, cabin.id)).toBeDefined()
     expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('user sees saved items first, and a tick moves a row only after Save', async () => {
+    // Given Bread stocked at Beach Cabin, and Apple and Cheese only at My Home
+    const cabin = await createLocation('Beach Cabin')
+    await createItem({ name: 'Bread', tagIds: [] }, cabin.id)
+    await createItem({ name: 'Apple', tagIds: [] })
+    await createItem({ name: 'Cheese', tagIds: [] })
+    renderAt(`/settings/household/locations/${cabin.id}/items`)
+    const user = userEvent.setup()
+    const rowOrder = () =>
+      screen
+        .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+        .map((box) => box.getAttribute('aria-label'))
+
+    // Then the saved item comes first, then the rest in name order
+    await screen.findByLabelText('Add Cheese', {}, APP_LOAD_WAIT)
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Add Cheese'])
+
+    // When the user ticks Cheese, it stays in its place
+    await user.click(screen.getByLabelText('Add Cheese'))
+    expect(rowOrder()).toEqual(['Remove Bread', 'Add Apple', 'Remove Cheese'])
+
+    // When the user saves, Cheese moves up to the saved items
+    await user.click(await saveButton())
+    await waitFor(() =>
+      expect(rowOrder()).toEqual([
+        'Remove Bread',
+        'Remove Cheese',
+        'Add Apple',
+      ]),
+    )
+  })
+
+  it('user can show only the checked items, also the ones not saved yet', async () => {
+    // Given Rice stocked at Beach Cabin and Milk not
+    const { cabin } = await seed()
+    renderAt(`/settings/household/locations/${cabin.id}/items`)
+    const user = userEvent.setup()
+    await screen.findByLabelText('Add Milk', {}, APP_LOAD_WAIT)
+
+    // When the user turns on "Checked only"
+    const toggle = screen.getByRole('button', {
+      name: 'Show checked items only',
+    })
+    await user.click(toggle)
+
+    // Then only the ticked item shows
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Remove Rice')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Add Milk')).toBeNull()
+
+    // When the view is turned off, the user ticks Milk and turns it on again
+    await user.click(toggle)
+    await user.click(screen.getByLabelText('Add Milk'))
+    await user.click(toggle)
+
+    // Then the tick not saved yet shows too
+    expect(screen.getByLabelText('Remove Milk')).toBeInTheDocument()
+    expect(screen.getByLabelText('Remove Rice')).toBeInTheDocument()
   })
 
   it('user keeps the draft when the save fails', async () => {

@@ -48,7 +48,7 @@ const renderAt = (from: string, path: string) => {
 const SAVE = /^save$/i
 // The TW input in the fold. Its visible label is the language; its name
 // also says which field (`common.nameInLanguage`).
-const TW_FIELD = 'Name (Traditional Chinese)'
+const TW_FIELD = 'Name (Taiwanese Mandarin)'
 
 /** Opens the fold of the field and types `text` into its TW input. */
 async function typeInFold(text: string, scope: HTMLElement = document.body) {

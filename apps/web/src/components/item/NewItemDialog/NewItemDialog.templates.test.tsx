@@ -352,7 +352,7 @@ describe('a template pick fills Add Item (F.9)', () => {
     // The name in both languages: the fold opens with 牛奶 (B6, T12)
     expect(box).toHaveValue('Milk')
     const fold = screen.getByRole('textbox', {
-      name: 'Name (Traditional Chinese)',
+      name: 'Name (Taiwanese Mandarin)',
     })
     expect(fold).toHaveValue('牛奶')
     expect(fold.closest('details')).toHaveAttribute('open')

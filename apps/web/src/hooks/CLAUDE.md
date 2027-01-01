@@ -217,6 +217,8 @@ The location list hooks are in `useLocations.ts`. The item hooks are in `useItem
 | `useStockedItems` | only items stocked at the active location: the pantry's source. On the total view, one line per item of the whole tree (`TreePantryItem`) |
 | `useItemsInView` | the catalog as Shopping and Cooking see it: on the total view an item stocked anywhere in the tree is its tree line. Same one cloud request |
 | `useSubLocationView` | the person's "Include sub-locations" choice for the active location, the tree's place ids and labels |
+| `useLocationWarnings`, `useLocationWarningDraft`, `useMarkStockChecked` | the counts of each location's warning icon (with the view choice); the location page's warnings draft; Mark as checked, both modes |
+| `useLocationWarningItems`, `useLocationWarningPanel` (`.tsx`) | the items behind a location's warnings, read only while a panel is open; the location page's warning button and panel |
 | `useQuickUpdatePlace` | which place of a total view line the quick edit dialog changes |
 | `useItemStocks` | one item's stock rows at every location |
 | `useMoveStock`, `useMovePurchaseDates` (`useMoveStock.ts`) | move an amount between two locations, both modes; a refusal is `MoveStockError`, and `STOCK_CHANGED` reads the rows again first |
@@ -266,6 +268,7 @@ Reference:
 | `useSaveControlState`, `useRegisterSaveControl` (`useSaveControl.ts`) | the first is for a layout, the second for a form |
 | `useRelationDraft` | unsaved presses of the item Tags, Vendors and Recipes tabs. `reset(sent)` takes out only the ids the Save sent |
 | `useRelationTabSave`, `useLayoutTabSave` (`useRelationTabSave.ts`) | connects such a tab to the item layout; the second to any detail layout |
+| `useCheckedOnlyView` | the **Checked only** filter of a list with ticks: keeps the rows ticked when it was turned on |
 | `useItemTickDraft` | the draft of a Settings Items tab: Select all, a saved tick a participant may not take off, a per-row add rule, recipe amounts |
 | `useFilterConfigDraft` | the draft of the shelf Filters tab. `config` is built from the LATEST saved config plus the draft |
 | `useSetTagItems`, `useSetVendorItems` (`useSetCatalogItems.ts`) | the one-write Save of the tag and vendor Items tabs: only the person's own ticks |

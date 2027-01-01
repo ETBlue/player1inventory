@@ -10,7 +10,7 @@
 
 /**
  * The final text of 包裝食品營養宣稱應遵行事項, as amended 2024-02-19
- * (衛授食字第1121302909號): the Chinese file attached to the TFDA notice
+ * (衛授食字第1121302909號): the TW Mandarin file attached to the TFDA notice
  * https://www.fda.gov.tw/tc/newsContent.aspx?id=30378. Tables 3 and 4 were
  * read here on 2026-12-10.
  */

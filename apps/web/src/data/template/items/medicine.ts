@@ -198,7 +198,7 @@ export const medicineItems: TemplateItem[] = [
     names: { en: 'Mentholatum', tw: '曼秀雷敦' },
     tagKeys: ['room-temperature', 'medicines'],
     shopping: 'otc-medicine',
-    packageUnit: 'can',
+    packageUnit: 'jar',
     targetUnit: 'package',
     consumeAmount: 0.1,
     expirationMode: 'date',

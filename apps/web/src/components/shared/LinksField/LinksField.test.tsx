@@ -640,7 +640,7 @@ describe('LinksField (row labels and separators)', () => {
     expect(screen.getByText('Weekly flyer')).toBeInTheDocument()
   })
 
-  it('user sees the row labels and names in Traditional Chinese', async () => {
+  it('user sees the row labels and names in Taiwanese Mandarin', async () => {
     await i18n.changeLanguage('tw')
     render(<Harness entity="item" initial={[{ url: FDC, title: '原始值' }]} />)
     expect(

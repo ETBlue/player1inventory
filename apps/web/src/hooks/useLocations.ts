@@ -14,6 +14,7 @@ import {
   GetLocationsDocument,
   type GetLocationsQuery,
   type LocationRole,
+  type UpdateLocationInput,
   useCreateLocationMutation as useCreateLocationMutationGql,
   useDeleteLocationMutation as useDeleteLocationMutationGql,
   useGetHouseholdLocationsQuery,
@@ -502,13 +503,26 @@ export const CLOUD_LOCATION_ORDER_NOT_UPDATABLE =
 // loudly instead.
 function toUpdateLocationInput(
   updates: Partial<Omit<Location, 'id' | 'createdAt'>>,
-): { name?: string; description?: string | null } {
+): UpdateLocationInput {
   if (updates.order !== undefined) {
     throw new Error(CLOUD_LOCATION_ORDER_NOT_UPDATABLE)
   }
   return {
     ...(updates.name !== undefined ? { name: updates.name } : {}),
     ...descriptionVar(updates),
+    // The warning switches (sub-locations plan PR W3): only the ones given
+    ...(updates.warnExpiring !== undefined
+      ? { warnExpiring: updates.warnExpiring }
+      : {}),
+    ...(updates.warnNotChecked !== undefined
+      ? { warnNotChecked: updates.warnNotChecked }
+      : {}),
+    ...(updates.notCheckedDays !== undefined
+      ? { notCheckedDays: updates.notCheckedDays }
+      : {}),
+    ...(updates.warnLowStock !== undefined
+      ? { warnLowStock: updates.warnLowStock }
+      : {}),
   }
 }
 

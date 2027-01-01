@@ -171,7 +171,13 @@ const LOCAL_STOCK_FIELD_KEYS = [
   'dueDate',
 ] as const
 
-const DATE_FIELD_KEYS = ['dueDate', 'createdAt', 'updatedAt'] as const
+// `lastCheckedAt` since sub-locations plan PR W3: a backup carries it as text
+const DATE_FIELD_KEYS = [
+  'dueDate',
+  'lastCheckedAt',
+  'createdAt',
+  'updatedAt',
+] as const
 
 // createdAt/updatedAt are required on an ItemStock; dueDate is genuinely
 // optional. An absent timestamp is not harmless: `addItemToLocation` picks its

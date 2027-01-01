@@ -283,7 +283,7 @@ describe('ActivityList', () => {
   })
 })
 
-describe('activitySentence in Traditional Chinese', () => {
+describe('activitySentence in Taiwanese Mandarin', () => {
   const tw = i18n.getFixedT('tw')
 
   it('keeps the tw word order of the O39 text', () => {

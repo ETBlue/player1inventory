@@ -63,7 +63,7 @@
     "otherLanguages": "Other languages",
     "nameLanguages": {
       "en": "English",
-      "tw": "Traditional Chinese"
+      "tw": "Taiwanese Mandarin"
     },
     "nameInLanguage": "{{label}} ({{language}})",
     "templateFill": {
@@ -83,7 +83,13 @@
     "descriptionReadOnly": "Only the people who can change the name can change this.",
     "textCount": "{{count}} / 1000",
     "textTooLong": "At most 1000 characters. Please shorten it to save.",
-    "currentLocation": "your current location"
+    "currentLocation": "your current location",
+    "checkedOnly": {
+      "text": "Checked only",
+      "label": "Show checked items only",
+      "tooltip": "Show only the ticked items, also the ones not saved yet",
+      "empty": "Nothing is checked yet. Tick an item to add it to <name>{{name}}</name>."
+    }
   },
   "shopping": {
     "title": "Shopping",
@@ -387,6 +393,11 @@
       "inPlaces": "In {{places}}",
       "places": "Places",
       "placeAmount": "{{place}}: {{amount}}"
+    },
+    "markChecked": {
+      "action": "Mark as checked",
+      "done_one": "Marked {{count}} item as checked at {{name}}.",
+      "done_other": "Marked {{count}} items as checked at {{name}}."
     }
   },
   "navigation": {
@@ -720,7 +731,7 @@
       "inactiveHint": "While it is not active, {{location}} shows no expiry or low stock warning for it.",
       "changed": "Someone changed the stock of {{item}}. Check it and move again.",
       "failed": "Could not move the stock. Please try again.",
-      "saveFirst": "Save or discard your changes before you move stock."
+      "saveFirst": "Save or discard changes first."
     }
   },
   "itemFilters": {
@@ -1217,6 +1228,16 @@
         "none": "None (top location)",
         "inside": "{{name}} cannot go inside itself or its sub-locations",
         "notOrganizer": "Only an organizer of {{top}} can put a location in it"
+      },
+      "warnings": {
+        "heading": "Warnings",
+        "hint": "Show a warning icon next to {{name}} when its items need attention. Everyone who can see {{name}} sees it.",
+        "expiring": "Expiring soon",
+        "notChecked": "Not checked for a while",
+        "days": "Days without a check",
+        "daysError": "Enter a whole number from {{min}} to {{max}}.",
+        "low": "Low stock",
+        "readOnly": "Only an organizer of {{name}} can change the warnings."
       }
     },
     "shelves": {
@@ -1301,7 +1322,6 @@
           "title": "No items yet",
           "description": "Use search to add items linked to this recipe"
         },
-        "notConsumable": "Not consumable. Only consumable items can be in a recipe.",
         "notUsedInCooking": "Not used in cooking: this item is not consumable."
       },
       "tabsLabel": "Recipe sections",
@@ -1319,7 +1339,7 @@
       "autoDetected": "Auto-detected: {{language}}",
       "nativeNames": {
         "en": "English",
-        "tw": "正體中文"
+        "tw": "台灣華語"
       },
       "languages": {
         "en": "English",
@@ -1607,6 +1627,7 @@
     "use": "Use",
     "useAiLabel": "Use the AI suggestion for the {{language}} name of {{name}}",
     "useTemplateLabel": "Use the template proposal for the {{language}} name of {{name}}",
+    "useTemplateTextLabel": "Use “{{text}}” for the {{language}} name of {{name}}",
     "fromTemplate": "From the template",
     "rejectedByOn": "rejected by {{name}} on {{date}}",
     "restoreProposalLabel": "Restore the template proposal for the {{language}} name of {{name}}",
@@ -1642,22 +1663,22 @@
       "searchPlaceholder": "Search items...",
       "selected_one": "{{count}} item selected",
       "selected_other": "{{count}} items selected",
-      "selectAll": "Select all visible",
       "clearSelection": "Clear",
       "showing": "Showing {{count}} of {{total}} items",
       "clearFilter": "Clear filter",
       "preservationFilter": "Preservation",
-      "categoryFilter": "Category"
+      "categoryFilter": "Category",
+      "checkedOnlyEmpty": "No sample item is checked yet."
     },
     "vendorsBrowser": {
       "title": "Sample Vendors",
       "searchPlaceholder": "Search vendors...",
-      "selectAll": "Select all visible",
       "clearSelection": "Clear",
       "showing": "Showing {{count}} of {{total}} vendors",
       "clearFilter": "Clear filter",
       "selected_one": "{{count}} vendor selected",
-      "selected_other": "{{count}} vendors selected"
+      "selected_other": "{{count}} vendors selected",
+      "checkedOnlyEmpty": "No sample vendor is checked yet."
     },
     "templateManagersOnly": "Only a household owner or manager can add items from the template.",
     "continue": "Continue"
@@ -1818,9 +1839,12 @@
       "summaryDays_other": "{{count}} days",
       "summaryNew": "Stocked at a new location, {{location}}",
       "summaryAt": "Stocked at {{location}}",
+      "summaryInside": "Stocked at a new sub-location, {{location}}, inside {{parent}}",
       "change": "Change",
       "stop": "Stop using the pack",
       "newLocationLine": "A new location, {{location}}, will be created.",
+      "newSubLocationLine": "A new sub-location, {{location}}, will be created inside {{parent}}.",
+      "warningsLine": "{{location}} will show its three warnings: expiring soon, not checked for 180 days, and low stock. You can change them on the page of {{location}}.",
       "existingStock_one": "{{count}} item the household has will be stocked at {{location}} too.",
       "existingStock_other": "{{count}} items the household has will be stocked at {{location}} too.",
       "targetsHeading": "Targets at {{location}}",
@@ -2253,5 +2277,20 @@
     "waiting_one": "{{count}} suggested link waits for review.",
     "waiting_other": "{{count}} suggested links wait for review.",
     "review": "Review"
+  },
+  "locationWarnings": {
+    "label": "Needs attention: {{parts}}",
+    "expiring": "{{n}} expiring",
+    "notChecked": "{{n}} not checked",
+    "low": "{{n}} low",
+    "separator": ", ",
+    "attention": ", needs attention",
+    "panel": {
+      "heading": "Needs attention at {{name}}",
+      "section": "{{label}} ({{count}})",
+      "none": "Nothing at {{name}}.",
+      "inPlace": "in {{name}}",
+      "title": "Warnings for {{name}}"
+    }
   }
 }

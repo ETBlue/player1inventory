@@ -8,7 +8,8 @@ import { defined } from '@/test/narrow'
 import { expectTopBarIconButton } from '@/test/topBarButton'
 import * as stories from './TemplateItemsBrowser.stories'
 
-const { AllItems, WithSelections, PackRows } = composeStories(stories)
+const { AllItems, WithSelections, PackRows, Interactive } =
+  composeStories(stories)
 
 // AllItems renders every template row (788 since the stationery and home
 // tools batch). Tests outside the AllItems block render it too, so
@@ -30,6 +31,96 @@ describe(
     // kitchen batch). Under a full-suite run on a loaded machine the language
     // switch and the filter tests went past the 5 s default, in every one of
     // four gate runs; alone they take under 3 s.
+    describe('Checked only', { timeout: 15_000 }, () => {
+      it('user sees picked rows stay in the list order, never moved to the top', () => {
+        const names = () =>
+          screen
+            .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+            .map((box) =>
+              (box.getAttribute('aria-label') ?? '').replace(
+                /^(Add|Remove) /,
+                '',
+              ),
+            )
+        // Given the order with nothing picked
+        const { unmount } = render(<AllItems />)
+        const order = names()
+        unmount()
+
+        // When some rows are picked, the order is the same
+        render(<WithSelections />)
+        expect(names()).toEqual(order)
+      })
+
+      it('user can show only the picked items, and they never move', async () => {
+        // Given some items picked
+        render(<WithSelections />)
+        const user = userEvent.setup()
+        const rowNames = () =>
+          screen
+            .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+            .map((box) => box.getAttribute('aria-label'))
+        const before = rowNames()
+        const picked = screen
+          .getAllByRole('checkbox', { name: /^(Add|Remove) / })
+          .filter(
+            (box) =>
+              (box as HTMLInputElement).checked ||
+              box.getAttribute('aria-checked') === 'true',
+          ).length
+        expect(picked).toBeGreaterThan(1)
+
+        // When the user turns on "Checked only"
+        const toggle = screen.getByRole('button', {
+          name: 'Show checked items only',
+        })
+        await user.click(toggle)
+
+        // Then only the five picked rows show, in the same order as before
+        expect(toggle).toHaveAttribute('aria-pressed', 'true')
+        const shown = rowNames()
+        expect(shown).toHaveLength(picked)
+        expect(before.filter((name) => shown.includes(name))).toEqual(shown)
+        // And Select all shown shows, checked, because the view is a filter
+        expect(
+          screen.getByRole('checkbox', { name: 'Select all shown' }),
+        ).toBeChecked()
+      })
+
+      it('user sees Checked only counted in Showing, and cleared by Clear filter', async () => {
+        render(<WithSelections />)
+        const user = userEvent.setup()
+        const toggle = screen.getByRole('button', {
+          name: 'Show checked items only',
+        })
+        await user.click(toggle)
+        const picked = screen.getAllByRole('checkbox', {
+          name: /^(Add|Remove) /,
+        }).length
+        expect(
+          screen.getByText(new RegExp(`^Showing ${picked} of \\d+ items$`)),
+        ).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: /clear filter/i }))
+        expect(toggle).toHaveAttribute('aria-pressed', 'false')
+        expect(screen.queryByText(/^Showing \d+ of \d+ items$/)).toBeNull()
+      })
+
+      it('user sees a line when nothing is picked', async () => {
+        render(<AllItems />)
+        const user = userEvent.setup()
+        await user.click(
+          screen.getByRole('button', { name: 'Show checked items only' }),
+        )
+        expect(
+          screen.getByText('No sample item is checked yet.'),
+        ).toBeInTheDocument()
+        expect(
+          screen.queryAllByRole('checkbox', { name: /^(Add|Remove) / }),
+        ).toHaveLength(0)
+      })
+    })
+
     describe('AllItems', { timeout: 15_000 }, () => {
       it('user sees the template item names in English', () => {
         // Given the app language is English (the test default)
@@ -126,16 +217,35 @@ describe(
         ).toBeInTheDocument()
       })
 
-      it('user sees Filters then Search, and Select all last on the right', () => {
-        render(<AllItems />)
+      it('user sees Filters, Checked only, then Search last, and the Select all shown checkbox only while filtered', async () => {
+        render(<Interactive />)
+        const user = userEvent.setup()
         const search = screen.getByRole('button', { name: 'Search' })
         const row = search.parentElement as HTMLElement
+        // The filter group of row 2 (design guide, List Toolbars): Filters,
+        // Checked only (a filter: it hides rows), then Search last
         const buttons = within(row).getAllByRole('button')
-        // The groups of row 2 (design guide, List Toolbars): the filter group
-        // (search last), then the action
         expect(buttons[0]).toHaveAccessibleName('Filters')
-        expect(buttons[1]).toBe(search)
-        expect(buttons[buttons.length - 1]).toHaveTextContent('Select all')
+        expect(buttons[1]).toHaveAccessibleName('Show checked items only')
+        expect(buttons[2]).toBe(search)
+        expect(buttons).toHaveLength(3)
+        // No Select all while the list is not filtered, and never a button
+        expect(
+          screen.queryByRole('checkbox', { name: 'Select all shown' }),
+        ).toBeNull()
+        expect(screen.queryByRole('button', { name: /select all/i })).toBeNull()
+
+        // When the user searches "milk" and ticks Select all shown
+        await user.click(search)
+        await user.type(screen.getByRole('textbox'), 'milk')
+        const all = screen.getByRole('checkbox', { name: 'Select all shown' })
+        expect(all).not.toBeChecked()
+        await user.click(all)
+
+        // Then every shown row is picked, and the box is checked
+        expect(all).toBeChecked()
+        expect(screen.queryAllByRole('checkbox', { name: /^Add / })).toEqual([])
+        expect(screen.queryByRole('button', { name: /select all/i })).toBeNull()
       })
 
       it('user can see tag filter buttons with non-zero counts when filters are opened', async () => {
@@ -245,9 +355,17 @@ describe(
       expect(searchRow.previousElementSibling?.previousElementSibling).toBe(
         status,
       )
-      // The header's own line follows the search row
-      expect(isLine(searchRow.nextElementSibling ?? undefined)).toBe(true)
-      expect(searchRow.nextElementSibling).not.toHaveAttribute(
+      // Then the Select all shown row, with one subrow line above it (the
+      // list is filtered), and the header's own line under it
+      const selectAllRow = screen
+        .getByRole('checkbox', { name: 'Select all shown' })
+        .closest('div') as HTMLElement
+      expect(searchRow.nextElementSibling).toHaveAttribute('data-subrow-line')
+      expect(searchRow.nextElementSibling?.nextElementSibling).toBe(
+        selectAllRow,
+      )
+      expect(isLine(selectAllRow.nextElementSibling ?? undefined)).toBe(true)
+      expect(selectAllRow.nextElementSibling).not.toHaveAttribute(
         'data-subrow-line',
       )
       // No line follows another line

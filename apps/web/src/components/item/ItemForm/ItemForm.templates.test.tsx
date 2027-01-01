@@ -94,7 +94,7 @@ describe('ItemForm template fill (F.8)', () => {
     expect(screen.getByLabelText(/^measurement unit$/i)).toHaveValue('mL')
     expect(screen.getByLabelText(/amount per package/i)).toHaveValue(936)
     // The name fold opened with the TW name (T12)
-    const tw = screen.getByLabelText('Name (Traditional Chinese)')
+    const tw = screen.getByLabelText('Name (Taiwanese Mandarin)')
     expect(tw).toHaveValue('牛奶')
     expect(tw.closest('details')).toHaveAttribute('open')
     expect(onDirtyChange).toHaveBeenLastCalledWith(true)

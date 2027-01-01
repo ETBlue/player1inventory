@@ -9,6 +9,7 @@ import {
   type NameSuggestionView,
   rejectedProposals,
   rejectedSuggestions,
+  templateProposals,
   withoutRejectedProposals,
   withSuggestions,
 } from './missingNames'
@@ -211,14 +212,29 @@ describe('missingNames', () => {
     ])
   })
 
-  it('proposes 罐 for the EN unit "jar", a second EN word of 罐', () => {
-    // Given an item with the EN package unit "jar"
+  // "jar" is a unit of its own since 2026-12-31 (owner request). 罐 is the
+  // TW name of two rows, can and jar, so a TW 罐 gets both EN names and the
+  // person picks one. Each EN name proposes 罐.
+  it('proposes both "can" and "jar" for the TW unit 罐, and 罐 for each EN name', () => {
+    // Given one item with the TW unit 罐, one with "jar" and one with "can"
     const rows = catalog({
       items: [
         {
           id: 'a',
           names: { en: 'Jam', tw: '果醬' },
+          packageUnitNames: { tw: '罐' },
+          measurementUnitNames: {},
+        },
+        {
+          id: 'b',
+          names: { en: 'Pesto', tw: '青醬' },
           packageUnitNames: { en: 'jar' },
+          measurementUnitNames: {},
+        },
+        {
+          id: 'c',
+          names: { en: 'Tuna', tw: '鮪魚' },
+          packageUnitNames: { en: 'Can' },
           measurementUnitNames: {},
         },
       ],
@@ -226,9 +242,39 @@ describe('missingNames', () => {
 
     const list = missingNames(rows, template)
 
-    // Then "jar" gets 罐
-    expect(list.map((line) => [line.existing, line.proposal])).toEqual([
-      ['jar', '罐'],
+    // Then 罐 gets "can" and "jar", in table order; "jar" and "can" get 罐
+    expect(
+      list.map((line) => [line.existing, templateProposals(line)]),
+    ).toEqual([
+      ['罐', ['can', 'jar']],
+      ['jar', ['罐']],
+      ['Can', ['罐']],
+    ])
+    expect(list[0]?.source).toBe('template')
+  })
+
+  // 把 is the TW name of two rows too (bunch-ba and piece-ba), so it gets the
+  // same rule as 罐: both EN names. An EN name of many rows ("piece", 20
+  // rows) still proposes no TW name.
+  it('proposes both "bunch" and "piece" for the TW unit 把, and nothing for EN "piece"', () => {
+    const rows = catalog({
+      items: [
+        {
+          id: 'a',
+          names: { en: 'Spinach', tw: '菠菜' },
+          packageUnitNames: { tw: '把' },
+          measurementUnitNames: { en: 'piece' },
+        },
+      ],
+    })
+
+    const list = missingNames(rows, template)
+
+    expect(
+      list.map((line) => [line.existing, templateProposals(line)]),
+    ).toEqual([
+      ['把', ['bunch', 'piece']],
+      ['piece', []],
     ])
   })
 
@@ -427,6 +473,43 @@ describe('withoutRejectedProposals (plan PR M2b)', () => {
       rejection({ kind: 'tag' }),
     ])
     expect(after.map((line) => line.proposal)).toEqual(['牛奶', '雞蛋'])
+  })
+
+  it('hides only the rejected one of two template proposals (罐: can, jar)', () => {
+    // Given an item with the TW unit 罐: proposals "can" and "jar"
+    const before = missingNames(
+      catalog({
+        items: [
+          {
+            id: 'jam',
+            names: { en: 'Jam', tw: '果醬' },
+            packageUnitNames: { tw: '罐' },
+          },
+        ],
+      }),
+      templateRows,
+    )
+    expect(before.map(templateProposals)).toEqual([['can', 'jar']])
+    const unit = {
+      targetId: 'jam',
+      field: 'packageUnitNames' as const,
+      lang: 'en',
+    }
+
+    // When "can" is rejected, "jar" stays
+    const one = withoutRejectedProposals(before, [
+      rejection({ ...unit, text: 'can' }),
+    ])
+    expect(one.map(templateProposals)).toEqual([['jar']])
+    expect(one[0]?.source).toBe('template')
+
+    // When both are rejected, the line has no proposal and no source
+    const both = withoutRejectedProposals(before, [
+      rejection({ ...unit, text: 'can' }),
+      rejection({ ...unit, text: 'jar' }),
+    ])
+    expect(both.map(templateProposals)).toEqual([[]])
+    expect(both[0]?.source).toBeUndefined()
   })
 
   it('keeps the AI suggestion of a line whose template proposal is rejected', () => {

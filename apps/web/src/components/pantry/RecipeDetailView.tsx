@@ -355,24 +355,27 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
   // the same note as the No vendor cart's.
   const narrowTarget = noteTargetOfGroup('recipe', recipeId)
   const locationPlace = useLocationNotesPlace()
-  const notes = useNotesPanel([
-    locationPlace,
-    {
-      target: narrowTarget,
-      heading: (
-        <NoteHeading
-          target={narrowTarget}
-          name={
-            recipe
-              ? displayName(recipe)
-              : t('pantry.detail.fallbackTitle.recipe')
-          }
-        />
-      ),
-      // None for "Not added to recipe" (P4)
-      about: recipe ? aboutOf(recipe, displayName(recipe)) : undefined,
-    },
-  ])
+  const notes = useNotesPanel(
+    [
+      locationPlace,
+      {
+        target: narrowTarget,
+        heading: (
+          <NoteHeading
+            target={narrowTarget}
+            name={
+              recipe
+                ? displayName(recipe)
+                : t('pantry.detail.fallbackTitle.recipe')
+            }
+          />
+        ),
+        // None for "Not added to recipe" (P4)
+        about: recipe ? aboutOf(recipe, displayName(recipe)) : undefined,
+      },
+    ],
+    { warnings: true },
+  )
 
   if (isLoading) {
     return <LoadingSpinner />
@@ -497,6 +500,8 @@ export function RecipeDetailView({ recipeId }: RecipeDetailViewProps) {
               count={bulk.pickedIds.length}
               onCancel={bulk.cancel}
               onEdit={bulk.openDialog}
+              onMarkChecked={bulk.markChecked}
+              isMarkingChecked={bulk.isMarkingChecked}
             />
           ) : undefined
         }

@@ -1,13 +1,19 @@
-import { ArrowLeft, Check, Filter, Search, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowLeft, Filter, Search, X } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ItemFilters } from '@/components/item/ItemFilters'
+import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
+import {
+  CheckedOnlyEmpty,
+  CheckedOnlyToggle,
+} from '@/components/shared/CheckedOnlyToggle'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { SubrowLine } from '@/components/shared/SubrowLine'
 import { Toolbar } from '@/components/shared/Toolbar'
 import { Button } from '@/components/ui/button'
 import { templateTags, templateTagTypes } from '@/data/template/tags'
 import type { TemplateItem, TemplateTag } from '@/data/template/types'
+import { useCheckedOnlyView } from '@/hooks/useCheckedOnlyView'
 import { convertDetectedLanguage } from '@/lib/language'
 import { buildDepthFirstTagList } from '@/lib/tagUtils'
 import { useTemplate } from '@/lib/templateLoader'
@@ -152,10 +158,17 @@ export function TemplateItemsBrowser({
     [templateItems],
   )
 
+  // "Checked only" (design guide *Patterns › List Toolbars*, *Checked only*).
+  // A pick has no saved state here, so a tick never moves a row.
+  const checkedOnly = useCheckedOnlyView(
+    useMemo(() => [...selectedKeys], [selectedKeys]),
+    useCallback((key: string) => selectedKeys.has(key), [selectedKeys]),
+  )
+
   // ---------------------------------------------------------------------------
   // Filtering
   // ---------------------------------------------------------------------------
-  const visibleItems = useMemo(() => {
+  const matchedItems = useMemo(() => {
     const q = search.trim()
 
     return templateItems.filter((item) => {
@@ -183,14 +196,29 @@ export function TemplateItemsBrowser({
       return true
     })
   }, [templateItems, search, filterState])
+  const visibleItems = matchedItems.filter((item) =>
+    checkedOnly.shows(item.key),
+  )
 
   // ---------------------------------------------------------------------------
   // Selection handlers
   // ---------------------------------------------------------------------------
-  const handleSelectAllVisible = () => {
+  // The rows "Select all shown" changes: the shown rows that can be picked
+  const shownKeys = visibleItems
+    .filter((item) => !addedKeys.has(item.key))
+    .map((item) => item.key)
+  const pickedShown = shownKeys.filter((key) => selectedKeys.has(key)).length
+  const selectAllChecked: boolean | 'indeterminate' =
+    shownKeys.length > 0 && pickedShown === shownKeys.length
+      ? true
+      : pickedShown > 0
+        ? 'indeterminate'
+        : false
+  const setShown = (on: boolean) => {
     const next = new Set(selectedKeys)
-    for (const item of visibleItems) {
-      if (!addedKeys.has(item.key)) next.add(item.key)
+    for (const key of shownKeys) {
+      if (on) next.add(key)
+      else next.delete(key)
     }
     onSelectionChange(next)
   }
@@ -199,13 +227,21 @@ export function TemplateItemsBrowser({
     onSelectionChange(new Set())
   }
 
+  // "Clear filter" clears every filter, "Checked only" included
   const handleClearFilters = () => {
     setFilterState({})
     setSearch('')
+    checkedOnly.off()
   }
 
+  // "Checked only" hides rows, so it is a filter: it counts here, in the
+  // "Showing" row and for "Select all shown" (design guide *Patterns › List
+  // Toolbars*, *Checked only* and *The select-all checkbox*)
   const isFiltered =
-    Object.values(filterState).some((ids) => ids.length > 0) || !!search.trim()
+    Object.values(filterState).some((ids) => ids.length > 0) ||
+    !!search.trim() ||
+    checkedOnly.on
+  const showSelectAll = isFiltered
 
   // ---------------------------------------------------------------------------
   // Render
@@ -256,8 +292,8 @@ export function TemplateItemsBrowser({
       </Toolbar>
 
       {/* Row 2 in groups (design guide *Patterns › List Toolbars*, *The groups
-          of row 2*): the filter group (Filters, then Search last), then the
-          action Select All, aligned right */}
+          of row 2*): the filter group: Filters, Checked only, then Search
+          last */}
       <Toolbar className="bg-transparent border-none">
         <Button
           size="icon"
@@ -270,6 +306,11 @@ export function TemplateItemsBrowser({
           <Filter />
           <span className="hidden lg:inline">{t('common.filters')}</span>
         </Button>
+
+        <CheckedOnlyToggle
+          pressed={checkedOnly.on}
+          onToggle={checkedOnly.toggle}
+        />
 
         <Button
           size="icon"
@@ -287,15 +328,6 @@ export function TemplateItemsBrowser({
         </Button>
 
         <span className="flex-1" />
-
-        <Button
-          type="button"
-          variant="neutral-outline"
-          onClick={handleSelectAllVisible}
-        >
-          <Check />
-          {t('onboarding.itemsBrowser.selectAll')}
-        </Button>
       </Toolbar>
 
       {/* Subrows under row 2, in the same order and with the same lines as
@@ -359,6 +391,21 @@ export function TemplateItemsBrowser({
         </>
       )}
 
+      {/* The shared "Select all shown" row, as on every list with ticks
+          (design guide *Patterns › List Toolbars*, *The select-all
+          checkbox*): a subrow with one line above it */}
+      {showSelectAll && (
+        <>
+          <SubrowLine />
+          <SelectAllCheckbox
+            checked={selectAllChecked}
+            disabled={shownKeys.length === 0}
+            onSelectShown={() => setShown(true)}
+            onDeselectShown={() => setShown(false)}
+          />
+        </>
+      )}
+
       <div className="h-px bg-accessory-default" />
 
       {/* Item list */}
@@ -391,6 +438,11 @@ export function TemplateItemsBrowser({
             />
           )
         })}
+        {checkedOnly.on && visibleItems.length === 0 && (
+          <CheckedOnlyEmpty
+            text={t('onboarding.itemsBrowser.checkedOnlyEmpty')}
+          />
+        )}
       </div>
     </div>
   )

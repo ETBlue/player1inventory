@@ -1,6 +1,8 @@
 import { expect, type Page, test } from '@playwright/test'
 import { readRows, seedRows } from '../helpers/locationSeed'
 import { expectSaveDone } from '../helpers/saveDone'
+import { NotesPanel } from '../pages/NotesPanel'
+import { PantryPage } from '../pages/PantryPage'
 import { LocationsPage } from '../pages/settings/LocationsPage'
 
 // ── WHAT THIS FILE COVERS (sub-locations plan PR W1a) ────────────────────────
@@ -20,6 +22,7 @@ import { LocationsPage } from '../pages/settings/LocationsPage'
 // | 9 | the Pantry total view (PR W2) | House shows the total of House and Go bag, never Car; "House only" shows House's own; quick edit writes the picked place only |
 // | 10 | Shopping on the total view (PR W2b) | House's cart lists a Go bag item; the checkout puts Water in House, never in Go bag |
 // | 11 | Cooking on the total view (PR W2b) | the person leaves House out, so the cook takes from Go bag; never Car |
+// | 12 | warnings (PR W3) | "Not checked" on Go bag gives Go bag's page a warning button whose panel lists Water; House gets the warning icon with its name (the bag's count, default choice), its notes button and compact switcher get the warning dot, and its notes panel lists Water "in Go bag"; Mark as checked on House's total view clears it and stores the check |
 //
 // ── THE FIXTURE ──────────────────────────────────────────────────────────────
 //
@@ -585,4 +588,143 @@ test('user can cook on the total view and leave the location itself out', async 
   const rows = await readRows(page, 'itemStocks')
   expect(rows.find((r) => r.id === 'water@house')?.packedQuantity).toBe(1)
   expect(rows.find((r) => r.id === 'water@car')?.packedQuantity).toBe(5)
+})
+
+test('user can turn on a warning for a sub-location, see the ! on its parent, and mark the items as checked', async ({
+  page,
+}) => {
+  // Given Water in Go bag only (never checked), Flour in Car only, and House
+  // as the active location
+  await seedTree(page)
+  const item = (id: string, name: string) => ({
+    id,
+    name,
+    tagIds: [],
+    vendorIds: [],
+    targetUnit: 'package',
+    packageUnit: 'bottle',
+    consumeAmount: 1,
+    createdAt: new Date(now),
+    updatedAt: new Date(now),
+  })
+  const stock = (itemId: string, locationId: string) => ({
+    id: `${itemId}@${locationId}`,
+    itemId,
+    locationId,
+    isActive: true,
+    packedQuantity: 3,
+    unpackedQuantity: 0,
+    targetQuantity: 2,
+    refillThreshold: 1,
+    createdAt: new Date(now),
+    updatedAt: new Date(now),
+  })
+  await seedRows(page, 'items', [
+    item('water', 'Water'),
+    item('flour', 'Flour'),
+  ])
+  await seedRows(page, 'itemStocks', [
+    stock('water', 'bag'),
+    stock('flour', 'car'),
+  ])
+  await page.evaluate(() => {
+    localStorage.setItem('active-location-id:local', 'house')
+    localStorage.setItem('pantryViewPreference', 'list')
+  })
+  const locations = new LocationsPage(page)
+
+  // When the user turns on "Not checked for a while" on Go bag's page and
+  // presses Save
+  await openLocationPage(page, 'bag')
+  await locations.warningSwitch('Not checked for a while').click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expectSaveDone(page)
+
+  // Then the top bar has the warning button, named with the count (owner
+  // review of #763), and it opens the warning panel with Water as a link
+  await locations.warningButton('Needs attention: 1 not checked').click()
+  const warningPanel = page.getByRole('region', {
+    name: 'Warnings for Go bag',
+  })
+  await expect(
+    warningPanel.getByRole('link', { name: 'Water', exact: true }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(warningPanel).toHaveCount(0)
+
+  // And in the Pantry the switcher shows the mark on House (it includes
+  // its sub-locations by default), on the trigger and on House's row;
+  // Car, with Flour never checked but no switch, has none
+  await page.goto('/')
+  const pantry = new PantryPage(page)
+  await expect(page.getByRole('main').getByText('Water')).toBeVisible()
+  // The notes button and the compact switcher show the warning dot and say
+  // "needs attention" in their names (owner review of #763 round 3)
+  const notesButton = new NotesPanel(page).button()
+  await expect(notesButton).toHaveAccessibleName(/, needs attention$/)
+  await expect(notesButton.getByTestId('warning-dot')).toBeVisible()
+  await expect(locations.switcher()).toHaveAccessibleName(
+    'Switch location (current: House), needs attention',
+  )
+  // The compact switcher shows only below the lg width, as on a phone
+  const desktopSize = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const compactSwitcher = page
+    .getByRole('main')
+    .getByRole('button', { name: /^Switch location/ })
+  await expect(compactSwitcher).toHaveAccessibleName(
+    'Switch location (current: House), needs attention',
+  )
+  await expect(compactSwitcher.getByTestId('warning-dot')).toBeVisible()
+  if (desktopSize) await page.setViewportSize(desktopSize)
+  // The notes panel lists Water under House's warnings, naming the bag
+  const notes = await new NotesPanel(page).open()
+  const warnings = notes.getByRole('region', {
+    name: 'Needs attention at House',
+  })
+  await expect(
+    warnings.getByRole('listitem').filter({ hasText: 'Water' }),
+  ).toHaveText('Water in Go bag')
+  await page.keyboard.press('Escape')
+  await expect(notes).toHaveCount(0)
+  await expect(
+    locations.warningMark(
+      locations.switcher(),
+      'Needs attention: 1 not checked',
+    ),
+  ).toBeVisible()
+  await locations.switcher().click()
+  const menu = page.getByRole('menu')
+  await expect(
+    locations.warningMark(
+      menu.getByRole('menuitem', { name: /^House/ }),
+      'Needs attention: 1 not checked',
+    ),
+  ).toBeVisible()
+  await expect(
+    locations.warningMark(menu.getByRole('menuitem', { name: /^Car/ })),
+  ).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // When the user picks every item in Select mode and presses Mark as checked
+  await pantry.getSelectButton().click()
+  await pantry.selectAllShown()
+  await pantry.getMarkCheckedButton().click()
+
+  // Then the toast names House, the mark goes, and Go bag's row stores the
+  // check (Car's row is not touched)
+  await expect(
+    page.getByText('Marked 1 item as checked at House.'),
+  ).toBeVisible()
+  await expect(locations.warningMark(locations.switcher())).toHaveCount(0)
+  await expect(locations.switcher()).toHaveAccessibleName(
+    'Switch location (current: House)',
+  )
+  await expect(notesButton).toBeVisible()
+  await expect(notesButton.getByTestId('warning-dot')).toHaveCount(0)
+  const rows = await readRows(page, 'itemStocks')
+  expect(rows.find((r) => r.id === 'water@bag')?.lastCheckedAt).toBeInstanceOf(
+    Date,
+  )
+  expect(rows.find((r) => r.id === 'flour@car')?.lastCheckedAt).toBeUndefined()
 })

@@ -23,7 +23,7 @@ interface NotesDeletedTooProps {
 export function NotesDeletedToo({ target }: NotesDeletedTooProps) {
   const { t } = useTranslation()
   const deletedToo = useNotesDeletedWith(target)
-  // A space joins two English sentences; Chinese sentences take none (the
+  // A space joins two English sentences; TW Mandarin sentences take none (the
   // TW confirm showed "關聯。 它的便條…" before)
   const gap = useAppLanguage() === 'tw' ? '' : ' '
   return (

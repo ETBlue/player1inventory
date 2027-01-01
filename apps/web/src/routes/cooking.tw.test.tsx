@@ -26,7 +26,7 @@ describe('cooking page in a TW app', () => {
     await i18n.changeLanguage('en')
   })
 
-  it('user sees the toolbar search controls in Chinese', async () => {
+  it('user sees the toolbar search controls in TW Mandarin', async () => {
     const flour = await createItem({
       name: 'Flour',
       targetUnit: 'package',
@@ -64,7 +64,7 @@ describe('cooking page in a TW app', () => {
     ).toBeInTheDocument()
   })
 
-  it('user sees the recipe expand button named in Chinese', async () => {
+  it('user sees the recipe expand button named in TW Mandarin', async () => {
     const flour = await createItem({
       name: 'Flour',
       targetUnit: 'package',

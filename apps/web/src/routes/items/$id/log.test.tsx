@@ -98,15 +98,15 @@ describe('Item Log tab', () => {
     ).toBeInTheDocument()
   })
 
-  it('user reading in Traditional Chinese sees the labels and the date in Chinese', async () => {
-    // Given the app language is Traditional Chinese
+  it('user reading in Taiwanese Mandarin sees the labels and the date in TW Mandarin', async () => {
+    // Given the app language is Taiwanese Mandarin
     await i18n.changeLanguage('tw')
     const item = await flourWithLogs()
 
     // When the user opens the Log tab
     renderLog(item.id)
 
-    // Then the labels and the date are in Chinese
+    // Then the labels and the date are in TW Mandarin
     expect(await screen.findByText('盤點')).toBeInTheDocument()
     expect(screen.getByText('在 Costco 購買')).toBeInTheDocument()
     expect(screen.getByText('2026/11/24（週二）09:05')).toBeInTheDocument()
@@ -114,8 +114,8 @@ describe('Item Log tab', () => {
 
   // Catalog names (plan task W.6): the page passes the APP language to the
   // label, so a deleted vendor shows its name in that language.
-  it('user reading in Traditional Chinese sees a deleted vendor by its Chinese name', async () => {
-    // Given the app language is Traditional Chinese, and a purchase at a
+  it('user reading in Taiwanese Mandarin sees a deleted vendor by its TW Mandarin name', async () => {
+    // Given the app language is Taiwanese Mandarin, and a purchase at a
     // vendor that no longer exists, stored with both names
     await i18n.changeLanguage('tw')
     const item = await createItem({
@@ -143,7 +143,7 @@ describe('Item Log tab', () => {
     // When the user opens the Log tab
     renderLog(item.id)
 
-    // Then the row names the vendor in Chinese
+    // Then the row names the vendor in TW Mandarin
     expect(await screen.findByText('在 老市場 購買')).toBeInTheDocument()
   })
 })

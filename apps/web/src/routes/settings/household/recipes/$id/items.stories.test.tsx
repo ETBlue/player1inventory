@@ -27,7 +27,7 @@ describe('Settings recipe detail items tab stories smoke tests', () => {
     )
   })
 
-  it('NonConsumableItems marks the linked and the blocked non-consumable items', async () => {
+  it('NonConsumableItems marks the linked item and leaves out the other non-consumable item', async () => {
     render(<NonConsumableItems />)
     expect(
       await screen.findByText(
@@ -36,12 +36,18 @@ describe('Settings recipe detail items tab stories smoke tests', () => {
         { timeout: 3000 },
       ),
     ).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Add Plate' })).toBeDisabled()
+    expect(screen.queryByText('Plate')).not.toBeInTheDocument()
   })
 
-  it('WithItems shows Select all and a top bar Save that is off until a change', async () => {
+  it('WithItems shows the unit of each item in its card, no Select all, and a top bar Save that is off until a change', async () => {
     render(<WithItems />)
-    expect(await screen.findByLabelText('Select all shown')).toBeInTheDocument()
+    expect(
+      within(await screen.findByRole('link', { name: /broccoli/i })).getByText(
+        'g',
+      ),
+    ).toBeInTheDocument()
+    // The list is not filtered, so there is no Select all
+    expect(screen.queryByLabelText('Select all shown')).not.toBeInTheDocument()
     const save = await within(await screen.findByRole('main')).findByRole(
       'button',
       { name: 'Save' },

@@ -13,7 +13,7 @@ import {
   STOCK_COUNT_LOG_KEY,
   TagColor,
 } from '../types'
-import { db } from './index'
+import { db, ensureDefaultLocationRow } from './index'
 
 // `noUncheckedIndexedAccess` is on, so a `.get()` result and an array index are
 // both `T | undefined`. `defined` narrows AND fails the test with a readable
@@ -67,6 +67,8 @@ import {
   getItemStocks,
   getLastPurchaseDate,
   getLastPurchasedByVendor,
+  getLocalLocationWarnings,
+  getLocalStockWarningRows,
   getLocations,
   getRecipe,
   getRecipes,
@@ -76,6 +78,7 @@ import {
   getTagsByType,
   getVendors,
   listShelves,
+  markStockCheckedLocal,
   migrateTagColorTints,
   removeItemFromLocation,
   reorderLocations,
@@ -2269,7 +2272,7 @@ describe('seedDefaultData', () => {
   it('user can see TW default tag types seeded on first launch', async () => {
     // Given an empty database
 
-    // When seeding with Traditional Chinese
+    // When seeding with Taiwanese Mandarin
     await seedDefaultData('tw')
 
     // Then TW tag types exist
@@ -3661,7 +3664,7 @@ describe('setItemRecipesBatch', () => {
 // Catalog names plan task W.1: the read boundary. A row with no `names` map
 // (written before Dexie v23, or by an E2E seed) is read with a map built from
 // its old `name`. Each row here is written straight to Dexie, with no map, and
-// each name is Chinese, so a map built the wrong way (or not at all) fails.
+// each name is TW Mandarin, so a map built the wrong way (or not at all) fails.
 describe('local reads fill the names map of a row that has none', () => {
   const now = new Date(0)
 
@@ -3763,7 +3766,7 @@ describe('local reads fill the names map of a row that has none', () => {
 
   it('a stored map is read as it is, not rebuilt from the old name', async () => {
     // Given a tag whose map and mirror disagree (the map always wins)
-    // The old name is Chinese and the map has only `en`, so a merge of the
+    // The old name is TW Mandarin and the map has only `en`, so a merge of the
     // two would add a `tw` key and fail here.
     await db.tags.put({
       id: 'tag-1',
@@ -5394,5 +5397,287 @@ describe('setTagItems and setVendorItems (location items tab, task W3.1)', () =>
       setVendorItems('vendor-costco', [milk.id], [milk.id]),
     ).rejects.toThrow('DUPLICATE_ID')
     expect((await db.items.get(milk.id))?.vendorIds).toContain('vendor-costco')
+  })
+})
+
+// ── lastCheckedAt, local (sub-locations plan PR W3, task W3.1) ──
+//
+// The cloud rule M1: a count sets `lastCheckedAt`, a conversion, a target or a
+// copy-on-add does not. Every writer is listed in
+// `lastCheckedWriters.guard.test.ts`; these tests check the rule one writer
+// at a time.
+describe('lastCheckedAt, local', () => {
+  const flourItem = (packed = 2) =>
+    createItem({
+      name: 'Flour',
+      tagIds: [],
+      targetUnit: 'measurement',
+      measurementUnit: 'g',
+      amountPerPackage: 500,
+      packedQuantity: packed,
+      unpackedQuantity: 0,
+      targetQuantity: 4,
+      refillThreshold: 1,
+    })
+  const checkedAt = async (itemId: string, locationId = DEFAULT_LOCATION_ID) =>
+    (await getItemStock(itemId, locationId))?.lastCheckedAt
+
+  it('user sees a stock save with an amount count as checked', async () => {
+    // Given a row nobody checked
+    const item = await flourItem()
+    await db.itemStocks
+      .where('itemId')
+      .equals(item.id)
+      .modify((row) => {
+        delete row.lastCheckedAt
+      })
+
+    // When the Stock tab saves an amount
+    await updateItem(item.id, { packedQuantity: 3 })
+
+    // Then the row is checked
+    expect(await checkedAt(item.id)).toBeInstanceOf(Date)
+  })
+
+  it('user sees a target-only save leave the check time alone', async () => {
+    // Given a row nobody checked
+    const item = await flourItem()
+    await db.itemStocks
+      .where('itemId')
+      .equals(item.id)
+      .modify((row) => {
+        delete row.lastCheckedAt
+      })
+
+    // When only the target changes
+    await updateItem(item.id, { targetQuantity: 6 })
+
+    // Then the row is still not checked
+    expect(await checkedAt(item.id)).toBeUndefined()
+  })
+
+  it('user sees a unit switch conversion leave the check time alone', async () => {
+    // Given a row checked long ago
+    const item = await flourItem()
+    const old = new Date('2026-01-01T00:00:00Z')
+    await db.itemStocks
+      .where('itemId')
+      .equals(item.id)
+      .modify((row) => {
+        row.lastCheckedAt = old
+      })
+
+    // When the unit switch converts the numbers
+    await applyUnitSwitchBatch({
+      itemId: item.id,
+      updates: { targetUnit: 'package' },
+      stockConversions: [
+        {
+          locationId: DEFAULT_LOCATION_ID,
+          quantities: { unpackedQuantity: 0.6 },
+        },
+      ],
+      recipeUpdates: [],
+    })
+
+    // Then the old check time stays: a conversion is not a count
+    expect(await checkedAt(item.id)).toEqual(old)
+  })
+
+  it('user sees copy-on-add open a row that is not checked', async () => {
+    // Given Flour checked at My Home
+    const item = await flourItem()
+    const cabin = await createLocation('Cabin')
+
+    // When it is stocked at Cabin
+    await addItemToLocation(item.id, cabin.id)
+
+    // Then the Cabin row has no check time (nobody counted it)
+    expect(await checkedAt(item.id)).toBeInstanceOf(Date)
+    expect(await checkedAt(item.id, cabin.id)).toBeUndefined()
+  })
+
+  it('user sees a checkout count as checked', async () => {
+    // Given Milk in a cart, not checked
+    const vendor = await createVendor('Test Vendor')
+    const item = await flourItem(0)
+    await db.itemStocks
+      .where('itemId')
+      .equals(item.id)
+      .modify((row) => {
+        delete row.lastCheckedAt
+      })
+    await addToCart(localCartId(vendor.id), item.id, 1)
+
+    // When the cart is checked out
+    await checkout(localCartId(vendor.id))
+
+    // Then the row is checked
+    expect(await checkedAt(item.id)).toBeInstanceOf(Date)
+  })
+
+  it('user sees a cook count as checked', async () => {
+    // Given Flour not checked
+    const item = await flourItem()
+    await db.itemStocks
+      .where('itemId')
+      .equals(item.id)
+      .modify((row) => {
+        delete row.lastCheckedAt
+      })
+
+    // When a recipe uses some
+    await consumeRecipesBatch({
+      occurredAt: new Date(),
+      recipeIds: [],
+      items: [
+        {
+          itemId: item.id,
+          packedQuantity: 1,
+          unpackedQuantity: 0,
+          delta: -1,
+          quantity: 1,
+        },
+      ],
+    })
+
+    // Then the row is checked
+    expect(await checkedAt(item.id)).toBeInstanceOf(Date)
+  })
+
+  it('user can mark items as checked without changing a number', async () => {
+    // Given Flour at My Home and Cabin, and Salt only at Cabin, none checked
+    const flour = await flourItem()
+    const salt = await createItem({ name: 'Salt', tagIds: [] }, 'x', {
+      catalogOnly: true,
+    })
+    const cabin = await createLocation('Cabin')
+    await addItemToLocation(flour.id, cabin.id)
+    await db.itemStocks.toCollection().modify((row) => {
+      delete row.lastCheckedAt
+    })
+    const before = defined(await getItemStock(flour.id), 'My Home row')
+
+    // When Flour and Salt are marked as checked at My Home
+    const marked = await markStockCheckedLocal(DEFAULT_LOCATION_ID, [
+      flour.id,
+      salt.id,
+    ])
+
+    // Then only Flour's My Home row is marked; Salt gets no new row
+    expect(marked.map((row) => row.itemId)).toEqual([flour.id])
+    const after = defined(await getItemStock(flour.id), 'My Home row')
+    expect(after.lastCheckedAt).toBeInstanceOf(Date)
+    expect(after.packedQuantity).toBe(before.packedQuantity)
+    expect(after.updatedAt).toEqual(before.updatedAt)
+    expect(await getItemStock(salt.id)).toBeUndefined()
+    // And Cabin's row is not marked
+    expect(await checkedAt(flour.id, cabin.id)).toBeUndefined()
+  })
+})
+
+describe('getLocalLocationWarnings (sub-locations plan PR W3)', () => {
+  // An earlier test in this file may delete "My Home": start from it alone.
+  beforeEach(async () => {
+    await db.items.clear()
+    await db.itemStocks.clear()
+    await db.inventoryLogs.clear()
+    await db.locations.clear()
+    await ensureDefaultLocationRow()
+  })
+
+  it('user sees each location count only its own rows, for the switches that are on', async () => {
+    // Given My Home with "Not checked" and "Low stock" on, Cabin with every
+    // switch off, and Flour low and never checked at both
+    const cabin = await createLocation('Cabin')
+    await updateLocation(DEFAULT_LOCATION_ID, {
+      warnNotChecked: true,
+      warnLowStock: true,
+    })
+    const flour = await createItem({
+      name: 'Flour',
+      tagIds: [],
+      targetUnit: 'package',
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      targetQuantity: 4,
+      refillThreshold: 1,
+    })
+    // And Salt checked now and above its refill level
+    await createItem({
+      name: 'Salt',
+      tagIds: [],
+      targetUnit: 'package',
+      packedQuantity: 3,
+      unpackedQuantity: 0,
+      targetQuantity: 4,
+      refillThreshold: 1,
+    })
+    await addItemToLocation(flour.id, cabin.id)
+    await db.itemStocks
+      .where('itemId')
+      .equals(flour.id)
+      .modify((row) => {
+        delete row.lastCheckedAt
+      })
+
+    // When the counts are read
+    const counts = await getLocalLocationWarnings()
+
+    // Then My Home counts Flour once for each switch that is on
+    expect(counts.get(DEFAULT_LOCATION_ID)).toEqual({
+      expiring: 0,
+      notChecked: 1,
+      low: 1,
+    })
+    // And Cabin, with every switch off, is not read at all
+    expect(counts.has(cabin.id)).toBe(false)
+  })
+
+  it('user sees the warning rows of each place judged by its own switches', async () => {
+    // Given My Home with "Low stock" on and Cabin with "Not checked" on;
+    // Flour is low and never checked at both
+    const cabin = await createLocation('Cabin')
+    await updateLocation(DEFAULT_LOCATION_ID, { warnLowStock: true })
+    await updateLocation(cabin.id, { warnNotChecked: true })
+    const flour = await createItem({
+      name: 'Flour',
+      tagIds: [],
+      targetUnit: 'package',
+      packedQuantity: 0,
+      unpackedQuantity: 0,
+      targetQuantity: 4,
+      refillThreshold: 1,
+    })
+    await addItemToLocation(flour.id, cabin.id)
+    await db.itemStocks
+      .where('itemId')
+      .equals(flour.id)
+      .modify((row) => {
+        delete row.lastCheckedAt
+      })
+
+    // When the rows of both places are read
+    const rows = await getLocalStockWarningRows([DEFAULT_LOCATION_ID, cabin.id])
+
+    // Then My Home's row is low only, and Cabin's is not checked only
+    expect(
+      rows.map((row) => [row.locationId, row.item.name, row.flags]),
+    ).toEqual([
+      [
+        DEFAULT_LOCATION_ID,
+        'Flour',
+        { expiring: false, notChecked: false, low: true },
+      ],
+      [cabin.id, 'Flour', { expiring: false, notChecked: true, low: false }],
+    ])
+    // And a place not asked for gives nothing
+    expect(await getLocalStockWarningRows([cabin.id])).toHaveLength(1)
+  })
+
+  it('refuses "Not checked" days out of range, as the server does', async () => {
+    await expect(
+      updateLocation(DEFAULT_LOCATION_ID, { notCheckedDays: 0 }),
+    ).rejects.toThrow('NOT_CHECKED_DAYS_RANGE')
   })
 })

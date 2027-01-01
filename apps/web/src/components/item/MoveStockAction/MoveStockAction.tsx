@@ -102,22 +102,37 @@ export function MoveStockAction({
     open && daysMode,
   )
 
+  // Until the rows at every location are read, the item's own row tells
+  // whether the source holds stock, when it is the source's row (the quick
+  // edit passes that row). So the button shows in the first frame and the
+  // dialog around it does not grow a moment later (bug 2026-12-31,
+  // `docs/features/locations/2026-12-31-bug-quick-edit-move-height-jump.md`).
+  // The button stays off until the rows are read: the move needs their
+  // `updatedAt`.
+  const stocksLoading = stocks === undefined
+  const sourceHolds = stocksLoading
+    ? item.locationId === sourceLocationId &&
+      (item.packedQuantity > 0 || item.unpackedQuantity > 0)
+    : holds(sourceStock)
+
   if (
     !sourceLocation ||
-    !holds(sourceStock) ||
+    !sourceHolds ||
     !canEditLocation(sourceLocationId) ||
     targets.length === 0
   ) {
     return null
   }
 
-  const source = {
-    locationId: sourceLocationId,
-    label: pathOf(sourceLocationId) || sourceLocation.name,
-    name: sourceLocation.name,
-    stock: sourceStock,
-    purchaseDate: purchaseDates.get(sourceLocationId),
-  }
+  const source = sourceStock
+    ? {
+        locationId: sourceLocationId,
+        label: pathOf(sourceLocationId) || sourceLocation.name,
+        name: sourceLocation.name,
+        stock: sourceStock,
+        purchaseDate: purchaseDates.get(sourceLocationId),
+      }
+    : null
   const shownTargets = targets.map((place) =>
     place.locationId === targetId
       ? { ...place, purchaseDate: purchaseDates.get(place.locationId) }
@@ -125,6 +140,8 @@ export function MoveStockAction({
   )
 
   const handleMove = async (request: MoveStockRequest) => {
+    // The button is off until the rows are read, so this does not happen.
+    if (!sourceStock) return
     const target = targets.find((p) => p.locationId === request.toLocationId)
     await move.mutateAsync({
       itemId: item.id,
@@ -139,30 +156,40 @@ export function MoveStockAction({
 
   return (
     <div className={className}>
-      <Button
-        type="button"
-        variant="neutral-outline"
-        size="sm"
-        icon={<ArrowRightLeft />}
-        disabled={disabled}
-        aria-label={t('items.moveStock.buttonLabel', {
-          item: displayName(item),
-          location: sourceLocation.name,
-        })}
-        {...(disabled && disabledHint ? { 'aria-describedby': hintId } : {})}
-        onClick={() => {
-          setTargetId(null)
-          setOpen(true)
-        }}
-      >
-        {t('items.moveStock.button')}
-      </Button>
-      {disabled && disabledHint && (
-        <p id={hintId} className="mt-1 text-xs text-foreground-muted">
-          {disabledHint}
-        </p>
-      )}
-      {open && (
+      {/* The button and the "why it is off" line share one row, the line to
+        the right, on one line (owner review of #768). The line (16 px) is
+        shorter than the button (28 px), so the row keeps the button's
+        height and the dialog does not grow when the line comes and goes. */}
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="neutral-outline"
+          size="sm"
+          className="shrink-0"
+          icon={<ArrowRightLeft />}
+          disabled={disabled || stocksLoading}
+          aria-label={t('items.moveStock.buttonLabel', {
+            item: displayName(item),
+            location: sourceLocation.name,
+          })}
+          {...(disabled && disabledHint ? { 'aria-describedby': hintId } : {})}
+          onClick={() => {
+            setTargetId(null)
+            setOpen(true)
+          }}
+        >
+          {t('items.moveStock.button')}
+        </Button>
+        {disabled && disabledHint && (
+          <p
+            id={hintId}
+            className="min-w-0 text-xs leading-4 text-foreground-muted"
+          >
+            {disabledHint}
+          </p>
+        )}
+      </div>
+      {open && source && (
         <MoveStockDialog
           item={item}
           source={source}

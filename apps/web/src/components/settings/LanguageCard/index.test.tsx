@@ -69,13 +69,13 @@ describe('LanguageCard', () => {
     // When the card is rendered
     render(<LanguageCard />)
 
-    // Then one group named Language holds Auto, English and 正體中文
+    // Then one group named Language holds Auto, English and 台灣華語
     const group = screen.getByRole('group', { name: 'Language' })
     expect(
       within(group)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Auto', 'English', '正體中文'])
+    ).toEqual(['Auto', 'English', '台灣華語'])
     // And there is no select any more
     expect(screen.queryByRole('combobox')).toBeNull()
   })
@@ -83,7 +83,7 @@ describe('LanguageCard', () => {
   it.each([
     ['auto', 'Auto'],
     ['en', 'English'],
-    ['tw', '正體中文'],
+    ['tw', '台灣華語'],
   ] as const)('user sees the %s preference marked as selected', (preference, label) => {
     // Given the stored preference
     vi.mocked(useLanguage).mockReturnValue({
@@ -114,10 +114,10 @@ describe('LanguageCard', () => {
     })
     render(<LanguageCard />)
 
-    // When the user presses 正體中文
+    // When the user presses 台灣華語
     await userEvent
       .setup()
-      .click(screen.getByRole('button', { name: '正體中文' }))
+      .click(screen.getByRole('button', { name: '台灣華語' }))
 
     // Then the preference is set to tw
     expect(setPreference).toHaveBeenCalledTimes(1)

@@ -34,6 +34,7 @@ import { makeGql } from '../utils/cloud'
 // | 1 | a move between trees (the Info form's Parent location and Save) | the confirm opens from Save and lists who loses access; Move moves; the person who lost access gets the live LOCATION event, leaves Go bag and sees one toast; axe scans of the open field and the confirm |
 // | 2 | a bag's People | read only, from the top location, with a link to it; a viewer's Parent location field is off |
 // | 3 | the Pantry total view (PR W2) | House shows the total of House and Go bag; OWNER's "House only" is OWNER's own choice: CLEO still sees the default total |
+// | 4 | the `!` mark, live (PR W3) | OWNER's stock write in Go bag (Low stock on) gives House a `!` in CLEO's open tab, with no reload |
 //
 // ── THE FIXTURE ──────────────────────────────────────────────────────────────
 //
@@ -64,6 +65,10 @@ const CREATE_TAG_TYPE = `mutation ($name: String!, $color: String!) {
 const CREATE_ITEM = `mutation ($input: CreateItemInput!) { createItem(input: $input) { id } }`
 const UPSERT_STOCK = `mutation ($itemId: ID!, $locationId: ID!, $input: ItemStockInput!) {
   upsertItemStock(itemId: $itemId, locationId: $locationId, input: $input) { id }
+}`
+
+const UPDATE_LOCATION = `mutation ($id: ID!, $input: UpdateLocationInput!) {
+  updateLocation(id: $id, input: $input) { id }
 }`
 
 type Seed = { owner: Gql; house: string; car: string; bag: string }
@@ -274,5 +279,64 @@ test('user sees the total of House and Go bag, and "House only" is their own cho
     cleoPage
       .getByRole('main')
       .getByRole('link', { name: /^Water 4 \/ 4 bottle/ }),
+  ).toBeVisible()
+})
+
+test("user sees a parent's ! appear by itself when someone else's stock write in its bag makes an item low", async ({
+  browser,
+  request,
+}) => {
+  test.setTimeout(90_000)
+  // Given Water in Go bag (3 of 2, not low), "Low stock" on for Go bag, and
+  // CLEO looking at House's Pantry with a working socket
+  const seed = await seedHousehold(request)
+  const { createItem } = await seed.owner<{ createItem: Row }>(CREATE_ITEM, {
+    input: { name: 'Water', packageUnit: 'bottle' },
+  })
+  const stockInBag = (packedQuantity: number) =>
+    seed.owner(UPSERT_STOCK, {
+      itemId: createItem.id,
+      locationId: seed.bag,
+      input: { targetQuantity: 2, refillThreshold: 1, packedQuantity },
+    })
+  await stockInBag(3)
+  await seed.owner(UPDATE_LOCATION, {
+    id: seed.bag,
+    input: { warnLowStock: true },
+  })
+  const cleoPage = await openAs(browser, CLEO, [
+    { name: 'active-location-id:cloud', value: seed.house },
+  ])
+  const cleoSocket = await routeLiveSocket(cleoPage)
+  await cleoPage.goto('/')
+  await expect(switcher(cleoPage)).toContainText('House')
+  await expect.poll(() => connects(cleoPage), { timeout: 15_000 }).toBe(1)
+  await warmUpLiveSocket(cleoSocket, {
+    key: HOUSEHOLD_EVENT_KEY,
+    change: (attempt) =>
+      seed.owner(CREATE_TAG_TYPE, {
+        name: `Warning Warm-up ${attempt}`,
+        color: 'blue',
+      }),
+  })
+  const locations = new LocationsPage(cleoPage)
+  // Nothing is low yet: no mark
+  await expect(locations.warningMark(switcher(cleoPage))).toHaveCount(0)
+
+  // When OWNER sets Water in Go bag to 0 in another browser (through the
+  // API, so CLEO's tab does not navigate)
+  await stockInBag(0)
+
+  // Then CLEO's switcher shows the mark on House by itself, with its name
+  await expect(
+    locations.warningMark(switcher(cleoPage), 'Needs attention: 1 low'),
+  ).toBeVisible({ timeout: 15_000 })
+  // And House's row in the menu has it too
+  await switcher(cleoPage).click()
+  await expect(
+    locations.warningMark(
+      cleoPage.getByRole('menu').getByRole('menuitem', { name: /^House/ }),
+      'Needs attention: 1 low',
+    ),
   ).toBeVisible()
 })

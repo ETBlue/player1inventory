@@ -176,7 +176,7 @@ HSL lightness doesn't track perceptual luminance, which makes WCAG compliance im
 - Published as a [public design guide](https://design.player1inventory.etblue.tw) (Astro + Starlight) alongside a [live Storybook](https://storybook.player1inventory.etblue.tw)
 
 **Internationalization**
-- react-i18next with English and Traditional Chinese locales
+- react-i18next with English and Taiwanese Mandarin (Traditional characters) locales
 - An automated parity test fails the build if a key exists in one locale but not the other
 
 **Testing**

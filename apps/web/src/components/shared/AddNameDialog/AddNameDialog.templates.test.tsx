@@ -72,7 +72,7 @@ describe('AddNameDialog template fill (F.7)', () => {
     expect(screen.queryByRole('dialog', { name: /use template/i })).toBeNull()
     // The fold is on and open with the TW name
     expect(dialog.querySelector('details')).toHaveAttribute('open')
-    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+    expect(screen.getByLabelText('Name (Taiwanese Mandarin)')).toHaveValue(
       '冷凍',
     )
   })
@@ -94,7 +94,7 @@ describe('AddNameDialog template fill (F.7)', () => {
     await user.clear(box)
     await user.type(box, 'Deep frozen')
 
-    expect(screen.getByLabelText('Name (Traditional Chinese)')).toHaveValue(
+    expect(screen.getByLabelText('Name (Taiwanese Mandarin)')).toHaveValue(
       '冷凍',
     )
     await user.click(screen.getByRole('button', { name: 'Add Tag' }))

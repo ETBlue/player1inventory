@@ -54,7 +54,7 @@ describe('household settings pages in a TW app', () => {
     await i18n.changeLanguage('en')
   })
 
-  it('user sees the vendor page tabs named in Chinese', async () => {
+  it('user sees the vendor page tabs named in TW Mandarin', async () => {
     const vendor = await createVendor('Costco')
     renderAt(`/settings/household/vendors/${vendor.id}`)
     const tabs = within(
@@ -64,7 +64,7 @@ describe('household settings pages in a TW app', () => {
     expect(tabs.getByRole('link', { name: '品項' })).toBeInTheDocument()
   })
 
-  it('user sees the recipe page tabs named in Chinese', async () => {
+  it('user sees the recipe page tabs named in TW Mandarin', async () => {
     const recipe = await createRecipe({ name: 'Pancakes' })
     renderAt(`/settings/household/recipes/${recipe.id}`)
     const tabs = within(
@@ -73,7 +73,7 @@ describe('household settings pages in a TW app', () => {
     expect(tabs.getByRole('link', { name: '基本資訊' })).toBeInTheDocument()
   })
 
-  it('user sees the tag page tabs named in Chinese', async () => {
+  it('user sees the tag page tabs named in TW Mandarin', async () => {
     const tagType = await createTagType({ name: 'Storage' })
     const tag = await createTag({ name: 'Fridge', typeId: tagType.id })
     renderAt(`/settings/household/tags/${tag.id}`)
@@ -83,7 +83,7 @@ describe('household settings pages in a TW app', () => {
     expect(tabs.getByRole('link', { name: '品項' })).toBeInTheDocument()
   })
 
-  it('user hears the tag list drag help and the delete label in Chinese', async () => {
+  it('user hears the tag list drag help and the delete label in TW Mandarin', async () => {
     const tagType = await createTagType({ name: 'Storage' })
     await createTag({ name: 'Fridge', typeId: tagType.id })
     renderAt('/settings/household/tags')
@@ -96,7 +96,7 @@ describe('household settings pages in a TW app', () => {
       ),
     ).toBeInTheDocument()
   })
-  it('user sees the shelf list heading and the empty state in Chinese', async () => {
+  it('user sees the shelf list heading and the empty state in TW Mandarin', async () => {
     // No shelf and no item: the empty state shows
     // (docs/features/shelf/2026-12-03-bug-shelf-list-empty-state.md)
     renderAt('/settings/household/shelves')
@@ -108,7 +108,7 @@ describe('household settings pages in a TW app', () => {
     expect(screen.getByRole('button', { name: '新增貨架' })).toBeInTheDocument()
   })
 
-  it('user sees the unsorted row in Chinese', async () => {
+  it('user sees the unsorted row in TW Mandarin', async () => {
     // One item on no shelf: the Unsorted row shows, not the empty state
     await createItem({
       name: 'Milk',
@@ -130,7 +130,7 @@ describe('household settings pages in a TW app', () => {
     expect(screen.queryByText('尚未建立貨架')).not.toBeInTheDocument()
   })
 
-  it('user sees a filter shelf row in Chinese', async () => {
+  it('user sees a filter shelf row in TW Mandarin', async () => {
     await createShelf({
       name: 'Breakfast',
       type: 'filter',
@@ -144,7 +144,7 @@ describe('household settings pages in a TW app', () => {
     ).toBeInTheDocument()
   })
 
-  it('user sees the shelf page tabs, type and buttons in Chinese', async () => {
+  it('user sees the shelf page tabs, type and buttons in TW Mandarin', async () => {
     const shelf = await createShelf({
       name: 'Breakfast',
       type: 'filter',

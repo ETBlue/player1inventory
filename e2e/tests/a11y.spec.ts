@@ -506,14 +506,14 @@ test('user can view the open preferences sidebar without accessibility violation
 
 /**
  * The Language card's buttons (`LanguageCard.tsx`): Auto, English and
- * 正體中文 in one group, exactly one of them pressed.
+ * 台灣華語 in one group, exactly one of them pressed.
  */
 async function expectLanguageButtons(scope: Locator) {
   const group = scope.getByRole('group', { name: 'Language' })
   await expect(group.getByRole('button')).toHaveText([
     'Auto',
     'English',
-    '正體中文',
+    '台灣華語',
   ])
   await expect(group.locator('button[aria-pressed="true"]')).toHaveCount(1)
 }

@@ -3,6 +3,7 @@ title: Connect an AI agent (MCP)
 description: Let an AI agent read your carts, stock, nutrients and effects in cloud mode, and suggest missing names and store links, with a personal access token.
 ---
 
+
 **An AI agent can read your shopping carts, your stock and the nutrients of your items, and tell you what to buy. It can also suggest names that are missing in English or TW Mandarin, and links to the web pages of your stores. It cannot change anything else, and a suggestion changes nothing until a household owner or manager approves it.**
 
 This page is for people who use the app in **cloud mode**. Local mode has no server, so it has no access tokens.
@@ -32,13 +33,24 @@ A token reads **one household**: the one you choose when you make it. It reads e
 
 1. Open the app and sign in (cloud mode).
 2. Open **Account**: on a computer, the 👤 button at the bottom of the sidebar; on a phone, **Settings**, then the **Account** section.
+
+   <img src="/guides/mcp-p1i-token/01-settings-account.png" alt="Settings on a phone. The household section is closed and the Account section is open. Below Account details is the Access tokens row: Let an AI agent read your carts and stock. The email after Signed in as is masked." width="320" />
+
 3. Open **Access tokens**. The page opens on the **Active** tab. Press **New token**.
+
+   <img src="/guides/mcp-p1i-token/02-settings-account-token.png" alt="The Access tokens page on the Active tab. It lists two tokens, Claude app and Claude Code, each with its last four characters, the household name, Never expires, and when it was last used. The New token button is below the list." width="320" />
+
 4. Give it a name you will recognise later, for example "Claude Code on my laptop".
 5. Choose how long it works: 30 days, 90 days, 1 year or never. Shorter is safer.
 6. Choose the household it reads.
+
+   <img src="/guides/mcp-p1i-token/03-settings-account-token-new.png" alt="The New access token dialog. Name: Claude app plugin. Expires: Never. Household: Demo Household. Below are the Cancel and Create buttons." width="320" />
+
 7. Press **Create**.
 
 The dialog now shows three things:
+
+<img src="/guides/mcp-p1i-token/04-settings-account-token-new-success.png" alt="The dialog after Create. It says: Copy your token now. You will not see it again. Below are the fields Your token (hidden as dots), Server URL (masked in this picture) and Claude Code command, each with a copy button, and the Done button." width="320" />
 
 | Field | What it is |
 |---|---|
@@ -84,23 +96,57 @@ In the Claude app the server is a **custom connector**. Add it once on claude.ai
 Claude Desktop. The Claude mobile app can then use it too.
 
 1. Open the connectors page: [claude.ai/customize/connectors](https://claude.ai/customize/connectors).
-2. Press **+ Add**, then **Add custom connector**.
+   In the mobile app the page is called **Plugins**.
+2. Press **Add**, then **Add custom connector**.
+
+   <img src="/guides/mcp-claude-app/01-add-dropdown.png" alt="The Claude app Plugins page. The Add menu is open, and Add custom connector is the second item." width="320" />
+
 3. Paste the **Server URL** from the new token dialog. Press **Continue**.
+
+   <img src="/guides/mcp-claude-app/02-add-custom-connector-server-url.png" alt="The Add custom connector dialog with the Server URL filled in, a warning that Anthropic has not checked this connector, and the Continue button." width="320" />
+
 4. Check the name. For example, "Player 1 Inventory".
 5. Under **Sign-in method**, choose **API key**. Paste your token.
 6. Under **Send as**, choose **Authorization: Bearer**. The app adds the word "Bearer" for
    you, so paste only the token.
 7. Press **Add**.
 
-Then try it in a chat:
+   <img src="/guides/mcp-claude-app/03-add-custom-connector-name-and-key.png" alt="The second step of the dialog: Name, Sign-in method API key, the hidden API key, Send as Authorization: Bearer, and the Add button." width="320" />
+
+The app shows "Connected to" and the connector's name, and the connector page says **Added**.
+
+<img src="/guides/mcp-claude-app/04-add-custom-connector-success.png" alt="The connector page with the message Connected to Player1Inventory MCP, the word Added, and the connector marked Connected." width="320" />
+
+Then try it in a chat. The quickest way is from the connector page:
+
+1. Press the **⋯** button at the top right, then **Try in chat**.
+
+   <img src="/guides/mcp-claude-app/05-custom-connector-menu.png" alt="The connector page menu with Try in chat, Refresh tools list, Disconnect and Remove." width="320" />
+
+2. Claude opens a new chat with a first question ready. Send it, or write your own.
+
+   <img src="/guides/mcp-claude-app/06-custom-connector-try-in-chat.png" alt="A new chat. The message box holds: I have the Player1Inventory MCP plugin. Please walk me through what it can do." width="320" />
+
+Or turn it on in any chat:
 
 1. Start a new chat.
-2. Press the **+** button at the lower left, then **Connectors**. Turn the new connector on.
-3. Ask, for example:
+2. Press the **+** button at the lower left, then **Plugins**.
+
+   <img src="/guides/mcp-claude-app/07-add.png" alt="The Add menu of a new chat: Upload, Your artifacts, Add from Google Drive, Design system, Plugins and Research." width="320" />
+
+3. Press **Connectors**.
+
+   <img src="/guides/mcp-claude-app/08-add-plugins.png" alt="The Plugins menu with a search field, Connectors at the top, and Add or manage plugins at the bottom." width="320" />
+
+4. Turn the new connector on.
+
+   <img src="/guides/mcp-claude-app/09-add-plugins-connectors.png" alt="The Connectors menu. The switch next to Player1Inventory MCP is on." width="320" />
+
+5. Ask, for example:
 
    > What should I buy at Costco?
 
-4. Claude asks before it uses a tool. Allow the request to let it read your app. Choose
+6. Claude asks before it uses a tool. Allow the request to let it read your app. Choose
    **Allow always** only if you trust the tool.
 
 If the connector does not work, make the token again and check that you pasted the whole
@@ -109,7 +155,7 @@ the connector and add it again.
 
 The menu names above come from Anthropic's help page
 [Getting started with custom connectors using remote MCP](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp)
-(checked 2026-12-28). If the Claude app looks different, follow that page. On the Free plan,
+(checked 2026-12-28). The screenshots are from the Claude mobile app on the same day. If the Claude app looks different, follow that page. On the Free plan,
 Claude allows one custom connector. On a Team or Enterprise plan, an organization owner
 adds the connector, and members press **Connect**.
 
@@ -146,7 +192,7 @@ A working token gives an answer with ten tools. A wrong, revoked or expired toke
 | Tool | Input | What it gives |
 |---|---|---|
 | `list_locations` | none | the household, its locations where you have a role, your role there, and which location the agent uses when you name none. The household and each location come with their description |
-| `list_vendors` | none | every vendor, with its names in English and Traditional Chinese, and its description |
+| `list_vendors` | none | every vendor, with its names in English and Taiwanese Mandarin, and its description |
 | `get_carts` | `locationId` and `vendorId`, both optional | the items in the carts of a location, with their amounts in packages and, when the item has one, the size of one package (for example 500 ml). Each item also says who put it in the cart and when (empty for items put in before December 7, 2026). It also gives the note of the location and the note of each cart, and the descriptions of the household, the location, each vendor and each item. Each cart also has its own description and links (the branch of that shop for the location, and its address). A cart that has a note but no items is listed too. A cart that has only a description or links is not listed |
 | `get_shopping_needs` | `locationId`, `vendorId`, `freshWithinHours`, all optional | the items that are low or empty, how much is on hand, how much is in the carts, in which vendor's cart and who put it there, which vendors sell them, and whether the amount was checked recently. It also gives the note of the location, the note, the description and the links of the vendor's cart when you name a vendor, and the descriptions. Each item also lists its tags, its links (for example Wikidata, with the title someone in your household gave a link) and its nutrients. With `effects` (the same picks as `get_items_by_effect`) it keeps only the items that go the picked way, and lists the items that go both ways apart |
 | `list_tags` | none | every tag type and tag, with their names and descriptions, each tag's type and parent tag |
@@ -198,18 +244,20 @@ An example question: "Make a shopping list of items that lower inflammatory mark
 
 ### Name suggestions
 
+The rules for every suggestion (who decides, rejected texts, the name rules, text people wrote) are in [Patterns › AI Suggestions](/patterns/ai-suggestions/).
+
 Any person in the household may make a token, and that token's agent may send suggestions. A suggestion is stored with the name of the person whose token sent it. A household owner or manager then approves or rejects it. A rejected suggestion is kept, so the agent does not send the same text again, and it can be restored later. At most 2000 suggestions may wait in one household.
 
-An example request: "Fill in the missing Chinese names of my items."
+An example request: "Fill in the missing TW Mandarin names of my items."
 
 **Review the suggestions** in the app, in **Settings › Missing names**:
 
 | View | What it shows |
 |---|---|
-| **Waiting** | every name that is missing. Each proposal is a line that says where it comes from ("AI: Bea" or "Template"). The text field starts with the agent's suggestion, else the template's proposal; press **Use** on another line to put its text in the field. A suggestion that arrived while you were typing is marked **New**, and your text stays in the field. **Approve** saves the name in the text field; **Approve all shown** saves every line that has a text. **Reject** rejects the suggestion |
+| **Waiting** | every name that is missing. Each proposal is a line that says where it comes from ("AI: Bea" or "Template"). The text field starts with the agent's suggestion, else the template's proposal; press **Use** on another line to put its text in the field. A unit name like 罐, which is two units (can and jar), gets both proposals and an empty field: press **Use** on the one you mean. A suggestion that arrived while you were typing is marked **New**, and your text stays in the field. **Approve** saves the name in the text field; **Approve all shown** saves every line that has a text. **Reject** rejects the suggestion |
 | **Rejected** | the rejected suggestions, with who sent each one and when it was rejected. **Restore** moves one back to Waiting |
 
-**Or fill one name where you edit it.** On the Info tab of an item, tag, store, recipe or shelf, and in the tag type dialog, an empty name field (English or Chinese, also an item's package and measurement unit) opens a short list when you click it. The list shows the agent's waiting suggestion and the template's proposal, each with where it comes from. Click one, or press Enter on it, to put it in the field; then press **Save**. Saving an agent's suggestion this way counts as approving it, as on the Missing names page. A suggestion that arrives while you are typing is marked **New**.
+**Or fill one name where you edit it.** On the Info tab of an item, tag, store, recipe or shelf, and in the tag type dialog, an empty name field (English or Taiwanese Mandarin, also an item's package and measurement unit) opens a short list when you click it. The list shows the agent's waiting suggestion and the template's proposal, each with where it comes from. Click one, or press Enter on it, to put it in the field; then press **Save**. Saving an agent's suggestion this way counts as approving it, as on the Missing names page. A suggestion that arrives while you are typing is marked **New**.
 
 A household member sees both views but cannot approve, reject or restore. If someone else filled a name while you were reviewing, the app says how many names were filled in the meantime and keeps the other person's name.
 
