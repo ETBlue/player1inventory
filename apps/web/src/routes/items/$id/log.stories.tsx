@@ -19,7 +19,7 @@ import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
 
 const meta = {
-  title: 'Pages/Item/Detail/Log',
+  title: 'Pages/Items/Detail/Log',
   parameters: {
     layout: 'fullscreen',
   },

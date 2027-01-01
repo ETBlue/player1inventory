@@ -16,7 +16,7 @@ import { cloudNames } from '@/test/cloudFixtures'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 
 const meta = {
-  title: 'Pages/Settings/Vendor',
+  title: 'Pages/Settings/Household/Vendors/List',
   parameters: {
     layout: 'fullscreen',
   },

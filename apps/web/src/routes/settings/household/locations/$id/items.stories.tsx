@@ -16,7 +16,7 @@ import { noopApolloClient } from '@/test/apolloStub'
 // Demo data only. The roles are tested in `items.roles.test.tsx`.
 
 const meta = {
-  title: 'Pages/Settings/Location/Detail/Items',
+  title: 'Pages/Settings/Household/Locations/Items',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 

@@ -25,7 +25,7 @@ function Harness(props: React.ComponentProps<typeof LinkSuggestionLine>) {
 }
 
 const meta = {
-  title: 'Settings/LinkSuggestionLine',
+  title: 'Components/Names & Suggestions/LinkSuggestionLine',
   component: Harness,
   args: {
     suggestion: shop,

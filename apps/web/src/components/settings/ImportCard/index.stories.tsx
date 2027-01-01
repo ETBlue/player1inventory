@@ -20,7 +20,7 @@ import { ImportCard } from '.'
 const queryClient = new QueryClient()
 
 const meta: Meta<typeof ImportCard> = {
-  title: 'Components/Settings/ImportCard',
+  title: 'Components/Account & Data/ImportCard',
   component: ImportCard,
   decorators: [
     (Story) => (

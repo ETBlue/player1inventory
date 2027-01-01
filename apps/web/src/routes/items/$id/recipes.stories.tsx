@@ -15,7 +15,7 @@ import { noopApolloClient } from '@/test/apolloStub'
 import { addRecipeWithOldLinks } from '@/test/oldRecipeLinks'
 
 const meta = {
-  title: 'Pages/Item/Detail/Recipe',
+  title: 'Pages/Items/Detail/Recipes',
   parameters: {
     layout: 'fullscreen',
   },

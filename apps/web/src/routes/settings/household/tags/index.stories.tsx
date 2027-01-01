@@ -17,7 +17,7 @@ import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 import { TagColor } from '@/types'
 
 const meta = {
-  title: 'Pages/Settings/Tag',
+  title: 'Pages/Settings/Household/Tags/List',
   parameters: {
     layout: 'fullscreen',
   },

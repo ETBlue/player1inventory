@@ -9,7 +9,7 @@ import { AccountPanel } from '.'
 // email and both dates. DataModeCard's cloud section calls `useApolloClient()`,
 // hence the MockedProvider.
 const meta: Meta<typeof AccountPanel> = {
-  title: 'Components/Settings/AccountPanel',
+  title: 'Components/Account & Data/AccountPanel',
   component: AccountPanel,
   decorators: [
     (Story) => (

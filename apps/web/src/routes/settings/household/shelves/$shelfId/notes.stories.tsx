@@ -7,7 +7,7 @@ import type { NoteTarget } from '@/types'
 // mode: the note at every location, each editable. Demo data only.
 
 const meta = {
-  title: 'Pages/Settings/Shelf/Notes',
+  title: 'Pages/Settings/Household/Shelves/Notes',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 

@@ -19,7 +19,7 @@ import { HouseholdDangerZone } from './HouseholdDangerZone'
 // the Storybook page.
 
 const meta = {
-  title: 'Components/Settings/HouseholdDangerZone',
+  title: 'Components/Household/HouseholdDangerZone',
   component: HouseholdDangerZone,
   parameters: { layout: 'padded' },
 } satisfies Meta<typeof HouseholdDangerZone>

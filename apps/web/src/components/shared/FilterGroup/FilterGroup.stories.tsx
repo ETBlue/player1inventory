@@ -21,7 +21,7 @@ function Harness({ start }: { start: State }) {
 }
 
 const meta = {
-  title: 'Shared/FilterGroup',
+  title: 'Components/Shared/FilterGroup',
   component: Harness,
 } satisfies Meta<typeof Harness>
 

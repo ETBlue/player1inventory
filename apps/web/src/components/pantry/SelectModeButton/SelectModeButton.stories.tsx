@@ -3,7 +3,7 @@ import { SelectModeButton } from '.'
 
 // The Select toggle of the pantry item lists (bulk edit items, design B2, B5).
 const meta: Meta<typeof SelectModeButton> = {
-  title: 'Components/Pantry/SelectModeButton',
+  title: 'Components/Shared/SelectModeButton',
   component: SelectModeButton,
   args: { onToggle: () => {} },
 }

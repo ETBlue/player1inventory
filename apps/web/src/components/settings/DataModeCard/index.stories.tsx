@@ -30,7 +30,7 @@ const queryClient = new QueryClient({
 })
 
 const meta: Meta<typeof DataModeCard> = {
-  title: 'Components/Settings/DataModeCard',
+  title: 'Components/Account & Data/DataModeCard',
   component: DataModeCard,
   decorators: [
     (Story) => (

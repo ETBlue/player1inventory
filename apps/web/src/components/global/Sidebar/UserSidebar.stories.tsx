@@ -9,7 +9,7 @@ import { UserSidebar } from './UserSidebar'
 // them at any canvas width (`Sidebar` shows them only on desktop, after the
 // 👤 Account or ⚙ Preferences button is pressed). No router: no links.
 const meta: Meta<typeof UserSidebar> = {
-  title: 'Components/Global/Sidebar/UserSidebar',
+  title: 'Components/App Shell/Sidebar/UserSidebar',
   component: UserSidebar,
   args: { view: 'account', onBack: fn() },
   decorators: [

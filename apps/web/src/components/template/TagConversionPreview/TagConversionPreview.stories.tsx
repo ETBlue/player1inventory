@@ -54,7 +54,7 @@ const LINES: ConversionPreviewLine[] = [
 ]
 
 const meta = {
-  title: 'Template/TagConversionPreview',
+  title: 'Components/Template/TagConversionPreview',
   component: TagConversionPreview,
   args: { lines: LINES, onBack: fn(), onConfirm: fn() },
 } satisfies Meta<typeof TagConversionPreview>

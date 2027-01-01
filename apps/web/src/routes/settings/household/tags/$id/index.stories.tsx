@@ -14,7 +14,7 @@ import { noopApolloClient } from '@/test/apolloStub'
 import { TagColor } from '@/types'
 
 const meta = {
-  title: 'Pages/Settings/Tag/Detail',
+  title: 'Pages/Settings/Household/Tags/Info',
   parameters: {
     layout: 'fullscreen',
   },

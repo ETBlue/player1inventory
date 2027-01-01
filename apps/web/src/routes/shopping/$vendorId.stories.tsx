@@ -19,7 +19,7 @@ import { noopApolloClient } from '@/test/apolloStub'
 import { cartIdFor, DEFAULT_LOCATION_ID } from '@/types'
 
 const meta = {
-  title: 'Pages/ShoppingVendorCart',
+  title: 'Pages/Shopping/Cart',
   parameters: {
     layout: 'fullscreen',
   },

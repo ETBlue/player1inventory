@@ -12,7 +12,7 @@ import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
 
 const meta = {
-  title: 'Pages/Settings',
+  title: 'Pages/Settings/Home',
   parameters: {
     layout: 'fullscreen',
   },

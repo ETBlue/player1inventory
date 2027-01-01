@@ -148,7 +148,7 @@ function FormLockDemo({ save, inDialog }: { save: Save; inDialog: boolean }) {
 }
 
 const meta = {
-  title: 'Shared/FormLock',
+  title: 'Components/Shared/FormLock',
   component: FormLockDemo,
   args: { save: 'never', inDialog: false },
 } satisfies Meta<typeof FormLockDemo>

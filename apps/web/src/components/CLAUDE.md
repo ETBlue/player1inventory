@@ -30,6 +30,14 @@ src/components/
   ui/          — shadcn/ui primitives (flat files, not folders)
 ```
 
+## Storybook sidebar
+
+- Story titles follow one rule per level: `Foundations/`, `UI Library/`, `Components/<data
+  group>/`, `Pages/<URL route>`. Group a component by the data it shows, never by the screen.
+  A component with no data of its own used in 2+ areas goes in `Shared`. A per-screen look is
+  a story inside the component. Guarded by `src/lib/storyTitles.guard.test.ts`. Groups and
+  full text: `docs/global/code-reference/components-storybook-sidebar.md`.
+
 ## Design rules
 
 Read the guide page before you build or change UI. Paths are under

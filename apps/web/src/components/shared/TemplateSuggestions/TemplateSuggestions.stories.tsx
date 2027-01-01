@@ -46,7 +46,7 @@ function NameFieldHarness({
 }
 
 const meta = {
-  title: 'Components/Shared/TemplateSuggestions',
+  title: 'Components/Template/TemplateSuggestions',
   component: NameFieldHarness,
 } satisfies Meta<typeof NameFieldHarness>
 

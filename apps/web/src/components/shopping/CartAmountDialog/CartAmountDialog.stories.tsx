@@ -6,7 +6,7 @@ import {
 import { CartAmountDialog } from '.'
 
 const meta: Meta<typeof CartAmountDialog> = {
-  title: 'Components/Shopping/CartAmountDialog',
+  title: 'Components/Cart/CartAmountDialog',
   component: CartAmountDialog,
   args: {
     onSubmit: async () => {},

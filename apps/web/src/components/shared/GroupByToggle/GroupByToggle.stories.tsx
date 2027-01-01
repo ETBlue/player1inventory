@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { GroupByToggle } from './GroupByToggle'
 
 const meta: Meta<typeof GroupByToggle> = {
-  title: 'Components/GroupByToggle',
+  title: 'Components/Shared/GroupByToggle',
   component: GroupByToggle,
   parameters: {
     layout: 'padded',

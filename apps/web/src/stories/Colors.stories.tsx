@@ -4,7 +4,7 @@ import { colors } from '@/design-tokens'
 import { TagColor } from '@/types'
 
 const meta: Meta = {
-  title: 'Colors',
+  title: 'Foundations/Colors',
   parameters: {
     layout: 'fullscreen',
   },

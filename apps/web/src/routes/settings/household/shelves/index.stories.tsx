@@ -23,7 +23,7 @@ import { cloudNames } from '@/test/cloudFixtures'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 
 const meta = {
-  title: 'Pages/Settings/Shelf',
+  title: 'Pages/Settings/Household/Shelves/List',
   parameters: {
     layout: 'fullscreen',
   },

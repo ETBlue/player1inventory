@@ -15,7 +15,7 @@ import { noopApolloClient } from '@/test/apolloStub'
 import { DEFAULT_LOCATION_ID } from '@/types'
 
 const meta = {
-  title: 'Pages/Settings/Locations',
+  title: 'Pages/Settings/Household/Locations/List',
   parameters: {
     layout: 'fullscreen',
   },

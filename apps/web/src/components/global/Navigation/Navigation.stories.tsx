@@ -12,7 +12,7 @@ import { routeTree } from '@/routeTree.gen'
 import { noopApolloClient } from '@/test/apolloStub'
 
 const meta = {
-  title: 'Components/Global/Navigation',
+  title: 'Components/App Shell/Navigation',
   parameters: {
     layout: 'fullscreen',
   },

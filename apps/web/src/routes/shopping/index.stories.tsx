@@ -19,7 +19,7 @@ import { noopApolloClient } from '@/test/apolloStub'
 import { setupOfflineStory } from '@/test/offlineStoryHelpers'
 
 const meta = {
-  title: 'Pages/ShoppingIndex',
+  title: 'Pages/Shopping/List',
   parameters: {
     layout: 'fullscreen',
   },

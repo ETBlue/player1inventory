@@ -15,7 +15,7 @@ import { GetHouseholdDocument, MyHouseholdsDocument } from '@/generated/graphql'
 import { HouseholdSidebar } from './HouseholdSidebar'
 
 const meta = {
-  title: 'Components/Global/Sidebar/HouseholdSidebar',
+  title: 'Components/App Shell/Sidebar/HouseholdSidebar',
   parameters: {
     layout: 'fullscreen',
   },

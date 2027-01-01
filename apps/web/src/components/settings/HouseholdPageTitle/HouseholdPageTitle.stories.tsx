@@ -37,7 +37,7 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 
 const meta: Meta<typeof HouseholdPageTitle> = {
-  title: 'Components/Settings/HouseholdPageTitle',
+  title: 'Components/Household/HouseholdPageTitle',
   component: HouseholdPageTitle,
   globals: { viewport: { value: 'mobile1', isRotated: false } },
 }

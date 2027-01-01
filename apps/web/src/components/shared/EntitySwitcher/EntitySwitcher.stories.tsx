@@ -9,7 +9,7 @@ import { TagColor } from '@/types'
 import { EntitySwitcher, type EntitySwitcherGroup } from './EntitySwitcher'
 
 const meta: Meta<typeof EntitySwitcher> = {
-  title: 'Shared/EntitySwitcher',
+  title: 'Components/Shared/EntitySwitcher',
   component: EntitySwitcher,
   decorators: [
     (Story) => (

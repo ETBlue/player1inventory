@@ -47,7 +47,7 @@ const queryClient = new QueryClient({
 })
 
 const meta: Meta<typeof PostLoginMigrationDialog> = {
-  title: 'Components/Global/PostLoginMigrationDialog',
+  title: 'Components/App Shell/PostLoginMigrationDialog',
   component: PostLoginMigrationDialog,
   decorators: [
     (Story) => (

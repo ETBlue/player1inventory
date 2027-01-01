@@ -30,7 +30,7 @@ import { noopApolloClient } from '@/test/apolloStub'
 import { DEFAULT_LOCATION_ID } from '@/types'
 
 const meta = {
-  title: 'Pages/Item/Stock',
+  title: 'Pages/Items/Detail/Stock',
   parameters: {
     layout: 'fullscreen',
   },

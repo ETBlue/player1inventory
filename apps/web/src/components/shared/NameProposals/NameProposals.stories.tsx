@@ -5,7 +5,7 @@ import { NameProposalOption } from './NameProposals'
 // M2c). The dropdown itself is shown on `LocalizedNameField`'s stories
 // (`TwEmptyWithProposals`, `FoldInputWithProposal`).
 const meta: Meta<typeof NameProposalOption> = {
-  title: 'Components/Shared/NameProposalOption',
+  title: 'Components/Names & Suggestions/NameProposalOption',
   component: NameProposalOption,
   parameters: { layout: 'padded' },
   args: { textClassName: 'capitalize' },

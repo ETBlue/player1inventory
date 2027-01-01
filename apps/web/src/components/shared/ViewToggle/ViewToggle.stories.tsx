@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { ViewToggle } from './ViewToggle'
 
 const meta: Meta<typeof ViewToggle> = {
-  title: 'Components/ViewToggle',
+  title: 'Components/Shared/ViewToggle',
   component: ViewToggle,
   parameters: {
     layout: 'padded',

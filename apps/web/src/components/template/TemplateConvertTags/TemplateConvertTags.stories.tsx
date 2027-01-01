@@ -9,7 +9,7 @@ const TYPES = [
 ]
 
 const meta = {
-  title: 'Template/TemplateConvertTags',
+  title: 'Components/Template/TemplateConvertTags',
   component: TemplateConvertTags,
   args: {
     typeOptions: TYPES,

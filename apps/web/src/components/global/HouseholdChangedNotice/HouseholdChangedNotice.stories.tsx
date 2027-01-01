@@ -15,7 +15,7 @@ function storeNotice(value: string | null) {
 }
 
 const meta = {
-  title: 'Global/HouseholdChangedNotice',
+  title: 'Components/App Shell/HouseholdChangedNotice',
   component: HouseholdChangedNotice,
 } satisfies Meta<typeof HouseholdChangedNotice>
 

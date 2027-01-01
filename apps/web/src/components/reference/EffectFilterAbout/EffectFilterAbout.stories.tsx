@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { EffectFilterAbout } from './EffectFilterAbout'
 
 const meta = {
-  title: 'Reference/EffectFilterAbout',
+  title: 'Components/Reference/EffectFilterAbout',
   component: EffectFilterAbout,
   args: { className: 'max-w-md' },
 } satisfies Meta<typeof EffectFilterAbout>

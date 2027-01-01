@@ -29,7 +29,7 @@ import { DEFAULT_LOCATION_ID } from '@/types'
 import { LocationSwitcher } from './LocationSwitcher'
 
 const meta = {
-  title: 'Components/Shared/LocationSwitcher',
+  title: 'Components/Location/LocationSwitcher',
 } satisfies Meta
 
 export default meta

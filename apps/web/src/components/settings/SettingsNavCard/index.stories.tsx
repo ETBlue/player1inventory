@@ -40,7 +40,7 @@ function WithRouter({ children }: { children: ReactNode }) {
 }
 
 const meta: Meta<typeof SettingsNavCard> = {
-  title: 'Components/Settings/SettingsNavCard',
+  title: 'Components/Account & Data/SettingsNavCard',
   component: SettingsNavCard,
   parameters: {
     layout: 'padded',

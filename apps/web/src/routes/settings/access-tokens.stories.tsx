@@ -9,7 +9,7 @@ import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 // Demo data only: never a real token.
 
 const meta = {
-  title: 'Pages/Settings/AccessTokens',
+  title: 'Pages/Settings/Access Tokens',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 

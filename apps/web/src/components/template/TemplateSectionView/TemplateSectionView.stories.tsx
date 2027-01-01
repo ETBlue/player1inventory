@@ -5,7 +5,7 @@ import { TemplatePackStart } from '@/components/template/TemplatePackStart'
 import { TemplateSectionView } from './TemplateSectionView'
 
 const meta = {
-  title: 'Template/TemplateSectionView',
+  title: 'Components/Template/TemplateSectionView',
   component: TemplateSectionView,
   args: {
     title: 'Emergency packs',

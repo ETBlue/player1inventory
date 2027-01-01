@@ -52,7 +52,7 @@ function cloudMode() {
 }
 
 const meta: Meta<typeof HouseholdNameCard> = {
-  title: 'Components/Settings/HouseholdNameCard',
+  title: 'Components/Household/HouseholdNameCard',
   component: HouseholdNameCard,
   parameters: {
     layout: 'padded',
