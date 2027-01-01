@@ -17,28 +17,28 @@ import {
   useLocationWarningStockQuery,
 } from '@/generated/graphql'
 import { namesFromWire } from '@/lib/deserialization'
-import { hasWarningSwitch, locationSwitchesOf } from '@/lib/locationWarnings'
+import {
+  hasWarningSwitch,
+  locationSwitchesOf,
+  WARNING_KINDS,
+  type WarningKind,
+} from '@/lib/locationWarnings'
 import type { Location } from '@/types'
 import { useDataMode } from './useDataMode'
 import type { NamedRow } from './useDisplayName'
 import { useLocations } from './useLocations'
 import { useLocationWarnings } from './useLocationWarnings'
 
-/** The three warnings, in the order the panel lists them. */
-export const WARNING_KINDS = ['expiring', 'notChecked', 'low'] as const
-export type WarningKind = (typeof WARNING_KINDS)[number]
+export { WARNING_KINDS, type WarningKind }
 
-/** One item in a section of the warning panel. */
+/** One row of the warning panel's list: one stock row with its warnings. */
 export interface WarningListEntry {
   itemId: string
   /** The location of the stock row: the panel's location or one below it. */
   locationId: string
   item: NamedRow
-}
-
-export interface WarningSection {
-  kind: WarningKind
-  entries: WarningListEntry[]
+  /** Its warnings, in the order of `WARNING_KINDS`; never empty. */
+  kinds: WarningKind[]
 }
 
 const SWITCH_OF: Record<WarningKind, keyof Location> = {
@@ -49,12 +49,15 @@ const SWITCH_OF: Record<WarningKind, keyof Location> = {
 
 /**
  * The items behind one location's warning mark, for the warning panel
- * (sub-locations plan PR W3, owner review of #763): one section per warning
- * that is on at the location or at a place that feeds its mark
+ * (sub-locations plan PR W3, owner review of #763; one list since the owner
+ * request of 2027-01-01): the warnings that are on (`kinds`) at the location
+ * or at a place that feeds its mark
  * (`useLocationWarnings().placesOf`: the sub-locations only with "Include
- * sub-locations" AND "Show warnings from sub-locations"). Each row is judged
- * by its OWN location's switches (`stockWarningFlags`, the rule of the
- * counts), so the lists match the mark.
+ * sub-locations" AND "Show warnings from sub-locations"), and ONE entry per stock
+ * row with at least one warning, with all of its warnings (`entries`, in no
+ * set order: the list orders them). Each row is judged by its OWN location's
+ * switches (`stockWarningFlags`, the rule of the counts), so the list matches
+ * the mark.
  *
  * | Mode | Source |
  * |---|---|
@@ -67,7 +70,7 @@ const SWITCH_OF: Record<WarningKind, keyof Location> = {
 export function useLocationWarningItems(
   locationId: string,
   enabled: boolean,
-): { sections: WarningSection[]; isLoading: boolean } {
+): { kinds: WarningKind[]; entries: WarningListEntry[]; isLoading: boolean } {
   const { mode } = useDataMode()
   const isCloud = mode === 'cloud'
   const { data: rows = [] } = useLocations()
@@ -96,21 +99,18 @@ export function useLocationWarningItems(
   const cloud = useCloudRows(isCloud && active, locationId, places)
 
   const flagged = isCloud ? cloud.rows : local
-  const sections = useMemo(() => {
+  const entries = useMemo(() => {
     if (!flagged) return []
-    return kinds.map((kind) => ({
-      kind,
-      entries: flagged
-        .filter((row) => row.flags[kind])
-        .map(({ itemId, locationId: at, item }) => ({
-          itemId,
-          locationId: at,
-          item,
-        })),
+    return flagged.map(({ itemId, locationId: at, item, flags }) => ({
+      itemId,
+      locationId: at,
+      item,
+      kinds: WARNING_KINDS.filter((kind) => flags[kind]),
     }))
-  }, [flagged, kinds])
+  }, [flagged])
   return {
-    sections: active ? sections : [],
+    kinds: active ? kinds : [],
+    entries: active ? entries : [],
     isLoading: active && flagged === undefined,
   }
 }
