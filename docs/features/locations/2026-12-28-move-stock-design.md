@@ -372,7 +372,7 @@ active location". Until then the picked place was always the source.
 
 | Part | Decision |
 |---|---|
-| The control | two buttons joined in one row at the top of the dialog: **Out of `{place}`** and **Into `{place}`** (TW 從`{place}`移出 / 移進`{place}`). They name the place, never "here". Shown only when both directions are possible |
+| The control | two buttons joined in one row at the top of the dialog: **Out of `{place}`** and **Into `{place}`** (TW 從`{place}`移出 / 移進`{place}`). They name the place, never "here". Always shown; a direction that is not possible is off, with a line that says why (round 2) |
 | Into | **Move from**: a select of the other places that hold some of the item, where the person is `participant` or higher (local: every place), as tree paths. **To** is the picked place, fixed |
 | Default | **Out of**, when it is possible, as before. Else **Into** |
 | The button | shows when at least one direction is possible; hidden only when none is. Its accessible name says which: "Move {item} from / into / into or out of {place}" |
@@ -381,4 +381,11 @@ active location". Until then the picked place was always the source.
 | Where | the quick edit dialog and the item Stock tab (the dialog is shared) |
 
 The rules people see are in the design guide, *Components › Dialog*, *The move stock dialog*.
+
+**Owner review round 2 (2027-01-01):**
+
+| Ask | Done |
+|---|---|
+| When My Home holds 0, still show the switch, with "Out of" off | both buttons always show; the one that is not possible is off (native `disabled`), with a muted line that says why, named in its `aria-describedby`. The same rule for "Into" |
+| Show the location card in the select, so the name does not show twice | the "Move from" and "Move to" select fields show the picked place's card (path, amount, bar); the separate card under the select is gone |
 
