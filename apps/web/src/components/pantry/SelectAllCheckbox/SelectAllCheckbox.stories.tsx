@@ -4,7 +4,7 @@ import { SelectAllCheckbox } from '.'
 // The select-all row of Select mode (design
 // docs/features/items/2026-12-05-bulk-select-all-checkbox-design.md).
 const meta: Meta<typeof SelectAllCheckbox> = {
-  title: 'Components/Pantry/SelectAllCheckbox',
+  title: 'Components/Shared/SelectAllCheckbox',
   component: SelectAllCheckbox,
   args: {
     disabled: false,

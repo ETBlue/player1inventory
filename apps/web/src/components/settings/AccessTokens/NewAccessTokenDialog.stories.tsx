@@ -24,7 +24,7 @@ const households: HouseholdChoice[] = [
 ]
 
 const meta = {
-  title: 'Components/Settings/NewAccessTokenDialog',
+  title: 'Components/Account & Data/NewAccessTokenDialog',
   component: NewAccessTokenDialog,
   args: {
     onClose: fn(),

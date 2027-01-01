@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { TAG_TREE_INDENT, TagTreeLines } from './TagTreeLines'
 
 const meta: Meta<typeof TagTreeLines> = {
-  title: 'Tag/TagTreeLines',
+  title: 'Components/Tag/TagTreeLines',
   component: TagTreeLines,
 }
 

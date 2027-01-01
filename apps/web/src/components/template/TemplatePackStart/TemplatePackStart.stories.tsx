@@ -3,7 +3,7 @@ import { fn } from 'storybook/test'
 import { TemplatePackStart } from './TemplatePackStart'
 
 const meta = {
-  title: 'Template/TemplatePackStart',
+  title: 'Components/Template/TemplatePackStart',
   component: TemplatePackStart,
   args: { onPick: fn() },
   decorators: [

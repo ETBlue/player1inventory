@@ -13,7 +13,7 @@ import { noopApolloClient } from '@/test/apolloStub'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 
 const meta = {
-  title: 'Pages/Settings/Household',
+  title: 'Pages/Settings/Household/Home',
   parameters: {
     layout: 'fullscreen',
   },

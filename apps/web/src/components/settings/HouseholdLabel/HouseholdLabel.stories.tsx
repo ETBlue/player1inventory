@@ -30,7 +30,7 @@ const cloudMocks: NonNullable<MockedProviderProps['mocks']> = [
 ]
 
 const meta: Meta<typeof HouseholdLabel> = {
-  title: 'Components/Settings/HouseholdLabel',
+  title: 'Components/Household/HouseholdLabel',
   component: HouseholdLabel,
   parameters: {
     layout: 'padded',

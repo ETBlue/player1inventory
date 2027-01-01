@@ -8,7 +8,7 @@ import { ClientTooOldScreen } from '.'
 // default, `reloadToNewVersion`, is tested in `apollo/clientTooOld.test.ts`.
 
 const meta = {
-  title: 'Components/Global/ClientTooOldScreen',
+  title: 'Components/App Shell/ClientTooOldScreen',
   component: ClientTooOldScreen,
   parameters: { layout: 'fullscreen' },
   args: { onReload: fn(async () => {}) },

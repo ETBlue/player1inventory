@@ -71,7 +71,7 @@ function Stateful(props: {
 }
 
 const meta = {
-  title: 'Template/TagConversionForm',
+  title: 'Components/Template/TagConversionForm',
   component: Stateful,
   args: { drafts: DEFAULTS, onPreview: fn(), onBack: fn() },
 } satisfies Meta<typeof Stateful>

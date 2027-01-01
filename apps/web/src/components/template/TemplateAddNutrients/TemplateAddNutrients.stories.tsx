@@ -3,7 +3,7 @@ import { fn } from 'storybook/test'
 import { TemplateAddNutrients } from './TemplateAddNutrients'
 
 const meta = {
-  title: 'Template/TemplateAddNutrients',
+  title: 'Components/Template/TemplateAddNutrients',
   component: TemplateAddNutrients,
   args: { onAdd: fn() },
   decorators: [

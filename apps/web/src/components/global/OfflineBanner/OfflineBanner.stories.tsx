@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { OfflineBanner } from './OfflineBanner'
 
 const meta = {
-  title: 'Global/OfflineBanner',
+  title: 'Components/App Shell/OfflineBanner',
   component: OfflineBanner,
 } satisfies Meta<typeof OfflineBanner>
 

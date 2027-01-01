@@ -3,7 +3,7 @@ import { NoteMark } from '@/components/notes/NoteMark'
 import { VendorCartCard } from './VendorCartCard'
 
 const meta: Meta<typeof VendorCartCard> = {
-  title: 'Shopping/VendorCartCard',
+  title: 'Components/Cart/VendorCartCard',
   component: VendorCartCard,
 }
 

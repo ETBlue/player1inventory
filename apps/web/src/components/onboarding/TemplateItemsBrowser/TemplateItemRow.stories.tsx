@@ -13,7 +13,7 @@ const mockTags = [
 ]
 
 const meta: Meta<typeof TemplateItemRow> = {
-  title: 'Components/Onboarding/TemplateItemRow',
+  title: 'Components/Template/TemplateItemRow',
   component: TemplateItemRow,
   args: {
     name: 'Rice',

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { OnboardingWelcome } from '.'
 
 const meta: Meta<typeof OnboardingWelcome> = {
-  title: 'Components/Onboarding/OnboardingWelcome',
+  title: 'Components/Template/OnboardingWelcome',
   component: OnboardingWelcome,
   parameters: {
     layout: 'fullscreen',

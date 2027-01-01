@@ -15,7 +15,7 @@ import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 import { suggestionPageMocks } from '@/test/nameSuggestionFixtures'
 
 const meta = {
-  title: 'Pages/Settings/Recipe/Detail',
+  title: 'Pages/Settings/Household/Recipes/Info',
   parameters: {
     layout: 'fullscreen',
   },

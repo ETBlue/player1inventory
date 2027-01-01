@@ -27,7 +27,7 @@ function WithRouter() {
 }
 
 const meta: Meta<typeof WithRouter> = {
-  title: 'Components/Settings/AddFromTemplateCard',
+  title: 'Components/Template/AddFromTemplateCard',
   component: WithRouter,
   parameters: { layout: 'padded' },
 }

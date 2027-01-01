@@ -44,7 +44,7 @@ import {
 // file becomes a broken story.
 
 const meta = {
-  title: 'Pages/Settings/MissingNames',
+  title: 'Pages/Settings/Household/Missing Names',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 

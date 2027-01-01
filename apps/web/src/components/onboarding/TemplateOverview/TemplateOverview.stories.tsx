@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { TemplateOverview } from '.'
 
 const meta: Meta<typeof TemplateOverview> = {
-  title: 'Components/Onboarding/TemplateOverview',
+  title: 'Components/Template/TemplateOverview',
   component: TemplateOverview,
   parameters: {
     layout: 'fullscreen',

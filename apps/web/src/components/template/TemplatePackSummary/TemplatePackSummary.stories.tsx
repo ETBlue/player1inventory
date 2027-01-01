@@ -3,7 +3,7 @@ import { fn } from 'storybook/test'
 import { TemplatePackSummary } from './TemplatePackSummary'
 
 const meta = {
-  title: 'Template/TemplatePackSummary',
+  title: 'Components/Template/TemplatePackSummary',
   component: TemplatePackSummary,
   args: { onChange: fn(), onStop: fn(), onEditItems: fn() },
   decorators: [

@@ -4,7 +4,7 @@ import { PreferencesPanel } from '.'
 // Theme and language. The same in local and cloud mode, so the stories set no
 // data mode.
 const meta: Meta<typeof PreferencesPanel> = {
-  title: 'Components/Settings/PreferencesPanel',
+  title: 'Components/Account & Data/PreferencesPanel',
   component: PreferencesPanel,
   parameters: {
     layout: 'padded',

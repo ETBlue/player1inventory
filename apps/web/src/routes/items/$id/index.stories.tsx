@@ -18,7 +18,7 @@ import {
 } from '@/test/nameSuggestionFixtures'
 
 const meta = {
-  title: 'Pages/Item/Info',
+  title: 'Pages/Items/Detail/Info',
   parameters: {
     layout: 'fullscreen',
   },

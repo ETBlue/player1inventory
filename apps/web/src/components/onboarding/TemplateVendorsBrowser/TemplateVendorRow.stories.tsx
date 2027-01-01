@@ -3,7 +3,7 @@ import { TemplateVendorRow } from './TemplateVendorRow'
 
 // TemplateVendorRow has no hooks — no provider needed.
 const meta: Meta<typeof TemplateVendorRow> = {
-  title: 'Components/Onboarding/TemplateVendorRow',
+  title: 'Components/Template/TemplateVendorRow',
   component: TemplateVendorRow,
   args: {
     name: 'Costco',

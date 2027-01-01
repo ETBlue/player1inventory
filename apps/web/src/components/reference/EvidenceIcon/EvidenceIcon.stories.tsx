@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { EvidenceIcon, EvidenceLegend } from './EvidenceIcon'
 
 const meta: Meta<typeof EvidenceIcon> = {
-  title: 'Reference/EvidenceIcon',
+  title: 'Components/Reference/EvidenceIcon',
   component: EvidenceIcon,
 }
 

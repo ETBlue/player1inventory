@@ -11,7 +11,7 @@ import { ExportCard } from '.'
 //   - Apollo is mocked with MockedProvider (no specific queries needed for render)
 
 const meta: Meta<typeof ExportCard> = {
-  title: 'Components/Settings/ExportCard',
+  title: 'Components/Account & Data/ExportCard',
   component: ExportCard,
   decorators: [
     (Story) => (

@@ -56,6 +56,70 @@ const preview: Preview = {
     locale: 'auto',
   },
   parameters: {
+    // The sidebar tree: one rule per level (docs/global/code-reference/
+    // components-storybook-sidebar.md). `src/lib/storyTitles.guard.test.ts`
+    // keeps every story title inside these groups. Storybook reads this
+    // object as plain data, so it cannot import the lists from that test.
+    options: {
+      storySort: {
+        order: [
+          'Foundations',
+          'UI Library',
+          'Components',
+          [
+            'App Shell',
+            'Shared',
+            'Account & Data',
+            'Household',
+            'Location',
+            'Item',
+            'Tag',
+            'Vendor',
+            'Recipe',
+            'Shelf',
+            'Cart',
+            'Notes',
+            'Reference',
+            'Template',
+            'Names & Suggestions',
+          ],
+          'Pages',
+          [
+            'Pantry',
+            'Shopping',
+            ['List', 'Cart'],
+            'Cooking',
+            'Items',
+            ['Detail', ['Info', 'Stock', 'Tags', 'Vendors', 'Recipes', 'Log']],
+            'Settings',
+            [
+              'Home',
+              'Access Tokens',
+              'Household',
+              [
+                'Home',
+                'Members',
+                'Activity',
+                'Locations',
+                ['List', 'People', 'Items'],
+                'Tags',
+                ['List', 'Info', 'Items'],
+                'Vendors',
+                ['List', 'Info', 'Items', 'Notes'],
+                'Recipes',
+                ['List', 'Info', 'Items', 'Notes'],
+                'Shelves',
+                ['List', 'Detail Layout', 'Info', 'Filters', 'Items', 'Notes'],
+                'Add from Template',
+                'Missing Names',
+              ],
+            ],
+            'Onboarding',
+            'Join',
+          ],
+        ],
+      },
+    },
     controls: {
       matchers: {
         color: /(background|color)$/i,

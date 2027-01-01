@@ -15,7 +15,7 @@ const parentsOf = (isOrganizerAt?: (top: string) => boolean) =>
   newLocationParents(ROWS, 4, isOrganizerAt)
 
 const meta = {
-  title: 'Template/TemplatePackSettings',
+  title: 'Components/Template/TemplatePackSettings',
   component: TemplatePackSettings,
   args: { onBack: fn(), onNext: fn() },
 } satisfies Meta<typeof TemplatePackSettings>

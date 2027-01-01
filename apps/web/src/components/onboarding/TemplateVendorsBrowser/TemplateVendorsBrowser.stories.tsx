@@ -4,7 +4,7 @@ import { TemplateVendorsBrowser } from '.'
 
 // TemplateVendorRow has no hooks — no provider needed.
 const meta: Meta<typeof TemplateVendorsBrowser> = {
-  title: 'Components/Onboarding/TemplateVendorsBrowser',
+  title: 'Components/Template/TemplateVendorsBrowser',
   component: TemplateVendorsBrowser,
   parameters: {
     layout: 'fullscreen',

@@ -30,7 +30,7 @@ const milkRow = {
 }
 
 const meta = {
-  title: 'Components/Settings/RejectedSuggestionLine',
+  title: 'Components/Names & Suggestions/RejectedSuggestionLine',
   component: RejectedSuggestionLine,
   parameters: { layout: 'padded' },
   decorators: [

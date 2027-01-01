@@ -3,7 +3,7 @@ import type { ConflictSummary } from '@/lib/importData'
 import { ConflictDialog } from '.'
 
 const meta: Meta<typeof ConflictDialog> = {
-  title: 'Components/Settings/ConflictDialog',
+  title: 'Components/Account & Data/ConflictDialog',
   component: ConflictDialog,
   parameters: {
     layout: 'padded',

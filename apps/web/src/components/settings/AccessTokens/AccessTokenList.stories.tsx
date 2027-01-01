@@ -53,7 +53,7 @@ function token(
 }
 
 const meta = {
-  title: 'Components/Settings/AccessTokenList',
+  title: 'Components/Account & Data/AccessTokenList',
   component: AccessTokenList,
   args: {
     view: 'active',

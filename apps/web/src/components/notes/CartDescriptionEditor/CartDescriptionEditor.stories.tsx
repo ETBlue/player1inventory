@@ -6,7 +6,7 @@ import { CartDescriptionEditor } from '.'
 // 6.3). Demo data only.
 
 const meta = {
-  title: 'Components/Notes/CartDescriptionEditor',
+  title: 'Components/Cart/CartDescriptionEditor',
   component: CartDescriptionEditor,
   parameters: { layout: 'padded' },
   args: {

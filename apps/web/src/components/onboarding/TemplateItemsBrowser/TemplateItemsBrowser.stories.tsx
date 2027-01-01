@@ -14,7 +14,7 @@ const withQueryClient: Decorator = (Story) => (
 )
 
 const meta: Meta<typeof TemplateItemsBrowser> = {
-  title: 'Components/Onboarding/TemplateItemsBrowser',
+  title: 'Components/Template/TemplateItemsBrowser',
   component: TemplateItemsBrowser,
   decorators: [withQueryClient],
   parameters: {

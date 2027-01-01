@@ -4,7 +4,7 @@ import { VendorLinkSuggestionsNote } from './VendorLinkSuggestionsNote'
 
 // The line on a vendor's Info tab (vendor links plan PR V2b).
 const meta = {
-  title: 'Vendor/VendorLinkSuggestionsNote',
+  title: 'Components/Names & Suggestions/VendorLinkSuggestionsNote',
   component: VendorLinkSuggestionsNote,
   decorators: [
     (Story) => (

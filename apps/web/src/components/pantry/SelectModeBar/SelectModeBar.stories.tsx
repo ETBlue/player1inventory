@@ -4,7 +4,7 @@ import { SelectModeBar } from '.'
 // The bar of Select mode (bulk edit items, design B6, B7). Since bulk edit
 // polish (BP7) it takes the place of row 1 of the list header.
 const meta: Meta<typeof SelectModeBar> = {
-  title: 'Components/Pantry/SelectModeBar',
+  title: 'Components/Shared/SelectModeBar',
   component: SelectModeBar,
   args: {
     onCancel: () => {},

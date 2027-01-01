@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { ImportLocationDialog } from '.'
 
 const meta: Meta<typeof ImportLocationDialog> = {
-  title: 'Components/Settings/ImportLocationDialog',
+  title: 'Components/Account & Data/ImportLocationDialog',
   component: ImportLocationDialog,
   parameters: {
     layout: 'padded',

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { ThemeCard } from '.'
 
 const meta: Meta<typeof ThemeCard> = {
-  title: 'Components/Settings/ThemeCard',
+  title: 'Components/Account & Data/ThemeCard',
   component: ThemeCard,
   parameters: {
     layout: 'padded',

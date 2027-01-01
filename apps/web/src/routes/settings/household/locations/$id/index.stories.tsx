@@ -31,7 +31,7 @@ import {
 // them, so each story shows what that role really gets.
 
 const meta = {
-  title: 'Pages/Settings/Household/LocationPeople',
+  title: 'Pages/Settings/Household/Locations/People',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 

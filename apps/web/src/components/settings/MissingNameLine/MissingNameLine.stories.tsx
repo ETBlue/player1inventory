@@ -17,7 +17,7 @@ const milk = {
 }
 
 const meta = {
-  title: 'Components/Settings/MissingNameLine',
+  title: 'Components/Names & Suggestions/MissingNameLine',
   component: MissingNameLine,
   parameters: { layout: 'padded' },
   decorators: [

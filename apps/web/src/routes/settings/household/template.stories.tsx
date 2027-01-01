@@ -14,7 +14,7 @@ import { noopApolloClient } from '@/test/apolloStub'
 import { CloudRolePage, cloudRoleStorySetup } from '@/test/cloudRoleStory'
 
 const meta = {
-  title: 'Pages/Settings/Household/AddFromTemplate',
+  title: 'Pages/Settings/Household/Add from Template',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 
