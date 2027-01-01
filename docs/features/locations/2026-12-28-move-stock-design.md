@@ -389,3 +389,12 @@ The rules people see are in the design guide, *Components › Dialog*, *The move
 | When My Home holds 0, still show the switch, with "Out of" off | both buttons always show; the one that is not possible is off (native `disabled`), with a muted line that says why, named in its `aria-describedby`. The same rule for "Into" |
 | Show the location card in the select, so the name does not show twice | the "Move from" and "Move to" select fields show the picked place's card (path, amount, bar); the separate card under the select is gone |
 
+
+**Owner review round 3 (2027-01-02):**
+
+| Ask | Done |
+|---|---|
+| "Move from" should start on the first place with stock, not empty | "Move from" shows the first place in its list (tree order, the places that hold some) until the person picks one. It is worked out on each render (`shownOtherId`), not stored, so it also shows when the rows arrive late, and a person's pick always wins. A direction press clears the pick, so "Move from" starts on its first place again. "Move to" still starts empty |
+| Center the caret in the location select | the card trigger uses `items-center`, so the caret sits in the middle of the card. `components/ui/select` does not change, so other selects look the same |
+
+Round 1 did not preselect anything: it set the pick to `null` on open and on every direction change. So before round 3, "Move from" always opened on "Pick a location".
