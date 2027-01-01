@@ -176,3 +176,74 @@ export const Selected: Story = {
     isChecked: true,
   },
 }
+
+// One card per status, each with packed AND unpacked stock, to compare the
+// status colors of the bar, the card and the badges in one view (design
+// guide *Tokens › Colors*, *Stock bar colors*).
+const statusBase: PantryItem = {
+  ...mockItem,
+  packageUnit: 'bag',
+  targetQuantity: 4,
+  refillThreshold: 2,
+}
+
+export const AllStatuses: Story = {
+  name: 'All statuses, packed and unpacked',
+  render: (args) => (
+    <div className="space-y-2">
+      <ItemCard
+        {...args}
+        item={{
+          ...statusBase,
+          id: 'ok',
+          name: 'Rice',
+          packedQuantity: 3,
+          unpackedQuantity: 0.5,
+        }}
+      />
+      <ItemCard
+        {...args}
+        item={{
+          ...statusBase,
+          id: 'warning',
+          name: 'Oats',
+          packedQuantity: 1,
+          unpackedQuantity: 1,
+        }}
+      />
+      <ItemCard
+        {...args}
+        item={{
+          ...statusBase,
+          id: 'error',
+          name: 'Flour',
+          packedQuantity: 1,
+          unpackedQuantity: 0.5,
+        }}
+      />
+      <ItemCard
+        {...args}
+        item={{
+          ...statusBase,
+          id: 'expiring',
+          name: 'Yogurt',
+          packedQuantity: 3,
+          unpackedQuantity: 0.5,
+          dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+        }}
+      />
+      <ItemCard
+        {...args}
+        item={{
+          ...statusBase,
+          id: 'inactive',
+          name: 'Brown rice',
+          packedQuantity: 2,
+          unpackedQuantity: 0.5,
+          isActive: false,
+        }}
+      />
+    </div>
+  ),
+  args: { tags: [], tagTypes: [] },
+}

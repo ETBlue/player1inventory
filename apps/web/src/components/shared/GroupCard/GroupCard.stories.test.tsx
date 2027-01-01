@@ -56,7 +56,7 @@ describe('GroupCard stories smoke tests', () => {
     const { container } = render(<ActiveNoTarget />)
     expect(screen.getByText('2 / 2 active')).toBeInTheDocument()
     expect(
-      container.querySelector('.bg-status-ok-background-muted'),
+      container.querySelector('.bg-status-ok-accessory-emphasized'),
     ).toBeInTheDocument()
   })
 
@@ -64,7 +64,7 @@ describe('GroupCard stories smoke tests', () => {
     const { container } = render(<AllInactive />)
     expect(screen.getByText('0 / 2 active')).toBeInTheDocument()
     expect(
-      container.querySelector('.bg-status-inactive-background-muted'),
+      container.querySelector('.bg-status-inactive-accessory-emphasized'),
     ).toBeInTheDocument()
   })
 

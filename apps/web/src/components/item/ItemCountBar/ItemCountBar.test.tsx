@@ -36,9 +36,9 @@ describe('ItemCountBar', () => {
   it('an outlined square has no fill color, and a filled one does', () => {
     render(<ItemCountBar current={1} target={2} status="ok" />)
     const [first, second] = squares()
-    expect(first?.className).toContain('bg-status-ok-background-muted')
+    expect(first?.className).toContain('bg-status-ok-accessory-emphasized')
     expect(second?.className).toContain('bg-transparent')
-    expect(second?.className).not.toContain('bg-status-ok-background-muted')
+    expect(second?.className).not.toContain('bg-status-ok-accessory-emphasized')
     // Both have the outline
     expect(second?.className).toContain('border-accessory-default')
   })
@@ -76,12 +76,23 @@ describe('ItemCountBar', () => {
       <ItemCountBar current={2} target={5} status="warning" />,
     )
     expect(filled()[0]?.className).toContain(
-      'bg-status-warning-background-muted',
+      'bg-status-warning-accessory-emphasized',
     )
     unmount()
 
     render(<ItemCountBar current={1} target={5} status="error" />)
-    expect(filled()[0]?.className).toContain('bg-status-error-background-muted')
+    expect(filled()[0]?.className).toContain(
+      'bg-status-error-accessory-emphasized',
+    )
+  })
+
+  it('uses the inactive packed color for the squares of an inactive item', () => {
+    // Squares are packed pieces: the packed color, not the unpacked one
+    // (design guide *Tokens › Colors*, *Stock bar colors*).
+    render(<ItemCountBar current={2} target={5} status="inactive" />)
+    const first = filled()[0]
+    expect(first).toHaveClass('bg-status-inactive-accessory-emphasized')
+    expect(first).not.toHaveClass('bg-status-inactive-accessory-muted')
   })
 
   it('draws nothing for an item with no target and no stock', () => {

@@ -38,10 +38,10 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         <div
           className={cn(
             'absolute left-0 top-0 bottom-0 w-1',
-            variant === 'ok' && 'bg-status-ok-background-muted',
-            variant === 'warning' && 'bg-status-warning-background-muted',
-            variant === 'error' && 'bg-status-error-background-muted',
-            variant === 'inactive' && 'bg-status-inactive-background-muted',
+            variant === 'ok' && 'bg-status-ok-accessory',
+            variant === 'warning' && 'bg-status-warning-accessory',
+            variant === 'error' && 'bg-status-error-accessory',
+            variant === 'inactive' && 'bg-status-inactive-accessory',
           )}
         />
       )}

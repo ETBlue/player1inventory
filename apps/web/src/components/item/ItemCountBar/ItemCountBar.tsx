@@ -22,10 +22,12 @@ interface ItemCountBarProps {
 }
 
 const FILL_BY_STATUS = {
-  ok: 'bg-status-ok-background-muted',
-  warning: 'bg-status-warning-background-muted',
-  error: 'bg-status-error-background-muted',
-  inactive: 'bg-status-inactive-background-muted',
+  ok: 'bg-status-ok-accessory-emphasized',
+  warning: 'bg-status-warning-accessory-emphasized',
+  error: 'bg-status-error-accessory-emphasized',
+  // Count squares are packed pieces, so they use the packed color (design
+  // guide *Tokens › Colors*, *Stock bar colors*).
+  inactive: 'bg-status-inactive-accessory-emphasized',
 } as const
 
 /**

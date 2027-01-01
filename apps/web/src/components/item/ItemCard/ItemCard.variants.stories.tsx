@@ -116,3 +116,48 @@ export const NonConsumable: Story = {
     tagTypes: [],
   },
 }
+
+// Active and inactive cards with packed AND unpacked stock, side by side.
+// Both states draw packed and unpacked stock in two colors (design guide
+// *Tokens › Colors*, *Stock bar colors*).
+const riceActive = {
+  ...mockItem,
+  id: 'rice-active',
+  name: 'Rice',
+  packageUnit: 'bag',
+  targetQuantity: 4,
+  refillThreshold: 1,
+  packedQuantity: 2,
+  unpackedQuantity: 0.5,
+}
+
+export const ActiveAndInactiveStock: Story = {
+  name: 'Active and inactive, packed and unpacked',
+  render: (args) => (
+    <div className="space-y-2">
+      <ItemCard {...args} item={riceActive} />
+      <ItemCard
+        {...args}
+        item={{
+          ...riceActive,
+          id: 'rice-inactive',
+          name: 'Brown rice',
+          isActive: false,
+        }}
+      />
+      <ItemCard
+        {...args}
+        item={{
+          ...riceActive,
+          id: 'oats-inactive',
+          name: 'Oats',
+          // An inactive item with no target: the bar is full.
+          targetQuantity: 0,
+          refillThreshold: 0,
+          isActive: false,
+        }}
+      />
+    </div>
+  ),
+  args: { tags: [], tagTypes: [] },
+}

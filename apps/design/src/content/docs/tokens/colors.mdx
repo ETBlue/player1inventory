@@ -69,13 +69,23 @@ Tokens are consumed through Tailwind utility classes via `@theme inline` mapping
 - Foreground (`importance-*-foreground`) — colored text on a neutral page background, e.g. a section label
 - Accessory (`importance-*-accessory`) — border color for outline-style buttons and badges
 
-**Status group** — six sub-variants covering fills, text, and borders at two intensities each:
-- Background — bold fill for icons, compact indicators, and badge fills
-- Background muted — softened fill for progress bar tracks and subtle highlights
-- Background inverse — tinted section background for status-aware card layouts
+**Status group** — six sub-variants, from the strongest to the softest:
 - Foreground — colored status text on a neutral background
-- Accessory — status-colored border at normal intensity
-- Accessory muted — subtle status-colored border (e.g. a low-key warning outline)
+- Background — bold fill for icons, compact indicators, and badge fills
+- Accessory emphasized — the packed part of a stock bar, and count squares
+- Accessory — status-colored border at normal intensity, and the edge stripe of a status card
+- Accessory muted — the unpacked part of a stock bar, and a subtle status-colored border
+- Background inverse — tinted section background for status-aware card layouts
+
+The `inactive` level is a warm grey. Lightness steps, in the order of the list:
+
+| Mode | ok, warning, error | inactive |
+|---|---|---|
+| Light | 40%, 60%, 70%, 80%, 85%, 97% | 30%, 50%, 60%, 75%, 85%, 97% |
+| Dark | 85%, 75%, 65%, 60%, 50%, 30% | 85%, 75%, 75%, 65%, 50%, 30% |
+
+The inactive grey steps further in light mode, and its emphasized and accessory steps swap
+order in dark mode, so the grey stock bar keeps a clear step between packed and unpacked.
 
 **Tag group** — exclusively for tag badge colors. Ten hues cover the full spectrum so each tag type can have a distinct color. Four sub-variants per hue:
 - Background — solid fill for active or selected badges
@@ -137,6 +147,37 @@ full table is in `apps/web/src/design-tokens/CLAUDE.md`.
 matches a search (`<mark>` on Cooking). Light `oklch(92% 16% 95)`, dark
 `oklch(40% 14% 85)`. Give the text `text-foreground-emphasized` too: a browser draws `<mark>`
 text black, which is dark on dark in dark mode.
+
+## Stock bar colors
+
+The stock bar of an item (item cards, quick edit, the Stock tab, group cards) always
+draws **packed** and **unpacked** stock in two different colors. This holds for an
+active item and for an item that is inactive at the location.
+
+| Item status | Packed stock | Unpacked stock |
+|---|---|---|
+| ok, warning, error, inactive | `bg-status-<level>-accessory-emphasized` | `bg-status-<level>-accessory-muted` |
+| no status | `bg-accessory-emphasized` | `bg-accessory-muted` |
+
+- **Packed stock is the stronger color.** `accessory-emphasized` is further from the card
+  than `accessory-muted` in both modes (darker in light mode, lighter in dark mode).
+- **Contrast** (approximate, against the card `background-elevated`):
+
+  | | Light | Dark |
+  |---|---|---|
+  | packed against unpacked: ok, warning, error | 1.6 to 1.8:1 | 1.8 to 1.9:1 |
+  | packed against unpacked: inactive | 2.5:1 | 2.7:1 |
+  | packed against the card: ok, warning, error | 2.4 to 2.7:1 | 4.0 to 4.5:1 |
+  | packed against the card: inactive | 3.7:1 | 6.1:1 |
+  | unpacked against the card | 1.5:1 | 2.2 to 2.4:1 |
+
+  The bar is not the only way to read the stock: the numbers next to it ("2 (+0.5) / 4
+  bag") carry the same value as text.
+- **A bar with no target** is drawn full. With unpacked stock it is split too: packed
+  stock first, then unpacked stock, by their share of the stock. This holds for every
+  status (owner review, 2027-01-01).
+- **The squares of a non-consumable item** count packed pieces only, so they use the
+  packed color.
 
 ## Element opacity
 

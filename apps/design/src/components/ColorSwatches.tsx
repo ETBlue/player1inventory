@@ -126,16 +126,19 @@ const statusBackgroundSwatches: SwatchEntry[] = [
   { token: "--status-inactive-background", label: "Inactive background" },
 ];
 
-const statusBackgroundMutedSwatches: SwatchEntry[] = [
-  { token: "--status-ok-background-muted", label: "OK Background Muted" },
+const statusAccessoryEmphasizedSwatches: SwatchEntry[] = [
+  { token: "--status-ok-accessory-emphasized", label: "OK Accessory Emphasized" },
   {
-    token: "--status-warning-background-muted",
-    label: "Warning Background Muted",
+    token: "--status-warning-accessory-emphasized",
+    label: "Warning Accessory Emphasized",
   },
-  { token: "--status-error-background-muted", label: "Error Background Muted" },
   {
-    token: "--status-inactive-background-muted",
-    label: "Inactive Background Muted",
+    token: "--status-error-accessory-emphasized",
+    label: "Error Accessory Emphasized",
+  },
+  {
+    token: "--status-inactive-accessory-emphasized",
+    label: "Inactive Accessory Emphasized",
   },
 ];
 
@@ -286,8 +289,8 @@ export function ColorSwatches() {
         entries={statusBackgroundSwatches}
       />
       <SwatchGroup
-        heading="Status — Background Muted"
-        entries={statusBackgroundMutedSwatches}
+        heading="Status — Accessory Emphasized"
+        entries={statusAccessoryEmphasizedSwatches}
       />
       <SwatchGroup
         heading="Status — Accessory"

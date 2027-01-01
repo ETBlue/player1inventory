@@ -205,17 +205,17 @@ describe('ItemProgressBar with partial segments', () => {
     // Should have an inner fill div (not just an empty track)
     const inner = container.querySelector('.flex-1 > div > div')
     expect(inner).toBeInTheDocument()
-    expect(inner).toHaveClass('bg-status-ok-background-muted')
+    expect(inner).toHaveClass('bg-status-ok-accessory-emphasized')
   })
   it('renders fill bar with inactive color when status is inactive and current > 0', () => {
     const { container } = render(
       <ItemProgressBar current={2} target={0} status="inactive" />,
     )
 
-    // Should have an inner fill div with bg-status-inactive-background-muted
+    // Should have an inner fill div with bg-status-inactive-accessory-emphasized
     const inner = container.querySelector('.flex-1 > div > div')
     expect(inner).toBeInTheDocument()
-    expect(inner).toHaveClass('bg-status-inactive-background-muted')
+    expect(inner).toHaveClass('bg-status-inactive-accessory-emphasized')
   })
 
   it('renders segmented bar with inactive fill color when status is inactive', () => {
@@ -229,7 +229,7 @@ describe('ItemProgressBar with partial segments', () => {
     // First two segments should be filled — check a filled segment's child div
     const firstSegment = defined(segments[0], 'the first segment')
     const fillDiv = firstSegment.querySelector('div')
-    expect(fillDiv).toHaveClass('bg-status-inactive-background-muted')
+    expect(fillDiv).toHaveClass('bg-status-inactive-accessory-emphasized')
   })
 
   it('renders continuous bar with inactive fill color when status is inactive', () => {
@@ -246,11 +246,13 @@ describe('ItemProgressBar with partial segments', () => {
     const progressBar = container.querySelector('[role="progressbar"]')
     expect(progressBar).toBeInTheDocument()
     // The Progress component renders a child div with the fill color via [&>div]
-    // We verify the wrapper has the inactive-muted class applied
+    // We verify the wrapper has the inactive packed color applied
     const wrapper = container.querySelector(
       '[data-testid="progress-track"] > div',
     )
-    expect(wrapper).toHaveClass('[&>div]:bg-status-inactive-background-muted')
+    expect(wrapper).toHaveClass(
+      '[&>div]:bg-status-inactive-accessory-emphasized',
+    )
   })
 
   it('uses segmented mode for measurement item with amountPerPackage when package count ≤ 30', () => {
@@ -345,6 +347,93 @@ describe('ItemProgressBar with partial segments', () => {
     expect(segments).toHaveLength(3)
     // First segment should be 100% filled
     expect(segments[0]).toHaveAttribute('data-fill', '100')
+  })
+})
+
+// Packed and unpacked stock of an inactive item get two different colors,
+// like an active item (design guide *Tokens › Colors*, *Stock bar colors*).
+describe('ItemProgressBar inactive packed and unpacked colors', () => {
+  const PACKED = 'bg-status-inactive-accessory-emphasized'
+  const UNPACKED = 'bg-status-inactive-accessory-muted'
+
+  it('user sees packed and unpacked stock of an inactive item in two colors (segmented)', () => {
+    // Given an inactive item with 2 packed and 0.5 unpacked of 4 packages
+    const { container } = render(
+      <ItemProgressBar
+        current={2.5}
+        target={4}
+        status="inactive"
+        packed={2}
+        unpacked={0.5}
+      />,
+    )
+
+    // Then the packed part uses the packed color, not the unpacked one
+    const segments = container.querySelectorAll('[data-segment]')
+    const packedDiv = defined(segments[0], 'segment 0').querySelector('div')
+    expect(packedDiv).toHaveClass(PACKED)
+    expect(packedDiv).not.toHaveClass(UNPACKED)
+    // And the unpacked part keeps the unpacked color
+    const unpackedDiv = defined(segments[2], 'segment 2').querySelector('div')
+    expect(unpackedDiv).toHaveClass(UNPACKED)
+  })
+
+  it('user sees packed and unpacked stock of an inactive item in two colors (continuous)', () => {
+    // Given an inactive item tracked in measurement, with unpacked stock
+    const { container } = render(
+      <ItemProgressBar
+        current={25}
+        target={40}
+        status="inactive"
+        targetUnit="measurement"
+        packed={20}
+        unpacked={5}
+      />,
+    )
+
+    // Then the packed and unpacked parts use two different colors
+    const parts = container.querySelectorAll(
+      '[data-testid="progress-track"] > div > div',
+    )
+    expect(defined(parts[0], 'packed part')).toHaveClass(PACKED)
+    expect(defined(parts[0], 'packed part')).not.toHaveClass(UNPACKED)
+    expect(defined(parts[1], 'unpacked part')).toHaveClass(UNPACKED)
+  })
+
+  it('user sees packed and unpacked stock of an inactive item with no target in two colors', () => {
+    // Given an inactive item with no target: 3 packed and 1 unpacked
+    render(
+      <ItemProgressBar
+        current={4}
+        target={0}
+        status="inactive"
+        packed={3}
+        unpacked={1}
+      />,
+    )
+
+    // Then the full bar is split: 75% packed color, 25% unpacked color
+    const packed = screen.getByTestId('bar-packed')
+    const unpacked = screen.getByTestId('bar-unpacked')
+    expect(packed).toHaveClass(PACKED)
+    expect(packed).not.toHaveClass(UNPACKED)
+    expect(packed).toHaveStyle({ width: '75%' })
+    expect(unpacked).toHaveClass(UNPACKED)
+    expect(unpacked).toHaveStyle({ left: '75%', width: '25%' })
+  })
+
+  it('draws one packed part and no unpacked part with no target and no unpacked stock', () => {
+    render(
+      <ItemProgressBar
+        current={2}
+        target={0}
+        status="inactive"
+        packed={2}
+        unpacked={0}
+      />,
+    )
+    expect(screen.getByTestId('bar-packed')).toHaveStyle({ width: '100%' })
+    expect(screen.queryByTestId('bar-unpacked')).toBeNull()
   })
 })
 

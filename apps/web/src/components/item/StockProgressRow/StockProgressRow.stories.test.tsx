@@ -7,10 +7,10 @@ const { Ok, DefaultSize, Low, Inactive, MeasurementUnit, NotConsumable } =
   composeStories(stories)
 
 const STATUS_CLASSES = {
-  ok: 'bg-status-ok-background-muted',
-  warning: 'bg-status-warning-background-muted',
-  error: 'bg-status-error-background-muted',
-  inactive: 'bg-status-inactive-background-muted',
+  ok: 'bg-status-ok-accessory-emphasized',
+  warning: 'bg-status-warning-accessory-emphasized',
+  error: 'bg-status-error-accessory-emphasized',
+  inactive: 'bg-status-inactive-accessory-emphasized',
 } as const
 
 describe('StockProgressRow stories smoke tests', () => {

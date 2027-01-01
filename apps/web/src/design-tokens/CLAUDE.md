@@ -39,7 +39,7 @@ already has. Pick an existing word before you make a new one.
 | foreground | `--foreground-<level>` | `muted`, `default`, `emphasized`, `colorless`, `colorless-inverse` |
 | accessory | `--accessory-<level>` | `muted`, `default`, `emphasized` |
 | importance | `--importance-<level>-<role>` | levels `primary`, `secondary`, `destructive`, `neutral`; roles `background`, `foreground`, `accessory` |
-| status | `--status-<level>-<role>[-muted\|-inverse]` | levels `ok`, `warning`, `error`, `inactive` |
+| status | `--status-<level>-<role>[-muted\|-emphasized\|-inverse]` | levels `ok`, `warning`, `error`, `inactive`; `-muted` and `-emphasized` on `accessory`, `-inverse` on `background` |
 | tag | `--tag-<hue>-<role>[-inverse]` | 10 hues |
 | opacity | `--opacity-<state>`, or `--opacity-<role>-<context>` | states `disabled`, `muted`, `dragging`; `icon-actionable` (role `icon`, context `actionable`) |
 
@@ -155,16 +155,21 @@ Tailwind classes: `bg-importance-primary-background`, `text-importance-primary-f
 
 ### Status tokens
 Four status levels, each with six sub-variants:
-- `--status-ok-background` (base)
-- `--status-ok-background-muted` (progress bar fills, softened fills)
 - `--status-ok-foreground` (text on surface)
-- `--status-ok-accessory` (borders)
-- `--status-ok-accessory-muted` (subtle borders)
+- `--status-ok-background` (solid fill: badges, icons)
+- `--status-ok-accessory-emphasized` (the packed part of a stock bar, count squares)
+- `--status-ok-accessory` (borders, the card's edge stripe)
+- `--status-ok-accessory-muted` (the unpacked part of a stock bar, subtle borders)
 - `--status-ok-background-inverse` (tinted background for status cards)
 
-Levels: `ok`, `warning`, `error`, `inactive`
+Levels: `ok`, `warning`, `error`, `inactive`. The `inactive` level is a warm grey.
 
-Tailwind classes: `bg-status-ok-background`, `bg-status-ok-background-muted`, `text-status-ok-foreground`, `bg-status-ok-background-inverse`, etc.
+Lightness, in the order foreground, background, accessory-emphasized, accessory,
+accessory-muted, background-inverse: light 40/60/70/80/85/97% (inactive 30/50/60/75/85/97%);
+dark 85/75/65/60/50/30% (inactive 85/75/75/65/50/30%). Until 2027-01-01 there was a `-background-muted` variant; the owner's retune
+replaced it with `-accessory-emphasized`. Design guide: *Tokens › Colors*, *Stock bar colors*.
+
+Tailwind classes: `bg-status-ok-background`, `bg-status-ok-accessory-emphasized`, `text-status-ok-foreground`, `bg-status-ok-background-inverse`, etc.
 
 ### Tag colors
 10 tag color presets, each with four sub-variants:
@@ -212,9 +217,9 @@ Tag group: `tag-orange`, ..., `tag-rose` + `*-inverse` (20 variants)
 <Card variant="error">     {/* bg-status-error-background-inverse + red left bar */}
 <Card variant="inactive">  {/* bg-status-inactive-background-inverse + gray left bar */}
 
-// Progress bars use -muted fills (softer than base status color)
-<div className="bg-status-ok-background-muted" />
-<div className="bg-status-warning-background-muted" />
+// Stock bars: packed stock uses -accessory-emphasized, unpacked stock -accessory-muted
+<div className="bg-status-ok-accessory-emphasized" />
+<div className="bg-status-warning-accessory-emphasized" />
 
 // Tag badges use tag variants (inverse = light tint; solid = bold)
 <Badge variant="tag-teal-inverse">Storage</Badge>   {/* light tint bg, colored border */}
