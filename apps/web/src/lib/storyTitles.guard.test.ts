@@ -14,6 +14,7 @@
 //
 // The order of the groups in the sidebar lives in `.storybook/preview.tsx`
 // (`storySort`). Keep both lists the same when you add a group.
+import { execSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -109,6 +110,57 @@ function titleProblem(title: string | null): string | null {
   return null
 }
 
+// Storybook builds a story id from the title and the export name:
+// `sanitize(title)--sanitize(startCase(exportName))` (`toId` and
+// `storyNameFromExport` in `storybook/internal/csf`). These two copy that
+// rule, so a link to a story can be checked without a Storybook build.
+function sanitize(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+function storyNameFromExport(name: string): string {
+  return (name.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+/g) ?? []).join(' ')
+}
+
+/** Every story id (and `--docs` id, for a file with autodocs) in the stories. */
+function storyIds(files: string[]): Set<string> {
+  const ids = new Set<string>()
+  for (const file of files) {
+    const src = readFileSync(file, 'utf8')
+    const title = metaTitle(src)
+    if (!title) continue
+    const kind = sanitize(title)
+    for (const m of src.matchAll(/^export const (\w+)/gm)) {
+      ids.add(`${kind}--${sanitize(storyNameFromExport(m[1] ?? ''))}`)
+    }
+    if (src.includes("'autodocs'")) ids.add(`${kind}--docs`)
+  }
+  return ids
+}
+
+// The repo root, from `apps/web/src/lib/`.
+const ROOT = join(SRC, '..', '..', '..')
+
+/** Every `?path=/story/<id>` or `?path=/docs/<id>` link in the tracked docs. */
+function storybookLinks(): { file: string; id: string }[] {
+  const files = execSync('git ls-files -- "*.md" "*.mdx" "*.astro" "*.mjs"', {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter((f) => f && !f.startsWith('.worktrees/'))
+  return files.flatMap((file) =>
+    [
+      ...readFileSync(join(ROOT, file), 'utf8').matchAll(
+        /\?path=\/(?:story|docs)\/([a-z0-9-]+--[a-z0-9-]+)/g,
+      ),
+    ].map((m) => ({ file, id: m[1] ?? '' })),
+  )
+}
+
 describe('Storybook story titles', () => {
   const files = storyFiles(SRC)
 
@@ -125,6 +177,26 @@ describe('Storybook story titles', () => {
         : []
     })
     expect(problems).toEqual([])
+  })
+
+  it('every Storybook link in the docs points to a story that exists', () => {
+    // A story id comes from the title, so renaming a title breaks every
+    // link to it (the design guide links to the UI Library stories).
+    const ids = storyIds(files)
+    const links = storybookLinks()
+    expect(links.length).toBeGreaterThan(0)
+    const broken = links.filter((link) => !ids.has(link.id))
+    expect(broken).toEqual([])
+  })
+
+  it('builds story ids the way Storybook does', () => {
+    expect(sanitize('Components/Names & Suggestions/LinkSuggestionLine')).toBe(
+      'components-names-suggestions-linksuggestionline',
+    )
+    expect(sanitize(storyNameFromExport('WithIconLoading'))).toBe(
+      'with-icon-loading',
+    )
+    expect(sanitize(storyNameFromExport('Step2Done'))).toBe('step-2-done')
   })
 
   it('reads the meta title, not a story arg called title', () => {

@@ -104,6 +104,13 @@ It reads only the `title` key at the top level of the meta object (`const meta =
 the link title in `LinkSuggestionLine.stories.tsx`) is not read. The guard does not check the
 `Pages/` tree against the route files: that is still a review step.
 
+It also checks every Storybook link (`?path=/story/<id>` or `?path=/docs/<id>`) in the
+tracked `.md`, `.mdx`, `.astro` and `.mjs` files. A story id comes from the title and the
+export name, so a title rename breaks the links to it. The guard builds the ids the way
+Storybook does (`sanitize(title)--sanitize(startCase(exportName))`). On 2027-01-01 the
+built ids matched every story in `storybook-static/index.json`. A `--docs` id is valid only
+for a file with `autodocs`; no story file has it today, so link to a story, not to `--docs`.
+
 ## Code folders that do not match their group yet
 
 The folders did not move in option A. These differ from their Storybook group:
