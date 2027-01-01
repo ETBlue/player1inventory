@@ -6,6 +6,7 @@ import {
   type MovePlace,
   MoveStockDialog,
   type MoveStockRequest,
+  shownOtherId,
 } from '@/components/item/MoveStockDialog'
 import { Button } from '@/components/ui/button'
 import { useDisplayName } from '@/hooks/useDisplayName'
@@ -121,6 +122,10 @@ export function MoveStockAction({
     [targets],
   )
 
+  // The place the dialog shows: the person's pick, or in "Move from" the
+  // first place that holds stock (`shownOtherId`)
+  const shownId = shownOtherId(direction, otherId, sources)
+
   const daysMode =
     inferExpirationMode({
       ...(item.expirationMode ? { expirationMode: item.expirationMode } : {}),
@@ -130,7 +135,7 @@ export function MoveStockAction({
     }) === 'days from purchase'
   const purchaseDates = useMovePurchaseDates(
     item.id,
-    otherId ? [placeId, otherId] : [placeId],
+    shownId ? [placeId, shownId] : [placeId],
     open && daysMode,
   )
 
@@ -158,7 +163,7 @@ export function MoveStockAction({
   if (!placeLocation || directions.length === 0) return null
 
   const withDate = (p: MovePlace): MovePlace =>
-    p.locationId === placeId || p.locationId === otherId
+    p.locationId === placeId || p.locationId === shownId
       ? { ...p, purchaseDate: purchaseDates.get(p.locationId) }
       : p
   const place = withDate({
@@ -214,7 +219,8 @@ export function MoveStockAction({
           })}
           {...(disabled && disabledHint ? { 'aria-describedby': hintId } : {})}
           onClick={() => {
-            // "Out of" first when it is possible, as before 2027-01-01
+            // "Out of" first when it is possible, as before 2027-01-01.
+            // No pick yet: "Move from" shows its first place by itself.
             setDirection(directions[0] ?? 'out')
             setOtherId(null)
             setOpen(true)

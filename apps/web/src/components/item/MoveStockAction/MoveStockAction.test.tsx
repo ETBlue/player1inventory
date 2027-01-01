@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { shownOtherId } from '@/components/item/MoveStockDialog'
 import { db } from '@/db'
 import {
   createItem,
@@ -160,16 +161,18 @@ describe('MoveStockAction (local)', () => {
     expect(
       within(dialog).getByRole('button', { name: 'Into House' }),
     ).toHaveAttribute('aria-pressed', 'true')
-    // And "Move from" offers only Car (Go bag holds none)
-    await user.click(
-      within(dialog).getByRole('combobox', { name: 'Move from' }),
-    )
+    // And "Move from" already shows Car, the first place with water, and
+    // offers only Car (Go bag holds none)
+    const from = within(dialog).getByRole('combobox', { name: 'Move from' })
+    expect(from).toHaveTextContent('Car')
+    await user.click(from)
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Car',
     ])
-    await user.click(screen.getByRole('option', { name: 'Car' }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
 
-    // When the user moves all of Car's 3 bottles
+    // When the user moves all of Car's 3 bottles, with no pick of their own
     await user.click(within(dialog).getByRole('button', { name: 'Move all' }))
     await user.click(within(dialog).getByRole('button', { name: 'Move' }))
 
@@ -296,5 +299,29 @@ describe('moveDirections', () => {
         sources: two,
       }),
     ).toEqual([])
+  })
+})
+
+describe('shownOtherId', () => {
+  const place = (id: string) => ({ locationId: id, label: id, name: id })
+
+  it('"Move from" starts on the first place that holds stock', () => {
+    expect(shownOtherId('in', null, [place('a'), place('b')])).toBe('a')
+  })
+
+  it('the place the person picked always wins', () => {
+    expect(shownOtherId('in', 'b', [place('a'), place('b')])).toBe('b')
+    expect(shownOtherId('out', 'b', [place('a'), place('b')])).toBe('b')
+  })
+
+  it('shows the first place when the rows come late, and nothing before', () => {
+    // Before the rows of the other places are read: no place to show
+    expect(shownOtherId('in', null, [])).toBeNull()
+    // When they arrive, with no pick yet: the first one
+    expect(shownOtherId('in', null, [place('c')])).toBe('c')
+  })
+
+  it('"Move to" has no start place', () => {
+    expect(shownOtherId('out', null, [place('a')])).toBeNull()
   })
 })

@@ -268,7 +268,7 @@ describe('MoveStockDialog', () => {
     })
 
     it('user sees only the places that hold the item in "Move from"', async () => {
-      // Given "Into House", nothing picked
+      // Given "Into House", nothing picked by the person
       const user = userEvent.setup()
       render(<OnlyInto />)
 
@@ -282,8 +282,8 @@ describe('MoveStockDialog', () => {
       ])
     })
 
-    it('user sees "Out of House" off, with why, when House holds none, and Move stays off until a source is picked', async () => {
-      // Given House holds no water
+    it('user sees "Out of House" off, with why, when House holds none, and "Move from" starts on the first place with stock', async () => {
+      // Given House holds no water, and the person has picked nothing
       const user = userEvent.setup()
       render(<OnlyInto />)
 
@@ -296,19 +296,22 @@ describe('MoveStockDialog', () => {
       expect(
         within(group).getByRole('button', { name: 'Into House' }),
       ).toHaveAttribute('aria-pressed', 'true')
-      // And "Move from" asks for a pick
-      expect(
-        screen.getByRole('combobox', { name: 'Move from' }),
-      ).toBeInTheDocument()
-      // And nothing can be added before a source is picked
+      // And "Move from" starts on Go bag, the first place in the list that
+      // holds water (owner review of #774, round 3)
+      const from = screen.getByRole('combobox', { name: 'Move from' })
+      expect(from).toHaveTextContent('Go bag')
+      expect(from).not.toHaveTextContent('Pick a location')
+      // And an amount can be set at once, up to Go bag's 1
+      await user.click(morePacked())
       expect(morePacked()).toBeDisabled()
-      expect(moveButton()).toBeDisabled()
+      expect(moveButton()).toBeEnabled()
 
-      // When the user picks Car
-      await user.click(screen.getByRole('combobox', { name: 'Move from' }))
+      // When the user picks Car instead
+      await user.click(from)
       await user.click(screen.getByRole('option', { name: 'Car' }))
 
-      // Then an amount can be set, up to Car's 2
+      // Then Car stays picked, and the amount goes up to Car's 2
+      expect(from).toHaveTextContent('Car')
       await user.click(morePacked())
       await user.click(morePacked())
       expect(morePacked()).toBeDisabled()
@@ -335,7 +338,7 @@ describe('MoveStockDialog', () => {
       ).toBeInTheDocument()
     })
 
-    it('user can switch the direction, and the pick and amount start again', async () => {
+    it('user can switch the direction: "Move from" starts on the first place with stock, and the amount starts again', async () => {
       // Given "Out of House" with Go bag picked and 3 bottles set
       const user = userEvent.setup()
       render(<SameDate />)
@@ -346,10 +349,11 @@ describe('MoveStockDialog', () => {
       // When the user presses "Into House"
       await user.click(screen.getByRole('button', { name: 'Into House' }))
 
-      // Then "Move from" asks for a pick, and the amount is 0 again
+      // Then "Move from" starts on Go bag, the first place that holds
+      // water, and the amount is 0 again
       expect(
         screen.getByRole('combobox', { name: 'Move from' }),
-      ).toHaveTextContent('Pick a location')
+      ).toHaveTextContent('Go bag')
       expect(
         screen.getByRole('spinbutton', { name: /^packed \(bottle\)/i }),
       ).toHaveValue(0)

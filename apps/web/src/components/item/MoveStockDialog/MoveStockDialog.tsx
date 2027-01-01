@@ -103,13 +103,34 @@ export interface MoveStockDialogProps {
   targets: MovePlace[]
   /** "Move from" (in): the places in `targets` that hold some of the item. */
   sources: MovePlace[]
-  /** The picked place of the list of this direction, or `null` before a pick. */
+  /**
+   * The place the person picked in the list of this direction, or `null`
+   * before a pick. With `null`, "Move from" shows the first place of
+   * `sources` (`shownOtherId`).
+   */
   otherId: string | null
   onOtherChange: (locationId: string) => void
   isOpen: boolean
   onClose: () => void
   /** Rejects when the move is refused. The dialog stays open then. */
   onMove: (request: MoveStockRequest) => Promise<void>
+}
+
+/**
+ * The place the select shows. "Move from" starts on the first place in the
+ * list that holds stock, so the person does not have to pick one first
+ * (owner review of #774, round 3). A place the person picked always wins.
+ * "Move to" has no start place: the person picks where the stock goes.
+ * The place is worked out on each render, not stored, so when the rows of
+ * the other places come late, the first one shows as soon as it arrives.
+ */
+export function shownOtherId(
+  direction: MoveDirection,
+  otherId: string | null,
+  sources: readonly MovePlace[],
+): string | null {
+  if (otherId !== null) return otherId
+  return direction === 'in' ? (sources[0]?.locationId ?? null) : null
 }
 
 function withStock(item: PantryItem, stock: ItemStock | undefined) {
@@ -149,7 +170,8 @@ export function MoveStockDialog({
 
   const moveOut = direction === 'out'
   const others = moveOut ? targets : sources
-  const other = others.find((p) => p.locationId === otherId) ?? null
+  const shownId = shownOtherId(direction, otherId, sources)
+  const other = others.find((p) => p.locationId === shownId) ?? null
   const source = moveOut ? place : other
   const target = moveOut ? other : place
   const sourceStock = source?.stock
@@ -289,7 +311,7 @@ export function MoveStockDialog({
     <>
       <Label htmlFor={id}>{label}</Label>
       <Select
-        value={otherId ?? ''}
+        value={other?.locationId ?? ''}
         onValueChange={onOtherChange}
         disabled={locked}
       >
