@@ -273,6 +273,10 @@ writes the two rows **in order of `locationId`**, whichever is the source.
 Both open the same **Move stock** dialog. The button is hidden where the person is only a
 `viewer` at the source, or when the source holds 0. Select mode gets no bulk move for now.
 
+> **Changed 2027-01-01 (owner request):** the stock can also move INTO the picked place.
+> The button now also shows where the picked place holds 0, when another place holds some.
+> See section 9.
+
 ### 5.2 The dialog
 
 | Field | Notes |
@@ -358,3 +362,23 @@ one, after Railway shows M1 active. If M1 merges before the next release, it can
 
 The earlier owner rules stay: stock can move between all locations the person can use, not
 only into sub-locations, and the expiry date and the purchase date go with the stock.
+
+---
+
+## 9. Move into the picked place (owner request 2027-01-01)
+
+The owner asked: "in the quick edit dialog, allow user to move from as well as move to
+active location". Until then the picked place was always the source.
+
+| Part | Decision |
+|---|---|
+| The control | two buttons joined in one row at the top of the dialog: **Out of `{place}`** and **Into `{place}`** (TW 從`{place}`移出 / 移進`{place}`). They name the place, never "here". Shown only when both directions are possible |
+| Into | **Move from**: a select of the other places that hold some of the item, where the person is `participant` or higher (local: every place), as tree paths. **To** is the picked place, fixed |
+| Default | **Out of**, when it is possible, as before. Else **Into** |
+| The button | shows when at least one direction is possible; hidden only when none is. Its accessible name says which: "Move {item} from / into / into or out of {place}" |
+| Everything else | the same, with source and target swapped: the caps, the date choice, the new-place fields, the inactive box, the race guard (`fromBaseUpdatedAt` is the row of the real source), the roles |
+| Server | no change: `moveStock` already takes any from and to |
+| Where | the quick edit dialog and the item Stock tab (the dialog is shared) |
+
+The rules people see are in the design guide, *Components › Dialog*, *The move stock dialog*.
+
