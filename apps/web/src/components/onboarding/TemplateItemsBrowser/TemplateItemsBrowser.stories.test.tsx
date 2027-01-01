@@ -218,7 +218,11 @@ describe('TemplateItemsBrowser stories smoke tests', () => {
     })
 
     it('user sees Filters, Checked only, then Search last, and the Select all shown checkbox only while filtered', async () => {
-      render(<Interactive onlyKeys={FewItems.args.onlyKeys} />)
+      render(
+        <Interactive
+          onlyKeys={defined(FewItems.args.onlyKeys, 'the ten FewItems keys')}
+        />,
+      )
       const user = userEvent.setup()
       const search = screen.getByRole('button', { name: 'Search' })
       const row = search.parentElement as HTMLElement
