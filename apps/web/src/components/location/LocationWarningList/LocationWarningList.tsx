@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { TriangleAlert } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/badge'
+import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { useDisplayName } from '@/hooks/useDisplayName'
 import { useLocations } from '@/hooks/useLocations'
 import {
@@ -29,6 +29,15 @@ const MARK_KEY: Record<WarningKind, string> = {
   expiring: 'locationWarnings.mark.expiring',
   notChecked: 'locationWarnings.mark.notChecked',
   low: 'locationWarnings.mark.low',
+}
+
+/** The colour of each mark (owner review of #773, round 2): expiring in
+ * the error colour, not checked neutral, low stock in the warning colour.
+ * The rule: design guide *Patterns › Notes*, *The warning panel*. */
+const MARK_VARIANT: Record<WarningKind, BadgeProps['variant']> = {
+  expiring: 'error-inverse',
+  notChecked: 'neutral-outline',
+  low: 'warning-inverse',
 }
 
 const COUNT_KEY: Record<WarningKind, string> = {
@@ -130,7 +139,7 @@ export function LocationWarningList({
                   {entry.kinds.map((kind) => (
                     <Badge
                       key={kind}
-                      variant="warning-inverse"
+                      variant={MARK_VARIANT[kind]}
                       className="normal-case"
                       data-warning-kind={kind}
                     >

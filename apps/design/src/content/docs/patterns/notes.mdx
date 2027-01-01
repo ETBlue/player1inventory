@@ -152,7 +152,7 @@ the owner request of 2027-01-01):
 | the count line | "3 items: 2 expiring, 1 not checked, 1 low", in muted text. First the number of items, then the number for each warning that is on, in the order expiring, not checked, low. A warning that is on shows with 0 too, so the line also says which warnings are on. A warning that is on at a sub-location the location includes counts as on |
 | **one list** | every item that needs attention, **once**. An item with two or three warnings is one row, not one row per warning |
 | each item | its name as a link to its item page, then a **mark for each of its warnings** |
-| a mark | a small badge with a short text: "Expiring", "Not checked", "Low stock" (TW 快到期, 久未檢查, 庫存不足). Variant `warning-inverse`, `normal-case`, in the order expiring, not checked, low. The text says the warning, so the colour is never the only sign. A warning that is off gives no mark |
+| a mark | a small badge with a short text: "Expiring", "Not checked", "Low stock" (TW 快到期, 久未檢查, 庫存不足). One colour per warning (owner review of #773, round 2): **Expiring** in the error colour (`error-inverse`), **Not checked** neutral (`neutral-outline`), **Low stock** in the warning colour (`warning-inverse`). `normal-case`, in the order expiring, not checked, low. The text says the warning, so the colour is never the only sign. A warning that is off gives no mark |
 | an item in a sub-location | after the name, "in Power" (the sub-location's name). Sub-location items show only with "Include sub-locations" AND "Show warnings from sub-locations" for the location. The same item in two places is two rows, because each place has its own warnings |
 | nothing in the list | "Nothing at Go bag.", with no count line |
 

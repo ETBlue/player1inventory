@@ -69,6 +69,19 @@ describe('LocationWarningList stories', () => {
     expect(
       screen.getByText('3 items: 2 expiring, 2 not checked, 1 low'),
     ).toBeInTheDocument()
+    // Each warning has its own colour (owner review of #773, round 2)
+    expect(within(milk).getByText('Expiring')).toHaveClass(
+      'bg-status-error-background-inverse',
+      'text-status-error-foreground',
+    )
+    expect(within(milk).getByText('Not checked')).toHaveClass(
+      'border-importance-neutral-background',
+      'text-importance-neutral-foreground',
+    )
+    expect(within(milk).getByText('Low stock')).toHaveClass(
+      'bg-status-warning-background-inverse',
+      'text-status-warning-foreground',
+    )
   })
 
   it('user sees no mark and no count for a warning that is off', () => {
