@@ -1632,7 +1632,15 @@ async function scanMoveStock(page: import('@playwright/test').Page) {
     ),
   ).toBeVisible()
   await injectAxe(page)
-  await checkDialogA11y(page, await dialogSelector(page, 'Move Water'))
+  // The pressed direction button ("Out of My Home") is a FILLED `neutral`
+  // button. It has the same known defect as the filled buttons in
+  // `KNOWN_FILLED_BUTTON_CONTRAST` (e2e/helpers/axe.ts): `opacity-90` inside
+  // a dialog. The same variant on a page passes (the Theme and Language
+  // buttons). Excluded from the contrast rule only; every other rule still
+  // checks it. Remove with the `opacity-90` fix.
+  await checkDialogA11y(page, await dialogSelector(page, 'Move Water'), [
+    ['button.bg-importance-neutral-background[aria-pressed="true"]'],
+  ])
 }
 
 // The template list of a plain name field (`TemplateSuggestions`, in the page

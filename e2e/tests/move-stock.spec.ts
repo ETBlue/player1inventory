@@ -22,8 +22,11 @@ import { StockPagerPage } from '../pages/StockPagerPage'
 //
 // Three locations: Water is at My Home and Car. Office never held it. Car
 // must not change in any test: a move that wrote the wrong row fails there.
+// Rice is stocked at My Home with 0 and at Car with 2: My Home can only take
+// some in (the "into" direction, owner request 2027-01-01).
 
 const WATER = 'item-water'
+const RICE = 'item-rice'
 
 const FIXTURE: Fixture = {
   locations: [
@@ -32,7 +35,10 @@ const FIXTURE: Fixture = {
     { key: 'CAR', name: 'Car' },
   ],
   vendors: [],
-  items: [{ id: WATER, name: 'Water' }],
+  items: [
+    { id: WATER, name: 'Water' },
+    { id: RICE, name: 'Rice' },
+  ],
   stocks: [
     {
       itemId: WATER,
@@ -47,6 +53,22 @@ const FIXTURE: Fixture = {
       location: 'CAR',
       packedQuantity: 3,
       targetQuantity: 4,
+      refillThreshold: 1,
+      isActive: true,
+    },
+    {
+      itemId: RICE,
+      location: 'HOME',
+      packedQuantity: 0,
+      targetQuantity: 2,
+      refillThreshold: 1,
+      isActive: true,
+    },
+    {
+      itemId: RICE,
+      location: 'CAR',
+      packedQuantity: 2,
+      targetQuantity: 2,
       refillThreshold: 1,
       isActive: true,
     },
@@ -142,6 +164,54 @@ test.describe('move stock between locations — items', () => {
     await page.goto(`/items/${WATER}/log`)
     await expect(
       item.getLogEntries().filter({ hasText: 'Moved to Office' }),
+    ).toHaveCount(1)
+  })
+
+  test('user can move stock into the picked place from quick edit', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // Given Rice at My Home with 0 packs, 2 at Car, none at Office
+    const ids = await seed(page, request, baseURL)
+    const home = ids.HOME as string
+    const office = ids.OFFICE as string
+    const car = ids.CAR as string
+    const pantry = new PantryPage(page)
+    const move = new MoveStockDialogPage(page)
+    await pantry.navigateTo()
+
+    // When the user opens quick edit of Rice at My Home and presses Move…
+    // (shown although My Home holds none: Car holds some)
+    await pantry.clickQuickUpdate('Rice')
+    await move.getMoveButton('Rice', 'My Home').click()
+
+    // And moves 2 packs from Car into My Home
+    await move.pickSource('Car')
+    await move.increasePacked(2)
+    await move.submit()
+
+    // Then both dialogs close
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+
+    // And My Home has 2, Car has 0, and Office still never held Rice
+    await expect
+      .poll(
+        async () =>
+          (await readStockAt(page, request, baseURL, RICE, home))
+            ?.packedQuantity,
+      )
+      .toBe(2)
+    expect(
+      (await readStockAt(page, request, baseURL, RICE, car))?.packedQuantity,
+    ).toBe(0)
+    expect(await readStockAt(page, request, baseURL, RICE, office)).toBeFalsy()
+
+    // And the My Home log names where the stock came from
+    const item = new ItemPage(page)
+    await page.goto(`/items/${RICE}/log`)
+    await expect(
+      item.getLogEntries().filter({ hasText: 'Moved from Car' }),
     ).toHaveCount(1)
   })
 

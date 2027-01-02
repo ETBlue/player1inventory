@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { shownOtherId } from '@/components/item/MoveStockDialog'
 import { db } from '@/db'
 import {
   createItem,
@@ -13,7 +14,7 @@ import {
   upsertItemStock,
 } from '@/db/operations'
 import type { PantryItem } from '@/types'
-import { MoveStockAction } from './MoveStockAction'
+import { MoveStockAction, moveDirections } from './MoveStockAction'
 
 // The Move… button with its real reads and write, local mode (Dexie). The
 // dialog's own rules are in `MoveStockDialog.stories.test.tsx`.
@@ -65,19 +66,21 @@ describe('MoveStockAction (local)', () => {
     const onMoved = vi.fn()
     render(
       wrap(
-        <MoveStockAction
-          item={item}
-          sourceLocationId={house.id}
-          onMoved={onMoved}
-        />,
+        <MoveStockAction item={item} locationId={house.id} onMoved={onMoved} />,
       ),
     )
 
     // When the user opens the dialog and picks Go bag, by its path
     await user.click(
-      await screen.findByRole('button', { name: 'Move Water from House' }),
+      await screen.findByRole('button', {
+        name: 'Move Water into or out of House',
+      }),
     )
     const dialog = await screen.findByRole('dialog')
+    // "Out of House" is picked first
+    expect(
+      within(dialog).getByRole('button', { name: 'Out of House' }),
+    ).toHaveAttribute('aria-pressed', 'true')
     await user.click(within(dialog).getByRole('combobox', { name: 'Move to' }))
     const options = screen.getAllByRole('option').map((o) => o.textContent)
     // Then House itself is not offered
@@ -113,13 +116,13 @@ describe('MoveStockAction (local)', () => {
     // When the button mounts
     render(
       <QueryClientProvider client={queryClient}>
-        <MoveStockAction item={item} sourceLocationId={house.id} />
+        <MoveStockAction item={item} locationId={house.id} />
       </QueryClientProvider>,
     )
 
     // Then it is there at once, with no wait for a read
     const button = screen.getByRole('button', {
-      name: 'Move Water from House',
+      name: /^Move Water .*House$/,
     })
     // And it stays off until the rows are read: the move needs them
     expect(button).toBeDisabled()
@@ -128,31 +131,85 @@ describe('MoveStockAction (local)', () => {
     expect(button).not.toHaveAttribute('aria-describedby')
   })
 
-  it('user sees no Move button where the source holds nothing', async () => {
-    // Given water at House with 0 bottles, and 3 at Car
-    const { house, car, item } = await setup()
+  it('user can move stock into the picked place when it holds none', async () => {
+    // Given water at House with 0 bottles, 3 at Car, none at Go bag
+    const user = userEvent.setup()
+    const { house, bag, car, item } = await setup()
     await upsertItemStock(item.id, house.id, { packedQuantity: 0 })
     const emptyHere = (await getItem(item.id, house.id)) as PantryItem
-    const { rerender } = render(
-      wrap(<MoveStockAction item={emptyHere} sourceLocationId={car.id} />),
+    const onMoved = vi.fn()
+    render(
+      wrap(
+        <MoveStockAction
+          item={emptyHere}
+          locationId={house.id}
+          onMoved={onMoved}
+        />,
+      ),
     )
 
-    // Then Car (3 bottles) has a Move button
+    // Then House has a Move button for "into" only
+    await user.click(
+      await screen.findByRole('button', { name: 'Move Water into House' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+
+    // And the dialog opens on "into"; "Out of House" shows, off
     expect(
-      await screen.findByRole('button', { name: 'Move Water from Car' }),
-    ).toBeInTheDocument()
+      within(dialog).getByRole('button', { name: 'Out of House' }),
+    ).toBeDisabled()
+    expect(
+      within(dialog).getByRole('button', { name: 'Into House' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    // And "Move from" already shows Car, the first place with water, and
+    // offers only Car (Go bag holds none)
+    const from = within(dialog).getByRole('combobox', { name: 'Move from' })
+    expect(from).toHaveTextContent('Car')
+    await user.click(from)
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Car',
+    ])
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
 
-    // When the source is House (0 bottles)
-    rerender(
-      wrap(<MoveStockAction item={emptyHere} sourceLocationId={house.id} />),
+    // When the user moves all of Car's 3 bottles, with no pick of their own
+    await user.click(within(dialog).getByRole('button', { name: 'Move all' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Move' }))
+
+    // Then House has 3, Car 0, and Go bag did not change
+    await waitFor(() => expect(onMoved).toHaveBeenCalled())
+    expect((await getItemStock(item.id, house.id))?.packedQuantity).toBe(3)
+    expect((await getItemStock(item.id, car.id))?.packedQuantity).toBe(0)
+    expect(await getItemStock(item.id, bag.id)).toBeUndefined()
+  })
+
+  it('user sees no Move button when no move is possible', async () => {
+    // Given water at House with 0 bottles, and no other place holds any
+    const { house, car, item } = await setup()
+    await upsertItemStock(item.id, house.id, { packedQuantity: 0 })
+    await upsertItemStock(item.id, car.id, { packedQuantity: 0 })
+    const emptyHere = (await getItem(item.id, house.id)) as PantryItem
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MoveStockAction item={emptyHere} locationId={house.id} />
+      </QueryClientProvider>,
     )
 
-    // Then no Move button shows
+    // When the item's rows at every location are read (so the absence
+    // below is not the loading state)
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: /^Move Water from/ }),
-      ).not.toBeInTheDocument(),
+        queryClient.getQueryData(['itemStocks', item.id, 'all']),
+      ).toHaveLength(2),
     )
+
+    // Then no Move button shows at House
+    expect(
+      screen.queryByRole('button', { name: /^Move Water/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('user sees why Move is off while the form has unsaved edits', async () => {
@@ -162,7 +219,7 @@ describe('MoveStockAction (local)', () => {
       wrap(
         <MoveStockAction
           item={item}
-          sourceLocationId={house.id}
+          locationId={house.id}
           disabled
           disabledHint="Save or discard changes first."
         />,
@@ -171,7 +228,7 @@ describe('MoveStockAction (local)', () => {
 
     // Then it is off and names the reason
     const button = await screen.findByRole('button', {
-      name: 'Move Water from House',
+      name: 'Move Water into or out of House',
     })
     expect(button).toBeDisabled()
     expect(button).toHaveAccessibleDescription('Save or discard changes first.')
@@ -183,5 +240,88 @@ describe('MoveStockAction (local)', () => {
     expect(hint.parentElement).toBe(row)
     expect(row).toHaveClass('flex', 'items-center')
     expect(hint).toHaveClass('leading-4')
+  })
+})
+
+describe('moveDirections', () => {
+  const place = (id: string) => ({ locationId: id, label: id, name: id })
+  const two = [place('a'), place('b')]
+
+  it('gives "out" first when both are possible', () => {
+    expect(
+      moveDirections({
+        canEditPlace: true,
+        placeHolds: true,
+        targets: two,
+        sources: [place('a')],
+      }),
+    ).toEqual(['out', 'in'])
+  })
+
+  it('gives only "in" when the picked place holds none', () => {
+    expect(
+      moveDirections({
+        canEditPlace: true,
+        placeHolds: false,
+        targets: two,
+        sources: [place('a')],
+      }),
+    ).toEqual(['in'])
+  })
+
+  it('gives only "out" when no other place holds the item', () => {
+    expect(
+      moveDirections({
+        canEditPlace: true,
+        placeHolds: true,
+        targets: two,
+        sources: [],
+      }),
+    ).toEqual(['out'])
+  })
+
+  it('gives nothing when no move is possible', () => {
+    // No other place may take it, and none holds it
+    expect(
+      moveDirections({
+        canEditPlace: true,
+        placeHolds: true,
+        targets: [],
+        sources: [],
+      }),
+    ).toEqual([])
+    // Or the person may not change the picked place (a viewer)
+    expect(
+      moveDirections({
+        canEditPlace: false,
+        placeHolds: true,
+        targets: two,
+        sources: two,
+      }),
+    ).toEqual([])
+  })
+})
+
+describe('shownOtherId', () => {
+  const place = (id: string) => ({ locationId: id, label: id, name: id })
+
+  it('"Move from" starts on the first place that holds stock', () => {
+    expect(shownOtherId('in', null, [place('a'), place('b')])).toBe('a')
+  })
+
+  it('the place the person picked always wins', () => {
+    expect(shownOtherId('in', 'b', [place('a'), place('b')])).toBe('b')
+    expect(shownOtherId('out', 'b', [place('a'), place('b')])).toBe('b')
+  })
+
+  it('shows the first place when the rows come late, and nothing before', () => {
+    // Before the rows of the other places are read: no place to show
+    expect(shownOtherId('in', null, [])).toBeNull()
+    // When they arrive, with no pick yet: the first one
+    expect(shownOtherId('in', null, [place('c')])).toBe('c')
+  })
+
+  it('"Move to" has no start place', () => {
+    expect(shownOtherId('out', null, [place('a')])).toBeNull()
   })
 })

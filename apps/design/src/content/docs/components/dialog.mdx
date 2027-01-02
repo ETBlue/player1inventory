@@ -145,9 +145,18 @@ below the picked place's fields in the Pantry quick edit dialog, and on each loc
 of the item Stock tab. Both open the same dialog, over the quick edit dialog when it starts
 there.
 
-The button is hidden where the person is only a viewer of the source, where the source
-holds nothing, and when no other location may take the stock (in cloud, a location needs
-the role `participant`). It is off, with a short line that says why, while the quick edit
+The stock can move **out of** the picked place or **into** it, from another location
+(owner request, 2027-01-01). "Out of" needs stock at the picked place and another location
+that may take it. "Into" needs another location that holds some of the item and that the
+person may change. In cloud, the person needs the role `participant` at both places.
+
+The button shows when at least one direction is possible. So it also shows where the picked
+place holds 0, when another place holds some. It is hidden where the person is only a
+viewer of the picked place, and when no move is possible in either direction. While the
+item's rows at the other places are still loading, a place that holds 0 shows no button:
+the button comes once the read says another place holds some. Its name for a screen reader
+says what it can do: "Move Water from House", "Move Water into House", or "Move Water into
+or out of House". It is off, with a short line that says why, while the quick edit
 dialog or the Stock tab has unsaved changes: a move would not carry them. That line sits to
 the right of the button, on one line, in the same row, never below it. So the dialog does
 not change height when the line comes and goes. The same holds for any hint that appears
@@ -156,14 +165,25 @@ closes too, and the Stock tab shows the new amounts.
 
 | Part | Rule |
 |---|---|
-| **From** | the source as its path ("House › Go bag"), with its amount and bar, as an item card shows them. Fixed |
-| **Move to** | a select of every location the person may change, as paths, in tree order, the source left out. Nothing is picked at first. After a pick, the place's own amount shows under it |
-| **Packed / Unpacked** | the quick edit steppers, each capped at what the source holds: `+` stops there. A non-consumable item has one **Amount** field. A move never opens a package |
+| **The direction** | two buttons joined in one row, **Out of `{place}`** and **Into `{place}`**, each naming the picked place (*Patterns › Forms*, *A choice of 2 or 3 options*). Always shown (owner review of #774, round 2). A direction that is not possible stays on screen, off (native `disabled`), and a short muted line under the buttons says why: "My Home has no Water to move out." or "No other location you can change has Water." The off button names that line in `aria-describedby` ([Permissions](/patterns/permissions/), *Accessibility*). **Out of** is picked at first when it is possible, as before the direction was added; else the dialog opens on **Into**. A press clears the picked place and the amounts; **Move from** then starts on its first place again |
+| **From** | out: the picked place as its path ("House › Go bag"), with its amount and bar, as an item card shows them. Fixed. In: **Move from**, a select of the other locations that hold some of the item and that the person may change, as paths, in tree order. It starts on the first place in that list, so a move can start at once (owner review of #774, round 3). When the other places load late, it shows the first one when they arrive. A place the person picked is never replaced |
+| **Move to** | out: a select of every location the person may change, as paths, in tree order, the picked place left out. Nothing is picked at first. In: **To**, the picked place, fixed |
+| **The picked place in a select** | the select's field itself shows the picked place as its card: path, amount and bar. No second card under it, so the name shows once (owner review of #774, round 2). A place that never held the item shows its path only. The list of the select shows paths only. The field keeps its label ("Move from", "Move to") as its name. The caret sits in the middle of the card, not at its top (round 3). Other selects do not change |
+| **Packed / Unpacked** | the quick edit steppers, each capped at what the source holds: `+` stops there. Before a source is picked (into), `+` is off. A non-consumable item has one **Amount** field. A move never opens a package |
 | **Move all** | fills both fields with all the source holds |
 | **The date** | only for an item that tracks an expiry. When the target holds the item with another date: a question that names the target, and three radio buttons, each with the date it gives: **Keep the earliest** (picked at first), **Keep `{target}`'s date**, **Use the moved stock's date**. Otherwise one line: "Go bag will have Jan 5, 2027." In "days from purchase" mode the dates shown are expiry dates |
 | **A new place** | when the target never held the item: a line that says so, and **Target** and **Refill below** steppers, both 0 at first. Nothing is copied from another place |
 | **Not active** | when the item is inactive at the target: "`{item}` is not active at `{location}`.", a checkbox **Make `{item}` active at `{location}`** (off at first) and, under it, the hint that an inactive place shows no expiry or low stock warning |
-| **Buttons** | Cancel on the left, **Move** on the right. Move is off until a target and an amount are set |
+| **Buttons** | Cancel on the left, **Move** on the right. Move is off until the other place and an amount are set |
+
+Every other rule is the same in both directions, with source and target swapped: the date
+question names the target, the new place fields and the "not active" box are for the
+target, and the move is refused when the source changed after the dialog opened.
+
+Why two buttons and not one select: the person sees both directions at once, with the place
+named in each, and picks with one press. A select of "From" and "To" with the picked place
+in either field would let the person pick two other places, which the quick edit dialog does
+not mean.
 
 Three radio buttons, not a group of buttons (*Patterns › Forms*, *A choice of 2 or 3
 options*): each option is a sentence with a date, too long for one row at 390 px.

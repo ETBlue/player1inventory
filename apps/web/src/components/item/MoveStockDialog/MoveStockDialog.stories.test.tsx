@@ -1,11 +1,14 @@
 import { composeStories } from '@storybook/react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import * as stories from './MoveStockDialog.stories'
 
 const {
   Default,
+  IntoPlace,
+  OnlyInto,
+  OnlyOut,
   SameDate,
   DateChoice,
   NewTarget,
@@ -15,6 +18,7 @@ const {
 } = composeStories(stories)
 
 const moveButton = () => screen.getByRole('button', { name: 'Move' })
+const directionGroup = () => screen.queryByRole('group', { name: 'Direction' })
 const morePacked = () =>
   screen.getByRole('button', { name: /increase packed/i })
 
@@ -47,6 +51,7 @@ describe('MoveStockDialog', () => {
 
     // Then the move is handed over, with no date choice and no new row
     expect(onMove).toHaveBeenCalledWith({
+      fromLocationId: 'house',
       toLocationId: 'bag',
       packedQuantity: 2,
       unpackedQuantity: 0,
@@ -182,5 +187,181 @@ describe('MoveStockDialog', () => {
     expect(
       screen.getByRole('spinbutton', { name: /^packed \(bottle\)/i }),
     ).toHaveValue(2)
+  })
+
+  describe('the direction (owner request 2027-01-01)', () => {
+    it('user sees the picked target as a card in the "Move to" trigger, not twice', () => {
+      // Given "Out of House" with Go bag picked (it holds 1 bottle)
+      render(<SameDate />)
+
+      // Then the trigger shows Go bag's path and numbers, once
+      const to = screen.getByRole('combobox', { name: 'Move to' })
+      expect(within(to).getByText('House › Go bag (Dad)')).toBeInTheDocument()
+      expect(within(to).getByText('1 / 2 bottle')).toBeInTheDocument()
+      expect(screen.getAllByText('1 / 2 bottle')).toHaveLength(1)
+      // And the caret sits in the middle of the card, not at its top (jsdom
+      // has no layout, so this checks the class; the screenshots show it)
+      expect(to).toHaveClass('items-center')
+      expect(to).not.toHaveClass('items-start')
+      // And no line says a direction is off
+      expect(
+        screen.queryByText(/to move out|you can change has/),
+      ).not.toBeInTheDocument()
+    })
+
+    it('user sees "Out of House" picked first, with both directions named', () => {
+      // Given a place that holds water, and other places that hold some
+      render(<Default />)
+
+      // Then two buttons name House; "Out of House" is picked
+      const group = directionGroup() as HTMLElement
+      expect(
+        within(group).getByRole('button', { name: 'Out of House' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      expect(
+        within(group).getByRole('button', { name: 'Into House' }),
+      ).toHaveAttribute('aria-pressed', 'false')
+      // And From is House, fixed; "Move to" is the select
+      expect(
+        screen.getByRole('combobox', { name: 'Move to' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('combobox', { name: 'Move from' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('user can move stock into the picked place from another place', async () => {
+      // Given "Into House" with Car picked (Car holds 2 bottles, House 6)
+      const user = userEvent.setup()
+      const onMove = vi.fn(async () => {})
+      render(<IntoPlace onMove={onMove} />)
+
+      // Then "Move from" is the select, and its trigger shows Car as a card
+      // (name, numbers and bar), so Car's numbers show once, in the trigger
+      const from = screen.getByRole('combobox', { name: 'Move from' })
+      expect(within(from).getByText('Car')).toBeInTheDocument()
+      expect(within(from).getByText('2 / 2 bottle')).toBeInTheDocument()
+      expect(screen.getAllByText('2 / 2 bottle')).toHaveLength(1)
+      expect(
+        screen.queryByRole('combobox', { name: 'Move to' }),
+      ).not.toBeInTheDocument()
+
+      // When the user presses Move all
+      await user.click(screen.getByRole('button', { name: 'Move all' }))
+
+      // Then the amount is capped at what Car holds (2), not House (6)
+      expect(
+        screen.getByRole('spinbutton', { name: /^packed \(bottle\)/i }),
+      ).toHaveValue(2)
+      expect(morePacked()).toBeDisabled()
+
+      // And the date question names House, the target
+      expect(screen.getByText(/^House already has/)).toBeInTheDocument()
+
+      // When the user presses Move
+      await user.click(moveButton())
+
+      // Then the move goes from Car to House
+      expect(onMove).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fromLocationId: 'car',
+          toLocationId: 'house',
+          packedQuantity: 2,
+        }),
+      )
+    })
+
+    it('user sees only the places that hold the item in "Move from"', async () => {
+      // Given "Into House", nothing picked by the person
+      const user = userEvent.setup()
+      render(<OnlyInto />)
+
+      // When the user opens "Move from"
+      await user.click(screen.getByRole('combobox', { name: 'Move from' }))
+
+      // Then only Go bag and Car (which hold water) are offered
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'House › Go bag (Dad)',
+        'Car',
+      ])
+    })
+
+    it('user sees "Out of House" off, with why, when House holds none, and "Move from" starts on the first place with stock', async () => {
+      // Given House holds no water, and the person has picked nothing
+      const user = userEvent.setup()
+      render(<OnlyInto />)
+
+      // Then both direction buttons show: "Into House" picked, "Out of
+      // House" off and named by the line that says why
+      const group = directionGroup() as HTMLElement
+      const out = within(group).getByRole('button', { name: 'Out of House' })
+      expect(out).toBeDisabled()
+      expect(out).toHaveAccessibleDescription('House has no water to move out.')
+      expect(
+        within(group).getByRole('button', { name: 'Into House' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      // And "Move from" starts on Go bag, the first place in the list that
+      // holds water (owner review of #774, round 3)
+      const from = screen.getByRole('combobox', { name: 'Move from' })
+      expect(from).toHaveTextContent('Go bag')
+      expect(from).not.toHaveTextContent('Pick a location')
+      // And an amount can be set at once, up to Go bag's 1
+      await user.click(morePacked())
+      expect(morePacked()).toBeDisabled()
+      expect(moveButton()).toBeEnabled()
+
+      // When the user picks Car instead
+      await user.click(from)
+      await user.click(screen.getByRole('option', { name: 'Car' }))
+
+      // Then Car stays picked, and the amount goes up to Car's 2
+      expect(from).toHaveTextContent('Car')
+      await user.click(morePacked())
+      await user.click(morePacked())
+      expect(morePacked()).toBeDisabled()
+      expect(moveButton()).toBeEnabled()
+    })
+
+    it('user sees "Into House" off, with why, when no other place holds the item', () => {
+      // Given no other place holds water
+      render(<OnlyOut />)
+
+      // Then "Into House" is off and says why; "Out of House" is picked
+      const group = directionGroup() as HTMLElement
+      const into = within(group).getByRole('button', { name: 'Into House' })
+      expect(into).toBeDisabled()
+      expect(into).toHaveAccessibleDescription(
+        'No other location you can change has water.',
+      )
+      expect(
+        within(group).getByRole('button', { name: 'Out of House' }),
+      ).toBeEnabled()
+      // And "Move to" is the select
+      expect(
+        screen.getByRole('combobox', { name: 'Move to' }),
+      ).toBeInTheDocument()
+    })
+
+    it('user can switch the direction: "Move from" starts on the first place with stock, and the amount starts again', async () => {
+      // Given "Out of House" with Go bag picked and 3 bottles set
+      const user = userEvent.setup()
+      render(<SameDate />)
+      await user.click(morePacked())
+      await user.click(morePacked())
+      await user.click(morePacked())
+
+      // When the user presses "Into House"
+      await user.click(screen.getByRole('button', { name: 'Into House' }))
+
+      // Then "Move from" starts on Go bag, the first place that holds
+      // water, and the amount is 0 again
+      expect(
+        screen.getByRole('combobox', { name: 'Move from' }),
+      ).toHaveTextContent('Go bag')
+      expect(
+        screen.getByRole('spinbutton', { name: /^packed \(bottle\)/i }),
+      ).toHaveValue(0)
+      expect(moveButton()).toBeDisabled()
+    })
   })
 })

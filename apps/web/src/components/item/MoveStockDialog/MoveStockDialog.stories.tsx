@@ -2,7 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
 import { MOVE_REASONS, MoveStockError } from '@/lib/moveStock'
 import type { ItemStock, PantryItem } from '@/types'
-import { type MovePlace, MoveStockDialog, type MoveStockDialogProps } from '.'
+import {
+  type MoveDirection,
+  type MovePlace,
+  MoveStockDialog,
+  type MoveStockDialogProps,
+} from '.'
 
 // Demo data: water in House, moved to a go bag or the car.
 const JAN_5 = new Date('2027-01-05T00:00:00Z')
@@ -45,7 +50,7 @@ function stock(locationId: string, fields: Partial<ItemStock> = {}): ItemStock {
   }
 }
 
-const SOURCE: MovePlace & { stock: ItemStock } = {
+const HOUSE: MovePlace = {
   locationId: 'house',
   label: 'House',
   name: 'House',
@@ -82,15 +87,30 @@ const CABIN_INACTIVE: MovePlace = {
 }
 
 const TARGETS = [BAG_SAME_DATE, CAR_OTHER_DATE, OFFICE_NEW, CABIN_INACTIVE]
+// "Move from" lists only the places that hold some water
+const SOURCES = [BAG_SAME_DATE, CAR_OTHER_DATE]
 
-// The dialog's target is controlled: the story keeps it in state.
+// House holds no water: it can only take some in
+const HOUSE_EMPTY: MovePlace = {
+  ...HOUSE,
+  stock: stock('house', { targetQuantity: 10, refillThreshold: 2 }),
+}
+
+// The direction and the other place are controlled: the story keeps them
+// in state, as `MoveStockAction` does.
 function Controlled(props: MoveStockDialogProps) {
-  const [targetId, setTargetId] = useState(props.targetId)
+  const [direction, setDirection] = useState<MoveDirection>(props.direction)
+  const [otherId, setOtherId] = useState(props.otherId)
   return (
     <MoveStockDialog
       {...props}
-      targetId={targetId}
-      onTargetChange={setTargetId}
+      direction={direction}
+      onDirectionChange={(next) => {
+        setDirection(next)
+        setOtherId(null)
+      }}
+      otherId={otherId}
+      onOtherChange={setOtherId}
     />
   )
 }
@@ -101,12 +121,16 @@ const meta: Meta<typeof MoveStockDialog> = {
   render: (args) => <Controlled {...args} />,
   args: {
     item: WATER,
-    source: SOURCE,
+    place: HOUSE,
+    direction: 'out',
+    directions: ['out', 'in'],
     targets: TARGETS,
-    targetId: null,
+    sources: SOURCES,
+    otherId: null,
     isOpen: true,
     onClose: () => {},
-    onTargetChange: () => {},
+    onDirectionChange: () => {},
+    onOtherChange: () => {},
     onMove: async () => {},
   },
 }
@@ -114,41 +138,59 @@ const meta: Meta<typeof MoveStockDialog> = {
 export default meta
 type Story = StoryObj<typeof MoveStockDialog>
 
-/** Nothing picked yet: Move is off. */
+/** Nothing picked yet: Move is off. "Out of House" is picked. */
 export const Default: Story = {}
+
+/** Into House, from Car: Car is the source, House the target. */
+export const IntoPlace: Story = {
+  args: { direction: 'in', otherId: CAR_OTHER_DATE.locationId },
+}
+
+/**
+ * House holds none: only "into" is possible. "Out of House" shows, off, with
+ * a line that says why. The dialog opens with "Move from" to pick.
+ */
+export const OnlyInto: Story = {
+  args: { place: HOUSE_EMPTY, direction: 'in', directions: ['in'] },
+}
+
+/** Only "out of" is possible (no other place holds water): "Into" is off. */
+export const OnlyOut: Story = {
+  args: { directions: ['out'], sources: [] },
+}
 
 /** A target with the same date: one line says the date it gets. */
 export const SameDate: Story = {
-  args: { targetId: BAG_SAME_DATE.locationId },
+  args: { otherId: BAG_SAME_DATE.locationId },
 }
 
 /** The target holds the item with another date: three choices. */
 export const DateChoice: Story = {
-  args: { targetId: CAR_OTHER_DATE.locationId },
+  args: { otherId: CAR_OTHER_DATE.locationId },
 }
 
 /** The target never held the item: its target and refill level. */
 export const NewTarget: Story = {
-  args: { targetId: OFFICE_NEW.locationId },
+  args: { otherId: OFFICE_NEW.locationId },
 }
 
 /** The item is not active at the target: the line, the box and the hint. */
 export const InactiveTarget: Story = {
-  args: { targetId: CABIN_INACTIVE.locationId },
+  args: { otherId: CABIN_INACTIVE.locationId },
 }
 
 /** A non-consumable item: one Amount field and no date. */
 export const NotConsumable: Story = {
   args: {
     item: { ...WATER, consumable: false, expirationMode: 'disabled' },
-    targetId: BAG_SAME_DATE.locationId,
+    otherId: BAG_SAME_DATE.locationId,
   },
 }
 
 /** Someone changed the stock: the move is refused and the amounts stay. */
 export const StockChanged: Story = {
   args: {
-    targetId: BAG_SAME_DATE.locationId,
+    otherId: BAG_SAME_DATE.locationId,
     onMove: async () => {
       throw new MoveStockError(MOVE_REASONS.STOCK_CHANGED, 'changed')
     },
