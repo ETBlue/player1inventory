@@ -16,7 +16,7 @@ import { mockScreen } from '@/test/viewport'
 
 // The Access tokens page (`/settings/access-tokens`): two tabs, Active (the
 // default) and Revoked. The token hooks are replaced; the list itself is
-// tested in `components/settings/AccessTokens/AccessTokenList.test.tsx`.
+// tested in `components/account/AccessTokens/AccessTokenList.test.tsx`.
 
 function token(id: string, overrides: Partial<AccessToken> = {}): AccessToken {
   return {

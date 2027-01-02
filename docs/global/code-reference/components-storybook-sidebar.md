@@ -1,10 +1,10 @@
 # Storybook sidebar tree
 
 > Full text of the *Storybook sidebar* rule in `apps/web/src/components/CLAUDE.md`. Owner
-> decision 2027-01-01 ("option A"): only the story `title`s changed, no folder moved. A
-> later proposal may move the folders to match. This is a developer rule, not a design rule,
-> so it is not in the design guide. **Keep it current:** when you add a group, update this
-> file, the guard and `storySort`. Paths like `src/` mean `apps/web/src/`.
+> decision 2027-01-01 ("option A"): the story `title`s changed first. A second owner
+> decision (2027-01-02) moved the folders to match: each folder in `src/components/` is one
+> group. This is a developer rule, not a design rule, so it is not in the design guide.
+> **Keep it current:** when you add a group, update this file, the guard and `storySort`. Paths like `src/` mean `apps/web/src/`.
 
 ## The rule: one rule per level
 
@@ -34,10 +34,10 @@ Order in the sidebar is the order of this table.
 | Group | What goes in |
 |---|---|
 | `App Shell` | Mounted once around every page: `Layout`, `Navigation`, `Sidebar` (+ `HouseholdSidebar`, `UserSidebar`), `OfflineBanner`, `HouseholdChangedNotice`, `ClientTooOldScreen`, `PostLoginMigrationDialog` |
-| `Shared` | No data of its own, used in two or more areas. Everything in `components/shared/` except the rows named below, plus `SelectAllCheckbox`, `SelectModeBar`, `SelectModeButton` |
+| `Shared` | No data of its own, used in two or more areas: everything in `components/shared/` (also `SelectAllCheckbox`, `SelectModeBar`, `SelectModeButton`) |
 | `Account & Data` | The person's account and preferences, the data mode, import and export, access tokens: `AccountPanel`, `PreferencesPanel`, `ThemeCard`, `LanguageCard`, `DataModeCard`, `ExportCard`, `ImportCard`, `ImportLocationDialog`, `ConflictDialog`, `AccessTokenList`, `NewAccessTokenDialog`, `SettingsNavCard` |
 | `Household` | Households, members, invites, the household name and danger zone |
-| `Location` | Locations, their people, warnings and tree. Also `LocationSwitcher` (it lives in `shared/`, but it shows locations) |
+| `Location` | Locations, their people, warnings and tree. Also `LocationSwitcher` (it shows locations) |
 | `Item` | Items: cards, forms, dialogs, stock fields, item filters |
 | `Tag` | Tags and tag types (+ `TagTreeLines`) |
 | `Vendor` | Vendors |
@@ -63,8 +63,10 @@ name" dialog for several entities).
 4. **`Pages` follow the URL.** One entry per route file: `Pages/Settings/Household/Vendors/Info`
    is `routes/settings/household/vendors/$id/index.tsx`. A list route is `List`, the
    `$id/index` route is `Info`, a settings root is `Home`.
-5. A new group needs all three: the `COMPONENT_GROUPS` list in the guard, `storySort` in
-   `.storybook/preview.tsx`, and the table above.
+5. **The folder follows the group.** Put the component in the folder of its group (see
+   *Code folders* below).
+6. A new group needs all four: a folder, the `COMPONENT_GROUPS` list and a `FOLDER_GROUPS`
+   row in the guard, `storySort` in `.storybook/preview.tsx`, and the table above.
 
 ### `Pages` tree
 
@@ -97,7 +99,9 @@ get, and the "not found" state.
 checks that:
 
 - the meta `title` starts with one of the four level-1 groups, and
-- a `Components/` title has an allowed group and a component name after it.
+- a `Components/` title has an allowed group and a component name after it, and
+- the title is under the group of the story's folder (`FOLDER_GROUPS`), and
+  `src/components/` has exactly one folder for each group (plus `ui/`).
 
 It reads only the `title` key at the top level of the meta object (`const meta = {` or
 `export default {`), skipping strings and comments. A story arg called `title` (for example
@@ -111,19 +115,33 @@ Storybook does (`sanitize(title)--sanitize(startCase(exportName))`). On 2027-01-
 built ids matched every story in `storybook-static/index.json`. A `--docs` id is valid only
 for a file with `autodocs`; no story file has it today, so link to a story, not to `--docs`.
 
-## Code folders that do not match their group yet
+## Code folders
 
-The folders did not move in option A. These differ from their Storybook group:
+Each folder in `src/components/` holds one group. The folder and the group always agree.
 
 | Folder | Storybook group |
 |---|---|
-| `components/global/` | `App Shell` |
-| `components/pantry/Select*` | `Shared` |
-| `components/onboarding/` | `Template` |
-| `components/settings/` | split: `Account & Data`, `Household`, `Template`, `Names & Suggestions` |
-| `components/shopping/` | `Cart` |
-| `components/notes/CartDescriptionEditor` | `Cart` |
-| `components/shared/LocationSwitcher` | `Location` |
-| `components/shared/NameProposals` | `Names & Suggestions` |
-| `components/shared/TemplateSuggestions` | `Template` |
-| `components/vendor/VendorLinkSuggestionsNote` | `Names & Suggestions` |
+| `ui/` | `UI Library` (shadcn/ui primitives, flat files) |
+| `app-shell/` | `App Shell` |
+| `shared/` | `Shared` |
+| `account/` | `Account & Data` |
+| `household/` | `Household` |
+| `location/` | `Location` |
+| `item/` | `Item` |
+| `tag/` | `Tag` |
+| `vendor/` | `Vendor` |
+| `recipe/` | `Recipe` |
+| `shelf/` | `Shelf` |
+| `cart/` | `Cart` |
+| `notes/` | `Notes` |
+| `reference/` | `Reference` |
+| `template/` | `Template` |
+| `names/` | `Names & Suggestions` |
+
+A component with no story goes in the folder of the data it shows, too. The pantry page
+views have no story: `PantryListView` is in `item/`, the recipe, shelf and vendor views are
+in `recipe/`, `shelf/` and `vendor/`. `MissingNamesCount` and `LinkSuggestionsCount` are in
+`names/`. Tests that render the whole pantry page through the router live beside the route,
+as `src/routes/index.<topic>.test.tsx`.
+
+`scripts/move-component-folders.mjs` made the move of 2027-01-02. It is kept as a record.

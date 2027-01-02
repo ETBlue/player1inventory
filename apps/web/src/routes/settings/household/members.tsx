@@ -4,11 +4,11 @@ import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { OfflineWriteError } from '@/apollo/offlineWriteLink'
+import { HouseholdPageTitle } from '@/components/household/HouseholdPageTitle'
 import { InviteDialog } from '@/components/household/InviteDialog'
 import { InviteList } from '@/components/household/InviteList'
 import { inviteLink } from '@/components/household/inviteLink'
 import { MemberList, type MemberRow } from '@/components/household/MemberList'
-import { HouseholdPageTitle } from '@/components/settings/HouseholdPageTitle'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import {
   SectionHeading,

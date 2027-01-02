@@ -8,7 +8,7 @@ import { matchesFilterConfig } from '@/lib/shelfUtils'
 import type { PantryItem, Recipe, Shelf, Vendor } from '@/types'
 
 // The entries of the Pantry shelf, vendor and recipe lists, in list order.
-// The group views (`components/pantry/*GroupView.tsx`) render from these
+// The group views (`components/recipe/RecipeGroupView`, `components/shelf/ShelfGroupView`, `components/vendor/VendorGroupView`) render from these
 // hooks, and so do the entity switchers of the shelf, vendor and recipe
 // views (design `docs/global/navigation/2026-12-05-entity-switcher-design.md`).
 // One source, so the switcher can never list the groups in another order.

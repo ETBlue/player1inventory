@@ -38,7 +38,7 @@ it too. The bar, Cancel, Esc, and the **Select all shown** checkbox: design guid
 The search tail is never picked (B4).
 Edit opens `BulkEditDialog`; the "At {location}" fields write only at the active location,
 the other sections write the item for every location. The two toolbar rows (`ListHeaderRows`) and
-what each holds: design guide `patterns/list-toolbars.mdx`, *The two rows*. See `components-pantry-shopping-shelf.md`, *Select mode and
+what each holds: design guide `patterns/list-toolbars.mdx`, *The two rows*. See `components-pantry-cart-shelf.md`, *Select mode and
 bulk edit*, and `hooks-location-stock.md`, `usePantryBulkEdit`.
 
 **The shelf, vendor and recipe views (with an `id`) have no bottom bar on a phone**: design guide `patterns/back-navigation.mdx`, *A page with a Back button has no bottom bar on a phone*. `isFullscreenPage` reads the search params for this. See `components-app-shell.md`, `Navigation`.
@@ -71,7 +71,7 @@ groupBy=recipe, id present → RecipeDetailView  (items in one recipe)
 - `GroupByToggle` — switches between shelf / vendor / recipe groupings (three icon buttons)
 - "Manage X" button — entity-specific label ("Manage shelves" / "Manage vendors" / "Manage recipes" via `settings.{shelves,vendors,recipes}.manage`) links to `/settings/household/shelves`, `/settings/household/vendors`, or `/settings/household/recipes` depending on current group-by. Icon-only on mobile (`hidden lg:inline` for the text)
 
-**Components** (`src/components/pantry/`):
+**Components** (each in the folder of its data: `src/components/item/PantryListView`, `shelf/`, `vendor/`, `recipe/`):
 - `PantryListView` — flat item list with full toolbar (sort, filter, search, add)
 - `ShelfGroupView` / `ShelfDetailView` — shelf-based grouping
 - `VendorGroupView` / `VendorDetailView` — vendor-based grouping
@@ -79,10 +79,10 @@ groupBy=recipe, id present → RecipeDetailView  (items in one recipe)
 
 **Files:**
 - `src/routes/index.tsx` — route with `validateSearch` and view-switching logic
-- `src/components/pantry/PantryListView.tsx` — flat list view
-- `src/components/pantry/ShelfGroupView.tsx`, `ShelfDetailView.tsx`
-- `src/components/pantry/VendorGroupView.tsx`, `VendorDetailView.tsx`
-- `src/components/pantry/RecipeGroupView.tsx`, `RecipeDetailView.tsx`
+- `src/components/item/PantryListView/PantryListView.tsx` — flat list view
+- `src/components/shelf/ShelfGroupView/ShelfGroupView.tsx`, `ShelfDetailView.tsx`
+- `src/components/vendor/VendorGroupView/VendorGroupView.tsx`, `VendorDetailView.tsx`
+- `src/components/recipe/RecipeGroupView/RecipeGroupView.tsx`, `RecipeDetailView.tsx`
 - `src/lib/viewPreference.ts` — localStorage helpers for view/group-by persistence
 
 **Search grows a tail on the flat pantry and shelf detail too (unified item search, PR B — built on the same `useItemSearchTailWiring` hook the cart page uses; see `hooks/CLAUDE.md`).**
@@ -241,7 +241,7 @@ the panel.
   2026-12-09; design guide `patterns/notes.mdx`, *Delete confirms*). The line can appear a
   moment after the dialog opens; Delete is never blocked.
   `VendorCard`, `RecipeCard` and `LocationList` take it as a `deleteNote` slot.
-- Tests: `components/pantry/pantryNotes.test.tsx`, `routes/shopping/notes.test.tsx`,
+- Tests: `routes/index.pantryNotes.test.tsx`, `routes/shopping/notes.test.tsx`,
   `routes/shopping/$vendorId.checkout.test.tsx` (*the cart note*), `routes/cooking.notes.test.tsx`,
   `routes/settings/household/deleteNotes.test.tsx`; E2E `e2e/tests/notes.spec.ts` (local and
   cloud).
@@ -259,7 +259,7 @@ What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations 
 - **Quick edit:** each view gets `item`, `places` and `onSelectPlace` from `useQuickUpdatePlace(line)`
   and passes `item` to `useQuickUpdateSave`. The save writes `item.locationId`, the picked place only.
 - **Notes** stay the active location's own (`useLocationNotesPlace`): a sub-location's notes are not
-  shown on the total view (N7). Pinned in `components/pantry/totalView.test.tsx`.
+  shown on the total view (N7). Pinned in `routes/index.totalView.test.tsx`.
 - Shopping and Cooking use the total view since PR W2b (`routes-shopping.md`, `routes-cooking.md`).
   **Known gap:** Select mode's "At
   {location}" fields write the ACTIVE location's own rows, also for a line whose stock is in a

@@ -19,7 +19,7 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 // The one element allowed to use a viewport unit, and the class it uses.
 const ALLOWED: Record<string, string[]> = {
-  'components/global/Layout/Layout.tsx': ['h-dvh'],
+  'components/app-shell/Layout/Layout.tsx': ['h-dvh'],
 }
 
 // A Tailwind height class with a viewport unit:
@@ -55,7 +55,7 @@ describe('page height rule', () => {
     // A broken walk would find nothing and pass the test below.
     const files = sourceFiles()
     expect(files.length).toBeGreaterThan(300)
-    expect(files).toContain('components/global/Layout/Layout.tsx')
+    expect(files).toContain('components/app-shell/Layout/Layout.tsx')
   })
 
   it('finds every form of a viewport height class', () => {
@@ -90,7 +90,7 @@ describe('page height rule', () => {
 
   it('Layout still uses h-dvh', () => {
     const text = readFileSync(
-      join(SRC, 'components', 'global', 'Layout', 'Layout.tsx'),
+      join(SRC, 'components', 'app-shell', 'Layout', 'Layout.tsx'),
       'utf8',
     )
     expect(text).toContain('h-dvh')

@@ -18,7 +18,7 @@ Vendor CRUD at `/settings/household/vendors`. Vendors are separate entities (not
 
 **Item counts**: Vendor list displays item count for each vendor (e.g. "Costco · 12 items") using `useVendorItemCounts()` hook.
 
-**Settings link**: the household sidebar (`src/components/global/Sidebar/HouseholdSidebar.tsx`) and the mobile `/settings` accordion (`src/routes/settings/index.tsx`), both with the `Store` icon
+**Settings link**: the household sidebar (`src/components/app-shell/Sidebar/HouseholdSidebar.tsx`) and the mobile `/settings` accordion (`src/routes/settings/index.tsx`), both with the `Store` icon
 
 **Assignment UI**: `src/routes/items/$id/vendors.tsx` — Vendors tab of the item page (its own tab since 2026-11-24; it was under a Relation tab before). Click-to-toggle badges, immediate save via `useUpdateItem`. "New Vendor" button inline with badges opens `AddNameDialog` to create and immediately assign a vendor. No Save button (same as tags tab).
 

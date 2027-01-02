@@ -219,7 +219,7 @@ test('user sees My data, Account and Preferences pinned to the bottom of the sid
   // BOTH PROJECTS. This test was local only until households H3a task 3.15,
   // with the reason "the sidebar renders the same markup in local and E2E
   // cloud mode". That stopped being true in task 3.13: the 🏠 label
-  // (`HouseholdLabel`, src/components/settings/HouseholdLabel/HouseholdLabel.tsx)
+  // (`HouseholdLabel`, src/components/household/HouseholdLabel/HouseholdLabel.tsx)
   // shows the household's NAME in cloud, and "My data" only in local. The 👤
   // label is "Account" in both, because E2E cloud has no Clerk user name; the
   // ⚙ label is always "Preferences".
@@ -244,7 +244,7 @@ test('user sees My data, Account and Preferences pinned to the bottom of the sid
   await page.goto('/')
 
   // When the sidebar's links are read
-  // (<nav aria-label="Sidebar navigation"> — src/components/global/Sidebar/Sidebar.tsx)
+  // (<nav aria-label="Sidebar navigation"> — src/components/app-shell/Sidebar/Sidebar.tsx)
   const sidebar = page.getByRole('navigation', { name: 'Sidebar navigation' })
   await expect(sidebar).toBeVisible()
   // Wait for the 🏠 label first. `allInnerTexts` does not retry, and in cloud
@@ -312,7 +312,7 @@ test('user sees My data, Account and Preferences pinned to the bottom of the sid
   // household view: Back, the heading, and nine links, twelve in cloud, where
   // Members is second, Nutrients, Effects and Missing names follow Tags and
   // Activity is last
-  // (src/components/global/Sidebar/HouseholdSidebar.tsx; Members is
+  // (src/components/app-shell/Sidebar/HouseholdSidebar.tsx; Members is
   // `cloudOnly` since households H5b task G.9, Activity since households H6
   // task J.6, and Activity shows only to an owner or manager. This spec's
   // user owns their household, so it shows)

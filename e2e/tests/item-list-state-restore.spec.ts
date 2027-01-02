@@ -472,7 +472,7 @@ test('user can navigate to item detail and back with scroll position restored', 
 
   // The list scrolls inside an inner container, not the window — the app shell pins
   // <main> to the viewport. Target the pantry scroll container by its test id.
-  // data-testid="pantry-scroll" (src/components/pantry/PantryListView.tsx)
+  // data-testid="pantry-scroll" (src/components/item/PantryListView/PantryListView.tsx)
   const scroller = page.locator('[data-testid="pantry-scroll"]')
 
   // Wait until the container is actually scrollable (content taller than the container)
@@ -576,7 +576,7 @@ test('user can navigate to item detail and back with scroll position restored wh
 
   // The list scrolls inside an inner container, not the window — the app shell pins
   // <main> to the viewport. Target the pantry scroll container by its test id.
-  // data-testid="pantry-scroll" (src/components/pantry/PantryListView.tsx)
+  // data-testid="pantry-scroll" (src/components/item/PantryListView/PantryListView.tsx)
   const scroller = page.locator('[data-testid="pantry-scroll"]')
 
   // Wait until the container is scrollable

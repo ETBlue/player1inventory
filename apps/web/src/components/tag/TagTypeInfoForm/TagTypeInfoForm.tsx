@@ -9,11 +9,11 @@ import {
 } from '@/components/shared/FormLock'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
+import { ColorSelect } from '@/components/tag/ColorSelect'
 import {
   useNameTemplateFill,
   useTemplateSuggestions,
-} from '@/components/shared/TemplateSuggestions'
-import { ColorSelect } from '@/components/tag/ColorSelect'
+} from '@/components/template/TemplateSuggestions'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'

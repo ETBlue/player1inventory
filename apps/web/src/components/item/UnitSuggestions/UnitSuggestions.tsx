@@ -28,7 +28,7 @@
 // row of the table). The rest come back as `proposals` for the field's fold.
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useProposalCombobox } from '@/components/shared/NameProposals'
+import { useProposalCombobox } from '@/components/names/NameProposals'
 import type { SuggestionCombobox } from '@/components/shared/SuggestionList'
 import { type TemplateUnit, templateUnits } from '@/data/units'
 import { useCommittedText } from '@/hooks/useCommittedText'

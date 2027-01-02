@@ -25,7 +25,7 @@
 // `proposals` (catalog templates plan PR M2c): the AI and template
 // proposals of each EMPTY language of the stored row (`useNameProposals`).
 // An input with proposals gets them as a dropdown under it
-// (`components/shared/NameProposals`); a pick puts the text in that input
+// (`components/names/NameProposals`); a pick puts the text in that input
 // only. A caller whose app-language input already has a list of its own
 // (`useTemplateSuggestions`, `useUnitSuggestions`) gives the proposals to
 // that hook instead: the hook merges them into its list and hands back the
@@ -38,7 +38,7 @@ import {
   useLayoutEffect,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useProposalCombobox } from '@/components/shared/NameProposals'
+import { useProposalCombobox } from '@/components/names/NameProposals'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAppLanguage } from '@/hooks/useDisplayName'

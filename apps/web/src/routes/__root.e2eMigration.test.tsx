@@ -47,10 +47,10 @@ vi.mock('@clerk/react', () => {
 
 // `Layout` renders router `Link`s, which need a RouterProvider this test has
 // no use for. The banner and the toaster are equally beside the point.
-vi.mock('@/components/global/Layout', () => ({
+vi.mock('@/components/app-shell/Layout', () => ({
   Layout: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
-vi.mock('@/components/global/OfflineBanner', () => ({
+vi.mock('@/components/app-shell/OfflineBanner', () => ({
   OfflineBanner: () => null,
 }))
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }))

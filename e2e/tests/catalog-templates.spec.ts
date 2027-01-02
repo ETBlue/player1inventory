@@ -131,7 +131,7 @@ async function seed(
 }
 
 async function pickItem(page: Page, name: string) {
-  // TemplateOverview rows (components/onboarding/TemplateOverview)
+  // TemplateOverview rows (components/template/TemplateOverview)
   await page.getByRole('button', { name: /^\d+ items/i }).click()
   // TemplateItemRow: aria-label "Add <name>"
   await page.getByRole('checkbox', { name: `Add ${name}`, exact: true }).click()

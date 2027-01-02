@@ -16,7 +16,7 @@ export class PantryPage {
 
   async clickAddItem() {
     // The add-item button's name is t('pantry.addItem'): "Add item" or, in a
-    // TW app, 加入品項 (src/components/pantry/PantryListView.tsx). On an empty
+    // TW app, 加入品項 (src/components/item/PantryListView/PantryListView.tsx). On an empty
     // pantry the empty state's button has the same name, because it opens
     // the same empty Add Item dialog (bug doc
     // docs/global/bugs/2026-12-09-bug-cooking-ime-and-create-item-names.md).
@@ -237,7 +237,7 @@ export class PantryPage {
 
   getNotStockedHereDivider(): Locator {
     // ListSectionDivider carrying t('common.notStockedHere') — "{{count}} not
-    // stocked here" (src/components/pantry/ShelfGroupView.tsx:279,
+    // stocked here" (src/components/shelf/ShelfGroupView/ShelfGroupView.tsx:279,
     // VendorGroupView.tsx:206, RecipeGroupView.tsx:216). Also the search
     // tail's bucket-3 divider (ItemSearchTail.tsx) on the flat pantry and
     // shelf detail.
@@ -272,9 +272,9 @@ export class PantryPage {
     // The <h1> in the first toolbar row of a detail view (since bulk edit
     // items task B.8 the item list toolbar is the second row), carrying the
     // group's own name: `vendor?.name ?? 'Vendor'`
-    // (src/components/pantry/VendorDetailView.tsx:218,266) and
+    // (src/components/vendor/VendorDetailView/VendorDetailView.tsx:218,266) and
     // `recipe?.name ?? 'Recipe'`
-    // (src/components/pantry/RecipeDetailView.tsx:237,292 — capitalized by
+    // (src/components/recipe/RecipeDetailView/RecipeDetailView.tsx:237,292 — capitalized by
     // CSS only, so the accessible name is the stored casing).
     //
     // Worth asserting before any tail assertion: `?id=` is passed through
@@ -295,7 +295,7 @@ export class PantryPage {
   getSelectButton(): Locator {
     // The Select toggle in the item list toolbar: aria-label
     // t('pantry.bulkEdit.select') = "Select", aria-pressed
-    // (src/components/pantry/SelectModeButton/SelectModeButton.tsx:24).
+    // (src/components/shared/SelectModeButton/SelectModeButton.tsx:24).
     // `exact`, so no other "Select …" name matches.
     return this.page.getByRole('button', { name: 'Select', exact: true })
   }
@@ -313,7 +313,7 @@ export class PantryPage {
   getSelectBar(): Locator {
     // SelectModeBar: a <section> named t('pantry.bulkEdit.selectBar') =
     // "Selected items", so role="region"
-    // (src/components/pantry/SelectModeBar/SelectModeBar.tsx). It holds
+    // (src/components/shared/SelectModeBar/SelectModeBar.tsx). It holds
     // "{count} selected" (an <output>), Cancel and Edit.
     return this.page.getByRole('region', { name: 'Selected items' })
   }
@@ -322,7 +322,7 @@ export class PantryPage {
     // The select-all row under row 2 (since 2026-12-05): a checkbox labelled
     // t('pantry.bulkEdit.selectAllShown') = "Select all shown", aria-checked
     // true, false or "mixed"
-    // (src/components/pantry/SelectAllCheckbox/SelectAllCheckbox.tsx)
+    // (src/components/shared/SelectAllCheckbox/SelectAllCheckbox.tsx)
     return this.page.getByRole('checkbox', {
       name: 'Select all shown',
       exact: true,

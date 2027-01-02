@@ -71,7 +71,7 @@ the link row in the Account panel (`AccountPanel`, desktop sidebar and phone `/s
 Design `docs/global/catalog-templates/2026-12-10-catalog-templates-design.md`, 6.4 and 7;
 plan section *PR T2* and its *As built*. `/settings/household/template`
 (`settings/household/template.tsx`), opened from the **Add from template** card on General
-(`components/settings/AddFromTemplateCard`).
+(`components/template/AddFromTemplateCard`).
 
 | Rule | Detail |
 |---|---|
@@ -139,7 +139,7 @@ Plan: `docs/global/permissions/2026-11-20-households-plan-h6.md`, Task J.6. Hook
 - After "Load more", focus moves to the first new row, because the button may be gone (end of the log). An empty page moves focus to the page heading.
 - The sidebar and the mobile accordion list the page only for `canReadActivity`. The server is the real check.
 - Mobile: full-screen (no bottom bar) since 2026-11-23, like Members; its own Back button (`lg:hidden`).
-- Tests: `activity.cloud.test.tsx` (the hook replaced, each state), `activity.test.tsx` (local mode), `components/household/ActivityList/ActivityList.test.tsx` (every action, tw word order, fallbacks), `components/global/Sidebar/HouseholdSidebar.activity.test.tsx`, `routes/settings/index.activity.test.tsx`. Stories (real route, real hook): `Owner`, `Empty`, `Loading`, `NoAccess`, `LoadError`. The axe scans (light and dark) belong to J.8's cloud spec, because `a11y.spec.ts` does not run in cloud.
+- Tests: `activity.cloud.test.tsx` (the hook replaced, each state), `activity.test.tsx` (local mode), `components/household/ActivityList/ActivityList.test.tsx` (every action, tw word order, fallbacks), `components/app-shell/Sidebar/HouseholdSidebar.activity.test.tsx`, `routes/settings/index.activity.test.tsx`. Stories (real route, real hook): `Owner`, `Empty`, `Loading`, `NoAccess`, `LoadError`. The axe scans (light and dark) belong to J.8's cloud spec, because `a11y.spec.ts` does not run in cloud.
 
 ### Cascade Deletion
 
@@ -184,8 +184,8 @@ Tests: `lib/missingNames.test.ts`, `hooks/useMissingNames.test.tsx`,
 manager), `names.cloud.test.tsx` (plan PR M2: real Apollo through `MockedProvider`; the AI
 and template proposals as lines, Use, the source label, the New mark, Approve and Approve all through `applyNames`, Reject, the
 Rejected list and Restore, the member), `names.stories.test.tsx` (the cloud member, and the
-`WithSuggestions` stories), `components/settings/MissingNameLine/MissingNameLine.stories.test.tsx`,
-`components/settings/RejectedSuggestionLine/RejectedSuggestionLine.stories.test.tsx`. Fixtures
+`WithSuggestions` stories), `components/names/MissingNameLine/MissingNameLine.stories.test.tsx`,
+`components/names/RejectedSuggestionLine/RejectedSuggestionLine.stories.test.tsx`. Fixtures
 `src/test/nameSuggestionFixtures.ts`. E2E `e2e/tests/missing-names.spec.ts` (local and cloud),
 `e2e/tests/mcp-suggestions.spec.ts` (cloud: a suggestion sent through `/mcp` shows live,
 with a New mark on its line when the person had typed; Use; Reject, Rejected, Restore,

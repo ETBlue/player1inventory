@@ -15,6 +15,7 @@ import {
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { CartAmountDialog } from '@/components/cart/CartAmountDialog'
 import { ItemCard } from '@/components/item/ItemCard'
 import { ItemListToolbar } from '@/components/item/ItemListToolbar'
 import { ItemSearchTail } from '@/components/item/ItemSearchTail'
@@ -22,6 +23,7 @@ import {
   NewItemDialog,
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
+import { LocationSwitcher } from '@/components/location/LocationSwitcher'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { ActiveSubLocationToggle } from '@/components/location/SubLocationToggle'
 import { NoteHeading } from '@/components/notes/NoteHeading'
@@ -29,10 +31,8 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ListSectionDivider } from '@/components/shared/ListSectionDivider'
-import { LocationSwitcher } from '@/components/shared/LocationSwitcher'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
-import { CartAmountDialog } from '@/components/shopping/CartAmountDialog'
 import {
   AlertDialog,
   AlertDialogCancel,

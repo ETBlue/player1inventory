@@ -33,7 +33,7 @@ export class LocationPeoplePage {
     await this.page.goto(`/settings/household/locations/${locationId}`)
   }
 
-  /** The app's `<main>` (apps/web/src/components/global/Layout/Layout.tsx:36). */
+  /** The app's `<main>` (apps/web/src/components/app-shell/Layout/Layout.tsx:36). */
   main(): Locator {
     return this.page.getByRole('main')
   }

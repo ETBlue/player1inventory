@@ -115,7 +115,7 @@ describe('Pantry index stories smoke tests', () => {
       // `waitFor`, not a bare `expect`. OfflineBanner starts with
       // `storedSyncedAt` null and fills it from
       // `void getLastSyncedAt().then(setStoredSyncedAt)` in a `useEffect`
-      // (components/global/OfflineBanner/OfflineBanner.tsx). `findByRole`
+      // (components/app-shell/OfflineBanner/OfflineBanner.tsx). `findByRole`
       // resolves as soon as the banner EXISTS, which is one or more ticks
       // before that promise settles, so a synchronous assertion here raced
       // the read and lost under load. Measured 2026-10-08: it failed in 2 of

@@ -6,7 +6,7 @@ import { withSteps } from './step'
  * (apps/web/src/routes/settings/access-tokens.tsx). Two tabs: Active (the
  * default, `/settings/access-tokens`) and Revoked
  * (`/settings/access-tokens/revoked`). Each tab is `AccessTokenList`
- * (apps/web/src/components/settings/AccessTokens/AccessTokenList.tsx).
+ * (apps/web/src/components/account/AccessTokens/AccessTokenList.tsx).
  */
 export class AccessTokensPage {
   readonly page: Page
@@ -25,14 +25,14 @@ export class AccessTokensPage {
    * From the 👤 Account view of the desktop sidebar or the phone `/settings`
    * accordion: the link row "Access tokens"
    * (`settings.account.tokens.title`, `AccessTokensLink` in
-   * apps/web/src/components/settings/AccountPanel/AccountPanel.tsx).
+   * apps/web/src/components/account/AccountPanel/AccountPanel.tsx).
    */
   async openFromLinkRow(within: Locator) {
     await within.getByRole('link', { name: /^Access tokens/ }).click()
     await this.page.waitForURL('**/settings/access-tokens')
   }
 
-  /** The app's `<main>` (apps/web/src/components/global/Layout/Layout.tsx). */
+  /** The app's `<main>` (apps/web/src/components/app-shell/Layout/Layout.tsx). */
   main(): Locator {
     return this.page.getByRole('main')
   }

@@ -22,7 +22,7 @@ import { APP_LOAD_WAIT, APP_TEST_TIMEOUT } from '@/test/appLoad'
 // On a phone the title of every household settings page is a switcher to the
 // other pages of the household sidebar group (owner request 2026-12-10).
 // LOCAL mode: six pages. The role and mode rules are in
-// `components/settings/HouseholdPageTitle/HouseholdPageTitle.test.tsx`.
+// `components/household/HouseholdPageTitle/HouseholdPageTitle.test.tsx`.
 
 beforeEach(async () => {
   localStorage.setItem('data-mode', 'local')

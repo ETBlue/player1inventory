@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import {
   CartDescriptionEditor,
   type CartDescriptionPatch,
-} from '@/components/notes/CartDescriptionEditor'
+} from '@/components/cart/CartDescriptionEditor'
 import { NoteAbout } from '@/components/notes/NoteAbout'
 import { NoteCard } from '@/components/notes/NoteCard'
 import {

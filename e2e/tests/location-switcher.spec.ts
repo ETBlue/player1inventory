@@ -131,7 +131,7 @@ test('sidebar switcher shows the active location name and lists locations', asyn
   // When the user opens the pantry page at the default (desktop) viewport
   await page.goto('/')
   // Sidebar trigger, variant="full". aria-label: locationSwitcher.triggerLabel
-  // (src/components/shared/LocationSwitcher/LocationSwitcher.tsx)
+  // (src/components/location/LocationSwitcher/LocationSwitcher.tsx)
   const trigger = sidebarSwitcher(page)
 
   // Then the trigger shows the default location's full name, not its initial
@@ -244,7 +244,7 @@ test('switching the active location re-scopes the pantry to stocked items', asyn
   // passed here when the server's `itemStocks` query was made to ignore its
   // `locationId` filter — it failed ~40 lines later instead, at the
   // `aria-disabled` click, pointing at the wrong code.
-  // Empty-state title: t('pantry.empty.title') (src/components/pantry/PantryListView.tsx)
+  // Empty-state title: t('pantry.empty.title') (src/components/item/PantryListView/PantryListView.tsx)
   await expect(page.getByText('Your pantry is empty')).toBeVisible()
   await expect(
     page.getByRole('heading', { name: 'Yogurt', level: 3 }),

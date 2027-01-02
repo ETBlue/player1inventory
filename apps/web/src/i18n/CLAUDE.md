@@ -33,7 +33,7 @@ const { preference, language, setPreference } = useLanguage()
 // language: 'en' | 'tw' (resolved)
 // setPreference: stores to localStorage ('auto' clears the key)
 ```
-Called in `src/routes/__root.tsx` (side-effect only) to sync i18next on mount. Also called in `src/components/settings/LanguageCard/LanguageCard.tsx` to power the Language selector, in `src/components/settings/AccountPanel/AccountPanel.tsx` to format the account dates, and in `src/components/onboarding/OnboardingWelcome/OnboardingWelcome.tsx` for the onboarding language choice.
+Called in `src/routes/__root.tsx` (side-effect only) to sync i18next on mount. Also called in `src/components/account/LanguageCard/LanguageCard.tsx` to power the Language selector, in `src/components/account/AccountPanel/AccountPanel.tsx` to format the account dates, and in `src/components/template/OnboardingWelcome/OnboardingWelcome.tsx` for the onboarding language choice.
 
 **Date/time formatting utilities:**
 ```tsx
@@ -157,7 +157,7 @@ Rules from the sweep:
   此據點 / 這個據點 (the follow-up PR after #574 named the location in all of them).
 - **Old log rows keep the old text.** A purchase row of the no-vendor cart saved before the change stores 未指定廠商 as its vendor name. `noVendorNamesOf` (`lib/inventoryLogDisplay.ts`) lists it next to today's two texts, so such a row still shows "Bought", not "Bought at 未指定廠商". Do not remove it while old logs exist.
 - **Every new TW text is a draft** until the owner reviews it.
-- **TW tests.** Each converted area has a test that renders in TW and checks a TW Mandarin text, so a return to English fails: `components/shared/sharedTexts.tw.test.tsx`, `components/item/ItemCard/ItemCard.tw.test.tsx`, `components/pantry/pantryTexts.tw.test.tsx`, `routes/cooking.tw.test.tsx`, `components/onboarding/templateRows.tw.test.tsx`, `routes/settings/household/settingsTexts.tw.test.tsx`, and the AddShelfDialog TW case in `components/catalogNames.create.test.tsx`.
+- **TW tests.** Each converted area has a test that renders in TW and checks a TW Mandarin text, so a return to English fails: `components/shared/sharedTexts.tw.test.tsx`, `components/item/ItemCard/ItemCard.tw.test.tsx`, `components/pantryViews.tw.test.tsx`, `routes/cooking.tw.test.tsx`, `components/template/templateRows.tw.test.tsx`, `routes/settings/household/settingsTexts.tw.test.tsx`, and the AddShelfDialog TW case in `components/catalogNames.create.test.tsx`.
 
 **`hardcodedText.guard.test.ts`** parses every `.tsx` source file under `src/` (not tests, stories, `test/` or `generated/`) with the TypeScript compiler. It fails on JSX text with a word in it and on a plain string in a text prop (`aria-label`, `title`, `placeholder`, `alt`, `label`, `description`, `dialogTitle`, `dialogDescription`, `buttonAriaLabel`, `confirmLabel`, `trigger`, `text`, `name`, …). A text that may stay goes in `ALLOWED` with a reason; an entry that is no longer in the source fails too. It takes about 1 second. **It cannot see** a string in a JSX expression (`{'Add'}`, `{x ? 'A' : 'B'}`, a template string), a string kept in a variable or object first, a string passed to a function (`toast('…')`), a `.ts` file, or a prop not in its list. The sweep found those with wider one-off scans; a review still has to look for them.
 

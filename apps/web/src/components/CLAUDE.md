@@ -14,20 +14,26 @@ This file holds code rules and an index of the components.
 
 ## Folder Structure
 
+One folder for each Storybook `Components` group (guarded by
+`src/lib/storyTitles.guard.test.ts`, `FOLDER_GROUPS`). Put a component in the folder of the
+data it shows, even when it has no story. Table: `components-storybook-sidebar.md`, *Code
+folders*.
+
 ```
 src/components/
-  global/      — app shell, mounted once
-  shared/      — used by several features (also LocationSwitcher)
-  pantry/      — pantry views (flat files) and the Select mode controls (folders)
-  item/        — item cards, forms, dialogs, stock fields, item filters
-  tag/  vendor/  recipe/  shelf/  shopping/ — one entity or page each
-  settings/    — settings cards, import and export, missing names
-  household/   — households, members, invites (cloud only)
-  location/    — location list, people, danger zone, "no locations"
-  notes/       — location notes
-  onboarding/  — onboarding steps and the template item and store pickers
-  template/    — "Add from template" steps (uses the pickers in onboarding/)
-  ui/          — shadcn/ui primitives (flat files, not folders)
+  ui/          — UI Library: shadcn/ui primitives (flat files, not folders)
+  app-shell/   — App Shell: mounted once around every page
+  shared/      — Shared: no data of its own, used in 2+ areas
+  account/     — Account & Data: account, preferences, data mode, import, export, tokens
+  household/   — Household: households, members, invites, household name and danger zone
+  location/    — Location: locations, people, warnings, tree, LocationSwitcher
+  item/        — Item: cards, forms, dialogs, stock fields, filters, PantryListView
+  tag/  vendor/  recipe/  shelf/ — one entity each (+ its pantry page views)
+  cart/        — Cart: a vendor's cart at one location
+  notes/       — Notes: location notes
+  reference/   — Reference: nutrients, effects, sources
+  template/    — Template: onboarding, "Add from template", the item and store pickers
+  names/       — Names & Suggestions: missing names and suggestions to review
 ```
 
 ## Storybook sidebar
@@ -220,7 +226,7 @@ For `TagInfoForm`, `TagTypeInfoForm`, `VendorInfoForm`, `RecipeInfoForm`:
 
 Each table links to its reference doc.
 
-### Global Components
+### App Shell Components
 
 Reference: [components-app-shell.md](../../../../docs/global/code-reference/components-app-shell.md)
 
@@ -231,10 +237,10 @@ Reference: [components-app-shell.md](../../../../docs/global/code-reference/comp
 | `Sidebar` | the desktop sidebar: switcher, page links, 🏠 household, 👤 Account, ⚙ Preferences |
 | `HouseholdSidebar` | the sidebar on household settings list pages. Links come from `HOUSEHOLD_SETTINGS_PAGES` (`lib/householdSettingsPages.ts`), shared with the phone accordion and `HouseholdPageTitle` |
 | `UserSidebar` | the Account or Preferences view in the sidebar. Local state, no route |
-| `AccountPanel`, `AccountLabel`, `PreferencesPanel` (`settings/`) | the two user panels, shared by `UserSidebar` and phone `/settings` |
-| `AccessTokenList`, `ConnectedAccessTokenList`, `NewAccessTokenDialog` (`settings/AccessTokens/`) | personal access tokens for `/mcp`, cloud only: one tab of the Access tokens page. The page stories need `accessTokenStoryMocks` |
+| `AccountPanel`, `AccountLabel`, `PreferencesPanel` (`account/`) | the two user panels, shared by `UserSidebar` and phone `/settings` |
+| `AccessTokenList`, `ConnectedAccessTokenList`, `NewAccessTokenDialog` (`account/AccessTokens/`) | personal access tokens for `/mcp`, cloud only: one tab of the Access tokens page. The page stories need `accessTokenStoryMocks` |
 | `ClientTooOldScreen`, `ClientTooOldGate` | the full-page "Reload" screen. Entry in [components-household-location.md](../../../../docs/global/code-reference/components-household-location.md) |
-| `PostLoginMigrationDialog` | copy offline data to a household after sign-in. Entry in [components-settings.md](../../../../docs/global/code-reference/components-settings.md) |
+| `PostLoginMigrationDialog` | copy offline data to a household after sign-in. Entry in [components-account.md](../../../../docs/global/code-reference/components-account.md) |
 | `OfflineBanner`, `HouseholdChangedNotice` | the offline line; the message after a move to another household. No entry: read the source comment |
 
 ### Shared Components: layout, lists, dialogs
@@ -250,7 +256,7 @@ Reference: [components-shared-layout.md](../../../../docs/global/code-reference/
 | `SubrowLine` | the line above a subrow. The shared toolbars draw it; never draw one in a page |
 | `CheckedOnlyToggle`, `CheckedOnlyEmpty` | the **Checked only** filter button of a list with ticks, and its empty line. Wire it with `useCheckedOnlyView` |
 | `EntitySwitcher` | the top bar title as a switcher to pages of the same kind |
-| `HouseholdPageTitle` (`settings/`) | the title of a household settings page: a switcher on a phone, text on desktop |
+| `HouseholdPageTitle` (`household/`) | the title of a household settings page: a switcher on a phone, text on desktop |
 | `SectionHeading` | a form section heading. The first one passes `lineAbove={false}` |
 | `LayoutInnerPages` | a detail page: top bar, optional tabs row, scroll area |
 | `DetailTabs`, `DetailTab` | the tabs row of a detail page |
@@ -277,8 +283,8 @@ Reference: [components-shared-names-templates-links.md](../../../../docs/global/
 | Component | Use |
 |---|---|
 | `LocalizedNameField` | a name in every language, with the **Other languages** fold. Holds no state |
-| `NameProposals` (`NameProposalOption`, `useProposalCombobox`) | AI and template proposals under an EMPTY name field |
-| `TemplateSuggestions` (`useTemplateSuggestions`, `useNameTemplateFill`) | the template list under a name field. No `onPick`, no list: pass it only for `canEditCatalog`. `NewItemDialog` has its own list |
+| `NameProposals` (`names/`; `NameProposalOption`, `useProposalCombobox`) | AI and template proposals under an EMPTY name field |
+| `TemplateSuggestions` (`template/`; `useTemplateSuggestions`, `useNameTemplateFill`) | the template list under a name field. No `onPick`, no list: pass it only for `canEditCatalog`. `NewItemDialog` has its own list |
 | `DescriptionField` | the Description of a row, at most 1000 characters. `descriptionTooLong` is the page's Save rule |
 | `DescriptionLine` | the muted second line of a Settings list row |
 | `LinksField` | edit the links of an item or vendor. "Custom" is not a stored kind: it is a link with a title |
@@ -316,16 +322,16 @@ Reference: [components-item.md](../../../../docs/global/code-reference/component
 | `QuickUpdateDialog` | the pantry quick edit: stock, stock settings and their confirm. Everything reads the LOCAL values, never `item.*` |
 | `ItemSearchTail` | while searching: items not in this list, then items not stocked at the location. Wire it with `useItemSearchTailWiring` |
 
-### Pantry, Shopping and Shelf Components
+### Pantry, Cart and Shelf Components
 
-Reference: [components-pantry-shopping-shelf.md](../../../../docs/global/code-reference/components-pantry-shopping-shelf.md)
+Reference: [components-pantry-cart-shelf.md](../../../../docs/global/code-reference/components-pantry-cart-shelf.md)
 
 | Component | Use |
 |---|---|
 | `PantryListView` | the flat pantry list |
 | `ShelfGroupView`, `VendorGroupView`, `RecipeGroupView` | one `GroupCard` per shelf, vendor or recipe |
 | `ShelfDetailView`, `VendorDetailView`, `RecipeDetailView` | the items of one group. `recipeMap` is built from the global `recipes`, not from `allItems` |
-| `SelectModeButton`, `SelectAllCheckbox`, `SelectModeBar`, `BulkEditDialog`, `BulkLinkDialog`, `BulkLinkChecklist` (`item/`) | **Select mode and bulk edit**. Wire it with `usePantryBulkEdit`; the search tail gets no checkbox |
+| `SelectModeButton`, `SelectAllCheckbox`, `SelectModeBar` (`shared/`), `BulkEditDialog`, `BulkLinkDialog`, `BulkLinkChecklist` (`item/`) | **Select mode and bulk edit**. Wire it with `usePantryBulkEdit`; the search tail gets no checkbox |
 | `VendorCartCard` | one cart on the Shopping page |
 | `CartAmountDialog` | set how many packs a cart buys. Do not put `autoFocus` on the field: the `+` button takes the focus |
 | `ShelfList` | list of shelves. The icon says the shelf type; keep it the same as in Settings › Shelves |
@@ -351,9 +357,9 @@ Reference: [components-tag-vendor-recipe.md](../../../../docs/global/code-refere
 | `VendorCard`, `RecipeCard` | Settings list rows. No own entry; see `DescriptionLine` and `NotesDeletedToo` |
 | `EditTagTypeDialog`, `TagTypeDropdown`, `VendorFilterDropdown`, `RecipeFilterDropdown`, `TagTreeLines`, `TagBadge`, `ColorSelect` | no own entry: `grep` the docs, then read the source |
 
-### Settings Cards
+### Settings Cards: account, household, names
 
-Reference: [components-settings.md](../../../../docs/global/code-reference/components-settings.md)
+Reference: [components-account.md](../../../../docs/global/code-reference/components-account.md)
 
 | Component | Use |
 |---|---|
@@ -369,10 +375,10 @@ Reference: [components-settings.md](../../../../docs/global/code-reference/compo
 | `RemoveLocationItemsDialog` (`location/`) | the confirm of the location Items tab when its Save removes items |
 | `SettingsNavCard` | a link card of the phone `/settings` page |
 | `AddFromTemplateCard`, `MissingNameLine`, `MissingNamesCount`, `RejectedSuggestionLine` | Add from template; the Missing names page. No entry: read the source comment |
-| `LinkSuggestionLine`, `LinkSuggestionsCount`, `VendorLinkSuggestionsNote` (`vendor/`), `FilterGroup` (`shared/`) | the Suggested links page: a row (the one read-only place that shows an address), the sidebar count, the vendor Info tab line; the toggle row of the review pages. Reference: `routes-settings-pages.md`, *The Suggested links page* |
+| `LinkSuggestionLine`, `LinkSuggestionsCount`, `VendorLinkSuggestionsNote` (`names/`), `FilterGroup` (`shared/`) | the Suggested links page: a row (the one read-only place that shows an address), the sidebar count, the vendor Info tab line; the toggle row of the review pages. Reference: `routes-settings-pages.md`, *The Suggested links page* |
 | `TemplateStockBox`, `TemplatePreview`, `TemplateProgress`, `TemplateAddNutrients`, `TemplateConvertTags`, `TagConversionForm`, `TagConversionPreview` (`template/`) | steps of "Add from template"; "Add nutrients" for items the household has; the tag conversion (rules in `lib/tagConversion.ts`). No entry: read the source comment |
 | `TemplatePackStart`, `TemplatePackSettings`, `TemplatePackSummary`, `TemplateSectionView` (`template/`) | the emergency packs of "Add from template": the two pack buttons, the pack settings form, the pack box in the Emergency packs view; `TemplateSectionView` is the layout of a view opened from an overview row (heading, sections, Back; design guide `patterns/add-from-template.mdx`) (rules in `lib/emergencyPack.ts`; design guide `patterns/emergency-packs.mdx`). No entry: read the source comment |
-| `OnboardingWelcome`, `TemplateOverview`, `TemplateItemsBrowser`, `TemplateVendorsBrowser` (`onboarding/`) | onboarding and the pickers. No entry: read the source |
+| `OnboardingWelcome`, `TemplateOverview`, `TemplateItemsBrowser`, `TemplateVendorsBrowser` (`template/`) | onboarding and the pickers. No entry: read the source |
 
 ### Household and Location Components
 
@@ -380,7 +386,7 @@ Reference: [components-household-location.md](../../../../docs/global/code-refer
 
 | Component | Use |
 |---|---|
-| `LocationSwitcher` (`shared/`) | the active location: `full` in the sidebar, `compact` in page toolbars. One menu for both: do not fork it |
+| `LocationSwitcher` (`location/`) | the active location: `full` in the sidebar, `compact` in page toolbars. One menu for both: do not fork it |
 | `NoLocationsEmptyState`, `NoLocationsGate` | the person has no location (cloud) |
 | `NoHouseholdScreen`, `NoHouseholdGate` | the person has no household (cloud) |
 | `OwnershipOfferBanner` | asks the person to become owner |
@@ -412,5 +418,5 @@ Reference: [components-notes.md](../../../../docs/global/code-reference/componen
 | `NoteMark` | the small icon of a card that has a note |
 | `NoteDraftGuard` | asks before an unsaved draft is lost. Keep `shouldBlockFn` a module constant |
 | `TargetNotesList` | the Notes tab in Settings. It reads each row's OWN location, never the active one |
-| `CartDescriptionEditor` | the draft editor of one cart's description and links (Notes tab of a vendor). It sends only changed fields |
+| `CartDescriptionEditor` (`cart/`) | the draft editor of one cart's description and links (Notes tab of a vendor). It sends only changed fields |
 | `NotesDeletedToo` | "Its notes are deleted too." Put it INSIDE the confirm's description |

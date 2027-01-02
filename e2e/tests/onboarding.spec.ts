@@ -172,7 +172,7 @@ test('user can select template items and complete onboarding', async ({
 
   // And selects a few items
   // TemplateItemRow checkboxes use aria-label "Add <item name>"
-  // (src/components/onboarding/TemplateItemsBrowser/TemplateItemRow.tsx)
+  // (src/components/template/TemplateItemsBrowser/TemplateItemRow.tsx)
   const addButtons = page.getByRole('checkbox', { name: /^Add /i })
   const first = addButtons.first()
   await first.check()
@@ -205,7 +205,7 @@ test('user gets units and amounts from a template item', async ({
   baseURL,
 }) => {
   // Given the user is on the onboarding page and picks Taiwanese Mandarin
-  // The language buttons (src/components/onboarding/OnboardingWelcome/OnboardingWelcome.tsx)
+  // The language buttons (src/components/template/OnboardingWelcome/OnboardingWelcome.tsx)
   // use t('settings.language.languages.tw') = "Taiwanese Mandarin" in English.
   const onboarding = new OnboardingPage(page)
   await onboarding.navigateTo()
@@ -216,12 +216,12 @@ test('user gets units and amounts from a template item', async ({
   // t('onboarding.welcome.chooseTemplate') = "從模版匯入常見品項..."
   await page.getByRole('button', { name: '從模版匯入常見品項...' }).click()
   // The overview button shows the item count and t('onboarding.templateOverview.items')
-  // = "個品項" (src/components/onboarding/TemplateOverview/TemplateOverview.tsx)
+  // = "個品項" (src/components/template/TemplateOverview/TemplateOverview.tsx)
   await page.getByRole('button', { name: /^\d+ 個品項/ }).click()
 
   // And selects 牛奶 (the template row "milk": bottle, ml, 936 ml per bottle)
   // TemplateItemRow checkboxes use aria-label "Add <item name>"
-  // (src/components/onboarding/TemplateItemsBrowser/TemplateItemRow.tsx)
+  // (src/components/template/TemplateItemsBrowser/TemplateItemRow.tsx)
   await page.getByRole('checkbox', { name: '加入 牛奶', exact: true }).check()
 
   // And goes back and confirms
