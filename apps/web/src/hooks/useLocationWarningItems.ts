@@ -147,7 +147,13 @@ function useCloudRows(
   const client = useApolloClient()
   const placeIds = places.map((place) => place.id)
   const stock = useLocationWarningStockQuery({
-    variables: { locationId, includeSubLocations: places.length > 1 },
+    // The subtree is needed when ANY place below the location warns, also
+    // when the location itself has every warning off (then `places` holds
+    // only sub-locations: owner request 2027-01-02)
+    variables: {
+      locationId,
+      includeSubLocations: places.some((place) => place.id !== locationId),
+    },
     skip: !enabled,
     fetchPolicy: 'cache-and-network',
   })
