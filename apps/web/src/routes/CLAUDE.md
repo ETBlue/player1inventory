@@ -300,7 +300,7 @@ sortItems(search.trim() ? searchedItems : filteredItems, ..., language)
 | Page or topic | Files | Reference |
 |---|---|---|
 | active location, no locations, roles page by page, household switch, stale tab, no household | `__root.tsx`, `components/location/`, `components/household/`, `apollo/householdGuard.ts` | [routes-location-roles-household.md](../../../../docs/global/code-reference/routes-location-roles-household.md) |
-| Pantry, search tail, filter shelves, entity switcher, notes, filter pipeline, `ItemFilters` | `index.tsx`, `components/pantry/` | [routes-pantry.md](../../../../docs/global/code-reference/routes-pantry.md) |
+| Pantry, search tail, filter shelves, entity switcher, notes, filter pipeline, `ItemFilters` | `index.tsx`, the views in `components/item/`, `recipe/`, `shelf/`, `vendor/` | [routes-pantry.md](../../../../docs/global/code-reference/routes-pantry.md) |
 | Shopping list, cart, amount dialog, checkout | `shopping.tsx`, `shopping/` | [routes-shopping.md](../../../../docs/global/code-reference/routes-shopping.md) |
 | Cooking: toolbar, recipe card, page state, search, consumption | `cooking.tsx`, `components/recipe/CookingControlBar/` | [routes-cooking.md](../../../../docs/global/code-reference/routes-cooking.md) |
 | Join, sign-in and sign-up, household guard, onboarding, template data | `join/$token.tsx`, `sign-in.tsx`, `sign-up.tsx`, `onboarding.tsx`, `shouldRedirectToOnboarding.ts` | [routes-join-onboarding.md](../../../../docs/global/code-reference/routes-join-onboarding.md) |

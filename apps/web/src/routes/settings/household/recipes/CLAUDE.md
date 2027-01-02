@@ -32,7 +32,7 @@ This tab is a **global** assignment surface: rows carry `showStock={false}`, ord
 
 **Map-shaped item counts**: `useRecipeItemCounts()` (`src/hooks/useRecipeItemCounts.ts`) returns `Map<recipeId, number>` for badge lists — used by the shelf filters tab. It counts from the **item** side rather than reading `recipe.items.length`, so `RecipeItem` entries pointing at deleted items do not inflate the count. The per-id `useItemCountByRecipe` remains for single-entity call sites (confirmation dialogs, the recipe list).
 
-**Settings link**: the household sidebar (`src/components/global/Sidebar/HouseholdSidebar.tsx`) and the mobile `/settings` accordion (`src/routes/settings/index.tsx`), both with the `ChefHat` icon
+**Settings link**: the household sidebar (`src/components/app-shell/Sidebar/HouseholdSidebar.tsx`) and the mobile `/settings` accordion (`src/routes/settings/index.tsx`), both with the `ChefHat` icon
 
 **Dirty state**: `src/hooks/useRecipeLayout.tsx` — navigation guard on parent layout covers the Info tab and the Items tab's draft (ticks and amounts). Leaving it with edits opens `UnsavedChangesDialog` (Cancel · Discard · Save); see `routes/settings/CLAUDE.md`, *The unsaved-changes dialog on the detail pages*.
 

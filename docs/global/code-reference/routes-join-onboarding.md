@@ -89,7 +89,7 @@ type OnboardingStep =
   | { type: 'vendors-browser' }
 ```
 
-**Step components** (`src/components/onboarding/`):
+**Step components** (`src/components/template/`):
 - `OnboardingWelcome` — language selector + "Choose from a template" / "Start from scratch" buttons
 - `TemplateOverview` — shows item/vendor counts, links to browsers, Confirm button (inline loading + error state) **The form lock** (form lock plan task 5, 2026-12-15): the onboarding page owns the lock and wraps the overview in `FormLockProvider`; Confirm runs `setupMutation.mutateAsync` through `lock.run` and navigates to the pantry inside it (the `isSuccess` effect is gone). The two rows, Back and the stock box are off while it runs. Tests `routes/onboarding.lock.test.tsx`.
 - `TemplateItemsBrowser` — tag filters, togglable search, Checked only (row 2: Filters, Checked only, Search; since 2027-01-01 Checked only is a filter: it counts in "Showing X of Y" and Clear filter turns it off), then the shared `SelectAllCheckbox` row ("Select all shown") under row 2, only while filtered or Checked only is on (since 2026-12-31; it was a "Select all visible" button), `TemplateItemRow` list. Story `Interactive` keeps real picks

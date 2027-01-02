@@ -543,7 +543,7 @@ change once (owner decision O56-A, task L.7) and no spec needed an edit. 6 tests
 **No test covers O57-B** (a household joined on this device is offered in "Copy into" when
 the role allows it). The spec joins through `joinHousehold` in `e2e/helpers/`, an API call,
 so `migration-skip-households` is never set on the page. Unit tests in
-`components/global/PostLoginMigrationDialog/index.test.tsx` cover it.
+`components/app-shell/PostLoginMigrationDialog/index.test.tsx` cover it.
 
 **Every test seeds PAT's own household with one row BEFORE the join.** `joinHousehold`
 deletes the joiner's household when it is empty (decision T21). The join makes the joined
@@ -839,7 +839,7 @@ does in its `seedFixture`.
 `bulkCreateShelves` stores `filterConfig` as an opaque JSON column, so an id naming no row is
 written without complaint in **both** modes. A filter shelf whose axis names a missing entity
 renders an inert `groupNote` instead of an action button — `canJoinFilterShelf` is false
-(`apps/web/src/components/pantry/ShelfDetailView.tsx` line 219). So a wrong id
+(`apps/web/src/components/shelf/ShelfDetailView/ShelfDetailView.tsx` line 219). So a wrong id
 does not fail the seed — it quietly removes the button the spec is about to press.
 
 **Assert the seed as a precondition.** `unified-item-search.spec.ts` reads the shelf back and

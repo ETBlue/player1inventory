@@ -92,7 +92,7 @@ then `withSuggestions` with the PENDING suggestions). Pass the SAVED map as `row
 the proposals go once a Save filled the language. `enabled: false` (a member, a read-only
 field) sends no request, loads no template, gives none. Local mode: template proposals
 only. A recipe or shelf never loads the template (`useTemplate({ load: false })`, the
-option added for this). The dropdown is `components/shared/NameProposals`.
+option added for this). The dropdown is `components/names/NameProposals`.
 **`useNameProposalFills({ kind, targetId })`** (`hooks/useNameProposalFills.ts`, owner decision
 2026-12-13) saves a picked AI suggestion like Approve: `onPick(field)` goes to the field as
 `onProposalPick`; on Save `plan(maps)` leaves the picked languages out of the page's own write
