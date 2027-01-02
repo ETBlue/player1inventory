@@ -90,7 +90,7 @@ describe('page height rule', () => {
 
   it('Layout still uses h-dvh', () => {
     const text = readFileSync(
-      join(SRC, 'components', 'global', 'Layout', 'Layout.tsx'),
+      join(SRC, 'components', 'app-shell', 'Layout', 'Layout.tsx'),
       'utf8',
     )
     expect(text).toContain('h-dvh')
