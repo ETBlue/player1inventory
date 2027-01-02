@@ -65,11 +65,11 @@ Never draw a subrow line by hand in a page. Use the shared components, so every 
 
 | Page | Row 1 | Row 2 |
 |---|---|---|
-| Pantry list (`/`) | location switcher, view toggle, Notes, Add | sort, direction, filters, search, relations, Sub-locations (only on a location with sub-locations) … Select |
-| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), Notes, settings link | sort, direction, search, relations, Sub-locations (only on a location with sub-locations) … Select |
-| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, Notes, settings link (not on the "No vendor" cart) | sort, direction, filters, search, Sub-locations (only on a location with sub-locations) |
+| Pantry list (`/`) | location switcher, view toggle, Notes, Add | sort, direction, filters, search, relations, Include sub-locations (only on a location with sub-locations) … Select |
+| shelf, vendor, recipe view | location switcher, Back, title (an [entity switcher](/patterns/entity-switcher/)), Notes, settings link | sort, direction, search, relations, Include sub-locations (only on a location with sub-locations) … Select |
+| shopping cart | location switcher, Back, vendor name (an [entity switcher](/patterns/entity-switcher/)), count, Cancel, Done, Notes, settings link (not on the "No vendor" cart) | sort, direction, filters, search, Include sub-locations (only on a location with sub-locations) |
 | Settings › a shelf, vendor, recipe or tag › Items | under the page's own two rows ([Detail Page Top Bar](/patterns/detail-page-top-bar/)): row 1 with the title (an [entity switcher](/patterns/entity-switcher/)), row 2 with the tabs | sort, direction, filters, **Checked only** ([Checked only](#checked-only)), search. A location's Items tab has the same row 2 |
-| Cooking | location switcher, serving count, Cancel, Done, Notes, settings link (to the recipe list) | sort, direction, search, expand all, Sub-locations (only on a location with sub-locations) (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
+| Cooking | location switcher, serving count, Cancel, Done, Notes, settings link (to the recipe list) | sort, direction, search, expand all, Include sub-locations (only on a location with sub-locations) (`CookingControlBar`), in `ListHeaderRows`, with the same subrow and note rules |
 | Settings › Locations (not an item list; since 2026-12-07, owner request) | Back (phone only), title, Add | **Sort by** (`LocationSortSelect` in `<Toolbar variant="row2">`), in `ListHeaderRows` |
 
 ### Sort by in the second row
@@ -100,16 +100,16 @@ Use it for any list with more than one sort order: an item list, or a settings l
 |---|---|---|
 | 1. Sort | sort, sort direction | always first ([Sort by in the second row](#sort-by-in-the-second-row)) |
 | 2. Filter | filters, **Checked only** (a list with ticks), then search | **search is always the last control of the filter group**. A list whose search field is always open treats the field as this last control. Checked only hides rows, so it is a filter, not a view option (owner rule, 2027-01-01) |
-| 3. Other view options | relations, Sub-locations, Cooking's expand or collapse all | change what the list shows |
+| 3. Other view options | relations, Include sub-locations, Cooking's expand or collapse all | change what the list shows |
 | 4. Actions | Select | **aligned to the right edge**, with an empty space before them |
 
 | Row 2 of | Order |
 |---|---|
-| Pantry list | sort, direction, filters, search, relations, Sub-locations … Select |
-| shelf, vendor and recipe views | sort, direction, search, relations, Sub-locations … Select |
-| a cart | sort, direction, filters, search, Sub-locations |
+| Pantry list | sort, direction, filters, search, relations, Include sub-locations … Select |
+| shelf, vendor and recipe views | sort, direction, search, relations, Include sub-locations … Select |
+| a cart | sort, direction, filters, search, Include sub-locations |
 | Settings Items tabs (a recipe, vendor, tag, shelf or location) | sort, direction, filters, Checked only, search |
-| Cooking | sort, direction, search, expand all, Sub-locations |
+| Cooking | sort, direction, search, expand all, Include sub-locations |
 | Add from template, items | filters, Checked only, search |
 | Add from template, stores | Checked only, the search field |
 | Settings › Locations | sort |
@@ -130,6 +130,7 @@ rule, 2026-12-30, review of #763 round 8). Off is `neutral-outline` or `neutral-
 |---|---|
 | list or grid (`ViewToggle`), shelf / vendor / recipe (`GroupByToggle`) | it is the current view |
 | filters, search, relations (`ItemListToolbar`, `CookingControlBar`, Add from template) | its row is open (`aria-pressed`) |
+| **Include sub-locations** ([Sub-locations in the list](#sub-locations-in-the-list)) | the list includes the sub-locations (`aria-pressed`) |
 | **Checked only** (the Settings Items tabs, Add from template) | the filter is on (`aria-pressed`) |
 | a filter dropdown in the filter row (consumable, tracking unit, vendor, recipe, effect) | a filter is chosen. A chosen filter shapes the list the person sees, so it is part of the current view (owner decision, 2026-12-30, round 9) |
 | the location switcher (the compact letter button and the sidebar button) | its list is open (`aria-expanded`, set by the menu). Closed it is `neutral-outline` (owner decision, round 9) |
@@ -223,15 +224,16 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
 
 ## Sub-locations in the list
 
-A location can hold sub-locations (a go bag in House, a power pouch in the go bag). On a location that has at least one, the header of the Pantry, a cart and Cooking shows a **Sub-locations** button (a `FolderTree` icon) in row 2, in the other view options group, after search. It changes what the list shows, like sort and filters, so it sits with them. Row 1 keeps its room for the title and the actions: on a 390 px phone the cart title is not cut shorter. A person with no sub-locations never sees it. The Shopping page (the list of carts) has no button: it follows the choice made in a cart.
+A location can hold sub-locations (a go bag in House, a power pouch in the go bag). On a location that has at least one, the header of the Pantry, a cart and Cooking shows an **Include sub-locations** toggle button (a `FolderTree` icon) in row 2, in the other view options group, after search. It changes what the list shows, like sort and filters, so it sits with them. Row 1 keeps its room for the title and the actions: on a 390 px phone the cart title is not cut shorter. A person with no sub-locations never sees it. The Shopping page (the list of carts) has no button: it follows the choice made in a cart.
 
-Its menu has one choice and one switch:
+One press turns **Include sub-locations** on or off (owner review of #775; before, a menu with two radio items and a warnings checkbox). There is no menu. The button is inverted (`neutral`) with `aria-pressed="true"` while on, and `neutral-ghost` while off ([Inverted means active](#inverted-means-active)): a list that includes the sub-locations is part of the current view. The icon stays `FolderTree` in both states: the inverted look shows the state, the same as the other view toggles in row 2 (filters, search, relations, Checked only). Its name and tooltip are "Include sub-locations" (TW Mandarin 「包含子據點」).
 
-| Control | What it does |
-|---|---|
-| **Include sub-locations** (default) | the list shows the items of the location AND of every place below it |
-| **\{name\} only** | the list shows the location's own items, as before. The label names the location ([Copy Guidelines](/voice-tone/copy-guidelines/)) |
-| **Show warnings from sub-locations** (default on) | with Include sub-locations: a sub-location's low stock and expiry colour the line. Off: only the location's own stock colours it. Turned off with "\{name\} only" |
+| State | What the list shows | Warnings (icon, dot, panel) |
+|---|---|---|
+| **on** (default) | the items of the location AND of every place below it. A sub-location's low stock and expiry colour the line | the location's own, plus each sub-location's, judged by that sub-location's own warning switches |
+| **off** | the location's own items, as before | the location's own only |
+
+There is no separate warnings switch: a sub-location whose warnings are off on its location page gives no warnings.
 
 The choice is per person and per location: on the server in cloud mode, on the device in local mode. One choice applies to the Pantry, Shopping and Cooking.
 

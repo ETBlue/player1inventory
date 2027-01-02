@@ -12,7 +12,7 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
-import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
+import { ActiveSubLocationToggle } from '@/components/location/SubLocationToggle'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
@@ -774,7 +774,7 @@ export function ShelfDetailView({ shelfId }: ShelfDetailViewProps) {
         row2={
           <ItemListToolbar
             // Only on a location with sub-locations (design 4.3)
-            viewMenu={<ActiveSubLocationViewMenu />}
+            viewMenu={<ActiveSubLocationToggle />}
             variant="row2"
             sortBy={sortBy}
             sortDirection={sortDirection}

@@ -39,14 +39,13 @@ const labels: Record<string, string> = {
   power: 'Go bag › Power',
 }
 
-const merge = (stocks: ItemStock[], includeWarnings = true) =>
+const merge = (stocks: ItemStock[]) =>
   mergeTreeStock({
     items: [item('water'), item('torch'), item('rope')],
     stocks,
     activeLocationId: 'house',
     placeOrder: ['house', 'bag', 'power'],
     labelOf: (id) => labels[id] ?? id,
-    includeWarnings,
   })
 
 describe('mergeTreeStock', () => {
@@ -97,19 +96,13 @@ describe('mergeTreeStock', () => {
     expect(water?.treeStatus).toBe('error')
   })
 
-  it('leaves the bag warnings out when warnings from sub-locations are off', () => {
+  it('colours a line in one sub-location by that place', () => {
     const due = new Date('2030-01-01')
-    const [water] = merge(
-      [
-        stock('water', 'house', { packedQuantity: 2 }),
-        stock('water', 'bag', { packedQuantity: 0, dueDate: due }),
-      ],
-      false,
-    )
-    expect(water?.treeStatus).toBe('ok')
-    expect(water?.dueDate).toBeUndefined()
-    // The totals still count the bag
-    expect(water?.packedQuantity).toBe(2)
+    const [torch] = merge([
+      stock('torch', 'bag', { packedQuantity: 0, dueDate: due }),
+    ])
+    expect(torch?.treeStatus).toBe('error')
+    expect(torch?.dueDate).toEqual(due)
   })
 
   it('shows the first expiry date of its places', () => {

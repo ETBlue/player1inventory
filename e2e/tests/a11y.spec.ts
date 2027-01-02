@@ -3462,7 +3462,7 @@ for (const theme of ['light', 'dark'] as const) {
     const main = page.getByRole('main')
     await expect(main.getByText('In House, Go bag')).toBeVisible()
     await expect(
-      main.getByRole('button', { name: 'Sub-locations' }),
+      main.getByRole('button', { name: 'Include sub-locations' }),
     ).toBeVisible()
 
     // When axe scans the page, then the open quick edit dialog
@@ -3534,7 +3534,7 @@ async function seedWaterTree(page: Page) {
 }
 
 // Shopping on the total view (sub-locations plan PR W2b): a cart that lists
-// the items of the tree, with the Sub-locations button in row 2, and the
+// the items of the tree, with the Include sub-locations button in row 2, and the
 // checkout confirm that says where the new stock goes.
 for (const theme of ['light', 'dark'] as const) {
   test(`user can check out on the total view without accessibility violations (${theme})`, async ({

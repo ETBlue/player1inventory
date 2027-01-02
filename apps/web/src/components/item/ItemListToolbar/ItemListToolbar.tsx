@@ -63,7 +63,7 @@ interface ItemListToolbarProps {
    * A view option after the relations toggle (the "other view options"
    * group, after the filter group; design guide *Patterns › List Toolbars*,
    * *The groups of row 2*): the
-   * Sub-locations menu (`ActiveSubLocationViewMenu`, design guide
+   * Include sub-locations toggle button (`ActiveSubLocationToggle`, design guide
    * *Patterns › List Toolbars*). It renders nothing on a location with no
    * sub-locations.
    */

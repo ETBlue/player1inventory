@@ -581,7 +581,6 @@ describe('cloud pantry total view (a location with a sub-location)', () => {
           __typename: 'Location' as const,
           id,
           includeSubLocations: true,
-          includeSubLocationWarnings: true,
         })),
       },
     },

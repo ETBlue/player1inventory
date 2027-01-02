@@ -386,10 +386,7 @@
       "summaryRemove": "Remove:"
     },
     "subLocations": {
-      "menu": "Sub-locations",
       "include": "Include sub-locations",
-      "only": "{{name}} only",
-      "warnings": "Show warnings from sub-locations",
       "inPlaces": "In {{places}}",
       "places": "Places",
       "placeAmount": "{{place}}: {{amount}}"

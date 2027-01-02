@@ -20,68 +20,58 @@ const own = new Map([
   ['power', { expiring: 0, notChecked: 0, low: 1 }],
   ['car', { expiring: 5, notChecked: 5, low: 5 }],
 ])
-const both = { includeSubLocations: true, includeSubLocationWarnings: true }
+const include = { includeSubLocations: true }
+const only = { includeSubLocations: false }
 
 describe('shownLocationWarnings', () => {
-  it('user sees a parent add every sub-location with both choices on', () => {
-    const shown = shownLocationWarnings(rows, own, () => both)
+  it('user sees a parent add every sub-location with Include sub-locations on', () => {
+    const shown = shownLocationWarnings(rows, own, () => include)
     expect(shown.get('house')).toEqual({ expiring: 1, notChecked: 2, low: 1 })
     expect(shown.get('bag')).toEqual({ expiring: 0, notChecked: 2, low: 1 })
     expect(shown.get('car')).toEqual({ expiring: 5, notChecked: 5, low: 5 })
   })
 
-  it('user sees only the own counts with "{name} only"', () => {
+  it('user sees only the own counts with Include sub-locations off', () => {
     const shown = shownLocationWarnings(rows, own, (id) =>
-      id === 'house'
-        ? { includeSubLocations: false, includeSubLocationWarnings: true }
-        : both,
+      id === 'house' ? only : include,
     )
     expect(shown.get('house')).toEqual({ expiring: 1, notChecked: 0, low: 0 })
     // Each location uses its own choice
     expect(shown.get('bag')).toEqual({ expiring: 0, notChecked: 2, low: 1 })
   })
 
-  it('user sees only the own counts with "Show warnings from sub-locations" off', () => {
-    const shown = shownLocationWarnings(rows, own, (id) =>
-      id === 'house'
-        ? { includeSubLocations: true, includeSubLocationWarnings: false }
-        : both,
+  it('user sees a parent with no warning of its own show its sub-locations', () => {
+    // My Home counts 0 itself; the Go bag below it counts 2 (owner request
+    // 2027-01-02: the parent's mark must not hide them)
+    const shown = shownLocationWarnings(
+      [{ id: 'house' }, { id: 'bag', parentId: 'house' }],
+      new Map([['bag', { expiring: 0, notChecked: 2, low: 0 }]]),
+      () => include,
     )
-    expect(shown.get('house')).toEqual({ expiring: 1, notChecked: 0, low: 0 })
+    expect(shown.get('house')).toEqual({ expiring: 0, notChecked: 2, low: 0 })
   })
 
   it('a location with no own row counts 0', () => {
     const shown = shownLocationWarnings(
       [{ id: 'empty' }],
       new Map(),
-      () => both,
+      () => include,
     )
     expect(shown.get('empty')).toEqual({ expiring: 0, notChecked: 0, low: 0 })
   })
 })
 
 describe('warningPlaceIds (the warning panel)', () => {
-  it('user sees the location and every place below it with both choices on, never another tree', () => {
-    expect(warningPlaceIds(rows, 'house', () => both)).toEqual([
+  it('user sees the location and every place below it with Include sub-locations on, never another tree', () => {
+    expect(warningPlaceIds(rows, 'house', () => include)).toEqual([
       'house',
       'bag',
       'power',
     ])
   })
 
-  it('user sees the location alone with "{name} only" or the warnings choice off', () => {
-    expect(
-      warningPlaceIds(rows, 'house', () => ({
-        includeSubLocations: false,
-        includeSubLocationWarnings: true,
-      })),
-    ).toEqual(['house'])
-    expect(
-      warningPlaceIds(rows, 'house', () => ({
-        includeSubLocations: true,
-        includeSubLocationWarnings: false,
-      })),
-    ).toEqual(['house'])
+  it('user sees the location alone with Include sub-locations off', () => {
+    expect(warningPlaceIds(rows, 'house', () => only)).toEqual(['house'])
   })
 })
 

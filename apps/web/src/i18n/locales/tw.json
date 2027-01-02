@@ -386,10 +386,7 @@
       "summaryRemove": "移除："
     },
     "subLocations": {
-      "menu": "子據點",
       "include": "包含子據點",
-      "only": "只看 {{name}}",
-      "warnings": "顯示子據點的警示",
       "inPlaces": "在 {{places}}",
       "places": "存放處",
       "placeAmount": "{{place}}：{{amount}}"

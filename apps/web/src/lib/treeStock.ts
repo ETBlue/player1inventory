@@ -73,9 +73,6 @@ export interface MergeTreeStockInput {
   placeOrder: readonly string[]
   /** The label of each place (see `StockPlace.label`). */
   labelOf: (locationId: string) => string
-  /** "Show warnings from sub-locations" (Q56). Off: the line's colour and
-   * expiry come from the active location's own row only. */
-  includeWarnings: boolean
 }
 
 /**
@@ -90,8 +87,9 @@ export interface MergeTreeStockInput {
  * The totals add up the packed, unpacked, target and refill numbers (the
  * units are the item's own, so every place uses the same units). The line
  * is active when one place is active. The status is the worst of the active
- * places, and the expiry date the first one. With warnings off, both come
- * from the active location's own row only.
+ * places, and the expiry date the first one. Until 2027-01-02 a "Show
+ * warnings from sub-locations" switch could limit both to the active
+ * location's own row; the owner removed it, so every place counts.
  */
 export function mergeTreeStock({
   items,
@@ -99,7 +97,6 @@ export function mergeTreeStock({
   activeLocationId,
   placeOrder,
   labelOf,
-  includeWarnings,
 }: MergeTreeStockInput): TreePantryItem[] {
   const rank = new Map(placeOrder.map((id, index) => [id, index]))
   const stocksByItem = new Map<string, ItemStock[]>()
@@ -130,13 +127,10 @@ export function mergeTreeStock({
         result.push(only.item)
         continue
       }
-      // With warnings off, a bag's expiry does not show on the parent.
-      const { dueDate, ...rest } = only.item
       result.push({
-        ...rest,
-        ...(includeWarnings && dueDate ? { dueDate } : {}),
+        ...only.item,
         places,
-        treeStatus: includeWarnings ? worstStatus([only.item]) : 'ok',
+        treeStatus: worstStatus([only.item]),
       })
       continue
     }
@@ -151,8 +145,7 @@ export function mergeTreeStock({
         | 'targetQuantity'
         | 'refillThreshold',
     ) => placeItems.reduce((total, place) => total + (place[key] ?? 0), 0)
-    const warningItems = includeWarnings ? placeItems : own ? [own.item] : []
-    const dueDates = warningItems
+    const dueDates = placeItems
       .filter((place) => !isInactive(place))
       .map((place) => place.dueDate)
       .filter((date): date is Date => date instanceof Date)
@@ -169,7 +162,7 @@ export function mergeTreeStock({
       isActive: placeItems.some((place) => !isInactive(place)),
       locationId: activeLocationId,
       places,
-      treeStatus: worstStatus(warningItems),
+      treeStatus: worstStatus(placeItems),
     })
   }
   return result

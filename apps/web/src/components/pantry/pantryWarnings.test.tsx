@@ -148,12 +148,10 @@ describe('the warnings in the Pantry notes panel', APP_TEST_TIMEOUT, () => {
     expect(within(button).getByTestId('warning-dot')).toBeInTheDocument()
   })
 
-  it('user who chose "My Home only" sees no Go bag item', async () => {
-    // Given the person shows the sub-locations' warnings off for My Home
+  it('user who turned "Include sub-locations" off sees no Go bag item', async () => {
+    // Given the person turned "Include sub-locations" off for My Home
     await seed()
-    writeSubLocationView(DEFAULT_LOCATION_ID, {
-      includeSubLocationWarnings: false,
-    })
+    writeSubLocationView(DEFAULT_LOCATION_ID, { includeSubLocations: false })
     const panel = await openNotes()
 
     // Then only My Home's own warning shows: no Low stock count, no Water
@@ -168,8 +166,61 @@ describe('the warnings in the Pantry notes panel', APP_TEST_TIMEOUT, () => {
       within(section).getByText('1 item: 1 not checked'),
     ).toBeInTheDocument()
   })
+  it('user sees the Go bag warnings at My Home when My Home has no warning of its own', async () => {
+    // Given Milk at My Home is checked (My Home has no warning), and the Go
+    // bag's Water is still low and not checked
+    await seed()
+    await db.itemStocks
+      .where('locationId')
+      .equals(DEFAULT_LOCATION_ID)
+      .modify((row) => {
+        row.lastCheckedAt = new Date()
+      })
+    const panel = await openNotes()
+
+    // Then the section lists Water in the Go bag, and no Milk
+    const section = within(panel).getByRole('region', {
+      name: 'Needs attention at My Home',
+    })
+    expect(
+      await within(section).findByRole('link', { name: 'Water' }),
+    ).toBeInTheDocument()
+    expect(within(section).queryByRole('link', { name: 'Milk' })).toBeNull()
+    expect(
+      within(section).getByText('1 item: 1 not checked, 1 low'),
+    ).toBeInTheDocument()
+    // And the notes button has the warning dot
+    expect(
+      within(screen.getByRole('button', { name: /^Notes/ })).getByTestId(
+        'warning-dot',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('user sees no Go bag warnings when the Go bag has its own warnings off', async () => {
+    // Given the Go bag has every warning switch off; My Home still warns
+    const { bag } = await seed()
+    await db.locations.update(bag.id, {
+      warnLowStock: false,
+      warnNotChecked: false,
+    })
+    const panel = await openNotes()
+
+    // Then only My Home's Milk shows
+    const section = within(panel).getByRole('region', {
+      name: 'Needs attention at My Home',
+    })
+    expect(
+      await within(section).findByRole('link', { name: 'Milk' }),
+    ).toBeInTheDocument()
+    expect(within(section).queryByRole('link', { name: 'Water' })).toBeNull()
+    expect(
+      within(section).getByText('1 item: 1 not checked'),
+    ).toBeInTheDocument()
+  })
+
   it('user sees no warning dot on the notes button when only another location has a warning', async () => {
-    // Given Milk is checked and the Go bag's warnings are off for My Home;
+    // Given Milk is checked and the sub-locations are off for My Home;
     // only Car (not under My Home) still warns
     await seed()
     await db.itemStocks
@@ -178,9 +229,7 @@ describe('the warnings in the Pantry notes panel', APP_TEST_TIMEOUT, () => {
       .modify((row) => {
         row.lastCheckedAt = new Date()
       })
-    writeSubLocationView(DEFAULT_LOCATION_ID, {
-      includeSubLocationWarnings: false,
-    })
+    writeSubLocationView(DEFAULT_LOCATION_ID, { includeSubLocations: false })
     const panel = await openNotes()
     // Then the notes panel lists no warnings
     expect(

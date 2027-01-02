@@ -141,11 +141,11 @@ What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations 
   `useItemsInView()` (`hooks/useItems.ts`): the catalog, where an item stocked anywhere in the tree
   is its `mergeTreeStock` line (with `places`). On the own view it is `useItems()`. Cloud: still ONE
   `PantryData` request (`useItems.cloud.test.tsx`, *Shopping and Cooking see the tree in ONE request*).
-- The cart is the active location's own cart (Q52). The cart page passes `<ActiveSubLocationViewMenu />`
+- The cart is the active location's own cart (Q52). The cart page passes `<ActiveSubLocationToggle />`
   as `ItemListToolbar`'s `viewMenu`: row 2, after filters and search. The Shopping page (`/shopping`)
   has no menu.
 - **Checkout:** always to the cart's location (owner review of PR #749, 2026-12-28): `checkoutRows`
   never carries `locationId`, and local `checkout()` writes to the cart id's location only. On the
   total view the confirm shows `shopping.checkoutDialog.placesNote` ("New stock goes to {location}…").
-- Tests: `shopping/$vendorId.subLocations.test.tsx` (the list, "{name} only", the checkout to the
+- Tests: `shopping/$vendorId.subLocations.test.tsx` (the list, "Include sub-locations" off, the checkout to the
   cart's location, the menu in row 2), `db/operations.locationTree.test.ts`.

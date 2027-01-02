@@ -396,22 +396,22 @@ test('user sees the total of a location and its sub-locations in the Pantry, and
   ).toBeVisible()
   await expect(main.getByText('In House, Go bag')).toBeVisible()
 
-  // When the user picks "House only" in the Sub-locations menu
-  // (aria-label "Sub-locations", components/location/SubLocationViewMenu)
-  await main.getByRole('button', { name: 'Sub-locations' }).click()
-  await page.getByRole('menuitemradio', { name: 'House only' }).click()
+  // When the user presses the "Include sub-locations" toggle button
+  // (aria-pressed, components/location/SubLocationToggle) to turn it off
+  const include = main.getByRole('button', { name: 'Include sub-locations' })
+  await expect(include).toHaveAttribute('aria-pressed', 'true')
+  await include.click()
+  await expect(include).toHaveAttribute('aria-pressed', 'false')
 
   // Then Water shows House's own stock
   await expect(
     main.getByRole('link', { name: /^Water 1 \/ 2 bottle/ }),
   ).toBeVisible()
 
-  // When the user goes back to "Include sub-locations", opens Water's quick
-  // edit, picks Go bag and adds one
-  await main.getByRole('button', { name: 'Sub-locations' }).click()
-  await page
-    .getByRole('menuitemradio', { name: 'Include sub-locations' })
-    .click()
+  // When the user turns "Include sub-locations" back on, opens Water's
+  // quick edit, picks Go bag and adds one
+  await include.click()
+  await expect(include).toHaveAttribute('aria-pressed', 'true')
   await main.getByRole('button', { name: 'Update quantity of Water' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: /^Go bag/ }).click()

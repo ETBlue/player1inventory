@@ -18,7 +18,7 @@ replaced the plain bold `!` of design decision N14.
 | icon | `TriangleAlert` from `lucide-react`, 16 px. Never a text `!`, never another alert icon |
 | colour | on a location: the warning token, `text-status-warning-foreground`. On the item card's expiry line it takes the line's colour (`text-status-error-foreground`). Never a custom colour ([Colors](/tokens/colors/)) |
 | name | the icon itself is `aria-hidden`. The element around it carries the name. On a location: `role="img"` with `aria-label` and the same `title` (the tooltip), with the counts: "Needs attention: 2 expiring, 1 not checked". Only the kinds above 0 |
-| when, on a location | the location has one of its three warning switches on (the location page, **Warnings**, set by an organizer) and at least one item counts. A parent adds the counts of its sub-locations only when the person's choice for it is "Include sub-locations" AND "Show warnings from sub-locations" |
+| when, on a location | the location has one of its three warning switches on (the location page, **Warnings**, set by an organizer) and at least one item counts. A parent adds the counts of its sub-locations only when the person's choice for it is "Include sub-locations". Each sub-location counts by its own warning switches: one with every switch off adds nothing. A parent with no warning of its own still shows the icon when a sub-location counts |
 | where, on a location | after the name in the location switcher (each row and the full trigger in the sidebar), the location page's title list and Settings › Locations. The compact switcher button in the Pantry top bar shows the [warning dot](#the-warning-dot) instead. On the location page itself it is a button in the top bar: see [Notes › The warning panel](/patterns/notes/#the-warning-panel) |
 | a tap | on a name, nothing new: the tap goes to the row (N15). Only the location page's top bar button opens something |
 
@@ -57,7 +57,7 @@ more detail.** Never put the dot on a button that does not lead to the warning.
 | colour | the warning token, `bg-status-warning-background`, with a 2 px ring in the surface colour (`ring-2 ring-background-surface`) so it stands apart from the icon. Never a custom colour ([Colors](/tokens/colors/)) |
 | two states on one button | **they share ONE dot, split in half** (owner review round 5): the LEFT half is the other state's colour, the RIGHT half is the warning colour. Always in that order, on every button. Today only the notes button has two states: "new note" (`bg-importance-primary-background`) and the warning. In code: `WarningDot withNew` (a hard-stop gradient, `bg-linear-to-r from-… from-50% to-… to-50%`, tokens only). One state alone shows a full dot in its own colour |
 | name | the dot is `aria-hidden`. The button's name ends in ", needs attention" (TW Mandarin 「，需要留意」): "Notes, needs attention", "Notes, new, needs attention", "Switch location (current: House), needs attention" |
-| when, on the switcher | the active location has a warning: the same counts as its warning icon. Sub-location warnings count only with "Include sub-locations" AND "Show warnings from sub-locations" |
+| when, on the switcher | the active location has a warning: the same counts as its warning icon. Sub-location warnings count only with "Include sub-locations", each by its own warning switches |
 | when, on the notes button | the panel's warnings section lists at least one item (the same counts) |
 
 In code: `WarningDot` (`apps/web/src/components/shared/WarningDot/`).

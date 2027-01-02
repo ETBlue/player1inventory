@@ -23,7 +23,7 @@ import {
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
-import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
+import { ActiveSubLocationToggle } from '@/components/location/SubLocationToggle'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { EntitySwitcher } from '@/components/shared/EntitySwitcher'
@@ -736,7 +736,7 @@ function VendorCart() {
         row2={
           <ItemListToolbar
             // Only on a location with sub-locations (design 4.3)
-            viewMenu={<ActiveSubLocationViewMenu />}
+            viewMenu={<ActiveSubLocationToggle />}
             variant="row2"
             sortBy={sortBy}
             sortDirection={sortDirection}

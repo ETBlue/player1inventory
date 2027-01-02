@@ -239,8 +239,10 @@ mutation RemoveAllLocationItems($locationId: ID!) {
 }
 
 # The caller's own view of each location (sub-locations plan PR W2, design
-# 4.3): "Include sub-locations" / "{name} only" and "Show warnings from
-# sub-locations". A query of its own, NOT two more fields of GetLocations:
+# 4.3): the "Include sub-locations" switch. The server still keeps
+# `includeSubLocationWarnings`, but the web no longer reads or sends it
+# (owner request 2027-01-02: each sub-location's warnings follow its own
+# warning settings). A query of its own, NOT two more fields of GetLocations:
 # GetLocations is mocked in many tests and its fields must also be in every
 # location mutation. The rows are the same normalized `Location` entities, so
 # `SetLocationViewPreference` below updates them. Read only for a location
@@ -249,7 +251,6 @@ query LocationViewPreferences {
   locations {
     id
     includeSubLocations
-    includeSubLocationWarnings
   }
 }
 
@@ -258,16 +259,13 @@ query LocationViewPreferences {
 mutation SetLocationViewPreference(
   $locationId: ID!
   $includeSubLocations: Boolean
-  $includeSubLocationWarnings: Boolean
 ) {
   setLocationViewPreference(
     locationId: $locationId
     includeSubLocations: $includeSubLocations
-    includeSubLocationWarnings: $includeSubLocationWarnings
   ) {
     id
     includeSubLocations
-    includeSubLocationWarnings
   }
 }
 

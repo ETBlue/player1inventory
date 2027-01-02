@@ -37,7 +37,7 @@ interface CookingControlBarProps {
    */
   createReadOnlyNote?: string | undefined
   /**
-   * The Sub-locations menu (`ActiveSubLocationViewMenu`), after expand all:
+   * The Include sub-locations toggle button (`ActiveSubLocationToggle`), after expand all:
    * the other view options group (design guide *Patterns › List Toolbars*). It renders nothing on
    * a location with no sub-locations.
    */
