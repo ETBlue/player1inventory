@@ -49,6 +49,8 @@ Not to be mixed up with `TagTypeDropdown`, the tag FILTER menu of `ItemFilters` 
 - Tests `TagTypeMenu.test.tsx`; stories `Default`, `WithSelection`, `WithNewTags`, `NewTagType`,
   `LongList`, `MenuOpen`.
 
+**`DropdownMenuSwitchItem`** (`ui/dropdown-menu.tsx`, 2027-01-02) — an on/off choice inside a menu: a Radix `CheckboxItem` (role `menuitemcheckbox`, `aria-checked` from `checked`) with the label, then an `aria-hidden` switch picture in the `Switch` colours. Its `onSelect` calls the caller's `onSelect`, then `preventDefault()`, so the menu stays open. Used by `SubLocationViewMenu`. Design rule: design guide *Patterns › List Toolbars*, *Sub-locations in the list*. Story `WithSwitchItem`; mutation run: no `preventDefault()` → the story test is red.
+
 **`DropdownMenuCheckboxItem` passes `checked` on to Radix** (since 2026-12-04, `ui/dropdown-menu.tsx`).
 Before, it read `checked` only to draw its icon, so Radix set `aria-checked="false"` on every
 checkbox item: `TagTypeDropdown`, `VendorFilterDropdown` and `RecipeFilterDropdown` told a screen

@@ -147,5 +147,5 @@ What the person sees: design guide *Patterns › List Toolbars*, *Sub-locations 
 - **Checkout:** always to the cart's location (owner review of PR #749, 2026-12-28): `checkoutRows`
   never carries `locationId`, and local `checkout()` writes to the cart id's location only. On the
   total view the confirm shows `shopping.checkoutDialog.placesNote` ("New stock goes to {location}…").
-- Tests: `shopping/$vendorId.subLocations.test.tsx` (the list, "{name} only", the checkout to the
+- Tests: `shopping/$vendorId.subLocations.test.tsx` (the list, "Include sub-locations" off, the checkout to the
   cart's location, the menu in row 2), `db/operations.locationTree.test.ts`.
