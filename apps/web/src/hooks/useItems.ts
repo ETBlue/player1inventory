@@ -618,7 +618,7 @@ export function useStockedItems() {
   // holds one line per item stocked ANYWHERE in the tree (`mergeTreeStock`).
   // Otherwise everything below is exactly the own view.
   const view = useSubLocationView()
-  const { totalView, placeIds, labelOf, includeSubLocationWarnings } = view
+  const { totalView, placeIds, labelOf } = view
 
   const local = useQuery({
     queryKey: ['items', 'stocked', { locationId: activeLocationId }],
@@ -655,16 +655,8 @@ export function useStockedItems() {
       activeLocationId,
       placeOrder: placeIds,
       labelOf,
-      includeWarnings: includeSubLocationWarnings,
     })
-  }, [
-    cloud.data,
-    activeLocationId,
-    totalView,
-    placeIds,
-    labelOf,
-    includeSubLocationWarnings,
-  ])
+  }, [cloud.data, activeLocationId, totalView, placeIds, labelOf])
 
   const localTreeData = useMemo(
     () =>
@@ -674,16 +666,9 @@ export function useStockedItems() {
             activeLocationId,
             placeOrder: placeIds,
             labelOf,
-            includeWarnings: includeSubLocationWarnings,
           })
         : undefined,
-    [
-      localTree.data,
-      activeLocationId,
-      placeIds,
-      labelOf,
-      includeSubLocationWarnings,
-    ],
+    [localTree.data, activeLocationId, placeIds, labelOf],
   )
 
   if (isCloud) {

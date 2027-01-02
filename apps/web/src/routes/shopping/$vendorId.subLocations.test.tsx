@@ -150,7 +150,7 @@ describe('Vendor cart page on the total view', () => {
     ).toBeInTheDocument()
   })
 
-  it('user sees only the location itself with "{name} only"', async () => {
+  it('user sees only the location itself with "Include sub-locations" off', async () => {
     // Given Batteries only in Go bag, Water at House, and "House only"
     await db.items.bulkAdd([
       item('batteries', 'Batteries'),

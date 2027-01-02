@@ -129,18 +129,21 @@ describe('Pantry total view, local', APP_TEST_TIMEOUT, () => {
     expect(main().getByText('In Go bag')).toBeInTheDocument()
   })
 
-  it('user can pick "{name} only" and sees the own stock only', async () => {
+  it('user can turn "Include sub-locations" off and sees the own stock only', async () => {
     // Given the tree, on the total view
     await seedTree()
     const user = userEvent.setup()
     renderApp('/')
     expect(await card('Torch', /1 \/ 1 piece/)).toBeInTheDocument()
 
-    // When the user picks "My Home only" in the sub-locations menu
+    // When the user turns "Include sub-locations" off in the sub-locations menu
     await user.click(main().getByRole('button', { name: 'Sub-locations' }))
     await user.click(
-      await screen.findByRole('menuitemradio', { name: 'My Home only' }),
+      await screen.findByRole('menuitemcheckbox', {
+        name: 'Include sub-locations',
+      }),
     )
+    await user.keyboard('{Escape}')
 
     // Then Water shows My Home's own 1 of 2, and Torch is gone
     expect(await card('Water', /1 \/ 2 bottle/)).toBeInTheDocument()

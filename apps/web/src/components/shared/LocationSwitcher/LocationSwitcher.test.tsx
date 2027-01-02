@@ -425,7 +425,7 @@ describe('LocationSwitcher warning mark', () => {
     expect(mark.querySelector('svg.lucide-triangle-alert')).not.toBeNull()
   })
 
-  it('user sees no ! on a parent viewed as "{name} only"', async () => {
+  it('user sees no ! on a parent viewed with "Include sub-locations" off', async () => {
     // Given the person chose "My Home only"
     writeSubLocationView(DEFAULT_LOCATION_ID, { includeSubLocations: false })
     const row = await openMenu()
@@ -474,7 +474,7 @@ describe('LocationSwitcher warning mark', () => {
     expect(within(button).queryByRole('img')).not.toBeInTheDocument()
   })
 
-  it('user sees no warning dot when the parent is viewed as "{name} only"', async () => {
+  it('user sees no warning dot when the parent is viewed with "Include sub-locations" off', async () => {
     // Given the person chose "My Home only"
     writeSubLocationView(DEFAULT_LOCATION_ID, { includeSubLocations: false })
     const button = await renderAt(DEFAULT_LOCATION_ID)

@@ -53,7 +53,7 @@ const SWITCH_OF: Record<WarningKind, keyof Location> = {
  * request of 2027-01-01): the warnings that are on (`kinds`) at the location
  * or at a place that feeds its mark
  * (`useLocationWarnings().placesOf`: the sub-locations only with "Include
- * sub-locations" AND "Show warnings from sub-locations"), and ONE entry per stock
+ * sub-locations"), and ONE entry per stock
  * row with at least one warning, with all of its warnings (`entries`, in no
  * set order: the list orders them). Each row is judged by its OWN location's
  * switches (`stockWarningFlags`, the rule of the counts), so the list matches

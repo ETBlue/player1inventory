@@ -64,8 +64,9 @@ function add(
 /**
  * The counts each location's mark shows (design 4.7): its OWN counts, plus
  * the own counts of every location below it only when the person's choice
- * for THAT location is "Include sub-locations" AND "Show warnings from
- * sub-locations" (Q56, Q66). With "{name} only" the sub-locations never
+ * for THAT location is "Include sub-locations" (Q66; since the owner request
+ * of 2027-01-02 there is no separate warnings switch: each place's own
+ * counts follow its own switches). With it off the sub-locations never
  * count. A location with no own row counts 0.
  *
  * `rows` is the location list (a row's `parentId` names its parent; a parent
@@ -98,8 +99,7 @@ export function shownLocationWarnings(
   for (const row of rows) {
     const mine = own.get(row.id) ?? NO_WARNINGS
     const choice = choiceOf(row.id)
-    const withBags =
-      choice.includeSubLocations && choice.includeSubLocationWarnings
+    const withBags = choice.includeSubLocations
     shown.set(
       row.id,
       withBags ? add(mine, below(row.id, new Set([row.id]))) : mine,
@@ -111,8 +111,7 @@ export function shownLocationWarnings(
 /**
  * The locations whose warnings feed one location's mark and its warning
  * panel, by the rule of `shownLocationWarnings`: the location first, then
- * (only with "Include sub-locations" AND "Show warnings from sub-locations")
- * every location below it, depth first in list order.
+ * (only with "Include sub-locations") every location below it, depth first in list order.
  */
 export function warningPlaceIds(
   rows: readonly Pick<Location, 'id' | 'parentId'>[],
@@ -120,8 +119,7 @@ export function warningPlaceIds(
   choiceOf: (locationId: string) => SubLocationViewChoice,
 ): string[] {
   const choice = choiceOf(locationId)
-  if (!(choice.includeSubLocations && choice.includeSubLocationWarnings))
-    return [locationId]
+  if (!choice.includeSubLocations) return [locationId]
   const ids = new Set(rows.map((row) => row.id))
   const children = new Map<string, string[]>()
   for (const row of rows) {

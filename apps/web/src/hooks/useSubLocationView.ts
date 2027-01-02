@@ -79,8 +79,9 @@ export function readLocalViewChoicesText(): string {
 
 /**
  * The person's view of the ACTIVE location (sub-locations design 4.3, plan
- * PR W2): "Include sub-locations" / "{name} only", and "Show warnings from
- * sub-locations". Default: both on (owner answer N5).
+ * PR W2): the "Include sub-locations" switch. Default: on (owner answer
+ * N5). Each sub-location's warnings follow its own warning settings (owner
+ * request 2027-01-02), so there is no second switch.
  *
  * | Mode | Where the choice is kept |
  * |---|---|
@@ -128,10 +129,7 @@ export function useSubLocationView(): SubLocationView {
   )
   const choice: SubLocationViewChoice = isCloud
     ? cloudRow
-      ? {
-          includeSubLocations: cloudRow.includeSubLocations,
-          includeSubLocationWarnings: cloudRow.includeSubLocationWarnings,
-        }
+      ? { includeSubLocations: cloudRow.includeSubLocations }
       : DEFAULT_SUB_LOCATION_VIEW
     : localChoice
 

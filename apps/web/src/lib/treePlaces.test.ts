@@ -51,7 +51,6 @@ function line(stocks: ItemStock[]): TreePantryItem {
     activeLocationId: 'house',
     placeOrder: ['house', 'bag', 'power'],
     labelOf: (id) => labels[id] ?? id,
-    includeWarnings: true,
   })
   if (!water) throw new Error('no line')
   return water

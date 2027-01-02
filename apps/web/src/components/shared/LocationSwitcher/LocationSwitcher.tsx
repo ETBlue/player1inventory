@@ -106,8 +106,8 @@ interface LocationSwitcherProps {
  * of #763 round 3, 2026-12-30): opening the menu shows which row has the
  * icon. Both triggers end their name in "needs attention" then, because the
  * button's `aria-label` hides the mark's own name. The counts follow
- * `countsOf`: sub-location warnings count only with "Include sub-locations"
- * AND "Show warnings from sub-locations".
+ * `countsOf`: sub-location warnings count only with "Include sub-locations",
+ * each by that sub-location's own warning switches.
  *
  * Vendor-name display rule applies: location names render as-stored (no forced
  * casing), in the menu and in the `full` trigger alike. The `compact`

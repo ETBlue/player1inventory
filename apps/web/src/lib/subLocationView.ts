@@ -1,8 +1,12 @@
-// The local "Include sub-locations" / "{name} only" choice and the "Show
-// warnings from sub-locations" switch (sub-locations design 4.3, plan P3).
-// Cloud keeps them in `LocationPreference` on the server; local mode keeps
-// them here, per location, on this device. A personal view choice, not
+// The local "Include sub-locations" switch (sub-locations design 4.3, plan
+// P3). Cloud keeps it in `LocationPreference` on the server; local mode keeps
+// it here, per location, on this device. A personal view choice, not
 // household data: never in a backup.
+//
+// Until 2027-01-02 a second switch, `includeSubLocationWarnings`, was kept
+// here too. It is gone: each sub-location's warnings now follow that
+// sub-location's own warning settings. An old stored value is ignored on
+// read and dropped on the next write.
 
 /** The `localStorage` key. One JSON object: location id → choice. */
 export const SUB_LOCATION_VIEW_KEY = 'sub-location-view'
@@ -12,16 +16,15 @@ export const SUB_LOCATION_VIEW_EVENT = 'p1i:sub-location-view'
 
 export interface SubLocationViewChoice {
   includeSubLocations: boolean
-  includeSubLocationWarnings: boolean
 }
 
-/** The default before a person picks (owner answer N5): both on. */
+/** The default before a person picks (owner answer N5): on. */
 export const DEFAULT_SUB_LOCATION_VIEW: SubLocationViewChoice = {
   includeSubLocations: true,
-  includeSubLocationWarnings: true,
 }
 
-type Stored = Record<string, Partial<SubLocationViewChoice>>
+// `unknown` values: an old or hand-edited entry may hold anything
+type Stored = Record<string, Record<string, unknown>>
 
 function readAll(): Stored {
   try {
@@ -36,16 +39,16 @@ function readAll(): Stored {
 
 /** The stored choice of one location, with the default for a missing value. */
 export function readSubLocationView(locationId: string): SubLocationViewChoice {
-  const stored = readAll()[locationId] ?? {}
+  const stored = readAll()[locationId]
+  const value =
+    stored && typeof stored === 'object'
+      ? stored.includeSubLocations
+      : undefined
   return {
     includeSubLocations:
-      typeof stored.includeSubLocations === 'boolean'
-        ? stored.includeSubLocations
+      typeof value === 'boolean'
+        ? value
         : DEFAULT_SUB_LOCATION_VIEW.includeSubLocations,
-    includeSubLocationWarnings:
-      typeof stored.includeSubLocationWarnings === 'boolean'
-        ? stored.includeSubLocationWarnings
-        : DEFAULT_SUB_LOCATION_VIEW.includeSubLocationWarnings,
   }
 }
 
@@ -55,7 +58,12 @@ export function writeSubLocationView(
   change: Partial<SubLocationViewChoice>,
 ): void {
   const all = readAll()
-  all[locationId] = { ...all[locationId], ...change }
+  const { includeSubLocationWarnings: _old, ...kept } =
+    all[locationId] && typeof all[locationId] === 'object'
+      ? all[locationId]
+      : {}
+  void _old
+  all[locationId] = { ...kept, ...change }
   try {
     localStorage.setItem(SUB_LOCATION_VIEW_KEY, JSON.stringify(all))
   } catch {

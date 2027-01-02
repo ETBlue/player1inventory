@@ -215,7 +215,7 @@ describe('Cooking on the total view', () => {
     ).toBeInTheDocument()
   })
 
-  it('user sees the count at the location itself with "{name} only"', async () => {
+  it('user sees the count at the location itself with "Include sub-locations" off', async () => {
     // Given Water only in Go bag, and "House only"
     await db.itemStocks.bulkAdd([stock('water', 'bag', 3)])
     localStorage.setItem(

@@ -43,8 +43,9 @@ const EMPTY = new Map<string, LocationWarningCounts>()
  * | cloud | `locationWarnings` (one request for every location) | `LocationViewPreferences` |
  * | local | a Dexie `liveQuery` of `getLocalLocationWarnings`, so every stock write shows at once | `localStorage` (`lib/subLocationView.ts`) |
  *
- * A location's sub-locations are added only with "Include sub-locations" AND
- * "Show warnings from sub-locations" (`shownLocationWarnings`). Both cloud
+ * A location's sub-locations are added only with "Include sub-locations"
+ * (`shownLocationWarnings`). Each place's own counts already follow that
+ * place's own switches, so a sub-location with its warnings off adds 0. Both cloud
  * reads are skipped while no location has a switch on, and the choices are
  * read only when a location has a sub-location, so most households send no
  * extra request. `LocationWarnings` is in `QUERIES_BY_KIND` (STOCK, CATALOG),
@@ -99,10 +100,7 @@ export function useLocationWarnings(): {
     return (id: string): SubLocationViewChoice => {
       const row = byId.get(id)
       return row
-        ? {
-            includeSubLocations: row.includeSubLocations,
-            includeSubLocationWarnings: row.includeSubLocationWarnings,
-          }
+        ? { includeSubLocations: row.includeSubLocations }
         : DEFAULT_SUB_LOCATION_VIEW
     }
   }, [isCloud, cloudChoices.data, localText])
