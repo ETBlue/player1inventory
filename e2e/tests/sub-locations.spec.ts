@@ -396,16 +396,12 @@ test('user sees the total of a location and its sub-locations in the Pantry, and
   ).toBeVisible()
   await expect(main.getByText('In House, Go bag')).toBeVisible()
 
-  // When the user turns "Include sub-locations" off in the Sub-locations
-  // menu (aria-label "Sub-locations", components/location/SubLocationViewMenu;
-  // the menu stays open after the switch, so Escape closes it)
-  await main.getByRole('button', { name: 'Sub-locations' }).click()
-  const include = page.getByRole('menuitemcheckbox', {
-    name: 'Include sub-locations',
-  })
+  // When the user presses the "Include sub-locations" toggle button
+  // (aria-pressed, components/location/SubLocationToggle) to turn it off
+  const include = main.getByRole('button', { name: 'Include sub-locations' })
+  await expect(include).toHaveAttribute('aria-pressed', 'true')
   await include.click()
-  await expect(include).toHaveAttribute('aria-checked', 'false')
-  await page.keyboard.press('Escape')
+  await expect(include).toHaveAttribute('aria-pressed', 'false')
 
   // Then Water shows House's own stock
   await expect(
@@ -414,10 +410,8 @@ test('user sees the total of a location and its sub-locations in the Pantry, and
 
   // When the user turns "Include sub-locations" back on, opens Water's
   // quick edit, picks Go bag and adds one
-  await main.getByRole('button', { name: 'Sub-locations' }).click()
   await include.click()
-  await expect(include).toHaveAttribute('aria-checked', 'true')
-  await page.keyboard.press('Escape')
+  await expect(include).toHaveAttribute('aria-pressed', 'true')
   await main.getByRole('button', { name: 'Update quantity of Water' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: /^Go bag/ }).click()

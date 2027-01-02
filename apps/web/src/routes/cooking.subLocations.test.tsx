@@ -148,7 +148,10 @@ describe('Cooking on the total view', () => {
     const { user, dialog } = await openDone()
     // (the header offers the sub-locations choice; hidden behind the dialog)
     expect(
-      screen.getByRole('button', { name: 'Sub-locations', hidden: true }),
+      screen.getByRole('button', {
+        name: 'Include sub-locations',
+        hidden: true,
+      }),
     ).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }))
 

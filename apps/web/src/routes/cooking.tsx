@@ -14,7 +14,7 @@ import { toast } from 'sonner'
 import { ItemCard } from '@/components/item/ItemCard'
 import { NoLocationsGate } from '@/components/location/NoLocationsGate'
 import { PlaceChoiceList } from '@/components/location/PlaceChoiceList'
-import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
+import { ActiveSubLocationToggle } from '@/components/location/SubLocationToggle'
 import { NoteHeading } from '@/components/notes/NoteHeading'
 import { CookingControlBar } from '@/components/recipe/CookingControlBar'
 import { NewRecipeDialog } from '@/components/recipe/NewRecipeDialog'
@@ -1036,7 +1036,7 @@ function CookingPage() {
         row2={
           <CookingControlBar
             // Only on a location with sub-locations (design 4.3)
-            viewMenu={<ActiveSubLocationViewMenu />}
+            viewMenu={<ActiveSubLocationToggle />}
             allExpanded={
               recipes.length > 0 && expandedRecipeIds.size === recipes.length
             }

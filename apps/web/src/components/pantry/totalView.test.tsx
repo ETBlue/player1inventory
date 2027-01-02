@@ -136,14 +136,11 @@ describe('Pantry total view, local', APP_TEST_TIMEOUT, () => {
     renderApp('/')
     expect(await card('Torch', /1 \/ 1 piece/)).toBeInTheDocument()
 
-    // When the user turns "Include sub-locations" off in the sub-locations menu
-    await user.click(main().getByRole('button', { name: 'Sub-locations' }))
-    await user.click(
-      await screen.findByRole('menuitemcheckbox', {
-        name: 'Include sub-locations',
-      }),
-    )
-    await user.keyboard('{Escape}')
+    // When the user presses the "Include sub-locations" toggle button
+    const toggle = main().getByRole('button', { name: 'Include sub-locations' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
 
     // Then Water shows My Home's own 1 of 2, and Torch is gone
     expect(await card('Water', /1 \/ 2 bottle/)).toBeInTheDocument()
@@ -158,7 +155,7 @@ describe('Pantry total view, local', APP_TEST_TIMEOUT, () => {
     )
   })
 
-  it('user sees no sub-locations menu on a location with no sub-locations', async () => {
+  it('user sees no Include sub-locations button on a location with no sub-locations', async () => {
     // Given the tree, and Car (no sub-locations) is the active location
     const { car } = await seedTree()
     localStorage.setItem(activeLocationStorageKey('local'), car.id)
@@ -167,9 +164,9 @@ describe('Pantry total view, local', APP_TEST_TIMEOUT, () => {
     // When the Pantry of Car shows Water (present first)
     expect(await card('Water', /5 \/ 2 bottle/)).toBeInTheDocument()
 
-    // Then there is no sub-locations menu
+    // Then there is no Include sub-locations button
     expect(
-      main().queryByRole('button', { name: 'Sub-locations' }),
+      main().queryByRole('button', { name: 'Include sub-locations' }),
     ).not.toBeInTheDocument()
   })
 

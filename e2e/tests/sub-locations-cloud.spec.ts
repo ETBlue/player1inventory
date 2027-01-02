@@ -258,14 +258,13 @@ test('user sees the total of House and Go bag, and "House only" is their own cho
     ownerMain.getByRole('link', { name: /^Water 4 \/ 4 bottle/ }),
   ).toBeVisible()
 
-  // When OWNER turns "Include sub-locations" off (aria-label
-  // "Sub-locations", components/location/SubLocationViewMenu; the menu stays
-  // open after the switch, so Escape closes it)
-  await ownerMain.getByRole('button', { name: 'Sub-locations' }).click()
-  await ownerPage
-    .getByRole('menuitemcheckbox', { name: 'Include sub-locations' })
-    .click()
-  await ownerPage.keyboard.press('Escape')
+  // When OWNER presses the "Include sub-locations" toggle button
+  // (aria-pressed, components/location/SubLocationToggle) to turn it off
+  const toggle = ownerMain.getByRole('button', {
+    name: 'Include sub-locations',
+  })
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await expect(
     ownerMain.getByRole('link', { name: /^Water 1 \/ 2 bottle/ }),
   ).toBeVisible()

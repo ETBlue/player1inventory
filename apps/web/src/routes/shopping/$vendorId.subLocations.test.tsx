@@ -146,7 +146,7 @@ describe('Vendor cart page on the total view', () => {
     expect(screen.queryByText('Rope')).not.toBeInTheDocument()
     // And the cart's header offers the sub-locations choice
     expect(
-      screen.getByRole('button', { name: 'Sub-locations' }),
+      screen.getByRole('button', { name: 'Include sub-locations' }),
     ).toBeInTheDocument()
   })
 
@@ -204,15 +204,17 @@ describe('Vendor cart page on the total view', () => {
     expect(sentRows()?.[0]).not.toHaveProperty('locationId')
   })
 
-  it('user finds the Sub-locations button in row 2, after the filter group', async () => {
+  it('user finds the Include sub-locations button in row 2, after the filter group', async () => {
     await db.items.add(item('water', 'Water'))
     await db.itemStocks.bulkAdd([stock('water', 'bag')])
     await addToCart(CART, 'water', 1)
     renderCart()
     await screen.findByText('Water')
 
-    const menu = screen.getByRole('button', { name: 'Sub-locations' })
-    const row = menu.closest('[data-toolbar-row]') as HTMLElement
+    const toggle = screen.getByRole('button', {
+      name: 'Include sub-locations',
+    })
+    const row = toggle.closest('[data-toolbar-row]') as HTMLElement
     const names = within(row)
       .getAllByRole('button')
       .map((b) => b.getAttribute('aria-label'))
@@ -221,7 +223,7 @@ describe('Vendor cart page on the total view', () => {
     expect(names.slice(-3)).toEqual([
       'Toggle filters',
       'Toggle search',
-      'Sub-locations',
+      'Include sub-locations',
     ])
   })
 })

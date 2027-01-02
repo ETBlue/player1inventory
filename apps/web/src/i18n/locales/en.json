@@ -386,7 +386,6 @@
       "summaryRemove": "Remove:"
     },
     "subLocations": {
-      "menu": "Sub-locations",
       "include": "Include sub-locations",
       "inPlaces": "In {{places}}",
       "places": "Places",

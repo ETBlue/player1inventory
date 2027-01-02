@@ -137,54 +137,6 @@ const DropdownMenuCheckboxItem = React.forwardRef<
 DropdownMenuCheckboxItem.displayName =
   DropdownMenuPrimitive.CheckboxItem.displayName
 
-/**
- * An on/off choice inside a menu: the label, then a switch at the end of the
- * row (design guide *Patterns › List Toolbars*, *Sub-locations in the
- * list*). A Radix checkbox item underneath, so a screen reader hears a
- * `menuitemcheckbox` with its checked state; the switch is only a picture of
- * that state (`aria-hidden`). It uses the same colours as `Switch`. The menu
- * stays open after a press, so the person sees the switch move.
- */
-const DropdownMenuSwitchItem = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.CheckboxItem>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.CheckboxItem>
->(({ className, children, checked, onSelect, ...props }, ref) => (
-  <DropdownMenuPrimitive.CheckboxItem
-    ref={ref}
-    {...(checked !== undefined ? { checked } : {})}
-    onSelect={(event) => {
-      onSelect?.(event)
-      event.preventDefault()
-    }}
-    className={cn(
-      `relative flex items-center justify-between px-2 py-1.5 gap-4
-      text-sm
-      hover:bg-background-base
-      cursor-pointer select-none
-      data-[disabled]:pointer-events-none data-[disabled]:opacity-disabled`,
-      className,
-    )}
-    {...props}
-  >
-    <span>{children}</span>
-    <span
-      aria-hidden="true"
-      data-state={checked === true ? 'checked' : 'unchecked'}
-      className={`h-6 w-11 rounded-full shrink-0
-        inline-flex items-center border-2 border-transparent transition-colors
-        data-[state=checked]:bg-importance-primary-background data-[state=unchecked]:bg-accessory-default`}
-    >
-      <span
-        data-state={checked === true ? 'checked' : 'unchecked'}
-        className={`block h-5 w-5 rounded-full
-          bg-background-elevated shadow-md transition-transform
-          data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0`}
-      />
-    </span>
-  </DropdownMenuPrimitive.CheckboxItem>
-))
-DropdownMenuSwitchItem.displayName = 'DropdownMenuSwitchItem'
-
 const DropdownMenuRadioItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.RadioItem>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem>
@@ -259,7 +211,6 @@ export {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuCheckboxItem,
-  DropdownMenuSwitchItem,
   DropdownMenuRadioItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,

@@ -347,7 +347,6 @@ Reference: [components-tag-vendor-recipe.md](../../../../docs/global/code-refere
 | `CookingControlBar` | sort, expand and search of the Cooking page |
 | `CardDescription`, `CardMetadata` (`ui/card`) | muted `text-sm` text; muted `text-xs` counts |
 | `DropdownMenuCheckboxItem` (`ui/dropdown-menu`) | a menu row with a check. It must pass `checked` to Radix |
-| `DropdownMenuSwitchItem` (`ui/dropdown-menu`) | an on/off choice in a menu: a switch at the row's end; the menu stays open |
 | `UnitInline` (`shared/`) | `(unit)` in a form label |
 | `VendorCard`, `RecipeCard` | Settings list rows. No own entry; see `DescriptionLine` and `NotesDeletedToo` |
 | `EditTagTypeDialog`, `TagTypeDropdown`, `VendorFilterDropdown`, `RecipeFilterDropdown`, `TagTreeLines`, `TagBadge`, `ColorSelect` | no own entry: `grep` the docs, then read the source |
@@ -395,7 +394,7 @@ Reference: [components-household-location.md](../../../../docs/global/code-refer
 | `ParentLocationField`, `MoveLocationConfirm` | the location Info form's **Parent location** Select; the confirm its Save opens when access changes (mount it only while open) |
 | `LocationWarningMark`, `LocationWarningSettings`, `LocationWarningList` | the location warning icon (switchers, Settings › Locations); the location page's three warning switches; the content of a warning panel |
 | `SubLocationsDeleteChoice`, `LocationDepthSetting` | the sub-locations part of a location's delete confirm; "Levels inside a location" on Settings › Locations |
-| `SubLocationViewMenu`, `ActiveSubLocationViewMenu` | the **Sub-locations** menu (one **Include sub-locations** switch) in row 2 of the Pantry, cart and Cooking headers (the `viewMenu` prop; the total view); the second renders nothing on a location with no sub-locations |
+| `SubLocationToggle`, `ActiveSubLocationToggle` | the **Include sub-locations** toggle button in row 2 of the Pantry, cart and Cooking headers (the `viewMenu` prop; the total view); the second renders nothing on a location with no sub-locations |
 | `PlaceChoiceList` | the **Take from** place checkboxes per item in the cook confirm (the total view); renders nothing with no rows |
 
 ### Note Components

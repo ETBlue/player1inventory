@@ -9,7 +9,7 @@ import { ItemSearchTail } from '@/components/item/ItemSearchTail'
 import { quickEditMoveAction } from '@/components/item/MoveStockAction'
 import { NewItemDialog } from '@/components/item/NewItemDialog'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
-import { ActiveSubLocationViewMenu } from '@/components/location/SubLocationViewMenu'
+import { ActiveSubLocationToggle } from '@/components/location/SubLocationToggle'
 import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { SelectModeBar } from '@/components/pantry/SelectModeBar'
 import { SelectModeButton } from '@/components/pantry/SelectModeButton'
@@ -359,7 +359,7 @@ export function PantryListView() {
         row2={
           <ItemListToolbar
             // Only on a location with sub-locations (design 4.3)
-            viewMenu={<ActiveSubLocationViewMenu />}
+            viewMenu={<ActiveSubLocationToggle />}
             variant="row2"
             sortBy={sortBy}
             sortDirection={sortDirection}

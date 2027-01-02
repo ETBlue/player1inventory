@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
 import type { SubLocationViewChoice } from '@/lib/subLocationView'
-import { SubLocationViewMenu } from './SubLocationViewMenu'
+import { SubLocationToggle } from './SubLocationToggle'
 
-// The sub-locations switch of the Pantry header (sub-locations plan PR W2;
-// one switch since the owner request of 2027-01-02). The choice lives in the
-// story, so a press shows at once.
+// The "Include sub-locations" toggle button of the Pantry header
+// (sub-locations plan PR W2; a toggle button since the owner review of
+// #775). The choice lives in the story, so a press shows at once.
 
 const meta = {
-  title: 'Components/Location/SubLocationViewMenu',
-  component: SubLocationViewMenu,
+  title: 'Components/Location/SubLocationToggle',
+  component: SubLocationToggle,
   args: {
     includeSubLocations: true,
     onChange: () => {},
@@ -20,7 +20,7 @@ const meta = {
     })
     return (
       <div className="flex justify-end p-4">
-        <SubLocationViewMenu
+        <SubLocationToggle
           {...args}
           {...choice}
           onChange={(change) => {
@@ -31,15 +31,15 @@ const meta = {
       </div>
     )
   },
-} satisfies Meta<typeof SubLocationViewMenu>
+} satisfies Meta<typeof SubLocationToggle>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** The default (owner answer N5): sub-locations included. */
-export const Default: Story = {}
+/** The default (owner answer N5): on, so the button is inverted. */
+export const On: Story = {}
 
-/** The switch off: the location's own items only. */
-export const OwnOnly: Story = {
+/** Off: the location's own items only. */
+export const Off: Story = {
   args: { includeSubLocations: false },
 }
