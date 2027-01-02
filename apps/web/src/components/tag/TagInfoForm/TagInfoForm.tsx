@@ -8,11 +8,11 @@ import {
   useFormLock,
 } from '@/components/shared/FormLock'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import {
   useNameTemplateFill,
   useTemplateSuggestions,
-} from '@/components/shared/TemplateSuggestions'
-import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
+} from '@/components/template/TemplateSuggestions'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {

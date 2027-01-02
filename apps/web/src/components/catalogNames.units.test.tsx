@@ -8,10 +8,10 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CartAmountDialog } from '@/components/cart/CartAmountDialog'
 import { ItemStockSummary } from '@/components/item/ItemStockSummary'
 import { QuickUpdateDialog } from '@/components/item/QuickUpdateDialog'
 import { GroupCard } from '@/components/shared/GroupCard'
-import { CartAmountDialog } from '@/components/shopping/CartAmountDialog'
 import i18n from '@/i18n'
 import {
   planItemSettingsChange,

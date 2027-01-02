@@ -24,13 +24,13 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 // `Layout` renders router `Link`s, which need a RouterProvider. The other
 // root children are beside the point here.
-vi.mock('@/components/global/Layout', () => ({
+vi.mock('@/components/app-shell/Layout', () => ({
   Layout: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
-vi.mock('@/components/global/OfflineBanner', () => ({
+vi.mock('@/components/app-shell/OfflineBanner', () => ({
   OfflineBanner: () => null,
 }))
-vi.mock('@/components/global/PostLoginMigrationDialog', () => ({
+vi.mock('@/components/app-shell/PostLoginMigrationDialog', () => ({
   PostLoginMigrationDialog: () => null,
 }))
 vi.mock('@/apollo/HouseholdChangeGuard', () => ({

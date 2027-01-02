@@ -3,9 +3,6 @@ import { ArrowLeft, FlaskConical, Siren } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { TemplateItemsBrowser } from '@/components/onboarding/TemplateItemsBrowser'
-import { TemplateOverview } from '@/components/onboarding/TemplateOverview'
-import { TemplateVendorsBrowser } from '@/components/onboarding/TemplateVendorsBrowser'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { Toolbar } from '@/components/shared/Toolbar'
@@ -16,6 +13,8 @@ import {
 } from '@/components/template/TagConversionPreview'
 import { TemplateAddNutrients } from '@/components/template/TemplateAddNutrients'
 import { TemplateConvertTags } from '@/components/template/TemplateConvertTags'
+import { TemplateItemsBrowser } from '@/components/template/TemplateItemsBrowser'
+import { TemplateOverview } from '@/components/template/TemplateOverview'
 import {
   type PackForm,
   TemplatePackSettings,
@@ -29,6 +28,7 @@ import {
 } from '@/components/template/TemplateProgress'
 import { TemplateSectionView } from '@/components/template/TemplateSectionView'
 import { TemplateStockBox } from '@/components/template/TemplateStockBox'
+import { TemplateVendorsBrowser } from '@/components/template/TemplateVendorsBrowser'
 import { Button } from '@/components/ui/button'
 import type { EmergencyPack } from '@/data/template/types'
 import {

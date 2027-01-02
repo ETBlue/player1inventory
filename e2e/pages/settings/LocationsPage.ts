@@ -22,7 +22,7 @@ export type LocationSortLabel =
  * | **Sort by** | `components/location/LocationSortSelect/LocationSortSelect.tsx` | `combobox` named "Sort by" (`settings.locations.sortBy`, through `aria-labelledby`) |
  * | a sort choice | the same file | `option` named by its label (`settings.locations.sort.*`) |
  * | a drag handle | `LocationList.tsx` | button "Drag to reorder {name}" (`settings.locations.dragToReorder`), shown only with Custom |
- * | the switcher | `components/shared/LocationSwitcher/LocationSwitcher.tsx`, the desktop sidebar copy, on the pantry (`openPantry`) | button "Switch location…" (`locationSwitcher.triggerLabel`), then one `menuitem` per location |
+ * | the switcher | `components/location/LocationSwitcher/LocationSwitcher.tsx`, the desktop sidebar copy, on the pantry (`openPantry`) | button "Switch location…" (`locationSwitcher.triggerLabel`), then one `menuitem` per location |
  *
  * The list is read inside `<main>`. The settings pages show the household
  * sidebar, which has no location switcher, so the switcher methods need a

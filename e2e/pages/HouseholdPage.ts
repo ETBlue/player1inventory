@@ -12,7 +12,7 @@ export type HouseholdPurge =
  * (apps/web/src/routes/settings/household/index.tsx, households H6 task J.7).
  *
  * The danger zone is `HouseholdDangerZone`
- * (apps/web/src/components/settings/HouseholdDangerZone/HouseholdDangerZone.tsx).
+ * (apps/web/src/components/household/HouseholdDangerZone/HouseholdDangerZone.tsx).
  * It shows to the household OWNER only. Each button opens a `DeleteButton`
  * confirm in its typed-name mode
  * (apps/web/src/components/shared/DeleteButton/DeleteButton.tsx): a text
@@ -39,7 +39,7 @@ export class HouseholdPage {
     await this.page.goto('/settings/household')
   }
 
-  /** The app's `<main>` (apps/web/src/components/global/Layout/Layout.tsx:36). */
+  /** The app's `<main>` (apps/web/src/components/app-shell/Layout/Layout.tsx:36). */
   main(): Locator {
     return this.page.getByRole('main')
   }

@@ -41,12 +41,12 @@ export class SettingsPage {
   /**
    * Open the 👤 Account view of the desktop sidebar: the account details card
    * (cloud) and the Data mode card
-   * (src/components/global/Sidebar/UserSidebar.tsx, MCP plan task 3a.2).
+   * (src/components/app-shell/Sidebar/UserSidebar.tsx, MCP plan task 3a.2).
    * Desktop viewport only: the sidebar is `hidden lg:flex`.
    *
    * The button label is `AccountLabel`: t('settings.account.title') =
    * "Account" in local mode and in E2E cloud mode, where there is no Clerk
-   * user name (src/components/settings/AccountPanel/AccountPanel.tsx).
+   * user name (src/components/account/AccountPanel/AccountPanel.tsx).
    */
   async openAccountSidebar(): Promise<Locator> {
     return this.openUserView('Account')
@@ -54,7 +54,7 @@ export class SettingsPage {
 
   /**
    * Open the ⚙ Preferences view of the desktop sidebar: Theme and Language
-   * (src/components/settings/PreferencesPanel/PreferencesPanel.tsx). The
+   * (src/components/account/PreferencesPanel/PreferencesPanel.tsx). The
    * button label is t('settings.user.title') = "Preferences".
    */
   async openPreferencesSidebar(): Promise<Locator> {
@@ -63,7 +63,7 @@ export class SettingsPage {
 
   /**
    * Press one language button in the Language card of the ⚙ Preferences
-   * view (src/components/settings/LanguageCard/LanguageCard.tsx), then wait
+   * view (src/components/account/LanguageCard/LanguageCard.tsx), then wait
    * until it shows as pressed. The buttons are one `group` named
    * t('settings.language.label') ("Language" / "語言"). Each language is
    * named in its own language, the same in both apps: "Auto" / "自動"
@@ -103,7 +103,7 @@ export class SettingsPage {
   }
 
   async triggerImport(filePath: string): Promise<void> {
-    // Hidden file input in ImportCard (apps/web/src/components/settings/ImportCard/index.tsx)
+    // Hidden file input in ImportCard (apps/web/src/components/account/ImportCard/index.tsx)
     await this.page
       .locator('input[type="file"][accept=".json"]')
       .setInputFiles(filePath)
@@ -115,7 +115,7 @@ export class SettingsPage {
    * SCOPED TO role="dialog" ON PURPOSE. "Clear & import" is the same visible
    * string in two different dialogs, and the role is what separates them:
    *
-   *   - `ConflictDialog` (src/components/settings/ConflictDialog) is built on
+   *   - `ConflictDialog` (src/components/account/ConflictDialog) is built on
    *     src/components/ui/dialog.tsx, which wraps `DialogPrimitive.Content`
    *     from @radix-ui/react-dialog -> role="dialog";
    *   - `DataModeCard`'s three dialogs are built on
@@ -186,7 +186,7 @@ export class SettingsPage {
 
   /**
    * "Import into which location?" (`ImportLocationDialog`,
-   * src/components/settings/ImportLocationDialog, households H4 task E.4).
+   * src/components/account/ImportLocationDialog, households H4 task E.4).
    * Cloud mode only. It opens before the import of a LOCAL backup (a location
    * with the id `'local'`) or of a file with no locations, except on
    * "Clear & import". Its accessible name is its title,

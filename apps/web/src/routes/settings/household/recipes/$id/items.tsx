@@ -8,13 +8,13 @@ import {
   NewItemDialog,
   useAddItemDialog,
 } from '@/components/item/NewItemDialog'
-import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { CheckedOnlyEmpty } from '@/components/shared/CheckedOnlyToggle'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { useInnerPageScrollRef } from '@/components/shared/LayoutInnerPages'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
+import { SelectAllCheckbox } from '@/components/shared/SelectAllCheckbox'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useItems, useTags, useTagTypes } from '@/hooks'
 import { useCheckedOnlyView } from '@/hooks/useCheckedOnlyView'

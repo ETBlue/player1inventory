@@ -4,7 +4,7 @@
 // The "Missing names" page lists every row at once (`lib/missingNames.ts`).
 // The Info tabs (item, tag, tag type, vendor, recipe, shelf) show the same
 // proposals for their own row, in a dropdown under each empty language
-// field (`components/shared/NameProposals`). This module reuses the page's
+// field (`components/names/NameProposals`). This module reuses the page's
 // rules, so both places always agree:
 //
 // - `missingNamesOfRow` runs `missingNames` on a catalog of ONE row, so a

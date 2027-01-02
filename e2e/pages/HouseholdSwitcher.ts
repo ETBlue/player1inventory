@@ -19,7 +19,7 @@ function escapeRegExp(s: string): string {
  * | Switch | the same file | button "Switch" (`householdSwitcher.switch`), off while the current household is picked |
  * | Create new | the same file | button "Create new" (`householdSwitcher.createNew`) |
  * | the dialog | `components/household/CreateHouseholdDialog/CreateHouseholdDialog.tsx` | `dialog` "Create a new household" (`createHouseholdDialog.title`) |
- * | the message after a stale tab reloads | `components/global/HouseholdChangedNotice/HouseholdChangedNotice.tsx` | an `<output>` (role `status`) holding both household names |
+ * | the message after a stale tab reloads | `components/app-shell/HouseholdChangedNotice/HouseholdChangedNotice.tsx` | an `<output>` (role `status`) holding both household names |
  *
  * The household sidebar shows on `/settings/household` and its list pages,
  * on a desktop screen only (`hidden lg:flex`). The cloud project uses

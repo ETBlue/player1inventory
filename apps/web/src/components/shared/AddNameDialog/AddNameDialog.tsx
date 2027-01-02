@@ -5,7 +5,7 @@ import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
 import {
   useNameTemplateFill,
   useTemplateSuggestions,
-} from '@/components/shared/TemplateSuggestions'
+} from '@/components/template/TemplateSuggestions'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

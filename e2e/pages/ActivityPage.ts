@@ -24,7 +24,7 @@ export class ActivityPage {
     await this.page.goto('/settings/household/activity')
   }
 
-  /** The app's `<main>` (apps/web/src/components/global/Layout/Layout.tsx:36). */
+  /** The app's `<main>` (apps/web/src/components/app-shell/Layout/Layout.tsx:36). */
   main(): Locator {
     return this.page.getByRole('main')
   }
@@ -69,7 +69,7 @@ export class ActivityPage {
   /**
    * The Activity link of the household sidebar ("Activity",
    * `settings.household.activity.title`, in `HOUSEHOLD_LINKS` of
-   * apps/web/src/components/global/Sidebar/HouseholdSidebar.tsx:88-93). It is
+   * apps/web/src/components/app-shell/Sidebar/HouseholdSidebar.tsx:88-93). It is
    * listed for every household role since 2026-12-09 (`readsActivity`).
    */
   sidebarLink(): Locator {

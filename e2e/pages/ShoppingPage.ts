@@ -73,7 +73,7 @@ export class ShoppingPage {
   }
 
   getAmountDialog(): Locator {
-    // CartAmountDialog (src/components/shopping/CartAmountDialog): a Radix
+    // CartAmountDialog (src/components/cart/CartAmountDialog): a Radix
     // Dialog titled "Item in cart"; the item name is in its body. It opens
     // only from the amount button of a row in the cart
     return this.page.getByRole('dialog')

@@ -471,7 +471,7 @@ function collapseStockConfig(payload: ExportPayload): ExportPayload {
 // carts are placed, because such a payload names no location of its own. It
 // defaults to the default location for callers with no active location
 // (boot-time and legacy paths); the two UI call sites pass the active one
-// (components/settings/DataModeCard and ImportCard).
+// (components/account/DataModeCard and ImportCard).
 //
 // IT NO LONGER DECIDES WHERE A CLOUD BACKUP LANDS. This paragraph used to
 // quote the outbound rule "use the location ACTIVE at migration time", because

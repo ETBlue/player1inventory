@@ -49,7 +49,7 @@ const TEXT_PROPS = new Set([
 
 /** `file:text` pairs that may stay as they are, with the reason. */
 const ALLOWED: Record<string, string> = {
-  'components/onboarding/OnboardingWelcome/OnboardingWelcome.tsx:GitHub':
+  'components/template/OnboardingWelcome/OnboardingWelcome.tsx:GitHub':
     'a brand name',
 }
 

@@ -8,7 +8,7 @@ import { withSteps } from '../step'
  * | Part | Where in apps/web/src | Found by |
  * |---|---|---|
  * | a row's tick | `components/item/ItemCard/ItemCard.tsx` (`mode="tag-assignment"`) | checkbox "Add {name}" when off, "Remove {name}" when on |
- * | Select all | `components/pantry/SelectAllCheckbox/SelectAllCheckbox.tsx` | checkbox "Select all shown" (`pantry.bulkEdit.selectAllShown`) |
+ * | Select all | `components/shared/SelectAllCheckbox/SelectAllCheckbox.tsx` | checkbox "Select all shown" (`pantry.bulkEdit.selectAllShown`) |
  * | Save | `components/shared/TopBarSaveButton`, in the layout's top bar (`routes/settings/household/locations/$id.tsx`) | button "Save" |
  * | the tabs | `routes/settings/household/locations/$id.tsx` | `navigation` "Location sections" (`settings.locations.tabsLabel`), links "Info" and "Items" |
  * | the confirm | `components/location/RemoveLocationItemsDialog` | `alertdialog`; button "Remove and save" (`settings.locations.items.confirm.confirm`) |

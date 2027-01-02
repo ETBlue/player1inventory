@@ -14,7 +14,7 @@ import { routeTree } from '@/routeTree.gen'
 // `LocationList` and `MemberList`).
 //
 // The same pattern as the private `WithRouter` in
-// `components/settings/SettingsNavCard/index.stories.tsx`.
+// `components/account/SettingsNavCard/index.stories.tsx`.
 
 const RouterCtx = getRouterContext()
 

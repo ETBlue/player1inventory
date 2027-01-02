@@ -13,13 +13,13 @@ import {
   type RemoveLocationItemsRow,
   sortRemoveRows,
 } from '@/components/location/RemoveLocationItemsDialog'
-import { SelectAllCheckbox } from '@/components/pantry/SelectAllCheckbox'
 import { CheckedOnlyEmpty } from '@/components/shared/CheckedOnlyToggle'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { ListHeaderRows } from '@/components/shared/ListHeaderRows'
 import { ReadOnlyNote } from '@/components/shared/ReadOnlyNote'
 import { SearchNoMatch } from '@/components/shared/SearchNoMatch'
+import { SelectAllCheckbox } from '@/components/shared/SelectAllCheckbox'
 import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import { useTagTypes } from '@/hooks'
 import { useCheckedOnlyView } from '@/hooks/useCheckedOnlyView'

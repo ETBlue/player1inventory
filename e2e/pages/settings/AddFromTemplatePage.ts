@@ -22,7 +22,7 @@ export class AddFromTemplatePage {
   row(label: 'Emergency packs' | 'Nutrients'): Locator {
     // A `moreRows` button: its label (addFromTemplate.pack.heading or
     // addFromTemplate.views.nutrients), then its summary
-    // (src/components/onboarding/TemplateOverview/TemplateOverview.tsx)
+    // (src/components/template/TemplateOverview/TemplateOverview.tsx)
     return this.page.getByRole('button', { name: new RegExp(`^${label}`) })
   }
 

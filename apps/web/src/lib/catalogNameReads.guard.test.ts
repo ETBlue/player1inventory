@@ -103,10 +103,11 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
   },
   // Households, locations and people keep one name.
   'apollo/householdGuard.ts': { name: 2, reason: 'household names' },
-  'components/global/PostLoginMigrationDialog/PostLoginMigrationDialog.tsx': {
-    name: 10,
-    reason: 'household names',
-  },
+  'components/app-shell/PostLoginMigrationDialog/PostLoginMigrationDialog.tsx':
+    {
+      name: 10,
+      reason: 'household names',
+    },
   'components/household/HouseholdSwitcher/HouseholdSwitcher.tsx': {
     name: 1,
     reason: 'household name',
@@ -179,40 +180,40 @@ const NOT_CATALOG: Record<string, Counts & { reason: string }> = {
     name: 1,
     reason: 'the label of the "name" sort',
   },
-  'components/settings/AccessTokens/AccessTokenList.tsx': {
+  'components/account/AccessTokens/AccessTokenList.tsx': {
     name: 5,
     reason:
       'access token names (one name, set by the person) and household names',
   },
-  'components/settings/AccessTokens/NewAccessTokenDialog.tsx': {
+  'components/account/AccessTokens/NewAccessTokenDialog.tsx': {
     name: 1,
     reason: 'household names',
   },
-  'components/settings/ConflictDialog/ConflictDialog.tsx': {
+  'components/account/ConflictDialog/ConflictDialog.tsx': {
     name: 1,
     reason: '`ConflictEntry.name`, built in lib/importData.ts',
   },
-  'components/settings/HouseholdDangerZone/HouseholdDangerZone.tsx': {
+  'components/household/HouseholdDangerZone/HouseholdDangerZone.tsx': {
     name: 1,
     reason: 'household name',
   },
-  'components/settings/HouseholdLabel/HouseholdLabel.tsx': {
+  'components/household/HouseholdLabel/HouseholdLabel.tsx': {
     name: 1,
     reason: 'household name',
   },
-  'components/settings/HouseholdNameCard/HouseholdNameCard.tsx': {
+  'components/household/HouseholdNameCard/HouseholdNameCard.tsx': {
     name: 4,
     reason: 'household name',
   },
-  'components/settings/ImportCard/ImportCard.tsx': {
+  'components/account/ImportCard/ImportCard.tsx': {
     name: 1,
     reason: 'household name',
   },
-  'components/settings/ImportLocationDialog/ImportLocationDialog.tsx': {
+  'components/account/ImportLocationDialog/ImportLocationDialog.tsx': {
     name: 1,
     reason: 'location name',
   },
-  'components/shared/LocationSwitcher/LocationSwitcher.tsx': {
+  'components/location/LocationSwitcher/LocationSwitcher.tsx': {
     name: 3,
     reason: 'location names (the fold row too)',
   },

@@ -18,7 +18,7 @@
 // `enabled: false` (a household member, a read-only field): no request,
 // no template load, and no proposals. `NameSuggestions` is in
 // `QUERIES_BY_KIND.CATALOG`, so a suggestion an AI agent sends while the tab
-// is open arrives live (the "New" mark, `components/shared/NameProposals`).
+// is open arrives live (the "New" mark, `components/names/NameProposals`).
 //
 // The template loads on demand (`useTemplate`). A recipe or a shelf has no
 // template rows, so it never starts the load.

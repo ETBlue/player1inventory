@@ -4,11 +4,11 @@ import { DescriptionField } from '@/components/shared/DescriptionField'
 import { FormLockProvider, useFormLock } from '@/components/shared/FormLock'
 import { LinksField } from '@/components/shared/LinksField'
 import { LocalizedNameField } from '@/components/shared/LocalizedNameField'
+import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
 import {
   useNameTemplateFill,
   useTemplateSuggestions,
-} from '@/components/shared/TemplateSuggestions'
-import { TopBarSaveButton } from '@/components/shared/TopBarSaveButton'
+} from '@/components/template/TemplateSuggestions'
 import { Button } from '@/components/ui/button'
 import { useDescriptionDraft } from '@/hooks/useDescriptionDraft'
 import { useAppLanguage } from '@/hooks/useDisplayName'
