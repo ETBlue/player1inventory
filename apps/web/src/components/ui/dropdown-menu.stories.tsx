@@ -32,6 +32,7 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
+  DropdownMenuSwitchItem,
   DropdownMenuTrigger,
 } from './dropdown-menu'
 
@@ -104,6 +105,26 @@ export const WithCheckboxItems: Story = {
           >
             Panel
           </DropdownMenuCheckboxItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )
+  },
+}
+
+/** An on/off choice in a menu (`DropdownMenuSwitchItem`). The menu stays
+ * open after a press. */
+export const WithSwitchItem: Story = {
+  render: () => {
+    const [on, setOn] = useState(true)
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="secondary-outline">List Options</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuSwitchItem checked={on} onCheckedChange={setOn}>
+            Include sub-locations
+          </DropdownMenuSwitchItem>
         </DropdownMenuContent>
       </DropdownMenu>
     )
