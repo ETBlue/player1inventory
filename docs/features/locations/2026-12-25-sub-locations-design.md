@@ -291,9 +291,10 @@ the design guide in the PR that builds them (4.9); code notes link to it.
 
 ### 4.3 "Include sub-locations" / "{name} only" (Q44, Q54, Q56)
 
-> **Changed 2027-01-02 (owner request):** the two radio items became ONE switch,
-> "Include sub-locations" (on = the old "Include sub-locations", off = the old
-> "{name} only"). The second switch, "Show warnings from sub-locations", is gone. With
+> **Changed 2027-01-02 (owner request, and owner review of #775 round 2):** the menu
+> with two radio items became ONE toggle button in row 2, "Include sub-locations"
+> (`SubLocationToggle`, `aria-pressed`, inverted while on; on = the old "Include
+> sub-locations", off = the old "{name} only"). There is no menu. The second switch, "Show warnings from sub-locations", is gone. With
 > "Include sub-locations" on, each sub-location's warnings follow that sub-location's
 > own warning switches (section 4.7), also when the parent has no warning; a line's
 > colour and expiry always use every place. Reason: the owner found two switches for one
