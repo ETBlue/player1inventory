@@ -12,6 +12,9 @@
 // key at the top level of the meta object (`const meta = {` or
 // `export default {`), not the first `title:` in the file.
 //
+// - Each folder in `apps/web/src/components/` holds one group
+//   (`FOLDER_GROUPS`), so a component's folder and its sidebar group agree.
+//
 // The order of the groups in the sidebar lives in `.storybook/preview.tsx`
 // (`storySort`). Keep both lists the same when you add a group.
 import { execSync } from 'node:child_process'
@@ -41,6 +44,43 @@ const COMPONENT_GROUPS = [
   'Template',
   'Names & Suggestions',
 ]
+
+// Each folder in `apps/web/src/components/` and the one sidebar place its
+// stories go. `ui` is the UI Library; every other folder is one Components
+// group. A new folder needs a row here.
+const FOLDER_GROUPS: Record<string, string> = {
+  ui: 'UI Library',
+  'app-shell': 'Components/App Shell',
+  shared: 'Components/Shared',
+  account: 'Components/Account & Data',
+  household: 'Components/Household',
+  location: 'Components/Location',
+  item: 'Components/Item',
+  tag: 'Components/Tag',
+  vendor: 'Components/Vendor',
+  recipe: 'Components/Recipe',
+  shelf: 'Components/Shelf',
+  cart: 'Components/Cart',
+  notes: 'Components/Notes',
+  reference: 'Components/Reference',
+  template: 'Components/Template',
+  names: 'Components/Names & Suggestions',
+}
+
+/**
+ * What is wrong with the folder of a story file, or `null`. `path` is
+ * relative to `apps/web/src`, with `/`. Only files in `components/` are read.
+ */
+function folderProblem(path: string, title: string | null): string | null {
+  const m = /^components\/([^/]+)\//.exec(path)
+  if (!m || title === null) return null
+  const folder = m[1] ?? ''
+  const place = FOLDER_GROUPS[folder]
+  if (!place) return `folder "components/${folder}" has no row in FOLDER_GROUPS`
+  if (!title.startsWith(`${place}/`))
+    return `title "${title}" is not under "${place}", the place of folder "components/${folder}"`
+  return null
+}
 
 function storyFiles(dir: string): string[] {
   const out: string[] = []
@@ -177,6 +217,42 @@ describe('Storybook story titles', () => {
         : []
     })
     expect(problems).toEqual([])
+  })
+
+  it("every component's folder matches its sidebar group", () => {
+    const problems = files.flatMap((file) => {
+      const path = relative(SRC, file).split(sep).join('/')
+      const problem = folderProblem(path, metaTitle(readFileSync(file, 'utf8')))
+      return problem ? [`${path}: ${problem}`] : []
+    })
+    expect(problems).toEqual([])
+  })
+
+  it('has one folder for each Components group, and no other', () => {
+    const folders = readdirSync(join(SRC, 'components'), {
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort()
+    expect(folders).toEqual(Object.keys(FOLDER_GROUPS).sort())
+    const groups = Object.values(FOLDER_GROUPS)
+      .filter((place) => place.startsWith('Components/'))
+      .map((place) => place.slice('Components/'.length))
+    expect(groups.sort()).toEqual([...COMPONENT_GROUPS].sort())
+  })
+
+  it('reads the folder of a story, not only its title', () => {
+    expect(
+      folderProblem('components/cart/X/X.stories.tsx', 'Components/Cart/X'),
+    ).toBeNull()
+    expect(
+      folderProblem('components/cart/X/X.stories.tsx', 'Components/Notes/X'),
+    ).not.toBeNull()
+    expect(
+      folderProblem('components/cartx/X/X.stories.tsx', 'Components/Cart/X'),
+    ).not.toBeNull()
+    expect(folderProblem('routes/index.stories.tsx', 'Pages/Pantry')).toBeNull()
   })
 
   it('every Storybook link in the docs points to a story that exists', () => {
