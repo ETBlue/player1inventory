@@ -225,13 +225,16 @@ Use `ListHeaderRows` (`apps/web/src/components/shared/ListHeaderRows`). Do not b
 
 A location can hold sub-locations (a go bag in House, a power pouch in the go bag). On a location that has at least one, the header of the Pantry, a cart and Cooking shows a **Sub-locations** button (a `FolderTree` icon) in row 2, in the other view options group, after search. It changes what the list shows, like sort and filters, so it sits with them. Row 1 keeps its room for the title and the actions: on a 390 px phone the cart title is not cut shorter. A person with no sub-locations never sees it. The Shopping page (the list of carts) has no button: it follows the choice made in a cart.
 
-Its menu has one choice and one switch:
+Its menu has one switch, **Include sub-locations** (owner request 2027-01-02; before, two radio items and a warnings checkbox):
 
-| Control | What it does |
-|---|---|
-| **Include sub-locations** (default) | the list shows the items of the location AND of every place below it |
-| **\{name\} only** | the list shows the location's own items, as before. The label names the location ([Copy Guidelines](/voice-tone/copy-guidelines/)) |
-| **Show warnings from sub-locations** (default on) | with Include sub-locations: a sub-location's low stock and expiry colour the line. Off: only the location's own stock colours it. Turned off with "\{name\} only" |
+| Switch | What the list shows | Warnings (icon, dot, panel) |
+|---|---|---|
+| **on** (default) | the items of the location AND of every place below it. A sub-location's low stock and expiry colour the line | the location's own, plus each sub-location's, judged by that sub-location's own warning switches |
+| **off** | the location's own items, as before | the location's own only |
+
+There is no separate warnings switch: a sub-location whose warnings are off on its location page gives no warnings. The menu holds only this one switch, so a later change may turn the icon button itself into the switch.
+
+**An on/off choice inside a menu is a switch row** (`DropdownMenuSwitchItem`): the label, then a switch at the end of the row, in the colours of the `Switch` control. A screen reader hears a menu item that is checked or not. A press changes it at once and keeps the menu open, so the person sees the switch move. A pick among several options stays a radio item; a filter with many picks stays checkbox items.
 
 The choice is per person and per location: on the server in cloud mode, on the device in local mode. One choice applies to the Pantry, Shopping and Cooking.
 

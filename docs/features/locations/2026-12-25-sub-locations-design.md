@@ -291,6 +291,18 @@ the design guide in the PR that builds them (4.9); code notes link to it.
 
 ### 4.3 "Include sub-locations" / "{name} only" (Q44, Q54, Q56)
 
+> **Changed 2027-01-02 (owner request):** the two radio items became ONE switch,
+> "Include sub-locations" (on = the old "Include sub-locations", off = the old
+> "{name} only"). The second switch, "Show warnings from sub-locations", is gone. With
+> "Include sub-locations" on, each sub-location's warnings follow that sub-location's
+> own warning switches (section 4.7), also when the parent has no warning; a line's
+> colour and expiry always use every place. Reason: the owner found two switches for one
+> idea confusing, and the panel looked broken when the parent had no warning. The server
+> still stores `includeSubLocationWarnings`; the web no longer reads or sends it. An old
+> local value is ignored. The rules people see: design guide *Patterns › List Toolbars*,
+> *Sub-locations in the list*, and *Patterns › Notes*, *The warning panel*. The text
+> below is the design as first approved.
+
 - One choice per person per parent. It shows only on a location that has sub-locations.
 - Where: the settings menu of the Pantry, Shopping and Cooking toolbars (the right-most
   control, *Patterns › List Toolbars*). The same choice applies to all three pages.
